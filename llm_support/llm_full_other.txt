@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: c0f333ae76fd82597daad2be87321c7c57477265c50f151aa9358187a7d68a08
+SOURCE FINGERPRINT: c77c9f14867e6b1cec75ad1681f7af7b6c8f55155af1afaac273573115905057
 FILE COUNT: 447
 
 ================================================================================
@@ -9088,7 +9088,7 @@ END FILE: NOTICE
 ================================================================================
 ================================================================================
 BEGIN FILE: README.md
-CONTENT SHA256: 07ca20a29971dd74aeb2ab1c0534a23f703ef44e0cb9e546d45cfc3fd2fce8bb
+CONTENT SHA256: ae7cd1f46c47b30defb1cfe5b3cc539178a2e4a2ce2cad919526a00af65f09d8
 SOURCE ENCODING: utf-8
 ================================================================================
 <div align="center">
@@ -9539,8 +9539,9 @@ object in separate categories, even though both bindings are named `users`.
 Same `binding_name`, two categories, **two distinct addresses** — names never
 collide across spellframes. A string frame is only a label: it groups, it is
 addressable, and it never makes its members providers of anything. A `Protocol`
-frame is a label **and a contract**: `bind()` checks the spell against the
-Protocol's own public members, records the Protocol on the binding, and a
+frame is a label **and a contract**: `bind()` checks the spell against the public
+members of the Protocol and of the Protocols that it builds on, records the
+Protocol on the binding, and a
 parameter annotated with that Protocol resolves exactly its recorded
 implementers — which is what collection DI gathers:
 
@@ -34648,7 +34649,7 @@ END FILE: agents.md
 ================================================================================
 ================================================================================
 BEGIN FILE: agents/MELDER_AGENT_OPERATIONS.md
-CONTENT SHA256: bc4c3b3f99fa003787c2da763078afccfdc45c1925cccb96756cfd5a9a2a91f6
+CONTENT SHA256: d49a39d2646dced7b00d3d830cdfdd94bc14928c1b02313a3c59767cdc8ec78c
 SOURCE ENCODING: utf-8
 ================================================================================
 # Melder — Agent Operating Cheat Sheet
@@ -34773,7 +34774,7 @@ finally:
 | `handlers: list[HandlerProtocol]` | Collection DI over matching providers; do not invent an ordering guarantee. |
 | `store = md.SpellContract(spellframe=StoreProtocol, binding_name="primary")` | Intentional late socket, for a dynamic world; wire provider/link/grant before using it. |
 
-`SpellMap` / `SpellContract` require at least `spell` or `spellframe`. Protocol-as-category checks are limited to directly declared public members/presence/callability; they are **not complete signature, inherited-member, or field conformance proofs**. Test the actual interface behavior. [C: DI Descriptors / Binding][C]
+`SpellMap` / `SpellContract` require at least `spell` or `spellframe`. Protocol-as-category checks are limited to the presence and callability of public members, the parent Protocols' included; they are **not complete signature or field conformance proofs**. Test the actual interface behavior. [C: DI Descriptors / Binding][C]
 
 ### Native capability versus staging
 
@@ -72925,7 +72926,7 @@ END FILE: docs/beginner/install.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/beginner/registration.md
-CONTENT SHA256: 5f72a730c73089bd674de864f20bd545f6c53cc0d9ed733b8fc9e8a757cf6224
+CONTENT SHA256: 0e9093e6dfefaee40d20e0fe2fbcad86197439a690103ffe992884ad1ef07b33
 SOURCE ENCODING: utf-8
 ================================================================================
 # What you can bind
@@ -72954,13 +72955,14 @@ Melder calls none of their methods, whatever names the bind or the book gives.
 ## Bind an existing object under a Protocol
 
 An existing object uses `existence="unique"`. When you supply a Protocol as
-`spellframe`, Melder checks the actual object during bind: public members defined
-directly on that Protocol must exist, and callable members must be callable.
+`spellframe`, Melder checks the actual object during bind: the public members of that
+Protocol, and of the Protocols that it inherits from, must exist, and callable members
+must be callable.
 An incompatible object raises `TypeError` before registration. Compatible objects
 can be injected into consumers, preserving the original reference.
 
 This is a limited member check, not full static type checking. It does not check
-inherited Protocol declarations, annotation-only data fields or method signatures.
+annotation-only data fields or method signatures.
 Members supplied by the instance itself can satisfy the check. Factory bindings
 retain their separate callable contract.
 
@@ -75080,7 +75082,7 @@ END FILE: docs/intermediate/index.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/intermediate/managed-spells.md
-CONTENT SHA256: 10c79d30d81c917a364cd6d569de53ce9a3cd30f2715442e59dec73cc4369cd9
+CONTENT SHA256: 217a2bb5e3af4185f5473893462c8417f66e5c642badc460ca7a591b0952d058
 SOURCE ENCODING: utf-8
 ================================================================================
 ---
@@ -75243,10 +75245,13 @@ and a decay interval that is not a positive finite number.
 ## Overrides and the pool
 
 A meld with `override` always builds a new object, also when the pool has an idle
-one, and in every mode. That object doesn't count towards the limit. But once it's
-given back, it goes into the pool like any other, and **the next holder can get it,
-with your override inside**. So give the class a reset method that puts back whatever
-an override can change. Or don't use overrides on a managed spell.
+one, and in every mode. That object doesn't count towards the limit while it's out.
+Once it's back, the pool can lend out more than its limit one time. When those
+objects come back, the surplus is closed, and the limit holds again.
+
+In the pool, it's an object like any other, and **the next holder can get it, with
+your override inside**. So give the class a reset method that puts back whatever an
+override can change. Or don't use overrides on a managed spell.
 
 ## Give objects back
 
@@ -75268,6 +75273,10 @@ with md.ReleaseManagedSpell().managed(held) as same:  # wrap an object you alrea
 that class, pass `spell_id=` or `conduit=` to pick one. A class that no live root
 pools, a filter that no pool matches and a filter of the wrong type are refused.
 `release_all(objects)` gives several objects back at once.
+
+**Give each object back once.** Melder doesn't check it: an object that was given back
+twice is in the pool twice, and two holders can get it at the same time. With a lease,
+you don't have to think of it.
 
 A lease releases exactly once: a second `release()` does nothing, and `lease.object`
 raises `RuntimeError` once the object went back, because the pool may already have
@@ -85783,10 +85792,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: b4635414e3732ffe066fcf20bf5166fbf2028e421f2d0fa9156ca99edc352f2d
+CONTENT SHA256: ebdf1c3e4e367e5f59c7d2ef69c9ddb2ddde013e4b048efbdeb6af1e95c17e45
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8362
+# Melder 0.2.8363
 
 **Unreleased**
 
@@ -85938,6 +85947,12 @@ them there.
 Two mistakes that a first start refuses can still go unnoticed on a later one. A `SpellMap` names another ready object,
 but still the binding name of the old one. Or two consumers give one shared object equal lists, and later different
 ones. A start without saved plans finds both.
+
+## A damaged build plan no longer stops a program
+
+A file with saved build plans that was damaged inside could make `conjure()` raise, or only the first meld (GitHub
+issue #484). Of 120 files with one changed bit, 48 did. Now each file ends with a checksum. When a file doesn't match
+it, Melder logs one warning and makes the plans anew, as for a file that can't be read at all.
 
 ## `import melder` closes the files that it reads
 
@@ -86125,6 +86140,69 @@ What was wrong, and is right now:
 What stays: when a link ends and the borrower goes on, the objects that were built on what went are dropped without
 being closed, because somebody may still use them. A managed object that is out at that moment goes back into its pool
 as usual. If it only comes back after the next pull, the next lease can get it with what it was built on.
+
+## A bind under a Protocol checks what its parents ask for, too
+
+**Breaking change:** a bind that worked can be refused now. Here `Stream` builds on `Readable`, which asks for `read`:
+
+```python
+class Readable(Protocol):
+    def read(self) -> str: ...
+
+class Stream(Readable, Protocol):
+    def close(self) -> None: ...
+
+class File:
+    def close(self) -> None: ...
+
+book.bind(spell=File, spellframe=Stream, existence="unique")
+# TypeError: Class 'File' does not structurally implement Protocol 'Stream'. Missing members: read
+```
+
+Until now, only what `Stream` itself asks for was checked. So `File` was bound, and the first call of `read` failed far
+away from the bind (GitHub issue #461). Give the class what is missing, or bind it under a Protocol that asks for less.
+
+This goes for classes, for objects that exist already, and for versions that `bind_inactive` adds. What isn't checked
+for a Protocol's own members isn't checked for its parents either: names that begin with an underscore, data without a
+value, and parameters.
+
+## A class from a library counts with its own package
+
+The spell_id of a class is made from its code. For a class from an installed package, it's made from the name and the
+version of that package. Sometimes that was the wrong package (GitHub issue #463):
+
+- When several packages share the first part of a name, the first one in the alphabet counted for all of them. A class
+  from `google.cloud.storage` counted with the version of `google-api-core`.
+- When another package is called like the import, that one counted, such as `attr` for a class from `attrs`.
+
+So an upgrade of the right package didn't change the id, and the saved build plans of the old version could be used.
+Now the package counts whose files hold the class. **The ids of such classes change once,** as they do after an upgrade
+of their package: their build plans are made anew, and a checkpoint that you saved before still loads.
+
+It's faster, too. Until now, every Spellbook searched all installed packages again, and so did each call of
+`inspect_spell`, `registered_spell_id` and `check_if_bound` for a class whose package isn't called like its import. With
+72 packages, a program with 20 Spellbooks spent 2.3 seconds on that. Now it's 15 milliseconds (GitHub issue #486).
+
+## A class that needs a spell space is refused with the reason, and only while it needs one
+
+A conduit can't build a class that lives as long as a spell space, nor a class that takes such an object. It says that
+the spell "must be built from a spellspace".
+
+- **That error only came while nothing else was built on the class.** Otherwise it was
+  `'NoneType' object has no attribute '_creations'` (GitHub issue #413).
+- **After a change, the conduit went by the last check.** When a `Session` no longer needed a spell space, a `Report`
+  that takes it was still refused, until somebody called `validate_resolution()`. The other way around, the `Report` was
+  let through, and failed inside. Now a meld runs the check that is owed first (GitHub issue #471).
+- **`has_live_creation`, `describe_live_creation_status` and `meld_existing_spell`** run no check, and don't go by one
+  that is out of date either.
+
+## A pool keeps its limit after an `override`, and an ended child opens nothing
+
+- **An object that was built with an `override`** doesn't count while it's out. But once it was given back, the pool lent
+  out more than its limit for good. Now it can do that one time. When those objects come back, the surplus is closed,
+  and the limit holds again (GitHub issue #459).
+- **A child conduit that has ended** could still open a child. It got itself from the pool, and then its `cleanup()`
+  raised. Now `create_lesser_conduit` and `enter_lesser_conduit` say that this conduit has ended (GitHub issue #480).
 
 ## A program can end the Aether and begin again
 
@@ -86571,12 +86649,19 @@ lessons say that each checkpoint holds the whole recorded world, and what that t
 (GitHub issue #512). The expert lesson "A world that outlives its own runtime" loads its world when it runs as a script,
 too. The guide on restore says how a program in one file is known (GitHub issue #515).
 
-The internal-bind guard manifest holds 649 entries (639 at 0.2.8330): the new value records `ChangeRecord`
+The guide on managed spells says to give each object back once, because Melder doesn't check it: an object that was given
+back twice is in the pool twice, and two holders can get it (GitHub issue #476). It also says what an `override` does to
+the limit. The README, the guide on registration and the operating sheet for agents say that the parents of a Protocol
+are checked, too (GitHub issues #459 and #461). The new internal `InstalledPackages` documents which package a module
+comes from, and belongs to the Aether (GitHub issues #463 and #486).
+
+The internal-bind guard manifest holds 651 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts`, the frame's `RunningChecks`, the Aether's
-`StorageFolders` and its error `StorageFolderError`, and the loader's `LoadCollisions` joined it.
+`StorageFolders` and its error `StorageFolderError`, the loader's `LoadCollisions`, and the binding pipeline's
+`InstalledPackages` with its value `InstalledPackage` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8362.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8363.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

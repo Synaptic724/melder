@@ -19,9 +19,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8362"
-SOURCE_SHA256 = "a5560277ac9142b5c2247ee75310cf5b14e304c271b1cf8a570c316f6ead82d6"
-MARKED_COUNT = 488
+BUILT_FOR_VERSION = "0.2.8363"
+SOURCE_SHA256 = "b9ffd314dff3187d8a58c81887f7eb9c60bb6c3a0f802f02c62bf7021918a62e"
+MARKED_COUNT = 490
 EXEMPT_COUNT = 142
 PENDING_COUNT = 19
 
@@ -163,6 +163,8 @@ AGENT_METADATA = {
     ('melder.aether.conduit.spell_space.spell_space_thread_state', '_SpellSpaceLocal'): ('internal', 'access: internal. Per-thread spellspace storage for one `SpellSpaceThreadState`. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.spellbook.bind.bind', 'Bind'): ('internal', 'access: internal. Spellbook registration gateway for classes, callables, and concrete objects. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.spellbook.bind.binding_manifest', 'BindingManifest'): ('public', "access: public. How a spell is bound - address, existence, disposal order, resolvable, managed settings - with its own SHA256 (`binding_hash`), separate from the spell_id, which is the object's code. Read it from `spell.binding_manifest`; `describe()` gives the fields and the hash as plain data."),
+    ('melder.aether.spellbook.bind.installed_packages', 'InstalledPackage'): ('internal', 'access: internal. The version and the files of one installed package. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
+    ('melder.aether.spellbook.bind.installed_packages', 'InstalledPackages'): ('internal', 'access: internal. Which installed package a module comes from, for the spell_id of a class from a library. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.spellbook.bind.scan', 'Scan'): ('public', 'access: public. Deferred registration. Pass ONE module to Spellbook.scan(...) and it binds objects decorated with scan_bind. Module-only - no package traversal - and re-exports are rejected by __module__ check.'),
     ('melder.aether.spellbook.bind.scan', 'ScanBindMetadata'): ('internal', 'access: internal. Frozen payload describing how a decorated object should be bound later. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.spellbook.bind.spell_code_digest', 'SpellCodeDigest'): ('internal', "access: internal. The spell_id rule: the SHA256 of what a registered class, function or object IS - its code, inherited code, class-level values and an object's data - never how it was bound. Read it to know why two bindings of one class are one spell and why an edited method is a new version."),
@@ -798,6 +800,8 @@ CLASS_BASES = {
     ('melder.aether.conduit.spell_space.spell_space_thread_state', 'SpellSpaceThreadState'): ('Cleanable',),
     ('melder.aether.conduit.spell_space.spell_space_thread_state', '_SpellSpaceLocal'): ('local',),
     ('melder.aether.spellbook.bind.bind', 'Bind'): ('Cleanable',),
+    ('melder.aether.spellbook.bind.installed_packages', 'InstalledPackage'): ('NamedTuple',),
+    ('melder.aether.spellbook.bind.installed_packages', 'InstalledPackages'): ('Cleanable',),
     ('melder.aether.spellbook.bind.scan', 'Scan'): ('Cleanable',),
     ('melder.aether.spellbook.bind.spell_code_digest', 'SpellCodeDigest'): ('Cleanable',),
     ('melder.aether.spellbook.bind.spell_index', 'SpellIndex'): ('Cleanable',),

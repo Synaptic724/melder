@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 550f29f2f95a208c39f00642710ad5c7fd197201b6408a6be5e4f8566449558e
-FILE COUNT: 601
+SOURCE FINGERPRINT: 86f4285aa5135e57ac83c3f9634222cd1c6639586280ac98469b2edd3ff4bcb4
+FILE COUNT: 602
 
 ================================================================================
 BEGIN FILE: src/melder/__architecture__.py
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: a7e68df888fd839b9f97ea24fbbe50f80281736b4ba88031812b10b0dd5892fa
+CONTENT SHA256: b4431caeaaf80db292ac6ad61a51c6d6cd2b3ed4d26919c7f97bc468b3162ca4
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8362"
+__version__ = "0.2.8363"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -3680,7 +3680,7 @@ END FILE: src/melder/_build_assets/_system_documents/system_documents.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aether.py
-CONTENT SHA256: 0f6d758a0f5b8f069cfca0c6d8bfa831e7fc343216bb519df3e7f5b5c2bd20a6
+CONTENT SHA256: 8c5bb8449c3dc4b9c1d107837344c18d86825bddd78eb904299f4200070e9b06
 SOURCE ENCODING: utf-8
 ================================================================================
 import logging
@@ -3704,6 +3704,7 @@ from melder.aether.aetheric_mediator.identity import Identity
 from melder.aether.aetheric_mediator.mediator import Mediator as AethericMediator
 from melder.aether.aetheric_mediator.transaction_type import TransactionType
 from melder.aether.conduit.creations.release_managed_spell import ReleaseManagedSpell
+from melder.aether.spellbook.bind.installed_packages import InstalledPackages
 from melder.aether.spellbook.bind.spell_index import SpellIndex
 from melder.crystallizer.crystallizer import Crystallizer
 from melder.mutation_research.mutation_research import MutationResearch
@@ -3756,6 +3757,10 @@ class Aether(Cleanable):
           spell ids (the default) every frame borrows it, so a spell_id belongs
           to one Spellbook of the process; built before any frame can exist and
           cleaned right after the frames (0.2.8327, GitHub #361).
+        - Owns the `InstalledPackages`, which knows the installed package of each
+          module: every Spellbook and every load borrows it, so all packages are
+          searched once in a process, and not once for each Book. Cleaned right
+          after the frames, too (0.2.8363, GitHub #486).
         - Owns one optional Aether root configuration that applies policy into
           the hosted utility system.
         - Owns the `StorageFolders` that say where Melder stores things, built
@@ -3898,6 +3903,9 @@ class Aether(Cleanable):
                 # bind. Built here, before any frame can exist, because a frame takes its registry as it is born; a
                 # frame born under per-frame spell ids builds one of its own instead.
                 self._spell_id_registry: SpellIdRegistry = SpellIdRegistry()
+                # Which installed package each module comes from (0.2.8363, GitHub #486): every Book borrows it as it is
+                # built. It reads nothing before somebody binds something from an installed package.
+                self._installed_packages: InstalledPackages = InstalledPackages()
                 self._default_frame: Optional[AethericFrame] = None
                 self._aether_utility_system: AetherUtilitySystem = AetherUtilitySystem()
                 # Crystallizer is constructed FIRST so it can be unfolded into
@@ -3982,6 +3990,8 @@ class Aether(Cleanable):
               whose Books released their spell_ids as they were torn down. A
               Spellbook that outlives it - one no frame tore down - keeps its
               reference: its reads answer None and its releases are no-ops.
+            - Cleans the `InstalledPackages` right after it. A Spellbook that
+              outlives it can't bind the class of an installed package any more.
             - Resets singleton bootstrap state in a `finally`, so `Aether()`
               can construct a fresh root even when a child cleanup fails: the
               child error is logged and re-raised, but this cleaned instance
@@ -4017,6 +4027,8 @@ class Aether(Cleanable):
                 self._release_managed_spell.cleanup()
                 # The frames' Books released their spell_ids as they were torn down (GitHub #361).
                 self._spell_id_registry.cleanup()
+                # No Book of a frame asks any more which package a module comes from (GitHub #486).
+                self._installed_packages.cleanup()
                 self._crystallizer.cleanup()
                 self._mutation_research.cleanup()
                 if self._configuration is not None:
@@ -4030,6 +4042,7 @@ class Aether(Cleanable):
                 del self._storage_folders
                 del self._aetheric_frames
                 del self._spell_id_registry
+                del self._installed_packages
                 del self._crystallizer
                 del self._mutation_research
                 del self._configuration
@@ -48858,7 +48871,7 @@ END FILE: src/melder/aether/aetheric_mediator/unwind_conflict_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit.py
-CONTENT SHA256: 0d9e2c57943945eb5fef9e2224ad5a9914bf3318b47b2079e6d0e85c5652f7ac
+CONTENT SHA256: 6cac3c5f2983938c2851c7c7045f9fdf02249b4522cd9ed714f48df801a50a6f
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -51886,7 +51899,8 @@ class Conduit(Cleanable):
             Conduit: The newly created lesser Conduit instance.
 
         Raises:
-            RuntimeError: If the parent or named child is cleaned during acquisition.
+            RuntimeError: If this conduit is a lesser that has ended and is back in its pool, or if the parent or
+                named child is cleaned during acquisition.
             ValueError: Name is empty or already owned/reserved in this frame.
             TypeError: A supplied name is not a string.
 
@@ -51906,6 +51920,12 @@ class Conduit(Cleanable):
         if self._conduit_state == ConduitState.normal:
             root_conduit = self
         else:
+            if self._conduit_state is ConduitState.pooled_lesser:
+                # Its pool would hand it out to itself (0.2.8363, GitHub #480).
+                raise RuntimeError(
+                    "Cannot open a child conduit here: this conduit has ended and is back in its pool. "
+                    "Open the child from the root, or from a conduit that is still open."
+                )
             if self._conduit_ward is None:
                 raise RuntimeError("Root conduit is not set for this lineage.")
             root_conduit = self._conduit_ward.root_conduit
@@ -52041,7 +52061,8 @@ class Conduit(Cleanable):
             Conduit: The new lesser conduit, to use as the `with` target.
 
         Raises:
-            RuntimeError: If this conduit or the named child is cleaned during acquisition.
+            RuntimeError: If this conduit is a lesser that has ended, or this conduit or the named child is cleaned
+                during acquisition.
             ValueError: Name is empty or already owned/reserved in this frame.
             TypeError: A supplied name is not a string.
         """
@@ -54891,7 +54912,8 @@ class Conduit(Cleanable):
         Raises:
             RuntimeError:
                 If the Conduit has been cleaned or the underlying `Meld`
-                instance is unavailable.
+                instance is unavailable, or if the spell must be built from a
+                spellspace, so that no store of this conduit can answer.
             ValueError:
                 If none of `spell_name`, `spell`, or `spellframe` are
                 provided.
@@ -54955,7 +54977,8 @@ class Conduit(Cleanable):
         Raises:
             RuntimeError:
                 If the Conduit has been cleaned or the underlying `Meld`
-                instance is unavailable.
+                instance is unavailable, or if the spell must be built from a
+                spellspace, so that no store of this conduit can answer.
             ValueError:
                 If none of `spell_name`, `spell`, or `spellframe` are
                 provided.
@@ -71243,7 +71266,7 @@ END FILE: src/melder/aether/conduit/creations/managed_spell_lease.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/creations/managed_spell_quantity.py
-CONTENT SHA256: 53b1533a6472260e436e2c74faf1b69f6159882f9bc2bb000bb3400529ca9af6
+CONTENT SHA256: 6ced16d25d43f27b4d5d67db4d07109efd841f3873395e7170338d69f1cd0ba5
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -71286,8 +71309,9 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
           base pool's no stretch headroom, settle 1800 s, decay 10% per 600 s. A baseline equal to the limit (a
           limit of 20 or less by default) is a fixed-capacity pool: a return above the limit evicts the oldest idle
           object, and the other four settings have nothing to act on.
-        - limited_quantity and queue: `baseline_idle = max_idle = limit`. Idle objects never outnumber the count,
-          which never exceeds the limit, so nothing is ever evicted.
+        - limited_quantity and queue: `baseline_idle = max_idle = limit`. Idle objects outnumber the count only after
+          an object that was built with an `override` has come back. What is above the limit is then evicted, the
+          oldest first.
 
     Contract:
         - Built only by `Creations.ensure_managed_quantity(spell)`: one pool per (root store, managed version).
@@ -71295,9 +71319,12 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
           again under the spell_id with another mode, limit, timeout, reset names or retention settings meets this
           pool, which takes the new settings and keeps every object alive and counted (`_rebind_spell`).
         - The pool never constructs (`create_object` and `acquire` refuse): the plan builds, after `reserve()`.
-        - `count` is the number of objects built and alive, idle plus out. Only `reserve()` raises it (under the
-          lock, after the mode's check); a destroy or an abandoned build lowers it, never below 0.
-        - limited_quantity and queue: `count <= limit` at every moment.
+        - `count` is the number of objects built and alive, idle plus out, without those that were built with an
+          `override`. Only `reserve()` raises it (under the lock, after the mode's check). A destroy lowers it, never
+          below the number of idle objects, and an abandoned build lowers it, never below 0.
+        - limited_quantity and queue: `count <= limit` at every moment. Once an object that was built with an
+          `override` is back, the pool can lend out more than its limit one time. When those come back, the surplus
+          is closed, and the limit holds again (D75).
         - No reference to an object that is out is kept (owner: "we don't care about identity"): only `id(obj)`
           keys a children record, so a release is trusted, never checked, and a stray object is simply pooled.
         - Disposal (the Spell's `disposal_method_names`, then the object's recorded children, newest first) runs
@@ -72025,8 +72052,8 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
 
         Contract:
             - Runs the Spell's disposal methods in order, outside every lock; then, under `_condition`, removes the
-              object's children record, takes `count` down by one (never below 0) and wakes one queue waiter;
-              then disposes those children newest first, outside the lock.
+              object's children record, takes `count` down by one (never below the number of idle objects) and wakes
+              one queue waiter; then disposes those children newest first, outside the lock.
             - Every method of every object runs even after one fails.
 
         Args:
@@ -72052,7 +72079,10 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
         Destroy one object and return its disposal failures instead of raising them.
 
         Contract:
-            As `destroy_object`; the caller decides how to raise the failures.
+            - As `destroy_object`; the caller decides how to raise the failures.
+            - The count goes down only while it is above the number of idle objects. An object that was built with an
+              `override` was never counted, so closing the surplus that it leaves behind must not take off an ordinary
+              one (0.2.8363, GitHub #459, D75). Until then, each such object raised the pool's limit by one for good.
 
         Args:
             obj: The object to destroy.
@@ -72064,7 +72094,7 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
         condition = self._condition
         with condition:
             children = self._children_by_object.pop(id(obj), None)
-            if self._count > 0:
+            if self._count > len(self._idle):
                 self._count -= 1
             condition.notify()
         if children:
@@ -72249,8 +72279,8 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
             - elastic: each of the Spell's five retention settings where the binding set it, else its default -
               baseline min(`_ELASTIC_BASELINE_IDLE`, limit), and for stretch, settle, decay percent and decay
               interval the class defaults inherited from the base pool (0.2.8322, GitHub #351).
-            - limited_quantity and queue: baseline = limit (their idle objects never outnumber the count), and
-              the base pool's defaults for the other four, which a fixed-capacity pool never reads.
+            - limited_quantity and queue: baseline = limit (only what an `override` leaves behind can be above it),
+              and the base pool's defaults for the other four, which a fixed-capacity pool never reads.
             - Reads the Spell's settings once; Bind has validated them (baseline within the limit, each window
               and percent in range), so nothing is checked here.
 
@@ -73061,7 +73091,7 @@ END FILE: src/melder/aether/conduit/creations/release_managed_spell.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/conduit_meld.py
-CONTENT SHA256: 30ec019bf21256b923379a0125bff79e180b6e879ece13833c11105fe1e6b7ca
+CONTENT SHA256: 5f23d8b417c413bb59674c7e760438b56e2eb8b65c8ab7e3f49512a23cbe234a
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Optional, Dict, Any, Callable, ClassVar, Union
@@ -73638,12 +73668,6 @@ class ConduitMeld(Meld):
         # Capability is immutable per version; a rejected target can never mint a warm door.
         if not target_spell._resolvable:
             self._raise_non_resolvable_registration(target_spell)
-        if target_spell.requires_spellspace_request:
-            raise RuntimeError(
-                "{0} must be built from a spellspace.".format(
-                    self._describe_spellspace_request_target(target_spell),
-                )
-            )
         # 2) Caller overrides replace the stored mutation override payload.
         # Hot path: read the owned slot directly instead of paying the
         # `mutation_override` property descriptor per meld.
@@ -73657,6 +73681,14 @@ class ConduitMeld(Meld):
             self._ensure_lineage_resolvable(target_spell)
         if target_spell.resolution_required:
             self._ensure_runtime_resolution_ready(target_spell)
+        # After the checks that were owed, because they say anew whether the spell needs a spell space. Until 0.2.8362
+        # the mark of an older check could decide (GitHub #471).
+        if target_spell.requires_spellspace_request:
+            raise RuntimeError(
+                "{0} must be built from a spellspace.".format(
+                    self._describe_spellspace_request_target(target_spell),
+                )
+            )
 
         meld_hooks = self._meld_hooks
         spell_hooks_enabled = target_spell._hooks_enabled
@@ -73831,7 +73863,7 @@ class ConduitMeld(Meld):
             - Returns one already-live object or raises.
             - Supports only lifecycles that can resolve to one deterministic
               existing object.
-            - Rejects `requires_spellspace_request` spells on the conduit-facing door.
+            - Rejects spells that need a spell space on the conduit-facing door (`_refuse_spellspace_request`).
             - Reads caller-local conduit storage for `unique_per_conduit`, the
               Spell owner's `owner_creations` for `unique`, the lineage root for
               `unique_per_conduit_lineage` and the cluster's team store for
@@ -73905,12 +73937,7 @@ class ConduitMeld(Meld):
                 )
             return target_spell.user_created_object
 
-        if target_spell.requires_spellspace_request:
-            raise RuntimeError(
-                "{0} must be built from a spellspace.".format(
-                    self._describe_spellspace_request_target(target_spell),
-                )
-            )
+        self._refuse_spellspace_request(target_spell)
 
         existence = target_spell.existence
         spell_id = target_spell.spell_id
@@ -73993,8 +74020,9 @@ class ConduitMeld(Meld):
             - Reports the query conduit context explicitly so callers know
               whether the answer came from this conduit's store or a shared
               store; `active_spellspace_id` is always None on this door.
-            - Rejects `requires_spellspace_request` spells on the conduit-facing door
-              instead of pretending conduit-local storage can answer them.
+            - Rejects spells that need a spell space on the conduit-facing door
+              instead of pretending conduit-local storage can answer them
+              (`_refuse_spellspace_request`).
 
         Args:
             spell_name:
@@ -74026,13 +74054,42 @@ class ConduitMeld(Meld):
             spellframe=spellframe,
             binding_name=binding_name,
         )
-        if target_spell.requires_spellspace_request:
-            raise RuntimeError(
-                "{0} must be built from a spellspace.".format(
-                    self._describe_spellspace_request_target(target_spell),
-                )
-            )
+        self._refuse_spellspace_request(target_spell)
         return self._describe_spell_live_creation_status(target_spell)
+
+    def _refuse_spellspace_request(self, spell: Spell) -> None:
+        """
+        Refuse a spell that needs a spell space, in a call that only looks and runs no check.
+
+        Purpose:
+            `meld_existing_spell` and `describe_live_creation_status`, which `has_live_creation` asks, answer from this
+            conduit's stores, and those can't hold an object that lives in a spell space.
+
+        Contract:
+            - A spell that is bound as `unique_per_spell_space` is always refused.
+            - A spell that takes such an object is refused by the mark of its last check. While a new check is owed
+              (`_is_stale`), that mark may be out of date, so it doesn't count: the call goes on, and says what is
+              there, as for any other spell. The next meld checks, and sets the mark anew (0.2.8363, GitHub #471).
+
+        Args:
+            spell:
+                The resolved spell.
+
+        Raises:
+            RuntimeError:
+                If the spell must be built from a spell space.
+
+        Returns:
+            None.
+        """
+        if spell.existence is not Existence.unique_per_spell_space:
+            if not spell.requires_spellspace_request or self._is_stale(spell):
+                return
+        raise RuntimeError(
+            "{0} must be built from a spellspace.".format(
+                self._describe_spellspace_request_target(spell),
+            )
+        )
 
     @staticmethod
     def _describe_spellspace_request_target(spell: Spell) -> str:
@@ -76155,7 +76212,7 @@ END FILE: src/melder/aether/conduit/meld/creation_context/creation_context_rebui
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/meld.py
-CONTENT SHA256: a1c2cef05196af5b762a090276b5a5905095fbde507e87af2c082ecc8971bc56
+CONTENT SHA256: 321a8367220b90dad04c2221bf3e2d454400362bdac42c23a87531b915c2bec9
 SOURCE ENCODING: utf-8
 ================================================================================
 from abc import ABC, abstractmethod
@@ -78028,9 +78085,9 @@ class Meld(Cleanable, ABC):
               cleared, so its next own meld in any conduit runs its full target
               pass (5-11) instead of serving a plan built over its old
               structure. The Phase-5-derived `requires_spellspace_request` is
-              kept: the conduit door refuses a spellspace-scoped spell by that
-              flag before any pass runs, and the dependency's own next pass
-              recomputes it.
+              cleared with it, because it came from that old structure. The
+              pass sets it anew, and the conduit door asks for it only after
+              the pass (0.2.8363, GitHub #471).
             - Writes no verdict: the compiling pass publishes the new ones.
 
         Threading:
@@ -78073,10 +78130,8 @@ class Meld(Cleanable, ABC):
                 return
             dependency.resolution_complete = False
             dependency.resolution_required = True
-            requires_spellspace_request = dependency.requires_spellspace_request
             dependency._cleanup_creation_context()
             spell_compiler_system.clear_phase5_artifacts(dependency)
-            dependency.requires_spellspace_request = requires_spellspace_request
 
     def _run_reported_target_pass(self, spellbook: Spellbook, conduit_id: str, spell: Spell) -> None:
         """
@@ -82206,7 +82261,7 @@ END FILE: src/melder/aether/conduit/spell_space/spell_space_thread_state.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/bind/bind.py
-CONTENT SHA256: 608777d73d4f746db3400b889fa438aae3162460132d9614d4d64c06a5fc5d12
+CONTENT SHA256: 58a761b8267400b3a9cc12afd61cfd81855a7e267d9c552d27d38ea90f1c20b8
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -82332,6 +82387,7 @@ from melder.aether.spellbook.spell_compiler.spell_examiner.profiles.binding_prof
     InstanceBindingProfile,
     OtherBindingProfile,
 )
+from melder.aether.spellbook.bind.installed_packages import InstalledPackages
 from melder.aether.spellbook.bind.spell_code_digest import SpellCodeDigest
 
 
@@ -82366,7 +82422,8 @@ class Bind(Cleanable):
     - Resolution capability is native per-Spell policy, defaulting to True;
       disabling it does not change naming, lifetime, or ownership rules.
     - Classes and existing objects declared under a Protocol spellframe must
-      satisfy its directly declared public members before Spell creation.
+      satisfy its public members, those of its parent Protocols included,
+      before Spell creation.
     - Owns the book's registration-hook sequences, distinct from application
       creation hooks. One immutable callback set is retained for each bind.
     - User callbacks execute synchronously outside the construction lock.
@@ -82441,6 +82498,7 @@ class Bind(Cleanable):
             spellbook: Spellbook,
             *,
             initial_hooks: Optional[BindLifecycleHooks] = None,
+            installed_packages: Optional[InstalledPackages] = None,
     ) -> None:
         """
         Initialize the spell registration gateway for one spellbook.
@@ -82450,6 +82508,9 @@ class Bind(Cleanable):
                 `Spell` instances.
             initial_hooks: Validated immutable configuration seed, or None for
                 empty stages. Captured once; later changes stay Book-local.
+            installed_packages: The Aether's answers about installed packages,
+                borrowed by this Bind's `SpellCodeDigest` and never cleaned here
+                (GitHub #486). None lets the digest make its own.
         Contract:
             - Owns one `SpellExaminer` helper for profile creation and one
               `SpellCodeDigest` for spell_ids (its code-object memo lives as long as Bind).
@@ -82467,7 +82528,7 @@ class Bind(Cleanable):
         self._spellbook: Spellbook = spellbook
         self._lock = threading.RLock()
         self._spell_examiner: SpellExaminer = SpellExaminer()
-        self._spell_code_digest: SpellCodeDigest = SpellCodeDigest()
+        self._spell_code_digest: SpellCodeDigest = SpellCodeDigest(installed_packages)
         self._lifecycle_hooks: BindLifecycleHooks = (
             self._EMPTY_HOOKS if initial_hooks is None else initial_hooks
         )
@@ -82773,9 +82834,10 @@ class Bind(Cleanable):
               immediately and returns the created `Spell`.
             - Decorator and direct-call modes are semantically equivalent once
               the target object is known.
-            - A Protocol spellframe checks directly declared public members on
-              a class or supplied existing object. Callable bindings retain
-              their separate factory/handler contract.
+            - A Protocol spellframe checks its public members, those of its
+              parent Protocols included, on a class or supplied existing
+              object. Callable bindings retain their separate factory/handler
+              contract.
             - Matching book names form one ordered block, including names also supplied
               explicitly. Spell-only names keep their order before or after that block.
               Each matching name is retained once.
@@ -82787,8 +82849,8 @@ class Bind(Cleanable):
                 - If used as a direct call, returns the newly created `Spell` instance.
 
         Raises:
-            TypeError: If a class or supplied existing object lacks a required
-                directly declared Protocol member or exposes a non-callable
+            TypeError: If a class or supplied existing object lacks a member
+                that the Protocol or one of its parents asks for, or exposes a non-callable
                 value where that Protocol requires a callable, or resolvable is not a bool,
                 or `spellframe` is neither None, a string nor a Protocol class, or a managed
                 option has the wrong type or targets a non-class.
@@ -82890,7 +82952,8 @@ class Bind(Cleanable):
           - A spellframe is a string category or a Protocol contract; its kind
             is recorded on the Spell. Any other object is refused (TypeError).
           - Class-based and existing-object spells bound under a Protocol
-            spellframe must satisfy its directly declared public members.
+            spellframe must satisfy its public members, those of its parent
+            Protocols included (0.2.8363, GitHub #461).
             Existing objects are checked on the supplied value, not its class.
           - Method/lambda spells may also be grouped under Protocol or string
             spellframes (factory / handler semantics), but are not structurally
@@ -82962,7 +83025,7 @@ class Bind(Cleanable):
                 - If resolvable is not a bool, or a Protocol target is resolvable.
                 - If `spellframe` is neither None, a string nor a Protocol class.
                 - If a class or existing object under a Protocol spellframe
-                  fails its directly declared public-member check.
+                  lacks a public member of it or of a parent Protocol.
                 - If a managed binding targets a non-class, or a managed option
                   has the wrong type.
             ValueError:
@@ -83212,7 +83275,7 @@ class Bind(Cleanable):
 
     #region Spell Inspector Helpers
     @staticmethod
-    def spell_id_inspector(spell: Any) -> str:
+    def spell_id_inspector(spell: Any, installed_packages: Optional[InstalledPackages] = None) -> str:
         """
         Return the spell_id bind gives a target, without registering it.
 
@@ -83224,16 +83287,20 @@ class Bind(Cleanable):
             - The spell_id is the SHA256 of the target's code (`SpellCodeDigest`), so the target alone decides
               it: the id is the same whatever binding the target is bound with (spellframe, binding name,
               existence, disposal names, resolvable, managed settings), and equals the id `_bind_logic` gives it.
-            - Builds a fresh `SpellCodeDigest` per call and cleans it before returning: no shared memo, no lock,
-              no state left behind. Registers nothing and checks no binding rule (that is bind's admission).
+            - Builds a fresh `SpellCodeDigest` per call and cleans it before returning: no memo of code that is
+              shared, no state left behind. Registers nothing and checks no binding rule (that is bind's admission).
+            - `installed_packages` changes how long it takes, and never the id. With it, the class of an installed
+              package needs no search of all packages at each call (GitHub #486).
 
         Args:
             spell (Any): The class, function or object to identify.
+            installed_packages (Optional[InstalledPackages]): The Aether's answers about installed packages, borrowed
+                for this call. None lets the digest make its own.
 
         Returns:
             str: The 64-character spell_id.
         """
-        digest = SpellCodeDigest()
+        digest = SpellCodeDigest(installed_packages)
         try:
             return digest.spell_id(spell)
         finally:
@@ -83960,16 +84027,17 @@ class Bind(Cleanable):
         Check the supported public-member contract on a class or supplied object.
 
         This is intentionally conservative and runtime-friendly:
-        * It only verifies that all *public* attributes defined directly on the
-          Protocol (non-underscore names) exist on the candidate.
+        * It only verifies that all *public* attributes (non-underscore names)
+          that the Protocol or one of its parents defines exist on the
+          candidate. Until 0.2.8362 the parents' weren't checked (GitHub #461).
         * If an attribute is callable on the Protocol, it must be present and
           callable on the candidate as well.
         * For an existing object, inspect the actual value so instance-only
           members and instance shadowing are respected without construction.
 
         It does NOT try to fully emulate static type-checking (mypy/pyright).
-        Inherited Protocol members, annotation-only data and signature/type
-        compatibility are outside this check. Normal attribute access may run
+        Annotation-only data and signature/type compatibility are outside
+        this check, for the parents as well. Normal attribute access may run
         user descriptors; errors other than missing attributes propagate.
         Admission checks the surface at bind time, not continuously at meld.
 
@@ -83985,12 +84053,16 @@ class Bind(Cleanable):
         """
         missing: list[str] = []
 
-        # Only inspect attributes defined directly on the Protocol; inherited
-        # Protocol machinery and private members are ignored.
-        for name, attr in protocol_type.__dict__.items():
-            if name.startswith("_"):
-                continue
+        # Inspect what the Protocol and its parents define; where two of them define a name, the closest one counts.
+        # Python lets only Protocols be parents of one, and a few of its own abstract classes, such as `io.Reader`.
+        # Protocol machinery and private members are ignored: all of these names start with an underscore.
+        asked: dict[str, Any] = {}
+        for klass in protocol_type.__mro__:
+            for name, attr in klass.__dict__.items():
+                if not name.startswith("_"):
+                    asked.setdefault(name, attr)
 
+        for name, attr in asked.items():
             if not hasattr(candidate, name):
                 missing.append(name)
                 continue
@@ -84538,6 +84610,296 @@ class BindingManifest:
         )
 ================================================================================
 END FILE: src/melder/aether/spellbook/bind/binding_manifest.py
+================================================================================
+================================================================================
+BEGIN FILE: src/melder/aether/spellbook/bind/installed_packages.py
+CONTENT SHA256: 817d153dbe2272c0a51eb7a4571db74a24be60afad6db9e4b087c3faf90e41b1
+SOURCE ENCODING: utf-8
+================================================================================
+import csv
+import importlib.metadata
+import pathlib
+import sys
+import threading
+import types
+from typing import ClassVar, Dict, FrozenSet, List, NamedTuple, Optional
+
+from melder.utilities.general_base.cleanable import Cleanable
+
+
+class InstalledPackage(NamedTuple):
+    """
+    What `InstalledPackages` keeps about one installed package.
+
+    Contract:
+        - Plain values, read once and never changed.
+
+    Attributes:
+        version: The version that is installed.
+        folder: The folder that the package's files are listed from, resolved. That's its site-packages folder.
+        files: The listed files, relative to that folder and with "/" between the parts.
+
+    Registration:
+        MELDER KERNEL - guarded. Built only by `InstalledPackages`; never bound as a spell.
+
+    AGENT_ACCESS: internal
+
+    AGENT_PURPOSE:
+        access: internal. The version and the files of one installed package. Melder kernel machinery: read it to
+        understand the runtime, do not drive it directly.
+    """
+
+    version: str
+    folder: str
+    files: FrozenSet[str]
+
+
+class InstalledPackages(Cleanable):
+    """
+    Which installed package each module comes from, with its version.
+
+    Purpose:
+        The spell_id of an installed class is its name and the version of its package (D6), so somebody has to know
+        which package that is. Until 0.2.8362 every `SpellCodeDigest` looked it up for itself, by the first part of the
+        module's name. So a class from `google.cloud.storage` counted with the version of `google-api-core` (GitHub
+        #463), and each Book searched all installed packages again (GitHub #486).
+
+    Contract:
+        - `package_of(module)` answers `<package>==<version>` for the package whose files hold the module. A package
+          with the import's own name is asked first, and is written like the import. The others that share the first
+          part of the name follow in alphabetical order, so the answer never depends on what was asked before.
+        - When no package lists the module's file, the answer is the one from before 0.2.8363: the package with the
+          import's own name, then the first in alphabetical order, then `UNKNOWN`.
+        - An answer is kept for each module, and what was read about a package for each package. So a package that is
+          upgraded while the program runs keeps its old version here, like the code that is loaded. A new program sees
+          the new one.
+        - All installed packages are searched only when the one with the import's own name doesn't hold the module, and
+          once for all. A first name that this search didn't find starts one more search, because its package may have
+          been installed since. After that, it stays unknown.
+
+    Threading / Concurrency:
+        `package_of` can be called from any thread. An answer that is there is one dictionary read without a lock.
+        `_lock` is a leaf that is held for a look-up, so threads that ask at once wait for one search. The look-up reads
+        package files and `sys.modules`, and calls nothing of Melder's.
+
+    Lifecycle / Cleanup:
+        Made by the `Aether`, which ends it right after its frames, when none of their Books asks any more. Every
+        `SpellCodeDigest` of a Book borrows it. A digest that stands alone makes one for itself, and ends it.
+        `cleanup()` drops what is kept, can run twice, and every later `package_of` raises.
+
+    Registration:
+        MELDER KERNEL - guarded. Constructed by `Aether`, or by a `SpellCodeDigest` that wasn't given one; never bound
+        as a spell.
+
+    Subsystem Context:
+        The one place in the binding pipeline that asks `importlib.metadata`. `SpellCodeDigest` decides which modules
+        are installed code, and asks here only for those.
+
+    System Context:
+        One program can hold many Books, and they all run on the same installed packages. That's why the answers belong
+        to the Aether, and not to a Book.
+
+    AGENT_ACCESS: internal
+
+    AGENT_PURPOSE:
+        access: internal. Which installed package a module comes from, for the spell_id of a class from a library.
+        Melder kernel machinery: read it to understand the runtime, do not drive it directly.
+    """
+
+    __slots__ = Cleanable.__slots__ + ["_lock", "_answers", "_packages", "_names"]
+
+    # The answer for a module of no package.
+    UNKNOWN: ClassVar[str] = "?==?"
+
+    def __init__(self) -> None:
+        """
+        Start without any answer. Nothing is read before the first question.
+
+        Contract:
+            Owns its lock and three dictionaries: the answer for each module, what was read about each package, and
+            the names of the packages behind the first part of an import name.
+
+        Returns:
+            None.
+        """
+        super().__init__()
+        self._lock: threading.Lock = threading.Lock()
+        self._answers: Dict[str, str] = {}
+        self._packages: Dict[str, InstalledPackage] = {}
+        self._names: Dict[str, List[str]] = {}
+
+    def cleanup(self) -> None:
+        """
+        Drop everything that is kept.
+
+        Contract:
+            A second call does nothing. The owner calls it when nobody asks any more.
+
+        Threading:
+            Waits for a look-up that is running, and marks the object cleaned under the lock.
+
+        Returns:
+            None.
+        """
+        if self._cleaned:
+            return
+        with self._lock:
+            if self._cleaned:
+                return
+            self._cleaned = True
+            del self._answers
+            del self._packages
+            del self._names
+        del self._lock
+
+    def package_of(self, module: str) -> str:
+        """
+        Return the installed package that a module comes from.
+
+        Args:
+            module: The full name of an imported module, such as `google.cloud.storage.client`.
+
+        Returns:
+            str: `<package>==<version>`, or `UNKNOWN` when no package has the first part of that name.
+
+        Raises:
+            RuntimeError: If this object has been cleaned.
+
+        Threading:
+            Without a lock when the answer is there. Otherwise it's looked up under the lock. A thread that waited for
+            the same module finds everything read, and works out the same answer.
+        """
+        self.check_cleaned()
+        known = self._answers.get(module)
+        if known is None:
+            with self._lock:
+                self.check_cleaned()
+                known = self._answers[module] = self._look_up(module)
+        return known
+
+    def _look_up(self, module: str) -> str:
+        """
+        Find the package of a module that nobody has asked for yet (see the class Contract for the order).
+
+        Args:
+            module: The module's full name.
+
+        Returns:
+            str: `<package>==<version>`, or `UNKNOWN`.
+
+        Threading:
+            The caller holds the lock.
+        """
+        first_name = module.partition(".")[0]
+        file = self._file_of(module)
+        answers: List[str] = []
+
+        own = self._package(first_name)
+        if own is not None:
+            answers.append(f"{first_name}=={own.version}")
+            if self._holds(own, file):
+                return answers[0]
+
+        for name in self._names_behind(first_name):
+            package = self._package(name)
+            if package is None:
+                continue
+            answers.append(f"{name}=={package.version}")
+            if self._holds(package, file):
+                return answers[-1]
+        return answers[0] if answers else self.UNKNOWN
+
+    def _names_behind(self, first_name: str) -> List[str]:
+        """
+        Return the packages that install something under the first part of an import name.
+
+        Contract:
+            Searches all installed packages when the name isn't known yet, and keeps what it finds for every name. A
+            name without a package is kept, too, so that it isn't searched for again.
+
+        Args:
+            first_name: The part before the first dot, such as `google`.
+
+        Returns:
+            List[str]: The package names, each once and in alphabetical order. Empty when there is none.
+
+        Threading:
+            The caller holds the lock.
+        """
+        if first_name not in self._names:
+            for name, packages in importlib.metadata.packages_distributions().items():
+                self._names[name] = packages
+            self._names.setdefault(first_name, [])
+        return sorted(set(self._names[first_name]))
+
+    def _package(self, name: str) -> Optional[InstalledPackage]:
+        """
+        Return the version and the files of an installed package.
+
+        Contract:
+            Reads them the first time and keeps them. Its list of files is the `RECORD` that installers write; for a
+            package without one, `importlib.metadata` knows the older lists. A package without any list has no files
+            here. Compiled files in `__pycache__` are left out, because no module is ever loaded as one of them.
+
+        Args:
+            name: The package's name, in any spelling that `importlib.metadata` understands.
+
+        Returns:
+            Optional[InstalledPackage]: The package, or None when it isn't installed.
+
+        Threading:
+            The caller holds the lock.
+        """
+        package = self._packages.get(name)
+        if package is None:
+            try:
+                distribution = importlib.metadata.distribution(name)
+            except importlib.metadata.PackageNotFoundError:
+                return None
+            record = distribution.read_text("RECORD")
+            if record is None:
+                listed = [str(path) for path in distribution.files or []]
+            else:
+                listed = [row[0] for row in csv.reader(record.splitlines()) if row]
+            package = self._packages[name] = InstalledPackage(
+                version=distribution.version,
+                folder=str(pathlib.Path(str(distribution.locate_file(""))).resolve()),
+                files=frozenset(path for path in listed if "__pycache__" not in path),
+            )
+        return package
+
+    @staticmethod
+    def _file_of(module: str) -> Optional[pathlib.Path]:
+        """
+        Return the file that a module was loaded from.
+
+        Args:
+            module: The module's full name.
+
+        Returns:
+            Optional[pathlib.Path]: The resolved file, or None when the module isn't loaded or has no file.
+        """
+        loaded = sys.modules.get(module)
+        file = loaded.__dict__.get("__file__") if isinstance(loaded, types.ModuleType) else None
+        return pathlib.Path(file).resolve() if isinstance(file, str) else None
+
+    @staticmethod
+    def _holds(package: InstalledPackage, file: Optional[pathlib.Path]) -> bool:
+        """
+        Return whether a package lists a file as its own.
+
+        Args:
+            package: The package.
+            file: The resolved file of a module, or None when it has none.
+
+        Returns:
+            bool: True when the file is in the package's list.
+        """
+        if file is None or not file.is_relative_to(package.folder):
+            return False
+        return file.relative_to(package.folder).as_posix() in package.files
+================================================================================
+END FILE: src/melder/aether/spellbook/bind/installed_packages.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/bind/scan.py
@@ -85454,7 +85816,7 @@ END FILE: src/melder/aether/spellbook/bind/scan.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/bind/spell_code_digest.py
-CONTENT SHA256: 5175774c60332bddf5eab6417553464f8e7091db6c099fdadc77499316ecd8b6
+CONTENT SHA256: 1840b5e9df38dcb93a6f362b8c0ed83ee18e56745dd96f3f9637d5d315102e4d
 SOURCE ENCODING: utf-8
 ================================================================================
 import annotationlib
@@ -85465,7 +85827,6 @@ import enum
 import fractions
 import functools
 import hashlib
-import importlib.metadata
 import inspect
 import ipaddress
 import os
@@ -85482,6 +85843,7 @@ import weakref
 from typing import Any, ClassVar, Dict, FrozenSet, List, Optional, Tuple
 
 # Melder Imports
+from melder.aether.spellbook.bind.installed_packages import InstalledPackages
 from melder.aether.spellbook.spell_compiler.spell_examiner.inspectors.inspector_utility import InspectorUtility
 from melder.utilities.general_base.cleanable import Cleanable
 
@@ -85514,6 +85876,7 @@ class SpellCodeDigest(Cleanable):
         - Installed third-party code (decision B, the owner 2026-10-18): a class, metaclass or function whose module
           file lies under an installed site-packages directory is NAMED by its qualified name and distribution
           version, never digested; an object of such a class is its type, that version and its address-free repr.
+          The distribution is the one whose files hold that module (`InstalledPackages`, 0.2.8363, GitHub #463).
           Application code - the project's modules, `__main__`, editable installs, a module that cannot be located -
           is digested. Melder's own objects encode by type only (`ref:`); a Melder class in an MRO is code like any
           other (digested from source, named by version when installed).
@@ -85530,14 +85893,16 @@ class SpellCodeDigest(Cleanable):
           a class-level value unless nested in it). Those are other objects; when they are spells, their own ids move.
 
     Threading / Concurrency:
-        Holds no lock. Its memos are not thread-safe, so one instance serves one caller at a time: `Bind` calls it
+        Holds no lock. Its memos are not thread-safe, so one instance serves one caller at a time (the
+        `InstalledPackages` that many digests share has a lock of its own): `Bind` calls it
         under its own lock, and `Bind.spell_id_inspector` builds a fresh instance per call. Containers, instance
         dictionaries and class namespaces read from a target are copied in one call before they are walked, so a
         concurrent writer never makes a walk raise (the walk sees the data as it was at that copy).
 
     Lifecycle / Cleanup:
-        Owns four memos and nothing else: code-object digests (weakly keyed, so an entry leaves with its code
-        object), module locations, distribution versions and the import-name -> distribution map. Classes, functions
+        Owns two memos: code-object digests (weakly keyed, so an entry leaves with its code object) and module
+        locations. Borrows the Aether's `InstalledPackages`, which knows the package of each installed module, and
+        lets go of it at the end. A digest that wasn't given one makes its own, and ends it. Classes, functions
         and objects are encoded afresh at every call because they are mutable: an object is hashed as it is at bind,
         and a class-level value mutated at runtime moves the id. `cleanup()` clears and deletes the memos; it is
         idempotent, and every public method raises through `check_cleaned()` afterwards.
@@ -85565,8 +85930,8 @@ class SpellCodeDigest(Cleanable):
         "_code_memo",
         "_site_roots",
         "_third_party_memo",
-        "_version_memo",
-        "_distributions",
+        "_installed_packages",
+        "_owns_installed_packages",
     ]
 
     # The hash domain. Change it whenever the encoding below changes meaning, so an old id is never minted again for
@@ -85610,15 +85975,20 @@ class SpellCodeDigest(Cleanable):
     CONST_OPCODES: ClassVar[FrozenSet[int]] = frozenset(dis.hasconst)
     EXTENDED_ARG: ClassVar[int] = dis.opmap["EXTENDED_ARG"]
     DOCSTRING_FLAG: ClassVar[int] = inspect.CO_HAS_DOCSTRING
-    UNKNOWN_VERSION: ClassVar[str] = "?==?"
 
-    def __init__(self) -> None:
+    def __init__(self, installed_packages: Optional[InstalledPackages] = None) -> None:
         """
         Create a digest service with empty memos.
 
         Contract:
             - Starts with empty memos. The site-packages roots are discovered on first need (a module outside the
               standard library), so a digest that never meets one does no filesystem work.
+            - Borrows `installed_packages` when it's given, and never ends it. Without it, the digest makes one of its
+              own, which reads nothing before the first installed module, and ends it in `cleanup()`.
+
+        Args:
+            installed_packages: The Aether's, for a digest that works for a Book or a load. None for one that stands
+                alone.
 
         Returns:
             None.
@@ -85627,8 +85997,10 @@ class SpellCodeDigest(Cleanable):
         self._code_memo: weakref.WeakKeyDictionary[types.CodeType, str] = weakref.WeakKeyDictionary()
         self._site_roots: Optional[Tuple[str, ...]] = None
         self._third_party_memo: Dict[str, bool] = {}
-        self._version_memo: Dict[str, str] = {}
-        self._distributions: Optional[Dict[str, List[str]]] = None
+        self._owns_installed_packages: bool = installed_packages is None
+        self._installed_packages: InstalledPackages = (
+            InstalledPackages() if installed_packages is None else installed_packages
+        )
 
     def cleanup(self) -> None:
         """
@@ -85636,7 +86008,8 @@ class SpellCodeDigest(Cleanable):
 
         Contract:
             - Idempotent: a second call returns at once.
-            - Clears, then deletes, the memos and the site roots. Holds no other resource and no logger.
+            - Clears, then deletes, the memos and the site roots. Ends its `InstalledPackages` only when it made it
+              itself, and lets go of it either way. Holds no other resource and no logger.
             - Every public method raises RuntimeError through `check_cleaned()` afterwards.
 
         Threading:
@@ -85651,12 +86024,13 @@ class SpellCodeDigest(Cleanable):
         self._cleaned = True
         self._code_memo.clear()
         self._third_party_memo.clear()
-        self._version_memo.clear()
+        if self._owns_installed_packages:
+            self._installed_packages.cleanup()
         del self._code_memo
         del self._site_roots
         del self._third_party_memo
-        del self._version_memo
-        del self._distributions
+        del self._installed_packages
+        del self._owns_installed_packages
 
     def spell_id(self, target: Any) -> str:
         """
@@ -86724,42 +87098,7 @@ class SpellCodeDigest(Cleanable):
         else:
             module = self._function_module(value)
             qualified = module + "." + value.__qualname__
-        return qualified + " " + self._version(module if module is not None else "?")
-
-    def _version(self, module: str) -> str:
-        """
-        Return the distribution that installs a module's top-level package, with its version.
-
-        Contract:
-            - `importlib.metadata.version(<top-level name>)` first; when the import name is no distribution name,
-              `packages_distributions()` (read once per digest; the first distribution in sorted order). Memoized per
-              top-level name.
-
-        Args:
-            module: The module name.
-
-        Returns:
-            str: `<dist>==<version>`, or `?==?` when none is found.
-        """
-        top = module.partition(".")[0]
-        known = self._version_memo.get(top)
-        if known is not None:
-            return known
-        text = self.UNKNOWN_VERSION
-        try:
-            text = f"{top}=={importlib.metadata.version(top)}"
-        except importlib.metadata.PackageNotFoundError:
-            if self._distributions is None:
-                self._distributions = {name: list(dists) for name, dists in
-                                       importlib.metadata.packages_distributions().items()}
-            names = sorted(self._distributions.get(top) or [])
-            if names:
-                try:
-                    text = f"{names[0]}=={importlib.metadata.version(names[0])}"
-                except importlib.metadata.PackageNotFoundError:
-                    text = self.UNKNOWN_VERSION
-        self._version_memo[top] = text
-        return text
+        return qualified + " " + self._installed_packages.package_of(module if module is not None else "?")
 
     @staticmethod
     def _sha(text: str) -> str:
@@ -120800,7 +121139,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_4.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_5.py
-CONTENT SHA256: 2f6e7c62b3b438e7e21676801c0717f62b6cf7cd2c3a5fd96975d3ea8b634abe
+CONTENT SHA256: 2956d0c71e8568d07114c5ed4a2d4f3ffd0ae03dccf8df5db98b25498ad4033f
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Callable, Collection, Dict, List, Mapping, Optional, Set
@@ -121160,6 +121499,7 @@ class CompilerPhase5:
             take_root_blueprint: Callable[[str], Optional[RootResolutionBlueprint]],
             spell_lookup: Dict[str, Spell],
             root_builder: SpellSystemRootBlueprintBuilder,
+            spellspace_scoped_spell_ids: Set[str],
             publication_spell_ids: Collection[str],
     ) -> None:
         """
@@ -121174,6 +121514,8 @@ class CompilerPhase5:
             - Does not invalidate artifacts on excluded dependency spells.
             - Each constructed spell gets its own blueprint, a root's from
               `take_root_blueprint` and any other built for it, and owns it.
+              Both kinds know whether the spell needs a spell space (until
+              0.2.8362 only a root's did, GitHub #413).
             - Existing-creation spells get no blueprint; their later-phase
               state is invalidated like any other target's.
         Args:
@@ -121186,6 +121528,8 @@ class CompilerPhase5:
                 Visible spell_id -> spell map.
             root_builder:
                 Builder used for per-spell fallback blueprints.
+            spellspace_scoped_spell_ids:
+                The snapshot's spells that live as long as a spell space.
             publication_spell_ids:
                 Canonical publication scope: owned IDs for a conduit-wide pass,
                 or the selected target ID for a target-local pass. The caller
@@ -121208,6 +121552,7 @@ class CompilerPhase5:
                 blueprint = root_builder.build_blueprint_for_spell_id(
                     root_spell_id=spell_id,
                     snapshot=snapshot,
+                    spellspace_scoped_spell_ids=spellspace_scoped_spell_ids,
                 )
             self._set_root_blueprint_phase5(
                 spell_instance,
@@ -121412,6 +121757,7 @@ class CompilerPhase5:
             take_root_blueprint=run_artifacts.take_blueprint,
             spell_lookup=spell_lookup,
             root_builder=root_builder,
+            spellspace_scoped_spell_ids=spellspace_scoped_spell_ids,
             publication_spell_ids=spellbook._spells_by_id.keys(),
         )
         self._invalidate_later_phases(spell, artifact)
@@ -121565,6 +121911,7 @@ class CompilerPhase5:
             take_root_blueprint=local_root_blueprints.get,
             spell_lookup=spell_lookup,
             root_builder=root_builder,
+            spellspace_scoped_spell_ids=spellspace_scoped_spell_ids,
             publication_spell_ids=(target_spell_id,),
         )
 
@@ -147604,7 +147951,7 @@ END FILE: src/melder/aether/spellbook/spellbinder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook.py
-CONTENT SHA256: 7946895d5b214ddabce1703b51f0fe83c68098f4d94c4420f4418563e1ef1539
+CONTENT SHA256: 36823ea5562906854da6a937422be03bfe61926b297e3bf96301d5a563994764
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -148009,7 +148356,11 @@ class Spellbook(Cleanable):
         self._spellbook_validation_required: bool = True
 
         # Binding system
-        self._bind: Bind = Bind(self, initial_hooks=self._configuration.get_bind_hooks())
+        self._bind: Bind = Bind(
+            self,
+            initial_hooks=self._configuration.get_bind_hooks(),
+            installed_packages=self._aether._installed_packages,
+        )
 
         # Publish only the completed Book; configuration refusal leaves no live
         # registry reference to an object whose remaining fields never initialized.
@@ -150077,7 +150428,7 @@ class Spellbook(Cleanable):
             RuntimeError: This Spellbook has been cleaned.
         """
         self.check_cleaned()
-        spell_id = Bind.spell_id_inspector(target)
+        spell_id = Bind.spell_id_inspector(target, self._aether._installed_packages)
         return spell_id if self._spell_id_registered(spell_id) else None
 
     def check_if_bound(self, target: Any) -> bool:
@@ -150757,7 +151108,7 @@ class Spellbook(Cleanable):
                                 aetheric_frame,
                             )
                             return candidate_spell_id if found else None
-            spell_id = self._bind.spell_id_inspector(spell)
+            spell_id = self._bind.spell_id_inspector(spell, self._aether._installed_packages)
             found = self._aether._check_for_spell(spell_id, aetheric_frame)
             return spell_id if found else None
         except Exception as e:
@@ -180252,7 +180603,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/load_admission.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/load_collisions.py
-CONTENT SHA256: 8c53b5a435777f5d44d35e4a131dbc2e510c73c5d294d757b9a29e32cabe6185
+CONTENT SHA256: 56129f1a7917dea8e25f14eb2f10a915cd6dbe03331a7605dadd0f9350df81fa
 SOURCE ENCODING: utf-8
 ================================================================================
 import sys
@@ -180564,7 +180915,7 @@ class LoadCollisions:
             aether._spell_id_registry if aether.process_wide_unique_spell_ids else None
         )
         rows: List[Dict[str, str]] = []
-        digest = SpellCodeDigest() if aether.list_frame_names() else None
+        digest = SpellCodeDigest(aether._installed_packages) if aether.list_frame_names() else None
         try:
             for custody_key, crystal in custody.items():
                 frame_name = frame_of_book.get(str(crystal.get("spellbook_id")))
@@ -289784,9 +290135,10 @@ END FILE: src/melder/utilities/caching_system/asset_cache.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/caching_system/caching_system.py
-CONTENT SHA256: 33dd9f6cf240bc65fa196212ad26761aa164038487162091b585db92d5bbcea3
+CONTENT SHA256: c4f99511d7ce9ecf572d7d66a8c15221becba1809a910e2c300c91d7b5cdec13
 SOURCE ENCODING: utf-8
 ================================================================================
+import hashlib
 import logging
 import marshal
 import os
@@ -289896,8 +290248,13 @@ class CachingSystem(Cleanable):
           last staged. The executor tier admits a full hit only when the live
           world carries the same stamp; "" (an empty store, or a bundle
           written without the field) never matches, so the rule fails closed.
+        - Since generation 29 the file ends with a checksum: the SHA-256 digest
+          (`CHECKSUM_SIZE` bytes) of everything before it. A load compares it
+          before it decodes anything.
         - Integrity is regeneration-based: a corrupt or version-mismatched
-          bundle is treated as a cold cache, not repaired.
+          bundle is treated as a cold cache, not repaired. A bundle that is
+          damaged inside, cut short or empty doesn't match its checksum, and
+          counts as corrupt (0.2.8363, GitHub #484).
         - Persisted plans require the exact installed Melder release as well as
           the cache-format generation and Python interpreter tag. A missing or
           different release stamp makes the whole bundle cold before any spell
@@ -290067,6 +290424,10 @@ class CachingSystem(Cleanable):
     # key no longer holds the types (payload format 4), and a row holds a
     # reference to every value of an `override`. A release change already
     # cold-starts every bundle (version 9); the bump records why.
+    # Version 29 retires bundles without a checksum at their end (0.2.8363,
+    # GitHub #484). A file that was damaged inside could still be decoded, and
+    # then `conjure` or the first meld raised. A release change already
+    # cold-starts every bundle (version 9); the bump records why.
     CACHE_VERSION_HISTORY: ClassVar[Mapping[int, str]] = MappingProxyType({
         1: "legacy_executor_payloads",
         2: "decoded_manifest_package_payloads",
@@ -290096,8 +290457,11 @@ class CachingSystem(Cleanable):
         26: "class_lookup_bare_spells",
         27: "class_lookup_hidden_providers",
         28: "world_stamp_parameter_meanings",
+        29: "checksum_at_the_end",
     })
     CURRENT_VERSION: ClassVar[int] = max(CACHE_VERSION_HISTORY)
+    # The bytes that a SHA-256 digest takes at the end of the file.
+    CHECKSUM_SIZE: ClassVar[int] = hashlib.sha256().digest_size
 
     # Structural payloads are value-addressed: marshal format 2 carries no
     # back-references, so equal values always give equal bytes (see
@@ -290711,6 +291075,13 @@ class CachingSystem(Cleanable):
         """
         Load cache state from disk or initialize an empty cache dict.
 
+        Contract:
+            - Compares the checksum at the end of the file first, and decodes only
+              what matches it.
+            - A file that can't be read, doesn't match, or that
+              `_normalize_loaded_cache_data` refuses gives one warning and an
+              empty cache. It never raises for what is in the file.
+
         Returns:
             None.
         """
@@ -290721,7 +291092,10 @@ class CachingSystem(Cleanable):
 
         try:
             raw_bytes = bundle_path.read_bytes()
-            loaded_cache_data = marshal.loads(raw_bytes)
+            content = memoryview(raw_bytes)[:-self.CHECKSUM_SIZE]
+            if hashlib.sha256(content).digest() != raw_bytes[-self.CHECKSUM_SIZE:]:
+                raise ValueError("the file doesn't match its checksum, so it is damaged or incomplete")
+            loaded_cache_data = marshal.loads(content)
             self._cache_data = self._normalize_loaded_cache_data(
                 loaded_cache_data
             )
@@ -290842,6 +291216,7 @@ class CachingSystem(Cleanable):
               the bundle on disk.
             - Persists the release stamped when this envelope was created or
               accepted; never assigns a new release to retained old payloads.
+            - Ends the file with the checksum of the envelope.
             - Replaces `_cache_data` with the written envelope only after the
               rename. An OSError of the folder, the temp write or the rename
               removes the temp file this save started
@@ -290869,6 +291244,7 @@ class CachingSystem(Cleanable):
             "world_stamp": self._cache_data["world_stamp"],
         }
         serialized_cache_data = marshal.dumps(cache_data)
+        serialized_cache_data += hashlib.sha256(serialized_cache_data).digest()
         temp_bundle_path = self._temp_bundle_path()
         # Set just before the temp write, so a refusal of the folder never
         # tries to remove a temp file this save did not start.

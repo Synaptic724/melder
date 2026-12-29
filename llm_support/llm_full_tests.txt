@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 9600f25d3fc1587e9ac5184160b0dbf8faa3ceb65d26c47f02bbf7c4673ef307
-FILE COUNT: 1315
+SOURCE FINGERPRINT: b9e20cfb3d3cfc4d49a9ed3cc149b7391dfdac61c61ef99c483ded33223058e0
+FILE COUNT: 1323
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -1633,6 +1633,102 @@ def names_of_links(conduit: Conduit) -> List[str]:
     return sorted(str(peer.name) for peer in conduit._conduit_ward._get_links())
 ================================================================================
 END FILE: tests/_linked_roots_support.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/_made_up_packages_support.py
+CONTENT SHA256: 73338b9540d70b3dc88e5d95dbb22f213289d0600d877f731f936a3702cc066e
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Shared helper for tests about installed packages: a folder that Python takes for site-packages (wave 4 of #497).
+
+The packages in it are made up. Each has its modules, and a `.dist-info` folder that lists them, as pip writes it.
+"""
+import importlib
+import shutil
+import sys
+from pathlib import Path
+from typing import Any, Dict, List
+
+import pytest
+
+from melder.aether.spellbook.bind.spell_code_digest import SpellCodeDigest
+
+
+class MadeUpSite:
+    """
+    A site-packages folder of its own for one test.
+
+    Contract:
+        - Its packages can be imported, and `importlib.metadata` finds them beside the real ones.
+        - A `SpellCodeDigest` takes what is in it for installed code.
+        - `end()` forgets every module that was imported from it. The fixture's `monkeypatch` undoes the rest.
+    """
+
+    def __init__(self, folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        """
+        Make the folder, and put it in front of Python's search path.
+
+        Args:
+            folder: Where to make it.
+            monkeypatch: Undoes the changes to the search path and to the digest.
+        """
+        self.folder: Path = folder / "site-packages"
+        self.folder.mkdir()
+        self._modules: List[str] = []
+        monkeypatch.syspath_prepend(str(self.folder))
+        real = SpellCodeDigest._discover_site_roots()
+        root = str(self.folder.resolve()) + ("\\" if sys.platform == "win32" else "/")
+        monkeypatch.setattr(SpellCodeDigest, "_discover_site_roots", staticmethod(lambda: (root, *real)))
+
+    def install(self, name: str, version: str, files: Dict[str, str], listed: bool = True) -> None:
+        """
+        Install a package, or another version of it.
+
+        Args:
+            name: Its install name.
+            version: Its version.
+            files: The path of each file in the folder, and its text.
+            listed: False leaves out the list of its files, as some other installers do.
+        """
+        for old in self.folder.glob(f"{name.replace('-', '_')}-*.dist-info"):
+            shutil.rmtree(old)
+        info = self.folder / f"{name.replace('-', '_')}-{version}.dist-info"
+        info.mkdir()
+        (info / "METADATA").write_text(f"Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n", encoding="utf-8")
+        for path, text in files.items():
+            (self.folder / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.folder / path).write_text(text, encoding="utf-8")
+        if listed:
+            rows = [f"{info.name}/METADATA,,", *(f"{path},sha256=made-up,1" for path in files), f"{info.name}/RECORD,,"]
+            (info / "RECORD").write_text("\n".join(rows) + "\n", encoding="utf-8")
+        else:
+            (info / "top_level.txt").write_text("\n".join({path.split("/")[0] for path in files}) + "\n",
+                                                encoding="utf-8")
+        importlib.invalidate_caches()
+
+    def load(self, module: str) -> Any:
+        """
+        Import a module, and remember to forget it.
+
+        Args:
+            module: Its name.
+
+        Returns:
+            Any: The module.
+        """
+        loaded = importlib.import_module(module)
+        parts = module.split(".")
+        self._modules += [".".join(parts[:end]) for end in range(1, len(parts) + 1)]
+        return loaded
+
+    def end(self) -> None:
+        """Forget every module that was imported from the folder."""
+        for module in self._modules:
+            sys.modules.pop(module, None)
+        self._modules.clear()
+================================================================================
+END FILE: tests/_made_up_packages_support.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/_nexus_viewer_matrix_support.py
@@ -7256,6 +7352,111 @@ def test_leases_and_changes_at_the_same_time_never_miss_the_pool() -> None:
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_managed_consumer_keeps_its_pool.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_pools_limit_after_an_override.py
+CONTENT SHA256: 54659a0ba558aa5996f8f4cad06fd3333c3d1a1f4514e56eed834d5b667ea3a6
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: a pool's limit after objects that were built with an `override` have come back (wave 4 of #497; #459, D75).
+
+Such an object doesn't count while it's out. Once it's back, the pool can lend out more than its limit one time. When
+those come back, the surplus is closed, and the limit holds again. Until 0.2.8362 it never held again: each surplus
+object that was closed also took one off the count.
+"""
+from typing import Any, Dict, Iterator, List, Tuple
+
+import pytest
+
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.creations.release_managed_spell import ReleaseManagedSpell
+from melder.utilities.custom_exceptions.managed_spell_exhausted_error import ManagedSpellExhaustedError
+from tests._threads_beside_changes_support import make_class, new_book, reset_aether
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Isolate each test behind a fresh Aether."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+def pooled(limit: int, mode: str) -> Tuple[Conduit, type, List[Any]]:
+    """
+    Conjure a root with a pool of `Item`.
+
+    Args:
+        limit: The pool's limit.
+        mode: `limited_quantity` or `queue`, which waits a moment before it refuses.
+
+    Returns:
+        Tuple: The root, the class, and the list of its closed objects.
+    """
+    closed: List[Any] = []
+
+    def __init__(self: Any, size: int = 1) -> None:
+        """Keep the size, which an override can change."""
+        self.size = size
+
+    item = make_class("Item", __init__=__init__, close=lambda self: closed.append(self))
+    book = new_book(f"{mode}-{limit}", disposal=["close"])
+    options: Dict[str, Any] = {"managed_spell_timeout_seconds": 0.02} if mode == "queue" else {}
+    book.bind(spell=item, existence="managed_spell_quantity", permissions="create", managed_spell_mode=mode,
+              managed_spell_limit=limit, **options)
+    return book.conjure(dynamic=True, name="root"), item, closed
+
+
+def lend_as_many_as_possible(root: Conduit) -> int:
+    """
+    Lease until the pool refuses, and give everything back.
+
+    Args:
+        root: The pool's root.
+
+    Returns:
+        int: How many were out at once.
+    """
+    out: List[Any] = []
+    with pytest.raises(ManagedSpellExhaustedError):
+        while len(out) < 50:
+            out.append(root.meld("Item"))
+    ReleaseManagedSpell().release_all(out)
+    return len(out)
+
+
+@pytest.mark.parametrize("mode", ["limited_quantity", "queue"])
+@pytest.mark.parametrize(("limit", "overrides"), [(1, 1), (2, 1), (2, 3), (5, 3)])
+def test_the_limit_holds_again_once_the_surplus_has_come_back(mode: str, limit: int, overrides: int) -> None:
+    """At most one time, it lends out as many more as there were overrides. Each surplus object is closed once."""
+    root, item, closed = pooled(limit, mode)
+    ordinary = root.meld("Item")
+    special = [root.meld("Item", override={"size": 9}) for _ in range(overrides)]
+    ReleaseManagedSpell().release_all([*special, ordinary])
+
+    first = lend_as_many_as_possible(root)
+    later = [lend_as_many_as_possible(root) for _ in range(3)]
+
+    assert first <= limit + overrides
+    assert later == [limit] * 3
+    assert len(set(map(id, closed))) == len(closed), "nothing is closed twice"
+    (pool,) = ReleaseManagedSpell().describe(item)
+    assert (pool["count"], pool["idle_count"], pool["out_count"]) == (limit, limit, 0)
+
+
+def test_an_object_with_an_override_doesnt_count_while_its_out() -> None:
+    """The pool is at its limit, and such a meld still works. That stays as decided on 2026-10-16."""
+    root, _, _ = pooled(1, "limited_quantity")
+    ordinary = root.meld("Item")
+
+    special = root.meld("Item", override={"size": 9})
+
+    assert (ordinary.size, special.size) == (1, 9)
+    with pytest.raises(ManagedSpellExhaustedError):
+        root.meld("Item")
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_pools_limit_after_an_override.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_root_ends_beside_linked_roots.py
 CONTENT SHA256: 196f6eebd7314e55f54f83a44cef830af5fb523d610afea2401c0cd4f2232dad
 SOURCE ENCODING: utf-8
@@ -8125,6 +8326,82 @@ def test_a_transfer_to_a_root_that_has_ended_is_refused() -> None:
     assert roots["old"].meld("Item") is not None
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_transfer_beside_own_objects.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_an_ended_child_opens_nothing.py
+CONTENT SHA256: ac5092143bee82247ca52e91e345127b8dcc7e9f3e2f72f92c7fff08c2ac27dd
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: a child conduit that has ended can't open a child (wave 4 of #497; #480).
+
+A child goes back to its root's pool when it ends, and is used again. Until 0.2.8362 it could still open a child then.
+The pool handed it out to itself, and from then on its cleanup raised.
+"""
+from typing import Iterator, Optional
+
+import pytest
+
+from melder.aether.conduit.conduit import Conduit
+from tests._threads_beside_changes_support import make_class, new_book, reset_aether
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Isolate each test behind a fresh Aether."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+@pytest.fixture
+def root() -> Conduit:
+    """A root that can build an `Item` in each of its children."""
+    book = new_book("children")
+    book.bind(spell=make_class("Item"), existence="unique_per_conduit", permissions="create")
+    return book.conjure(dynamic=True, name="root")
+
+
+@pytest.mark.parametrize("name", [None, "inner"])
+def test_an_ended_child_is_refused_as_a_parent(root: Conduit, name: Optional[str]) -> None:
+    """The error says why. A second end does nothing, as always, and no child was made."""
+    child = root.create_lesser_conduit()
+    child.cleanup()
+
+    with pytest.raises(RuntimeError, match="ended|not a pooled conduit"):
+        child.create_lesser_conduit(name=name)
+
+    child.cleanup()
+    assert root.create_lesser_conduit() is child, "it's still in the pool, once"
+
+
+def test_its_with_block_is_refused_as_well(root: Conduit) -> None:
+    """`enter_lesser_conduit` opens a child in the same way."""
+    child = root.create_lesser_conduit()
+    child.cleanup()
+
+    with pytest.raises(RuntimeError, match="has ended"):
+        with child.enter_lesser_conduit():
+            raise AssertionError("it opened a child")
+
+
+def test_after_the_refusal_the_pool_and_the_root_work_as_before(root: Conduit) -> None:
+    """The child is handed out again, melds, opens a child of its own, and all of them end."""
+    child = root.create_lesser_conduit()
+    child.cleanup()
+    with pytest.raises(RuntimeError):
+        child.create_lesser_conduit()
+
+    again = root.create_lesser_conduit()
+    inner = again.create_lesser_conduit()
+
+    assert inner is not again
+    assert type(again.meld("Item")).__name__ == type(inner.meld("Item")).__name__ == "Item"
+    assert again.meld("Item") is not inner.meld("Item")
+    again.cleanup()
+    root.cleanup()
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_an_ended_child_opens_nothing.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_annotation_address_matching.py
@@ -29872,6 +30149,233 @@ def test_component_spell_contract_broadcast_override_targets_dual_dependencies()
         owner.cleanup()
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_spell_contracts.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_spells_that_need_a_spell_space.py
+CONTENT SHA256: 05e0e2501258b2dbc9c8c4107c12a85c16ce7f89563889535c25f6fb86f86d16
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: a spell that needs a spell space, melded through a conduit (wave 4 of #497; #413, #471).
+
+A class that lives as long as a spell space can only be built in one, and so can a class that takes such an object. A
+conduit refuses both and says why. Until 0.2.8362 that error only came while nothing else was built on the class;
+otherwise an internal one did. And the conduit went by the last check, also when a new one was owed. So a class was
+still refused after what it takes had been put right, and it was let through after that had come to need a spell space.
+"""
+from typing import Any, Iterator, Tuple
+
+import pytest
+
+from melder.aether.conduit.conduit import Conduit
+from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
+from tests._threads_beside_changes_support import make_class, new_book, reset_aether
+
+NEEDS_A_SPACE = "must be built from a spellspace"
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Isolate each test behind a fresh Aether."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+def class_that_takes(name: str, part: type) -> type:
+    """
+    Make a class whose constructor takes an object of another class, by its type.
+
+    Args:
+        name: The new class's name.
+        part: What it takes. It keeps it as `part`.
+
+    Returns:
+        type: The new class.
+    """
+    def __init__(self: Any, part: part) -> None:
+        """Keep what came."""
+        self.part = part
+
+    return make_class(name, __init__=__init__)
+
+
+def three_in_a_row(dynamic: bool) -> Conduit:
+    """
+    Conjure a root with a Whole that takes a Middle, which takes a Part that lives as long as a spell space.
+
+    Args:
+        dynamic: Whether the world is dynamic.
+
+    Returns:
+        Conduit: The root.
+    """
+    book = new_book("row")
+    part = make_class("Part")
+    middle = class_that_takes("Middle", part)
+    book.bind(spell=part, existence="unique_per_spell_space", permissions="create")
+    book.bind(spell=middle, existence="many", permissions="create")
+    book.bind(spell=class_that_takes("Whole", middle), existence="many", permissions="create")
+    return book.conjure(dynamic=dynamic, name="root")
+
+
+def report_on_a_session(session_lives: str, report_lives: str) -> Tuple[Conduit, type, str]:
+    """
+    Conjure a dynamic root with a Report that takes a Session.
+
+    Args:
+        session_lives: The Session's existence.
+        report_lives: The Report's existence.
+
+    Returns:
+        Tuple: The root, the Session's class, and its spell id.
+    """
+    book = new_book("report")
+    session = make_class("Session")
+    spell_id = book.bind(spell=session, existence=session_lives, permissions="create")
+    book.bind(spell=class_that_takes("Report", session), existence=report_lives, permissions="create")
+    return book.conjure(dynamic=True, name="root"), session, spell_id
+
+
+def bind_again(root: Conduit, session: type, spell_id: str, lives: str) -> None:
+    """
+    Give the Session another existence.
+
+    Args:
+        root: Its root.
+        session: Its class.
+        spell_id: Its spell id, which stays the same.
+        lives: The new existence.
+    """
+    root.cleanup_spell(spell_id=spell_id)
+    assert root.bind(spell=session, existence=lives, permissions="create") == spell_id
+
+
+# --- the error, whatever is built on the class
+
+
+@pytest.mark.parametrize("dynamic", [True, False])
+@pytest.mark.parametrize("name", ["Part", "Middle", "Whole"])
+def test_a_conduit_refuses_it_and_says_why(name: str, dynamic: bool) -> None:
+    """Each time, and also after a spell space has built it."""
+    root = three_in_a_row(dynamic)
+
+    with pytest.raises(RuntimeError, match=f"'{name}'.*{NEEDS_A_SPACE}"):
+        root.meld(name)
+    with root.enter_spellspace() as space:
+        assert type(space.meld(name)).__name__ == name
+    with pytest.raises(RuntimeError, match=f"'{name}'.*{NEEDS_A_SPACE}"):
+        root.meld(name)
+
+
+@pytest.mark.parametrize("dynamic", [True, False])
+def test_a_second_start_from_the_saved_plans_refuses_it_in_the_same_way(dynamic: bool) -> None:
+    """The plans come from the cache then, and what needs a spell space is still known."""
+    three_in_a_row(dynamic).cleanup()
+    reset_aether()
+    root = three_in_a_row(dynamic)
+    assert len(set(root._spellbook._get_or_create_caching_system().cached_spell_ids)) == 3
+
+    for name in ("Part", "Middle", "Whole"):
+        with pytest.raises(RuntimeError, match=f"'{name}'.*{NEEDS_A_SPACE}"):
+            root.meld(name)
+
+
+# --- a check that is owed comes first
+
+
+def test_a_refused_meld_doesnt_decide_the_next_one() -> None:
+    """The Report lives longer than its Session, so it's refused for that. Then the Session is put right."""
+    root, session, spell_id = report_on_a_session("unique", "unique")
+    bind_again(root, session, spell_id, "unique_per_spell_space")
+    for _ in range(2):
+        with pytest.raises(SpellbookValidationError, match="Report"):
+            root.meld("Report")
+
+    bind_again(root, session, spell_id, "unique")
+
+    assert isinstance(root.meld("Report").part, session)
+
+
+@pytest.mark.parametrize("asked_before", [True, False])
+def test_it_can_be_melded_as_soon_as_nothing_in_it_needs_a_spell_space(asked_before: bool) -> None:
+    """It takes no refused meld before, and no `validate_resolution()` after."""
+    root, session, spell_id = report_on_a_session("unique_per_spell_space", "many")
+    if asked_before:
+        with pytest.raises(RuntimeError, match=NEEDS_A_SPACE):
+            root.meld("Report")
+
+    bind_again(root, session, spell_id, "unique")
+
+    assert isinstance(root.meld("Report").part, session)
+
+
+def test_it_is_refused_as_soon_as_something_in_it_needs_a_spell_space() -> None:
+    """The first meld after the change says so, and a spell space can build it."""
+    root, session, spell_id = report_on_a_session("unique", "many")
+    assert isinstance(root.meld("Report").part, session)
+
+    bind_again(root, session, spell_id, "unique_per_spell_space")
+
+    for _ in range(2):
+        with pytest.raises(RuntimeError, match=f"'Report'.*{NEEDS_A_SPACE}"):
+            root.meld("Report")
+    with root.enter_spellspace() as space:
+        assert isinstance(space.meld("Report").part, session)
+
+
+# --- the calls that only look
+
+
+def test_the_calls_that_only_look_dont_go_by_a_check_that_is_out_of_date() -> None:
+    """They never run a check. While one is owed, they say what is there, as for any other spell."""
+    root, session, spell_id = report_on_a_session("unique", "unique")
+    bind_again(root, session, spell_id, "unique_per_spell_space")
+    with pytest.raises(SpellbookValidationError):
+        root.meld("Report")
+    bind_again(root, session, spell_id, "unique")
+
+    assert root.has_live_creation("Report") is False
+    assert root.describe_live_creation_status("Report")["is_live"] is False
+    with pytest.raises(ValueError, match="not live"):
+        root.meld_existing_spell("Report")
+
+    report = root.meld("Report")
+    assert root.has_live_creation("Report") is True
+    assert root.meld_existing_spell("Report") is report
+
+
+def test_a_part_that_was_only_checked_along_with_its_user_isnt_refused_by_its_old_mark() -> None:
+    """The meld of the Whole reads the Middle anew, and leaves the Middle's own check to the Middle's next meld."""
+    root = three_in_a_row(True)
+    with root.enter_spellspace() as space:
+        part = type(space.meld("Part"))
+    bind_again(root, part, root._spellbook.registered_spell_id(part), "unique")
+    assert type(root.meld("Whole")).__name__ == "Whole"
+
+    assert root.has_live_creation("Middle") is False
+    assert type(root.meld("Middle")).__name__ == "Middle"
+
+
+@pytest.mark.parametrize("name", ["Part", "Middle", "Whole"])
+def test_the_calls_that_only_look_refuse_what_a_current_check_has_found(name: str) -> None:
+    """A conduit's stores can't answer for a spell space."""
+    root = three_in_a_row(True)
+
+    for look in (root.has_live_creation, root.describe_live_creation_status, root.meld_existing_spell):
+        with pytest.raises(RuntimeError, match=f"'{name}'.*{NEEDS_A_SPACE}"):
+            look(name)
+
+
+def test_a_class_for_a_spell_space_is_refused_also_while_a_check_is_owed() -> None:
+    """What it is bound as can't be out of date."""
+    root, session, spell_id = report_on_a_session("unique", "unique_per_spell_space")
+    bind_again(root, session, spell_id, "unique_per_spell_space")
+
+    with pytest.raises(RuntimeError, match=f"'Report'.*{NEEDS_A_SPACE}"):
+        root.has_live_creation("Report")
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_spells_that_need_a_spell_space.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_spellspace_creations.py
@@ -76042,6 +76546,133 @@ def test_component_spellbook_reactivate_contracted_spell_rejects_non_parked() ->
 END FILE: tests/component/melder/spellbook/test_spellbook_component_contracts.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_damaged_cache_file.py
+CONTENT SHA256: f8da3f5429605b65c7521293acd2f4f4e424cd23ffa7e8b5a72b341d8f500b28
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: a cache file that is damaged inside stops nothing (wave 4 of #497; #484).
+
+A program saves the plans of its spells, and starts faster with them. Until 0.2.8362 only a file that couldn't be read
+at all counted as unreadable. With one changed bit inside, `conjure` or the first meld could raise. Now the file ends
+with a checksum of the rest.
+"""
+import random
+from pathlib import Path
+from typing import Callable, Iterator, Tuple
+
+import pytest
+
+from melder.aether.conduit.conduit import Conduit
+from tests._threads_beside_changes_support import new_book, reset_aether
+
+
+class Item:
+    """What a Part takes."""
+
+
+class Part:
+    """Takes an Item by its type."""
+
+    def __init__(self, item: Item) -> None:
+        """Keep the Item."""
+        self.item = item
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Isolate each test behind a fresh Aether."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+def start(frame: str) -> Tuple[Conduit, Path]:
+    """
+    Start the program: a new Aether, the same two classes, and the same names.
+
+    Args:
+        frame: The frame's name. It also names the cache file.
+
+    Returns:
+        Tuple: The root, and where its plans are saved.
+    """
+    reset_aether()
+    book = new_book(frame)
+    book.bind(spell=Item, existence="unique")
+    book.bind(spell=Part, existence="unique")
+    root = book.conjure(name="root")
+    return root, book._get_or_create_caching_system().bundle_path
+
+
+def saved(frame: str) -> Tuple[Path, bytes]:
+    """
+    Run the program once, so that its plans are saved.
+
+    Args:
+        frame: The frame's name.
+
+    Returns:
+        Tuple: The cache file, and what is in it.
+    """
+    root, file = start(frame)
+    assert isinstance(root.meld("Part").item, Item)
+    root.cleanup()
+    whole = file.read_bytes()
+    assert len(whole) > 1000
+    return file, whole
+
+
+def test_a_file_with_one_changed_bit_is_built_anew() -> None:
+    """At forty places all over the file, the checksum included. The program starts, melds, and saves a whole file."""
+    file, whole = saved("bits")
+    places = random.Random(484).sample(range(len(whole)), 39) + [len(whole) - 1]
+
+    for place in places:
+        damaged = bytearray(whole)
+        damaged[place] ^= 1 << (place % 8)
+        file.write_bytes(bytes(damaged))
+
+        root, _ = start("bits")
+        part = root.meld("Part")
+        assert type(part) is Part and type(part.item) is Item, f"a changed bit in byte {place}"
+        root.cleanup()
+        assert len(file.read_bytes()) == len(whole), f"after a changed bit in byte {place}"
+
+
+@pytest.mark.parametrize("damage", [
+    pytest.param(lambda whole: b"", id="empty"),
+    pytest.param(lambda whole: whole[:20], id="shorter-than-a-checksum"),
+    pytest.param(lambda whole: whole[: len(whole) // 2], id="cut-in-half"),
+    pytest.param(lambda whole: whole[:-32], id="without-its-checksum"),
+    pytest.param(lambda whole: whole + b"more", id="longer"),
+])
+def test_a_file_of_another_length_is_built_anew(damage: Callable[[bytes], bytes]) -> None:
+    """Somebody stopped a copy halfway, or something was added."""
+    file, whole = saved("length")
+    file.write_bytes(damage(whole))
+
+    root, _ = start("length")
+
+    assert isinstance(root.meld("Part").item, Item)
+    root.cleanup()
+    assert len(file.read_bytes()) == len(whole)
+
+
+def test_a_whole_file_is_still_used() -> None:
+    """The second start has every plan from the file, and doesn't write it again."""
+    file, _ = saved("whole")
+    before = file.stat().st_mtime_ns
+
+    root, _ = start("whole")
+
+    assert set(root._spellbook._get_or_create_caching_system().cached_spell_ids) == set(root._spellbook._spell_id_pool)
+    assert isinstance(root.meld("Part").item, Item)
+    assert file.stat().st_mtime_ns == before
+================================================================================
+END FILE: tests/component/melder/spellbook/test_spellbook_component_damaged_cache_file.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_direct_spell_cleanup_lock_order.py
 CONTENT SHA256: ae246519c5b416a69a1e06a45438a28e515713ced023979dc2b7ed173a0cbd88
 SOURCE ENCODING: utf-8
@@ -80093,6 +80724,133 @@ def test_notch_still_moves_the_index_to_a_version_parked_on_it() -> None:
 END FILE: tests/component/melder/spellbook/test_spellbook_component_notch_seam_checks_incoming_first.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_one_package_lookup_for_all_books.py
+CONTENT SHA256: 3ec4d51d3f69167469cfc210cd09068a9c6afd05900d50c82faea2de628ff724
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: all Books of a program share what is known about the installed packages (wave 4 of #497; #463, #486).
+
+A program that binds many classes of a package whose install name isn't its import name had all installed packages
+searched once for each Book, and once more for each question about a class. With 71 packages, 20 Books took 2.3 seconds.
+Now the Aether owns the answers, and ends them.
+"""
+import importlib.metadata
+from pathlib import Path
+from typing import Callable, Dict, Iterator, List
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.spellbook.bind.bind import Bind
+from melder.crystallizer.configuration.crystallizer_configuration import CrystallizerConfiguration
+from melder.crystallizer.crystallizer import Crystallizer
+from tests._made_up_packages_support import MadeUpSite
+from tests._threads_beside_changes_support import new_book, reset_aether
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Isolate each test behind a fresh Aether."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+@pytest.fixture
+def classes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[List[type]]:
+    """Twelve classes from a package that isn't called like its import."""
+    site = MadeUpSite(tmp_path, monkeypatch)
+    text = "\n".join(f"class Thing{number}:\n    pass\n" for number in range(12))
+    site.install("installed-otherwise", "3.0", {"made_up_things/__init__.py": text})
+    module = site.load("made_up_things")
+    yield [getattr(module, f"Thing{number}") for number in range(12)]
+    site.end()
+
+
+@pytest.fixture
+def searches(classes: List[type], monkeypatch: pytest.MonkeyPatch) -> List[int]:
+    """One entry for each search of all installed packages."""
+    log: List[int] = []
+    search: Callable[[], Dict[str, List[str]]] = importlib.metadata.packages_distributions
+
+    def counted() -> Dict[str, List[str]]:
+        """Search as usual, and write it down."""
+        log.append(1)
+        return search()
+
+    monkeypatch.setattr(importlib.metadata, "packages_distributions", counted)
+    return log
+
+
+def test_many_books_and_every_question_about_a_class_take_one_search(
+        classes: List[type], searches: List[int],
+) -> None:
+    """A Book for each of four classes, and then every other way that asks for a class's id."""
+    for number, kind in enumerate(classes[:4]):
+        new_book(f"book-{number}").bind(spell=kind, existence="unique")
+    book = new_book("questions")
+    book.ensure_bound(spell=classes[4], existence="unique")
+
+    assert book.inspect_spell(classes[4])
+    assert book.inspect_spell(classes[6]) is None
+    assert book.check_if_bound(classes[4])
+    assert book.registered_spell_id(classes[5]) is None
+    assert len(searches) == 1
+
+
+def test_a_load_beside_a_running_frame_takes_no_search_of_its_own(classes: List[type], searches: List[int]) -> None:
+    """Before it builds, a load asks for the id of each saved class, to see whether somebody has bound it already."""
+    def start() -> Crystallizer:
+        """Begin as a new program does, with the recording on."""
+        reset_aether()
+        recorder = Aether().crystallizer
+        recorder.activate(CrystallizerConfiguration().with_defaults().activate())
+        return recorder
+
+    recorder = start()
+    book = new_book("saved")
+    book.configure_aether_frame(
+        system_state="dynamic", disposal=None, disposal_method_names=None, rift_enabled=False, ai_native=False,
+    )
+    book.bind(spell=classes[0], existence="unique")
+    book.conjure(name="root")
+    checkpoint_id = recorder.create_checkpoint()
+    recorder.flush_checkpoint(checkpoint_id)
+    recorder = start()
+    recorder.reload_cached_checkpoint(checkpoint_id)
+    new_book("running").bind(spell=classes[1], existence="unique")
+    before = len(searches)
+
+    report = recorder.load_checkpoint(checkpoint_id)
+
+    assert report["status"] == "complete"
+    assert isinstance(Aether().get_conduit_by_name("root", "saved").meld(classes[0]), classes[0])
+    assert len(searches) == before
+
+
+def test_a_shared_answer_gives_the_id_that_a_class_has_by_itself(classes: List[type]) -> None:
+    """The shared answer is the one that a digest finds alone."""
+    book = new_book("ids")
+
+    assert book.bind(spell=classes[0], existence="unique") == Bind.spell_id_inspector(classes[0])
+
+
+def test_the_answers_end_with_the_aether(classes: List[type], searches: List[int]) -> None:
+    """The next Aether starts with none."""
+    new_book("before").bind(spell=classes[0], existence="unique")
+    before = Aether()._installed_packages
+
+    reset_aether()
+    assert before.cleaned
+    new_book("after").bind(spell=classes[0], existence="unique")
+
+    assert Aether()._installed_packages is not before
+    assert len(searches) == 2
+================================================================================
+END FILE: tests/component/melder/spellbook/test_spellbook_component_one_package_lookup_for_all_books.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_override_key_set_plans.py
 CONTENT SHA256: 043f730ca7dd2aa3e7aa10076e27fea22b2eb881610e2b8df7234f816545d7d0
 SOURCE ENCODING: utf-8
@@ -81139,6 +81897,202 @@ def test_new_provider_revalidates_an_existing_override_required_consumer(
     assert _selected(compiler_book, consumer_id).dependencies == [provider_id]
 ================================================================================
 END FILE: tests/component/melder/spellbook/test_spellbook_component_override_required.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_parent_protocols.py
+CONTENT SHA256: 6df6d8ae1f5c3ebc8f1ea9fd282644b682a78912013fa6956aa2bb0e705700a5
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: a bind under a Protocol checks what the Protocol inherits, too (wave 4 of #497; #461).
+
+Until 0.2.8362 only the Protocol's own members counted. So a class that lacked what a parent Protocol asks for could be
+bound, and the first call of that method failed far away from the bind. Decided on 2026-12-25.
+"""
+import io
+import types
+from collections.abc import Iterable
+from typing import Any, Iterator, Protocol, TypeVar
+
+import pytest
+
+from tests._threads_beside_changes_support import make_class, new_book, reset_aether
+
+ItemT = TypeVar("ItemT", covariant=True)
+
+
+class Readable(Protocol):
+    """Asks for `read`."""
+
+    def read(self) -> str:
+        """Return the text."""
+        ...
+
+
+class Sized(Protocol):
+    """Asks for `size`, and has what isn't checked: data without a value, and a name with an underscore."""
+
+    unit: str
+
+    def size(self) -> int:
+        """Return the size."""
+        ...
+
+    def _internal(self) -> None:
+        """Not checked."""
+        ...
+
+
+class Stream(Readable, Sized, Protocol):
+    """Asks for `close`, and inherits `read` and `size`."""
+
+    def close(self) -> None:
+        """Close it."""
+        ...
+
+
+class Stored(Stream, Protocol):
+    """Asks for nothing of its own."""
+
+
+class Measured(Sized, Protocol):
+    """Asks for `size` as a value, where its parent asks for a method."""
+
+    size = 0
+
+
+class Source(Protocol[ItemT]):
+    """A Protocol with a type parameter, which asks for `following`."""
+
+    def following(self) -> ItemT:
+        """Return the next one."""
+        ...
+
+
+class Rows(Source[int], Iterable[int], Protocol):
+    """Built on a Protocol with a type parameter, and on one of Python's own."""
+
+
+class Incoming(io.Reader[bytes], Protocol):
+    """Built on one of Python's own abstract classes that has a method with an ordinary name."""
+
+    def close(self) -> None:
+        """Close it."""
+        ...
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Isolate each test behind a fresh Aether."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+def kind(*methods: str, **values: Any) -> type:
+    """
+    Make a class with methods of these names.
+
+    Args:
+        *methods: The names.
+        **values: Its other attributes.
+
+    Returns:
+        type: The class, which is called `File`.
+    """
+    return make_class("File", **{name: lambda self: name for name in methods}, **values)
+
+
+@pytest.mark.parametrize("protocol", [Stream, Stored])
+def test_a_class_without_what_a_parent_asks_for_is_refused(protocol: type) -> None:
+    """The error names each missing member, and nothing is bound. One level further up counts as well."""
+    book = new_book("class")
+
+    with pytest.raises(TypeError, match=f"Class 'File'.*'{protocol.__name__}'.*Missing members: read, size"):
+        book.bind(spell=kind("close"), spellframe=protocol, existence="unique")
+
+    assert not book._spells
+
+
+def test_an_object_without_what_a_parent_asks_for_is_refused() -> None:
+    """An object that exists already is looked at itself, so an attribute of its own counts."""
+    book = new_book("object")
+    lacking, complete = kind("close", "size")(), kind("close", "size")()
+    complete.read = lambda: "its own"
+
+    with pytest.raises(TypeError, match="Existing object 'File'.*Missing members: read"):
+        book.bind(spell=lacking, spellframe=Stream, existence="unique")
+
+    assert book.bind(spell=complete, spellframe=Stream, existence="unique")
+
+
+def test_a_staged_version_without_what_a_parent_asks_for_is_refused() -> None:
+    """Otherwise, a notch would put it in the place of one that has everything."""
+    book = new_book("staged")
+    first = book.bind(spell=kind("close", "read", "size"), spellframe=Stream, existence="unique", permissions="create")
+    root = book.conjure(dynamic=True, name="root")
+    index = root.get_spell_by_spell_id(first).spell_index
+
+    with pytest.raises(TypeError, match="Missing members: read"):
+        root.bind_inactive(spell=kind("close", "size", version=2), spell_index=index, spellframe=Stream,
+                           existence="unique", permissions="create")
+
+
+def test_a_member_of_a_parent_that_cant_be_called_is_refused() -> None:
+    """The same as for the Protocol's own members."""
+    with pytest.raises(TypeError, match="Missing members: read"):
+        new_book("value").bind(spell=kind("close", "size", read="text"), spellframe=Stream, existence="unique")
+
+
+def test_where_two_protocols_ask_for_one_name_the_closest_counts() -> None:
+    """`Measured` is content with a value. Its parent isn't."""
+    measured = kind(size=3)
+    book = new_book("closest")
+
+    with pytest.raises(TypeError, match="Missing members: size"):
+        book.bind(spell=measured, spellframe=Sized, existence="unique")
+
+    assert book.bind(spell=measured, spellframe=Measured, existence="unique")
+
+
+def test_one_of_pythons_own_that_counts_as_a_protocol_is_a_parent_like_any_other() -> None:
+    """`io.Reader` isn't a Protocol by itself, and Python lets a Protocol build on it. It asks for `read`."""
+    book = new_book("reader")
+
+    with pytest.raises(TypeError, match="Missing members: read$"):
+        book.bind(spell=kind("close"), spellframe=Incoming, existence="unique")
+
+    assert book.bind(spell=kind("close", "read"), spellframe=Incoming, existence="unique")
+
+
+def test_a_class_that_has_everything_is_bound_and_found_by_the_protocol() -> None:
+    """What isn't checked for a Protocol's own members isn't checked for its parents either."""
+    book = new_book("complete")
+    complete = kind("close", "read", "size")
+    book.bind(spell=complete, spellframe=Stream, existence="unique")
+
+    assert isinstance(book.conjure(name="root").meld(spellframe=Stream), complete)
+
+
+def test_parents_with_type_parameters_and_pythons_own_count_as_well() -> None:
+    """`Rows` asks for `following`. Python's `Iterable` only asks for a name with underscores, which isn't checked."""
+    book = new_book("generic")
+
+    with pytest.raises(TypeError, match="Missing members: following$"):
+        book.bind(spell=kind("close"), spellframe=Rows, existence="unique")
+
+    assert book.bind(spell=kind("following"), spellframe=Rows, existence="unique")
+
+
+def test_a_function_under_a_protocol_isnt_checked() -> None:
+    """It says how the object is made, and nobody knows what it returns before it runs."""
+    def make_a_file() -> object:
+        """Return something."""
+        return types.SimpleNamespace()
+
+    assert new_book("function").bind(spell=make_a_file, spellframe=Stream, existence="unique")
+================================================================================
+END FILE: tests/component/melder/spellbook/test_spellbook_component_parent_protocols.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_positional_constructor_args.py
@@ -176375,9 +177329,10 @@ END FILE: tests/integration/melder/spellbook/test_cache_runtime_integration.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/spellbook/test_cache_schema_version_integration.py
-CONTENT SHA256: f9dfa9c8169d2a5864318fa32b3fd823992ea24eb2f63a54583d8fd08d605577
+CONTENT SHA256: f5de52b2b764d0a6e1e539f1ed16a584eba2d1d8eda3f97692a5eacb61fcc70e
 SOURCE ENCODING: utf-8
 ================================================================================
+import hashlib
 import logging
 import marshal
 import sys
@@ -176418,6 +177373,7 @@ EXPECTED_CACHE_VERSION_HISTORY = {
     26: "class_lookup_bare_spells",
     27: "class_lookup_hidden_providers",
     28: "world_stamp_parameter_meanings",
+    29: "checksum_at_the_end",
 }
 
 
@@ -176434,7 +177390,8 @@ def test_cache_schema_version_history_accepts_only_current_bundle(
     from that mapping, so advancing the history automatically advances the
     persisted bundle version. This integration test writes every known bundle
     generation through the real marshal format and proves that only the newest
-    generation survives loading; every predecessor cold-resets.
+    generation survives loading; every predecessor cold-resets. Each file ends
+    with the right checksum, so an older one is refused for its number.
     """
     assert dict(CachingSystem.CACHE_VERSION_HISTORY) == (
         EXPECTED_CACHE_VERSION_HISTORY
@@ -176449,7 +177406,7 @@ def test_cache_schema_version_history_accepts_only_current_bundle(
     cache_root = tmp_path / "cache"
     bundle_path = cache_root / f"{frame_name}__{conduit_name}.meldercache"
     bundle_path.parent.mkdir(parents=True, exist_ok=True)
-    bundle_path.write_bytes(marshal.dumps({
+    contents = marshal.dumps({
         "version": bundle_version,
         "melder_version": __version__,
         "python": sys.implementation.cache_tag,
@@ -176458,7 +177415,8 @@ def test_cache_schema_version_history_accepts_only_current_bundle(
         "spell_payloads": {
             spell_id: marshal.dumps({"bundle_version": bundle_version}),
         },
-    }))
+    })
+    bundle_path.write_bytes(contents + hashlib.sha256(contents).digest())
 
     caching_system = CachingSystem(
         frame_name=frame_name,
@@ -334759,7 +335717,7 @@ END FILE: tests/unit/melder/crystallizer/crystal_loader_system/test_crystal_load
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/crystal_loader_system/test_load_collisions.py
-CONTENT SHA256: 3f6c8e3adb358958e6c97ec6f42aa4bc6e3daa9cff476f22e54ae369eb3f97aa
+CONTENT SHA256: 71b69c05910bee5903ca332e803fed2a1fbef112d53bef6b6ae60a7628568f36
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -334774,6 +335732,7 @@ from typing import Dict, Iterable, List, Optional, Tuple
 
 import pytest
 
+from melder.aether.spellbook.bind.installed_packages import InstalledPackages
 from melder.aether.spellbook.bind.spell_code_digest import SpellCodeDigest
 from melder.crystallizer.crystal_loader_system import load_collisions
 from melder.crystallizer.crystal_loader_system.load_collisions import LoadCollisions
@@ -334865,6 +335824,7 @@ class _Aether:
         """Know the live frames, and whether an id counts for the whole process."""
         self._frames: Dict[str, _Frame] = {frame.name: frame for frame in frames}
         self._spell_id_registry: _Registry = _Registry()
+        self._installed_packages: InstalledPackages = InstalledPackages()
         self.process_wide_unique_spell_ids: bool = process_wide
         self.nexus: _Root = _Root()
         self.mutation_research: _Root = _Root()
@@ -354131,6 +355091,297 @@ def test_build_writes_retention_windows_as_floats() -> None:
 END FILE: tests/unit/melder/spellbook/bind/test_binding_manifest.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/unit/melder/spellbook/bind/test_installed_packages.py
+CONTENT SHA256: 1968e8c1fb5fe1a42f49ddf8f3f8ee40f75512bac2e187319725a355f7820963
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Unit: which installed package a module comes from (wave 4 of #497; #463, #486).
+
+The version of that package counts for the spell id of a class (D6). Until 0.2.8362 only the first part of the module's
+name was looked at. So a class from `google.cloud.storage` counted with the version of `google-api-core`, and one from
+`attrs` with that of a package that is called `attr`. And every Book searched all installed packages again.
+"""
+import importlib.metadata
+import threading
+from pathlib import Path
+from typing import Callable, Dict, Iterator, List
+
+import pytest
+
+from melder.aether.spellbook.bind.installed_packages import InstalledPackages
+from melder.aether.spellbook.bind.spell_code_digest import SpellCodeDigest
+from tests._made_up_packages_support import MadeUpSite
+
+EMPTY = "class Thing:\n    pass\n"
+
+
+@pytest.fixture
+def site(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[MadeUpSite]:
+    """A site-packages folder for made-up packages."""
+    folder = MadeUpSite(tmp_path, monkeypatch)
+    yield folder
+    folder.end()
+
+
+@pytest.fixture
+def packages() -> Iterator[InstalledPackages]:
+    """What the test asks; it ends with the test."""
+    asked = InstalledPackages()
+    yield asked
+    asked.cleanup()
+
+
+@pytest.fixture
+def searches(monkeypatch: pytest.MonkeyPatch) -> List[int]:
+    """One entry for each search of all installed packages."""
+    log: List[int] = []
+    search: Callable[[], Dict[str, List[str]]] = importlib.metadata.packages_distributions
+
+    def counted() -> Dict[str, List[str]]:
+        """Search as usual, and write it down."""
+        log.append(1)
+        return search()
+
+    monkeypatch.setattr(importlib.metadata, "packages_distributions", counted)
+    return log
+
+
+# --- which package it is
+
+
+def test_of_packages_that_share_a_first_name_the_one_that_holds_the_module_counts(
+        site: MadeUpSite, packages: InstalledPackages,
+) -> None:
+    """The first one in the alphabet no longer counts for all of them."""
+    site.install("google-api-core", "1.0", {"google/api_core/__init__.py": EMPTY})
+    site.install("google-cloud-storage", "2.0", {"google/cloud/storage/__init__.py": EMPTY,
+                                                 "google/cloud/storage/client.py": EMPTY})
+    for module in ("google.api_core", "google.cloud.storage", "google.cloud.storage.client"):
+        site.load(module)
+
+    assert packages.package_of("google.api_core") == "google-api-core==1.0"
+    assert packages.package_of("google.cloud.storage") == "google-cloud-storage==2.0"
+    assert packages.package_of("google.cloud.storage.client") == "google-cloud-storage==2.0"
+
+
+def test_a_package_that_only_has_the_same_name_as_the_import_doesnt_count(
+        site: MadeUpSite, packages: InstalledPackages,
+) -> None:
+    """`made_up_attr` comes from `made-up-attrs`. Another package is called like the import."""
+    site.install("made-up-attr", "0.1", {"something_else.py": EMPTY})
+    site.install("made-up-attrs", "25.0", {"made_up_attr/__init__.py": EMPTY})
+    site.load("made_up_attr")
+
+    assert packages.package_of("made_up_attr") == "made-up-attrs==25.0"
+
+
+def test_a_package_with_the_imports_own_name_is_written_like_the_import(
+        site: MadeUpSite, packages: InstalledPackages, searches: List[int],
+) -> None:
+    """That's how it has always been written, so the ids stay. It takes no search of all packages."""
+    site.install("Made-Up-Tool", "3.1", {"made_up_tool/__init__.py": EMPTY, "made_up_tool/inner.py": EMPTY})
+    site.load("made_up_tool.inner")
+
+    assert packages.package_of("made_up_tool") == "made_up_tool==3.1"
+    assert packages.package_of("made_up_tool.inner") == "made_up_tool==3.1"
+    assert searches == []
+
+
+@pytest.mark.parametrize("path", ["made_up_single.py", "made_up_single/__init__.py"])
+def test_a_module_can_be_one_file_or_a_folder(site: MadeUpSite, packages: InstalledPackages, path: str) -> None:
+    """Both are in the list of the package's files."""
+    site.install("another-name", "1.2", {path: EMPTY})
+    site.install("another-one", "9.9", {"made_up_single_more.py": EMPTY})
+    site.load("made_up_single")
+
+    assert packages.package_of("made_up_single") == "another-name==1.2"
+
+
+# --- when no package lists the module
+
+
+def test_without_a_list_the_only_package_with_that_first_name_counts(
+        site: MadeUpSite, packages: InstalledPackages,
+) -> None:
+    """Some installers write no list. The answer is the same as before."""
+    site.install("unlisted-package", "4.0", {"made_up_unlisted/__init__.py": EMPTY}, listed=False)
+    site.load("made_up_unlisted")
+
+    assert packages.package_of("made_up_unlisted") == "unlisted-package==4.0"
+
+
+def test_a_file_that_no_package_lists_goes_to_the_package_with_the_imports_own_name(
+        site: MadeUpSite, packages: InstalledPackages,
+) -> None:
+    """Somebody has put it there after the install. The answer is the same as before."""
+    site.install("made-up-plugins", "1.0", {"made_up_plugins/__init__.py": EMPTY})
+    (site.folder / "made_up_plugins" / "added.py").write_text(EMPTY, encoding="utf-8")
+    site.load("made_up_plugins.added")
+
+    assert packages.package_of("made_up_plugins.added") == "made_up_plugins==1.0"
+
+
+def test_of_several_packages_that_dont_list_the_module_the_first_in_the_alphabet_counts(
+        site: MadeUpSite, packages: InstalledPackages,
+) -> None:
+    """Nobody can tell which one it is. The answer is the same as before."""
+    site.install("shared-b", "2.0", {"made_up_shared/b.py": EMPTY})
+    site.install("shared-a", "1.0", {"made_up_shared/a.py": EMPTY})
+    (site.folder / "made_up_shared" / "added.py").write_text(EMPTY, encoding="utf-8")
+    site.load("made_up_shared.added")
+
+    assert packages.package_of("made_up_shared.added") == "shared-a==1.0"
+
+
+def test_a_module_of_no_package_is_unknown_and_that_name_is_searched_once(
+        site: MadeUpSite, packages: InstalledPackages, searches: List[int],
+) -> None:
+    """The id says that it's unknown. More modules of that name don't start another search."""
+    (site.folder / "made_up_loose").mkdir()
+    for name in ("__init__", "one", "two"):
+        (site.folder / "made_up_loose" / f"{name}.py").write_text(EMPTY, encoding="utf-8")
+    for module in ("made_up_loose.one", "made_up_loose.two"):
+        site.load(module)
+
+    assert {packages.package_of(module) for module in ("made_up_loose.one", "made_up_loose.two")} == {"?==?"}
+    assert len(searches) == 1
+
+
+# --- how often it looks, and how long it remembers
+
+
+def test_one_search_answers_for_every_package(
+        site: MadeUpSite, packages: InstalledPackages, searches: List[int],
+) -> None:
+    """Three packages with other names than their imports, and two modules each."""
+    for number in range(3):
+        site.install(f"installed-as-{number}", f"{number}.0", {f"made_up_{number}/__init__.py": EMPTY,
+                                                               f"made_up_{number}/more.py": EMPTY})
+        site.load(f"made_up_{number}.more")
+
+    for number in range(3):
+        for module in (f"made_up_{number}", f"made_up_{number}.more"):
+            assert packages.package_of(module) == f"installed-as-{number}=={number}.0"
+    assert len(searches) == 1
+
+
+def test_a_package_that_is_installed_after_the_search_is_found(
+        site: MadeUpSite, packages: InstalledPackages, searches: List[int],
+) -> None:
+    """Its name isn't known yet, so all packages are searched once more."""
+    site.install("installed-first", "1.0", {"made_up_first/__init__.py": EMPTY})
+    site.load("made_up_first")
+    assert packages.package_of("made_up_first") == "installed-first==1.0"
+
+    site.install("installed-later", "2.0", {"made_up_later/__init__.py": EMPTY})
+    site.load("made_up_later")
+
+    assert packages.package_of("made_up_later") == "installed-later==2.0"
+    assert len(searches) == 2
+
+
+def test_the_answer_for_a_module_stays_when_the_module_is_gone(site: MadeUpSite, packages: InstalledPackages) -> None:
+    """A program can take a module out of `sys.modules`. The class that it had keeps its id."""
+    site.install("shared-a", "1.0", {"made_up_shared/a.py": EMPTY})
+    site.install("shared-b", "2.0", {"made_up_shared/b.py": EMPTY})
+    site.load("made_up_shared.b")
+    first = packages.package_of("made_up_shared.b")
+
+    site.end()
+
+    assert first == packages.package_of("made_up_shared.b") == "shared-b==2.0"
+
+
+def test_an_upgrade_while_the_program_runs_changes_nothing(site: MadeUpSite, packages: InstalledPackages) -> None:
+    """The old code is loaded, and goes on running. A new program sees the new version."""
+    site.install("made-up-tool", "1.0", {"made_up_tool/__init__.py": EMPTY})
+    site.load("made_up_tool")
+    assert packages.package_of("made_up_tool") == "made_up_tool==1.0"
+
+    site.install("made-up-tool", "2.0", {"made_up_tool/__init__.py": EMPTY})
+
+    assert packages.package_of("made_up_tool") == "made_up_tool==1.0"
+    another = InstalledPackages()
+    assert another.package_of("made_up_tool") == "made_up_tool==2.0"
+    another.cleanup()
+
+
+def test_threads_that_ask_at_once_get_one_answer_from_one_search(
+        site: MadeUpSite, packages: InstalledPackages, searches: List[int],
+) -> None:
+    """The others wait for the first one's search, and don't start one of their own."""
+    site.install("installed-otherwise", "1.0", {"made_up_busy/__init__.py": EMPTY})
+    site.load("made_up_busy")
+    start = threading.Barrier(8)
+    answers: List[str] = []
+
+    def ask() -> None:
+        """Ask at the same moment as the others."""
+        start.wait(timeout=10)
+        answers.append(packages.package_of("made_up_busy"))
+
+    threads = [threading.Thread(target=ask) for _ in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=30)
+
+    assert answers == ["installed-otherwise==1.0"] * 8
+    assert len(searches) == 1
+
+
+def test_after_its_end_it_answers_nothing_and_a_second_end_does_nothing() -> None:
+    """Whoever still asks then hears that it has ended."""
+    ended = InstalledPackages()
+    ended.cleanup()
+    ended.cleanup()
+
+    with pytest.raises(RuntimeError, match="cleaned"):
+        ended.package_of("pytest")
+
+
+# --- the digest that asks it
+
+
+def test_a_digest_ends_what_it_made_itself_and_not_what_it_was_given(packages: InstalledPackages) -> None:
+    """A Book's digest borrows the Aether's. One that stands alone has its own."""
+    borrower, owner = SpellCodeDigest(packages), SpellCodeDigest()
+    own = owner._installed_packages
+
+    borrower.cleanup()
+    owner.cleanup()
+
+    assert not packages.cleaned
+    assert own.cleaned
+
+
+def test_the_id_of_a_class_moves_with_its_own_package_and_with_no_other(site: MadeUpSite) -> None:
+    """An upgrade of the other package that shares the first name changes nothing."""
+    api = {"made_up_ns/api/__init__.py": EMPTY}
+    storage = {"made_up_ns/storage/__init__.py": EMPTY}
+
+    def thing_id() -> str:
+        """The spell id in a program that starts now."""
+        digest = SpellCodeDigest()
+        try:
+            return digest.spell_id(site.load("made_up_ns.storage").Thing)
+        finally:
+            digest.cleanup()
+
+    site.install("ns-api", "1.0", api)
+    site.install("ns-storage", "1.0", storage)
+    first = thing_id()
+    site.install("ns-api", "2.0", api)
+    after_the_others_upgrade = thing_id()
+    site.install("ns-storage", "2.0", storage)
+
+    assert after_the_others_upgrade == first
+    assert thing_id() != first
+================================================================================
+END FILE: tests/unit/melder/spellbook/bind/test_installed_packages.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/bind/test_internal_registration_identity.py
 CONTENT SHA256: 05b4f2e1ea6274bebc1cdb011a5132e9021e97d256c0edd35a0016a6f67762e2
 SOURCE ENCODING: utf-8
@@ -354823,7 +356074,7 @@ END FILE: tests/unit/melder/spellbook/bind/test_spell_code_digest.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/bind/test_spell_code_digest_libraries.py
-CONTENT SHA256: eaa777a8e4cfebe27b755d21176ba96dc92a9fef2d1fff8b274beb22656b48a0
+CONTENT SHA256: a56b24a079e8e0ea596d6d3f3c3e573c65d9cde3dac33d357b9ea3a421b16765
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -354886,9 +356137,9 @@ def test_an_application_class_over_an_installed_base_digests_its_own_code_and_na
     changed = _world(source.replace("return 1", "return 2"), {"Base": Version})["Mine"]
     installed = SpellCodeDigest().spell_id(mine)
     assert installed != SpellCodeDigest().spell_id(changed)
-    real_version = importlib.metadata.version
-    monkeypatch.setattr(importlib.metadata, "version",
-                        lambda name: "99.0" if name == "packaging" else real_version(name))
+    real_version = importlib.metadata.Distribution.version.fget
+    monkeypatch.setattr(importlib.metadata.Distribution, "version",
+                        property(lambda self: "99.0" if self.name == "packaging" else real_version(self)))
     assert SpellCodeDigest().spell_id(mine) != installed
 
 
@@ -359971,7 +361222,7 @@ END FILE: tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_phase_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_phase_5.py
-CONTENT SHA256: 88752d277b388bc9e90ecb1d098be12e38586c99b52756d929e599987eaae61a
+CONTENT SHA256: 31536a7e7969771356f80a18152458fde4f36e30b0f60c95f89134c643c9d360
 SOURCE ENCODING: utf-8
 ================================================================================
 """Unit tests for current-surface compiler phase 5 rooted-blueprint behavior."""
@@ -360368,6 +361619,7 @@ def test_attach_gives_an_existing_object_no_blueprint_and_invalidates_its_later_
         take_root_blueprint=asked.append,
         spell_lookup=spellbook._spell_id_pool,
         root_builder=_RootBlueprintBuilderStub(),
+        spellspace_scoped_spell_ids=set(),
         publication_spell_ids={"settings"},
     )
 
@@ -360755,7 +362007,7 @@ END FILE: tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_phase_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_phase_5_local.py
-CONTENT SHA256: 3aab141a35f600b6d8e1dfa80d19e71f9abfb06fc432d6a4401ca4f277acd0e7
+CONTENT SHA256: d780e25fdd655ce1d66bcd17b27e2b40f923d4e284c57f963b38c2960bcc644d
 SOURCE ENCODING: utf-8
 ================================================================================
 """Unit tests for current-surface compiler phase 5 local scoping behavior."""
@@ -361097,6 +362349,7 @@ def test_attach_phase5_artifacts_for_snapshot_scopes_spell_updates(
         take_root_blueprint={"root": root_blueprint}.get,
         spell_lookup=spellbook._spell_id_pool,
         root_builder=root_builder,
+        spellspace_scoped_spell_ids=set(),
         publication_spell_ids={"root", "dep", "existing"},
     )
 
@@ -408322,7 +409575,7 @@ END FILE: tests/unit/melder/spellbook/test_spellbinder_managed_options.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/test_spellbook.py
-CONTENT SHA256: 3b9289829e7df6943ed60d38f71551188ab1d68c3dd84485a199ff8144bc3676
+CONTENT SHA256: d4298b7ac084ee7374ba109589b1f312dc8543631c420f80c982d7c793caf88d
 SOURCE ENCODING: utf-8
 ================================================================================
 import ast
@@ -413589,7 +414842,7 @@ def test_inspect_spell_returns_none_on_missing(monkeypatch):
     """
     sb = Spellbook()
     sb._logger = DummySafeLogger()
-    sb._bind = types.SimpleNamespace(spell_id_inspector=lambda s: "id")
+    sb._bind = types.SimpleNamespace(spell_id_inspector=lambda s, installed_packages: "id")
     monkeypatch.setattr(type(Spellbook._aether), "_check_for_spell", lambda self, *_: False)
     assert sb.inspect_spell(DummySpell()) is None
 
@@ -413609,7 +414862,7 @@ def test_inspect_spell_returns_id_when_found(monkeypatch):
     """
     sb = Spellbook()
     sb._logger = DummySafeLogger()
-    sb._bind = types.SimpleNamespace(spell_id_inspector=lambda s: "id")
+    sb._bind = types.SimpleNamespace(spell_id_inspector=lambda s, installed_packages: "id")
     monkeypatch.setattr(type(Spellbook._aether), "_check_for_spell", lambda self, *_: True)
     assert sb.inspect_spell(DummySpell()) == "id"
 
@@ -431961,9 +433214,10 @@ END FILE: tests/unit/melder/utilities/test_asset_cache.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/utilities/test_caching_system.py
-CONTENT SHA256: 351b33fe92f7df292e1a6cefe833f4e9e56b1a54961817500ab91943cbfd5af2
+CONTENT SHA256: e63bc39dfa4c02628c87d9d77c3c50d3e63c8e5dbc6235933694adcfffade247
 SOURCE ENCODING: utf-8
 ================================================================================
+import hashlib
 import logging
 import marshal
 from pathlib import Path
@@ -432069,6 +433323,9 @@ def _write_cache_bundle(cache_root: Path, contents: bytes) -> Path:
     """
     Write admission-test bytes to the actual conduit cache location.
 
+    Contract:
+        Adds the checksum that a saved file ends with. So what is refused is refused for its contents.
+
     Args:
         cache_root: Test-owned cache directory.
         contents: Serialized bundle or deliberately corrupt bytes.
@@ -432078,7 +433335,7 @@ def _write_cache_bundle(cache_root: Path, contents: bytes) -> Path:
     """
     bundle_path = cache_root / "frame-a__root.meldercache"
     bundle_path.parent.mkdir(parents=True, exist_ok=True)
-    bundle_path.write_bytes(contents)
+    bundle_path.write_bytes(contents + hashlib.sha256(contents).digest())
     return bundle_path
 
 
@@ -432341,8 +433598,8 @@ def test_caching_system_rejects_invalid_real_bundle_metadata(
     """
     bundle = _make_populated_cache_bundle()
     bundle[field] = replacement
-    raw = marshal.dumps(bundle)
-    bundle_path = _write_cache_bundle(tmp_path, raw)
+    bundle_path = _write_cache_bundle(tmp_path, marshal.dumps(bundle))
+    raw = bundle_path.read_bytes()
     caching_system = _make_cache_utility(cache_root_path=tmp_path)
     try:
         assert caching_system.bundle_path == bundle_path
@@ -432431,6 +433688,42 @@ def test_caching_system_rejects_corrupt_real_bundle(tmp_path: Path, contents: by
         caching_system.cleanup()
 
 
+def test_caching_system_rejects_a_bundle_that_doesnt_match_its_checksum(
+        tmp_path: Path, caplog: pytest.LogCaptureFixture,
+) -> None:
+    """
+    Treat a good bundle with a changed byte, or without a checksum, as a cold cache (GitHub #484).
+
+    Contract:
+        One warning names the file and says why. The file stays as it is, and the next save replaces it with a whole
+        one.
+
+    Args:
+        tmp_path: Isolated test-owned cache root.
+        caplog: Holds the warnings.
+
+    Returns:
+        None.
+    """
+    bundle_path = _write_cache_bundle(tmp_path, marshal.dumps(_make_populated_cache_bundle()))
+    whole = bundle_path.read_bytes()
+    for damaged in (whole[:-1] + bytes([whole[-1] ^ 1]), whole[:-CachingSystem.CHECKSUM_SIZE], b""):
+        caplog.clear()
+        bundle_path.write_bytes(damaged)
+        caching_system = _make_cache_utility(cache_root_path=tmp_path)
+        assert tuple(caching_system.cached_spell_ids) == ()
+        assert bundle_path.read_bytes() == damaged
+        (warning,) = caplog.messages
+        assert str(bundle_path) in warning and "checksum" in warning
+        caching_system.upsert_spell_payload("b" * 64, _make_spell_payload("fresh"))
+        assert caching_system.emit()
+        caching_system.cleanup()
+
+        reader = _make_cache_utility(cache_root_path=tmp_path)
+        assert tuple(reader.cached_spell_ids) == ("b" * 64,)
+        reader.cleanup()
+
+
 def test_caching_system_never_reads_a_legacy_melc_bundle(tmp_path: Path) -> None:
     """
     Regression: a current-format bundle under the retired `.melc` name is never read.
@@ -432449,6 +433742,7 @@ def test_caching_system_never_reads_a_legacy_melc_bundle(tmp_path: Path) -> None
     legacy_path = tmp_path / "frame-a__root.melc"
     legacy_path.parent.mkdir(parents=True, exist_ok=True)
     legacy_bytes = marshal.dumps(_make_populated_cache_bundle())
+    legacy_bytes += hashlib.sha256(legacy_bytes).digest()
     legacy_path.write_bytes(legacy_bytes)
     caching_system = _make_cache_utility(cache_root_path=tmp_path)
     try:
