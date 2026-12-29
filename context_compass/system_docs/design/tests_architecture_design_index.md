@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `tests_architecture_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-29T13:06:18Z |
-| line_count | 42 |
+| generated_at | 2026-12-29T15:36:31Z |
+| line_count | 48 |
 | line_ending | lf |
-| content_sha256 | `667889c4b1a19aab5c0b9bb0098ab8a46dad4087c38289644ca03121d30196ec` |
+| content_sha256 | `f41e2aa41abb20197a5d550f70a9a2306537abdc91fa2847fec4936c02a51316` |
 | sections | 2 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -27,5 +27,5 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 9-37 | 2 | Kinds of checks |
-| 38-42 | 2 | What a green run proves, and what it doesn't |
+| 9-43 | 2 | Kinds of checks |
+| 44-48 | 2 | What a green run proves, and what it doesn't |

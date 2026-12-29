@@ -32,6 +32,10 @@ Every part that saves or loads asks Storage Folders for its folder, for both. No
 - A start that loads the newest checkpoint of a shared profile gets the newest save of any
   program in it. When it can't build that, it stops with an error that says to name a profile or to set
   `MELDER_HOME`.
+- A class from the file that was started is built again when a program of that file name runs, and the class is
+  there. Where there is no file, as in a notebook, the class name alone counts. Otherwise the load names both
+  programs, says to name a profile or to set `MELDER_HOME`, and builds nothing (D76, D77).
+- A worker process counts as the program that started it.
 
 **The folders**
 - Melder writes nothing inside its installed package (D66).
@@ -257,3 +261,5 @@ They stand on #398 in full, under "Next questions".
 1. **Should a failed automatic checkpoint be seen when logging is off?** (#488) Today it's only logged, and Melder's
    logging is off by default, so a program that didn't switch it on hears nothing. *Proposed:* report it in a way
    that a program can ask for.
+2. **Should a program of one file load the rest when a class was deleted or renamed?** (#524) The owner chose it
+   on 2026-12-29 and took it back the same day, to keep it simple and look again later.

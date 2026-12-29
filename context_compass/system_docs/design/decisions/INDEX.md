@@ -590,9 +590,16 @@ A program of one file is known by the name of its file. A class from that file i
 the name runs and the class is there; where there is no file, the class name alone counts. Otherwise the load
 names both programs and builds nothing. When the file is also at the path that it was saved from, a class that
 is gone is left out and named, and the rest loads; when none of the classes is there, nothing loads. A worker
-process counts as the program that started it. The first part is built in Melder 0.2.8362; the rule for a class
-that is gone isn't built yet. Turned down: the class name alone, the whole path as what names a program, and
+process counts as the program that started it. Built in Melder 0.2.8362, but for the rule for a class that is gone, which D77 replaces. Turned down: the class name alone, the whole path as what names a program, and
 leaving the rest out wherever the file lies.
+
+### D77. A class that is gone refuses the load of a program of one file
+
+2026-12-29, #515 and #524. For Crystallizer. It takes the place of D76's rule for a class that is gone.
+
+When a class of the started file was deleted or renamed, the load is refused and builds nothing, also while the
+file lies where it was saved from. The owner had chosen the other way the same day, and took it back to keep it
+simple. Built in Melder 0.2.8362. Revisit with #524.
 
 ## Rooms
 

@@ -3,8 +3,8 @@
 
 # tests_architecture_design.md: how the promises get proven
 
-**Signed off:** where Melder stores things, by the owner on 2026-12-28 (#488), and what a checkpoint holds, on
-2026-12-29 (#512).
+**Signed off:** where Melder stores things, by the owner on 2026-12-28 (#488), what a checkpoint holds, on
+2026-12-29 (#512), and how a program of one file starts again, the same day (#515).
 
 ## Kinds of checks
 
@@ -34,6 +34,12 @@ piece, in the suite:
 
 1. Load over each kind of thing that can be taken. It refuses, names it, and the live world is unchanged.
 2. Make a load fail halfway. Nothing that it built is left, and a new world of that name can be made.
+
+**A program of one file** is proven by tests with real programs in processes of their own:
+
+1. Save from `python shop.py`, and start it again. It starts from what it saved.
+2. Start another program with classes of the same names on the same profile. It is refused.
+3. Delete a class of `shop.py`, and start it again. It is refused, and builds nothing.
 
 ## What a green run proves, and what it doesn't
 
