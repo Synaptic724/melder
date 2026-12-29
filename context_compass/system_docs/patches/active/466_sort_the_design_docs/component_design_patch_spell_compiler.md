@@ -34,6 +34,9 @@
     of world, and what each constructor parameter means are unchanged: what it asks for, what a `SpellMap` or a
     `SpellContract` names, and the plain values that its `override` hands over. Otherwise all plans of the Book
     are made anew. In doubt, plans are made anew (the owner, 2026-12-25). *Not kept today:* #464.
+    The owner signed this off with the plan of #464 (2026-12-29), and with it what a later start doesn't notice:
+    a `SpellMap` that names another ready object under the old binding name, and two consumers that give one shared
+    object equal lists, and later different ones.
 - **Used by, and uses:** Used by Spellbook, at conjure and at a late bind, by Meld for a check that is owed, and by
   DevOps Control Plane. Uses Binding Pipeline, for what was read at the bind, and DevOps Control Plane, where it
   records its result.

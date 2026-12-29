@@ -373,7 +373,7 @@ For **"a cache that can't be read or written stops nothing"** (the owner, 2026-1
     whole outside, and broken inside the part of one spell, stops conjure today (run, #440, #484).
 
 For **"a plan from an earlier run is only used when everything that it was made from is still the same"**
-(*proposed*):
+(signed off by the owner with the plan of #464, 2026-12-29):
 
 18. `Report` asks for `Storage`, which is another name for `SqlStorage`. `FileStorage` is bound as well. Conjure,
     and end the program. Let `Storage` mean `FileStorage`, and conjure again. `Report` gets a `FileStorage`.
