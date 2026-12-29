@@ -30,9 +30,10 @@
   - The check of the whole system and the check of one spell can each run without the other (D36).
   - Replacing the plan of a spell holds that spell, and no other (D17, D18).
   - A plan that an older Melder cached is never used (D47).
-  - A plan from an earlier run is only used when everything that it was made from is still the same: the code and
-    the binding of all spells in the Book, and the class that each parameter of a constructor means (*proposed*).
-    *Not kept today* for the last one (#464). In doubt, plans are made anew (the owner, 2026-12-25).
+  - A plan from an earlier run is used only while the code and the binding of every spell in the Book, the kind
+    of world, and what each constructor parameter means are unchanged: what it asks for, what a `SpellMap` or a
+    `SpellContract` names, and the plain values that its `override` hands over. Otherwise all plans of the Book
+    are made anew. In doubt, plans are made anew (the owner, 2026-12-25). *Not kept today:* #464.
 - **Used by, and uses:** Used by Spellbook, at conjure and at a late bind, by Meld for a check that is owed, and by
   DevOps Control Plane. Uses Binding Pipeline, for what was read at the bind, and DevOps Control Plane, where it
   records its result.
