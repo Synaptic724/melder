@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_architecture.md'
 LINE_COUNT = 7499
-CONTENT_SHA256 = 'b94542e04f0a90e095b33586b24f9605048c3a0af6cad204ddba5e7909081a4b'
+CONTENT_SHA256 = '68bb5e57b91660ece097a46b08d189762eed99d47a3f1729d7ac17f8b2f9e4b5'
 
 TEXT = """# Src Architecture (C4)
 
@@ -569,14 +569,14 @@ External interfaces are Python APIs:
   RuntimeError "notch_spell refused: '<name>' (spell_id <id>) is being disposed by cleanup_spell, ..." or "notch_spell
   refused: spell_id '<id>' is not a version parked in this Spellbook - ..." and nothing moved (0.2.8285).
   EVIDENCE:
-  - src/melder/aether/conduit/conduit.py:6268, 6296 (`notch_spell`; starts the transaction)
+  - src/melder/aether/conduit/conduit.py:6268, 6465 (`notch_spell`; starts the transaction)
   - src/melder/aether/conduit/conduit.py:6415-6419 (`notch_spell` refuses a `validate` that is not a bool; 0.2.8334)
   - src/melder/aether/conduit/conduit.py:6499-6520 (`notch_spell` passes `validate` on, ends the transaction failed
     on an abort, else commits, then raises a failed check's report; 0.2.8334)
   - src/melder/aether/conduit/conduit.py:6522-6740 (`_resolve_notch_target`, `_owned_notch_target`,
     `_check_spell_argument`, `_owned_spell_by_id`, `_resolve_spell_to_move`)
-  - src/melder/aether/conduit/conduit.py:6742, 6670 (`add_to_spell_index`; starts it)
-  - src/melder/aether/conduit/conduit.py:6864, 6768 (`remove_from_spell_index`; starts it)
+  - src/melder/aether/conduit/conduit.py:6742, 6840 (`add_to_spell_index`; starts it)
+  - src/melder/aether/conduit/conduit.py:6864, 6939 (`remove_from_spell_index`; starts it)
   - src/melder/aether/spellbook/spellbook.py:5439 (`_add_to_spell_index` entry)
   - src/melder/aether/spellbook/spellbook.py:5477 (`_apply_add_to_index` seam)
 - The Nexus rooms' DevOps commands (0.2.8338, GitHub #380): the agent's side of incidents, reached in a room rather
@@ -1474,7 +1474,7 @@ changes after conjure, and before conjure no consumer is marked, because conjure
    (`_record_notch_incident`), src/melder/aether/spellbook/spellbook.py:4791 and
    src/melder/aether/spellbook/spellbook.py:4835-4861 (`_apply_notch` keeps the marked set, gates both verdicts of
    the promoted id and returns the set) and
-   src/melder/aether/conduit/conduit.py:6433, 6296, 6336 (`change_reason` in the metadata, the NOTCH session, the
+   src/melder/aether/conduit/conduit.py:6433, 6465, 6505 (`change_reason` in the metadata, the NOTCH session, the
    change id handed to the Book)
 8. The notch commits, then reports a failed check (0.2.8334, C15 of GitHub #209): `_notch_spell` returns the report
    step 6 built, or None, and `Conduit.notch_spell` ends the transaction committed (`end_transaction(success=True)`;
@@ -4131,7 +4131,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   - src/melder/aether/aether.py:129 (`_instance` class slot)
   - src/melder/aether/aether.py:143-147 (double-checked construction)
   - src/melder/aether/aether.py:272-278 (identity-checked rollback when construction fails)
-  - src/melder/aether/aether.py:312-316, 357-366 (cleanup's `_cleaned` return; the unconditional reset)
+  - src/melder/aether/aether.py:312-316, 359-368 (cleanup's `_cleaned` return; the unconditional reset)
 
 ### One root Conduit per Spellbook
 

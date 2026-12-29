@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16665
-CONTENT_SHA256 = 'b394da05ccbacd3312d7941c6412f263b3fd467ad6e33a6c57f02e56f084a636'
+LINE_COUNT = 16667
+CONTENT_SHA256 = '4b6749e1600fc32fb8e444714cbc083e5c0f942504395295f887e4adb40fff01'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -1186,12 +1186,12 @@ Native registration capability foundation (2026-09-19):
   `mediator.start_transaction(...)` itself and calling in here inside the
   held window.
   EVIDENCE:
-  - src/melder/aether/spellbook/spellbook.py:4397, 4554 (`_notch_spell` -> `_apply_notch`)
-  - src/melder/aether/spellbook/spellbook.py:5439, 5418 (`_add_to_spell_index` -> `_apply_add_to_index`)
-  - src/melder/aether/spellbook/spellbook.py:5758, 5681 (`_remove_from_spell_index` -> `_apply_remove_from_index`)
+  - src/melder/aether/spellbook/spellbook.py:4397, 4613 (`_notch_spell` -> `_apply_notch`)
+  - src/melder/aether/spellbook/spellbook.py:5439, 5477 (`_add_to_spell_index` -> `_apply_add_to_index`)
+  - src/melder/aether/spellbook/spellbook.py:5758, 5792 (`_remove_from_spell_index` -> `_apply_remove_from_index`)
   - src/melder/aether/spellbook/spellbook.py:4524-4526 (states the Conduit admits it; these four lines corrected
     2026-12-14 at 0.2.8334: they cited about ten lines into each method's docstring, and this one the no-op return)
-  - src/melder/aether/conduit/conduit.py:6424, 6650, 6757 (notch/add/remove
+  - src/melder/aether/conduit/conduit.py:6424, 6820, 6928 (notch/add/remove
     acquire `_get_required_transaction_mediator()`; remeasured 2026-12-15 at 0.2.8335)
 - Run phase pipelines before conjure.
 - Conjure exactly one Conduit per Spellbook instance.
@@ -2896,8 +2896,8 @@ Concurrency/Threading:
   itself.
   EVIDENCE:
   - src/melder/utilities/synchronization/safeguard.py:8-80
-  - src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:1288, 1722
-  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:956, 1095 (remeasured 2026-12-06 at 0.2.8322)
+  - src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:1288, 1917
+  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:956, 1131 (remeasured 2026-12-06 at 0.2.8322)
 - Teardown holds the frame lock throughout: `cleanup` takes it, sets `_cleaned` and runs
   `_cleanup_data_structures`, which cleans each conduit (`permanent_cleanup`, reaching its ward), a borrower before
   its lender (`_roots_borrowers_first`, 0.2.8358, GitHub #403, read from each ward's `_get_borrowing_conduits`; in a
@@ -5127,7 +5127,7 @@ src/melder/aether/conduit/conduit.py:7805-7951 (`_validate_pending`, `_pending_v
 src/melder/aether/conduit/conduit.py:171-176 (the class's agent note naming the room commands),
 src/melder/aether/conduit/conduit.py:7581-7671 (`validate_resolution`'s P7,
 `_record_broken_spells`), src/melder/aether/conduit/conduit.py:3898-3915 (the untyped end),
-src/melder/aether/conduit/conduit.py:6433, 6296, 6336 (the notch's metadata, session and change id) and
+src/melder/aether/conduit/conduit.py:6433, 6465, 6505 (the notch's metadata, session and change id) and
 src/melder/aether/conduit/conduit.py:6955-7151 (`cleanup_spell`'s record, `_record_cleanup_change`).
 
 The agents' way into the spell-cleanup route (2026-11-30, 0.2.8318; TASK-2026-11-23-frame_link_and_staged_gate,
@@ -5237,7 +5237,7 @@ version stays active and broken, that its melds raise the error too, that a notc
 replaced and what `validate` does; its note that the borrowers move after the window is corrected (inside it since
 design 2, 0.2.8275).
 EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.notch_spell`
-(src/melder/aether/conduit/conduit.py:6415-6419, 6320-6350),
+(src/melder/aether/conduit/conduit.py:6415-6419, 6489-6520),
 `src/melder/aether/spellbook/spellbook.py:Spellbook._notch_spell` and
 `tests/unit/melder/aether/conduit/test_conduit_notch_target.py` (`test_notch_passes_validate_through`,
 `test_notch_refuses_a_validate_that_is_not_a_bool`,
@@ -10061,11 +10061,11 @@ Contract/Interface:
   `notch_spell`'s docstring said the same. Since 0.2.8249 all three say the conduit
   admits the transaction (raised on TASK-2026-08-02-stale-source-docstrings).
   EVIDENCE:
-  - src/melder/aether/conduit/conduit.py:6268, 6572, 6693 (public verbs; the conduit.py numbers in this
+  - src/melder/aether/conduit/conduit.py:6268, 6742, 6864 (public verbs; the conduit.py numbers in this
     entry remeasured 2026-12-15 at 0.2.8335)
-  - src/melder/aether/conduit/conduit.py:6522, 6391, 6446, 6497, 6533 (`_resolve_notch_target`,
+  - src/melder/aether/conduit/conduit.py:6522, 6561, 6616, 6667, 6703 (`_resolve_notch_target`,
     `_owned_notch_target`, `_check_spell_argument`, `_owned_spell_by_id`, `_resolve_spell_to_move`)
-  - src/melder/aether/spellbook/spellbook.py:4613, 5418, 5681 (applied seams; corrected 2026-12-14 at 0.2.8334:
+  - src/melder/aether/spellbook/spellbook.py:4613, 5477, 5792 (applied seams; corrected 2026-12-14 at 0.2.8334:
     these cited about ten lines into each seam's docstring; remeasured 2026-12-16 at 0.2.8336)
 Data Structures:
 - Transaction metadata carrying spellbook/conduit ids, binding key, member id,
@@ -12952,7 +12952,7 @@ EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.notch_spell`, `Conduit._
 `Spellbook._reactivate_contracted_spell`; src/melder/aether/spellbook/spellbook.py:4561-4611 and
 src/melder/aether/conduit/conduit.py:6489-6520 (0.2.8334; remeasured 2026-12-16 at 0.2.8336);
 src/melder/aether/spellbook/spellbook.py:5177-5235 (`_record_notch_incident`) and
-src/melder/aether/conduit/conduit.py:6433, 6296, 6336 (0.2.8335).
+src/melder/aether/conduit/conduit.py:6433, 6465, 6505 (0.2.8335).
 
 ### Flow: Conduit Index Moves by spell_id -> Spellbook Seams
 1. `Conduit.add_to_spell_index(spell_id=..., target_index=...)` or `Conduit.remove_from_spell_index(spell_id=...,
@@ -15203,7 +15203,7 @@ verbs submit `CHECKPOINT_LOAD` and `FORMATION_LOAD`; since 0.2.8341 a call
 can nest under an open session on its thread; see
 `src/melder/aether/aether.py:231-244`, `:1356-1388` and `:1507-1569`, and
 `src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:296-366`.
-The citations read `aether.py:234` and `:1225-1249` until 0.2.8340, and `:1356-1388` and `:1507-1569` at 0.2.8340.)
+The citations read `aether.py:227` and `:1225-1249` until 0.2.8340, and `:1283-1312` and `:1428-1477` at 0.2.8340.)
 
 - `src/melder/aether/aetheric_mediator/admission_orchestrator.py`
   The serialized admission decision point for the mediator plane
@@ -16099,7 +16099,9 @@ payloads are byte-compatible supersets (the "admission" key is additive).
   or says to load after the classes are defined or under a new profile. A worker process counts as the program that
   started it. Until 0.2.8361 such a class was refused as not importable, also by the program that saved it. One deleted
   or renamed class refuses the whole load. Known limits: two programs whose files have the same name and classes of the
-  same names; a package started with `-m` whose classes are in `__main__.py` can't load in a worker.
+  same names; a package started with `-m` whose classes are in `__main__.py` can't load in a worker; a class that is
+  defined inside a function is never found again, so a program in one file that binds one is refused at every start
+  after a save.
 
 #### Spell-index graft lane (restore grain below the conduit slice)
 - Capture: PersistenceProfile.capture_index_graft(index_id)
