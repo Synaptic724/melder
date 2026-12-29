@@ -271,6 +271,18 @@ assert rebound == spell_id  # the same spell and the same pool, now with limit 3
 
 `transfer_spell_ownership` moves the spell to another root, and its pool goes with it,
 idle objects included. The new owner leases from it, releases still find it by class,
-and the old owner can no longer meld the spell. Read
+and the old owner can no longer meld the spell.
+
+What moves is the pool, which is what builds the objects. An object that somebody has
+out is a thing of its own, and goes back into the pool that lent it, wherever that pool
+is by then.
+
+**A pool can be left behind.** A version that isn't the active one keeps its pool at the
+old owner when the spell moves with `move_creations=False`. Nobody can lease from that
+pool any more. If the spell comes back later, it brings a pool with it. Then the one that
+was left behind ends, and its idle objects are disposed. An object that is still out of
+it belongs to whoever has it: leaving its `with` block raises a `RuntimeError` that says
+so. Give it back that way, and not through `ReleaseManagedSpell`, which would put it into
+the new pool. Read
 [Named conduits, transfer, and sever](ownership.md) before moving spells, then run
 [Managed spell settings and transfer](../examples/intermediate/48-managed-spell-settings-and-transfer.md).

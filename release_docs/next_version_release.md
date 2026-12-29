@@ -641,8 +641,9 @@ page, the operating sheet for agents and three expert lessons follow the rule (G
 
 The docstrings of `Conduit.transfer_spell_ownership`, and of the internal `ConduitWard`, `TransferOfOwnership`,
 `Creations`, `ManagedSpellQuantity` and `AethericFrame`, say what a link's end drops, what a transfer refuses, and in
-which order a frame ends its roots. The guide "Named conduits, ownership transfer, and severing" says it for users
-(GitHub issues #403, #404, #405, #414, #458, #468 and #478).
+which order a frame ends its roots. The guide "Named conduits, ownership transfer, and severing" says it for users,
+and the guide on managed spells says what becomes of a pool that a transfer leaves behind (GitHub issues #403, #404,
+#405, #414, #458, #468 and #478).
 
 The docstrings of the internal `SpellCompilerSystem` and `SpellCompilerArtifact`, and of the compiler's phases 5 to 7,
 say who owns what a check of a whole Spellbook builds: the new internal `ResolutionRunArtifacts` holds the blueprint of

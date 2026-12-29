@@ -21,7 +21,9 @@ served by the new owner and disposed when the new owner is cleaned up. The
 the conduit or spell space that built them and are disposed when it ends. With
 `move_creations=False` those objects leave the old owner's
 creations without being moved or disposed, and the new owner builds its own. A
-transfer disposes nothing. The saved lesson requests `move_creations=True`,
+transfer disposes nothing, with one exception for a
+[managed pool that was left behind](managed-spells.md#change-settings-or-move-a-pool).
+The saved lesson requests `move_creations=True`,
 inspects the report, and resolves from the new home. Read that report when
 diagnosing a transfer; sharing and moving ownership have different lifecycle
 consequences.
@@ -55,6 +57,12 @@ after itself.
 the spells that are built on it: at the old owner, at the new one, and at every
 borrower. Otherwise a `unique` can be built a second time, and nobody ever disposes
 that second object. Other melds can fail with an internal error.
+
+The same goes for the dependencies that `include_dependencies=True` takes along. When a
+meld builds the new owner's object of one while it moves, that dependency stays with the
+old owner, and the spell moves without it. The call returns as usual, and its report
+lists the dependency all the same. Only an open `ownership_transfer_failed` incident at
+the old owner tells you.
 
 ## End the relationship
 

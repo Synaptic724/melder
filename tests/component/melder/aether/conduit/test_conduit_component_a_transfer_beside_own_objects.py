@@ -281,6 +281,59 @@ def test_an_object_that_is_finished_while_the_spell_moves_makes_the_transfer_fai
     assert [world.closings.times(thing) for thing in (arriving, own)] == [1, 1]
 
 
+def test_a_dependency_whose_place_is_taken_while_the_spells_move_stays_with_the_old_owner(
+        monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Only the dependency's own move is taken back. The spell moves, and the call returns as if both had.
+
+    The old owner has an open incident about it. Both sides keep their own object, and each is closed once.
+    """
+    world = World("dependency-late")
+    part = world.make("Part")
+
+    def __init__(self: Any, part: part) -> None:
+        """Take a part by its type."""
+        self.part = part
+
+    whole = type("Whole", (), {"__module__": __name__, "__qualname__": "Whole", "__init__": __init__,
+                               "frame": world.frame})
+    old = world.root(
+        "old",
+        {"spell": part, "existence": "unique_per_conduit", "permissions": "create"},
+        {"spell": whole, "existence": "unique_per_conduit", "permissions": "create"},
+    )
+    new = world.root("new")
+    pull(new, old, "Part")
+    arriving = old.meld("Whole").part
+    part_id, whole_id, own = spell_id_of(old, "Part"), spell_id_of(old, "Whole"), part()
+    move: Callable[[TransferOfOwnership, Spell], None] = TransferOfOwnership._move_creations
+
+    def move_after_a_meld(transfer: TransferOfOwnership, spell: Spell) -> None:
+        """File a part at the new owner, as a meld does that has been running all the time, and then move the part."""
+        if spell.spell_id == part_id:
+            place = next(iter(old._creations.taken_places(part_id)))
+            new._creations.restore_spell_creations(
+                part_id,
+                [{"key": place, "scope": "unique", "disposable": True, "stored": own, "disposal_methods": ["close"]}],
+            )
+        move(transfer, spell)
+
+    monkeypatch.setattr(TransferOfOwnership, "_move_creations", move_after_a_meld)
+    report = old.transfer_spell_ownership(spell=whole_id, target_conduit=new, include_dependencies=True)
+
+    assert spell_id_of(new, "Whole") == whole_id
+    assert spell_id_of(old, "Part") == part_id, "it stays with the old owner"
+    assert report["dependencies"] == [part_id], "the report doesn't say that it stayed"
+    assert [(record.kind, record.status) for record in old._list_incidents(None)] == [
+        ("ownership_transfer_failed", "open"),
+    ]
+    assert old.meld("Part") is arriving
+    new.cleanup()
+    old.cleanup()
+    assert [world.closings.times(thing) for thing in (arriving, own)] == [1, 1]
+
+
 # --- objects that don't move
 
 
