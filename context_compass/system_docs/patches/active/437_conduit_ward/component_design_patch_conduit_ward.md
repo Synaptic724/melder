@@ -291,8 +291,7 @@ with a lender, a borrower, and a class of the borrower that takes something thro
 1. Meld the class, then sever. `close` hasn't run, neither then nor after both conduits have ended. The next meld is
    refused.
 2. Meld the class, then pull another version of what it takes. `close` hasn't run on the old object. The next meld
-   gives a new one. When the borrower ends, `close` runs on the new one, once. *Today*, it never runs, because the
-   end of a linked borrower drops its objects before they are disposed (#403).
+   gives a new one. When the borrower ends, `close` runs on the new one, once. As today since 0.2.8358 (#403).
 
 For **"they drop no other object"** (*proposed*, not kept today):
 

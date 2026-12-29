@@ -90,12 +90,12 @@ yet. *Proposed:* what isn't listed here needs a change of this list first.
 Each with how somebody would see it broken.
 
 - **The structure is right, and never stuck** (D1). Broken when two records contradict each other, or a call waits
-  without an end. *Not kept today:* #392, #402 and #404.
+  without an end. *Not kept today:* #392 and #402.
 - **Fixing one spell never stops the others** (D17). Broken when a meld waits for a spell that it doesn't need.
 - **The meld path stays as it is** (D18). Broken when a warm meld gets slower than in the version before, measured
   with the old version run twice as the control.
 - **An object ends with the scope that built it** (D11). Broken when a scope has ended and a stored object's
-  disposal method hasn't run. *Not kept today:* #403.
+  disposal method hasn't run.
 - **Nothing in an automatic world's Book changes after conjure** (D4). Broken when a call changes what it has bound,
   what is active, what it shares or what it owns.
 - **The rules are the same for agents and for a person's program** (D32).
