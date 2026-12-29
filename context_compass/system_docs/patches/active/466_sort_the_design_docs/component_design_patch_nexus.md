@@ -22,15 +22,20 @@
   - A policy does what its name says, in every call of the room: in the views, also over several worlds, in the
     commands, and in what gives out code. Otherwise, it isn't the user who decides (*proposed*, from D51). *Not kept
     today:* #419, #421, #425 and #428.
+  - A rule that names one spell hides or closes that spell, and no other. A rule that allows by name opens only
+    what it names (*proposed*, #428).
   - What is hidden is out of reach. A hidden spell gives no description, no permissions, no members, no code and no
     live object.
+  - A conduit that a capability room hands out is a live door: what's melded through it isn't bound by the
+    room's rules (*proposed*; the owner's choice with the plan of #419).
   - A room reaches only the worlds that it's linked to, through every call (*published*). *Not kept today* by the
     research commands: #428.
+  - A room reads a version of a spell only while a world that it's linked to holds it (*proposed*, #428).
   - A room can ask what is withheld from it. It learns that something is there, by its name or its id, and never
     what's inside: no description, no permissions, no members (*published*).
   - Source code has a policy of its own, and a room gets it until the user turns it off (*proposed*, #419). So
     hiding the class of a spell, or one of its members, doesn't touch the code, and the texts of these policies say
-    so. The first lines of a class and the path of its file count as code.
+    so. The first lines of a class and the path of its file count as code, and so does the text of its methods.
   - A room gets the code of the spell that it asked for. The whole file is only for a room from which nothing is
     hidden, because a hidden spell can stand in the same file.
   - A room reads one set of rules for each world: the one that its Rift has chosen, or "default" (D45). A change
@@ -38,6 +43,8 @@
     today:* #427. Built in 0.2.8367 (#423).
   - A rule above closes everything below it (D50). So a hidden world hides its conduits and its spells, and a denied
     member stands in no list, and no command reaches it. *Not kept today:* #425.
+  - A member that's denied for commands in one linked world is denied for every object in the room (*proposed*;
+    the owner's choice with the plan of #419).
 - **What people see:** A read leaves out what is hidden, and doesn't say so. Whoever wants to know asks what is
   missing (*published*). A call for code that is withheld says that it's withheld. Setting a policy takes one call.
   When it can't take hold, the call raises, and says what to do.
@@ -113,6 +120,9 @@ reaches only the worlds that it's linked to"** (*published*). The answers of *to
     there is nothing whose methods it could call. *Today*, no policy does that.
 16. In a static room, call a method of an object that exists already. It works (D52). No command of that room
     creates an object or a link. As today.
+
+18. Hide one spell of a world by its name. The others still show, and can still be used. *Today*,
+    none shows (#428).
 
 For **"everything releases its references"** (D64), *proposed*:
 
