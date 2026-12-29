@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/bind/installed_packages.py",
- "source_sha256": "817d153dbe2272c0a51eb7a4571db74a24be60afad6db9e4b087c3faf90e41b1",
+ "source_sha256": "89482878ee649e27e0a06c08aa0632f504c31544d95fc8ab8e968a84dd2764fa",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.bind.installed_packages": {
@@ -10,12 +10,12 @@
    "kind": "module",
    "file": "src/melder/aether/spellbook/bind/installed_packages.py",
    "lineno": 1,
+   "include": true,
    "role": "Holds what Melder knows about the installed packages.",
    "responsibilities": [
     "defines InstalledPackages and InstalledPackage"
    ],
    "owns_state": [],
-   "include": true,
    "phases": [],
    "semantics_authored_against": ""
   },
@@ -24,7 +24,7 @@
    "label": "InstalledPackage",
    "kind": "record",
    "file": "src/melder/aether/spellbook/bind/installed_packages.py",
-   "lineno": 12,
+   "lineno": 15,
    "bases": [],
    "markers": [
     "NamedTuple"
@@ -36,12 +36,12 @@
     "trivial": false
    },
    "span_sha256": "e3feb4a02e75d4c1d345de84a10a7620ed47dcc778f122acb457b3a6b89f0347",
+   "include": true,
    "role": "What is known about one installed package.",
    "responsibilities": [
     "holds the facts of one package for InstalledPackages"
    ],
    "owns_state": [],
-   "include": true,
    "phases": [],
    "semantics_authored_against": "e3feb4a02e75d4c1d345de84a10a7620ed47dcc778f122acb457b3a6b89f0347"
   },
@@ -50,7 +50,7 @@
    "label": "InstalledPackages",
    "kind": "class",
    "file": "src/melder/aether/spellbook/bind/installed_packages.py",
-   "lineno": 39,
+   "lineno": 42,
    "bases": [
     "Cleanable"
    ],
@@ -64,10 +64,11 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "3dbdf0a728d4b0a5b7fa1bb2e482798a424006236fe09e6e381d929351767815",
+   "span_sha256": "6e8d399d5205718a9c4dc13a2b0a5d9178dc9f78165428e68842abda9ee2eee0",
+   "include": true,
    "role": "Which installed package holds each module; one for the whole program, owned by the Aether.",
    "responsibilities": [
-    "package_of(module): the package whose files hold it, the one with the import's own name asked first, else the old answer; kept for each module (0.2.8363, GitHub #463, #486)",
+    "package_of(module): the package whose files hold it, the one with the import's own name asked first, else the old answer; kept for each load of a module, `_answers` holding its `__spec__` with each answer (0.2.8364, GitHub #526; 0.2.8363, GitHub #463, #486)",
     "searches the installed packages once and looks an unknown module up anew; two threads may ask at once",
     "does not digest or name anything (SpellCodeDigest)"
    ],
@@ -77,9 +78,8 @@
     "_names",
     "_lock"
    ],
-   "include": true,
    "phases": [],
-   "semantics_authored_against": "3dbdf0a728d4b0a5b7fa1bb2e482798a424006236fe09e6e381d929351767815"
+   "semantics_authored_against": "6e8d399d5205718a9c4dc13a2b0a5d9178dc9f78165428e68842abda9ee2eee0"
   }
  },
  "edges_out": [
@@ -118,13 +118,16 @@
   "sys": "sys",
   "threading": "threading",
   "types": "types",
+  "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "ClassVar": "typing.ClassVar",
   "Dict": "typing.Dict",
   "FrozenSet": "typing.FrozenSet",
   "List": "typing.List",
   "NamedTuple": "typing.NamedTuple",
   "Optional": "typing.Optional",
-  "Cleanable": "melder.utilities.general_base.cleanable.Cleanable"
+  "Tuple": "typing.Tuple",
+  "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
+  "ModuleSpec": "importlib.machinery.ModuleSpec"
  },
  "collapse_candidate": {
   "module": "melder.aether.spellbook.bind.installed_packages",

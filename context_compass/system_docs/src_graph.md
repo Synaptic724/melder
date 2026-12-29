@@ -208,7 +208,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `b4431caeaaf80db292ac6ad61a51c6d6cd2b3ed4d26919c7f97bc468b3162ca4`
+- source_sha256: `fa4b59ade49ffaf390650bba31514f465f13014b3ce54282e085c8f4e1765e0e`
 - nodes: 1
 
 ### Nodes
@@ -297,7 +297,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `83f2b0fae1bdeb33a924972d17cb2fa7d40a039bb1c1b5044fb306947ae6b1f9`
+- source_sha256: `7f324b9ad1fe87c7c2d7ba850987cc3a8f3ee419685e376015def376766ecafd`
 - nodes: 1
 
 ### Nodes
@@ -376,7 +376,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `d472c7378a89d3b997811b56738f39117b4dac94d04861e8f31a73555401f59d`
+- source_sha256: `ddeb462ffd0e99b10d3568da1f08a9877bcae8eedab7995cb14814121d42d95e`
 - nodes: 1
 
 ### Nodes
@@ -454,7 +454,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `2f2094076d91a0861079c787cb7d77a0a5939945df53cfd86949cfdfc1978ab6`
+- source_sha256: `a9b2967d1df2893a46fae35daddc5f976cc354dab867be6992574a7bb6120a19`
 - nodes: 1
 
 ### Nodes
@@ -471,7 +471,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `3baca62942d7279b579404f964841038e47b8ad3832479bee54833e501f06b1a`
+- source_sha256: `784030f6ff2b85baa982f752b2e01b81d2bd79aad99e9e2258b57771aa4e6623`
 - nodes: 1
 
 ### Nodes
@@ -488,7 +488,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `5ce87fec54daab50d45aeb3d9a9efb87f240053cfdce66f5999de51e6d700a7c`
+- source_sha256: `7785ffabaf7813cc1a5c5c9eb2f3fdce9b959835dd31ca4fb105716c2a243316`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `4755b7002d5f9bac631331bcb5c51a06f1b68978c5117902976dad6a8254d66f`
+- source_sha256: `669336d01a5d36a9ada9bd1afc627774f86c416848d86384687d87e2b86cbe6f`
 - nodes: 1
 
 ### Nodes
@@ -525,7 +525,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `1f24f38ce8aae7ab679ea567ffe46d19ecd5d53c30bcdff004c0fd4fa2734b50`
+- source_sha256: `878c331670644622836dbf3e4f916cdb38e11d4ff89106104593fde940f883f4`
 - nodes: 1
 
 ### Nodes
@@ -542,7 +542,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `ae89655892692db9d3b7accef5195bd0391eda250f98a4e2627d1948129fa65d`
+- source_sha256: `d112888305262fbe49ee859bd6ca8b3ce49a59e74da1c64e0e2d3ff9189ebbe5`
 - nodes: 1
 
 ### Nodes
@@ -6605,7 +6605,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/bind/installed_packages.py
 
-- source_sha256: `817d153dbe2272c0a51eb7a4571db74a24be60afad6db9e4b087c3faf90e41b1`
+- source_sha256: `89482878ee649e27e0a06c08aa0632f504c31544d95fc8ab8e968a84dd2764fa`
 - nodes: 3
 
 ### Nodes
@@ -6621,7 +6621,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `InstalledPackage` (record)
 
 - id: `melder.aether.spellbook.bind.installed_packages.InstalledPackage`
-- defined at: `src/melder/aether/spellbook/bind/installed_packages.py:12`
+- defined at: `src/melder/aether/spellbook/bind/installed_packages.py:15`
 - markers: `NamedTuple`
 - role: What is known about one installed package.
 - responsibilities:
@@ -6630,11 +6630,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `InstalledPackages` (class)
 
 - id: `melder.aether.spellbook.bind.installed_packages.InstalledPackages`
-- defined at: `src/melder/aether/spellbook/bind/installed_packages.py:39`
+- defined at: `src/melder/aether/spellbook/bind/installed_packages.py:42`
 - extends: `Cleanable`
 - role: Which installed package holds each module; one for the whole program, owned by the Aether.
 - responsibilities:
-  - package_of(module): the package whose files hold it, the one with the import's own name asked first, else the old answer; kept for each module (0.2.8363, GitHub #463, #486)
+  - package_of(module): the package whose files hold it, the one with the import's own name asked first, else the old answer; kept for each load of a module, `_answers` holding its `__spec__` with each answer (0.2.8364, GitHub #526; 0.2.8363, GitHub #463, #486)
   - searches the installed packages once and looks an unknown module up anew; two threads may ask at once
   - does not digest or name anything (SpellCodeDigest)
 - owns_state: `_answers`, `_packages`, `_names`, `_lock`

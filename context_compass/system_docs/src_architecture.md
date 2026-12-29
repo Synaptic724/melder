@@ -5854,9 +5854,9 @@ Spellbook and binding:
   note: binding pipeline.
 - path: `src/melder/aether/spellbook/bind/installed_packages.py`
   start_line: 1
-  end_line: 282
-  loc: 282
-  verified_at: 2026-12-29T15:01:30Z
+  end_line: 297
+  loc: 297
+  verified_at: 2026-12-29T16:11:36Z
 - path: `src/melder/aether/spellbook/bind/spell_code_digest.py`
   start_line: 1
   end_line: 1293

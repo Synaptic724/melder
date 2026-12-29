@@ -1802,10 +1802,10 @@ Purpose:
 - cover what wave 4 of #497 changed (GitHub #413, #459, #461, #463, #471, #480, #484, #486; 0.2.8363). Read at commit
   91312668f. Made-up packages live in a site-packages folder of the tests' own (`tests/_made_up_packages_support.py`).
 Protects (the counts are the tests that the runner collects):
-- `tests/unit/melder/spellbook/bind/test_installed_packages.py` (17): which package holds a module, asked by eight
+- `tests/unit/melder/spellbook/bind/test_installed_packages.py` (19): which package holds a module, asked by eight
   threads at once, and a digest ending what it made itself and never what it borrowed.
-- `tests/component/melder/spellbook/test_spellbook_component_one_package_lookup_for_all_books.py` (4): one search for all
-  Books, and the end with the Aether.
+- `tests/component/melder/spellbook/test_spellbook_component_one_package_lookup_for_all_books.py` (6): one search for all
+  Books, the end with the Aether, and a module loaded again after an upgrade (0.2.8364).
 - `tests/component/melder/spellbook/test_spellbook_component_parent_protocols.py` (10): a parent Protocol's members count.
 - `tests/component/melder/spellbook/test_spellbook_component_damaged_cache_file.py` (7): a damaged cache file builds anew.
 - `tests/component/melder/aether/conduit/test_conduit_component_spells_that_need_a_spell_space.py` (18): every one is

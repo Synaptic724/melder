@@ -1822,9 +1822,11 @@ as `<qualified name> <distribution>==<version>`, from the package whose files ho
 (`InstalledPackages.package_of`, 0.2.8363, GitHub #463): the one with the import's own name is asked first, then the
 others in alphabetical order; when none lists the file, the answer is the one of before (the version of the top-level
 name, else the first distribution in sorted order that `packages_distributions()` maps it to, else `?==?`). The answer
-is kept for each module for the whole program, so a package is searched once and not once for each Book (#486). Known
-limit: a package installed while the program runs that shares its first name with one that was there before gets the
-earlier answer until the next start; an object of such a class is
+is kept for each load of a module, with the `__spec__` that it had, so a package is searched once and not once for each
+Book (#486); a module that is loaded again, with `importlib.reload` or a new import, is looked up again (0.2.8364,
+GitHub #526), and a package's list of files is read again only when its installed version has changed. Known limit: a
+package installed while the program runs that shares its first name with one that was there before gets the earlier
+answer until the next start; an object of such a class is
 its type, that version and its repr. A module that is not loaded, or has no file, is application code and is
 digested; so is an editable install of the project, whose files are not under a site-packages root. An upgrade of an
 installed distribution therefore moves the spell_id of every class over its code. The third-party verdict is memoized
@@ -13347,9 +13349,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-12-29T15:02:36Z
 - path: `src/melder/aether/spellbook/bind/installed_packages.py`
   start_line: 1
-  end_line: 282
-  loc: 282
-  verified_at: 2026-12-29T15:01:30Z
+  end_line: 297
+  loc: 297
+  verified_at: 2026-12-29T16:11:36Z
 - path: `src/melder/aether/spellbook/bind/spell_code_digest.py`
   start_line: 1
   end_line: 1293
