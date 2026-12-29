@@ -723,7 +723,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - extends: `Cleanable`
 - role: Mutable-to-frozen root configuration surface for process-wide Aether policy.
 - responsibilities:
-  - stores the root policy: channel-logger activation flag, channel-logger resolver, default logger process_wide_unique_spell_ids (default True) and melder_home (an absolute path or None, with_melder_home; never in a record, because it belongs to one computer); every setter raises RuntimeError once frozen
+  - stores the root policy: channel-logger activation flag, channel-logger resolver, default logger, process_wide_unique_spell_ids (default True) and melder_home (an absolute path or None, with_melder_home; never in a record, because it belongs to one computer); every setter raises RuntimeError once frozen
   - freeze()/finalize() validate and seal the values; activate() freezes, marks the configuration activated and writes the Aether root twin when the Crystallizer is active
   - keeps root policy separate from frame-level AethericFrameConfiguration concerns
   - exposes a lock-guarded copy of its properties (get_configuration_dictionary)

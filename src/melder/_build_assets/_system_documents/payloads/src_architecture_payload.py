@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 7456
-CONTENT_SHA256 = '8fc0f657b59c4758639de100415a4d5d324c89019c7e79dd1b833cb9efbd54af'
+LINE_COUNT = 7454
+CONTENT_SHA256 = 'fbe20dde3a70be1dcf500f2ae3e9e0b8ed6317e148384f800290017d3e2e3967'
 
 TEXT = """# Src Architecture (C4)
 
@@ -1327,13 +1327,12 @@ changes after conjure, and before conjure no consumer is marked, because conjure
    - Marks lineage dirty/gated for revalidation.
    - When a step fails (0.2.8332, C11 of GitHub #209): `_rollback()` runs every undo step registered so far, newest
      first, whatever the earlier ones raised - since 0.2.8355 (GitHub #475) those that give a borrower its share back
-     after all others, so the spell has its old owner first - then the cluster-share restore, and returns each one that raised as
-     one line; `_lift_disable(gated=True)` leaves the index gated; `_versions_left_in_target` names the index's
-     versions the target Book still owns. When a step failed or a version stayed behind, the error gets one note
+     after all others, so the spell has its old owner first - then the cluster-share restore, and returns each one that
+     raised as one line; `_lift_disable(gated=True)` leaves the index gated; `_versions_left_in_target` names the
+     index's versions the target Book still owns. When a step failed or a version stayed behind, the error gets one note
      and the source conduit's logger one ERROR line naming both and, for a parked version, the repair; the
      `ownership_transfer_failed` incident lists them, critical when a version stayed behind. The original error is
-     re-raised, the same object (Operational Invariants and Failure Modes and Error Paths, the failed transfer
-     entries).
+     re-raised, the same object (Operational Invariants and Failure Modes and Error Paths, the failed transfer entries).
    - The failed transfer's two incidents - `ownership_transfer_failed`, and `ownership_transfer_needs_revalidation`
      when no conduit has a revalidator - are per-event (recorded per failure, outside the one-per-lineage key of the
      keyed kinds) and since 0.2.8335 (producer P6; Sequence: Incident Lifecycle) carry the Book that owns the
@@ -1341,9 +1340,10 @@ changes after conjure, and before conjure no consumer is marked, because conjure
      conduits, the `TRANSFER_OWNERSHIP` request id as change id (the active root request `execute` runs inside;
      None outside a transaction) and the error's type and text as root cause; then the post-open check settles them
      when the lineage has no open reason left in that Book - except `ownership_transfer_failed` after an incomplete
-     undo, which owes a repair and closes only when the spell leaves that Book (0.2.8355, GitHub #475). A failure to record the reminder, to read the pin or to
-     run the check is one more note on the original error; until 0.2.8335 the reminder's failure was swallowed.
-     EVIDENCE: src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:2491-2741 (`_record_incident`,
+     undo, which owes a repair and closes only when the spell leaves that Book (0.2.8355, GitHub #475). A failure to
+     record the reminder, to read the pin or to run the check is one more note on the original error; until 0.2.8335 the
+     reminder's failure was swallowed. EVIDENCE:
+     src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:2491-2741 (`_record_incident`,
      `_record_revalidation_reminder`, `_incident_pin`, `_settle_if_no_open_reason`)
 4. The target receives stewardship, not a working setup (0.2.8240). The spells the transferred one depends on
    stay with the source unless `include_dependencies` moves the direct ones, so once the source tears down, a
@@ -1557,9 +1557,9 @@ records none, and conjure opens none in either mode: it still raises for a broke
    unaffected consumer is never named) and the root cause (`IncidentManager.root_cause_of`: the spell's Phase-4
    errors, else the conduit's recorded ERROR diagnostics, else a fallback code) - then opens, then runs the
    post-open check: when the lineage has no open reason left in that Book the IncidentManager is told it settled,
-   so no incident stays open without one, but for one that owes a repair (below, 0.2.8355). The recording is documented best-effort: a failure becomes a note on
-   the error the producer raises, or an ERROR log line when it raises nothing, and the producer raises or returns
-   exactly what it did before.
+   so no incident stays open without one, but for one that owes a repair (below, 0.2.8355). The recording is documented
+   best-effort: a failure becomes a note on the error the producer raises, or an ERROR log line when it raises nothing,
+   and the producer raises or returns exactly what it did before.
 3. Resolution, by melder only. The RiskManager announces to its listener - `IncidentManager.on_lineage_settled`,
    registered by DevOpsManager at construction - with its lock released: `(Book, lineage, "validated")` when a
    change leaves the lineage with no open structural, spell-level or root-level reason in that Book after it had
@@ -3485,40 +3485,38 @@ each entry in `src_components.md`; this list is the set that crosses components.
   path runs `_rollback()`, which pops and runs every registered undo step, newest first, whatever the steps before it
   raised - since 0.2.8355 the steps that give borrowers their shares back run after all others: the spell to its old
   owner, then each link from the side that had made it, then each share with its own permission and reason
-  (`_describe_share`, `_give_share_back`) - then restores the preflight's cluster shares when there were any; each step that raises becomes one line of
-  the list it returns, "<step>: <ErrorType>: <message>", the step named by `_describe_rollback_step` (a partial's
-  function, or the callable's own qualified name). An undo helper does what it still can before it raises:
-  `_rollback_inactive_members` moves each parked member back under its own SafeGuard of both Book locks, goes on past
-  one that fails and then raises RuntimeError naming the members left in the target Book; `_rollback_creations_move`
-  restores the source store's entries even when taking them out of the target store failed, then raises naming the
-  spell_id; `_restore_cluster_shares` restores each share on its own and raises naming the clusters it could not;
-  `_restore_contract_entry`, `_restore_contract_entry_with_fallback` and `_rollback_spellbook_move`'s owner-id write
-  raise what they could not restore. The disable step's undo (`_restore_disabled_validity`, the owner's go of
-  2026-12-13) leaves alone a lineage state the flip's `unregister_index` cleaned and restores a live one, so a
-  transfer that failed after the flip reports nothing for it. Then `_lift_disable(gated=True)` leaves the index gated
-  and `_versions_left_in_target` reads, under the target Book's lock alone, which of the index's versions that Book
-  still owns, each {"spell_id", "state": "parked" | "active"}; a failure of that read is one more line. When a line or
-  a version came back, `_report_incomplete_rollback` adds one note to the original error - the steps that failed, the
-  versions left in the target Book and, for a parked one, the repair (`_parked_repair`) - and logs the same text at
-  ERROR through the source conduit's SafeLogger, which the transfer borrows and never cleans; a logger that fails
-  adds a second note instead ("The ERROR line could not be logged: <ErrorType>: <message>"). `_record_incident`
-  gives the `ownership_transfer_failed` incident `details["rollback_failures"]` and `details["left_in_target"]` on
-  every failed transfer, empty when the rollback completed; with a version left behind its severity is critical,
-  else error; with anything to report its summary ends "(rollback incomplete: <n> undo step(s) failed, <m>
-  version(s) left in the target Book)"; for a parked version `details["repair"]` names
-  `Conduit.cleanup_spell(spell_id=<its spell_id>)` through the target conduit. An incident manager that fails adds a
-  note too ("The ownership_transfer_failed incident could not be recorded: ..."); since 0.2.8335 so does a failure
-  to record the revalidation reminder after it, to read the incidents' Book and change, or to run their post-open
-  check (until 0.2.8335 the reminder's failure was swallowed), and both incidents carry the Book, conduits, change id
-  and root cause (Sequence: Transfer Spell Ownership). The error raised is always the original object, of its own
-  type; a completed rollback
-  adds no note of its own and no ERROR line. Until 0.2.8332 every undo failure was dropped and the parked members'
-  rollback stopped at the first that failed, so a parked version could stay in the target Book unreported and the
-  target's teardown later cleaned the index the source still used (Failure Modes and Error Paths). Locks: the
-  rollback takes no conduit lock; `_rollback_inactive_members` takes both Book locks per member, in the forward
-  move's order; the left-behind read takes the target Book's lock alone; the note, the ERROR line and the incident
-  are made with no Book or conduit lock held. No lock-order edge is added.
-  EVIDENCE:
+  (`_describe_share`, `_give_share_back`) - then restores the preflight's cluster shares when there were any; each step
+  that raises becomes one line of the list it returns, "<step>: <ErrorType>: <message>", the step named by
+  `_describe_rollback_step` (a partial's function, or the callable's own qualified name). An undo helper does what it
+  still can before it raises: `_rollback_inactive_members` moves each parked member back under its own SafeGuard of both
+  Book locks, goes on past one that fails and then raises RuntimeError naming the members left in the target Book;
+  `_rollback_creations_move` restores the source store's entries even when taking them out of the target store failed,
+  then raises naming the spell_id; `_restore_cluster_shares` restores each share on its own and raises naming the
+  clusters it could not; `_restore_contract_entry`, `_restore_contract_entry_with_fallback` and
+  `_rollback_spellbook_move`'s owner-id write raise what they could not restore. The disable step's undo
+  (`_restore_disabled_validity`, the owner's go of 2026-12-13) leaves alone a lineage state the flip's
+  `unregister_index` cleaned and restores a live one, so a transfer that failed after the flip reports nothing for it.
+  Then `_lift_disable(gated=True)` leaves the index gated and `_versions_left_in_target` reads, under the target Book's
+  lock alone, which of the index's versions that Book still owns, each {"spell_id", "state": "parked" | "active"}; a
+  failure of that read is one more line. When a line or a version came back, `_report_incomplete_rollback` adds one note
+  to the original error - the steps that failed, the versions left in the target Book and, for a parked one, the repair
+  (`_parked_repair`) - and logs the same text at ERROR through the source conduit's SafeLogger, which the transfer
+  borrows and never cleans; a logger that fails adds a second note instead ("The ERROR line could not be logged:
+  <ErrorType>: <message>"). `_record_incident` gives the `ownership_transfer_failed` incident
+  `details["rollback_failures"]` and `details["left_in_target"]` on every failed transfer, empty when the rollback
+  completed; with a version left behind its severity is critical, else error; with anything to report its summary ends
+  "(rollback incomplete: <n> undo step(s) failed, <m> version(s) left in the target Book)"; for a parked version
+  `details["repair"]` names `Conduit.cleanup_spell(spell_id=<its spell_id>)` through the target conduit. An incident
+  manager that fails adds a note too ("The ownership_transfer_failed incident could not be recorded: ..."); since
+  0.2.8335 so does a failure to record the revalidation reminder after it, to read the incidents' Book and change, or to
+  run their post-open check (until 0.2.8335 the reminder's failure was swallowed), and both incidents carry the Book,
+  conduits, change id and root cause (Sequence: Transfer Spell Ownership). The error raised is always the original
+  object, of its own type; a completed rollback adds no note of its own and no ERROR line. Until 0.2.8332 every undo
+  failure was dropped and the parked members' rollback stopped at the first that failed, so a parked version could stay
+  in the target Book unreported and the target's teardown later cleaned the index the source still used (Failure Modes
+  and Error Paths). Locks: the rollback takes no conduit lock; `_rollback_inactive_members` takes both Book locks per
+  member, in the forward move's order; the left-behind read takes the target Book's lock alone; the note, the ERROR line
+  and the incident are made with no Book or conduit lock held. No lock-order edge is added. EVIDENCE:
   `src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:TransferOfOwnership.execute`,
   `TransferOfOwnership._rollback`, `TransferOfOwnership._describe_rollback_step`,
   `TransferOfOwnership._rollback_inactive_members`, `TransferOfOwnership._rollback_creations_move`,

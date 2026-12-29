@@ -11,10 +11,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_graph.md` |
 | index_version | 1.0.0 |
-| generated_at | 2026-12-28T22:27:59Z |
+| generated_at | 2026-12-29T08:34:35Z |
 | line_count | 29514 |
 | line_ending | lf |
-| content_sha256 | `8640305b1af01f619c43042b6e486f1ddfdb4a159b29a0545ccb348ad9ce85db` |
+| content_sha256 | `4b72c93cb058fc49ec668b9d263e4dc4321a301b51e814c91e3d777caee23a57` |
 | sections | 608 |
 
 Recompute `line_count` and `content_sha256` before slicing. On any

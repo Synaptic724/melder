@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16540
-CONTENT_SHA256 = '3073918aa60597861be68e51dd7d5beb5dab3ea675d83427290111d68b30aad4'
+LINE_COUNT = 16545
+CONTENT_SHA256 = '4628544b6aad53f02716b1f7e7675c082ee13bde5af3f57cbd084becab00b31f'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -1087,19 +1087,19 @@ Release-bound creation cache (2026-09-24):
 - Best-effort saves (2026-10-24, 0.2.8266): `CachingSystem.emit()` returns True when the bundle was written and False
   when an OSError of the folder, the temp write or the rename refused the save; it never raises one. The write saves
   through `<bundle>.<pid>.<thread id>.tmp` (`_temp_bundle_path`) and renames it in
-  `_replace_bundle_locked`, which hands the rename to `rename_when_free` (0.2.8354) - on Windows (`RETRY_REFUSED_RENAME`) a PermissionError is retried up to
-  `REPLACE_ATTEMPTS` (5) attempts with `REPLACE_RETRY_DELAY_SECONDS` (0.01 s) times the attempt between them, about
-  100 ms under the instance lock; elsewhere the first refusal is final - and replaces `_cache_data` only after the
-  rename. A refusal removes the temp file it started (`_discard_temp_bundle_locked`; an OSError there is logged at
-  WARNING with the leftover path), keeps every staged payload in memory and logs through
-  `_log_refused_save_locked`: WARNING the first time for the instance (slot `_refused_save_logged`, deleted in
-  cleanup), DEBUG after, naming the bundle, the error, that melds are unaffected, and the remedies.
-  `Spellbook._emit_cache_file_if_required` returns emit's result and leaves `_cache_emit_required` cleared after a
-  refusal - the meld doors (ten call sites) and the end of conjure ignore the result and `_emit_cache_file` passes
-  it on, so no meld fails on a refused save or retries it - while any other exception restores the flag and
-  propagates (the end of conjure logs it). `Spell.emit_cache_file()` returns False for a refused save (Breaking).
-  The envelope and the generation (23) are unchanged.
-  EVIDENCE: `src/melder/utilities/caching_system/caching_system.py:CachingSystem.emit`,
+  `_replace_bundle_locked`, which hands the rename to `rename_when_free` (0.2.8354) - on Windows
+  (`RETRY_REFUSED_RENAME`) a PermissionError is retried up to `REPLACE_ATTEMPTS` (5) attempts with
+  `REPLACE_RETRY_DELAY_SECONDS` (0.01 s) times the attempt between them, about 100 ms under the instance lock; elsewhere
+  the first refusal is final - and replaces `_cache_data` only after the rename. A refusal removes the temp file it
+  started (`_discard_temp_bundle_locked`; an OSError there is logged at WARNING with the leftover path), keeps every
+  staged payload in memory and logs through `_log_refused_save_locked`: WARNING the first time for the instance (slot
+  `_refused_save_logged`, deleted in cleanup), DEBUG after, naming the bundle, the error, that melds are unaffected, and
+  the remedies. `Spellbook._emit_cache_file_if_required` returns emit's result and leaves `_cache_emit_required` cleared
+  after a refusal - the meld doors (ten call sites) and the end of conjure ignore the result and `_emit_cache_file`
+  passes it on, so no meld fails on a refused save or retries it - while any other exception restores the flag and
+  propagates (the end of conjure logs it). `Spell.emit_cache_file()` returns False for a refused save (Breaking). The
+  envelope and the generation (23) are unchanged. EVIDENCE:
+  `src/melder/utilities/caching_system/caching_system.py:CachingSystem.emit`,
   `CachingSystem._write_current_cache_to_disk_locked`, `CachingSystem._replace_bundle_locked`,
   `src/melder/aether/spellbook/spellbook.py:Spellbook._emit_cache_file_if_required` and
   `src/melder/aether/spellbook/spell.py:Spell.emit_cache_file`.
@@ -8273,10 +8273,11 @@ Invariants/Guarantees:
   and it is up while any reason of the Book is open (0.2.8335).
 - Every incident opens with an open reason in its Book (the post-open check), with two exceptions since 0.2.8355:
   an `ownership_transfer_failed` incident of an incomplete undo (`Incident.repair_owed`) stays open until the spell
-  leaves its Book, also with the flag down (GitHub #475). And an `impacted_by_dependency` incident whose own reasons close before its root resolves stays open with its Book's flag
-  down - "validated" passes dependents over and a dependent resolves with its root (`_settled_incidents_locked`);
-  only melder opens and resolves incidents; at most one unresolved keyed incident per (Book, lineage);
-  `dependents_of`, `owner_spellbook_id` and `lineage_has_open_reason` change nothing (0.2.8335).
+  leaves its Book, also with the flag down (GitHub #475). And an `impacted_by_dependency` incident whose own reasons
+  close before its root resolves stays open with its Book's flag down - "validated" passes dependents over and a
+  dependent resolves with its root (`_settled_incidents_locked`); only melder opens and resolves incidents; at most one
+  unresolved keyed incident per (Book, lineage); `dependents_of`, `owner_spellbook_id` and `lineage_has_open_reason`
+  change nothing (0.2.8335).
 - Every root transaction that ends leaves exactly one change record, on every exit path (0.2.8335).
 
 Failure Modes:
@@ -9626,7 +9627,8 @@ Invariants/Guarantees:
 
 Failure Modes:
 - a relative `MELDER_HOME`: every folder answer raises ValueError (`check`);
-- no home folder of the user: the system's root stands in, and the folders are then treated as ones that can't be written.
+- no home folder of the user: the system's root stands in, and the folders are then treated as ones that can't be
+  written.
 
 Observability:
 - `Aether().storage_folders`.
@@ -10700,9 +10702,9 @@ Contract/Interface:
   root cause; then the post-open check (`_settle_if_no_open_reason`) settles them when the lineage has no open reason
   left in that Book. Each is per-event (`IncidentManager.create_incident`, outside the one-per-lineage key) and
   resolves when its Book announces the lineage settled or gone - except `ownership_transfer_failed` after an
-  incomplete undo, recorded with `repair_owed`, which only "gone" closes (0.2.8355, GitHub #475). A failure to read the pin, to record the reminder or
-  to run the check is one more note on the original error; until 0.2.8335 the reminder's failure was swallowed.
-  EVIDENCE: src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:2491-2741.
+  incomplete undo, recorded with `repair_owed`, which only "gone" closes (0.2.8355, GitHub #475). A failure to read the
+  pin, to record the reminder or to run the check is one more note on the original error; until 0.2.8335 the reminder's
+  failure was swallowed. EVIDENCE: src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:2491-2741.
 Data Structures:
 - Preflight summaries (borrowers, dependencies, creations) and rollback snapshots.
 - The rollback report (0.2.8332): `_rollback`'s list of failure lines and `_versions_left_in_target`'s list of
@@ -15645,7 +15647,8 @@ facades only.
 
 #### Checkpoints, cache, retention
 - `create_checkpoint` seals the delta window into a PersistenceCrystal (ULID id; the profile's `line_id` and the next
-  number of that line, from its `checkpoint_count`, so no number comes twice when older ones drop out; 0.2.8354). Ledger retention = `max_persistence_crystals` (FIFO dropout).
+  number of that line, from its `checkpoint_count`, so no number comes twice when older ones drop out; 0.2.8354). Ledger
+  retention = `max_persistence_crystals` (FIFO dropout).
 - `verify_checkpoint_chain(profile)` - read-only fold-safety verdicts on the line of the profile's newest checkpoint
   (by `created_at`, then number), named in `last_checkpoint_id`:
   intact / truncated_prefix / broken / empty, with break evidence rows and
@@ -15659,16 +15662,18 @@ facades only.
   disk; deeper durability is the user's DB opt-in). The oldest is the earliest file name (a ULID), and no file is
   opened (0.2.8353, GitHub #508); the ledger's limit in memory still goes by the order in which checkpoints were
   made.
+- A file that the system won't delete now stays for the next save, and `reload_profile_from_cache` leaves out one that
+  another program has just deleted (0.2.8354).
 - `reload_checkpoint_from_cache` (one id) and `reload_profile_from_cache`
   (whole profile, insert-if-absent, idempotent) - a profile's cache folder
   IS its portable form.
 
 #### Restore (RestoreEngine, all-or-nothing)
 - `load_checkpoint(id)`: the checkpoints of the target's profile and line of saves, up to the target, detach under the
-  system lock (0.2.8354, GitHub #510; those of 0.2.8353 carry no line and count as one); the single-use engine runs OUTSIDE it (replay re-enters the
-  emit path). Fold = oldest-first, later-wins per (kind, key), tombstones
-  mirror live eviction match rules, custody routes on custody_location;
-  journal-without-payload folds to an honesty shortfall, never silently.
+  system lock (0.2.8354, GitHub #510; those of 0.2.8353 carry no line and count as one); the single-use engine runs
+  OUTSIDE it (replay re-enters the emit path). Fold = oldest-first, later-wins per (kind, key), tombstones mirror live
+  eviction match rules, custody routes on custody_location; journal-without-payload folds to an honesty shortfall, never
+  silently.
 - Canonical stage order (owner-ruled boot order):
   aether_configuration -> crystallizer_policy (boot-time report) ->
   mutation_research (report; excluded from restore) -> nexus (reload verb +
@@ -15707,10 +15712,11 @@ facades only.
 
 #### CrystallizerBootstrap (the pod-restart lane)
 - src/melder/crystallizer/crystal_loader_system/bootstrap_loader.py: single-use fluent builder composing ONLY
-  facades: activate (defaults or supplied config; its profile is created if unknown and made active) -> attach manager -> local cache reload (fresh-ever pods legally
-  boot empty) -> remote pull + re-flush into the local cache -> chain-verify gate (broken REFUSES) ->
-  load_checkpoint on the checkpoint that the chain report names, the one made last (0.2.8354, GitHub #511) -> report. Its with_preflight_gate knob is an accepted no-op: blocker
-  refusal is STANDARD admission (the engine gate; see the decomposition section).
+  facades: activate (defaults or supplied config; its profile is created if unknown and made active) -> attach manager
+  -> local cache reload (fresh-ever pods legally boot empty) -> remote pull + re-flush into the local cache ->
+  chain-verify gate (broken REFUSES) -> load_checkpoint on the checkpoint that the chain report names, the one made last
+  (0.2.8354, GitHub #511) -> report. Its with_preflight_gate knob is an accepted no-op: blocker refusal is STANDARD
+  admission (the engine gate; see the decomposition section).
 
 
 
@@ -15927,14 +15933,13 @@ payloads are byte-compatible supersets (the "admission" key is additive).
   emit means a concurrent same-kind emit may clean the twin
   mid-describe) and ships AFTER (local truth leads the mirror);
   lenient + counted; untapped worlds pay one property read.
-- persistence/record_version.py - RecordVersion (static authority, CURRENT "5.2.0" since 0.2.8354 (a checkpoint's `line_id`, #510; "5.1.0" from 0.2.8322) - "5.0.0" at
-  0.2.8273, the patch "5.0.1" at 0.2.8302 (#327), the minor "5.1.0" with #351's retention keys; corrected
-  2026-12-06, it read "5.0.0" since 0.2.8273 - key
-  "record_version"): stamps to_cached_item, capture_formation_record, and tap envelopes; check_readable refuses
-  NEWER-major artifacts and, since 0.2.8273, majors below `OLDEST_READABLE_MAJOR` (5) at from_cached_item (covers
-  cache + external reloads) and load_formation_record; absent stamps read "0.0.0" (pre-versioning = oldest,
-  refused since 0.2.8273). MAJOR breaks shape or fences a rule older records cannot promise, MINOR adds keys, PATCH
-  documents.
+- persistence/record_version.py - RecordVersion (static authority, CURRENT "5.2.0" since 0.2.8354 (a checkpoint's
+  `line_id`, #510; "5.1.0" from 0.2.8322) - "5.0.0" at 0.2.8273, the patch "5.0.1" at 0.2.8302 (#327), the minor "5.1.0"
+  with #351's retention keys; corrected 2026-12-06, it read "5.0.0" since 0.2.8273 - key "record_version"): stamps
+  to_cached_item, capture_formation_record, and tap envelopes; check_readable refuses NEWER-major artifacts and, since
+  0.2.8273, majors below `OLDEST_READABLE_MAJOR` (5) at from_cached_item (covers cache + external reloads) and
+  load_formation_record; absent stamps read "0.0.0" (pre-versioning = oldest, refused since 0.2.8273). MAJOR breaks
+  shape or fences a rule older records cannot promise, MINOR adds keys, PATCH documents.
 - Interface contract: a twin IS the interface - emit consumes the
   object, the mesh ships its describe() dict, and that dict crosses
   JSON losslessly (proven over the family + the full
