@@ -10,8 +10,8 @@ Line numbers are 1-based and inclusive.
 | bundle | llm_full_tests.txt |
 | schema_version | 1.0.0 |
 | generator_sha256 | d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3 |
-| source_fingerprint | fb547b50c9c26cfe541ab701aa850ad670d278e4bd51ef9803479942be191b83 |
-| bundle_sha256 | fd91c56c9ba942e8a9403508682a27d64af397d1fce1cc02ea812a3951b2a1cf |
+| source_fingerprint | 265a0a2609e65a6af6c76edf1fce2ab283649c984cc01f1d456e5140a96a6945 |
+| bundle_sha256 | af25296564327e3530ef54874b0ccb1b99a70cb749d5db2e320787788b458572 |
 | bundle_line_count | 432349 |
 | bundle_line_ending | lf |
 | files | 1312 |
@@ -557,7 +557,7 @@ Line numbers are 1-based and inclusive.
 | 148604-148874 | 148609-148871 | 10233 | utf-8 | 1694b6eb2f3028e6fbb798b2409df0d3ba7e67e8639c51a136f30b399f215433 | tests/integration/melder/conduit/test_conduit_integration_managed_quantity_pool.py |
 | 148875-149066 | 148880-149063 | 7614 | utf-8 | b4adc7caf4cc1b7b0ee83aeb0d5a7f13d878957705c9aaf6e8692df13a471af7 | tests/integration/melder/conduit/test_conduit_integration_managed_settings_rebind.py |
 | 149067-149383 | 149072-149380 | 13136 | utf-8 | 22c7f00c9b89d9e42caf41f78bcadb8ecc3eb54e90ec5793619864c25a19240c | tests/integration/melder/conduit/test_conduit_integration_managed_spell_quantity.py |
-| 149384-149865 | 149389-149862 | 22210 | utf-8 | 0f7987e1887eae60032add5be7127a1f7d807c4a688d1610e6482f42d7578633 | tests/integration/melder/conduit/test_conduit_integration_managed_transfer.py |
+| 149384-149865 | 149389-149862 | 22206 | utf-8 | 67f8d69449f6430113f90ae10ab650faef3e2dc0db8753eb520c19e314b6d296 | tests/integration/melder/conduit/test_conduit_integration_managed_transfer.py |
 | 149866-150084 | 149871-150081 | 9385 | utf-8 | 584ffc24a9bfcf886915392e701410f2ef562e61bcb385c6e980abb8211244b3 | tests/integration/melder/conduit/test_conduit_integration_many_child_belongs_to_the_scope_that_built_it.py |
 | 150085-150996 | 150090-150993 | 38542 | utf-8 | 1702900f5e9511d31404602e346d0c17407fe5ca183936a9365f21a9d1ec0f91 | tests/integration/melder/conduit/test_conduit_integration_notch_revalidation.py |
 | 150997-151193 | 151002-151190 | 8289 | utf-8 | c17d52eee89396cfb3bce4cbee8af8a0761e204abe5912d7e49401d323f0c3b2 | tests/integration/melder/conduit/test_conduit_integration_probe_and_purge_during_notches.py |

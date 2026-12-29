@@ -6330,12 +6330,12 @@
     },
     "tests": {
       "bundle": {
-        "bytes": 16303101,
+        "bytes": 16303097,
         "lines": 432349,
         "path": "llm_support/llm_full_tests.txt",
-        "sha256": "fd91c56c9ba942e8a9403508682a27d64af397d1fce1cc02ea812a3951b2a1cf"
+        "sha256": "af25296564327e3530ef54874b0ccb1b99a70cb749d5db2e320787788b458572"
       },
-      "content_bytes": 15501831,
+      "content_bytes": 15501827,
       "content_lines": 421847,
       "file_count": 1312,
       "files": {
@@ -9562,9 +9562,9 @@
           "source_encoding": "utf-8"
         },
         "tests/integration/melder/conduit/test_conduit_integration_managed_transfer.py": {
-          "content_bytes": 22210,
+          "content_bytes": 22206,
           "content_lines": 474,
-          "content_sha256": "0f7987e1887eae60032add5be7127a1f7d807c4a688d1610e6482f42d7578633",
+          "content_sha256": "67f8d69449f6430113f90ae10ab650faef3e2dc0db8753eb520c19e314b6d296",
           "source_encoding": "utf-8"
         },
         "tests/integration/melder/conduit/test_conduit_integration_many_child_belongs_to_the_scope_that_built_it.py": {
@@ -14216,9 +14216,9 @@
         "bytes": 258798,
         "lines": 1334,
         "path": "llm_support/llm_full_tests_index.md",
-        "sha256": "40d1bf0491e06370079a19070b2d778019d6720a8a52069953f0b86ec1272d22"
+        "sha256": "76ac880c36fcf58909b4f84a54aa6f07387d3b24a7e2ccaf56d84cee61ff0ed9"
       },
-      "source_fingerprint": "fb547b50c9c26cfe541ab701aa850ad670d278e4bd51ef9803479942be191b83"
+      "source_fingerprint": "265a0a2609e65a6af6c76edf1fce2ab283649c984cc01f1d456e5140a96a6945"
     }
   },
   "generator_sha256": "d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3",

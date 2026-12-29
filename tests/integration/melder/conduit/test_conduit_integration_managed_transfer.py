@@ -427,7 +427,7 @@ def test_a_pool_that_was_left_behind_ends_when_its_spell_comes_back() -> None:
 
 
 def test_an_object_that_is_out_of_a_pool_that_has_ended_belongs_to_whoever_has_it() -> None:
-    """Melder doesn't close it. Leaving its `with` block says that it's the holder's, and the new pool stays the same."""
+    """Melder doesn't close it. Leaving its `with` block says that it's the holder's. The new pool stays the same."""
     owner, target, spell_id, _, out = _leave_a_pool_behind()
     lent = out.object
     arriving = _bring_the_spell_back(owner, target, spell_id)

@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: fb547b50c9c26cfe541ab701aa850ad670d278e4bd51ef9803479942be191b83
+SOURCE FINGERPRINT: 265a0a2609e65a6af6c76edf1fce2ab283649c984cc01f1d456e5140a96a6945
 FILE COUNT: 1312
 
 ================================================================================
@@ -149383,7 +149383,7 @@ END FILE: tests/integration/melder/conduit/test_conduit_integration_managed_spel
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/conduit/test_conduit_integration_managed_transfer.py
-CONTENT SHA256: 0f7987e1887eae60032add5be7127a1f7d807c4a688d1610e6482f42d7578633
+CONTENT SHA256: 67f8d69449f6430113f90ae10ab650faef3e2dc0db8753eb520c19e314b6d296
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -149815,7 +149815,7 @@ def test_a_pool_that_was_left_behind_ends_when_its_spell_comes_back() -> None:
 
 
 def test_an_object_that_is_out_of_a_pool_that_has_ended_belongs_to_whoever_has_it() -> None:
-    """Melder doesn't close it. Leaving its `with` block says that it's the holder's, and the new pool stays the same."""
+    """Melder doesn't close it. Leaving its `with` block says that it's the holder's. The new pool stays the same."""
     owner, target, spell_id, _, out = _leave_a_pool_behind()
     lent = out.object
     arriving = _bring_the_spell_back(owner, target, spell_id)
