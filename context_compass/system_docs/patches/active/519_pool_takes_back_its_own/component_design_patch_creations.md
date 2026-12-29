@@ -4,7 +4,8 @@
 # Design patch: ConduitWard and Creations, a managed transfer while an object is out
 
 - **Signed off:** By the owner on 2026-12-29, with the plan of #519, as at 4e4d3b4e7 (D74).
-- **Worked in:** Nothing yet.
+- **Worked in:** 2026-12-29, into `src_components_design.md` and `tests_components_design.md`, going by
+  b50461730 (0.2.8360).
 - **Comes from:** #519, on the owner's idea of 2026-12-29. It adds to D16 and D72.
 - **Builds on:** Nothing.
 

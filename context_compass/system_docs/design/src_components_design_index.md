@@ -12,11 +12,11 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_components_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-25T12:16:44Z |
-| line_count | 15 |
+| generated_at | 2026-12-29T13:59:04Z |
+| line_count | 26 |
 | line_ending | lf |
-| content_sha256 | `6cfc7430ddb2b4247a86f41e0e891e93e8ae6326db704ad0b4e23fdd8cd39330` |
-| sections | 1 |
+| content_sha256 | `e7b63a2434006055f977513f978f86c58084da0f90e24d014db21392251fc577` |
+| sections | 2 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
 before slicing. On any mismatch: STOP, do not slice, do not eyeball an
@@ -27,4 +27,5 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 13-15 | 2 | C3 Components Catalog |
+| 14-26 | 2 | C3 Components Catalog |
+| 16-26 | 3 | C3 Components Catalog > Component: ConduitWard and Contracts |

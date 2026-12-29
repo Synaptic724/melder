@@ -567,7 +567,7 @@ Nexus or MutationResearch with a note in the report.
 A managed spell can't be transferred without its objects while one of them is out. The transfer raises before
 anything changes, and says how many are out. It adds to D16 and D72. Not covered, and known to the owner: an
 object given back by its class after its root ended, or after its spell was cleaned up and bound elsewhere, can
-still go into another pool, and so can one that the caller built. *Not built yet.* Turned down: a pool that
+still go into another pool, and so can one that the caller built. Built in Melder 0.2.8360. Turned down: a pool that
 records what it built, for its cost on each give-back, and refusing every transfer while an object is out.
 
 ## Rooms

@@ -27,7 +27,8 @@
     its place. An object that is still lent out then belongs to whoever has it, and giving it back at the end of
     its `with` block raises an error that says so.
   - When the caller leaves the objects behind, Melder doesn't know them any more, and the new owner builds its own
-    (*published*, D16).
+    (*published*, D16). A managed spell is refused that way while one of its objects is out (the owner,
+    2026-12-29, D74).
   - What the spell depends on stays with the old owner, unless the caller takes it along (*published*, D16). So the
     new owner can start out broken, and it repairs that itself.
   - After a failed transfer, everything is as it was. What couldn't be taken back stands in the error and in an
