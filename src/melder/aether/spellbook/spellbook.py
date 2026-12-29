@@ -400,7 +400,11 @@ class Spellbook(Cleanable):
         self._spellbook_validation_required: bool = True
 
         # Binding system
-        self._bind: Bind = Bind(self, initial_hooks=self._configuration.get_bind_hooks())
+        self._bind: Bind = Bind(
+            self,
+            initial_hooks=self._configuration.get_bind_hooks(),
+            installed_packages=self._aether._installed_packages,
+        )
 
         # Publish only the completed Book; configuration refusal leaves no live
         # registry reference to an object whose remaining fields never initialized.
@@ -2468,7 +2472,7 @@ class Spellbook(Cleanable):
             RuntimeError: This Spellbook has been cleaned.
         """
         self.check_cleaned()
-        spell_id = Bind.spell_id_inspector(target)
+        spell_id = Bind.spell_id_inspector(target, self._aether._installed_packages)
         return spell_id if self._spell_id_registered(spell_id) else None
 
     def check_if_bound(self, target: Any) -> bool:
@@ -3148,7 +3152,7 @@ class Spellbook(Cleanable):
                                 aetheric_frame,
                             )
                             return candidate_spell_id if found else None
-            spell_id = self._bind.spell_id_inspector(spell)
+            spell_id = self._bind.spell_id_inspector(spell, self._aether._installed_packages)
             found = self._aether._check_for_spell(spell_id, aetheric_frame)
             return spell_id if found else None
         except Exception as e:

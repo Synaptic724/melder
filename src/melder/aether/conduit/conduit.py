@@ -3023,7 +3023,8 @@ class Conduit(Cleanable):
             Conduit: The newly created lesser Conduit instance.
 
         Raises:
-            RuntimeError: If the parent or named child is cleaned during acquisition.
+            RuntimeError: If this conduit is a lesser that has ended and is back in its pool, or if the parent or
+                named child is cleaned during acquisition.
             ValueError: Name is empty or already owned/reserved in this frame.
             TypeError: A supplied name is not a string.
 
@@ -3043,6 +3044,12 @@ class Conduit(Cleanable):
         if self._conduit_state == ConduitState.normal:
             root_conduit = self
         else:
+            if self._conduit_state is ConduitState.pooled_lesser:
+                # Its pool would hand it out to itself (0.2.8363, GitHub #480).
+                raise RuntimeError(
+                    "Cannot open a child conduit here: this conduit has ended and is back in its pool. "
+                    "Open the child from the root, or from a conduit that is still open."
+                )
             if self._conduit_ward is None:
                 raise RuntimeError("Root conduit is not set for this lineage.")
             root_conduit = self._conduit_ward.root_conduit
@@ -3178,7 +3185,8 @@ class Conduit(Cleanable):
             Conduit: The new lesser conduit, to use as the `with` target.
 
         Raises:
-            RuntimeError: If this conduit or the named child is cleaned during acquisition.
+            RuntimeError: If this conduit is a lesser that has ended, or this conduit or the named child is cleaned
+                during acquisition.
             ValueError: Name is empty or already owned/reserved in this frame.
             TypeError: A supplied name is not a string.
         """
@@ -6028,7 +6036,8 @@ class Conduit(Cleanable):
         Raises:
             RuntimeError:
                 If the Conduit has been cleaned or the underlying `Meld`
-                instance is unavailable.
+                instance is unavailable, or if the spell must be built from a
+                spellspace, so that no store of this conduit can answer.
             ValueError:
                 If none of `spell_name`, `spell`, or `spellframe` are
                 provided.
@@ -6092,7 +6101,8 @@ class Conduit(Cleanable):
         Raises:
             RuntimeError:
                 If the Conduit has been cleaned or the underlying `Meld`
-                instance is unavailable.
+                instance is unavailable, or if the spell must be built from a
+                spellspace, so that no store of this conduit can answer.
             ValueError:
                 If none of `spell_name`, `spell`, or `spellframe` are
                 provided.

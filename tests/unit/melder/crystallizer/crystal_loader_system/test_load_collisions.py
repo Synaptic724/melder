@@ -10,6 +10,7 @@ from typing import Dict, Iterable, List, Optional, Tuple
 
 import pytest
 
+from melder.aether.spellbook.bind.installed_packages import InstalledPackages
 from melder.aether.spellbook.bind.spell_code_digest import SpellCodeDigest
 from melder.crystallizer.crystal_loader_system import load_collisions
 from melder.crystallizer.crystal_loader_system.load_collisions import LoadCollisions
@@ -101,6 +102,7 @@ class _Aether:
         """Know the live frames, and whether an id counts for the whole process."""
         self._frames: Dict[str, _Frame] = {frame.name: frame for frame in frames}
         self._spell_id_registry: _Registry = _Registry()
+        self._installed_packages: InstalledPackages = InstalledPackages()
         self.process_wide_unique_spell_ids: bool = process_wide
         self.nexus: _Root = _Root()
         self.mutation_research: _Root = _Root()

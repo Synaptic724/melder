@@ -1,4 +1,4 @@
-# Melder 0.2.8362
+# Melder 0.2.8363
 
 **Unreleased**
 
@@ -150,6 +150,12 @@ them there.
 Two mistakes that a first start refuses can still go unnoticed on a later one. A `SpellMap` names another ready object,
 but still the binding name of the old one. Or two consumers give one shared object equal lists, and later different
 ones. A start without saved plans finds both.
+
+## A damaged build plan no longer stops a program
+
+A file with saved build plans that was damaged inside could make `conjure()` raise, or only the first meld (GitHub
+issue #484). Of 120 files with one changed bit, 48 did. Now each file ends with a checksum. When a file doesn't match
+it, Melder logs one warning and makes the plans anew, as for a file that can't be read at all.
 
 ## `import melder` closes the files that it reads
 
@@ -337,6 +343,69 @@ What was wrong, and is right now:
 What stays: when a link ends and the borrower goes on, the objects that were built on what went are dropped without
 being closed, because somebody may still use them. A managed object that is out at that moment goes back into its pool
 as usual. If it only comes back after the next pull, the next lease can get it with what it was built on.
+
+## A bind under a Protocol checks what its parents ask for, too
+
+**Breaking change:** a bind that worked can be refused now. Here `Stream` builds on `Readable`, which asks for `read`:
+
+```python
+class Readable(Protocol):
+    def read(self) -> str: ...
+
+class Stream(Readable, Protocol):
+    def close(self) -> None: ...
+
+class File:
+    def close(self) -> None: ...
+
+book.bind(spell=File, spellframe=Stream, existence="unique")
+# TypeError: Class 'File' does not structurally implement Protocol 'Stream'. Missing members: read
+```
+
+Until now, only what `Stream` itself asks for was checked. So `File` was bound, and the first call of `read` failed far
+away from the bind (GitHub issue #461). Give the class what is missing, or bind it under a Protocol that asks for less.
+
+This goes for classes, for objects that exist already, and for versions that `bind_inactive` adds. What isn't checked
+for a Protocol's own members isn't checked for its parents either: names that begin with an underscore, data without a
+value, and parameters.
+
+## A class from a library counts with its own package
+
+The spell_id of a class is made from its code. For a class from an installed package, it's made from the name and the
+version of that package. Sometimes that was the wrong package (GitHub issue #463):
+
+- When several packages share the first part of a name, the first one in the alphabet counted for all of them. A class
+  from `google.cloud.storage` counted with the version of `google-api-core`.
+- When another package is called like the import, that one counted, such as `attr` for a class from `attrs`.
+
+So an upgrade of the right package didn't change the id, and the saved build plans of the old version could be used.
+Now the package counts whose files hold the class. **The ids of such classes change once,** as they do after an upgrade
+of their package: their build plans are made anew, and a checkpoint that you saved before still loads.
+
+It's faster, too. Until now, every Spellbook searched all installed packages again, and so did each call of
+`inspect_spell`, `registered_spell_id` and `check_if_bound` for a class whose package isn't called like its import. With
+72 packages, a program with 20 Spellbooks spent 2.3 seconds on that. Now it's 15 milliseconds (GitHub issue #486).
+
+## A class that needs a spell space is refused with the reason, and only while it needs one
+
+A conduit can't build a class that lives as long as a spell space, nor a class that takes such an object. It says that
+the spell "must be built from a spellspace".
+
+- **That error only came while nothing else was built on the class.** Otherwise it was
+  `'NoneType' object has no attribute '_creations'` (GitHub issue #413).
+- **After a change, the conduit went by the last check.** When a `Session` no longer needed a spell space, a `Report`
+  that takes it was still refused, until somebody called `validate_resolution()`. The other way around, the `Report` was
+  let through, and failed inside. Now a meld runs the check that is owed first (GitHub issue #471).
+- **`has_live_creation`, `describe_live_creation_status` and `meld_existing_spell`** run no check, and don't go by one
+  that is out of date either.
+
+## A pool keeps its limit after an `override`, and an ended child opens nothing
+
+- **An object that was built with an `override`** doesn't count while it's out. But once it was given back, the pool lent
+  out more than its limit for good. Now it can do that one time. When those objects come back, the surplus is closed,
+  and the limit holds again (GitHub issue #459).
+- **A child conduit that has ended** could still open a child. It got itself from the pool, and then its `cleanup()`
+  raised. Now `create_lesser_conduit` and `enter_lesser_conduit` say that this conduit has ended (GitHub issue #480).
 
 ## A program can end the Aether and begin again
 
@@ -783,9 +852,16 @@ lessons say that each checkpoint holds the whole recorded world, and what that t
 (GitHub issue #512). The expert lesson "A world that outlives its own runtime" loads its world when it runs as a script,
 too. The guide on restore says how a program in one file is known (GitHub issue #515).
 
-The internal-bind guard manifest holds 649 entries (639 at 0.2.8330): the new value records `ChangeRecord`
+The guide on managed spells says to give each object back once, because Melder doesn't check it: an object that was given
+back twice is in the pool twice, and two holders can get it (GitHub issue #476). It also says what an `override` does to
+the limit. The README, the guide on registration and the operating sheet for agents say that the parents of a Protocol
+are checked, too (GitHub issues #459 and #461). The new internal `InstalledPackages` documents which package a module
+comes from, and belongs to the Aether (GitHub issues #463 and #486).
+
+The internal-bind guard manifest holds 651 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts`, the frame's `RunningChecks`, the Aether's
-`StorageFolders` and its error `StorageFolderError`, and the loader's `LoadCollisions` joined it.
+`StorageFolders` and its error `StorageFolderError`, the loader's `LoadCollisions`, and the binding pipeline's
+`InstalledPackages` with its value `InstalledPackage` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8362.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8363.

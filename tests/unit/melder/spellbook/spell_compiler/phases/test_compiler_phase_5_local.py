@@ -337,6 +337,7 @@ def test_attach_phase5_artifacts_for_snapshot_scopes_spell_updates(
         take_root_blueprint={"root": root_blueprint}.get,
         spell_lookup=spellbook._spell_id_pool,
         root_builder=root_builder,
+        spellspace_scoped_spell_ids=set(),
         publication_spell_ids={"root", "dep", "existing"},
     )
 

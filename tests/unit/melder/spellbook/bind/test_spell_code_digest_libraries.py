@@ -58,9 +58,9 @@ def test_an_application_class_over_an_installed_base_digests_its_own_code_and_na
     changed = _world(source.replace("return 1", "return 2"), {"Base": Version})["Mine"]
     installed = SpellCodeDigest().spell_id(mine)
     assert installed != SpellCodeDigest().spell_id(changed)
-    real_version = importlib.metadata.version
-    monkeypatch.setattr(importlib.metadata, "version",
-                        lambda name: "99.0" if name == "packaging" else real_version(name))
+    real_version = importlib.metadata.Distribution.version.fget
+    monkeypatch.setattr(importlib.metadata.Distribution, "version",
+                        property(lambda self: "99.0" if self.name == "packaging" else real_version(self)))
     assert SpellCodeDigest().spell_id(mine) != installed
 
 

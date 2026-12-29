@@ -158,10 +158,13 @@ and a decay interval that is not a positive finite number.
 ## Overrides and the pool
 
 A meld with `override` always builds a new object, also when the pool has an idle
-one, and in every mode. That object doesn't count towards the limit. But once it's
-given back, it goes into the pool like any other, and **the next holder can get it,
-with your override inside**. So give the class a reset method that puts back whatever
-an override can change. Or don't use overrides on a managed spell.
+one, and in every mode. That object doesn't count towards the limit while it's out.
+Once it's back, the pool can lend out more than its limit one time. When those
+objects come back, the surplus is closed, and the limit holds again.
+
+In the pool, it's an object like any other, and **the next holder can get it, with
+your override inside**. So give the class a reset method that puts back whatever an
+override can change. Or don't use overrides on a managed spell.
 
 ## Give objects back
 
@@ -183,6 +186,10 @@ with md.ReleaseManagedSpell().managed(held) as same:  # wrap an object you alrea
 that class, pass `spell_id=` or `conduit=` to pick one. A class that no live root
 pools, a filter that no pool matches and a filter of the wrong type are refused.
 `release_all(objects)` gives several objects back at once.
+
+**Give each object back once.** Melder doesn't check it: an object that was given back
+twice is in the pool twice, and two holders can get it at the same time. With a lease,
+you don't have to think of it.
 
 A lease releases exactly once: a second `release()` does nothing, and `lease.object`
 raises `RuntimeError` once the object went back, because the pool may already have

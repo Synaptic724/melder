@@ -392,6 +392,7 @@ def test_attach_gives_an_existing_object_no_blueprint_and_invalidates_its_later_
         take_root_blueprint=asked.append,
         spell_lookup=spellbook._spell_id_pool,
         root_builder=_RootBlueprintBuilderStub(),
+        spellspace_scoped_spell_ids=set(),
         publication_spell_ids={"settings"},
     )
 

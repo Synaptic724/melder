@@ -5262,7 +5262,7 @@ def test_inspect_spell_returns_none_on_missing(monkeypatch):
     """
     sb = Spellbook()
     sb._logger = DummySafeLogger()
-    sb._bind = types.SimpleNamespace(spell_id_inspector=lambda s: "id")
+    sb._bind = types.SimpleNamespace(spell_id_inspector=lambda s, installed_packages: "id")
     monkeypatch.setattr(type(Spellbook._aether), "_check_for_spell", lambda self, *_: False)
     assert sb.inspect_spell(DummySpell()) is None
 
@@ -5282,7 +5282,7 @@ def test_inspect_spell_returns_id_when_found(monkeypatch):
     """
     sb = Spellbook()
     sb._logger = DummySafeLogger()
-    sb._bind = types.SimpleNamespace(spell_id_inspector=lambda s: "id")
+    sb._bind = types.SimpleNamespace(spell_id_inspector=lambda s, installed_packages: "id")
     monkeypatch.setattr(type(Spellbook._aether), "_check_for_spell", lambda self, *_: True)
     assert sb.inspect_spell(DummySpell()) == "id"
 

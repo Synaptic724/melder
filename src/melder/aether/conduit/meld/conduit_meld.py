@@ -572,12 +572,6 @@ class ConduitMeld(Meld):
         # Capability is immutable per version; a rejected target can never mint a warm door.
         if not target_spell._resolvable:
             self._raise_non_resolvable_registration(target_spell)
-        if target_spell.requires_spellspace_request:
-            raise RuntimeError(
-                "{0} must be built from a spellspace.".format(
-                    self._describe_spellspace_request_target(target_spell),
-                )
-            )
         # 2) Caller overrides replace the stored mutation override payload.
         # Hot path: read the owned slot directly instead of paying the
         # `mutation_override` property descriptor per meld.
@@ -591,6 +585,14 @@ class ConduitMeld(Meld):
             self._ensure_lineage_resolvable(target_spell)
         if target_spell.resolution_required:
             self._ensure_runtime_resolution_ready(target_spell)
+        # After the checks that were owed, because they say anew whether the spell needs a spell space. Until 0.2.8362
+        # the mark of an older check could decide (GitHub #471).
+        if target_spell.requires_spellspace_request:
+            raise RuntimeError(
+                "{0} must be built from a spellspace.".format(
+                    self._describe_spellspace_request_target(target_spell),
+                )
+            )
 
         meld_hooks = self._meld_hooks
         spell_hooks_enabled = target_spell._hooks_enabled
@@ -765,7 +767,7 @@ class ConduitMeld(Meld):
             - Returns one already-live object or raises.
             - Supports only lifecycles that can resolve to one deterministic
               existing object.
-            - Rejects `requires_spellspace_request` spells on the conduit-facing door.
+            - Rejects spells that need a spell space on the conduit-facing door (`_refuse_spellspace_request`).
             - Reads caller-local conduit storage for `unique_per_conduit`, the
               Spell owner's `owner_creations` for `unique`, the lineage root for
               `unique_per_conduit_lineage` and the cluster's team store for
@@ -839,12 +841,7 @@ class ConduitMeld(Meld):
                 )
             return target_spell.user_created_object
 
-        if target_spell.requires_spellspace_request:
-            raise RuntimeError(
-                "{0} must be built from a spellspace.".format(
-                    self._describe_spellspace_request_target(target_spell),
-                )
-            )
+        self._refuse_spellspace_request(target_spell)
 
         existence = target_spell.existence
         spell_id = target_spell.spell_id
@@ -927,8 +924,9 @@ class ConduitMeld(Meld):
             - Reports the query conduit context explicitly so callers know
               whether the answer came from this conduit's store or a shared
               store; `active_spellspace_id` is always None on this door.
-            - Rejects `requires_spellspace_request` spells on the conduit-facing door
-              instead of pretending conduit-local storage can answer them.
+            - Rejects spells that need a spell space on the conduit-facing door
+              instead of pretending conduit-local storage can answer them
+              (`_refuse_spellspace_request`).
 
         Args:
             spell_name:
@@ -960,13 +958,42 @@ class ConduitMeld(Meld):
             spellframe=spellframe,
             binding_name=binding_name,
         )
-        if target_spell.requires_spellspace_request:
-            raise RuntimeError(
-                "{0} must be built from a spellspace.".format(
-                    self._describe_spellspace_request_target(target_spell),
-                )
-            )
+        self._refuse_spellspace_request(target_spell)
         return self._describe_spell_live_creation_status(target_spell)
+
+    def _refuse_spellspace_request(self, spell: Spell) -> None:
+        """
+        Refuse a spell that needs a spell space, in a call that only looks and runs no check.
+
+        Purpose:
+            `meld_existing_spell` and `describe_live_creation_status`, which `has_live_creation` asks, answer from this
+            conduit's stores, and those can't hold an object that lives in a spell space.
+
+        Contract:
+            - A spell that is bound as `unique_per_spell_space` is always refused.
+            - A spell that takes such an object is refused by the mark of its last check. While a new check is owed
+              (`_is_stale`), that mark may be out of date, so it doesn't count: the call goes on, and says what is
+              there, as for any other spell. The next meld checks, and sets the mark anew (0.2.8363, GitHub #471).
+
+        Args:
+            spell:
+                The resolved spell.
+
+        Raises:
+            RuntimeError:
+                If the spell must be built from a spell space.
+
+        Returns:
+            None.
+        """
+        if spell.existence is not Existence.unique_per_spell_space:
+            if not spell.requires_spellspace_request or self._is_stale(spell):
+                return
+        raise RuntimeError(
+            "{0} must be built from a spellspace.".format(
+                self._describe_spellspace_request_target(spell),
+            )
+        )
 
     @staticmethod
     def _describe_spellspace_request_target(spell: Spell) -> str:

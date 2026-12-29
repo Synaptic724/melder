@@ -120,7 +120,7 @@ finally:
 | `handlers: list[HandlerProtocol]` | Collection DI over matching providers; do not invent an ordering guarantee. |
 | `store = md.SpellContract(spellframe=StoreProtocol, binding_name="primary")` | Intentional late socket, for a dynamic world; wire provider/link/grant before using it. |
 
-`SpellMap` / `SpellContract` require at least `spell` or `spellframe`. Protocol-as-category checks are limited to directly declared public members/presence/callability; they are **not complete signature, inherited-member, or field conformance proofs**. Test the actual interface behavior. [C: DI Descriptors / Binding][C]
+`SpellMap` / `SpellContract` require at least `spell` or `spellframe`. Protocol-as-category checks are limited to the presence and callability of public members, the parent Protocols' included; they are **not complete signature or field conformance proofs**. Test the actual interface behavior. [C: DI Descriptors / Binding][C]
 
 ### Native capability versus staging
 

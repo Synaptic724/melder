@@ -1,3 +1,4 @@
+import hashlib
 import logging
 import marshal
 from pathlib import Path
@@ -103,6 +104,9 @@ def _write_cache_bundle(cache_root: Path, contents: bytes) -> Path:
     """
     Write admission-test bytes to the actual conduit cache location.
 
+    Contract:
+        Adds the checksum that a saved file ends with. So what is refused is refused for its contents.
+
     Args:
         cache_root: Test-owned cache directory.
         contents: Serialized bundle or deliberately corrupt bytes.
@@ -112,7 +116,7 @@ def _write_cache_bundle(cache_root: Path, contents: bytes) -> Path:
     """
     bundle_path = cache_root / "frame-a__root.meldercache"
     bundle_path.parent.mkdir(parents=True, exist_ok=True)
-    bundle_path.write_bytes(contents)
+    bundle_path.write_bytes(contents + hashlib.sha256(contents).digest())
     return bundle_path
 
 
@@ -375,8 +379,8 @@ def test_caching_system_rejects_invalid_real_bundle_metadata(
     """
     bundle = _make_populated_cache_bundle()
     bundle[field] = replacement
-    raw = marshal.dumps(bundle)
-    bundle_path = _write_cache_bundle(tmp_path, raw)
+    bundle_path = _write_cache_bundle(tmp_path, marshal.dumps(bundle))
+    raw = bundle_path.read_bytes()
     caching_system = _make_cache_utility(cache_root_path=tmp_path)
     try:
         assert caching_system.bundle_path == bundle_path
@@ -465,6 +469,42 @@ def test_caching_system_rejects_corrupt_real_bundle(tmp_path: Path, contents: by
         caching_system.cleanup()
 
 
+def test_caching_system_rejects_a_bundle_that_doesnt_match_its_checksum(
+        tmp_path: Path, caplog: pytest.LogCaptureFixture,
+) -> None:
+    """
+    Treat a good bundle with a changed byte, or without a checksum, as a cold cache (GitHub #484).
+
+    Contract:
+        One warning names the file and says why. The file stays as it is, and the next save replaces it with a whole
+        one.
+
+    Args:
+        tmp_path: Isolated test-owned cache root.
+        caplog: Holds the warnings.
+
+    Returns:
+        None.
+    """
+    bundle_path = _write_cache_bundle(tmp_path, marshal.dumps(_make_populated_cache_bundle()))
+    whole = bundle_path.read_bytes()
+    for damaged in (whole[:-1] + bytes([whole[-1] ^ 1]), whole[:-CachingSystem.CHECKSUM_SIZE], b""):
+        caplog.clear()
+        bundle_path.write_bytes(damaged)
+        caching_system = _make_cache_utility(cache_root_path=tmp_path)
+        assert tuple(caching_system.cached_spell_ids) == ()
+        assert bundle_path.read_bytes() == damaged
+        (warning,) = caplog.messages
+        assert str(bundle_path) in warning and "checksum" in warning
+        caching_system.upsert_spell_payload("b" * 64, _make_spell_payload("fresh"))
+        assert caching_system.emit()
+        caching_system.cleanup()
+
+        reader = _make_cache_utility(cache_root_path=tmp_path)
+        assert tuple(reader.cached_spell_ids) == ("b" * 64,)
+        reader.cleanup()
+
+
 def test_caching_system_never_reads_a_legacy_melc_bundle(tmp_path: Path) -> None:
     """
     Regression: a current-format bundle under the retired `.melc` name is never read.
@@ -483,6 +523,7 @@ def test_caching_system_never_reads_a_legacy_melc_bundle(tmp_path: Path) -> None
     legacy_path = tmp_path / "frame-a__root.melc"
     legacy_path.parent.mkdir(parents=True, exist_ok=True)
     legacy_bytes = marshal.dumps(_make_populated_cache_bundle())
+    legacy_bytes += hashlib.sha256(legacy_bytes).digest()
     legacy_path.write_bytes(legacy_bytes)
     caching_system = _make_cache_utility(cache_root_path=tmp_path)
     try:

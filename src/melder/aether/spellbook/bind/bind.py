@@ -121,6 +121,7 @@ from melder.aether.spellbook.spell_compiler.spell_examiner.profiles.binding_prof
     InstanceBindingProfile,
     OtherBindingProfile,
 )
+from melder.aether.spellbook.bind.installed_packages import InstalledPackages
 from melder.aether.spellbook.bind.spell_code_digest import SpellCodeDigest
 
 
@@ -155,7 +156,8 @@ class Bind(Cleanable):
     - Resolution capability is native per-Spell policy, defaulting to True;
       disabling it does not change naming, lifetime, or ownership rules.
     - Classes and existing objects declared under a Protocol spellframe must
-      satisfy its directly declared public members before Spell creation.
+      satisfy its public members, those of its parent Protocols included,
+      before Spell creation.
     - Owns the book's registration-hook sequences, distinct from application
       creation hooks. One immutable callback set is retained for each bind.
     - User callbacks execute synchronously outside the construction lock.
@@ -230,6 +232,7 @@ class Bind(Cleanable):
             spellbook: Spellbook,
             *,
             initial_hooks: Optional[BindLifecycleHooks] = None,
+            installed_packages: Optional[InstalledPackages] = None,
     ) -> None:
         """
         Initialize the spell registration gateway for one spellbook.
@@ -239,6 +242,9 @@ class Bind(Cleanable):
                 `Spell` instances.
             initial_hooks: Validated immutable configuration seed, or None for
                 empty stages. Captured once; later changes stay Book-local.
+            installed_packages: The Aether's answers about installed packages,
+                borrowed by this Bind's `SpellCodeDigest` and never cleaned here
+                (GitHub #486). None lets the digest make its own.
         Contract:
             - Owns one `SpellExaminer` helper for profile creation and one
               `SpellCodeDigest` for spell_ids (its code-object memo lives as long as Bind).
@@ -256,7 +262,7 @@ class Bind(Cleanable):
         self._spellbook: Spellbook = spellbook
         self._lock = threading.RLock()
         self._spell_examiner: SpellExaminer = SpellExaminer()
-        self._spell_code_digest: SpellCodeDigest = SpellCodeDigest()
+        self._spell_code_digest: SpellCodeDigest = SpellCodeDigest(installed_packages)
         self._lifecycle_hooks: BindLifecycleHooks = (
             self._EMPTY_HOOKS if initial_hooks is None else initial_hooks
         )
@@ -562,9 +568,10 @@ class Bind(Cleanable):
               immediately and returns the created `Spell`.
             - Decorator and direct-call modes are semantically equivalent once
               the target object is known.
-            - A Protocol spellframe checks directly declared public members on
-              a class or supplied existing object. Callable bindings retain
-              their separate factory/handler contract.
+            - A Protocol spellframe checks its public members, those of its
+              parent Protocols included, on a class or supplied existing
+              object. Callable bindings retain their separate factory/handler
+              contract.
             - Matching book names form one ordered block, including names also supplied
               explicitly. Spell-only names keep their order before or after that block.
               Each matching name is retained once.
@@ -576,8 +583,8 @@ class Bind(Cleanable):
                 - If used as a direct call, returns the newly created `Spell` instance.
 
         Raises:
-            TypeError: If a class or supplied existing object lacks a required
-                directly declared Protocol member or exposes a non-callable
+            TypeError: If a class or supplied existing object lacks a member
+                that the Protocol or one of its parents asks for, or exposes a non-callable
                 value where that Protocol requires a callable, or resolvable is not a bool,
                 or `spellframe` is neither None, a string nor a Protocol class, or a managed
                 option has the wrong type or targets a non-class.
@@ -679,7 +686,8 @@ class Bind(Cleanable):
           - A spellframe is a string category or a Protocol contract; its kind
             is recorded on the Spell. Any other object is refused (TypeError).
           - Class-based and existing-object spells bound under a Protocol
-            spellframe must satisfy its directly declared public members.
+            spellframe must satisfy its public members, those of its parent
+            Protocols included (0.2.8363, GitHub #461).
             Existing objects are checked on the supplied value, not its class.
           - Method/lambda spells may also be grouped under Protocol or string
             spellframes (factory / handler semantics), but are not structurally
@@ -751,7 +759,7 @@ class Bind(Cleanable):
                 - If resolvable is not a bool, or a Protocol target is resolvable.
                 - If `spellframe` is neither None, a string nor a Protocol class.
                 - If a class or existing object under a Protocol spellframe
-                  fails its directly declared public-member check.
+                  lacks a public member of it or of a parent Protocol.
                 - If a managed binding targets a non-class, or a managed option
                   has the wrong type.
             ValueError:
@@ -1001,7 +1009,7 @@ class Bind(Cleanable):
 
     #region Spell Inspector Helpers
     @staticmethod
-    def spell_id_inspector(spell: Any) -> str:
+    def spell_id_inspector(spell: Any, installed_packages: Optional[InstalledPackages] = None) -> str:
         """
         Return the spell_id bind gives a target, without registering it.
 
@@ -1013,16 +1021,20 @@ class Bind(Cleanable):
             - The spell_id is the SHA256 of the target's code (`SpellCodeDigest`), so the target alone decides
               it: the id is the same whatever binding the target is bound with (spellframe, binding name,
               existence, disposal names, resolvable, managed settings), and equals the id `_bind_logic` gives it.
-            - Builds a fresh `SpellCodeDigest` per call and cleans it before returning: no shared memo, no lock,
-              no state left behind. Registers nothing and checks no binding rule (that is bind's admission).
+            - Builds a fresh `SpellCodeDigest` per call and cleans it before returning: no memo of code that is
+              shared, no state left behind. Registers nothing and checks no binding rule (that is bind's admission).
+            - `installed_packages` changes how long it takes, and never the id. With it, the class of an installed
+              package needs no search of all packages at each call (GitHub #486).
 
         Args:
             spell (Any): The class, function or object to identify.
+            installed_packages (Optional[InstalledPackages]): The Aether's answers about installed packages, borrowed
+                for this call. None lets the digest make its own.
 
         Returns:
             str: The 64-character spell_id.
         """
-        digest = SpellCodeDigest()
+        digest = SpellCodeDigest(installed_packages)
         try:
             return digest.spell_id(spell)
         finally:
@@ -1749,16 +1761,17 @@ class Bind(Cleanable):
         Check the supported public-member contract on a class or supplied object.
 
         This is intentionally conservative and runtime-friendly:
-        * It only verifies that all *public* attributes defined directly on the
-          Protocol (non-underscore names) exist on the candidate.
+        * It only verifies that all *public* attributes (non-underscore names)
+          that the Protocol or one of its parents defines exist on the
+          candidate. Until 0.2.8362 the parents' weren't checked (GitHub #461).
         * If an attribute is callable on the Protocol, it must be present and
           callable on the candidate as well.
         * For an existing object, inspect the actual value so instance-only
           members and instance shadowing are respected without construction.
 
         It does NOT try to fully emulate static type-checking (mypy/pyright).
-        Inherited Protocol members, annotation-only data and signature/type
-        compatibility are outside this check. Normal attribute access may run
+        Annotation-only data and signature/type compatibility are outside
+        this check, for the parents as well. Normal attribute access may run
         user descriptors; errors other than missing attributes propagate.
         Admission checks the surface at bind time, not continuously at meld.
 
@@ -1774,12 +1787,16 @@ class Bind(Cleanable):
         """
         missing: list[str] = []
 
-        # Only inspect attributes defined directly on the Protocol; inherited
-        # Protocol machinery and private members are ignored.
-        for name, attr in protocol_type.__dict__.items():
-            if name.startswith("_"):
-                continue
+        # Inspect what the Protocol and its parents define; where two of them define a name, the closest one counts.
+        # Python lets only Protocols be parents of one, and a few of its own abstract classes, such as `io.Reader`.
+        # Protocol machinery and private members are ignored: all of these names start with an underscore.
+        asked: dict[str, Any] = {}
+        for klass in protocol_type.__mro__:
+            for name, attr in klass.__dict__.items():
+                if not name.startswith("_"):
+                    asked.setdefault(name, attr)
 
+        for name, attr in asked.items():
             if not hasattr(candidate, name):
                 missing.append(name)
                 continue

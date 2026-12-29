@@ -38,8 +38,9 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
           base pool's no stretch headroom, settle 1800 s, decay 10% per 600 s. A baseline equal to the limit (a
           limit of 20 or less by default) is a fixed-capacity pool: a return above the limit evicts the oldest idle
           object, and the other four settings have nothing to act on.
-        - limited_quantity and queue: `baseline_idle = max_idle = limit`. Idle objects never outnumber the count,
-          which never exceeds the limit, so nothing is ever evicted.
+        - limited_quantity and queue: `baseline_idle = max_idle = limit`. Idle objects outnumber the count only after
+          an object that was built with an `override` has come back. What is above the limit is then evicted, the
+          oldest first.
 
     Contract:
         - Built only by `Creations.ensure_managed_quantity(spell)`: one pool per (root store, managed version).
@@ -47,9 +48,12 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
           again under the spell_id with another mode, limit, timeout, reset names or retention settings meets this
           pool, which takes the new settings and keeps every object alive and counted (`_rebind_spell`).
         - The pool never constructs (`create_object` and `acquire` refuse): the plan builds, after `reserve()`.
-        - `count` is the number of objects built and alive, idle plus out. Only `reserve()` raises it (under the
-          lock, after the mode's check); a destroy or an abandoned build lowers it, never below 0.
-        - limited_quantity and queue: `count <= limit` at every moment.
+        - `count` is the number of objects built and alive, idle plus out, without those that were built with an
+          `override`. Only `reserve()` raises it (under the lock, after the mode's check). A destroy lowers it, never
+          below the number of idle objects, and an abandoned build lowers it, never below 0.
+        - limited_quantity and queue: `count <= limit` at every moment. Once an object that was built with an
+          `override` is back, the pool can lend out more than its limit one time. When those come back, the surplus
+          is closed, and the limit holds again (D75).
         - No reference to an object that is out is kept (owner: "we don't care about identity"): only `id(obj)`
           keys a children record, so a release is trusted, never checked, and a stray object is simply pooled.
         - Disposal (the Spell's `disposal_method_names`, then the object's recorded children, newest first) runs
@@ -777,8 +781,8 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
 
         Contract:
             - Runs the Spell's disposal methods in order, outside every lock; then, under `_condition`, removes the
-              object's children record, takes `count` down by one (never below 0) and wakes one queue waiter;
-              then disposes those children newest first, outside the lock.
+              object's children record, takes `count` down by one (never below the number of idle objects) and wakes
+              one queue waiter; then disposes those children newest first, outside the lock.
             - Every method of every object runs even after one fails.
 
         Args:
@@ -804,7 +808,10 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
         Destroy one object and return its disposal failures instead of raising them.
 
         Contract:
-            As `destroy_object`; the caller decides how to raise the failures.
+            - As `destroy_object`; the caller decides how to raise the failures.
+            - The count goes down only while it is above the number of idle objects. An object that was built with an
+              `override` was never counted, so closing the surplus that it leaves behind must not take off an ordinary
+              one (0.2.8363, GitHub #459, D75). Until then, each such object raised the pool's limit by one for good.
 
         Args:
             obj: The object to destroy.
@@ -816,7 +823,7 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
         condition = self._condition
         with condition:
             children = self._children_by_object.pop(id(obj), None)
-            if self._count > 0:
+            if self._count > len(self._idle):
                 self._count -= 1
             condition.notify()
         if children:
@@ -1001,8 +1008,8 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
             - elastic: each of the Spell's five retention settings where the binding set it, else its default -
               baseline min(`_ELASTIC_BASELINE_IDLE`, limit), and for stretch, settle, decay percent and decay
               interval the class defaults inherited from the base pool (0.2.8322, GitHub #351).
-            - limited_quantity and queue: baseline = limit (their idle objects never outnumber the count), and
-              the base pool's defaults for the other four, which a fixed-capacity pool never reads.
+            - limited_quantity and queue: baseline = limit (only what an `override` leaves behind can be above it),
+              and the base pool's defaults for the other four, which a fixed-capacity pool never reads.
             - Reads the Spell's settings once; Bind has validated them (baseline within the limit, each window
               and percent in range), so nothing is checked here.
 

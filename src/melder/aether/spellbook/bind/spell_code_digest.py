@@ -6,7 +6,6 @@ import enum
 import fractions
 import functools
 import hashlib
-import importlib.metadata
 import inspect
 import ipaddress
 import os
@@ -23,6 +22,7 @@ import weakref
 from typing import Any, ClassVar, Dict, FrozenSet, List, Optional, Tuple
 
 # Melder Imports
+from melder.aether.spellbook.bind.installed_packages import InstalledPackages
 from melder.aether.spellbook.spell_compiler.spell_examiner.inspectors.inspector_utility import InspectorUtility
 from melder.utilities.general_base.cleanable import Cleanable
 
@@ -55,6 +55,7 @@ class SpellCodeDigest(Cleanable):
         - Installed third-party code (decision B, the owner 2026-10-18): a class, metaclass or function whose module
           file lies under an installed site-packages directory is NAMED by its qualified name and distribution
           version, never digested; an object of such a class is its type, that version and its address-free repr.
+          The distribution is the one whose files hold that module (`InstalledPackages`, 0.2.8363, GitHub #463).
           Application code - the project's modules, `__main__`, editable installs, a module that cannot be located -
           is digested. Melder's own objects encode by type only (`ref:`); a Melder class in an MRO is code like any
           other (digested from source, named by version when installed).
@@ -71,14 +72,16 @@ class SpellCodeDigest(Cleanable):
           a class-level value unless nested in it). Those are other objects; when they are spells, their own ids move.
 
     Threading / Concurrency:
-        Holds no lock. Its memos are not thread-safe, so one instance serves one caller at a time: `Bind` calls it
+        Holds no lock. Its memos are not thread-safe, so one instance serves one caller at a time (the
+        `InstalledPackages` that many digests share has a lock of its own): `Bind` calls it
         under its own lock, and `Bind.spell_id_inspector` builds a fresh instance per call. Containers, instance
         dictionaries and class namespaces read from a target are copied in one call before they are walked, so a
         concurrent writer never makes a walk raise (the walk sees the data as it was at that copy).
 
     Lifecycle / Cleanup:
-        Owns four memos and nothing else: code-object digests (weakly keyed, so an entry leaves with its code
-        object), module locations, distribution versions and the import-name -> distribution map. Classes, functions
+        Owns two memos: code-object digests (weakly keyed, so an entry leaves with its code object) and module
+        locations. Borrows the Aether's `InstalledPackages`, which knows the package of each installed module, and
+        lets go of it at the end. A digest that wasn't given one makes its own, and ends it. Classes, functions
         and objects are encoded afresh at every call because they are mutable: an object is hashed as it is at bind,
         and a class-level value mutated at runtime moves the id. `cleanup()` clears and deletes the memos; it is
         idempotent, and every public method raises through `check_cleaned()` afterwards.
@@ -106,8 +109,8 @@ class SpellCodeDigest(Cleanable):
         "_code_memo",
         "_site_roots",
         "_third_party_memo",
-        "_version_memo",
-        "_distributions",
+        "_installed_packages",
+        "_owns_installed_packages",
     ]
 
     # The hash domain. Change it whenever the encoding below changes meaning, so an old id is never minted again for
@@ -151,15 +154,20 @@ class SpellCodeDigest(Cleanable):
     CONST_OPCODES: ClassVar[FrozenSet[int]] = frozenset(dis.hasconst)
     EXTENDED_ARG: ClassVar[int] = dis.opmap["EXTENDED_ARG"]
     DOCSTRING_FLAG: ClassVar[int] = inspect.CO_HAS_DOCSTRING
-    UNKNOWN_VERSION: ClassVar[str] = "?==?"
 
-    def __init__(self) -> None:
+    def __init__(self, installed_packages: Optional[InstalledPackages] = None) -> None:
         """
         Create a digest service with empty memos.
 
         Contract:
             - Starts with empty memos. The site-packages roots are discovered on first need (a module outside the
               standard library), so a digest that never meets one does no filesystem work.
+            - Borrows `installed_packages` when it's given, and never ends it. Without it, the digest makes one of its
+              own, which reads nothing before the first installed module, and ends it in `cleanup()`.
+
+        Args:
+            installed_packages: The Aether's, for a digest that works for a Book or a load. None for one that stands
+                alone.
 
         Returns:
             None.
@@ -168,8 +176,10 @@ class SpellCodeDigest(Cleanable):
         self._code_memo: weakref.WeakKeyDictionary[types.CodeType, str] = weakref.WeakKeyDictionary()
         self._site_roots: Optional[Tuple[str, ...]] = None
         self._third_party_memo: Dict[str, bool] = {}
-        self._version_memo: Dict[str, str] = {}
-        self._distributions: Optional[Dict[str, List[str]]] = None
+        self._owns_installed_packages: bool = installed_packages is None
+        self._installed_packages: InstalledPackages = (
+            InstalledPackages() if installed_packages is None else installed_packages
+        )
 
     def cleanup(self) -> None:
         """
@@ -177,7 +187,8 @@ class SpellCodeDigest(Cleanable):
 
         Contract:
             - Idempotent: a second call returns at once.
-            - Clears, then deletes, the memos and the site roots. Holds no other resource and no logger.
+            - Clears, then deletes, the memos and the site roots. Ends its `InstalledPackages` only when it made it
+              itself, and lets go of it either way. Holds no other resource and no logger.
             - Every public method raises RuntimeError through `check_cleaned()` afterwards.
 
         Threading:
@@ -192,12 +203,13 @@ class SpellCodeDigest(Cleanable):
         self._cleaned = True
         self._code_memo.clear()
         self._third_party_memo.clear()
-        self._version_memo.clear()
+        if self._owns_installed_packages:
+            self._installed_packages.cleanup()
         del self._code_memo
         del self._site_roots
         del self._third_party_memo
-        del self._version_memo
-        del self._distributions
+        del self._installed_packages
+        del self._owns_installed_packages
 
     def spell_id(self, target: Any) -> str:
         """
@@ -1265,42 +1277,7 @@ class SpellCodeDigest(Cleanable):
         else:
             module = self._function_module(value)
             qualified = module + "." + value.__qualname__
-        return qualified + " " + self._version(module if module is not None else "?")
-
-    def _version(self, module: str) -> str:
-        """
-        Return the distribution that installs a module's top-level package, with its version.
-
-        Contract:
-            - `importlib.metadata.version(<top-level name>)` first; when the import name is no distribution name,
-              `packages_distributions()` (read once per digest; the first distribution in sorted order). Memoized per
-              top-level name.
-
-        Args:
-            module: The module name.
-
-        Returns:
-            str: `<dist>==<version>`, or `?==?` when none is found.
-        """
-        top = module.partition(".")[0]
-        known = self._version_memo.get(top)
-        if known is not None:
-            return known
-        text = self.UNKNOWN_VERSION
-        try:
-            text = f"{top}=={importlib.metadata.version(top)}"
-        except importlib.metadata.PackageNotFoundError:
-            if self._distributions is None:
-                self._distributions = {name: list(dists) for name, dists in
-                                       importlib.metadata.packages_distributions().items()}
-            names = sorted(self._distributions.get(top) or [])
-            if names:
-                try:
-                    text = f"{names[0]}=={importlib.metadata.version(names[0])}"
-                except importlib.metadata.PackageNotFoundError:
-                    text = self.UNKNOWN_VERSION
-        self._version_memo[top] = text
-        return text
+        return qualified + " " + self._installed_packages.package_of(module if module is not None else "?")
 
     @staticmethod
     def _sha(text: str) -> str:

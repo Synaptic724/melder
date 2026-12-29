@@ -355,6 +355,7 @@ class CompilerPhase5:
             take_root_blueprint: Callable[[str], Optional[RootResolutionBlueprint]],
             spell_lookup: Dict[str, Spell],
             root_builder: SpellSystemRootBlueprintBuilder,
+            spellspace_scoped_spell_ids: Set[str],
             publication_spell_ids: Collection[str],
     ) -> None:
         """
@@ -369,6 +370,8 @@ class CompilerPhase5:
             - Does not invalidate artifacts on excluded dependency spells.
             - Each constructed spell gets its own blueprint, a root's from
               `take_root_blueprint` and any other built for it, and owns it.
+              Both kinds know whether the spell needs a spell space (until
+              0.2.8362 only a root's did, GitHub #413).
             - Existing-creation spells get no blueprint; their later-phase
               state is invalidated like any other target's.
         Args:
@@ -381,6 +384,8 @@ class CompilerPhase5:
                 Visible spell_id -> spell map.
             root_builder:
                 Builder used for per-spell fallback blueprints.
+            spellspace_scoped_spell_ids:
+                The snapshot's spells that live as long as a spell space.
             publication_spell_ids:
                 Canonical publication scope: owned IDs for a conduit-wide pass,
                 or the selected target ID for a target-local pass. The caller
@@ -403,6 +408,7 @@ class CompilerPhase5:
                 blueprint = root_builder.build_blueprint_for_spell_id(
                     root_spell_id=spell_id,
                     snapshot=snapshot,
+                    spellspace_scoped_spell_ids=spellspace_scoped_spell_ids,
                 )
             self._set_root_blueprint_phase5(
                 spell_instance,
@@ -607,6 +613,7 @@ class CompilerPhase5:
             take_root_blueprint=run_artifacts.take_blueprint,
             spell_lookup=spell_lookup,
             root_builder=root_builder,
+            spellspace_scoped_spell_ids=spellspace_scoped_spell_ids,
             publication_spell_ids=spellbook._spells_by_id.keys(),
         )
         self._invalidate_later_phases(spell, artifact)
@@ -760,6 +767,7 @@ class CompilerPhase5:
             take_root_blueprint=local_root_blueprints.get,
             spell_lookup=spell_lookup,
             root_builder=root_builder,
+            spellspace_scoped_spell_ids=spellspace_scoped_spell_ids,
             publication_spell_ids=(target_spell_id,),
         )
 

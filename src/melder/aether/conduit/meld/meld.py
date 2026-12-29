@@ -1868,9 +1868,9 @@ class Meld(Cleanable, ABC):
               cleared, so its next own meld in any conduit runs its full target
               pass (5-11) instead of serving a plan built over its old
               structure. The Phase-5-derived `requires_spellspace_request` is
-              kept: the conduit door refuses a spellspace-scoped spell by that
-              flag before any pass runs, and the dependency's own next pass
-              recomputes it.
+              cleared with it, because it came from that old structure. The
+              pass sets it anew, and the conduit door asks for it only after
+              the pass (0.2.8363, GitHub #471).
             - Writes no verdict: the compiling pass publishes the new ones.
 
         Threading:
@@ -1913,10 +1913,8 @@ class Meld(Cleanable, ABC):
                 return
             dependency.resolution_complete = False
             dependency.resolution_required = True
-            requires_spellspace_request = dependency.requires_spellspace_request
             dependency._cleanup_creation_context()
             spell_compiler_system.clear_phase5_artifacts(dependency)
-            dependency.requires_spellspace_request = requires_spellspace_request
 
     def _run_reported_target_pass(self, spellbook: Spellbook, conduit_id: str, spell: Spell) -> None:
         """

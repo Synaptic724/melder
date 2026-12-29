@@ -307,7 +307,7 @@ class LoadCollisions:
             aether._spell_id_registry if aether.process_wide_unique_spell_ids else None
         )
         rows: List[Dict[str, str]] = []
-        digest = SpellCodeDigest() if aether.list_frame_names() else None
+        digest = SpellCodeDigest(aether._installed_packages) if aether.list_frame_names() else None
         try:
             for custody_key, crystal in custody.items():
                 frame_name = frame_of_book.get(str(crystal.get("spellbook_id")))

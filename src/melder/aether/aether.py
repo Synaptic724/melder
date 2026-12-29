@@ -19,6 +19,7 @@ from melder.aether.aetheric_mediator.identity import Identity
 from melder.aether.aetheric_mediator.mediator import Mediator as AethericMediator
 from melder.aether.aetheric_mediator.transaction_type import TransactionType
 from melder.aether.conduit.creations.release_managed_spell import ReleaseManagedSpell
+from melder.aether.spellbook.bind.installed_packages import InstalledPackages
 from melder.aether.spellbook.bind.spell_index import SpellIndex
 from melder.crystallizer.crystallizer import Crystallizer
 from melder.mutation_research.mutation_research import MutationResearch
@@ -71,6 +72,10 @@ class Aether(Cleanable):
           spell ids (the default) every frame borrows it, so a spell_id belongs
           to one Spellbook of the process; built before any frame can exist and
           cleaned right after the frames (0.2.8327, GitHub #361).
+        - Owns the `InstalledPackages`, which knows the installed package of each
+          module: every Spellbook and every load borrows it, so all packages are
+          searched once in a process, and not once for each Book. Cleaned right
+          after the frames, too (0.2.8363, GitHub #486).
         - Owns one optional Aether root configuration that applies policy into
           the hosted utility system.
         - Owns the `StorageFolders` that say where Melder stores things, built
@@ -213,6 +218,9 @@ class Aether(Cleanable):
                 # bind. Built here, before any frame can exist, because a frame takes its registry as it is born; a
                 # frame born under per-frame spell ids builds one of its own instead.
                 self._spell_id_registry: SpellIdRegistry = SpellIdRegistry()
+                # Which installed package each module comes from (0.2.8363, GitHub #486): every Book borrows it as it is
+                # built. It reads nothing before somebody binds something from an installed package.
+                self._installed_packages: InstalledPackages = InstalledPackages()
                 self._default_frame: Optional[AethericFrame] = None
                 self._aether_utility_system: AetherUtilitySystem = AetherUtilitySystem()
                 # Crystallizer is constructed FIRST so it can be unfolded into
@@ -297,6 +305,8 @@ class Aether(Cleanable):
               whose Books released their spell_ids as they were torn down. A
               Spellbook that outlives it - one no frame tore down - keeps its
               reference: its reads answer None and its releases are no-ops.
+            - Cleans the `InstalledPackages` right after it. A Spellbook that
+              outlives it can't bind the class of an installed package any more.
             - Resets singleton bootstrap state in a `finally`, so `Aether()`
               can construct a fresh root even when a child cleanup fails: the
               child error is logged and re-raised, but this cleaned instance
@@ -332,6 +342,8 @@ class Aether(Cleanable):
                 self._release_managed_spell.cleanup()
                 # The frames' Books released their spell_ids as they were torn down (GitHub #361).
                 self._spell_id_registry.cleanup()
+                # No Book of a frame asks any more which package a module comes from (GitHub #486).
+                self._installed_packages.cleanup()
                 self._crystallizer.cleanup()
                 self._mutation_research.cleanup()
                 if self._configuration is not None:
@@ -345,6 +357,7 @@ class Aether(Cleanable):
                 del self._storage_folders
                 del self._aetheric_frames
                 del self._spell_id_registry
+                del self._installed_packages
                 del self._crystallizer
                 del self._mutation_research
                 del self._configuration

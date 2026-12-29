@@ -1,3 +1,4 @@
+import hashlib
 import logging
 import marshal
 import os
@@ -107,8 +108,13 @@ class CachingSystem(Cleanable):
           last staged. The executor tier admits a full hit only when the live
           world carries the same stamp; "" (an empty store, or a bundle
           written without the field) never matches, so the rule fails closed.
+        - Since generation 29 the file ends with a checksum: the SHA-256 digest
+          (`CHECKSUM_SIZE` bytes) of everything before it. A load compares it
+          before it decodes anything.
         - Integrity is regeneration-based: a corrupt or version-mismatched
-          bundle is treated as a cold cache, not repaired.
+          bundle is treated as a cold cache, not repaired. A bundle that is
+          damaged inside, cut short or empty doesn't match its checksum, and
+          counts as corrupt (0.2.8363, GitHub #484).
         - Persisted plans require the exact installed Melder release as well as
           the cache-format generation and Python interpreter tag. A missing or
           different release stamp makes the whole bundle cold before any spell
@@ -278,6 +284,10 @@ class CachingSystem(Cleanable):
     # key no longer holds the types (payload format 4), and a row holds a
     # reference to every value of an `override`. A release change already
     # cold-starts every bundle (version 9); the bump records why.
+    # Version 29 retires bundles without a checksum at their end (0.2.8363,
+    # GitHub #484). A file that was damaged inside could still be decoded, and
+    # then `conjure` or the first meld raised. A release change already
+    # cold-starts every bundle (version 9); the bump records why.
     CACHE_VERSION_HISTORY: ClassVar[Mapping[int, str]] = MappingProxyType({
         1: "legacy_executor_payloads",
         2: "decoded_manifest_package_payloads",
@@ -307,8 +317,11 @@ class CachingSystem(Cleanable):
         26: "class_lookup_bare_spells",
         27: "class_lookup_hidden_providers",
         28: "world_stamp_parameter_meanings",
+        29: "checksum_at_the_end",
     })
     CURRENT_VERSION: ClassVar[int] = max(CACHE_VERSION_HISTORY)
+    # The bytes that a SHA-256 digest takes at the end of the file.
+    CHECKSUM_SIZE: ClassVar[int] = hashlib.sha256().digest_size
 
     # Structural payloads are value-addressed: marshal format 2 carries no
     # back-references, so equal values always give equal bytes (see
@@ -922,6 +935,13 @@ class CachingSystem(Cleanable):
         """
         Load cache state from disk or initialize an empty cache dict.
 
+        Contract:
+            - Compares the checksum at the end of the file first, and decodes only
+              what matches it.
+            - A file that can't be read, doesn't match, or that
+              `_normalize_loaded_cache_data` refuses gives one warning and an
+              empty cache. It never raises for what is in the file.
+
         Returns:
             None.
         """
@@ -932,7 +952,10 @@ class CachingSystem(Cleanable):
 
         try:
             raw_bytes = bundle_path.read_bytes()
-            loaded_cache_data = marshal.loads(raw_bytes)
+            content = memoryview(raw_bytes)[:-self.CHECKSUM_SIZE]
+            if hashlib.sha256(content).digest() != raw_bytes[-self.CHECKSUM_SIZE:]:
+                raise ValueError("the file doesn't match its checksum, so it is damaged or incomplete")
+            loaded_cache_data = marshal.loads(content)
             self._cache_data = self._normalize_loaded_cache_data(
                 loaded_cache_data
             )
@@ -1053,6 +1076,7 @@ class CachingSystem(Cleanable):
               the bundle on disk.
             - Persists the release stamped when this envelope was created or
               accepted; never assigns a new release to retained old payloads.
+            - Ends the file with the checksum of the envelope.
             - Replaces `_cache_data` with the written envelope only after the
               rename. An OSError of the folder, the temp write or the rename
               removes the temp file this save started
@@ -1080,6 +1104,7 @@ class CachingSystem(Cleanable):
             "world_stamp": self._cache_data["world_stamp"],
         }
         serialized_cache_data = marshal.dumps(cache_data)
+        serialized_cache_data += hashlib.sha256(serialized_cache_data).digest()
         temp_bundle_path = self._temp_bundle_path()
         # Set just before the temp write, so a refusal of the folder never
         # tries to remove a temp file this save did not start.

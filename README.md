@@ -446,8 +446,9 @@ object in separate categories, even though both bindings are named `users`.
 Same `binding_name`, two categories, **two distinct addresses** — names never
 collide across spellframes. A string frame is only a label: it groups, it is
 addressable, and it never makes its members providers of anything. A `Protocol`
-frame is a label **and a contract**: `bind()` checks the spell against the
-Protocol's own public members, records the Protocol on the binding, and a
+frame is a label **and a contract**: `bind()` checks the spell against the public
+members of the Protocol and of the Protocols that it builds on, records the
+Protocol on the binding, and a
 parameter annotated with that Protocol resolves exactly its recorded
 implementers — which is what collection DI gathers:
 
