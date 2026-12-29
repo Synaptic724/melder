@@ -632,6 +632,21 @@ module itself, and runs nothing. A module that does something when it's loaded, 
 plugin, isn't loaded by a bind any more; the program imports it. *Not built yet.* Turned down: recording only
 what is loaded, and loading a module and taking it out again.
 
+### D81. A saved class names the installed packages that its modules import
+
+2026-12-29, #530. For Crystallizer.
+
+A saved class names each installed package that its modules import, with its version. It restores what was ruled
+on 2026-07-19. *Not built yet.*
+
+### D82. An installed package that can't be read stops no bind
+
+2026-12-29, #538. For Binding Pipeline, Crystallizer. An exception to D6.
+
+An installed package that can't be read stops no bind. A warning names it, and a class from it counts with an
+unknown version, so its id changes once the package is installed again. *Not built yet.* Turned down: an error
+that names the broken package.
+
 ## Rooms
 
 ### D51. A room is a container of policies and features, and the user decides

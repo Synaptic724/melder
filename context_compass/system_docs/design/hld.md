@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 41, of 2026-12-29.
+**Signed off:** Not yet. This is a draft. It's draft 42, of 2026-12-29.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 41. Not signed off |
+| Status | Draft 42. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -606,3 +606,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
 - 2026-12-29, draft 39, melder_architect: the owner approved wave 5 (D78, D79, and notes on D45 and D64).
 - 2026-12-29, draft 40, melder_architect: a module that is loaded again is looked up again (0.2.8364, #526).
 - 2026-12-29, draft 41, melder_architect: the owner decided that recording loads no module (D80, #537).
+- 2026-12-29, draft 42, melder_architect: the owner decided what a saved class names, and that a broken package
+  stops no bind (D81, D82).
