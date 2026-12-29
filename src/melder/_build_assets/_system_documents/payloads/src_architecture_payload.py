@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_architecture.md'
 LINE_COUNT = 7497
-CONTENT_SHA256 = 'fe9e4ffc0dff76f1a8f7078bba2f1bd0d82e29fe2aa9449fd71ab0d994f290cc'
+CONTENT_SHA256 = 'f1ee1ab01c077ba82485b5a3380ac1e6c257df45a5b552cb775069279f159e46'
 
 TEXT = """# Src Architecture (C4)
 
@@ -1344,7 +1344,7 @@ changes after conjure, and before conjure no consumer is marked, because conjure
      undo, which owes a repair and closes only when the spell leaves that Book (0.2.8355, GitHub #475). A failure to
      record the reminder, to read the pin or to run the check is one more note on the original error; until 0.2.8335 the
      reminder's failure was swallowed. EVIDENCE:
-     src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:2773-2905 (`_record_incident`,
+     src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:2773-3029 (`_record_incident`,
      `_record_revalidation_reminder`, `_incident_pin`, `_settle_if_no_open_reason`)
 4. The target receives stewardship, not a working setup (0.2.8240). The spells the transferred one depends on
    stay with the source unless `include_dependencies` moves the direct ones, so once the source tears down, a

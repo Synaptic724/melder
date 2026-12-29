@@ -10660,15 +10660,15 @@ Contract/Interface:
   stores have an object for one singleton place (a lineage's is skipped); then it raises, naming the version and the
   ways out, and nothing has changed. An error while the objects move comes out and the transfer is taken back (until
   0.2.8357 it was passed over); a place taken by a meld after that look raises there the same way, and the way back
-  takes only what had arrived out of the target (`Creations.take_out_arrived`). With `move_creations=False`,
-  `refuse_while_objects_are_out` (0.2.8360, #519, D74) adds up before the transaction what is out (`count` less
-  `idle_count`) of the pools of every version of the spell, and does the same for each dependency that comes along
-  (`_moving_spells`, which both checks use); with anything out it raises, naming the number for the whole spell and the
-  two ways on: give them back, or move the objects too. A dropped object, which the pool counts as out for good, keeps
-  such a transfer refused. That holds for the spell itself:
-  A dependency's own move can fail alone (`_transfer_owned_dependencies` passes over it), for instance when a meld takes its
-  place while the spells move: the spell still moves, the call returns without an error and reports the dependency as
-  if it had moved, and the dependency stays with the old owner, with an `ownership_transfer_failed` incident open.
+  takes only what had arrived out of the target (`Creations.take_out_arrived`). That holds for the spell itself: A
+  dependency's own move can fail alone (`_transfer_owned_dependencies` passes over it), for instance when a meld takes
+  its place while the spells move: the spell still moves, the call returns without an error and reports the dependency
+  as if it had moved, and the dependency stays with the old owner, with an `ownership_transfer_failed` incident open.
+  With `move_creations=False`, `refuse_while_objects_are_out` (0.2.8360, #519, D74) adds up before the transaction what
+  is out (`count` less `idle_count`) of the pools of every version of the spell, and does the same for each dependency
+  that comes along (`_moving_spells`, which both checks use); with anything out it raises, naming the number for the
+  whole spell and the two ways on: give them back, or move the objects too. A dropped object, which the pool counts as
+  out for good, keeps such a transfer refused.
   `False`: `_teardown_creations` takes the active member's entries out of the source store and keeps them only for the
   transfer's rollback; parked members' entries stay. Lineage instances are skipped either way. Nothing is disposed, but
   for a managed pool that was left behind (Managed Spell Pools).
@@ -10754,7 +10754,7 @@ Contract/Interface:
   resolves when its Book announces the lineage settled or gone - except `ownership_transfer_failed` after an
   incomplete undo, recorded with `repair_owed`, which only "gone" closes (0.2.8355, GitHub #475). A failure to read the
   pin, to record the reminder or to run the check is one more note on the original error; until 0.2.8335 the reminder's
-  failure was swallowed. EVIDENCE: src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:2773-2905.
+  failure was swallowed. EVIDENCE: src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:2773-3029.
 Data Structures:
 - Preflight summaries (borrowers, dependencies, creations) and rollback snapshots.
 - The rollback report (0.2.8332): `_rollback`'s list of failure lines and `_versions_left_in_target`'s list of
