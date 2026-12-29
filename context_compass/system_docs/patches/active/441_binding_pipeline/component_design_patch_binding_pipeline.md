@@ -99,6 +99,7 @@
   | A spell | The Spellbook (D12) | One for all. Its lock guards later settings and its cleanup | When it's cleaned up (D15), or when its Book ends. It lets go of the class or object, which it never disposes, and of its hooks, its settings and what was built for it |
   | The index of a spell | The Spellbook | One for all. It has its own lock. Which version is active is read without it | When its last version goes, or when its Book ends. It lets go of its list of versions. Its id and its address, which are plain text, stay |
   | A scan | The call that runs it | One thread. Each call makes its own | When the call returns. Its cleanup runs when the scan ends, also when it fails (#489) |
+  | Which installed package a module comes from (#486) | The Aether | One for all; kept for each module | With the Aether. Books only borrow it. Not built yet (melder_architect, 2026-12-29) |
 
   What a refused bind had made, it releases itself, before the error reaches the caller (the owner, 2026-12-28).
   *Not kept today* when one of the first checks refuses: the version list that was just made is never cleaned up,
@@ -106,7 +107,7 @@
   one bind ends with that bind (the owner, 2026-12-28, #409). A borrower of a spell only lets go of it: that is
   ConduitWard's.
 - **How we'll know:** "Its checks", below
-- **State:** Built. Known differences: #409, #411, #462, #463, #464, #465 and #471 (case 16). Without a ticket
+- **State:** Built. Known differences: #409, #411, #462, #463, #465 and #471 (case 16). Without a ticket
   yet: canvas 9, the data inside an object (canvas 7), `remove_from_spell_index` (D56). Not built yet: D54
   (#460), the inherited members of a Protocol (#461), and a call that changes how something is bound (#241,
   parked).
