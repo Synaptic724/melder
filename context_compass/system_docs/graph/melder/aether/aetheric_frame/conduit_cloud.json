@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/conduit_cloud.py",
- "source_sha256": "650098bd771659f9fe4e1cfd32f00cc216d7b17c7489a8784383a61891a5e9ed",
+ "source_sha256": "8025e781a0e08c0a3c7a118d092d1abf2b3aa3c9b372f23e60ced326821540c3",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.conduit_cloud": {
@@ -53,7 +53,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "de3e4ea9df347619adf76d4eb3bc3ff15353b42597bed4c69549a44ef4b5d946",
+   "span_sha256": "4e282186fd466f468a575817751be9bdd357c5d9c7d21fb5aff2cab291556343",
    "role": "Frame-scoped registry of named conduits.",
    "responsibilities": [
     "stores conduit name to conduit mappings",
@@ -81,7 +81,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "de3e4ea9df347619adf76d4eb3bc3ff15353b42597bed4c69549a44ef4b5d946"
+   "semantics_authored_against": "4e282186fd466f468a575817751be9bdd357c5d9c7d21fb5aff2cab291556343"
   }
  },
  "edges_out": [

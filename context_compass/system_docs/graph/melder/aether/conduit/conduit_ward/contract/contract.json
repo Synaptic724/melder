@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/contract/contract.py",
- "source_sha256": "f08d3f909099de1fdb539079c71115f102614fac4de7c07c78f2159395cf5e67",
+ "source_sha256": "a5c9ed38256535da4a48bd022104c640d513eab597e8c9dc36c0a9aff7644ece",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.contract.contract": {
@@ -39,7 +39,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "1315ed4f6da3e5b1b3fe9e42c67d4485d3bc143403186a4e34cd9e639e0153a1",
+   "span_sha256": "78ee1fb29737b04d0623ba8d7949556b0ede003baf8e7171b7d7c44d68ba1628",
    "role": "Bidirectional contract between two conduit wards.",
    "responsibilities": [
     "stores, per ward, one spell Detail map and one IndexDetail map (_details_a/_b, _index_details_a/_b)",
@@ -63,7 +63,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "1315ed4f6da3e5b1b3fe9e42c67d4485d3bc143403186a4e34cd9e639e0153a1"
+   "semantics_authored_against": "78ee1fb29737b04d0623ba8d7949556b0ede003baf8e7171b7d7c44d68ba1628"
   }
  },
  "edges_out": [

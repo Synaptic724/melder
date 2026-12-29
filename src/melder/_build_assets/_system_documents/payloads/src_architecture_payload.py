@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_architecture.md'
 LINE_COUNT = 7541
-CONTENT_SHA256 = 'beb254eceabe354972b5c855fe8a43fc10c47dbd232473e08bdb8fac27b00906'
+CONTENT_SHA256 = '1f966d409b39609974f527631a11e0c8caaa0f9473098b2941be8cc70c9e14a7'
 
 TEXT = """# Src Architecture (C4)
 
@@ -1533,7 +1533,7 @@ changes after conjure, and before conjure no consumer is marked, because conjure
    - src/melder/aether/conduit/conduit.py:7291-7320
    - src/melder/aether/conduit/conduit.py:7322-7365
    - src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/notch_transaction_strategy.py:246-276
-   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2475-2541
+   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2477-2543
    - src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1182-1427
 
 ### Sequence: Change-Control Revalidation
@@ -3585,15 +3585,15 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `_leave_cluster_for_teardown`, which finds the root's cluster through the frame's DevOps conduit->cluster index (one
   keyed read; membership is exclusive) and, while the frame is live, runs `ConduitCluster.release_member`: unelect first
   when the root leads, then one CLUSTER_LEAVE transaction that leaves `members` and gives back by the cluster's mark
-  over all links (0.2.8370), then `remove_member`; the links between the members stay. During frame teardown, when no
-  transaction can start, or when the exit raises (logged), `ConduitCluster.drop_member` makes the same changes without
-  transactions (unbind the leader's facades, remove the membership, unbind its own facade; the ward's cleanup severs its
-  contracts). `ConduitCloud.remove_conduit_from_cluster` takes the same ordered exit, so a leaver's shared roots do not
-  stay contracted to the remaining members, and `get_clusters_for_conduit` answers from the membership index through the
-  cloud's `_cluster_names_by_id` map.
-  EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit._leave_cluster_for_teardown`,
-  `Conduit._cleanup_normal_conduit`, `src/melder/aether/conduit/conduit_cluster.py:ConduitCluster.release_member`,
-  `ConduitCluster.drop_member`,
+  over all links (0.2.8370), then `remove_member`; a link between the leaver and another member that the leave has
+  emptied ends (0.2.8372; the end of a cluster leaves the links). During frame teardown, when no transaction can start,
+  or when the exit raises (logged), `ConduitCluster.drop_member` makes the same changes without transactions (unbind the
+  leader's facades, remove the membership, unbind its own facade; the ward's cleanup severs its contracts).
+  `ConduitCloud.remove_conduit_from_cluster` takes the same ordered exit, so a leaver's shared roots do not stay
+  contracted to the remaining members, and `get_clusters_for_conduit` answers from the membership index through the
+  cloud's `_cluster_names_by_id` map. EVIDENCE:
+  `src/melder/aether/conduit/conduit.py:Conduit._leave_cluster_for_teardown`, `Conduit._cleanup_normal_conduit`,
+  `src/melder/aether/conduit/conduit_cluster.py:ConduitCluster.release_member`, `ConduitCluster.drop_member`,
   `src/melder/aether/aetheric_frame/conduit_cloud.py:ConduitCloud.remove_conduit_from_cluster` and
   `ConduitCloud.get_clusters_for_conduit`.
 
@@ -6614,9 +6614,9 @@ FORMATION_LOAD LIVE; nesting since 0.2.8341; held by Aether):
   note: dynamic conduit registry.
 - path: `src/melder/aether/conduit/conduit_cluster.py`
   start_line: 1
-  end_line: 1680
-  loc: 1680
-  verified_at: 2026-12-29T23:03:33Z
+  end_line: 1690
+  loc: 1690
+  verified_at: 2026-12-29T23:06:10Z
   note: cluster auto-sharing.
 - path: `src/melder/aether/conduit/creations/cluster_creations.py`
   start_line: 1
@@ -6674,9 +6674,9 @@ Conduit runtime:
   note: conduit state enum.
 - path: `src/melder/aether/conduit/conduit_ward/conduit_ward.py`
   start_line: 1
-  end_line: 4426
-  loc: 4426
-  verified_at: 2026-12-29T23:03:33Z
+  end_line: 4438
+  loc: 4438
+  verified_at: 2026-12-29T23:06:10Z
   note: contracts and lineage.
 - path: `src/melder/aether/conduit/conduit_ward/policies/policies.py`
   start_line: 1

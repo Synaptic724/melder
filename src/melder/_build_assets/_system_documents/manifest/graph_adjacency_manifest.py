@@ -250,7 +250,7 @@ NODES = {
     'melder.aether.conduit.conduit_state.conduit_state': ('src/melder/aether/conduit/conduit_state/conduit_state.py', 'conduit_state', 'module', 1, False),
     'melder.aether.conduit.conduit_state.conduit_state.ConduitState': ('src/melder/aether/conduit/conduit_state/conduit_state.py', 'ConduitState', 'enum', 5, False),
     'melder.aether.conduit.conduit_ward.conduit_ward': ('src/melder/aether/conduit/conduit_ward/conduit_ward.py', 'conduit_ward', 'module', 1, False),
-    'melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard': ('src/melder/aether/conduit/conduit_ward/conduit_ward.py', 'ConduitWard', 'class', 59, False),
+    'melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard': ('src/melder/aether/conduit/conduit_ward/conduit_ward.py', 'ConduitWard', 'class', 60, False),
     'melder.aether.conduit.conduit_ward.contract.contract': ('src/melder/aether/conduit/conduit_ward/contract/contract.py', 'contract', 'module', 1, False),
     'melder.aether.conduit.conduit_ward.contract.contract.Contract': ('src/melder/aether/conduit/conduit_ward/contract/contract.py', 'Contract', 'class', 19, False),
     'melder.aether.conduit.conduit_ward.contract.contract_types.contract_types': ('src/melder/aether/conduit/conduit_ward/contract/contract_types/contract_types.py', 'contract_types', 'module', 1, False),

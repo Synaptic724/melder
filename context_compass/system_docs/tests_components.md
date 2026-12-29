@@ -1880,7 +1880,7 @@ Purpose:
   star works on a class without dependencies. `WardStandIn` in `tests/_linked_roots_support.py`.
 Protects (the counts are the tests that the runner collects):
 - `tests/component/melder/aether/conduit/test_conduit_component_a_cluster_takes_back_what_it_lent.py`
-  (50).
+  (56).
 - `tests/component/melder/aether/conduit/test_conduit_component_star_keys_of_an_override.py`
   (47).
 - one test in `test_crystallizer_restore_integration.py`.

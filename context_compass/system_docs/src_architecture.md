@@ -1514,7 +1514,7 @@ changes after conjure, and before conjure no consumer is marked, because conjure
    - src/melder/aether/conduit/conduit.py:7291-7320
    - src/melder/aether/conduit/conduit.py:7322-7365
    - src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/notch_transaction_strategy.py:246-276
-   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2475-2541
+   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2477-2543
    - src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1182-1427
 
 ### Sequence: Change-Control Revalidation
@@ -6595,9 +6595,9 @@ FORMATION_LOAD LIVE; nesting since 0.2.8341; held by Aether):
   note: dynamic conduit registry.
 - path: `src/melder/aether/conduit/conduit_cluster.py`
   start_line: 1
-  end_line: 1680
-  loc: 1680
-  verified_at: 2026-12-29T23:03:33Z
+  end_line: 1690
+  loc: 1690
+  verified_at: 2026-12-29T23:06:10Z
   note: cluster auto-sharing.
 - path: `src/melder/aether/conduit/creations/cluster_creations.py`
   start_line: 1
@@ -6655,9 +6655,9 @@ Conduit runtime:
   note: conduit state enum.
 - path: `src/melder/aether/conduit/conduit_ward/conduit_ward.py`
   start_line: 1
-  end_line: 4426
-  loc: 4426
-  verified_at: 2026-12-29T23:03:33Z
+  end_line: 4438
+  loc: 4438
+  verified_at: 2026-12-29T23:06:10Z
   note: contracts and lineage.
 - path: `src/melder/aether/conduit/conduit_ward/policies/policies.py`
   start_line: 1
