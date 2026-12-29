@@ -10886,7 +10886,7 @@ Purpose:
   `ConduitCluster._get_shareable_spells`.
 Contract/Interface:
 - `handle_join`, `handle_leave`, `share_to_borrower`.
-- `share_to_borrower` calls `Conduit.add_spell_to_contract` with permissions from
+- `share_to_borrower` calls `Conduit._add_spell_to_contract` (since 0.2.8371) with permissions from
   `Permissions.for_lending(spell.permissions)` (since 0.2.8371) and dependency linking
   controlled by `auto_link_dependencies`.
 - `share_to_borrower` uses a cluster-scoped `root_spell_id` (`cluster:{name}:{owner_id}:{spell_id}`) so a member's leave

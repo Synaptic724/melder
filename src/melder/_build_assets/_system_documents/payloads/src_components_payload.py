@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_components.md'
 LINE_COUNT = 16807
-CONTENT_SHA256 = '6548952a2c9f8f687c47341117c9c85065bb0b35eff80728231b9fc1c13799a5'
+CONTENT_SHA256 = '9e240f74997ff1d5915167d4638554b9a06c99f80c56ed0e33d797f62e43d300'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -10905,7 +10905,7 @@ Purpose:
   `ConduitCluster._get_shareable_spells`.
 Contract/Interface:
 - `handle_join`, `handle_leave`, `share_to_borrower`.
-- `share_to_borrower` calls `Conduit.add_spell_to_contract` with permissions from
+- `share_to_borrower` calls `Conduit._add_spell_to_contract` (since 0.2.8371) with permissions from
   `Permissions.for_lending(spell.permissions)` (since 0.2.8371) and dependency linking
   controlled by `auto_link_dependencies`.
 - `share_to_borrower` uses a cluster-scoped `root_spell_id` (`cluster:{name}:{owner_id}:{spell_id}`) so a member's leave
