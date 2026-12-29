@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 7a10da52cf4ecda9da423c5346ea0725a4b4bbf5ba9431d1577cdfb5a2fe38e0
+SOURCE FINGERPRINT: 985b7be345f65f7a29da5495117311067faf380a9b2404b28abeae68a7239036
 FILE COUNT: 603
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 707d6ed138a240ad0072bd862d2f448821921659f2700b7f1aa1779f5638f5f2
+CONTENT SHA256: 20a32d992c66b22ce0dd7acf7336202ddc52b9e046af90f218a7a1f0d2bab675
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8366"
+__version__ = "0.2.8367"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -3680,7 +3680,7 @@ END FILE: src/melder/_build_assets/_system_documents/system_documents.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aether.py
-CONTENT SHA256: 8c5bb8449c3dc4b9c1d107837344c18d86825bddd78eb904299f4200070e9b06
+CONTENT SHA256: f8d32e3e6a2db48471b38a3e293ee134012716a50a1927392722dcab8233f44e
 SOURCE ENCODING: utf-8
 ================================================================================
 import logging
@@ -3706,10 +3706,13 @@ from melder.aether.aetheric_mediator.transaction_type import TransactionType
 from melder.aether.conduit.creations.release_managed_spell import ReleaseManagedSpell
 from melder.aether.spellbook.bind.installed_packages import InstalledPackages
 from melder.aether.spellbook.bind.spell_index import SpellIndex
+from melder.aether.spellbook.spell_compiler.executor_code_cache import clear_executor_code_cache
+from melder.aether.spellbook.spell_compiler.executor_factory_cache import clear_executor_factory_cache
 from melder.crystallizer.crystallizer import Crystallizer
 from melder.mutation_research.mutation_research import MutationResearch
 from melder.nexus.nexus import Nexus
 from melder.utilities.general_base.cleanable import Cleanable
+from melder.utilities.helpers.general_helpers import SpellInputUtils
 from melder.utilities.helpers.init_helpers import InitHelpers
 from melder.utilities.helpers.ulid_factory import new_ulid
 from melder.utilities.interfaces.ichannellogger import IChannelLogger
@@ -3992,6 +3995,10 @@ class Aether(Cleanable):
               reference: its reads answer None and its releases are no-ops.
             - Cleans the `InstalledPackages` right after it. A Spellbook that
               outlives it can't bind the class of an installed package any more.
+            - Releases the caches that serve the whole process, in that same
+              `finally`: the two of compiled plans, which this root owns, and the
+              one of frame names, which holds classes of the program (0.2.8367,
+              GitHub #492; until then nobody released them).
             - Resets singleton bootstrap state in a `finally`, so `Aether()`
               can construct a fresh root even when a child cleanup fails: the
               child error is logged and re-raised, but this cleaned instance
@@ -4064,6 +4071,11 @@ class Aether(Cleanable):
                 # recovers here is this root's constructibility.
                 Aether._instance = None
                 Aether._initialized = False
+                # The caches of the whole process go last, and on every path: nothing above needs them any more, and
+                # what is asked for later is only worked out again.
+                clear_executor_code_cache()
+                clear_executor_factory_cache()
+                SpellInputUtils.normalize_frame_key.cache_clear()
 
         self._logger.cleanup()
         del self._logger
@@ -12130,7 +12142,7 @@ END FILE: src/melder/aether/aetheric_frame/aetheric_frame_configuration.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/conduit_cloud.py
-CONTENT SHA256: def9b0ded939188d2f40c2eff541fd8f7d0c04ada795aa72ac9064a3368501ba
+CONTENT SHA256: 80c4f9729579db951c6ca3b7b0ee4e08bd08f38fc7f9297b4693e4cba595ccf9
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -12349,7 +12361,8 @@ class ConduitCloud(Cleanable):
                 # Its team-store disposal failures are raised once the cloud is
                 # cleaned (0.2.8237).
                 try:
-                    cluster.cleanup()
+                    # The roots have left their clusters in their own teardown, and the register goes below.
+                    cluster._end_owned_state()
                 except ExceptionGroup as cluster_failures:
                     disposal_failures.append(cluster_failures)
                 except Exception:
@@ -12958,6 +12971,7 @@ class ConduitCloud(Cleanable):
                 self._conduits,
                 self._name,
                 self._devops_information_registry,
+                leave_register=self._leave_register,
             )
             self._conduit_clusters[cluster_name] = cluster
             self._cluster_names_by_id[cluster.id] = cluster_name
@@ -12967,11 +12981,16 @@ class ConduitCloud(Cleanable):
         Delete one frame-local conduit cluster.
 
         Contract:
-            - Removes the cluster from this cloud, unelects it when a leader is
-              elected (draining every member lineage), then cleans it: the
-              cluster's `unique_per_conduit_cluster` instances are disposed with
+            - Ends the cluster through its own `cleanup()`, which unelects it when
+              a leader is elected (draining every member lineage), takes it off
+              this cloud, and then cleans it: the cluster's
+              `unique_per_conduit_cluster` instances are disposed with
               it (0.2.8237; before, deleting a cluster disposed nothing and the
               instances died later with the leader conduit).
+            - A refused or failed unelection leaves the cluster as it was, still
+              listed here, so the deletion can be repeated (0.2.8367, GitHub #494).
+            - Returns at once while another thread is ending the same cluster, and
+              leaves it to that one.
             - The deletion finishes before any disposal failure is raised.
 
         Args:
@@ -12979,6 +12998,9 @@ class ConduitCloud(Cleanable):
 
         Raises:
             ValueError: If the cluster does not exist.
+            RuntimeError: If the frame's posture refuses clusters, or the leader
+                can't be unelected, such as from inside a meld of a member; the
+                cluster goes on.
             ExceptionGroup: One or more of the cluster's instances failed a
                 disposal method ("Conduit cluster cleaned with disposal
                 failures."); the cluster is already deleted.
@@ -12988,22 +13010,38 @@ class ConduitCloud(Cleanable):
         """
         self.check_cleaned()
         self._assert_cluster_operations_allowed()
+        self._get_cluster(cluster_name).cleanup()
+
+    def _leave_register(self, cluster: ConduitCluster) -> bool:
+        """
+        Internal
+
+        Take one cluster off this cloud, so that its name is free again.
+
+        Purpose:
+            Each cluster borrows this from its cloud and calls it at its own end
+            (0.2.8367, GitHub #494).
+
+        Contract:
+            - A cluster asks once, because only one thread ends it.
+
+        Args:
+            cluster (ConduitCluster): The cluster that ends.
+
+        Returns:
+            bool: True when this call took it off; False when this cloud has ended
+            meanwhile, and its register with it.
+
+        Threading:
+            Takes the Cloud lock briefly. The caller holds no cluster lock.
+        """
+        if self._cleaned:
+            return False
         with self._lock:
-            cluster = self._conduit_clusters.pop(cluster_name, None)
-            if cluster is not None:
-                del self._cluster_names_by_id[cluster.id]
-        if cluster is None:
-            raise ValueError(
-                "Cluster with name {0} does not exist.".format(cluster_name)
-            )
-        # Unelect first if a leader is still elected: deleting an active cluster
-        # must not leave member facades bound to a team store the cleanup below
-        # disposes. Members are still live here (delete is not frame teardown), so
-        # the drained unelect is safe, and it quiesces cluster melds before the
-        # cleanup disposes the cluster's instances.
-        if cluster.master_conduit_id is not None:
-            cluster.unelect_leader()
-        cluster.cleanup()
+            if self._cleaned:
+                return False
+            del self._conduit_clusters[self._cluster_names_by_id.pop(cluster.id)]
+            return True
 
     def add_conduit_to_cluster(self, conduit: Conduit, cluster_name: str) -> None:
         """
@@ -36140,12 +36178,12 @@ END FILE: src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_sys
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py
-CONTENT SHA256: da93f0fcc49187329f05216cdf39f7216a72f81054c2a8eb136be4b44451668a
+CONTENT SHA256: bca3df2c2dd0f43bcf6c232ebd521da73076ed3907a3f61e3887d62c843920f4
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
-from typing import TYPE_CHECKING, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Set, Tuple, \
-    ClassVar, FrozenSet
+from typing import TYPE_CHECKING, Callable, Container, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, \
+    Set, Tuple, ClassVar, FrozenSet
 
 # Melder imports
 from melder.aether.aetheric_frame.dev_ops.devops_information_registry import (
@@ -37332,8 +37370,9 @@ class SpellSystemStates(Cleanable):
             A notch changes what every dependent of the notched index resolves: a dependent's plan names the
             old version, and the topology it expands may too. `Spellbook._apply_notch` calls this with the
             notched index, so each dependent's next meld rechecks its structure and rebuilds against the
-            versions now active (contract_recheck_on_notch_2026_10_16, D2). Mark only: no plan, context or
-            object is touched here.
+            versions now active (contract_recheck_on_notch_2026_10_16, D2). A whole check calls it as well, with the
+            spells that it finds broken and those that were broken before it (0.2.8367, GitHub #535). Mark only: no
+            plan, context or object is touched here.
 
         Contract:
             - The walk starts from the given indexes (the seeds) and follows, from every index it reaches,
@@ -37425,7 +37464,11 @@ class SpellSystemStates(Cleanable):
                 if index_id in self._states_by_index_id
             }
 
-    def _walk_dependents_locked(self, seeds: Set[str]) -> Tuple[Set[str], Set[str]]:
+    def _walk_dependents_locked(
+            self,
+            seeds: Set[str],
+            visible_spell_ids: Optional[Container[str]] = None,
+    ) -> Tuple[Set[str], Set[str]]:
         """
         Walk downstream of `seeds` without marking anything; the caller holds `_lock`.
 
@@ -37439,11 +37482,16 @@ class SpellSystemStates(Cleanable):
             - Reports how each index was reached: by edge, by contract key, or both. Seeds can appear in either
               set when a cycle reaches them; callers drop them. Indexes with no registered state are reported
               too; callers skip them.
+            - With `visible_spell_ids`, an index whose current version isn't in it is neither reported nor followed
+              (0.2.8367, GitHub #532). A plan only takes in what its Book sees, so the walk stays inside that Book's
+              world, however many others build on the same seeds.
             - Changes nothing.
 
         Args:
             seeds:
                 Non-empty spell-index ids the walk starts from.
+            visible_spell_ids:
+                The ids of the active versions that one Book sees. None, the default, follows every index.
 
         Returns:
             Tuple[Set[str], Set[str]]:
@@ -37460,12 +37508,16 @@ class SpellSystemStates(Cleanable):
             state = self._states_by_index_id.get(current)
             if state is not None:
                 dependents = state.direct_dependents
+                if visible_spell_ids is not None:
+                    dependents = self._select_visible_locked(dependents, visible_spell_ids)
                 edge_reached.update(dependents)
                 followers.extend(dependents)
             binding_key = self._binding_key_by_index.get(current)
             if binding_key is not None:
                 for book_index in self._contract_dependents_by_spellbook.values():
                     consumers = book_index.get(binding_key)
+                    if consumers and visible_spell_ids is not None:
+                        consumers = self._select_visible_locked(consumers, visible_spell_ids)
                     if consumers:
                         contract_reached.update(consumers)
                         followers.extend(consumers)
@@ -37475,13 +37527,44 @@ class SpellSystemStates(Cleanable):
                     worklist.append(follower)
         return edge_reached, contract_reached
 
-    def _mark_dependents_locked(self, seeds: Set[str]) -> Set[str]:
+    def _select_visible_locked(self, index_ids: Iterable[str], visible_spell_ids: Container[str]) -> Set[str]:
+        """
+        Return those of `index_ids` whose current version one Book sees; the caller holds `_lock`.
+
+        Contract:
+            - An index counts when it has a registered state, and that state's current version is in
+              `visible_spell_ids`. One without a state is left out.
+            - Changes nothing.
+
+        Args:
+            index_ids:
+                Spell-index ids to choose from.
+            visible_spell_ids:
+                The ids of the active versions that the Book sees.
+
+        Returns:
+            Set[str]: The visible ones, in a set of their own.
+        """
+        visible: Set[str] = set()
+        for index_id in index_ids:
+            state = self._states_by_index_id.get(index_id)
+            if state is not None and state.current_spell_id in visible_spell_ids:
+                visible.add(index_id)
+        return visible
+
+    def _mark_dependents_locked(
+            self,
+            seeds: Set[str],
+            owner_spellbook_id: Optional[str] = None,
+            visible_spell_ids: Optional[Container[str]] = None,
+    ) -> Set[str]:
         """
         Walk downstream of `seeds` and mark every index reached; the caller holds `_lock`.
 
         Purpose:
-            The one body behind `mark_dependents_for_revalidation` (a notch) and the walk-on of
-            `mark_contract_dependents_dirty` (a contract change), so both fan out the same way.
+            The one body behind `mark_dependents_for_revalidation` (a notch), the walk-on of
+            `mark_contract_dependents_dirty` (a contract change) and `mark_dependents_on_borrowed_consumers`, so all
+            three fan out the same way.
 
         Contract:
             - Follows reverse edges and the contract consumers of each reached index's binding key, across
@@ -37489,22 +37572,29 @@ class SpellSystemStates(Cleanable):
               traversal is `_walk_dependents_locked`, the one `dependents_of` reads.
             - Marks after the walk, so an index's mark knows every way it was reached: the contract mark
               first, then the edge mark. Seeds are never marked; indexes with no registered state are
-              skipped.
+              skipped, and so are those of other Books when `owner_spellbook_id` names one.
 
         Args:
             seeds:
                 Non-empty spell-index ids the walk starts from.
+            owner_spellbook_id:
+                The Book whose indexes are marked. None, the default, marks those of every Book.
+            visible_spell_ids:
+                Keeps the walk inside what one Book sees (`_walk_dependents_locked`). None, the default, follows
+                every index.
 
         Returns:
             Set[str]:
                 The spell-index ids marked.
         """
-        edge_reached, contract_reached = self._walk_dependents_locked(seeds)
+        edge_reached, contract_reached = self._walk_dependents_locked(seeds, visible_spell_ids)
 
         marked: Set[str] = set()
         for index_id in (edge_reached | contract_reached) - seeds:
             state = self._states_by_index_id.get(index_id)
             if state is None:
+                continue
+            if owner_spellbook_id is not None and self._index_owner_spellbook_id.get(index_id) != owner_spellbook_id:
                 continue
             if index_id in contract_reached:
                 state.set_validity(
@@ -38258,6 +38348,60 @@ class SpellSystemStates(Cleanable):
                 self._mark_dependents_locked(impacted)
 
         return impacted
+
+    def mark_dependents_on_borrowed_consumers(
+            self,
+            *,
+            spellbook_id: str,
+            contract_keys: Iterable[Tuple[str, str]],
+            visible_spell_ids: Container[str],
+    ) -> Set[str]:
+        """
+        Mark what one Book builds on SpellContract consumers that it has borrowed, for a change of those contracts.
+
+        Purpose:
+            A plan asks the Book of the melded spell for the provider of every contract in it, also of one that a
+            borrowed spell declares. `mark_contract_dependents_dirty` covers the consumers that the Book owns. A
+            borrowed one is filed under its owner's Book, so nothing marked what this Book builds on it, and a
+            provider that came later was only found by a whole check (0.2.8367, GitHub #532).
+
+        Contract:
+            - Starts from every consumer of `contract_keys` that another Book owns and that this one sees, and walks
+              downstream of them as a notch does (`_walk_dependents_locked`), inside what this Book sees.
+            - Marks only what `spellbook_id` owns, so its next meld rebuilds. The borrowed consumer itself, and what
+              its owner or anybody else builds on it, keep their plans: those ask another Book.
+            - Costs a look at each Book of the frame, at each consumer of the keys, and at what stands on those that
+              this Book sees.
+
+        Args:
+            spellbook_id:
+                The Book in which the providers changed.
+            contract_keys:
+                Canonical keys of those contracts.
+            visible_spell_ids:
+                The ids of the active versions that this Book sees, its own and the borrowed ones.
+
+        Returns:
+            Set[str]: The spell-index ids marked.
+
+        Raises:
+            RuntimeError: If the registry has been cleaned (`check_cleaned`), before or while waiting for its lock.
+
+        Threading:
+            Runs under the registry lock; each mark takes the state's lock inside it. The caller holds no Book lock.
+        """
+        self.check_cleaned()
+        with self._lock:
+            self.check_cleaned()
+            borrowed: Set[str] = set()
+            for owner_id, book_index in self._contract_dependents_by_spellbook.items():
+                if owner_id != spellbook_id:
+                    for contract_key in contract_keys:
+                        borrowed.update(book_index.get(contract_key, ()))
+            seeds = self._select_visible_locked(borrowed, visible_spell_ids)
+            if not seeds:
+                return seeds
+            return self._mark_dependents_locked(seeds, spellbook_id, visible_spell_ids)
 
     def register_local_topology(
             self,
@@ -48871,7 +49015,7 @@ END FILE: src/melder/aether/aetheric_mediator/unwind_conflict_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit.py
-CONTENT SHA256: 6cac3c5f2983938c2851c7c7045f9fdf02249b4522cd9ed714f48df801a50a6f
+CONTENT SHA256: 7972cc99e7010a85217673d6a94e305b75a6a8a7dc0b6d67e3958c3dbac3195b
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -55276,7 +55420,10 @@ class Conduit(Cleanable):
                 (0.2.8357, GitHub #473; until then it failed after 30 seconds);
                 and whatever the transaction or the switch raises, including a reversal
                 of an aborted notch that fails (a Melder bug; the message names both
-                versions).
+                versions). After the notch has committed, when MutationResearch refused
+                to record it: the version is active, the borrowers have followed, and
+                the message says so, why, and what to do (0.2.8367, GitHub #402; until
+                then the borrowers were moved back, and neither side could meld it).
             BaseException: An error the borrower fan-out raises, one that keeps the check
                 from running, or an interrupt such as KeyboardInterrupt (0.2.8357, GitHub #483),
                 as it is, after the notch and the fan-out were undone.
@@ -55401,7 +55548,8 @@ class Conduit(Cleanable):
         mediator.end_transaction(expected_type="notch", success=True)
         if check_error is not None:
             # The notch has committed with its version active and broken: tell the caller, who
-            # notches back to the version it replaced or fixes the cause.
+            # notches back to the version it replaced or fixes the cause. Or MutationResearch has
+            # no record of it (0.2.8367, GitHub #402), and the caller records it once the cause is gone.
             raise check_error
         return spell
 
@@ -58045,12 +58193,12 @@ END FILE: src/melder/aether/conduit/conduit.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_cluster.py
-CONTENT SHA256: ccc2b299fbed992a41bd98b2cb9cc7cc2a8781652643cbd31550fa1fb82abe37
+CONTENT SHA256: 3f572396bd1aca51be6f5a93bec03d3e166b656c74c3f9ed49994258d9c69bfc
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
 from contextlib import nullcontext
-from typing import TYPE_CHECKING, Dict, Set, Optional, List, ClassVar
+from typing import TYPE_CHECKING, Callable, Dict, Set, Optional, List, ClassVar
 
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.conduit.conduit_state.conduit_state import ConduitState
@@ -58181,6 +58329,9 @@ class ConduitCluster(Cleanable):
         - The team store lives exactly as long as the cluster: built with it,
           never disposed by an election, an unelection or a member's exit, and
           disposed by `cleanup()` (0.2.8237).
+        - A cluster that has ended has no member bound to its store, and its
+          cloud doesn't list it: `cleanup()` does both before it ends the store
+          (0.2.8367, GitHub #494). `ConduitCloud.delete_cluster` goes through it.
 
     Threading:
         One internal `_lock` (RLock) guards membership and shared-root state.
@@ -58188,9 +58339,10 @@ class ConduitCluster(Cleanable):
         quiesce, not from this lock.
 
     Lifecycle:
-        Becomes unusable after `cleanup()` completes; cleanup clears membership
-        and shared-root state, disposes the team store's instances (raising their
-        disposal failures after it finished) and drops references.
+        Becomes unusable after `cleanup()` completes; cleanup unelects the leader,
+        leaves the cloud's register, clears membership and shared-root state,
+        disposes the team store's instances (raising their disposal failures
+        after it finished) and drops references.
 
     Attributes:
         members:
@@ -58251,6 +58403,8 @@ class ConduitCluster(Cleanable):
         "_lock",
         "_name",
         "_registry",
+        "_leave_register",
+        "_ending",
         "_aetheric_frame_name",
         "members",
         "shared_spells",
@@ -58270,6 +58424,7 @@ class ConduitCluster(Cleanable):
             aetheric_frame_name: str,
             devops_information_registry: DevopsInformationRegistry,
             auto_link_dependencies: bool = True,
+            leave_register: Optional[Callable[[ConduitCluster], bool]] = None,
     ):
         """
         Initialize a cluster container.
@@ -58282,6 +58437,10 @@ class ConduitCluster(Cleanable):
                 Frame-owned dev-ops registry used for cluster identity and
                 membership tracking.
             auto_link_dependencies: If True, sharing pulls dependency closure.
+            leave_register:
+                What takes this cluster off the cloud that lists it, borrowed from
+                that cloud. It returns False when that cloud has ended. None for a
+                cluster that no cloud lists.
 
         Contract:
             - Builds the cluster's team store (owner and scope id = the cluster
@@ -58296,6 +58455,9 @@ class ConduitCluster(Cleanable):
         self._id: str = IDBuilder.create_id()
         self._name: str = name
         self._registry: Dict[str, Conduit] = registry
+        self._leave_register: Optional[Callable[[ConduitCluster], bool]] = leave_register
+        # Whether a thread is ending this cluster right now (0.2.8367, GitHub #494). It's set under the lock.
+        self._ending: bool = False
         self._aetheric_frame_name: str = aetheric_frame_name
         self._devops_information_registry: DevopsInformationRegistry = (
             devops_information_registry
@@ -58339,9 +58501,67 @@ class ConduitCluster(Cleanable):
 
     def cleanup(self) -> None:
         """
-        Idempotently clear cluster membership state, dispose the team store and release references.
+        End the cluster: unbind its members, leave the cloud, dispose the team store.
 
         Contract:
+            - Safe to call multiple times. Of two threads that end it at once, one
+              does the work. The other returns at once, and leaves it to that one.
+            - Unelects the leader first, which drains every member's lineage and
+              unbinds their facades, then leaves the cloud's register, so its name
+              is free again. `ConduitCloud.delete_cluster` goes through here
+              (0.2.8367, GitHub #494). Until then a direct cleanup left every
+              member bound to a store that had ended, and the cloud went on
+              listing the cluster.
+            - An unelection that is refused or fails changes nothing: the cluster
+              goes on, listed as before. Until 0.2.8367 `delete_cluster` had taken
+              it off the cloud by then, and nobody could delete it any more.
+            - Then ends its own state (`_end_owned_state`).
+
+        Raises:
+            RuntimeError: If the leader can't be unelected, such as from inside a
+                meld of a member (GitHub #473).
+            ExceptionGroup: One or more team-store instances failed a disposal
+                method ("Conduit cluster cleaned with disposal failures."). The
+                cluster has ended by then.
+
+        Threading:
+            Calls out with no cluster lock held: the unelection drains melds, and
+            leaving the register takes the cloud's lock.
+
+        Returns:
+            None.
+        """
+        if self._cleaned:
+            return
+        with self._lock:
+            if self._cleaned or self._ending:
+                return
+            self._ending = True
+            elected = self.master_conduit_id is not None
+        inert = False
+        try:
+            if elected:
+                self.unelect_leader()
+            inert = True
+        finally:
+            if not inert:
+                with self._lock:
+                    self._ending = False
+        if self._leave_register is not None and not self._leave_register(self):
+            # The cloud has ended meanwhile, and ends its clusters itself.
+            return
+        self._end_owned_state()
+
+    def _end_owned_state(self) -> None:
+        """
+        Internal
+
+        Clear the membership state, dispose the team store and release references.
+
+        Contract:
+            - Called by `cleanup()`, and by the cloud at its own end, which clears
+              its register itself. The members have ended by then, so nothing is
+              left to unbind.
             - Safe to call multiple times.
             - Clears member and shared-root registries before dropping owned
               references.
@@ -58360,7 +58580,7 @@ class ConduitCluster(Cleanable):
         Threading:
             Membership state is cleared under the cluster lock; user disposal
             methods run after the lock is released. Callers quiesce cluster melds
-            first: `delete_cluster` unelects (which drains every member lineage)
+            first: `cleanup()` unelects (which drains every member lineage)
             and frame teardown has torn every member down.
 
         Returns:
@@ -58384,15 +58604,10 @@ class ConduitCluster(Cleanable):
                     record_crystallizer.emit_cluster_removed(self._id)
                 del record_crystallizer
             member_ids = list(self.members)
-            if self.members is not None:
-                self.members.clear()
-            if self.shared_spells is not None:
-                for v in self.shared_spells.values():
-                    try:
-                        v.clear()
-                    except Exception:
-                        pass
-                self.shared_spells.clear()
+            self.members.clear()
+            for shared_indexes in self.shared_spells.values():
+                shared_indexes.clear()
+            self.shared_spells.clear()
             for conduit_id in member_ids:
                 self._devops_identity.unregister_cluster_member(conduit_id)
             self._devops_identity.cleanup()
@@ -58401,6 +58616,8 @@ class ConduitCluster(Cleanable):
             del self._devops_information_registry
             del self._devops_identity
             del self._registry
+            del self._leave_register
+            del self._ending
             del self._aetheric_frame_name
             del self._name
             team_store = self._team_store
@@ -58871,6 +59088,9 @@ class ConduitCluster(Cleanable):
               (`master_conduit_id` is set), so an active cluster's leader is
               never silently replaced. The cluster must be unelected back to
               inert before a different leader can be elected.
+            - Refuses a cluster that is ending (0.2.8367, GitHub #494). An election
+              that has waited for the unelection of that end would bind the
+              members to a store that is about to go.
             - Records the elected leader id in `master_conduit_id`.
             - Binds only: it does not begin, commit, or abort the election
               transaction. The caller runs it as the in-window effect.
@@ -58892,11 +59112,16 @@ class ConduitCluster(Cleanable):
             None.
 
         Raises:
-            RuntimeError: If the cluster has been cleaned, a leader is already
-                elected (re-election without an intervening unelect), or the
-                leader conduit cannot be resolved.
+            RuntimeError: If the cluster has been cleaned or is ending, a leader
+                is already elected (re-election without an intervening unelect),
+                or the leader conduit cannot be resolved.
         """
         self.check_cleaned()
+        if self._ending:
+            raise RuntimeError(
+                f"Cannot elect a cluster leader: the cluster '{self._name}' is ending. "
+                "Create another one with ConduitCloud.create_cluster()."
+            )
         if self.master_conduit_id is not None:
             raise RuntimeError(
                 "Cannot elect a cluster leader: a leader is already elected "
@@ -74259,7 +74484,7 @@ END FILE: src/melder/aether/conduit/meld/conduit_meld.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/contracts/spell_contract.py
-CONTENT SHA256: 2a63bcbcf5417dc3c0806ff073f492ebecd03b5d48b7d438a1a1aa63557a61a3
+CONTENT SHA256: e415d404b7cae4ea90b09954c013eef83b46cc175844e0a441b50453af0b3bc9
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Any, Optional, Union, Tuple, ClassVar
@@ -74355,7 +74580,11 @@ class SpellContract(Cleanable):
         mode promises one self-contained graph - a hole there can never be
         filled and the world is simply wrong. In DYNAMIC mode a missing
         provider is only a WARNING, because being unsatisfied is the expected
-        intermediate state: the provider conduit may not be linked yet.
+        intermediate state: the provider conduit may not be linked yet. A meld
+        that needs the value meanwhile raises `UnresolvedInputError` before
+        anything is built, unless its `override` supplies the value. The
+        SpellContract itself never takes the value's place (0.2.8367, GitHub
+        #532).
         The same asymmetry explains why linking is not merely a registry write.
         Satisfying a contract changes what the consumer graph resolves to, so
         `SpellSystemStates` marks contract dependents dirty and the consumer
@@ -76212,7 +76441,7 @@ END FILE: src/melder/aether/conduit/meld/creation_context/creation_context_rebui
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/meld.py
-CONTENT SHA256: 321a8367220b90dad04c2221bf3e2d454400362bdac42c23a87531b915c2bec9
+CONTENT SHA256: 590aa08d552caf924e8e02975cb98e182afd7aa5ec099f8cce610c27ab4bbd72
 SOURCE ENCODING: utf-8
 ================================================================================
 from abc import ABC, abstractmethod
@@ -76287,9 +76516,10 @@ class Meld(Cleanable, ABC):
       concrete execution doors enforce capability while observational lookup remains available
     - normalize per-call override payloads
     - enforce structural validity and per-conduit resolution validity before
-      instance access; contract validity rides on structural validity (a
-      provider change marks its SpellContract consumers, and their structural
-      rerun rechecks the contract - no per-meld contract scan, 2026-10-16)
+      instance access; a provider change marks its SpellContract consumers, so
+      their next meld rebuilds the plan with the provider that is active then,
+      or with none (no per-meld contract scan, 2026-10-16; an open contract
+      stops no spell, 0.2.8367, GitHub #532)
     - before a plan compiles, refresh the structure of every stale dependency
       the plan expands (`_refresh_stale_dependencies`, 2026-10-16)
     - reuse existing creations when allowed, or dispatch into creation-context
@@ -76395,11 +76625,12 @@ class Meld(Cleanable, ABC):
         Meld is also the gate, not just the resolver: it enforces structural
         validity, per-conduit resolution validity, and change-control
         dirty-root state BEFORE any instance is handed back, and re-runs the
-        lazy phases when a SpellIndex's validity is UNKNOWN or GATED. Contract
-        validity is part of structural validity: a change of the provider a
-        SpellContract consumer resolves marks the consumer, and its structural
-        rerun (Phase 4) rechecks the contract; a satisfied contract costs no
-        per-meld scan (rule 2, 2026-10-16). Before a plan compiles, the gate
+        lazy phases when a SpellIndex's validity is UNKNOWN or GATED. A change
+        of the provider a SpellContract consumer resolves marks the consumer,
+        and its next meld rebuilds the plan; a satisfied contract costs no
+        per-meld scan (rule 2, 2026-10-16), and an open one is a missing input
+        for which the plan asks (0.2.8367, GitHub #532; until then it kept the
+        consumer gated). Before a plan compiles, the gate
         refreshes the structure of every stale dependency the plan expands, so
         no plan is compiled over a dependency's stale topology (D2).
 
@@ -77241,11 +77472,12 @@ class Meld(Cleanable, ABC):
           refresh the structure of every stale dependency its plan expands
           (`_refresh_stale_dependencies`, D2 of 2026-10-16); a valid spell with
           a valid verdict reads no topology
-        - rerun structural phases when its SpellIndex is unknown or gated; for a
-          SpellContract consumer that rerun is the contract recheck: a change
-          of its provider marked it `gated`, Phase 4 checks the provider is
-          present, and a consumer whose provider is gone stays `gated`, so the
-          gate raises the first meld's SpellbookValidationError
+        - rerun structural phases when its SpellIndex is unknown or gated; a
+          SpellContract consumer is `gated` once its provider has changed. One
+          whose provider is gone passes as well: an open contract is a missing
+          input, and the plan raises `UnresolvedInputError` when a meld needs it
+          and nobody supplies it (0.2.8367, GitHub #532; until then the consumer
+          stayed `gated`, and this gate refused it, also with an override)
         - gate the prior conduit-local resolution verdict after a structural
           rerun so changed dependency selection cannot retain an old executor
         - hand off to per-conduit resolution gating when structural validity is
@@ -87999,7 +88231,7 @@ END FILE: src/melder/aether/spellbook/bind/spell_index.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/bind_window.py
-CONTENT SHA256: 9bcc47368f2bb2f71346cfb891d4d6aa6237636a96b305987a0cf2c28946b42c
+CONTENT SHA256: 63ddc678d2dd9f3b1eb57d336638c71df13166e3a4ee517408c68a96afe94a70
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, List, Tuple
@@ -88031,6 +88263,8 @@ class BindWindow(Cleanable):
           and compiles exactly those spells.
         - `stage` appends each spell the window bound, in bind order; their keys feed the commit's dirty marker, and
           the window's end compiles the late-bound ones among them.
+        - `note_unrecorded` keeps each bind of the window that MutationResearch refused to record, with the reason; the
+          window's end raises them as one error, once everything else is done (0.2.8367, GitHub #402).
         - The staged spells are borrowed: the Book owns them, and this record never cleans them.
         - The reads return detached tuples, so a caller never mutates the record through them.
         - Every method but `cleanup` raises RuntimeError once the record is cleaned.
@@ -88039,6 +88273,8 @@ class BindWindow(Cleanable):
         - `_window_id`: the window's request id.
         - `_late_bind_spell_ids`: the late-bound spell ids, in bind order.
         - `_staged_spells`: the staged spells, in bind order (borrowed references).
+        - `_unrecorded_binds`: the name, the spell id and the refusal of each bind that research has no record of, in
+          bind order.
 
     Threading:
         Holds no lock. Only the window's owner thread touches a record: only that thread can end the session, and a
@@ -88049,8 +88285,8 @@ class BindWindow(Cleanable):
         Created by `Spellbook.begin_transaction` at the root start of a bind window on a thread; popped from the
         Book's map at the window's outermost end (`Spellbook._finish_bind_window`) and cleaned by
         `Spellbook._end_bind_window` once the window's marks are cleared and its reason closed. The Book's cleanup
-        cleans every record still in its map. `cleanup()` is idempotent: it marks the record cleaned, clears both
-        lists and deletes the three fields.
+        cleans every record still in its map. `cleanup()` is idempotent: it marks the record cleaned, clears its
+        lists and deletes its fields.
 
     Registration:
         MELDER KERNEL - guarded. Spellbook-internal bookkeeping; never constructed by users.
@@ -88071,6 +88307,7 @@ class BindWindow(Cleanable):
         "_window_id",
         "_late_bind_spell_ids",
         "_staged_spells",
+        "_unrecorded_binds",
     ]
 
     def __init__(self, window_id: str) -> None:
@@ -88078,7 +88315,7 @@ class BindWindow(Cleanable):
         Open the record of one bind window.
 
         Contract:
-            - Starts with no late-bound spell id and no staged spell.
+            - Starts with no late-bound spell id, no staged spell and no refused record.
             - Stores `window_id` as given; the Book passes the root bind session's request id.
 
         Args:
@@ -88091,6 +88328,7 @@ class BindWindow(Cleanable):
         self._window_id: str = window_id
         self._late_bind_spell_ids: List[str] = []
         self._staged_spells: List[Spell] = []
+        self._unrecorded_binds: List[Tuple[str, str, Exception]] = []
 
     def cleanup(self) -> None:
         """
@@ -88099,7 +88337,7 @@ class BindWindow(Cleanable):
         Contract:
             - Idempotent: returns at once when already cleaned.
             - Marks the record cleaned first, so a read that comes after meets `check_cleaned()`'s RuntimeError, then
-              clears both lists and deletes the three fields. The staged spells are borrowed: they are dropped, never
+              clears its lists and deletes its fields. The staged spells are borrowed: they are dropped, never
               cleaned here.
 
         Threading:
@@ -88114,8 +88352,10 @@ class BindWindow(Cleanable):
         self._cleaned = True
         self._late_bind_spell_ids.clear()
         self._staged_spells.clear()
+        self._unrecorded_binds.clear()
         del self._late_bind_spell_ids
         del self._staged_spells
+        del self._unrecorded_binds
         del self._window_id
 
     @property
@@ -88159,6 +88399,43 @@ class BindWindow(Cleanable):
         """
         self.check_cleaned()
         return tuple(self._staged_spells)
+
+    @property
+    def unrecorded_binds(self) -> Tuple[Tuple[str, str, Exception], ...]:
+        """
+        Return the binds of the window that MutationResearch refused to record, in bind order.
+
+        Returns:
+            Tuple[Tuple[str, str, Exception], ...]: A detached tuple of the spell's name, its spell id and the refusal;
+                empty when research recorded every bind, or isn't active.
+
+        Raises:
+            RuntimeError: If the record has been cleaned.
+        """
+        self.check_cleaned()
+        return tuple(self._unrecorded_binds)
+
+    def note_unrecorded(self, spell_name: str, spell_id: str, refusal: Exception) -> None:
+        """
+        Keep that MutationResearch refused to record one bind of the window.
+
+        Contract:
+            - The bind itself goes on (0.2.8367, GitHub #402); the window's end tells the caller. Until then the refusal
+              stopped the bind halfway: its Book had the spell, and the frame and Nexus never heard of it.
+
+        Args:
+            spell_name: The bound spell's name, for the message.
+            spell_id: The bound spell's id, with which it can be declared later.
+            refusal: What research raised.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: If the record has been cleaned.
+        """
+        self.check_cleaned()
+        self._unrecorded_binds.append((spell_name, spell_id, refusal))
 
     def record_late_bind(self, spell_id: str) -> None:
         """
@@ -100353,7 +100630,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/sha
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/site_plan_lowering.py
-CONTENT SHA256: d3f869611b5eca352caa3f004dd50f985e181752217d0f55c14ea0e4dafe251b
+CONTENT SHA256: cb42d48558feff32002a43f22d31cdf135e50261d29e868e58c22b518f33eab4
 SOURCE ENCODING: utf-8
 ================================================================================
 from types import FunctionType, MethodType
@@ -100748,7 +101025,7 @@ class SitePlanRuntimeHelpers:
         )
 
     @staticmethod
-    def raise_unresolved_input(spell: Spell, param_names: Tuple[str, ...]) -> None:
+    def raise_unresolved_input(spell: Spell, param_names: Tuple[str, ...], melded: Spell) -> None:
         """
         Raise today's `UnresolvedInputError` for a site the plan is about to build (S4a, B6).
 
@@ -100760,11 +101037,12 @@ class SitePlanRuntimeHelpers:
         Args:
             spell: The consumer whose unresolved inputs have no winning key.
             param_names: Those parameters, in signature order.
+            melded: The plan's root, whose Spellbook a SpellContract asks.
 
         Raises:
             UnresolvedInputError: Always.
         """
-        raise UnresolvedInputError.for_unsupplied(spell, param_names)
+        raise UnresolvedInputError.for_unsupplied(spell, param_names, melded)
 
     @staticmethod
     def conflict_guard(
@@ -100958,7 +101236,10 @@ class SitePlanLowering:
         - A site with UNRESOLVED_INPUT parameters and no winning key for them
           raises `UnresolvedInputError` before anything under it is built
           (S4a, 2026-09-26; B6); OVERRIDE_REQUIRED parameters keep the
-          constructor's own error.
+          constructor's own error. So does a site with a SpellContract that no
+          conduit has filled for the Spellbook that compiles (0.2.8367, GitHub
+          #532): until then the argument was left out, and Python handed the
+          `SpellContract` itself over as the parameter's default.
         - Emission is a pure function of its inputs; the returned source names
           no identities, so equal shapes share one code object.
         - A `managed_spell_quantity` step is leased from its pool, one site per
@@ -101289,8 +101570,9 @@ class SitePlanEmission(Cleanable):
         - Unresolved inputs (S4a, 2026-09-26): a context (the plan top, or a
           shared site's miss) raises first for the first site it builds
           unconditionally, in step order, whose UNRESOLVED_INPUT parameters
-          have no winning key: its many children, then (in a miss) the site
-          itself. A stored site's miss never runs, so it never demands.
+          or open SpellContracts nobody supplies (`_unsupplied_unresolved`): its
+          many children, then (in a miss) the site itself. A stored site's miss
+          never runs, so it never demands.
         - A miss function takes `(meld, ov, c{i}, [args], v...)`: the outer
           values its sites read (call operands or dict-literal values), in
           step order. It builds the
@@ -101870,15 +102152,40 @@ class SitePlanEmission(Cleanable):
 
     def _unsupplied_unresolved(self, index: int) -> Tuple[str, ...]:
         """
-        Return kept step `index`'s UNRESOLVED_INPUT parameters that have no winning key, in signature order.
+        Return the missing inputs of kept step `index` that nobody supplies, in signature order.
+
+        Contract:
+            - Two kinds are missing: an UNRESOLVED_INPUT parameter, and a
+              SPELL_CONTRACT parameter without a dependency, whose contract no
+              active spell fills in the Spellbook that compiles (0.2.8367, GitHub
+              #532).
+            - A winning key supplies one. So does the payload that the parent's
+              SpellMap or SpellContract hands down, by name or by position
+              (0.2.8367, GitHub #536; until then only the winning keys counted).
+
+        Args:
+            index: The kept step.
+
+        Returns:
+            Tuple[str, ...]: The parameters' names.
         """
-        site_index = self._site_index(self._steps[index])
+        step = self._steps[index]
+        site_index = self._site_index(step)
         winners = self._winners
+        handed_down = step.contract_payload or {}
+        placed = len(handed_down.get("__args__") or ())
         unresolved = SocketKind._legacy_code(SocketKind.UNRESOLVED_INPUT)
-        return tuple(
-            param.name for param in self._site_graph.sites[site_index].params
-            if param.socket_kind_value == unresolved and (site_index, param.name) not in winners
-        )
+        contract = SocketKind._legacy_code(SocketKind.SPELL_CONTRACT)
+        missing: List[str] = []
+        for param in self._site_graph.sites[site_index].params:
+            if param.socket_kind_value != unresolved and (
+                    param.socket_kind_value != contract or param.source_kind == "dependency"
+            ):
+                continue
+            if (site_index, param.name) in winners or param.name in handed_down or 0 <= param.position < placed:
+                continue
+            missing.append(param.name)
+        return tuple(missing)
 
     def _unresolved_check_lines(self, context: Optional[int], indent: str) -> List[str]:
         """
@@ -101899,7 +102206,7 @@ class SitePlanEmission(Cleanable):
         for index in candidates:
             names = self._unsupplied_unresolved(index)
             if names:
-                return [f"{indent}_raise_unresolved_input(spells[{index}], {names!r})"]
+                return [f"{indent}_raise_unresolved_input(spells[{index}], {names!r}, spells[{self._root_index}])"]
         return []
 
     def _emit_context(self, context: Optional[int], indent: str, lines: List[str]) -> bool:
@@ -108934,7 +109241,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/str
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/strategies/solo/compilers/solo_no_overrides_codegen_creation_compiler.py
-CONTENT SHA256: 0aed381af1a25ad732ef1163f04318ad3c78b911113273923799f792c4e26602
+CONTENT SHA256: f9059ea56d9e663f00554aa8f5f15343c18683b3fe7007b0ab7a900587a468a0
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Any, Callable, Optional, Tuple, Union
@@ -108967,8 +109274,9 @@ def compile_solo_no_overrides_codegen_creation_executor(
         - Binds the established Spell disposal list directly into each fresh
           executor namespace, including when its code object is reused.
         - Binds `call_target` through `_call_target_for`: the raw spell callable,
-          or, when the spell has UNRESOLVED_INPUT sockets, a decided call target
-          that raises `UnresolvedInputError` for an unsupplied one before calling.
+          or, when the spell has UNRESOLVED_INPUT or SPELL_CONTRACT sockets, a
+          decided call target that raises `UnresolvedInputError` for an unsupplied
+          one before calling.
         - When `return_compiled_code_object` is true, also returns the
           compiled `CodeType`.
     """
@@ -109188,11 +109496,14 @@ def _call_target_for(spell: Any) -> Callable[..., Any]:
         A solo root with an unresolved input (a typed parameter no registered
         spell provides) must name what the caller left out instead of letting its
         constructor fail. The decision is made before the call, as the many_only
-        and generalized plans make it (design v2 S4, B6).
+        and generalized plans make it (design v2 S4, B6). A SpellContract is one,
+        too: a solo root has no dependency, so nothing fills its contracts
+        (0.2.8367, GitHub #532).
 
     Contract:
-        - When the spell's Phase-3 topology has no UNRESOLVED_INPUT socket, returns
-          `spell.spell` itself: those executors keep the direct call.
+        - When the spell's Phase-3 topology has no UNRESOLVED_INPUT and no
+          SPELL_CONTRACT socket, returns `spell.spell` itself: those executors
+          keep the direct call.
         - Otherwise returns a decided call target. It checks the call's keyword
           names and positional count against those sockets (a positional-capable
           socket counts as supplied when its position is below the count; a name
@@ -109223,7 +109534,7 @@ def _call_target_for(spell: Any) -> Callable[..., Any]:
             else None,
         )
         for socket in topology.sockets
-        if socket.socket_kind is SocketKind.UNRESOLVED_INPUT
+        if socket.socket_kind is SocketKind.UNRESOLVED_INPUT or socket.socket_kind is SocketKind.SPELL_CONTRACT
     )
     if not unresolved:
         return call_target
@@ -109266,7 +109577,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/str
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/strategies/solo/compilers/solo_overrides_codegen_creation_compiler.py
-CONTENT SHA256: fb6dd13b0d282fa5b0a39831e3c78a0fb404404bf9738c35ce1ff20fdc6fe5bd
+CONTENT SHA256: 3300297cafaaab709f59f58d27d5c1c8aac8a2684caaa71ff2500ea40ad16014
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Any, Callable, Dict, Optional, Tuple, Union
@@ -109299,8 +109610,9 @@ def compile_solo_overrides_codegen_creation_executor(
         - Binds the established Spell disposal list directly into each fresh
           executor namespace, including when its code object is reused.
         - Binds `call_target` through `_call_target_for`: the raw spell callable,
-          or, when the spell has UNRESOLVED_INPUT sockets, a decided call target
-          that raises `UnresolvedInputError` for an unsupplied one before calling.
+          or, when the spell has UNRESOLVED_INPUT or SPELL_CONTRACT sockets, a
+          decided call target that raises `UnresolvedInputError` for an unsupplied
+          one before calling.
         - When `return_compiled_code_object` is true, also returns the
           compiled `CodeType`.
     """
@@ -118080,7 +118392,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/dag/target_spec.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/executor_code_cache.py
-CONTENT SHA256: 1192d4c849438a6868e07763472d11e3ba1ae062e742ed09737ae8c5212294a2
+CONTENT SHA256: fd2e03e20becfa46fea2bc3bb7af5734dde7459e568d475709114fa1c8b226d2
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -118125,6 +118437,13 @@ Individual ``dict`` operations are atomic on CPython, including free-threaded
 3.14t builds, so the lock-free read path is safe. No lock is required for
 correctness; the store lock exists only to keep bounded eviction simple and to
 deduplicate redundant stores.
+
+Who ends it
+-----------
+The process's ``Aether`` owns this cache, and releases what it holds at the end
+of ``Aether.cleanup()`` (0.2.8367, GitHub #492; until then nobody did). It holds
+Melder's generated code only, and nothing of the program. A program that makes
+another ``Aether`` in the same process compiles its plans again.
 """
 
 import hashlib
@@ -118226,7 +118545,19 @@ def _evict_oldest_locked() -> None:
 
 
 def clear_executor_code_cache() -> None:
-    """Clear all cached code objects and counters. Intended for tests/teardown."""
+    """
+    Clear all cached code objects and counters.
+
+    Contract:
+        - ``Aether.cleanup()`` calls it at its end (0.2.8367, GitHub #492), and
+          tests may.
+        - Safe at any time: a compile that runs meanwhile stores its code
+          afterward, and an entry that is gone is compiled again.
+        - Keeps the bound that ``set_executor_code_cache_max_entries`` has set.
+
+    Threading:
+        Takes the store lock.
+    """
     global _hit_count, _miss_count
     with _store_lock:
         _code_by_source_hash.clear()
@@ -118265,7 +118596,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/executor_code_cache.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/executor_factory_cache.py
-CONTENT SHA256: b57e17a9d49ea5f122826e8518e49a3c69bcbc099006edd6fa5a262d68b922df
+CONTENT SHA256: fd8654b1559f277d0a6a64d16db15a475a872380355178832b049a16a6cea3db
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -118307,6 +118638,11 @@ Same discipline as ``executor_code_cache``:
   - Only store-and-evict bookkeeping runs under a short-lived lock, with a
     re-check so concurrent builders of the same source converge on one shared
     factory.
+
+Who ends it
+-----------
+As ``executor_code_cache``: the process's ``Aether`` owns this cache, and
+releases what it holds at the end of ``Aether.cleanup()`` (0.2.8367, GitHub #492).
 """
 
 import hashlib
@@ -118476,7 +118812,15 @@ def split_namespace_for_factory(
 
 def clear_executor_factory_cache() -> None:
     """
-    Drop every cached factory. Intended for tests and diagnostics only.
+    Drop every cached factory.
+
+    Contract:
+        - ``Aether.cleanup()`` calls it at its end (0.2.8367, GitHub #492), and
+          tests may.
+        - Safe at any time: a factory that is gone is built again on its next use.
+
+    Threading:
+        Takes the store lock.
     """
     with _store_lock:
         _factory_by_source_hash.clear()
@@ -120977,7 +121321,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_3.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_4.py
-CONTENT SHA256: a244a783272b9fa95cf1e8c489bc87d4b80116a2951e056304ff2650ebfa7324
+CONTENT SHA256: 1e8a93365b13016a750dd12db621b289b7dffd6b010b177b144eb8648f0094a7
 SOURCE ENCODING: utf-8
 ================================================================================
 import time
@@ -121057,8 +121401,10 @@ class CompilerPhase4:
             * Cache the resulting :class:`SpellValidationResult` and expose it
               via the artifact validation fields and broken flag.
             * Update global structural validity (`SpellSystemState`) when
-              available, including gating spells with missing SpellContract
-              providers.
+              available. A spell without an error is valid, one with an open
+              SpellContract too: that is a missing input, for which its plan
+              asks when a meld needs it (0.2.8367, GitHub #532; until then such
+              a spell was gated).
 
         Contracts:
             * Does **not** call Phases 1-3. If any of the required artifacts
@@ -121127,10 +121473,6 @@ class CompilerPhase4:
 
         # For now: any error -> broken. You can refine this later via severity.
         artifact._is_broken = result.has_errors
-        has_contract_missing_provider = False
-        for issue in result.issues:
-            if issue.code == "SPELL_CONTRACT_MISSING_PROVIDER":
-                has_contract_missing_provider = True
 
         # Update global structural validity for this spell's SpellIndex.
         if spell_system_states is not None and spell.spell_index is not None:
@@ -121144,19 +121486,12 @@ class CompilerPhase4:
                     )
                 else:
                     state.clear_dirty(time.time())
-                    if has_contract_missing_provider:
-                        state.set_validity(
-                            SpellValidity.gated,
-                            change_reason=SpellStateChangeReason.contract_unvalidated,
-                            flags_to_add=[SpellState.contract_unvalidated],
+                    # Structural pass without an error -> mark valid.
+                    state.set_validity(
+                        SpellValidity.valid,
+                        change_reason=SpellStateChangeReason.validation_passed,
+                        flags_to_remove=[SpellState.contract_unvalidated],
                     )
-                    else:
-                        # Structural pass with no gated issues -> mark valid.
-                        state.set_validity(
-                            SpellValidity.valid,
-                            change_reason=SpellStateChangeReason.validation_passed,
-                            flags_to_remove=[SpellState.contract_unvalidated],
-                        )
         # Eager phase2_5 IR capture removed (write-only; see compiler_phase_2).
 ================================================================================
 END FILE: src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_4.py
@@ -127478,7 +127813,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/spell_analyzer/strategies/s
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/spell_compiler.py
-CONTENT SHA256: 77b874beeeb8d5387c4717895ae9eb933e05744f1dd26d15f97c71bfb571ad9c
+CONTENT SHA256: 317503e129228f73b005804eb41d68e9af7f470893057e2adbe0d2cc102ed808
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Any, Dict, Optional, ClassVar
@@ -127769,8 +128104,8 @@ class SpellCompiler(Cleanable):
                 * Cache the resulting: class:`SpellValidationResult 'and expose it
                   via: attr:`validation_result`, :attr:`validated`,
                   and: attr:`is_broken`.
-                * Update global structural validity (SpellSystemState) when available,
-                  including gating spells with missing SpellContract providers.
+                * Update global structural validity (SpellSystemState) when available.
+                  A spell with an open SpellContract is valid (0.2.8367, GitHub #532).
             
             Contracts:
                 * Does **not** call Phases 1-3. If any of the required artifacts
@@ -128602,7 +128937,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/spell_compiler_system.py
-CONTENT SHA256: c42cdaa960b220c224150eb581f771290eab547f1e4668fdeb18bdaa6d20e4b3
+CONTENT SHA256: b05034fdc52630a59346fe7a39b3530056dcb1d047af5c8ae147fa23da98a158
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Any, Dict, Optional, Set, Tuple, ClassVar
@@ -128843,8 +129178,8 @@ class SpellCompilerSystem(Cleanable):
                 * Cache the resulting: class:`SpellValidationResult 'and expose it
                   via: attr:`validation_result`, :attr:`validated`,
                   and: attr:`is_broken`.
-                * Update global structural validity (SpellSystemState) when available,
-                  including gating spells with missing SpellContract providers.
+                * Update global structural validity (SpellSystemState) when available.
+                  A spell with an open SpellContract is valid (0.2.8367, GitHub #532).
             
             Contracts:
                 * Does **not** call Phases 1-3. If any of the required artifacts
@@ -135326,7 +135661,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/s
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/structural_snapshot/structural_snapshot.py
-CONTENT SHA256: 04f0484aafac0f5dc83537e138bf62609d3312f391033d18c036c596737941f3
+CONTENT SHA256: db98bc2586989ffcffbdb0b6f00bc92bbb6814cbdd2bb012a256d8d72ac52d02
 SOURCE ENCODING: utf-8
 ================================================================================
 import hashlib
@@ -135933,9 +136268,13 @@ class StructuralSnapshot:
               (de-duplicated ids, as phase 3 stores them), Nexus publication
               when `spellbook._nexus_publish_enabled`; then the verdict:
               `state.clear_dirty(now)` and `set_validity(valid,
-              validation_passed, flags_to_remove=[contract_unvalidated])` or
+              validation_passed, flags_to_remove=[contract_unvalidated])`, the
+              call phase 4 makes for a spell without an error, or
               `set_validity(gated, contract_unvalidated,
-              flags_to_add=[contract_unvalidated])` - the calls phase 4 makes.
+              flags_to_add=[contract_unvalidated])` for one that a change had
+              marked by the time of the capture, such as a conjure hook that
+              contracts a provider. Its next meld looks again. Until 0.2.8367
+              phase 4 made that call, too, for an open SpellContract (#532).
             - A spell whose SpellIndex state is missing raises RuntimeError (it
               exists from bind; its absence is a contract violation, not a
               cache condition).
@@ -144445,7 +144784,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/validation/strategies/circu
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/validation/strategies/contract_provider_presence_strategy.py
-CONTENT SHA256: 49dd0cbab8abfcac6c09e128f0dbaead1b8c15dee32954094dee8942114a2b2a
+CONTENT SHA256: ce2dd412cdb70b5552d694ffa677b9ef1cf515ad9d55b23c689b9adb1d8fd76a
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
@@ -144483,9 +144822,10 @@ class ContractProviderPresenceStrategy(SpellValidationStrategy):
         - Emits errors when contract descriptors are malformed.
         - Emits errors when more than one provider matches a contract key.
         - Emits warnings for missing SpellContract providers in dynamic mode. The
-          warning names the contract and the remedy (D1-B, 2026-10-16): it is the
-          one warning Phase 4 gates a SpellIndex on, so SpellbookValidationError
-          lists it as the reason a consumer is refused.
+          warning names the contract and both ways out (D1-B, 2026-10-16). It
+          stops nothing: the plan raises `UnresolvedInputError` when a meld needs
+          the value and nobody supplies it (0.2.8367, GitHub #532; until then
+          Phase 4 gated the spell on it).
         - Walks one-call snapshots of the Book's contracted maps, built once per
           validation pass. Under rule 2 (2026-10-16) this check is the recheck a
           consumer's next meld runs after its provider changed, so it can meet
@@ -144684,7 +145024,8 @@ class ContractProviderPresenceStrategy(SpellValidationStrategy):
                                 f"for its SpellContract (frame_key={frame_key!r}, binding_key={binding_key!r}): "
                                 "no active spell with that frame and binding name is contracted to this "
                                 "Spellbook. Contract one from a linked conduit (add_index_to_contract, or "
-                                "add_spell_to_contract for one version) and meld again."
+                                "add_spell_to_contract for one version), or supply the value in the meld's "
+                                "override. A meld that needs it without either raises UnresolvedInputError."
                             ),
                             details={
                                 "parameter_name": param.name,
@@ -145665,7 +146006,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/validation/strategies/param
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/validation/strategies/required_holes_strategy.py
-CONTENT SHA256: 3ad8c6f8fa1144dbed0f52cbd6923fdb6ac982954c18cfef4541c9d9733586c7
+CONTENT SHA256: a221d3f0ffadfe553713e54b9a68c4ed7a8fa97c52e9dac6a15d8f63f59c2f60
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -145853,7 +146194,7 @@ class RequiredHolesStrategy(SpellValidationStrategy):
         Contract:
             - A parameter whose default is a SpellMap (2026-11-16, GitHub #329: a
               SpellMap that matches nothing waits as an unresolved input) is named
-              by that SpellMap as written (`UnresolvedInputError._spellmap_address_name`)
+              by that SpellMap as written (`UnresolvedInputError._address_name`)
               and the text asks for a spell at that address; `details["expected_type"]`
               is that rendering.
             - Any other parameter keeps the typed text: the expected type from its
@@ -145875,7 +146216,7 @@ class RequiredHolesStrategy(SpellValidationStrategy):
         """
         spell_map = self._spell_map_for(requirements, socket.param_name)
         if spell_map is not None:
-            expected_type = UnresolvedInputError._spellmap_address_name(spell_map)
+            expected_type = UnresolvedInputError._address_name(spell_map)
             message = (
                 f"Parameter {socket.param_name!r} on spell {spell.spell_name!r} asks for the spell its default "
                 f"{expected_type} names, but nothing is bound there. Supply it through a meld override (key "
@@ -147975,7 +148316,7 @@ END FILE: src/melder/aether/spellbook/spellbinder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook.py
-CONTENT SHA256: 36823ea5562906854da6a937422be03bfe61926b297e3bf96301d5a563994764
+CONTENT SHA256: 499a5779739aa2d972f22bc068bb9b929cfbafb0283d0c5d3a591af4d1f4b763
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -151817,8 +152158,9 @@ class Spellbook(Cleanable):
         version leaving its index) marks the Book's SpellContract consumers of
         its key for revalidation after the Book lock is released, once the Book
         has conjured (`_mark_contract_dependents_dirty`; rule 2): their next meld
-        fails with the first meld's missing-provider report. A parked copy is
-        dropped without a mark - no consumer resolves it.
+        asks for the value (`UnresolvedInputError`, 0.2.8367, GitHub #532), unless
+        its override has it. A parked copy is dropped without a mark - no consumer
+        resolves it.
 
         Args:
             spell_id (str): The version SHA of the spell to remove.
@@ -151912,7 +152254,8 @@ class Spellbook(Cleanable):
                 removed_spell = spell
                 removed_key = key
                 conjured = self._conjured
-        # Rule 2: the active copy for this key is gone - its consumers recheck (and fail) at their next meld.
+        # Rule 2: the active copy for this key is gone - its consumers rebuild at their next meld, and ask for the value
+        # then (0.2.8367, GitHub #532).
         if removed_key is not None and conjured:
             self._mark_contract_dependents_dirty({removed_key})
         self._try_update_staged_contract_keys(conduit_id)
@@ -152387,7 +152730,7 @@ class Spellbook(Cleanable):
             after_switch: Optional[Callable[[], None]] = None,
             validate: bool = True,
             change_id: str,
-    ) -> Optional[SpellbookValidationError]:
+    ) -> Optional[RuntimeError]:
         """
         Internal -- called by the owning Conduit (Conduit.notch_spell is the public surface).
 
@@ -152480,10 +152823,12 @@ class Spellbook(Cleanable):
                 by it.
 
         Returns:
-            Optional[SpellbookValidationError]: None when the version passed its
-                check or was not checked; otherwise the report of its failed check,
-                for the Conduit to raise after the commit - carrying a note when
-                its incident could not be recorded. The notch stands either way.
+            Optional[RuntimeError]: What the Conduit raises after the commit, or
+                None. The SpellbookValidationError of a version that failed its
+                check, carrying a note when its incident could not be recorded,
+                and one when research refused the promotion as well. Otherwise
+                the error that says that MutationResearch has no record of the
+                notch (0.2.8367, GitHub #402). The notch stands either way.
 
         Raises:
             TypeError: If `change_id` is not a str; raised before anything moves.
@@ -152577,9 +152922,11 @@ class Spellbook(Cleanable):
         # Research record: the notch stands - journal the promotion
         # (forward-only; None on a first selection; the root declares an
         # unknown incoming id before journaling), a broken version's too.
-        self._record_research_promotion(
+        # What research refuses comes back, for the Conduit to raise after the commit (0.2.8367, GitHub #402): raised
+        # here, it made the Conduit move the borrowers back, while this Book stayed on the new version.
+        unrecorded = self._record_research_promotion(
             restored.spell_id if restored is not None else None,
-            spell.spell_id,
+            spell,
         )
         # Incidents (0.2.8335): the notch stands - the switch kept, the borrowers moved - so what its check found is
         # recorded now, inside the held window and before the Conduit's commit. A failure to record it becomes a note
@@ -152592,6 +152939,10 @@ class Spellbook(Cleanable):
             change_id=change_id,
             dependent_ids=dependents_marked,
         )
+        if check_error is None:
+            return unrecorded
+        if unrecorded is not None:
+            check_error.add_note(str(unrecorded))
         return check_error
 
     def _apply_notch(
@@ -154472,6 +154823,8 @@ class Spellbook(Cleanable):
             SpellbookValidationError: At the outermost end of a bind window after conjure - typed, or untyped while
                 the window is this thread's innermost session - when a spell it bound fails its Phases 1-4; the
                 spell stays bound and broken, and the first line says so.
+            RuntimeError: At the outermost end of a bind window that committed, when MutationResearch refused to
+                record a bind of it (0.2.8367, GitHub #402). Every bind stands, and the message names each such one.
         Threading:
             Uses the Spellbook lock for the local state; orchestrator handles admission state.
         """
@@ -154617,6 +154970,9 @@ class Spellbook(Cleanable):
             SpellbookValidationError: From the exit of a bind window after
                 conjure when a spell it bound fails its Phases 1-4; every spell
                 of the window stays bound, the failed ones broken.
+            RuntimeError: From the exit of a bind window when MutationResearch
+                refused to record a bind of it (0.2.8367, GitHub #402); every
+                spell of the window stays bound.
 
         Returns:
             Generator[Spellbook, None, None]: A context manager yielding this spellbook
@@ -154825,6 +155181,10 @@ class Spellbook(Cleanable):
             - Then, in a `finally`, `_end_bind_window(window)`: the window's late-bind marks come off and its reason
               closes after the compile on every path, and its record is cleaned; a window that aborted or failed its
               commit runs it alone.
+            - At last, for a committed window, raises what research refused to record, as one error
+              (`_unrecorded_binds_error`; 0.2.8367, GitHub #402). When the compile found a broken spell too, its error
+              is raised and carries the other as a note, so that neither hides the other. An aborted window raises its
+              own error; the log has the refusals.
 
         Args:
             window_id: The window's request id, read from its root session before the session ended.
@@ -154837,6 +155197,7 @@ class Spellbook(Cleanable):
             RuntimeError: When no record is filed under `window_id` - a Melder defect (every root bind session of the
                 Book creates its record at its start).
             SpellbookValidationError: From `_compile_committed_late_binds`, when a late-bound spell is broken.
+            RuntimeError: When research has no record of a bind of the committed window.
             Exception: A phase execution failure, as the phase runner raises it.
 
         Threading:
@@ -154851,11 +155212,19 @@ class Spellbook(Cleanable):
                 "every root bind session of this Spellbook creates one at its start (begin_transaction), so this is "
                 "a Melder defect; please report it."
             )
+        # Built before the window's end, which cleans the record.
+        unrecorded = self._unrecorded_binds_error(window) if committed else None
         try:
             if committed:
                 self._compile_committed_late_binds(window)
+        except SpellbookValidationError as report:
+            if unrecorded is not None:
+                report.add_note(str(unrecorded))
+            raise
         finally:
             self._end_bind_window(window)
+        if unrecorded is not None:
+            raise unrecorded
 
     def _compile_committed_late_binds(self, window: BindWindow) -> None:
         """
@@ -155499,13 +155868,15 @@ class Spellbook(Cleanable):
             Rule 2 of contract_recheck_on_notch_2026_10_16: a satisfied SpellContract is not checked on every meld.
             Instead every change of an active contracted (borrowed) copy - a lender's notch and notch back, a parked
             or reactivated version-anchored copy, an add, a removal, an index unlink or destroy, a contract clear -
-            marks the consumers of the copy's key, so their next meld reruns phases 1-4 (Phase 4 rechecks the
-            provider) and rebuilds against the copy now active, or fails with the first meld's error. Mark only:
-            objects already built keep their provider.
+            marks the consumers of the copy's key, so their next meld reruns phases 1-4 and rebuilds against the copy
+            now active, or asks for the value when there is none (0.2.8367, GitHub #532; until then it failed there,
+            also with an override). Mark only: objects already built keep their provider.
 
         Contract:
             - A no-op for no keys. Otherwise one `SpellSystemStates.mark_contract_dependents_dirty` call for this
-              Book, which gates the consumers (`contract_unvalidated`) and walks on to what depends on them.
+              Book, which gates the consumers (`contract_unvalidated`) and walks on to what depends on them. Then one
+              `mark_dependents_on_borrowed_consumers` call, for what this Book builds on consumers that it has
+              borrowed (0.2.8367, GitHub #532).
             - The five contracted-map mutators call it after releasing the Book lock, and only once the Book has
               conjured: before conjure, conjure runs phases 1-4 for every spell anyway.
 
@@ -155533,6 +155904,11 @@ class Spellbook(Cleanable):
             self._spell_system_states.mark_contract_dependents_dirty(
                 spellbook_id=self._id,
                 contract_keys=contract_keys,
+            )
+            self._spell_system_states.mark_dependents_on_borrowed_consumers(
+                spellbook_id=self._id,
+                contract_keys=contract_keys,
+                visible_spell_ids=self._spell_id_pool,
             )
         except Exception as e:
             self._logger.error(
@@ -155785,6 +156161,11 @@ class Spellbook(Cleanable):
             HookExecutionError:
                 A Book bind callback failed. Activation failure cleans its
                 unpublished allocation; post failure does not undo registration.
+            RuntimeError:
+                When MutationResearch refused to record the version. It's staged
+                all the same, and the message says so and what to do (0.2.8367,
+                GitHub #402). Inside an outer bind window, this comes at that
+                window's exit.
         """
         self.check_cleaned()
         self._refuse_unbindable_target(spell, "bind_inactive")
@@ -155944,9 +156325,7 @@ class Spellbook(Cleanable):
                 # Research record: a staged bind is a world entry too
                 # (bind_inactive is structurally dynamic-only, so no
                 # posture re-check is needed here).
-                self._record_research_world_entry(
-                    new_spell.spell_id, staged=True,
-                )
+                self._record_research_world_entry(new_spell, staged=True)
                 Bind.execute_post_hooks(new_spell, bind_hooks)
                 return new_spell.spell_id
             except Exception as e:
@@ -155957,14 +156336,9 @@ class Spellbook(Cleanable):
                 self._logger.error(f"Error while binding spell: {e}", "bind", exc_info=True)
                 raise
 
-    def _record_research_world_entry(
-            self,
-            spell_id: str,
-            *,
-            staged: bool,
-    ) -> None:
+    def _record_research_world_entry(self, spell: Spell, *, staged: bool) -> None:
         """
-        Declare one world entry into the research record, when it is live.
+        Declare one bind into the research record, when it is live.
 
         Purpose:
             The MutationResearch runtime seam: every dynamic-lane world
@@ -155978,47 +156352,123 @@ class Spellbook(Cleanable):
             - Rediscovery (identical content rebinding to the same SHA256)
               is a quiet no-op inside the root - research bookkeeping never
               gates a bind.
+            - An entry that research refuses doesn't stop the bind (0.2.8367,
+              GitHub #402): the refusal is logged and kept on the bind window,
+              whose outermost end raises it once everything else is done. Until
+              then it was raised here, halfway: the Book had the spell, the frame
+              and Nexus never heard of it, and no waiting consumer was woken.
 
         Args:
-            spell_id:
-                The spell_id (the SHA256 of the registered object's code) entering the world.
+            spell:
+                The bound spell, active or parked.
             staged:
                 True for parked (`bind_inactive`) entries.
 
         Returns:
             None.
+
+        Raises:
+            Exception: Any error of the root other than a refusal (KeyError,
+                RuntimeError, ValueError), as it is.
+
+        Threading:
+            Runs on the bind's thread, inside its window.
         """
         research = self._aether._mutation_research
         if research.cleaned or not research.activated:
             return
-        research.record_world_entry(spell_id, staged=staged)
+        try:
+            research.record_world_entry(spell.spell_id, staged=staged)
+        except (KeyError, RuntimeError, ValueError) as refusal:
+            self._logger.error(
+                f"MutationResearch has no record of '{spell.spell_name}' (spell_id {spell.spell_id}), which is bound: "
+                f"{refusal}",
+                "_record_research_world_entry",
+                exc_info=True,
+            )
+            self._current_bind_window().note_unrecorded(spell.spell_name, spell.spell_id, refusal)
 
     def _record_research_promotion(
             self,
             from_spell_id: Optional[str],
-            to_spell_id: str,
-    ) -> None:
+            spell: Spell,
+    ) -> Optional[RuntimeError]:
         """
         Record one notch selection change into the research record.
 
         Contract:
             - Same liveness gates as `_record_research_world_entry`; the
-              root declares an unknown `to_spell_id` before journaling the
+              root declares an unknown incoming version before journaling the
               promotion (world-entry catch-up).
+            - Raises no refusal of research: the notch stands, so its error is
+              returned, for the Conduit to raise after the commit (0.2.8367,
+              GitHub #402).
 
         Args:
             from_spell_id:
                 Previously selected spell id, when one existed.
-            to_spell_id:
-                Newly selected spell id.
+            spell:
+                The newly selected version.
 
         Returns:
-            None.
+            Optional[RuntimeError]: None when research has recorded the notch, or
+            isn't live. Otherwise the error that says what holds and what to do,
+            chained from the refusal.
+
+        Raises:
+            Exception: Any error of the root other than a refusal (KeyError,
+                RuntimeError, ValueError), as it is.
+
+        Threading:
+            Runs on the notch thread inside the held window.
         """
         research = self._aether._mutation_research
         if research.cleaned or not research.activated:
-            return
-        research.record_promotion(from_spell_id, to_spell_id)
+            return None
+        try:
+            research.record_promotion(from_spell_id, spell.spell_id)
+        except (KeyError, RuntimeError, ValueError) as refusal:
+            unrecorded = RuntimeError(
+                f"'{spell.spell_name}' (spell_id {spell.spell_id}) is active now, here and for its borrowers, but "
+                f"MutationResearch has no record of the notch: {refusal} Clear the cause, and then record it with "
+                f"MutationResearch().record_promotion({from_spell_id!r}, {spell.spell_id!r})."
+            )
+            unrecorded.__cause__ = refusal
+            return unrecorded
+        return None
+
+    @staticmethod
+    def _unrecorded_binds_error(window: BindWindow) -> Optional[RuntimeError]:
+        """
+        Internal
+
+        Build the error a bind window raises when MutationResearch refused to record binds of it.
+
+        Contract:
+            - One line for each such bind, in bind order, with its name, its spell_id and the refusal; then the way
+              out. Chained from the first refusal.
+            - Changes nothing.
+
+        Args:
+            window: The record of the window that ends, not cleaned yet.
+
+        Returns:
+            Optional[RuntimeError]: The error, or None when research recorded every bind of the window or isn't live.
+        """
+        unrecorded = window.unrecorded_binds
+        if not unrecorded:
+            return None
+        lines = [
+            f"'{name}' (spell_id {spell_id}) is bound, but MutationResearch has no record of it: {refusal}"
+            for name, spell_id, refusal in unrecorded
+        ]
+        lines.append(
+            "Nothing was undone. Clear the cause, and then declare each one with "
+            "MutationResearch().record_world_entry(spell_id)."
+        )
+        error = RuntimeError("\n".join(lines))
+        error.__cause__ = unrecorded[0][2]
+        return error
 
     def bind(
             self,
@@ -156186,6 +156636,11 @@ class Spellbook(Cleanable):
                 broken, and the first line says so (see Contract). Inside an
                 outer bind window the compile, and this error, come at that
                 window's exit.
+            RuntimeError:
+                When MutationResearch is active and refused to record the bind.
+                The bind is finished all the same - the frame and Nexus know the
+                spell, and it is checked - and the message says so, why, and what
+                to do (0.2.8367, GitHub #402). At an outer window's exit, too.
             Exception:
                 After conjure, what opening the window's reason in the
                 RiskManager raises (RuntimeError after its cleanup), before the
@@ -156406,9 +156861,7 @@ class Spellbook(Cleanable):
                 # declaration once MutationResearch is active (independent of
                 # crystallizer recording; the root handles rediscovery).
                 if self._is_dynamic_posture():
-                    self._record_research_world_entry(
-                        new_spell.spell_id, staged=False,
-                    )
+                    self._record_research_world_entry(new_spell, staged=False)
                 if self._conjured and self._conduit is not None:
                     self._aether._register_single_spell_index(
                         self._get_required_conduit_surface()._id,
@@ -158730,7 +159183,7 @@ END FILE: src/melder/aether/spellbook/spellbook.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook_creation_system.py
-CONTENT SHA256: fc801e87fdcab2dab85f6facbec3534481f69cdf84bd531ffab3c5fa9444626e
+CONTENT SHA256: 0d46dd40cd0faf3bff3effc7369cb6aa27fc85b0099ae068db42b27cb6102245
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -160296,6 +160749,15 @@ class SpellbookCreationSystem(Cleanable):
         Contract:
             - Executes phases 1-4 through the configured scheduler.
             - Raises SpellbookValidationError when any spell resolves as broken.
+            - What is built on a broken spell, in any Spellbook, is marked as a
+              notch marks what is built on its spell, so its next meld looks
+              again (0.2.8367, GitHub #535). That happens twice. Before the run,
+              for the spells that were broken by then: when they have been
+              repaired, a borrower's classes above them are free again without a
+              check of their own. And after a run that raises, also for those that
+              it has just found: until then, the classes above came out of it
+              valid, because they are right in themselves, and were built from the
+              plan that they had before.
         Args:
             spellbook: Owning Spellbook instance.
             phase_scheduler_cls: Phase scheduler class to instantiate.
@@ -160305,6 +160767,9 @@ class SpellbookCreationSystem(Cleanable):
             SpellbookValidationError: If any spell validates as broken.
         """
         spellbook.check_cleaned()
+        spell_system_states = spellbook._spell_system_states
+        broken_before = SpellbookCreationSystem._invalid_index_ids(spellbook)
+        spell_system_states.mark_dependents_for_revalidation(broken_before)
         compiler_system = SpellCompilerSystem()
         try:
             results = SpellbookCreationSystem._run_scheduler_with_phases(
@@ -160324,6 +160789,10 @@ class SpellbookCreationSystem(Cleanable):
                 spells=list(spellbook._spells.values()),
             )
             if broken_spells:
+                # The run has cleared the first marks in this Book, and nothing looks at the plans after it raises.
+                spell_system_states.mark_dependents_for_revalidation(
+                    broken_before + SpellbookCreationSystem._invalid_index_ids(spellbook)
+                )
                 SpellbookCreationSystem._raise_structural_validation_error(
                     spellbook=spellbook,
                     broken_spells=broken_spells,
@@ -160333,6 +160802,31 @@ class SpellbookCreationSystem(Cleanable):
             return results
         finally:
             compiler_system.cleanup()
+
+    @staticmethod
+    def _invalid_index_ids(spellbook: Spellbook) -> list[str]:
+        """
+        Purpose:
+            Name the SpellIndexes of this Book whose structure is broken (0.2.8367, GitHub #535).
+        Contract:
+            - An index counts when its state in the registry is `invalid`, which is what phase 4 and the gate of a
+              meld make of a broken spell.
+            - Reads only. One look at each owned index.
+        Args:
+            spellbook: Owning Spellbook instance.
+        Returns:
+            List[str]: Their ids, in no particular order.
+        Threading:
+            Walks a one-call snapshot of the owned indexes, because a check that `Conduit.validate_resolution` starts
+            holds no Book lock.
+        """
+        spell_system_states = spellbook._spell_system_states
+        invalid: list[str] = []
+        for spell_index in list(spellbook._spells):
+            state = spell_system_states.get_by_index_id(spell_index.id)
+            if state is not None and state.validity is SpellValidity.invalid:
+                invalid.append(spell_index.id)
+        return invalid
 
     @staticmethod
     def run_post_conjure_structural_phases(spellbook: Spellbook, spells: Sequence[Spell]) -> None:
@@ -201561,7 +202055,7 @@ END FILE: src/melder/mutation_research/mutation_configuration_builder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/mutation_research/mutation_research.py
-CONTENT SHA256: c6835cfcebf865b8c5bfc9fdf2a8947c1299497eb343449a05fa3d4d87239b26
+CONTENT SHA256: b258e67d4d452c3135636ea813da851a377639c2c8d5da327fb198dd6d549f48
 SOURCE ENCODING: utf-8
 ================================================================================
 import ast
@@ -202742,21 +203236,25 @@ class MutationResearch(Cleanable):
         Contract:
             - Requires a NON-EMPTY LIST of parent identities; an empty list raises rather
               than being treated as "no ancestry".
+            - Every parent has to be declared in the default set already (0.2.8367,
+              GitHub #402). Until then an unknown one was staged, and the next bind of
+              anybody failed on it, and so did every bind after that.
             - Staging is ambient state consumed by a later operation; clearing it is a
               separate explicit step.
 
         Args:
             parent_spell_ids:
-                Non-empty list of parent identities; each must be formally
-                declared by the time the world entry lands (the set
-                validates residence at mint time).
+                Non-empty list of parent identities, each of them formally
+                declared (the set validates residence here, and again at mint
+                time, because a restore of the network can take one away).
 
         Returns:
             None.
 
         Raises:
             ValueError:
-                If the list is empty or carries non-string entries.
+                If the list is empty or carries non-string entries, or a parent
+                isn't a declared spell version. Nothing is staged then.
         """
         self.check_cleaned()
         if not isinstance(parent_spell_ids, list) or not parent_spell_ids:
@@ -202768,6 +203266,7 @@ class MutationResearch(Cleanable):
                 raise ValueError(
                     "parent_spell_ids entries must be non-empty strings."
                 )
+        self.research_set()._refuse_unknown_parents(parent_spell_ids)
         with self._lock:
             self._staged_ancestry = list(parent_spell_ids)
 
@@ -204590,7 +205089,8 @@ class MutationResearch(Cleanable):
             take_classes:
                 Top-level class names to take.
             stage_ancestry:
-                Stage [base, donor] as the next world entry's parents.
+                Stage [base, donor] as the next world entry's parents. Both
+                have to be declared; that is asked before anything is composed.
             set_name:
                 Research set for the preview's residency join.
 
@@ -204603,8 +205103,9 @@ class MutationResearch(Cleanable):
 
         Raises:
             ValueError:
-                If identities are empty, no selection is supplied, or a
-                selection is unknown to the donor.
+                If identities are empty, no selection is supplied, a
+                selection is unknown to the donor, or `stage_ancestry` is set
+                and one of the two isn't a declared version.
             RuntimeError:
                 If the crystallizer is cleaned or inactive.
             KeyError:
@@ -204625,6 +205126,8 @@ class MutationResearch(Cleanable):
                     f"member spell_ids (part_view on the composition "
                     f"finds the carrying member)."
                 )
+        if stage_ancestry:
+            self.research_set()._refuse_unknown_parents([base_spell_id, donor_spell_id])
         base_view = self.source_view(base_spell_id)
         donor_view = self.source_view(donor_spell_id)
         result: dict[str, object] = {
@@ -208893,7 +209396,7 @@ END FILE: src/melder/mutation_research/research_set/research_node.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/mutation_research/research_set/research_set.py
-CONTENT SHA256: 67ab6d446279bba14c5f223bd185c29b391938a30c677d206490008d09ab220a
+CONTENT SHA256: ed3fb00c292d32695ce872c9726dceaff0f9f3d62efa78cb0231f506feee6e96
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -209276,6 +209779,65 @@ class ResearchSet(Cleanable):
         return (
             "group" if isinstance(node, GroupedResearchNode) else "spell"
         )
+
+    def _refuse_unknown_parents(self, parent_spell_ids: List[str]) -> None:
+        """
+        Raise unless every parent is a spell version declared in this set.
+
+        Purpose:
+            Lets the root refuse a bad parent at the call that stages it
+            (0.2.8367, GitHub #402). Until then the parent was found out by the next
+            world entry, which was somebody else's bind.
+
+        Args:
+            parent_spell_ids:
+                The parents to look for.
+
+        Raises:
+            ValueError:
+                If one is unknown to this set, or names a composition.
+
+        Threading:
+            Takes the set's lock.
+        """
+        self.check_cleaned()
+        with self._lock:
+            self._refuse_unknown_parents_locked(parent_spell_ids)
+
+    def _refuse_unknown_parents_locked(self, parent_spell_ids: List[str]) -> None:
+        """
+        Raise unless every parent is a declared spell version (caller holds the lock).
+
+        Contract:
+            - The one rule for ancestry, for staging, `register_spell` and
+              `record_world_entry` alike.
+
+        Args:
+            parent_spell_ids:
+                The parents to look for.
+
+        Raises:
+            ValueError:
+                If one is unknown to this set, or names a composition (group)
+                identity instead of a spell version.
+        """
+        for parent_sha in parent_spell_ids:
+            parent_kind = self._resident_node_kind_locked(parent_sha)
+            if parent_kind is None:
+                raise ValueError(
+                    f"Parent identity '{parent_sha}' is not resident in "
+                    f"research set '{self._name}'; ancestry must "
+                    f"reference formally declared versions. Declare it "
+                    f"first, with record_world_entry(spell_id)."
+                )
+            if parent_kind != "spell":
+                raise ValueError(
+                    f"Parent identity '{parent_sha}' is a composition "
+                    f"(group) identity; spell ancestry must reference "
+                    f"declared spell versions only. Compositions are "
+                    f"informational and carry no source or custody "
+                    f"state to inherit."
+                )
 
     @staticmethod
     def _validate_campaign(campaign: Optional[str]) -> None:
@@ -210196,22 +210758,7 @@ class ResearchSet(Cleanable):
                 lane if lane is not None else ResearchSet.DEFAULT_LANE_NAME,
             )
             parents = list(parent_spell_ids) if parent_spell_ids else []
-            for parent_sha in parents:
-                parent_kind = self._resident_node_kind_locked(parent_sha)
-                if parent_kind is None:
-                    raise ValueError(
-                        f"Parent identity '{parent_sha}' is not resident in "
-                        f"research set '{self._name}'; ancestry must "
-                        f"reference formally declared versions."
-                    )
-                if parent_kind != "spell":
-                    raise ValueError(
-                        f"Parent identity '{parent_sha}' is a composition "
-                        f"(group) identity; spell ancestry must reference "
-                        f"declared spell versions only. Compositions are "
-                        f"informational and carry no source or custody "
-                        f"state to inherit."
-                    )
+            self._refuse_unknown_parents_locked(parents)
             node = ResearchNode(
                 spell_id,
                 module_source_sha256=module_source_sha256,
@@ -210727,22 +211274,7 @@ class ResearchSet(Cleanable):
                 lane if lane is not None else ResearchSet.DEFAULT_LANE_NAME,
             )
             parents = list(parent_spell_ids) if parent_spell_ids else []
-            for parent_sha in parents:
-                parent_kind = self._resident_node_kind_locked(parent_sha)
-                if parent_kind is None:
-                    raise ValueError(
-                        f"Parent identity '{parent_sha}' is not resident in "
-                        f"research set '{self._name}'; ancestry must "
-                        f"reference formally declared versions."
-                    )
-                if parent_kind != "spell":
-                    raise ValueError(
-                        f"Parent identity '{parent_sha}' is a composition "
-                        f"(group) identity; spell ancestry must reference "
-                        f"declared spell versions only. Compositions are "
-                        f"informational and carry no source or custody "
-                        f"state to inherit."
-                    )
+            self._refuse_unknown_parents_locked(parents)
             node = ResearchNode(
                 spell_id,
                 module_source_sha256=module_source_sha256,
@@ -211020,6 +211552,9 @@ class ResearchSet(Cleanable):
             - `collapse=False` (default) folds the source's full line into
               the receiver; `collapse=True` moves only the tip, leaving the
               rest readable in the joined (terminal) source container.
+            - The default lane never joins another one: every world entry goes
+              into it, so once it was joined, each new bind failed, in every
+              Spellbook (0.2.8367, GitHub #402). `archive` refuses it as well.
             - Residence transfers with the moved records; the source is
               marked joined and accepts no further work.
             - FIRST mints the snapshot appends left pending, if any (#331), so
@@ -211047,8 +211582,8 @@ class ResearchSet(Cleanable):
 
         Raises:
             RuntimeError:
-                On self-join, non-open lanes, or unforced divergence (the
-                error names both tips).
+                On self-join, the default lane as the source, non-open lanes,
+                or unforced divergence (the error names both tips).
         """
         self.check_cleaned()
         self._validate_campaign(campaign)
@@ -211059,6 +211594,12 @@ class ResearchSet(Cleanable):
             if source.lane_id == target.lane_id:
                 raise RuntimeError(
                     f"Lane '{source.name}' cannot join into itself."
+                )
+            if source.name == ResearchSet.DEFAULT_LANE_NAME:
+                raise RuntimeError(
+                    "The default lane is the guaranteed world-entry record "
+                    f"and never joins another one. Join '{target.name}' into "
+                    "it instead."
                 )
             # Receiver custody (BUG-037): hold the receiver's own reentrant
             # lane lock across the ENTIRE commit (open-check through journal
@@ -213230,7 +213771,7 @@ END FILE: src/melder/mutation_research/synthesis/structural_synthesizer.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/acl/builder/frame_acl_builder.py
-CONTENT SHA256: 04ab4cd5bafc5a90c9d618cfd32d02319f97438f9844f57cfc1e8a16da621f82
+CONTENT SHA256: 46e2b5dad77a501fc7dfc61de6893ca3facd90154a83fd9f001312606b500d25
 SOURCE ENCODING: utf-8
 ================================================================================
 import json
@@ -213941,58 +214482,125 @@ class FrameACLBuilder(Cleanable):
         """
         Finalize and install the next family configuration revision.
 
+        Contract:
+            - The draft session ends as soon as the container's chain holds the
+              draft: its rules are in use then, and they are the chain's, whatever
+              fails after that, such as refreshing an open room. The error still
+              reaches the caller, and the next change can begin (0.2.8367, GitHub
+              #424). Until then the builder kept such a draft, and
+              `discard_change()` cleaned rules that were in use: every later
+              change of that set raised, and so did every new room.
+            - A draft that the container refuses stays open, so that it can be
+              discarded.
+
         Returns:
             FrameACLCommittedConfiguration: Newly installed family configuration
             revision for the active family.
 
         Raises:
             RuntimeError:
-                If no draft session is active.
+                If no draft session is active. Also when the open rooms couldn't
+                be refreshed; the rules are in use then, and the message says so.
+            ValueError:
+                If the container refuses the draft.
+
+        Threading:
+            Runs under the builder's lock, the refresh of the open rooms included.
         """
         self.check_cleaned()
         with self._lock:
             if not self._change_active or self._draft_configuration is None:
                 raise RuntimeError("FrameACLBuilder has no active change.")
-            contract_name = self._require_active_contract_name()
-            next_configuration: FrameACLCommittedConfiguration
-            if self._draft_family_name == "view":
-                view_configuration = self._require_active_view_configuration()
-                view_configuration.finalize()
-                next_configuration = self._container.insert_head_view_configuration(
-                    view_configuration,
-                    contract_name=contract_name,
-                    select_as_current=True,
-                )
-            elif self._draft_family_name == "command":
-                command_configuration = self._require_active_command_configuration()
-                command_configuration.finalize()
-                next_configuration = self._container.insert_head_command_configuration(
-                    command_configuration,
-                    contract_name=contract_name,
-                    select_as_current=True,
-                )
-            elif self._draft_family_name == "codegen":
-                codegen_configuration = self._require_active_codegen_configuration()
-                codegen_configuration.finalize()
-                next_configuration = self._container.insert_head_codegen_configuration(
-                    codegen_configuration,
-                    contract_name=contract_name,
-                    select_as_current=True,
-                )
-            else:
+            family_name = self._draft_family_name
+            if family_name is None:
                 raise RuntimeError("FrameACLBuilder has no draft family.")
-            self._draft_configuration = None
-            self._draft_family_name = None
-            self._draft_contract_name = None
-            self._change_active = False
-            return next_configuration
+            contract_name = self._require_active_contract_name()
+            configuration_id = self._draft_configuration.configuration_id
+            try:
+                return self._install_draft(family_name, contract_name)
+            finally:
+                if self._container.holds_configuration(family_name, contract_name, configuration_id):
+                    self._end_draft_session()
+
+    def _install_draft(self, family_name: str, contract_name: str) -> FrameACLCommittedConfiguration:
+        """
+        Finalize the active draft and hand it to the container as the new current revision.
+
+        Contract:
+            - Changes nothing about the draft session; `commit_change` ends it.
+
+        Args:
+            family_name:
+                The ACL family that the draft targets.
+            contract_name:
+                The contract that the draft targets.
+
+        Returns:
+            FrameACLCommittedConfiguration: The installed revision.
+
+        Raises:
+            RuntimeError:
+                If the family is unknown, or the open rooms couldn't be
+                refreshed.
+            ValueError:
+                If the container refuses the draft.
+
+        Threading:
+            The caller holds the builder's lock.
+        """
+        if family_name == "view":
+            view_configuration = self._require_active_view_configuration()
+            view_configuration.finalize()
+            return self._container.insert_head_view_configuration(
+                view_configuration,
+                contract_name=contract_name,
+                select_as_current=True,
+            )
+        if family_name == "command":
+            command_configuration = self._require_active_command_configuration()
+            command_configuration.finalize()
+            return self._container.insert_head_command_configuration(
+                command_configuration,
+                contract_name=contract_name,
+                select_as_current=True,
+            )
+        if family_name == "codegen":
+            codegen_configuration = self._require_active_codegen_configuration()
+            codegen_configuration.finalize()
+            return self._container.insert_head_codegen_configuration(
+                codegen_configuration,
+                contract_name=contract_name,
+                select_as_current=True,
+            )
+        raise RuntimeError("FrameACLBuilder has no draft family named '{0}'.".format(family_name))
+
+    def _end_draft_session(self) -> None:
+        """
+        Let go of the draft, so that another change can begin.
+
+        Contract:
+            - Cleans nothing: a committed draft belongs to its chain, and
+              `discard_change` has cleaned its own before.
+
+        Returns:
+            None.
+
+        Threading:
+            The caller holds the builder's lock.
+        """
+        self._draft_configuration = None
+        self._draft_family_name = None
+        self._draft_contract_name = None
+        self._change_active = False
 
     def discard_change(self) -> None:
         """
         Discard the current builder-owned change session.
 
         Contract:
-            - Cleans the draft configuration when one exists.
+            - Cleans the draft configuration when one exists. It is never one that
+              is in use: `commit_change` lets go of a draft as soon as its chain
+              holds it (0.2.8367, GitHub #424).
             - Clears draft family/session state so a later draft may begin.
 
         Returns:
@@ -214002,10 +214610,7 @@ class FrameACLBuilder(Cleanable):
         with self._lock:
             if self._draft_configuration is not None:
                 self._draft_configuration.cleanup()
-            self._draft_configuration = None
-            self._draft_family_name = None
-            self._draft_contract_name = None
-            self._change_active = False
+            self._end_draft_session()
 ================================================================================
 END FILE: src/melder/nexus/acl/builder/frame_acl_builder.py
 ================================================================================
@@ -226274,7 +226879,7 @@ END FILE: src/melder/nexus/acl/frame_acl_configuration.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/acl/frame_acl_configuration_chain.py
-CONTENT SHA256: da1b94bc2dae27abac7fb21d1d913cf8399d1327988c1440e38e8a3161c92458
+CONTENT SHA256: 532410bdd64cc0846254bff5da889ebef620908c23f6cd0b2233f3c5d4a7f975
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -226377,7 +226982,9 @@ class FrameACLConfigurationChain(Cleanable):
             contract_name:
                 Named contract within that family.
             default_configuration:
-                Initial locked configuration node to seed the chain.
+                Initial locked configuration node to seed the chain. The chain
+                owns it from here on, and it has no predecessor here, whatever
+                chain it was copied from.
             history_limit:
                 Maximum number of retained revisions.
 
@@ -226402,6 +227009,10 @@ class FrameACLConfigurationChain(Cleanable):
         self._history_limit: int = history_limit
         self._configurations_by_id: Dict[str, ACLFamilyConfiguration] = {}
 
+        # A copied set brings the id of its predecessor along, and only the chain that it was copied from holds it.
+        # The first trim followed it and raised KeyError: after 14 more changes with the usual limit (0.2.8367,
+        # GitHub #424).
+        default_configuration._previous_configuration_id = None
         default_configuration_id = default_configuration.configuration_id
         self._configurations_by_id[default_configuration_id] = default_configuration
         self._head_configuration_id: str = default_configuration_id
@@ -226765,7 +227376,7 @@ END FILE: src/melder/nexus/acl/frame_acl_configuration_chain.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/acl/frame_acl_container.py
-CONTENT SHA256: cbca43aa539aef92103d996228aa64667ee3fd03420f5b8797bd44d3bc65f1d0
+CONTENT SHA256: f97c7e155a23e50b3f1af185dd94f116986c548f8706a7ec8ed451c9f74db270
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -226840,8 +227451,9 @@ class FrameACLContainer(Cleanable):
         storage is separate family chains. The three families may legitimately
         hold divergent named contracts, and treating same-name selection as the
         storage model would collapse that freedom.
-        The Rift frame-link path chooses NOT to use it, pinning a fixed
-        same-name selection per attached frame. Both facts hold at once: storage
+        The Rift frame-link path chooses NOT to use it: every room reads the set
+        `default`, in all three families (0.2.8367, GitHub #423; until then a copy
+        of it under the frame's name). Both facts hold at once: storage
         permits divergence, and the Rift attachment path deliberately forgoes it
         so a Rift's effective permissions stay comprehensible.
         Keeping the builder as a stable object-singleton inside the container is
@@ -227223,7 +227835,11 @@ class FrameACLContainer(Cleanable):
 
         Raises:
             TypeError: If `configuration` is not a FrameACLConfiguration.
-            ValueError: If it targets another frame or is not locked.
+            ValueError: If it targets another frame, is not locked, or the name is
+                taken. Also if `contract_name` is the frame's own name: until
+                0.2.8367 the rooms read such a set, and now they read `default`, so
+                its rules would count for no room, without a word (GitHub #423).
+                It stays refused until a Rift can choose its set (#427).
         """
         self.check_cleaned()
         if not isinstance(configuration, FrameACLConfiguration):
@@ -227240,6 +227856,12 @@ class FrameACLContainer(Cleanable):
         if not configuration.locked:
             raise ValueError(
                 "Named ACL configuration must be locked before registration."
+            )
+        if contract_name == self._frame_name:
+            raise ValueError(
+                "An ACL contract can't have the name of its frame, '{0}': rooms read 'default', so its rules would "
+                "count for no room. Change 'default' instead, which is what a change without a contract_name does, "
+                "or give this contract another name.".format(self._frame_name)
             )
         self._register_family_configuration(
             "view",
@@ -228018,6 +228640,36 @@ class FrameACLContainer(Cleanable):
             )
             return configuration
 
+    def holds_configuration(
+            self,
+            family_name: str,
+            contract_name: str,
+            configuration_id: str,
+    ) -> bool:
+        """
+        Return whether one named chain holds a revision.
+
+        Purpose:
+            Tells `FrameACLBuilder` whether its draft is in use, also after an
+            insert that raised late (0.2.8367, GitHub #424).
+
+        Args:
+            family_name:
+                ACL family name.
+            contract_name:
+                Named contract inside that family.
+            configuration_id:
+                Revision id to look for.
+
+        Returns:
+            bool: True when the chain owns that revision.
+
+        Raises:
+            KeyError: If the family has no contract of that name.
+            ValueError: If the family is unknown or the name is empty.
+        """
+        return self._get_required_family_chain(family_name, contract_name).has_configuration(configuration_id)
+
     def _get_family_registry(
             self,
             family_name: str,
@@ -228057,6 +228709,11 @@ class FrameACLContainer(Cleanable):
 
         Returns:
             FrameACLConfigurationChain: Required family chain.
+
+        Raises:
+            KeyError: If the family has no contract of that name. The message
+                names the ones it has, and says which one the rooms read.
+            ValueError: If the family is unknown or the name is empty.
         """
         if not contract_name:
             raise ValueError("contract_name cannot be empty.")
@@ -228066,10 +228723,12 @@ class FrameACLContainer(Cleanable):
                 return registry[contract_name]
             except KeyError as exc:
                 raise KeyError(
-                    "No ACL {0} contract named '{1}' is registered for frame '{2}'.".format(
+                    "No ACL {0} contract named '{1}' is registered for frame '{2}'. There is: {3}. "
+                    "Rooms read 'default', so a change that is meant for them leaves contract_name out.".format(
                         family_name,
                         contract_name,
                         self._frame_name,
+                        ", ".join(sorted(registry)),
                     )
                 ) from exc
 
@@ -228103,11 +228762,30 @@ class FrameACLContainer(Cleanable):
         """
         Notify the owning manager/Nexus that this frame ACL state changed.
 
+        Contract:
+            - The change is in use before this runs. When refreshing the open
+              rooms fails, the error says so, and how to refresh them (0.2.8367,
+              GitHub #424); until then the refresh's own error came through, as
+              if nothing had changed.
+
         Returns:
             None.
+
+        Raises:
+            RuntimeError: If the open rooms couldn't be refreshed, such as when a
+                thread stays inside one of them; chained from the cause.
+            Exception: Any other error of the refresh, as it is.
         """
-        if self._change_callback is not None:
+        if self._change_callback is None:
+            return
+        try:
             self._change_callback(self._frame_name)
+        except RuntimeError as error:
+            raise RuntimeError(
+                "The access rules of frame '{0}' have changed, and every new room gets them. Its open rooms can still "
+                "have the old ones, because refreshing them failed: {1} Call refresh_runtime_projections() on each "
+                "open room, from outside its own calls.".format(self._frame_name, error)
+            ) from error
 ================================================================================
 END FILE: src/melder/nexus/acl/frame_acl_container.py
 ================================================================================
@@ -237867,12 +238545,15 @@ END FILE: src/melder/nexus/frame_descriptor_manager.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/nexus.py
-CONTENT SHA256: 75bc1a626e3381d4a4d179d8df78f6663afa6e12bd76e4dc5f210fc09285d647
+CONTENT SHA256: e6b23144363c3aa10237b55a392aa97389ca17d621f2db1232e03545f0d41942
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
 import time
-from typing import TYPE_CHECKING, Any, ClassVar, Dict, List, Mapping, Optional, Sequence, Tuple, Union
+from functools import partial
+from typing import (
+    TYPE_CHECKING, Any, Callable, ClassVar, Dict, List, Mapping, Optional, Sequence, Tuple, TypeVar, Union,
+)
 
 if TYPE_CHECKING:
     from melder.aether.aether import Aether
@@ -237932,6 +238613,9 @@ from melder.aether.spellbook.configuration.system_state import SystemState
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.helpers.id_builder import IDBuilder
 from melder.utilities.helpers.init_helpers import InitHelpers
+
+ResultT = TypeVar("ResultT")
+
 
 class Nexus(Cleanable):
     """
@@ -238228,7 +238912,8 @@ class Nexus(Cleanable):
             if not self._crystallizer.cleaned and self._crystallizer.activated:
                 self._crystallizer.emit_nexus_state(RecordedUnitState.CLEANED)
             for rift in self._rifts_by_id.values():
-                rift.cleanup()
+                # Drained above, and the registries go below, so the Rift only has to clean itself.
+                rift._end_outside_nexus()
             if self._configuration is not None:
                 self._configuration.cleanup()
             for profile in self._rift_profiles_by_name.values():
@@ -239280,28 +239965,74 @@ class Nexus(Cleanable):
             RuntimeError: If threads other than the caller are still inside
                 when the drain times out; the message names the Rift, how many
                 threads are still inside, and that it stays registered with its
-                gate closed until a retry. Also if the Rift was already cleaned
-                outside Nexus: that is now refused before anything is drained
-                or popped, so the Rift, its name, gate and counts all stay.
+                gate closed until a retry.
+            Exception: What ending an orphaned Nexus-managed frame raised. The
+                Rift is removed and cleaned by then.
 
         Threading:
-            Resolves the Rift, its gate and the drain bounds under the Nexus
-            lock, then drains with the lock released: an agent inside may need
-            it to leave. The registry phase holds the Nexus lock and takes the
-            Rift lock inside it, briefly, to mark the Rift (Nexus, then Rift -
-            the order `Nexus.cleanup` takes). The Rift's teardown runs after
-            the Nexus lock is released: it cleans the room, whose command lock
-            an attaching agent holds while it reserves under the Nexus lock.
+            As `_end_rift`, which it goes through.
         """
         self._require_activated()
         with self._lock:
-            try:
-                rift_to_drain = self._rifts_by_id[rift_id]
-            except KeyError as exc:
-                raise ValueError("Rift with id '{0}' was not found.".format(rift_id)) from exc
-            # A Rift cleaned outside Nexus took its gate with it: refuse before draining or popping anything.
-            rift_to_drain.check_cleaned()
-            rift_name: Optional[str] = rift_to_drain.rift_name
+            rift = self._rifts_by_id.get(rift_id)
+        if rift is None or not self._end_rift(rift):
+            raise ValueError("Rift with id '{0}' was not found.".format(rift_id))
+
+    def _end_rift(self, rift: Rift) -> bool:
+        """
+        Internal
+
+        End one registered Rift: drain its gate, take it off every registry, and clean it.
+
+        Purpose:
+            The one way out for a registered Rift (0.2.8367, GitHub #495).
+            `remove_rift` and `Rift.cleanup` both go through it, so neither
+            leaves a registration, a name, a gate or a frame count behind. Until
+            then `Rift.cleanup` cleaned the Rift and told nobody: the next
+            change of the access rules failed for every room on its frames, its
+            name stayed taken, and `remove_rift` refused it.
+
+        Contract:
+            - In this order: drains the gate as `remove_rift` describes; takes
+              the Rift, its name and its gate off the registries, marks it
+              cleaned and gives back the counts of the frames attached at that
+              moment, in one step under the Nexus lock; removes the frames that
+              Nexus made and that no Rift needs any more; cleans the Rift's own
+              state.
+            - A drain that times out changes nothing but the gate, which stays
+              closed. The call can be repeated.
+            - The Rift's own state is cleaned also when removing a frame raises.
+            - Needs no activated Nexus: a Rift can end after `deactivate()`.
+
+        Args:
+            rift:
+                The Rift to end.
+
+        Returns:
+            bool: True when this call ended the Rift; False when it has ended
+            already, or another call ended it while this one drained.
+
+        Raises:
+            RuntimeError: If threads other than the caller are still inside when
+                the drain times out.
+            Exception: What ending a frame raised. The Rift has ended by then.
+
+        Threading:
+            Resolves the Rift's gate and the drain bounds under the Nexus lock,
+            then drains with the lock released: an agent inside may need it to
+            leave. The registry phase holds the Nexus lock and takes the Rift
+            lock inside it, briefly, to mark the Rift (Nexus, then Rift - the
+            order `Nexus.cleanup` takes). A registered Rift is marked cleaned
+            only under the Nexus lock, so its fields can be read under it. The
+            teardown runs after the Nexus lock is released: it cleans the room,
+            whose command lock an attaching agent holds while it reserves under
+            the Nexus lock.
+        """
+        with self._lock:
+            if rift.cleaned:
+                return False
+            rift_id = rift.id
+            rift_name = rift.rift_name
             rift_gate = self._rift_gate_controller.get_rift_gate(rift_id)
             timeout, interval = self._get_rift_gate_drain_bounds()
         if rift_gate is not None:
@@ -239314,14 +240045,12 @@ class Nexus(Cleanable):
             )
         frame_names_to_cleanup: List[str] = []
         with self._lock:
-            try:
-                rift = self._rifts_by_id.pop(rift_id)
-            except KeyError as exc:
-                raise ValueError("Rift with id '{0}' was not found.".format(rift_id)) from exc
-
-            rift_name = rift.rift_name
-            if rift.rift_name:
-                self._rift_ids_by_name.pop(rift.rift_name, None)
+            if rift.cleaned:
+                # Another end of this Rift, or of Nexus itself, won while this one drained.
+                return False
+            del self._rifts_by_id[rift_id]
+            if rift_name:
+                self._rift_ids_by_name.pop(rift_name, None)
             self._rift_gate_controller.unregister_rift_gate(rift_id)
             # Mark the Rift cleaned and take the frames it holds at that moment, in one step under the Rift lock: an
             # attach publishes under the same lock, so it lands before the mark - and its frame is decremented here -
@@ -239334,14 +240063,17 @@ class Nexus(Cleanable):
                 )
             )
 
-        for frame_name in frame_names_to_cleanup:
-            self._frame_manager.remove(frame_name)
-        # This call marked the Rift, so it owns the teardown (Rift._clean_owned_state), run without the Nexus lock.
-        rift._clean_owned_state()
+        try:
+            for frame_name in frame_names_to_cleanup:
+                self._frame_manager.remove(frame_name)
+        finally:
+            # This call marked the Rift, so it owns the teardown (Rift._clean_owned_state), run without the Nexus lock.
+            rift._clean_owned_state()
         self._logger.info(
             "Removed Rift '{0}' (id={1}).".format(rift_name, rift_id),
             "remove_rift",
         )
+        return True
 
     def _drain_rift_gate_for_removal(
             self,
@@ -239398,7 +240130,7 @@ class Nexus(Cleanable):
             message = (
                 "Rift '{0}' (id={1}) was not removed: {2} thread(s) were still inside it after the {3} s drain "
                 "timeout (projection_refresh_gate_timeout_seconds). It stays registered with its gate closed to "
-                "new work; call remove_rift again once they have left."
+                "new work; call remove_rift or the Rift's own cleanup() again once they have left."
             ).format(rift_name, rift_id, exc.threads_inside, timeout)
             self._logger.warning(message, "remove_rift")
             raise RuntimeError(message) from exc
@@ -240006,6 +240738,9 @@ class Nexus(Cleanable):
               lookup.
             - Returns the same builder object for repeated calls against the
               same frame.
+            - A change without a `contract_name` changes the set `default`, which
+              every room on the frame reads, so it takes hold at once in the open
+              rooms and in every new one (0.2.8367, GitHub #423).
 
         Args:
             frame_name:
@@ -240260,6 +240995,8 @@ class Nexus(Cleanable):
               being coerced.
             - STORES the configuration under a name for later selection; it does not make
               it current.
+            - No room reads a named contract yet: every room reads `default` until a Rift
+              can choose (GitHub #427). To change what rooms may do, change `default`.
 
         Args:
             frame_name:
@@ -240272,6 +241009,14 @@ class Nexus(Cleanable):
         Returns:
             FrameACLConfiguration:
                 Registered named configuration node.
+
+        Raises:
+            RuntimeError: If Nexus has been cleaned, or the open rooms couldn't be
+                refreshed.
+            TypeError: If `configuration` is not a `FrameACLConfiguration`.
+            ValueError: If the name is taken, or is the frame's own name, which no
+                room reads (0.2.8367, GitHub #423); or if the configuration targets
+                another frame or isn't locked.
         """
         self.check_cleaned()
         if not isinstance(configuration, FrameACLConfiguration):
@@ -240822,12 +241567,29 @@ class Nexus(Cleanable):
         """
         Synchronously refresh projection sets for all impacted Rifts in one batch.
 
+        Contract:
+            - A Rift that ends while this runs is left out, whichever step it has
+              reached, and the others are refreshed (0.2.8367, GitHub #495). Until
+              then its cleaned error stopped the refresh, and every open room kept
+              the old rules.
+            - Every gate that this disabled gets its attempt to reopen.
+
         Args:
             frame_names:
                 Changed frame names whose projections should refresh.
 
         Returns:
             None.
+
+        Raises:
+            RuntimeError: If a Rift's gate doesn't drain in time. No Rift is
+                refreshed then.
+            Exception: What refreshing a live Rift raises. The Rifts after it
+                aren't refreshed.
+
+        Threading:
+            Takes the Nexus lock for the snapshot only. Disables every impacted
+            gate and waits for the threads inside before the first refresh.
         """
         self.check_cleaned()
         if not self._configured or self._configuration is None or not self._activated:
@@ -240837,7 +241599,7 @@ class Nexus(Cleanable):
             argument_name="frame_names",
         )
         with self._lock:
-            rifts = list(self._rifts_by_id.values())
+            rifts = list(self._rifts_by_id.items())
             projection_refresh_gate_enabled = self._configuration.get_property(
                 "projection_refresh_gate_enabled"
             )
@@ -240846,40 +241608,31 @@ class Nexus(Cleanable):
                     "projection_refresh_gate_enabled must remain a bool."
                 )
             timeout, interval = self._get_rift_gate_drain_bounds()
-        impacted_rifts = []
-        frame_names_by_rift_id: Dict[str, Tuple[str, ...]] = {}
-        for rift in rifts:
-            assigned_frame_names = rift.list_assigned_frame_names()
+        impacted_rifts: List[Tuple[str, Rift, Tuple[str, ...]]] = []
+        for rift_id, rift in rifts:
+            assigned_frame_names = self._unless_it_ended(rift_id, rift, rift.list_assigned_frame_names) or ()
             impacted_frame_names = tuple(
                 frame_name
                 for frame_name in normalized_frame_names
                 if frame_name in assigned_frame_names
             )
-            if len(impacted_frame_names) == 0:
-                continue
-            impacted_rifts.append(rift)
-            frame_names_by_rift_id[rift.id] = impacted_frame_names
+            if impacted_frame_names:
+                impacted_rifts.append((rift_id, rift, impacted_frame_names))
         if not projection_refresh_gate_enabled:
-            for rift in impacted_rifts:
-                rift.refresh_runtime_projections(
-                    frame_names=frame_names_by_rift_id[rift.id]
-                )
+            self._refresh_impacted_rifts(impacted_rifts)
             return
         disabled_rift_ids: List[str] = []
         try:
-            for rift in impacted_rifts:
-                self.disable_rift_gate(rift.id)
-                disabled_rift_ids.append(rift.id)
-            for rift in impacted_rifts:
-                self._wait_until_rift_gate_is_idle(
-                    rift.id,
-                    timeout=timeout,
-                    interval=interval,
+            for rift_id, rift, _ in impacted_rifts:
+                self._unless_it_ended(rift_id, rift, partial(self.disable_rift_gate, rift_id))
+                disabled_rift_ids.append(rift_id)
+            for rift_id, rift, _ in impacted_rifts:
+                self._unless_it_ended(
+                    rift_id,
+                    rift,
+                    partial(self._wait_until_rift_gate_is_idle, rift_id, timeout=timeout, interval=interval),
                 )
-            for rift in impacted_rifts:
-                rift.refresh_runtime_projections(
-                    frame_names=frame_names_by_rift_id[rift.id]
-                )
+            self._refresh_impacted_rifts(impacted_rifts)
         finally:
             for rift_id in disabled_rift_ids:
                 try:
@@ -240889,6 +241642,62 @@ class Nexus(Cleanable):
                     self.enable_rift_gate(rift_id)
                 except Exception:
                     pass
+
+    def _refresh_impacted_rifts(self, impacted_rifts: Sequence[Tuple[str, Rift, Tuple[str, ...]]]) -> None:
+        """
+        Refresh the projections of each impacted Rift that is still open.
+
+        Args:
+            impacted_rifts:
+                The id, the Rift and its changed frames, for each impacted Rift.
+
+        Returns:
+            None.
+
+        Raises:
+            Exception: What refreshing a live Rift raises.
+        """
+        for rift_id, rift, frame_names in impacted_rifts:
+            self._unless_it_ended(rift_id, rift, partial(rift.refresh_runtime_projections, frame_names=frame_names))
+
+    def _unless_it_ended(self, rift_id: str, rift: Rift, step: Callable[[], ResultT]) -> Optional[ResultT]:
+        """
+        Run one step of a refresh on a Rift, and leave out one that ends meanwhile.
+
+        Contract:
+            - A Rift can end at any moment, between two steps and within one: it
+              then raises its cleaned error, misses a field, or isn't registered
+              any more. That is no failure of the refresh.
+            - Whether it has ended is asked of the registry and not of the Rift:
+              `_end_rift` takes it off and marks it in one step under the Nexus
+              lock. An error of a Rift that is still registered goes on.
+
+        Args:
+            rift_id:
+                The Rift's id. The Rift itself can't be asked once it has ended.
+            rift:
+                The Rift.
+            step:
+                What to run.
+
+        Returns:
+            Optional[ResultT]: What the step returned; None when the Rift has
+            ended meanwhile.
+
+        Raises:
+            Exception: What the step raised on a Rift that is still registered.
+
+        Threading:
+            Runs the step with no lock held, and takes the Nexus lock briefly
+            after an error.
+        """
+        try:
+            return step()
+        except (AttributeError, RuntimeError, ValueError):
+            with self._lock:
+                if not self._cleaned and self._rifts_by_id.get(rift_id) is rift:
+                    raise
+            return None
 
     def _on_frame_acl_changed(self, frame_name: str) -> None:
         """
@@ -242399,7 +243208,7 @@ END FILE: src/melder/nexus/nexus_frame_configuration.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/nexus_frame_manager.py
-CONTENT SHA256: 5f703a58a642a15bae758999aa4d4e8c393ac4f494e5e1afb775e6906d041f33
+CONTENT SHA256: f799ef9890235a71a9016e9c3f63d7113f2b089e2352527b889ea0dba0a68bf5
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -243003,6 +243812,26 @@ class NexusFrameManager(Cleanable):
         """
         self.check_cleaned()
         self._require_nexus_enabled()
+        return self._frame_names_within_reach_of(rift_id)
+
+    def _frame_names_within_reach_of(self, rift_id: str) -> Tuple[str, ...]:
+        """
+        Work out which manager-owned frames one Rift can reach.
+
+        Contract:
+            - Goes by the registry and the topology mode alone, so it also
+              answers while Nexus is deactivated (0.2.8367, GitHub #495).
+
+        Args:
+            rift_id:
+                The Rift's id.
+
+        Returns:
+            Tuple[str, ...]: The frame names, sorted when there can be several.
+
+        Raises:
+            ValueError: If no Rift with that id is registered.
+        """
         self._nexus._get_required_rift(rift_id)
         with self._lock:
             nexus_frame_mode_name = self._get_nexus_frame_mode_name()
@@ -243041,7 +243870,9 @@ class NexusFrameManager(Cleanable):
         with self._lock:
             nexus_frame_mode_name = self._get_nexus_frame_mode_name()
             if nexus_frame_mode_name == "single":
-                if len(self._nexus.list_rift_ids()) != 0:
+                # The registry itself, and not `list_rift_ids()`, which needs an activated Nexus: a room can end
+                # while Nexus is deactivated (0.2.8367, GitHub #495).
+                if self._nexus._rifts_by_id:
                     return tuple()
                 shared_frame_name = self._get_default_nexus_frame_name()
                 configuration = self._configurations_by_frame_name.get(
@@ -243494,17 +244325,18 @@ class NexusFrameManager(Cleanable):
             bool: True when at least one active Rift can still reach the
             frame.
         """
-        for rift_id in self._nexus.list_rift_ids():
+        for rift_id in list(self._nexus._rifts_by_id):
             try:
                 accessible_frame_names = set(
-                    self.list_accessible_frame_names_for_rift(rift_id)
+                    self._frame_names_within_reach_of(rift_id)
                 )
             except ValueError:
                 # The rift was removed between the registry snapshot and this
                 # accessibility check; a vanished rift cannot hold the frame
-                # in active use, so skip it. Other errors (disabled Nexus,
-                # corrupt configuration) must propagate because non-use cannot
-                # be proven in those states.
+                # in active use, so skip it. Other errors (a corrupt
+                # configuration) must propagate because non-use cannot
+                # be proven in those states. A deactivated Nexus is none:
+                # its registry still says who is there (0.2.8367, GitHub #495).
                 continue
             if frame_name in accessible_frame_names:
                 return True
@@ -258477,7 +259309,7 @@ END FILE: src/melder/nexus/rift/frame_link/frame_link.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/rift/frame_link/frame_link_contract.py
-CONTENT SHA256: 31cff9014c4505b72a8042f234e3ab9cffe3ecdf0e586bc500ffb33ace08c90f
+CONTENT SHA256: e6d0000409084307f96dcfc6cfc87bfd75190ac5a3ed0c99ee95435019c0b7c9
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -258505,8 +259337,8 @@ class FrameLinkContract(Cleanable):
     Contract:
         - Owns exactly one frame name.
         - Owns exactly one selected contract-name set for `view`, `command`,
-          and `codegen`, and that same-name selection always matches the
-          attached frame name.
+          and `codegen`: `default` in all three, until a Rift can choose its set
+          (D45, GitHub #427).
         - Does not own aggregate frame membership or default-frame selection.
         - Cleanup is idempotent and clears the owned per-frame contract state.
 
@@ -258540,9 +259372,10 @@ class FrameLinkContract(Cleanable):
     System Context:
         The storage layer allows the three families to hold DIVERGENT named
         contracts - same-name selection is convenience there, not law. The Rift
-        frame-link path deliberately does not use that freedom: it pins a fixed
-        same-name selection resolving view, command, and codegen to the attached
-        `frame_name`, materializing from `default` when absent.
+        frame-link path deliberately does not use that freedom: it pins one name
+        for view, command, and codegen, the frame's `default`. Until 0.2.8367 that
+        name was the attached `frame_name`, for a copy that the first attach made,
+        so a later change of `default` reached no room (GitHub #423).
         That restriction is what keeps attachment predictable. Allowing a Rift
         to mix families - view from one contract, command from another - would
         make its effective permissions a cross-product no operator could reason
@@ -258592,14 +259425,14 @@ class FrameLinkContract(Cleanable):
         super().__init__()
         if not rift_id:
             raise ValueError("rift_id cannot be empty.")
-        if not frame_name:
+        if not isinstance(frame_name, str) or not frame_name:
             raise ValueError("frame_name cannot be empty.")
         self._id: str = IDBuilder.create_id()
         self._lock: threading.RLock = threading.RLock()
         self._rift_id: str = rift_id
         self._frame_name: str = frame_name
         self._selected_contract_names: Dict[str, str] = (
-            self._build_selected_contract_names(frame_name)
+            self._build_selected_contract_names()
         )
         self._metadata: Dict[str, object] = dict(metadata) if metadata else {}
 
@@ -258694,7 +259527,7 @@ class FrameLinkContract(Cleanable):
         Return the selected view ACL contract name for this frame.
 
         Contract:
-            This same-name selection always matches the attached `frame_name`.
+            All three families share one name, `default` (see the class).
 
         Threading:
             Checks `_cleaned` before and again under `_lock`, as
@@ -258763,24 +259596,22 @@ class FrameLinkContract(Cleanable):
             )
 
     @staticmethod
-    def _build_selected_contract_names(frame_name: str) -> Dict[str, str]:
+    def _build_selected_contract_names() -> Dict[str, str]:
         """
-        Build the fixed same-name ACL contract selection for one frame.
+        Build the ACL contract selection that every room starts with.
 
-        Args:
-            frame_name:
-                Attached frame name whose same-name ACL contract should be used
-                across all three families.
+        Contract:
+            - Names the frame's set `default` in all three families: that is what
+              a Rift reads that names none (D45). A set of another name counts for
+              no room until a Rift can choose it (GitHub #427).
 
         Returns:
-            Dict[str, str]: Fixed family selection map for the frame.
+            Dict[str, str]: A new selection map, keyed by family.
         """
-        if not isinstance(frame_name, str) or not frame_name:
-            raise ValueError("frame_name must be a non-empty string.")
         return {
-            "view": frame_name,
-            "command": frame_name,
-            "codegen": frame_name,
+            "view": "default",
+            "command": "default",
+            "codegen": "default",
         }
 ================================================================================
 END FILE: src/melder/nexus/rift/frame_link/frame_link_contract.py
@@ -277524,7 +278355,7 @@ END FILE: src/melder/nexus/rift/projection/view_projection.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/rift/rift.py
-CONTENT SHA256: a56cde2b19d409b41b72b10c63dd48a14f17c2878cc730a3edcb4ba7751a832e
+CONTENT SHA256: fffad399da704b6d9a9c3017c3a91dbf5d833980bb3e2570ff1dd37086a3d9b1
 SOURCE ENCODING: utf-8
 ================================================================================
 from contextlib import contextmanager
@@ -277640,8 +278471,9 @@ class Rift(Cleanable):
         Cleanup marks the Rift cleaned under the lock and cleans the room after
         releasing it, so an agent attaching through the room's command system,
         which holds the command lock while it takes the Rift lock, cannot freeze
-        against a removal (GitHub #274, C3). `Nexus.remove_rift` marks the Rift
-        in its registry phase and decrements the target-frame budget for exactly
+        against a removal (GitHub #274, C3). Nexus marks a registered Rift in
+        the registry phase of its end (`Nexus._end_rift`, for `remove_rift` and
+        `cleanup()` alike) and decrements the target-frame budget for exactly
         the frames attached at that moment, so an attach that publishes later
         gives its own reservation back (the R4 residual).
 
@@ -277652,6 +278484,10 @@ class Rift(Cleanable):
         The mark and the teardown are separate steps (`_mark_cleaned` or
         `_mark_cleaned_for_removal`, then `_clean_owned_state`), and whoever
         marks the Rift runs the teardown.
+        `cleanup()` of a registered Rift is the same end as `Nexus.remove_rift`:
+        Nexus drains its gate, takes it off its registries and then has it
+        cleaned (0.2.8367, GitHub #495). Until then a direct cleanup left the Rift
+        registered, and the next change of the access rules failed on it.
 
     Registration:
         MELDER KERNEL - guarded. Rifts are created and registered by `Nexus`
@@ -277671,7 +278507,8 @@ class Rift(Cleanable):
         `create_frame_link(frame_name)` is the later explicit attachment that
         validates target-frame policy, REQUIRES descriptor truth to already
         exist, delegates Nexus-managed authorization back through `Nexus`,
-        ensures the frame-name ACL contract, and refreshes the viewer.
+        checks the frame's rule set `default` against that truth, and refreshes
+        the viewer.
         Splitting them means a Rift can exist and be configured before any frame
         is chosen, and that attachment failures never leave a half-built Rift.
         Rift does NOT own Melder's object world - it is where an agent gains
@@ -277827,9 +278664,17 @@ class Rift(Cleanable):
         """
         Internal
 
-        Idempotently cleanup the live Rift object.
+        End this Rift: take it off Nexus, then clean its room and the rest.
 
         Contract:
+            - A registered Rift ends as `Nexus.remove_rift` ends it, through the
+              same step (`Nexus._end_rift`; 0.2.8367, GitHub #495): its gate
+              closes, the threads inside finish their calls, it leaves every
+              Nexus registry with its name, its gate and its frame counts, a
+              frame that Nexus made ends with its last room, and then the Rift's
+              own state is cleaned. Works while Nexus is deactivated, too.
+            - Never waits for the calling thread's own ticket, so an agent may
+              end the Rift that it is inside.
             - Cleans every owned room before clearing the room registries.
             - Cleans the owned per-Rift configuration snapshot before dropping
               the reference.
@@ -277839,24 +278684,69 @@ class Rift(Cleanable):
             - Leaves the Rift unusable after cleanup.
             - Keeps `_lock`: an attach's publish and a refresh's apply check
               `_cleaned` under it (GitHub #274).
+            - A second cleanup does nothing. One that overlaps a running one ends
+              once the other has taken the Rift off Nexus, which can be before
+              that teardown finishes.
 
         Returns:
             None.
 
+        Raises:
+            RuntimeError: If threads other than the caller are still inside when
+                Nexus's drain times out
+                (`projection_refresh_gate_timeout_seconds`). The Rift then stays
+                registered with its gate closed to new work, and the cleanup can
+                be repeated once they have left.
+            Exception: What ending a frame raised that Nexus made for its rooms.
+                The Rift itself has ended and is cleaned by then.
+
         Threading:
-            Marks the Rift cleaned under the Rift lock (`_mark_cleaned`) and
-            cleans the room and the rest after releasing it
+            Reads the registration under the Rift lock, and calls Nexus with no
+            lock held: the drain waits for agents that may need this one. The
+            room and the rest are cleaned with no Rift lock held
             (`_clean_owned_state`). Agent paths take the room's command lock
             and then the Rift's - `CommandSystem.link_frame` attaches through
             `create_frame_link` - so cleaning the room under the Rift lock could
             freeze against them (GitHub #274, C3). `_cleaned`, set under the
             lock, already makes an attach's publish and a refresh's apply back
-            out. A cleanup that overlaps a running one returns at once, before
-            that teardown finishes.
+            out.
         """
-        if not self._mark_cleaned():
+        if self._cleaned:
             return
-        self._clean_owned_state()
+        with self._lock:
+            if self._cleaned:
+                return
+            nexus = self._nexus if self._is_registered else None
+        if nexus is None:
+            self._end_outside_nexus()
+            return
+        nexus._end_rift(self)
+
+    def _end_outside_nexus(self) -> None:
+        """
+        Internal
+
+        Mark this Rift cleaned and clean its state, leaving Nexus's registries alone.
+
+        Contract:
+            - For the two cases in which no registry has to hear of it: a Rift
+              that was never registered, such as one whose creation failed, and
+              `Nexus.cleanup`, which has drained every gate already and clears
+              its registries itself.
+            - Drains nothing, and leaves a Rift alone that is cleaned already.
+
+        Returns:
+            None.
+
+        Raises:
+            Exception: What cleaning the room raises.
+
+        Threading:
+            Marks the Rift under the Rift lock (`_mark_cleaned`), and cleans
+            after releasing it (`_clean_owned_state`).
+        """
+        if self._mark_cleaned():
+            self._clean_owned_state()
 
     def _mark_cleaned(self) -> bool:
         """
@@ -277890,7 +278780,7 @@ class Rift(Cleanable):
         """
         Internal
 
-        Mark this Rift cleaned under its lock for `Nexus.remove_rift` and return
+        Mark this Rift cleaned under its lock for `Nexus._end_rift` and return
         the frames attached at that moment.
 
         Contract:
@@ -277909,7 +278799,7 @@ class Rift(Cleanable):
             RuntimeError: If the Rift is already cleaned.
 
         Threading:
-            Takes only the Rift lock, briefly; `Nexus.remove_rift` calls it
+            Takes only the Rift lock, briefly; `Nexus._end_rift` calls it
             under the Nexus lock (Nexus, then Rift - the order `Nexus.cleanup`
             takes; nothing under the Rift lock takes the Nexus lock).
         """
@@ -277926,8 +278816,9 @@ class Rift(Cleanable):
         cleaned, with no Rift lock held.
 
         Contract:
-            - Called once, by the caller that marked the Rift (`cleanup`, or
-              `Nexus.remove_rift` after `_mark_cleaned_for_removal`).
+            - Called once, by the caller that marked the Rift
+              (`_end_outside_nexus`, or `Nexus._end_rift` after
+              `_mark_cleaned_for_removal`).
             - Cleans the room, the configuration snapshot, the gate, the
               projection sets and the frame-link contracts, then the logger
               last, and deletes every field but `_lock`. No attach or refresh
@@ -278160,10 +279051,12 @@ class Rift(Cleanable):
             - Validates target-frame policy and runtime posture through Nexus.
             - Delegates Nexus-managed frame attachment authorization back
               through Nexus before the frame link is created.
-            - Materializes the frame-name-selected ACL contract when the
-              selected contract does not yet exist for the frame.
-            - Resolves and validates the selected named ACL contract for the
-              frame against descriptor truth.
+            - The room reads the frame's rule set `default` (D45), and the
+              attach makes no set of its own. So a later change of `default`
+              reaches this room (0.2.8367, GitHub #423). Until then the first
+              attach copied it into a set with the frame's name, and no room
+              read `default` any more.
+            - Validates that set against descriptor truth.
             - Registers the frame on the Rift-local frame contract.
             - Refreshes the owned-space viewer when descriptor truth is
               available for the currently assigned frame set.
@@ -278250,13 +279143,7 @@ class Rift(Cleanable):
                     frame_name
                 )
             ) from exc
-        selected_contract_name = self._ensure_frame_link_acl_contract(frame_name)
-        configuration = self._nexus.get_current_frame_acl_configuration(
-            frame_name,
-            view_contract_name=selected_contract_name,
-            command_contract_name=selected_contract_name,
-            codegen_contract_name=selected_contract_name,
-        )
+        configuration = self._nexus.get_current_frame_acl_configuration(frame_name)
         try:
             self._nexus._validate_frame_acl_configuration_against_descriptor(
                 frame_name,
@@ -278324,45 +279211,6 @@ class Rift(Cleanable):
             self._id,
             frame_name,
         )
-
-    def _ensure_frame_link_acl_contract(self, frame_name: str) -> str:
-        """
-        Ensure the frame-name-selected ACL contract exists for one frame.
-
-        Purpose:
-            Materialize the same-name ACL contract used by the frame-link API
-            when the frame currently exposes only the reserved `"default"`
-            contract.
-
-        Args:
-            frame_name:
-                Target frame name whose same-name contract should exist.
-
-        Returns:
-            str: The selected contract name for the frame link.
-        """
-        selected_contract_name = frame_name
-        named_contract_names = self._nexus.list_named_frame_acl_configuration_names(
-            frame_name
-        )
-        if selected_contract_name in named_contract_names:
-            return selected_contract_name
-        current_configuration = self._nexus.get_named_frame_acl_configuration(
-            frame_name,
-            "default",
-        )
-        try:
-            registered_configuration = (
-                self._nexus.register_named_frame_acl_configuration(
-                    frame_name,
-                    current_configuration,
-                    contract_name=selected_contract_name,
-                )
-            )
-        finally:
-            current_configuration.cleanup()
-        registered_configuration.cleanup()
-        return selected_contract_name
 
     def refresh_runtime_projections(
             self,
@@ -292736,7 +293584,7 @@ END FILE: src/melder/utilities/custom_exceptions/spell_space_scope_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/custom_exceptions/spellbook_validation_error.py
-CONTENT SHA256: ad460b80b1c64b40a9f34b80b35b632d66d3089f3a073ace733f3f5c5412f494
+CONTENT SHA256: 6da8e0de4ccde609c6c9c9763ab834b89e897ce66371f3e03a6e7d99cdb02c98
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Any, ClassVar, Dict, FrozenSet, List, Optional, Sequence, Tuple
@@ -292775,9 +293623,7 @@ class SpellbookValidationError(RuntimeError):
         dependency at fault and says what to change. Errors marked `[internal]`
         come from Melder's own consistency checks and are Melder bugs; report
         them with the message. Warnings never block conjure and are only
-        counted here, except one that holds a spell's SpellIndex gated (a lost
-        SpellContract provider at meld): it is listed as that spell's reason,
-        with its remedy. `conjure(validation_warnings=True)` logs the others.
+        counted here; `conjure(validation_warnings=True)` logs them.
         Fix the binding, not the validator.
 
     Message shape (2026-09-26):
@@ -292790,10 +293636,9 @@ class SpellbookValidationError(RuntimeError):
           CIRCULAR_DEPENDENCY is reported for the same spell, and CIRCULAR_DEPENDENCY
           when SELF_DEPENDENCY is (a spell that depends on itself); root_not_viable and
           broken_spell_in_dag are hidden when any other error is shown.
-        - A spell with no error that a Phase-4 warning holds gated
-          (`GATING_WARNING_CODES`, a lost SpellContract provider) lists that
-          warning as its reason, "  - <message> [CODE]", instead of saying no
-          error was recorded (D1-B, 2026-10-16).
+        - A spell with no error says that none was recorded. From 2026-10-16 to
+          0.2.8367 an open SpellContract was listed there as the reason (D1-B). It
+          refuses no spell any more (GitHub #532).
         - Footers count the hidden warnings and explain `[internal]`.
         - With `preface` (2026-10-19) that one line comes first and the message
           above follows it unchanged; a notch whose version fails its check
@@ -292809,9 +293654,7 @@ class SpellbookValidationError(RuntimeError):
         - Shows every recorded error reason: Phase 4 issues and Phase 6 errors
           on the spells, plus the conduit diagnostics handed in through
           `system_diagnostics`.
-        - Never lists warnings, strategy sources or details payloads, except the
-          gating warnings of a spell that shows no error: they are why its
-          SpellIndex is gated, so they are its reason (2026-10-16).
+        - Never lists warnings, strategy sources or details payloads.
         - Remains resilient when spell artifacts are partially unavailable or
           cleaned while the error is being rendered. Rendering a diagnostic must
           never raise a second error on top of the first.
@@ -292887,11 +293730,6 @@ class SpellbookValidationError(RuntimeError):
         "BINDING_RESOLUTION_CYCLE": "CIRCULAR_DEPENDENCY",
         "CIRCULAR_DEPENDENCY": "SELF_DEPENDENCY",
     }
-
-    # Phase-4 warnings that hold a SpellIndex `gated` (`CompilerPhase4.run`): a spell refused only because of one lists
-    # it as its reason instead of "No validation error was recorded" (D1-B, 2026-10-16). A unit test pins this set
-    # to the codes Phase 4 gates on.
-    GATING_WARNING_CODES: ClassVar[FrozenSet[str]] = frozenset({"SPELL_CONTRACT_MISSING_PROVIDER"})
 
     def __init__(
             self,
@@ -292977,8 +293815,8 @@ class SpellbookValidationError(RuntimeError):
         Purpose:
             Compose the full message from spell blocks, whole-graph errors and footers.
         Contract:
-            - Lists a spell when it has an error or a gating warning, and, when no
-              diagnostics were handed in (meld paths), a spell with neither too.
+            - Lists a spell when it has an error, and, when no diagnostics were
+              handed in (meld paths), a spell without one too.
             - Applies the dedupe, superseded and restating rules of the class docstring.
         Args:
             broken_spells: Spells supplied to the error.
@@ -292986,14 +293824,14 @@ class SpellbookValidationError(RuntimeError):
         Returns:
             str: The rendered message.
         """
-        blocks: List[Tuple[str, str, List[Tuple[str, str]], List[Tuple[str, str]]]] = []
+        blocks: List[Tuple[str, str, List[Tuple[str, str]]]] = []
         block_by_id: Dict[str, List[Tuple[str, str]]] = {}
         warning_count = 0
         for spell in broken_spells:
-            errors, gating, warnings = cls._spell_errors(spell)
+            errors, warnings = cls._spell_errors(spell)
             warning_count += warnings
             name = cls._read_text(spell, "spell_name") or "<unknown spell>"
-            blocks.append((name, cls._spell_label(spell, name), errors, gating))
+            blocks.append((name, cls._spell_label(spell, name), errors))
             spell_id = cls._read_text(spell, "spell_id")
             if spell_id is not None:
                 block_by_id.setdefault(spell_id, errors)
@@ -293009,66 +293847,51 @@ class SpellbookValidationError(RuntimeError):
     @classmethod
     def _compose(
             cls,
-            blocks: List[Tuple[str, str, List[Tuple[str, str]], List[Tuple[str, str]]]],
+            blocks: List[Tuple[str, str, List[Tuple[str, str]]]],
             graph_errors: List[Tuple[str, str]],
             warning_count: int,
             diagnostics_given: bool,
     ) -> str:
         """
         Purpose:
-            Turn collected (code, message) errors and gating warnings into the final text.
+            Turn collected (code, message) errors into the final text.
         Contract:
-            - Filters each block, then drops restating codes when anything else remains;
-              a gating warning counts as something else (it is shown as a reason).
-            - A block whose filtered errors are empty and whose gating warnings are not
-              lists those warnings as its reasons ("  - <message> [CODE]", never marked
-              internal); a block that shows errors counts its gating warnings with the
-              hidden ones.
-            - A block is shown when it has errors or gating warnings, or when no
-              diagnostics were handed in, where it says no error was recorded.
+            - Filters each block, then drops restating codes when anything else remains.
+            - A block is shown when it has errors, or when no diagnostics were handed
+              in, where it says no error was recorded.
             - Emits header, spell blocks, whole-graph block and footers in that order.
         Args:
-            blocks: (spell name, block label, errors, gating warnings) per supplied
-                spell, in supply order.
+            blocks: (spell name, block label, errors) per supplied spell, in supply
+                order.
             graph_errors: Errors attributed to no supplied spell.
-            warning_count: Phase-4 warnings seen on the supplied spells, gating
-                warnings not included.
+            warning_count: Phase-4 warnings seen on the supplied spells.
             diagnostics_given: Whether conduit diagnostics were handed in.
         Returns:
             str: The rendered message.
         """
-        filtered = [
-            (name, label, cls._filter(errors), cls._filter(gating)) for name, label, errors, gating in blocks
-        ]
+        filtered = [(name, label, cls._filter(errors)) for name, label, errors in blocks]
         graph = cls._filter(graph_errors)
-        all_codes = [code for _, _, errors, gating in filtered for code, _ in errors + gating]
+        all_codes = [code for _, _, errors in filtered for code, _ in errors]
         all_codes += [code for code, _ in graph]
         if any(code not in cls.RESTATING_CODES for code in all_codes):
             filtered = [
-                (name, label, [e for e in errors if e[0] not in cls.RESTATING_CODES], gating)
-                for name, label, errors, gating in filtered
+                (name, label, [e for e in errors if e[0] not in cls.RESTATING_CODES])
+                for name, label, errors in filtered
             ]
             graph = [e for e in graph if e[0] not in cls.RESTATING_CODES]
-        shown: List[Tuple[str, List[Tuple[str, str]], List[Tuple[str, str]]]] = []
+        shown: List[Tuple[str, List[Tuple[str, str]]]] = []
         names_shown: List[str] = []
-        for name, label, errors, gating in filtered:
-            if errors:
-                # The errors are the reason; a gating warning beside them is only counted.
-                warning_count += len(gating)
-                shown.append((label, errors, []))
-                names_shown.append(name)
-            elif gating or not diagnostics_given:
-                shown.append((label, [], gating))
+        for name, label, errors in filtered:
+            if errors or not diagnostics_given:
+                shown.append((label, errors))
                 names_shown.append(name)
         names = ", ".join(names_shown)
         lines = [f"Spellbook validation failed. Broken spells: {names}." if names
                  else "Spellbook validation failed. The dependency graph has errors."]
         has_internal = False
-        for label, errors, gating in shown:
+        for label, errors in shown:
             lines.append(f"{label}:")
-            for code, message in gating:
-                lines.append(f"  - {message} [{code}]")
-            if not errors and not gating:
+            if not errors:
                 lines.append("  - No validation error was recorded for this spell; its validity is "
                              "invalid, gated or disabled.")
             for code, message in errors:
@@ -293130,26 +293953,23 @@ class SpellbookValidationError(RuntimeError):
         return f"  - {marker}{message} [{code}]"
 
     @classmethod
-    def _spell_errors(cls, spell: Any) -> Tuple[List[Tuple[str, str]], List[Tuple[str, str]], int]:
+    def _spell_errors(cls, spell: Any) -> Tuple[List[Tuple[str, str]], int]:
         """
         Purpose:
-            Collect a spell's error (code, message) pairs and its gating warnings, and
-            count its other Phase-4 warnings.
+            Collect a spell's error (code, message) pairs, and count its Phase-4 warnings.
         Contract:
             - Phase 4: `validation_result_phase4.issues`, falling back to `.errors` plus
-              `.warnings` when `issues` is unreadable or empty. An error is collected; a
-              warning whose code is in `GATING_WARNING_CODES` is collected as a gating
-              warning, in issue order; any other warning is only counted.
+              `.warnings` when `issues` is unreadable or empty. An error is collected, and
+              a warning is only counted.
             - Phase 6: `validation_result_phase6.errors` (warnings ignored).
             - Any unreadable part is skipped; never raises.
         Args:
             spell: A Spell (or a stand-in exposing the same attributes).
         Returns:
-            Tuple[List[Tuple[str, str]], List[Tuple[str, str]], int]: Errors in order,
-                gating warnings in order, and the count of the other warnings.
+            Tuple[List[Tuple[str, str]], int]: Errors in order, and the count of the
+                warnings.
         """
         errors: List[Tuple[str, str]] = []
-        gating: List[Tuple[str, str]] = []
         warnings = 0
         for issue in cls._phase4_issues(spell):
             severity = cls._read_text(issue, "severity")
@@ -293157,15 +293977,12 @@ class SpellbookValidationError(RuntimeError):
             if severity == "error":
                 errors.append((code, cls._read_text(issue, "message") or repr(issue)))
             elif severity == "warning":
-                if code in cls.GATING_WARNING_CODES:
-                    gating.append((code, cls._read_text(issue, "message") or repr(issue)))
-                else:
-                    warnings += 1
+                warnings += 1
         for diagnostic in cls._read_list(cls._read_attr(spell, "validation_result_phase6"), "errors"):
             entry = cls._diagnostic_error(diagnostic)
             if entry is not None:
                 errors.append((entry[0], entry[1]))
-        return errors, gating, warnings
+        return errors, warnings
 
     @classmethod
     def _phase4_issues(cls, spell: Any) -> List[Any]:
@@ -293337,15 +294154,16 @@ END FILE: src/melder/utilities/custom_exceptions/storage_folder_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/custom_exceptions/unresolved_input_error.py
-CONTENT SHA256: 3016d8939a42def6a825fe695b8050f3c7b1ed695c462b810defcb31f3679da8
+CONTENT SHA256: 6b0486ca6ea6c79c79bc8f77e97cdd3a1742b2f84e3b32f671448e3ac8487fb2
 SOURCE ENCODING: utf-8
 ================================================================================
 import annotationlib
 import inspect
 import types
 import typing
-from typing import TYPE_CHECKING, Any, Collection, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Collection, Dict, List, Optional, Tuple, Union
 
+from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
 from melder.aether.conduit.meld.contracts.spell_map import SpellMap
 from melder.aether.spellbook.spell_compiler.dag.socket_kind import SocketKind
 from melder.aether.spellbook.spell_compiler.phases.compiler_phase_3 import CompilerPhase3
@@ -293371,8 +294189,11 @@ class UnresolvedInputError(MeldExecutionError):
         Constructing an object whose Phase-3 topology carries an UNRESOLVED_INPUT
         socket (a single typed dependency no registered spell provides, or - since
         2026-11-16, GitHub #329 - a SpellMap default whose address has nothing
-        bound), and the constructing call's overrides did not supply that
-        parameter. It fires only
+        bound), or, since 0.2.8367 (GitHub #532), a SpellContract default that no
+        conduit has filled for the Spellbook of the melded class; and nobody
+        supplied that parameter, neither the constructing call's overrides nor the
+        override of the SpellMap or SpellContract that asks for the object. It
+        fires only
         when that object is actually built: a stored (reused) object never demands
         its unresolved inputs, and conjure succeeds regardless. It is decided before
         construction: the many_only and generalized plans raise it before building
@@ -293389,7 +294210,10 @@ class UnresolvedInputError(MeldExecutionError):
         the message names each such address and the lookup that reaches it, and
         `hidden_spell_ids` lists those spells (2026-11-07). For a SpellMap
         parameter the message names the SpellMap as written and asks for a spell
-        at that address; binding one there re-gates the consumer.
+        at that address; binding one there re-gates the consumer. For a
+        SpellContract parameter it names the contract and the Spellbook that has to
+        get the provider from a linked conduit; contracting one re-gates the
+        consumer as well.
 
     Contract:
         - A `MeldExecutionError`: code that catches `MeldExecutionError` keeps
@@ -293398,8 +294222,8 @@ class UnresolvedInputError(MeldExecutionError):
         - `expected_type` is the parameter annotation's display name, read from the
           constructor signature on the failure path (Optional and forward references
           unwrapped); the lowercased frame key is used only if that is unreadable.
-          For a parameter whose default is a SpellMap it is that SpellMap rendered
-          as written (`_spellmap_address_name`), whatever the annotation.
+          For a parameter whose default is a SpellMap or a SpellContract it is that
+          default rendered as written (`_address_name`), whatever the annotation.
         - `unresolved_params` lists every missing unresolved parameter of the
           consumer, in signature order.
         - `inner` is None: nothing has been called when it is raised.
@@ -293438,9 +294262,10 @@ class UnresolvedInputError(MeldExecutionError):
     AGENT_PURPOSE:
         access: public. Raised at meld when an object whose typed parameter has no
         registered provider, or whose SpellMap default's address has nothing bound,
-        is built without that value; supply it by override (root key, `>param` path
-        key or `**param`), or bind a provider for expected_type (for a SpellMap, a
-        spell at its address).
+        or whose SpellContract default no conduit has filled, is built without that
+        value; supply it by override (root key, `>param` path key or `**param`), or
+        bind a provider for expected_type (for a SpellMap, a spell at its address;
+        for a SpellContract, contract one from a linked conduit).
     """
 
     __slots__ = (
@@ -293552,20 +294377,23 @@ class UnresolvedInputError(MeldExecutionError):
         return repr(annotation)
 
     @staticmethod
-    def _spellmap_address_name(spell_map: SpellMap) -> str:
+    def _address_name(default: Union[SpellMap, SpellContract]) -> str:
         """
-        Render a SpellMap default as written: the expected-type text of a SpellMap socket.
+        Render a SpellMap or a SpellContract as written: the expected-type text of its parameter.
 
         Purpose:
             One naming rule for a SpellMap parameter in the Phase-4
             UNRESOLVED_INPUT warning and in this error (2026-11-16, GitHub #329: a
             SpellMap that matches nothing waits as an unresolved input), so both
-            name the address the consumer asks for rather than its annotation.
+            name the address the consumer asks for rather than its annotation. A
+            SpellContract that nothing fills is named the same way (0.2.8367,
+            GitHub #532).
 
         Contract:
-            - `SpellMap(<spell>, spellframe=<frame>, binding_name=<name>)` with the
-              fields the descriptor carries, in that order; a field that is None is
-              left out, and the override payload is never shown.
+            - `SpellMap(<spell>, spellframe=<frame>, binding_name=<name>)`, or
+              `SpellContract(...)`, with the fields the descriptor carries, in that
+              order; a field that is None is left out, and the override payload is
+              never shown.
             - A string (a category frame) renders with quotes; a function or
               method spell by its `__qualname__`; any other object as
               `expected_type_name` renders it (a class or Protocol by its
@@ -293573,12 +294401,12 @@ class UnresolvedInputError(MeldExecutionError):
             - Pure: no lookups, no side effects.
 
         Args:
-            spell_map:
-                The parameter's SpellMap default.
+            default:
+                The parameter's default.
 
         Returns:
             str: For example `SpellMap(spellframe='spectrum', binding_name='ServiceBuilder')`
-            or `SpellMap(ServiceBuilder)`.
+            or `SpellContract(ServiceBuilder)`.
         """
         def render(value: object) -> str:
             """Quote a string; name a function or method by its qualified name, any other object as an annotation."""
@@ -293589,16 +294417,21 @@ class UnresolvedInputError(MeldExecutionError):
             return UnresolvedInputError.expected_type_name(value)
 
         parts: List[str] = []
-        if spell_map.spell is not None:
-            parts.append(render(spell_map.spell))
-        if spell_map.spellframe is not None:
-            parts.append(f"spellframe={render(spell_map.spellframe)}")
-        if spell_map.binding_name is not None:
-            parts.append(f"binding_name={spell_map.binding_name!r}")
-        return f"SpellMap({', '.join(parts)})"
+        if default.spell is not None:
+            parts.append(render(default.spell))
+        if default.spellframe is not None:
+            parts.append(f"spellframe={render(default.spellframe)}")
+        if default.binding_name is not None:
+            parts.append(f"binding_name={default.binding_name!r}")
+        return f"{type(default).__name__}({', '.join(parts)})"
 
     @classmethod
-    def for_unsupplied(cls, spell: Spell, param_names: Collection[str]) -> UnresolvedInputError:
+    def for_unsupplied(
+            cls,
+            spell: Spell,
+            param_names: Collection[str],
+            melded: Optional[Spell] = None,
+    ) -> UnresolvedInputError:
         """
         Build the error for unresolved inputs a plan knows are unsupplied, before any construction.
 
@@ -293608,15 +294441,21 @@ class UnresolvedInputError(MeldExecutionError):
             calling a constructor that must fail.
 
         Contract:
-            - Selects the consumer's UNRESOLVED_INPUT sockets named in
-              `param_names` from its live Phase-3 topology and builds the message
-              and fields in signature order; `inner` is None (nothing was called).
+            - Selects the consumer's UNRESOLVED_INPUT and SPELL_CONTRACT sockets
+              named in `param_names` from its live Phase-3 topology and builds the
+              message and fields in signature order; `inner` is None (nothing was
+              called).
 
         Args:
             spell:
                 The consumer about to be built.
             param_names:
-                Its UNRESOLVED_INPUT parameters that the call does not supply.
+                Its UNRESOLVED_INPUT and SPELL_CONTRACT parameters that nobody
+                supplies.
+            melded:
+                The spell whose meld builds the consumer; its Spellbook is the one
+                that a SpellContract asks. None, the default, for the consumer
+                itself.
 
         Raises:
             RuntimeError:
@@ -293631,29 +294470,36 @@ class UnresolvedInputError(MeldExecutionError):
         missing: List[SpellSocketDescriptor] = []
         if topology is not None:
             for socket in topology.sockets:
-                if socket.socket_kind is SocketKind.UNRESOLVED_INPUT and socket.param_name in wanted:
+                if socket.param_name in wanted and (
+                        socket.socket_kind is SocketKind.UNRESOLVED_INPUT
+                        or socket.socket_kind is SocketKind.SPELL_CONTRACT
+                ):
                     missing.append(socket)
         if not missing:
             raise RuntimeError(
                 f"{spell.spell_name} has no unresolved input named {sorted(wanted)!r}; its plan is stale."
             )
-        return cls._from_missing_sockets(spell, missing)
+        return cls._from_missing_sockets(spell, missing, spell if melded is None else melded)
 
     @classmethod
     def _from_missing_sockets(
             cls,
             spell: Spell,
             missing: List[SpellSocketDescriptor],
+            melded: Spell,
     ) -> UnresolvedInputError:
         """
-        Build the error from the consumer's missing UNRESOLVED_INPUT sockets.
+        Build the error from the consumer's missing sockets.
 
         Contract:
             - The first missing socket (lowest position) names the type; the
               others are listed as "Also not supplied".
-            - When the first socket's parameter defaults to a SpellMap
-              (`_constructor_spell_map`; 2026-11-16, GitHub #329), the text names
-              that SpellMap (`_spellmap_address_name`) and asks for a spell at its
+            - When the first socket's parameter defaults to a SpellContract
+              (`_constructor_descriptor`; 0.2.8367, GitHub #532), the text names
+              that contract and the Spellbook that lacks its provider
+              (`_contract_message`).
+            - When it defaults to a SpellMap (2026-11-16, GitHub #329), the text
+              names that SpellMap (`_address_name`) and asks for a spell at its
               address. No class-lookup search runs for it: Phase 3 records a
               SpellMap's HIDDEN_PROVIDER shape itself, and a framed bind of its
               class re-gates the consumer into that refusal.
@@ -293666,7 +294512,8 @@ class UnresolvedInputError(MeldExecutionError):
 
         Args:
             spell: The consumer.
-            missing: Its unsupplied UNRESOLVED_INPUT sockets (any order; sorted here).
+            missing: Its unsupplied sockets (any order; sorted here).
+            melded: The spell whose meld builds the consumer.
 
         Returns:
             UnresolvedInputError: The error to raise.
@@ -293675,10 +294522,13 @@ class UnresolvedInputError(MeldExecutionError):
         first = missing[0]
         consumer = spell.spell_name
         param_name = first.param_name
-        spell_map = cls._constructor_spell_map(spell, first)
+        default = cls._constructor_descriptor(spell, first)
         candidates: List[Dict[str, Optional[str]]] = []
-        if spell_map is not None:
-            expected_type = cls._spellmap_address_name(spell_map)
+        if isinstance(default, SpellContract):
+            expected_type = cls._address_name(default)
+            message = cls._contract_message(consumer, param_name, default, melded.spell_name)
+        elif default is not None:
+            expected_type = cls._address_name(default)
             message = (
                 f"{consumer}.{param_name} asks for the spell its default {expected_type} names, but nothing is bound "
                 f"there and this meld did not supply it. Supply it with override={{{param_name!r}: ...}} when "
@@ -293748,24 +294598,57 @@ class UnresolvedInputError(MeldExecutionError):
         )
 
     @staticmethod
-    def _constructor_spell_map(spell: Spell, socket: SpellSocketDescriptor) -> Optional[SpellMap]:
+    def _contract_message(consumer: str, param_name: str, contract: SpellContract, melded_name: str) -> str:
         """
-        Read the SpellMap one unresolved parameter defaults to, from the consumer's constructor signature.
+        Word the error for a parameter whose SpellContract nothing fills.
+
+        Contract:
+            - Names the parameter, the contract as written and by its key, the
+              Spellbook that lacks the provider, and both ways out.
+            - Pure; reads only the arguments.
+
+        Args:
+            consumer: The consumer's spell name.
+            param_name: The first missing parameter.
+            contract: Its default.
+            melded_name: The name of the spell whose meld builds the consumer.
+
+        Returns:
+            str: The message, without the "Also not supplied" tail.
+        """
+        frame_key, binding_key = contract.canonical_key
+        return (
+            f"{consumer}.{param_name} is left open by its {UnresolvedInputError._address_name(contract)}, and nothing "
+            f"fills it: no active spell with that frame and binding name (frame_key={frame_key!r}, "
+            f"binding_key={binding_key!r}) is contracted to the Spellbook of {melded_name}, and this meld did not "
+            "supply it. Contract one there from a linked conduit (add_index_to_contract, or add_spell_to_contract for "
+            f"one version) and meld again. Or supply it with override={{{param_name!r}: ...}} when melding {consumer}, "
+            f"or a path key ending in '>{param_name}' (or '**{param_name}') when {consumer} is built as a dependency."
+        )
+
+    @staticmethod
+    def _constructor_descriptor(
+            spell: Spell,
+            socket: SpellSocketDescriptor,
+    ) -> Union[SpellMap, SpellContract, None]:
+        """
+        Read the SpellMap or SpellContract one missing parameter defaults to, from the consumer's constructor signature.
 
         Contract:
             - Returns the parameter's default when it is a `SpellMap` (2026-11-16,
               GitHub #329: a SpellMap that matches nothing is an UNRESOLVED_INPUT
-              socket), otherwise None - including when the signature cannot be
+              socket) or a `SpellContract` (0.2.8367, GitHub #532), otherwise
+              None - including when the signature cannot be
               read (TypeError, ValueError) or has no such parameter.
             - Reads the default by identity; it is never called or copied.
             - Failure path only.
 
         Args:
             spell: The consumer whose construction failed.
-            socket: One of its missing UNRESOLVED_INPUT sockets.
+            socket: One of its missing sockets.
 
         Returns:
-            Optional[SpellMap]: The SpellMap default, or None.
+            Union[SpellMap, SpellContract, None]: The default, or None.
         """
         try:
             signature = inspect.signature(
@@ -293775,10 +294658,12 @@ class UnresolvedInputError(MeldExecutionError):
         except (TypeError, ValueError):
             return None
         parameter = signature.parameters.get(socket.param_name)
-        if parameter is None or not isinstance(parameter.default, SpellMap):
+        if parameter is None:
             return None
-        spell_map: SpellMap = parameter.default
-        return spell_map
+        if isinstance(parameter.default, (SpellMap, SpellContract)):
+            default: Union[SpellMap, SpellContract] = parameter.default
+            return default
+        return None
 
     @staticmethod
     def _constructor_annotation(spell: Spell, socket: SpellSocketDescriptor) -> object:
@@ -301773,7 +302658,7 @@ END FILE: src/melder/utilities/helpers/class_wraps.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/helpers/general_helpers.py
-CONTENT SHA256: 9cbb796bacc003e28844a91505862127c3fce8c667c8b24871b5bf195c09f55e
+CONTENT SHA256: 4cb8504cd8776bd95eb5282a23c81f6868f64f557e4dcdd82ccdb345f73a2549
 SOURCE ENCODING: utf-8
 ================================================================================
 from enum import Enum
@@ -302046,6 +302931,9 @@ class SpellInputUtils:
             - Lowercases the resolved name: a class/Protocol uses `__name__`, a
               string uses itself, anything else falls back to `str(frame)`.
               Cached (`lru_cache`), so repeated identical frames are cheap.
+            - The cache holds the frame itself, which can be a class of the
+              program. `Aether.cleanup()` empties it at its end (0.2.8367, GitHub
+              #492); until then it kept up to 64 of them alive for good.
 
         Returns:
             str: Lowercased string used as the "frame" component of the key.

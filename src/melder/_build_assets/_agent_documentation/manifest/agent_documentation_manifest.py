@@ -19,8 +19,8 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8366"
-SOURCE_SHA256 = "34e1bc3db07573448fa591e4f9c46be18635beb1a0c65568a5f668b0c1e5e578"
+BUILT_FOR_VERSION = "0.2.8367"
+SOURCE_SHA256 = "6c53f9220f055473fd9635eae9e60ca086746faecc18a8c49dcc6f0e75c586f7"
 MARKED_COUNT = 491
 EXEMPT_COUNT = 142
 PENDING_COUNT = 19
@@ -487,7 +487,7 @@ AGENT_METADATA = {
     ('melder.utilities.custom_exceptions.spell_space_scope_error', 'SpellSpaceScopeError'): ('public', 'access: public. Raised when a unique_per_spell_space spell is resolved with no active SpellSpace, or a SpellSpace is used cross-conduit or after close; enter conduit.enter_spellspace() first.'),
     ('melder.utilities.custom_exceptions.spellbook_validation_error', 'SpellbookValidationError'): ('public', "access: public. The build-time 'your graph is broken' error from conjure/meld; the message lists each broken spell's errors by name with a fix, plus whole-graph errors. Fix the binding, not the validator."),
     ('melder.utilities.custom_exceptions.storage_folder_error', 'StorageFolderError'): ('public', "access: public. Raised when a checkpoint or formation can't be written to Melder's data folder (an OSError). Make the named folder writable, or set MELDER_HOME / AetherConfiguration.with_melder_home(path); then flush again."),
-    ('melder.utilities.custom_exceptions.unresolved_input_error', 'UnresolvedInputError'): ('public', "access: public. Raised at meld when an object whose typed parameter has no registered provider, or whose SpellMap default's address has nothing bound, is built without that value; supply it by override (root key, `>param` path key or `**param`), or bind a provider for expected_type (for a SpellMap, a spell at its address)."),
+    ('melder.utilities.custom_exceptions.unresolved_input_error', 'UnresolvedInputError'): ('public', "access: public. Raised at meld when an object whose typed parameter has no registered provider, or whose SpellMap default's address has nothing bound, or whose SpellContract default no conduit has filled, is built without that value; supply it by override (root key, `>param` path key or `**param`), or bind a provider for expected_type (for a SpellMap, a spell at its address; for a SpellContract, contract one from a linked conduit)."),
     ('melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict', 'WeakConcurrentDict'): ('public', 'access: public. Dict with STRONG keys and WEAK values - putting an object in never keeps it alive, so use it as a cache, not a store. An entry can die between two statements, so `k in d` then `d[k]` may raise DeadReferenceError. Dead entries stay visible until pruned; freeze() speeds reads but does not stop collection.'),
     ('melder.utilities.data_structures.weak_data_structures.weak_concurrent_list', 'WeakConcurrentList'): ('public', 'access: public. Ordered container holding elements WEAKLY - it never keeps its contents alive. Indices are NOT stable: entries vanish on collection, so iterate directly rather than by index, and expect DeadReferenceError from a stale one.'),
     ('melder.utilities.data_structures.weak_data_structures.weak_concurrent_set', 'WeakConcurrentSet'): ('public', 'access: public. Set holding members WEAKLY - membership is a question about lifetime, since a member nothing else references drops out on its own. `x in s` is point-in-time and len() is advisory unless you just pruned. freeze() speeds reads but does not stop collection.'),
