@@ -1744,7 +1744,9 @@ class Crystallizer(Cleanable):
             when the installed policy enables it; bind-time fingerprints are
             recorded independently of that opt-in. The record key follows the
             regime in force: under per-frame spell ids the crystal is keyed
-            "<spell_id>@<frame>" (0.2.8214).
+            "<spell_id>@<frame>" (0.2.8214). The Aether's `InstalledPackages`
+            is lent to the analysis, so the record of an installed class names
+            the package that its spell_id counts (GitHub #523).
 
         Args:
             spell:
@@ -1771,6 +1773,7 @@ class Crystallizer(Cleanable):
                 self._configuration.site_package_dependency_descent
             ),
             per_frame_custody=not self._aether.process_wide_unique_spell_ids,
+            installed_packages=self._aether._installed_packages,
         )
 
 

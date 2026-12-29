@@ -1,4 +1,4 @@
-# Melder 0.2.8364
+# Melder 0.2.8365
 
 **Unreleased**
 
@@ -389,6 +389,17 @@ It's faster, too. Until now, every Spellbook searched all installed packages aga
 A program can also upgrade a package while it runs. Once a module of that package is loaded again with
 `importlib.reload`, its classes count with the new version, and get ids of their own. So the new class can be bound
 beside the old one, or staged with `bind_inactive` and notched to (GitHub issue #526).
+
+**The record of a saved class names the same package now** (GitHub issue #523). With the Crystallizer on, that record
+says which installed package a class comes from, and in which version. You find it in a checkpoint, and under
+`distribution_provenance` in what `describe()` returns for a saved class. Until now, it named the first package in the
+alphabet that shares the first part of the name.
+
+- `all_distributions` has only the right package. Until now, it listed all that share the first part of the name.
+- A name can be spelled like the import, such as `pygments` in place of `Pygments`. It's the same package.
+- What you saved before still loads, and keeps what it says.
+
+The first bind of such a class is faster, too: with 66 packages installed, it takes about 220 milliseconds less.
 
 ## A class that needs a spell space is refused with the reason, and only while it needs one
 
@@ -854,7 +865,8 @@ external storage point to it, and the troubleshooting page has two more rows (Gi
 The README, the guides on checkpoints, restore, storage and external storage, the operating sheet for agents and six
 lessons say that each checkpoint holds the whole recorded world, and what that takes on the disk and in a database
 (GitHub issue #512). The expert lesson "A world that outlives its own runtime" loads its world when it runs as a script,
-too. The guide on restore says how a program in one file is known (GitHub issue #515).
+too. The guide on restore says how a program in one file is known (GitHub issue #515). The guides on checkpoints,
+persistence and restore also say that only a dynamic world is saved (GitHub issue #521).
 
 The guide on managed spells says to give each object back once, because Melder doesn't check it: an object that was given
 back twice is in the pool twice, and two holders can get it (GitHub issue #476). It also says what an `override` does to
@@ -868,4 +880,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `StorageFolders` and its error `StorageFolderError`, the loader's `LoadCollisions`, and the binding pipeline's
 `InstalledPackages` with its value `InstalledPackage` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8364.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8365.

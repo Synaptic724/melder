@@ -15,6 +15,9 @@ Runtime identities are rebuilt; the translation information connects recorded an
 new identities. The separate research-record JSON lesson preserves the identity
 of the record it hydrates. Those are different contracts.
 
+Only a dynamic world is recorded. Your program builds an automatic one anew at every
+start, so a checkpoint doesn't hold it, and a load says "complete" and builds nothing.
+
 Preflight can refuse a load before anything is built, for example when a module can't
 be imported any more. The error names every reason.
 

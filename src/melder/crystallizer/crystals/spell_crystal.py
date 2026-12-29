@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 if TYPE_CHECKING:
+    from melder.aether.spellbook.bind.installed_packages import InstalledPackages
     from melder.aether.spellbook.spell import Spell
     from melder.crystallizer.crystal_analysis.crystal_analysis_result import (
         CrystalAnalysisResult,
@@ -177,6 +178,7 @@ class SpellCrystal(Cleanable):
             retain_user_sources: bool = False,
             site_package_dependency_descent: bool = True,
             per_frame_custody: bool = False,
+            installed_packages: Optional[InstalledPackages] = None,
     ) -> None:
         """
         Initialize one spell-targeted module dependency manifest.
@@ -195,7 +197,8 @@ class SpellCrystal(Cleanable):
               walk, and synthetic harvest to a single-use `CrystalAnalyzer`
               and stores the returned result (V3 carrier law).
             - Does not retain the live `Spell`, the live root target
-              reference, or the analyzer after construction.
+              reference, the analyzer or `installed_packages` after
+              construction.
             - Captures resolved disposal names in execution order. This detached
               persistence value does not sort or reapply book policy.
             - Captures native resolution capability so replay cannot enable a definition.
@@ -250,6 +253,12 @@ class SpellCrystal(Cleanable):
                 where one spell id may be bound in several frames); False
                 (default) keys it by the spell id alone, as process-wide
                 worlds always have been.
+            installed_packages:
+                The Aether's, which the analyzer asks for the package that
+                an installed class comes from, so the record names the one
+                that the spell_id counts (GitHub #523). The crystallizer
+                facade passes it. None lets the analysis look it up with
+                one of its own.
 
         Returns:
             None.
@@ -423,6 +432,7 @@ class SpellCrystal(Cleanable):
             site_package_root_paths=self._site_package_root_paths,
             retain_user_sources=retain_user_sources,
             site_package_dependency_descent=site_package_dependency_descent,
+            installed_packages=installed_packages,
         )
         try:
             self._analysis: CrystalAnalysisResult = analyzer.analyze_spell_root(

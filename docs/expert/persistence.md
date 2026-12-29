@@ -5,6 +5,9 @@ Prerequisites: [checkpoint entry points](../advanced/checkpoints.md) and
 information and source custody. A checkpoint is not a serialization of your live
 application objects or their arbitrary mutable state.
 
+Only a dynamic world is recorded. Your program builds an automatic one anew at every
+start, so a checkpoint doesn't hold it, and a load says "complete" and builds nothing.
+
 ## Setup order is part of the example
 
 For the recorded dynamic-world examples, activate custody and research first,

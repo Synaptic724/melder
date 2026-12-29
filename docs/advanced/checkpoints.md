@@ -7,6 +7,9 @@ Configure and activate Crystallizer before creating checkpoints. The creation
 lesson gets a checkpoint ID, lists it, describes it, and confirms that another
 checkpoint receives a different ID.
 
+Only a dynamic world is recorded. Your program builds an automatic one anew at every
+start, so a checkpoint doesn't hold it, and a load says "complete" and builds nothing.
+
 ## Know which operation completed
 
 | Operation | What you can conclude |

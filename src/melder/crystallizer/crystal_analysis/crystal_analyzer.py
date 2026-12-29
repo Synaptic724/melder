@@ -23,7 +23,7 @@ import sys
 import threading
 from collections import OrderedDict
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.crystallizer.synthetic_module import SyntheticModule
@@ -74,6 +74,9 @@ from melder.crystallizer.crystal_analysis.strategies.export_surface_strategy imp
 from melder.crystallizer.crystal_analysis.strategies.dependency_view_strategy import (
     DependencyViewStrategy,
 )
+
+if TYPE_CHECKING:
+    from melder.aether.spellbook.bind.installed_packages import InstalledPackages
 
 
 MemoizedModuleFactKey = Tuple[int, str]
@@ -267,6 +270,7 @@ class CrystalAnalyzer(Cleanable):
             fact_strategies: Optional[Sequence[CrystalFactStrategy]] = None,
             retain_user_sources: bool = False,
             site_package_dependency_descent: bool = True,
+            installed_packages: Optional[InstalledPackages] = None,
     ) -> None:
         """
         Initialize one analyzer with its strategy families.
@@ -327,6 +331,12 @@ class CrystalAnalyzer(Cleanable):
                 provenance-carrying leaves with no source read. The
                 shipped default lives on CrystallizerConfiguration
                 (False) and threads through SpellCrystal.
+            installed_packages:
+                The Aether's, which the default custody chain asks for the
+                package of a site-package module (GitHub #523). It's only
+                handed on, never kept or ended here. None lets that
+                strategy make one of its own. A supplied chain doesn't
+                get it.
 
         Returns:
             None.
@@ -367,7 +377,7 @@ class CrystalAnalyzer(Cleanable):
                     user_source_root_paths,
                     environment_root_paths=environment_root_paths,
                 ),
-                SitePackageCustodyStrategy(site_package_root_paths),
+                SitePackageCustodyStrategy(site_package_root_paths, installed_packages),
                 BinaryUnknownCustodyStrategy(),
             ]
             if fact_strategies is None:
