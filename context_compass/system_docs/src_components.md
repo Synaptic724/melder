@@ -6068,8 +6068,8 @@ Key Files (C1):
   (`cluster:{name}:{owner_id}:{spell_id}`) so a member's leave removes only cluster-created contracts (since 0.2.8370
   the cluster's end takes back what it lent too, GitHub #527, and a link that a pull made for a dependency ends once
   nothing else is lent over it, `ConduitWard._give_back_over_link`; since 0.2.8372 a leave also ends a link to the
-  leaver that it has emptied), and defaults permissions to `spell.permissions` (fallback "create") with optional
-  dependency linking.
+  leaver that it has emptied), and asks for `Permissions.for_lending(spell.permissions)` (since 0.2.8371: `create` for a
+  spell bound with `block`) with optional dependency linking.
 - Conduit link/sever operations fire `on_conduit_post_link` and
   `on_conduit_post_unlink` hooks when configured.
 - `SpellContract` declares late-bound sockets in dynamic mode; conduit linking
@@ -10887,7 +10887,7 @@ Purpose:
 Contract/Interface:
 - `handle_join`, `handle_leave`, `share_to_borrower`.
 - `share_to_borrower` calls `Conduit.add_spell_to_contract` with permissions from
-  `spell.permissions` (defaults to "create" if missing) and dependency linking
+  `Permissions.for_lending(spell.permissions)` (since 0.2.8371) and dependency linking
   controlled by `auto_link_dependencies`.
 - `share_to_borrower` uses a cluster-scoped `root_spell_id` (`cluster:{name}:{owner_id}:{spell_id}`) so a member's leave
   removes only cluster-created contracts and so does the cluster's end (0.2.8370, GitHub #527): `_give_back_shares`
