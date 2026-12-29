@@ -33,8 +33,8 @@ above the broken one has an entry of its own.
 `src_architecture.md`: the same passages where it states them. The source graph: the changed nodes.
 
 ## Validation
-Each row of the plan's table as a test that fails first; a restart from the cache; every lifetime; every order of filling
-the hole; a meld on another thread while a check runs.
+Each row of the plan's table as a test that fails first; a restart from the cache; every lifetime; every order of
+filling the hole; a meld on another thread while a check runs.
 
 ## Unknowns
 1. Left to the redesign (#531): while a whole check runs, melds on other threads can fail with internal errors (#392,
