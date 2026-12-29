@@ -2,13 +2,13 @@
   "corpora": {
     "other": {
       "bundle": {
-        "bytes": 4073865,
-        "lines": 87804,
+        "bytes": 4077218,
+        "lines": 87888,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "82ac6f3edf2264d5c56054c9d4d0529ade1796d7d741a1152512bf530736ae0a"
+        "sha256": "ff1f31dc7d93aaf132d036240a2c5b2be3fbce7f9bb21518f5583f922c917f8a"
       },
-      "content_bytes": 3824410,
-      "content_lines": 84222,
+      "content_bytes": 3827763,
+      "content_lines": 84306,
       "file_count": 447,
       "files": {
         ".gitattributes": {
@@ -390,9 +390,9 @@
           "source_encoding": "utf-8"
         },
         "README.md": {
-          "content_bytes": 75070,
-          "content_lines": 1593,
-          "content_sha256": "ae7cd1f46c47b30defb1cfe5b3cc539178a2e4a2ce2cad919526a00af65f09d8",
+          "content_bytes": 78273,
+          "content_lines": 1674,
+          "content_sha256": "e13043f8deedfca2983231d7f4d252ecc161924e1a3fc66b7c6b05bc51cc2e0a",
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/01_beginner/01_hello_meld.py": {
@@ -2664,9 +2664,9 @@
           "source_encoding": "utf-8"
         },
         "release_docs/next_version_release.md": {
-          "content_bytes": 66367,
-          "content_lines": 910,
-          "content_sha256": "cfae59d5ac1cf1819af51b8b48670c04ea7292a430709a7379cb59496e322cc9",
+          "content_bytes": 66517,
+          "content_lines": 913,
+          "content_sha256": "3f86ffe8f30f216f34a19d0da186805d430d55f6879143d3e40955c705c090e2",
           "source_encoding": "utf-8"
         },
         "requirements.txt": {
@@ -2698,9 +2698,9 @@
         "bytes": 75468,
         "lines": 469,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "d91d02c3c52e894fa04a857127c81e133f2ce337ff1665e0c5c67597226930d5"
+        "sha256": "8f5a09bad7260512f2dba6849b4a48b06b161256e5677d775eff988d113f4479"
       },
-      "source_fingerprint": "5c061062e01d3b383af959e496415b231824e6e35b49f147b02469b08369b7fb"
+      "source_fingerprint": "dbf3186b7b0f055a0766e25294872f21e6a5996a187fba8d4bd976872b451179"
     },
     "src": {
       "bundle": {

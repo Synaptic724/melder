@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 5c061062e01d3b383af959e496415b231824e6e35b49f147b02469b08369b7fb
+SOURCE FINGERPRINT: dbf3186b7b0f055a0766e25294872f21e6a5996a187fba8d4bd976872b451179
 FILE COUNT: 447
 
 ================================================================================
@@ -9088,7 +9088,7 @@ END FILE: NOTICE
 ================================================================================
 ================================================================================
 BEGIN FILE: README.md
-CONTENT SHA256: ae7cd1f46c47b30defb1cfe5b3cc539178a2e4a2ce2cad919526a00af65f09d8
+CONTENT SHA256: e13043f8deedfca2983231d7f4d252ecc161924e1a3fc66b7c6b05bc51cc2e0a
 SOURCE ENCODING: utf-8
 ================================================================================
 <div align="center">
@@ -9768,6 +9768,87 @@ with book.conjure() as root:
 
 Expected outcome: both assertions pass, with no printed output. The child scope
 ends first, then the root; a child does not create another book or another root.
+
+## 🟡 Purge One Target, Keep the Rest
+<sub>**Intermediate.** Dispose what's live for one address. The binding and the
+scope stay.</sub>
+
+`cleanup()` ends a whole scope. `purge()` disposes what Melder holds for **one
+target** and leaves the rest alone: the binding, the compiled graph, and the
+scope itself. When one object goes bad, you replace that object. You don't build
+a second container around it:
+
+```python
+import melder as md
+
+
+class Connection:
+    """A link that can die while the program runs."""
+
+    def __init__(self) -> None:
+        self.alive = True
+
+    def close(self) -> None:
+        self.alive = False
+
+
+class Importer:
+    """Refuses to start on a dead connection."""
+
+    def __init__(self, connection: Connection) -> None:
+        if not connection.alive:
+            raise ConnectionError("dead connection")
+        self.connection = connection
+
+
+book = md.Spellbook()
+book.bind(spell=Connection, existence="unique", disposal_method_names=["close"])
+book.bind(spell=Importer, existence="many")
+
+with book.conjure() as conduit:
+    old = conduit.meld("Connection")
+    old.alive = False                             # the other side hung up
+
+    try:
+        conduit.meld("Importer")                  # fails every time: same Connection
+    except md.MeldExecutionError:
+        assert conduit.purge("Connection") == 1   # disposed, and no longer held
+
+    importer = conduit.meld("Importer")           # same conduit, fresh Connection
+    assert importer.connection is not old
+```
+
+Expected outcome: both assertions pass, with no printed output.
+
+`purge` takes the same selectors as `meld` and returns how many objects it
+removed. By default (`purge_all=True`) that's every one that this scope holds for
+the target. To retire a single object, pass it:
+`conduit.purge(job, purge_all=False)`.
+
+**Purge does not cascade.** It disposes the target you name, with that target's
+own disposal methods. What the object was built with stays until you purge that,
+too. So does whatever was built with *it*: a `unique` service that took the old
+connection goes on holding it. One call doesn't unwind a whole build. You purge
+each part that went bad.
+
+What it leaves alone:
+
+- **A `many` without disposal methods.** Melder doesn't track those, so there's
+  nothing to purge, and you get `0`.
+- **Other scopes.** A conduit never reaches into an active spell space. Call
+  `space.purge(...)` there. A shared object is purged by the conduit that owns it.
+- **Managed spells.** You get `0`. Their objects go back to the pool instead.
+- **An object that you supplied.** Its registration keeps it: nothing gets
+  closed, and the next `meld()` hands out the same one.
+
+> **It's not a toy.** Purge asks nobody and tells nobody. Code that still holds
+> the object keeps its reference, and that object is closed now. Know who has it
+> before you purge it.
+
+The [scopes guide](https://github.com/Synaptic724/melder/blob/prod/docs/intermediate/scopes.md#purge-creations-while-keeping-the-scope)
+says who may purge which lifetime, and
+[lesson 39](https://github.com/Synaptic724/melder/blob/prod/UX_and_AIX_experiences/02_intermediate/39_purge_unneeded_objects.py)
+runs it all, spell spaces included.
 
 ## 🟡 Managed Spell Quantities
 <sub>**Intermediate.** Lease, reset, and reuse objects across requests.</sub>
@@ -85801,7 +85882,7 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: cfae59d5ac1cf1819af51b8b48670c04ea7292a430709a7379cb59496e322cc9
+CONTENT SHA256: 3f86ffe8f30f216f34a19d0da186805d430d55f6879143d3e40955c705c090e2
 SOURCE ENCODING: utf-8
 ================================================================================
 # Melder 0.2.8366
@@ -86706,6 +86787,9 @@ back twice is in the pool twice, and two holders can get it (GitHub issue #476).
 the limit. The README, the guide on registration and the operating sheet for agents say that the parents of a Protocol
 are checked, too (GitHub issues #459 and #461). The new internal `InstalledPackages` documents which package a module
 comes from, and belongs to the Aether (GitHub issues #463, #486 and #526).
+
+The README has a section on `purge`: it disposes what Melder holds for one target, it doesn't cascade, and what it leaves
+alone (GitHub issue #543).
 
 The internal-bind guard manifest holds 652 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
