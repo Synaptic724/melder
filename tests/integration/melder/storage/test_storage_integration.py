@@ -1,13 +1,14 @@
 """
 Real processes, and the folders that they write into (0.2.8354, GitHub #488 and #506).
 
-Each program here is a process of its own, with a `MELDER_HOME` that only it and its siblings use.
+Each program here is a process of its own, with a `MELDER_HOME` that only it and its siblings use. One has none, and
+stores where programs store on the system that runs this test (GitHub #513).
 """
 import os
 import subprocess
 import sys
 from pathlib import Path
-from typing import List, Set
+from typing import Dict, List, Optional, Set
 
 import pytest
 
@@ -38,20 +39,26 @@ except OSError as error:
 '''
 
 
-def _start(code: str, home: str, folder: Path, *flags: str) -> subprocess.Popen:
+def _start(code: str, home: Optional[str], folder: Path, *flags: str, **variables: str) -> subprocess.Popen:
     """
     Start one program.
 
     Args:
         code: What it does.
-        home: The `MELDER_HOME` that it gets.
+        home: The `MELDER_HOME` that it gets. None for a program without one.
         folder: The folder that it runs in.
         flags: More flags for Python.
+        variables: More environment variables, which count in place of the real ones.
 
     Returns:
         subprocess.Popen: The running program.
     """
-    surroundings = dict(os.environ, MELDER_HOME=home, PYTHONPATH=str(Path(melder.__file__).resolve().parents[1]))
+    surroundings = dict(os.environ, PYTHONPATH=str(Path(melder.__file__).resolve().parents[1]))
+    for name in ("MELDER_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME"):
+        surroundings.pop(name, None)
+    if home is not None:
+        surroundings["MELDER_HOME"] = home
+    surroundings.update(variables)
     return subprocess.Popen(
         [sys.executable, "-B", *flags, "-c", code], cwd=folder, env=surroundings,
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -142,3 +149,37 @@ def test_the_package_ships_no_folder_for_its_caches(name: str) -> None:
     folder = Path(melder.__file__).resolve().parent / name
 
     assert not list(folder.glob("*.py"))
+
+
+@pytest.mark.parametrize("xdg", [False, True], ids=["plain", "with the XDG variables"])
+def test_a_program_without_a_home_stores_where_this_system_does(xdg: bool, tmp_path: Path) -> None:
+    """
+    The user of this program has a new and empty folder. Afterward, everything lies where programs store on this system.
+
+    The unit tests only pretend to be on another system. This one runs the real thing, on whichever system it runs.
+    """
+    user = tmp_path / "user"
+    user.mkdir()
+    variables: Dict[str, str] = {
+        "HOME": str(user), "USERPROFILE": str(user), "LOCALAPPDATA": str(user / "AppData" / "Local"),
+    }
+    if xdg:
+        variables.update(XDG_CACHE_HOME=str(user / "my_cache"), XDG_DATA_HOME=str(user / "my_data"))
+    if sys.platform == "win32":
+        cache, data = user / "AppData/Local/melder/Cache", user / "AppData/Local/melder/Data"
+    elif sys.platform == "darwin":
+        cache, data = user / "Library/Caches/melder", user / "Library/Application Support/melder"
+    elif xdg:
+        cache, data = user / "my_cache/melder", user / "my_data/melder"
+    else:
+        cache, data = user / ".cache/melder", user / ".local/share/melder"
+
+    printed, _ = _finish(_start(PROGRAM, None, tmp_path, **variables))
+
+    assert printed.strip() == "saved"
+    files = [path for path in user.rglob("*") if path.is_file()]
+    assert [path for path in files if not path.is_relative_to(cache) and not path.is_relative_to(data)] == []
+    assert data / "default" / "__formations__" / "nightly.json" in files
+    assert {path.relative_to(cache).parts[0] for path in files if path.is_relative_to(cache)} == {
+        "melder-{0}".format(melder.__version__)
+    }

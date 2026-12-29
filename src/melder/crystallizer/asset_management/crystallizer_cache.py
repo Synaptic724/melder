@@ -81,8 +81,10 @@ class CrystallizerCache(Cleanable):
 
 
     # Windows refuses to rename onto a file that another program is reading or writing at that moment. Two programs
-    # that save one formation at the same time meet that, so the rename is tried again for about 300 ms there.
-    RENAME_ATTEMPTS: ClassVar[int] = 8 if sys.platform == "win32" else 1
+    # that save one formation at the same time meet that, so the rename is tried again for up to 3 seconds there. Until
+    # 0.2.8369 it was 0.3 seconds, and on a busy machine a program can be paused for longer than that while it has the
+    # file (GitHub #540).
+    RENAME_ATTEMPTS: ClassVar[int] = 25 if sys.platform == "win32" else 1
     RENAME_DELAY_SECONDS: ClassVar[float] = 0.01
     # The two endings that a checkpoint file can have. The packed one is written, and looked for first.
     PACKED_ENDING: ClassVar[str] = ".json.gz"

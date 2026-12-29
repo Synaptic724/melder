@@ -1,4 +1,4 @@
-# Melder 0.2.8368
+# Melder 0.2.8369
 
 **Unreleased**
 
@@ -212,7 +212,11 @@ borrower had. The borrower melds the same object as before.
 The incident `ownership_transfer_failed` is recorded in the Spellbook that owns the spell after the rollback. It used
 to go to the target's, where nothing was owed, and closed at once. After a complete rollback it closes with the next
 check that passes. After an incomplete one it stays open until the spell leaves its Spellbook, because a check that
-passes gives nobody back what is missing.
+passes gives nobody back what is missing. A borrower that has ended in the meantime is owed nothing. It used to count
+as one that is, so the incident could never close (GitHub issue #545).
+
+A transfer that takes its dependencies along with `include_dependencies=True` left them with the new owner when it
+failed at its last step, and nothing said so. Now they go back, too (GitHub issue #546).
 
 ## `cleanup_spell` takes a spell_id too
 
@@ -278,6 +282,10 @@ relied on one of the three things under "What is different now".
 - **`cleanup_spell`, a bind or a check** could fail while a linked root ended on another thread. The end of a root now
   lets the checks that are already running finish. They share the one second that it gives to running melds (GitHub
   issue #415).
+- **A transfer beside a root that ends** on another thread could fail with an internal error, such as
+  `RuntimeError: dictionary changed size during iteration`. Or another borrower kept its share with the old owner,
+  without a word, and its melds failed later. Now a transfer passes over the roots that end meanwhile.
+  `Aether().list_root_conduit_ids()` and `list_root_conduit_names()` could raise the same error (GitHub issue #545).
 - **Melds by distinct objects,** as in `conduit.meld(spell=Service())`, could fail on several threads with
   `RuntimeError: dictionary changed size during iteration` (GitHub issue #477).
 - **An interrupt,** such as Ctrl+C, left the change open in which it came. The next bind joined it, changes on other
@@ -841,6 +849,9 @@ longer opens every file at every save. With 100 checkpoints, finding the oldest 
 And two processes that save at the same time no longer fail with a `FileNotFoundError`, when both want to delete the
 same file.
 
+On Windows, a save now waits up to 3 seconds when another program has the file open, such as a second one that saves the
+same formation. It gave up after 0.3 seconds, which a busy machine could reach (GitHub issue #540).
+
 ## A load never builds over something that is there
 
 **Breaking change:** `Crystallizer.load_checkpoint` and `Crystallizer.restore_formation` look for everything that they
@@ -1017,4 +1028,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `StorageFolders` and its error `StorageFolderError`, the loader's `LoadCollisions`, the binding pipeline's
 `InstalledPackages` with its value `InstalledPackage`, and the Crystallizer's `ModuleFinder` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8368.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8369.

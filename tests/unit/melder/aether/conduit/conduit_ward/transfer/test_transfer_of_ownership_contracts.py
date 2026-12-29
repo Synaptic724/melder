@@ -469,6 +469,7 @@ class FakeCluster:
         """
         Initialize an empty shared-spell registry.
         """
+        self.id: str = "cluster-id"
         self.members: Set[str] = set()
         self.shared_spells: Dict[str, set[SpellIndex]] = {}
 
@@ -1103,6 +1104,7 @@ class FakeConduit:
         )
         self._lock = threading.RLock()
         self._logger = FakeLogger()
+        self._cleaned: bool = False
 
     def get_conduit_cloud(self) -> FakeConduitCloud:
         """
@@ -1196,6 +1198,17 @@ class FakeContract:
         if ward is self._ward_b:
             return spell_id in self._details_b
         return False
+
+    def _shares_unless_cleaned(self, spell_id: str) -> bool:
+        """
+        Say whether one side lends the spell. This stand-in never ends.
+
+        Args:
+            spell_id: Spell id to find.
+        Returns:
+            True when either ward's details have it.
+        """
+        return spell_id in self._details_a or spell_id in self._details_b
 
     def _get_detail_map(self, ward: FakeConduitWard) -> Dict[str, SimpleNamespace]:
         """

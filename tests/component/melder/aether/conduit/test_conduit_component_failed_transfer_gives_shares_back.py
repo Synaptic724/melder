@@ -8,8 +8,8 @@ link as well, and nothing made it again. And the undo registered the spell witho
 target's Book: the incident went there, nothing was owed there, and it closed at once.
 
 The worlds: one dynamic frame with an owner that has one spell, a borrower and a target, each a root with its own
-Book. The transfers here fail at their last step (`TransferOfOwnership._gate_transfer_impacts` raises), when
-everything has moved already.
+Book. Most transfers here fail at their last step (`TransferOfOwnership._gate_transfer_impacts` raises), when
+everything has moved already. The last test goes through all the steps (GitHub #514).
 """
 from typing import Iterator, List, NamedTuple, Optional, Tuple
 
@@ -334,3 +334,57 @@ def test_a_failed_transfer_cleans_up_its_helpers_too(
 
     assert len(helpers) == 2
     assert all(helper.cleaned for helper in helpers)
+
+
+def _steps() -> List[Tuple[str, bool, bool]]:
+    """
+    List the steps of a transfer, for each way in which it can be called.
+
+    Returns:
+        List[Tuple[str, bool, bool]]: The method that is the step, and the call's `force_unshare` and `move_creations`.
+    """
+    steps: List[Tuple[str, bool, bool]] = []
+    for force_unshare in (True, False):
+        for move_creations in (True, False):
+            names = ["_mark_lineage_disabled", "_flip_registry_and_spellbooks", "_migrate_inactive_members"]
+            names.append("_move_creations" if move_creations else "_teardown_creations")
+            names.extend(["_unshare_target_conduit_contract", "_unshare_everywhere"] if force_unshare
+                         else ["_repoint_borrowers"])
+            names.extend(["_find_concerned_conduits", "_gate_transfer_impacts"])
+            steps.extend((name, force_unshare, move_creations) for name in names)
+    return steps
+
+
+@pytest.mark.parametrize("has_run", [False, True], ids=["before", "after"])
+@pytest.mark.parametrize(("step", "force_unshare", "move_creations"), _steps())
+def test_a_transfer_that_fails_at_any_step_leaves_everybody_with_what_they_had(
+        step: str, force_unshare: bool, move_creations: bool, has_run: bool, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The step fails before it has done anything, or right after its work. The owner, the share and the object stay."""
+    world = World("failed-transfer-any-step")
+    world.owner.link(world.borrower)
+    world.owner.link(world.target)
+    world.borrower.add_spell_to_contract(spell_id=world.spell_id, conduit=world.owner, permissions="read")
+    built = world.owner.meld(world.name)
+    before = world.share_of(world.borrower)
+    original = getattr(TransferOfOwnership, step)
+
+    def fail(self: TransferOfOwnership, *arguments: object, **options: object) -> None:
+        """Fail in place of the step, or as its last act."""
+        if has_run:
+            original(self, *arguments, **options)
+        raise RuntimeError("forced: this step fails")
+
+    monkeypatch.setattr(TransferOfOwnership, step, fail)
+    with pytest.raises(RuntimeError, match="forced: this step fails") as raised:
+        world.owner.transfer_spell_ownership(
+            spell=world.spell_id, target_conduit=world.target, force_unshare=force_unshare,
+            move_creations=move_creations,
+        )
+
+    assert getattr(raised.value, "__notes__", []) == [], "nothing is left to repair"
+    assert before is not None and world.share_of(world.borrower) == before
+    assert world.owner.meld(world.name) is built
+    assert world.borrower.meld(world.name) is built
+    with pytest.raises(KeyError, match="No spell found"):
+        world.target.meld(world.name)

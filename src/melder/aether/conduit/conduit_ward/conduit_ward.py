@@ -2403,10 +2403,16 @@ class ConduitWard(Cleanable):
             - NO-OP while the crystallizer is not activated.
             - Full snapshot per emission (replace-on-emit keeps exactly
               one ContractCrystal per live contract).
+            - NO-OP for a contract that has ended on another thread since the
+              caller took it: its record went with it. Until 0.2.8369 a transfer
+              that had gone through raised here (GitHub #545).
+
+        Threading:
+            Takes the snapshot under the contract's lock, and emits it without.
 
         Args:
             contract:
-                The live contract to snapshot.
+                The contract to snapshot.
 
         Returns:
             None.
@@ -2414,7 +2420,11 @@ class ConduitWard(Cleanable):
         crystallizer = self._conduit._crystallizer
         if not crystallizer.activated:
             return
-        crystallizer.emit(crystallizer.create_contract_crystal(contract))
+        with contract._lock:
+            if contract._cleaned:
+                return
+            crystal = crystallizer.create_contract_crystal(contract)
+        crystallizer.emit(crystal)
 
     def _emit_index_notch(
             self,

@@ -88,7 +88,8 @@ leaves both folders where they are.
 ## When a folder can't be written
 
 Melder goes on without its caches. `flush_checkpoint` and `save_formation` raise an
-`OSError` that names the folder. An automatic checkpoint that can't be written fails
+`OSError` that names the folder. On Windows, they first wait up to 3 seconds when
+another program has the file open. An automatic checkpoint that can't be written fails
 nothing. It writes a warning to Melder's log, which you only see when
 [logging](../advanced/logging.md) is switched on.
 

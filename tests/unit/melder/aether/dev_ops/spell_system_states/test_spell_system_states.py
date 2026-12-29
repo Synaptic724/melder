@@ -1,8 +1,11 @@
+import threading
+
 import pytest
 from unittest.mock import MagicMock, call
 from melder.aether.aetheric_frame.dev_ops.devops_information_registry import (
     DevopsInformationRegistry,
 )
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.conduit_resolution_state import ConduitResolutionState
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states import SpellSystemStates
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_state import SpellSystemState
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state import SpellState
@@ -1148,3 +1151,34 @@ def test_unregister_index_missing_state_clears_stale_spell_id_mapping(
     assert removed_state is None
     assert states_manager.get_by_spell_id(index.selected_spell_id) is None
 
+
+def test_a_mark_met_the_state_of_a_conduit_that_had_just_ended(
+    states_manager: SpellSystemStates,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    One thread marks a conduit, and another ends that conduit's state in the same moment (GitHub #545).
+
+    Contract:
+        - The mark is set under the lock that the end needs, so it never reaches an ended state. It did, and raised.
+        - The state ends right after it.
+    """
+    state = states_manager.get_or_create_conduit_resolution_state("conduit-1")
+    ending = threading.Thread(target=states_manager.drop_conduit_resolution_state, args=("conduit-1",))
+    mark = ConduitResolutionState.mark_dirty
+    had_ended: list[bool] = []
+
+    def held(self: ConduitResolutionState, change_reason: SpellStateChangeReason) -> None:
+        """Give the other thread time to end the state, and then mark it."""
+        ending.start()
+        ending.join(timeout=0.2)
+        had_ended.append(self.cleaned)
+        mark(self, change_reason=change_reason)
+
+    monkeypatch.setattr(ConduitResolutionState, "mark_dirty", held)
+    states_manager.mark_conduit_dirty("conduit-1", change_reason=SpellStateChangeReason.structure_changed)
+    ending.join(timeout=10)
+
+    assert had_ended == [False]
+    assert state.cleaned is True
+    assert states_manager.get_conduit_resolution_state("conduit-1") is None

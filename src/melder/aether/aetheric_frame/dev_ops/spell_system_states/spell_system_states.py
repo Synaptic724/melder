@@ -1993,11 +1993,18 @@ class SpellSystemStates(Cleanable):
             - Marks only conduit-local resolution state dirty; it leaves every
               lineage's own structural state as it is.
 
+        Threading:
+            Looks the state up and marks it under one hold of the registry's lock,
+            under which `drop_conduit_resolution_state` ends it. Until 0.2.8369 the
+            mark came after the lock, and raised when that root ended in between
+            (GitHub #545).
+
         Returns:
             None.
         """
-        state = self.get_or_create_conduit_resolution_state(conduit_id)
-        state.mark_dirty(change_reason=change_reason)
+        with self._lock:
+            state = self.get_or_create_conduit_resolution_state(conduit_id)
+            state.mark_dirty(change_reason=change_reason)
 
     def clear_conduit_dirty(self, conduit_id: str, validated_at: float) -> None:
         """

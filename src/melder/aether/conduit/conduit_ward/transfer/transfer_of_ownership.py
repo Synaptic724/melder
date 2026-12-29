@@ -541,10 +541,17 @@ class TransferOfOwnership(Cleanable):
         1. disable the SpellIndex so callers cannot resolve it mid-transfer
         2. pre-clean contract state if `force_unshare` requires it
         3. flip the canonical registry and spellbook ownership under lock
-        4. reconcile conduit-owned creations, contracts/clusters, and dependency
-           handling
-        5. leave the SpellIndex gated/dirty or simply re-enable it according to
-           the constructor options
+        4. reconcile conduit-owned creations and contracts/clusters
+        5. look up which conduits the transfer concerns, while everything can
+           still be taken back
+        6. move the dependencies along, or mark them dirty. Each one moves with a
+           transfer of its own, which the rollback can't take back, so only
+           plain marks may follow. Until 0.2.8369 step 5 was part of step 7, and when
+           it failed, the spell went back and its dependencies stayed with the
+           target (GitHub #546)
+        7. leave the SpellIndex gated/dirty or simply re-enable it according to
+           the constructor options. The marks come last, because a meld at the
+           target that came before a dependency was refused, and they undo that
 
         Scope note:
             Step 4 does not move spellspace-local request objects. Those remain
@@ -611,6 +618,13 @@ class TransferOfOwnership(Cleanable):
             else:
                 self._repoint_borrowers(summary["borrowers"], spell_obj)
 
+            # Who is concerned is looked up before the dependencies move. The look goes over every root of the frame,
+            # and can fail. Once the dependencies have moved, nothing can be taken back any more (GitHub #546).
+            concerned: Set[str] = (
+                self._find_concerned_conduits(spell_obj=spell_obj, summary=summary)
+                if self.invalidate_after_transfer else set()
+            )
+
             # Dependencies
             if self.include_dependencies:
                 self._transfer_owned_dependencies(summary["dependencies"])
@@ -619,7 +633,7 @@ class TransferOfOwnership(Cleanable):
 
             # After successful transfer, move the SpellIndex back to gated/dirty so validation can clear it.
             if self.invalidate_after_transfer:
-                self._gate_transfer_impacts(spell_obj=spell_obj, summary=summary)
+                self._gate_transfer_impacts(spell_obj=spell_obj, conduit_ids=concerned)
             else:
                 self._lift_disable(spell_obj.spell_index, gated=True)
         except Exception as exc:
@@ -786,6 +800,13 @@ class TransferOfOwnership(Cleanable):
         tables. `execute()` uses this inventory to decide whether those surfaces
         should be force-unshared or repointed after the ownership flip.
 
+        Threading:
+            Takes no ward lock. Roots can link to the source and end on other
+            threads meanwhile, so it walks a copy of the contracts that is taken in
+            one step, and passes over a contract that has ended since. Until 0.2.8369
+            it walked the live dictionary, and the transfer could raise
+            "dictionary changed size during iteration" (GitHub #545).
+
         Returns:
             List[Dict[str, Any]]: Borrower descriptors tagged by borrowing
             mechanism (`contract` or `cluster`) plus the ids needed for later
@@ -796,25 +817,22 @@ class TransferOfOwnership(Cleanable):
         ward = self.source_conduit._conduit_ward
         # Contracts
         seen_contracts = set()
-        for contract_id, contract in ward._contracts.items():
-            if contract_id in seen_contracts:
+        for contract_id, contract in list(ward._contracts.items()):
+            if contract_id in seen_contracts or not contract._shares_unless_cleaned(spell_id):
                 continue
-            for detail_map in (contract._details_a, contract._details_b):
-                if spell_id in detail_map:
-                    borrower_conduit_id = None
-                    try:
-                        borrower_conduit_id = contract._get_peer(ward)._conduit._id
-                    except Exception:
-                        borrower_conduit_id = None
-                    borrowers.append(
-                        {
-                            "type": "contract",
-                            "contract_id": contract._id,
-                            "borrower_conduit_id": borrower_conduit_id,
-                        }
-                    )
-                    seen_contracts.add(contract_id)
-                    break
+            try:
+                borrower_conduit_id = contract._get_peer(ward)._conduit._id
+            except AttributeError:
+                # The borrower's root is ending, and its ward has let go of it already.
+                borrower_conduit_id = None
+            borrowers.append(
+                {
+                    "type": "contract",
+                    "contract_id": contract._id,
+                    "borrower_conduit_id": borrower_conduit_id,
+                }
+            )
+            seen_contracts.add(contract_id)
         # Clusters: scan cluster registries
         conduit_cloud = self._get_source_conduit_cloud()
         cluster_names = conduit_cloud.get_clusters_for_conduit(
@@ -829,7 +847,7 @@ class TransferOfOwnership(Cleanable):
                             {
                                 "type": "cluster",
                                 "cluster": cname,
-                                "cluster_id": getattr(cluster, "id", cname),
+                                "cluster_id": cluster.id,
                                 "owner_id": owner_id,
                                 "member_conduit_ids": tuple(sorted(cluster.get_members())),
                             }
@@ -949,11 +967,47 @@ class TransferOfOwnership(Cleanable):
             reason=SpellStateChangeReason.structure_changed,
         )
 
-    def _gate_transfer_impacts(
+    def _find_concerned_conduits(
             self,
             *,
             spell_obj: Any,
             summary: Dict[str, Any],
+    ) -> Set[str]:
+        """
+        Look up every conduit that may see something of this transfer, for the marks at its end.
+
+        Purpose:
+            A step of its own, so that it can run before the dependencies move. It goes over every root of the frame.
+            When it fails, everything can still be taken back (0.2.8369, GitHub #546).
+
+        Contract:
+            - Marks what is built on the moved spell for a new check, as `_gate_transfer_impacts` does once more at the
+              end, and changes nothing else.
+
+        Args:
+            spell_obj: The spell, which the target owns by now.
+            summary: The preflight summary, for the members of clusters.
+
+        Raises:
+            RuntimeError: When the spell has no SpellSystemStates.
+
+        Returns:
+            Set[str]: The ids of those conduits.
+        """
+        self.check_cleaned()
+        spell_states = spell_obj._spell_system_states
+        if spell_states is None:
+            raise RuntimeError("Transferred spell is missing SpellSystemStates.")
+        return self._collect_impacted_conduit_ids(
+            impacted_lineages=spell_states.compute_impact_closure([spell_obj.spell_index.id]),
+            summary=summary,
+        )
+
+    def _gate_transfer_impacts(
+            self,
+            *,
+            spell_obj: Any,
+            conduit_ids: Set[str],
     ) -> None:
         """
         Dirty the moved SpellIndex and every conduit that may now see changed
@@ -964,6 +1018,15 @@ class TransferOfOwnership(Cleanable):
         peers, cluster members, and any conduit currently holding an impacted
         SpellIndex may all need to rerun later spell-crafter phases before their
         local view is trustworthy again.
+
+        Contract:
+            - Only sets marks, because the dependencies may have moved by now, and then
+              nothing can be taken back any more (GitHub #546).
+            - Leaves out a root that has ended since it was looked up.
+
+        Args:
+            spell_obj: The spell, which the target owns by now.
+            conduit_ids: Who is concerned (`_find_concerned_conduits`).
         """
         self.check_cleaned()
         spell_index = spell_obj.spell_index
@@ -976,13 +1039,10 @@ class TransferOfOwnership(Cleanable):
             reason=SpellStateChangeReason.structure_changed,
         )
 
-        impacted_lineages = spell_states.compute_impact_closure([spell_index.id])
+        spell_states.compute_impact_closure([spell_index.id])
 
-        conduit_ids = self._collect_impacted_conduit_ids(
-            impacted_lineages=impacted_lineages,
-            summary=summary,
-        )
-        for conduit_id in conduit_ids:
+        # A root that has ended since the look-up took its state along. A mark would make a new one, which nobody ends.
+        for conduit_id in conduit_ids.intersection(self._aether.list_root_conduit_ids(self._frame_name)):
             spell_states.mark_conduit_dirty(
                 conduit_id=conduit_id,
                 change_reason=SpellStateChangeReason.structure_changed,
@@ -1066,19 +1126,26 @@ class TransferOfOwnership(Cleanable):
         Both owned and contracted spell maps are considered because transfer
         fallout is not limited to direct ownership; a borrower can also carry a
         stale view that needs revalidation.
+
+        Contract:
+            - A root that has ended on another thread holds nothing: False. Until
+              0.2.8369 it made the whole transfer fail at its last step
+              (GitHub #545).
         """
         self.check_cleaned()
         if conduit is None or not impacted_lineages:
             return False
-        spellbook = conduit._spellbook
-        if spellbook is None:
+        try:
+            spellbook = conduit._spellbook
+            owned = spellbook._spells or {}
+            contracted = spellbook._contracted_spells or {}
+        except AttributeError:
+            # The root has ended since its id was listed, and its Book went with it.
             return False
         # One-call snapshots: these maps belong to another Book, read without its lock.
-        owned = spellbook._spells or {}
         for spell_index in list(owned):
             if spell_index is not None and spell_index.id in impacted_lineages:
                 return True
-        contracted = spellbook._contracted_spells or {}
         for spell_map in list(contracted.values()):
             for spell_index in list(spell_map):
                 if spell_index is not None and spell_index.id in impacted_lineages:
@@ -1673,6 +1740,11 @@ class TransferOfOwnership(Cleanable):
         production recovery path authoritative while avoiding brittle test-only
         branching at call sites.
 
+        A share needs both roots. When one of them is ending, or has ended, this
+        step does nothing, because nobody is left to give the share to. Until
+        0.2.8369 that counted as an undo step that had failed, and the incident
+        of the transfer stayed open for good (GitHub #545).
+
         Recovery remains best-effort: if neither ward can restore the detail,
         this step raises and `_rollback` reports it and goes on, so other
         ownership/state repair handlers still run (0.2.8332, C11 of GitHub #209;
@@ -1695,6 +1767,8 @@ class TransferOfOwnership(Cleanable):
                 fallback ward raises.
         """
         self.check_cleaned()
+        if any(peer is not None and peer._cleaned for peer in (primary_peer, fallback_peer)):
+            return
         try:
             self._give_share_back(primary_ward, primary_peer, share, spell_obj)
             return
@@ -2345,6 +2419,13 @@ class TransferOfOwnership(Cleanable):
         Best-effort for each borrower: one whose share can't be read or removed -
         a root that is ending meanwhile - doesn't stop the transfer or the others.
 
+        Threading:
+            Takes no ward lock, so it walks a copy of the contracts that is taken
+            in one step, and tries each contract on its own. Until 0.2.8369 it
+            walked the live dictionary. A linked root that ended meanwhile broke
+            that walk off, and a borrower could keep its share with the old owner
+            (GitHub #545).
+
         Args:
             borrowers: Borrower descriptors collected during preflight.
             spell_obj: Spell whose downstream borrowed visibility is being
@@ -2353,9 +2434,9 @@ class TransferOfOwnership(Cleanable):
         self.check_cleaned()
         for b in borrowers:
             if b["type"] == "contract":
-                try:
-                    # Contracts are symmetric; removing spells from both sides by spell_id
-                    for contract in self.source_conduit._conduit_ward._contracts.values():
+                for contract in list(self.source_conduit._conduit_ward._contracts.values()):
+                    try:
+                        # Contracts are symmetric; removing spells from both sides by spell_id
                         for ward in (contract._ward_a, contract._ward_b):
                             if contract._check_if_exists(ward, spell_obj.spell_id):
                                 owner_ward = ward
@@ -2430,8 +2511,8 @@ class TransferOfOwnership(Cleanable):
                                                 pass
                                     except Exception:
                                         continue
-                except Exception:
-                    continue
+                    except Exception:  # best-effort, as the docstring says: this contract alone is passed over
+                        continue
             elif b["type"] == "cluster":
                 # Cluster shares will be handled by contract removals above; nothing additional here
                 continue

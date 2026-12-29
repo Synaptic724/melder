@@ -2231,7 +2231,9 @@ class Aether(Cleanable):
             - Scoped to one frame: "default" resolves lazily, a custom frame must exist.
 
         Threading:
-            Reads the frame's root registry without taking a lock; a point-in-time answer.
+            Reads the frame's root registry without taking a lock; a point-in-time answer. `list` copies it in one step,
+            and `tuple` alone doesn't: until 0.2.8369 this could raise while another thread conjured or ended a root
+            (GitHub #545).
 
         Args:
             aetheric_frame_name:
@@ -2247,7 +2249,7 @@ class Aether(Cleanable):
         """
         self.check_cleaned()
         frame = self._resolve_lookup_frame(aetheric_frame_name, "list_root_conduit_ids")
-        return tuple(frame._conduits.keys())
+        return tuple(list(frame._conduits))
 
     def list_root_conduit_names(
             self,
@@ -2263,7 +2265,8 @@ class Aether(Cleanable):
             - Scoped to one frame: "default" resolves lazily, a custom frame must exist.
 
         Threading:
-            Reads the frame's root name registry without taking a lock; a point-in-time answer.
+            Reads the frame's root name registry without taking a lock; a point-in-time answer, copied in one step like
+            the ids (`list_root_conduit_ids`).
 
         Args:
             aetheric_frame_name:
@@ -2279,7 +2282,7 @@ class Aether(Cleanable):
         """
         self.check_cleaned()
         frame = self._resolve_lookup_frame(aetheric_frame_name, "list_root_conduit_names")
-        return tuple(frame._conduit_ids_by_name.keys())
+        return tuple(list(frame._conduit_ids_by_name))
 
     def count_root_conduits(self, aetheric_frame_name: str = "default") -> int:
         """

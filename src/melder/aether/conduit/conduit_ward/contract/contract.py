@@ -443,6 +443,35 @@ class Contract(Cleanable):
         return spell_id in detail_map
 
 
+    def _shares_unless_cleaned(self, spell_id: str) -> bool:
+        """
+        Internal
+
+        Say whether one side lends the other this spell, and answer False once the contract has ended.
+
+        Purpose:
+            For a walk over contracts that the caller neither owns nor locks. Such a walk can reach a contract after one
+            of its roots has ended on another thread, and an ended contract shares nothing (0.2.8369, GitHub #545).
+
+        Contract:
+            - Looks at the spells that are lent by themselves, on both sides, and not at index links.
+            - Never raises for an ended contract.
+
+        Args:
+            spell_id: The spell to look for.
+
+        Returns:
+            bool: True when either side's details have the spell.
+
+        Threading:
+            Reads under this contract's lock, which `cleanup` holds while it marks the contract cleaned and lets go of
+            the details.
+        """
+        with self._lock:
+            if self._cleaned:
+                return False
+            return spell_id in self._details_a or spell_id in self._details_b
+
     def _find_spell_in_ward(self, spell_id: str) -> Optional[ConduitWard]:
         """
         Internal

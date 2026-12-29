@@ -4,10 +4,13 @@ Shared helpers for tests in which melds, changes and ending conduits meet on sev
 Every wait has a limit, and `Threads` hands on what a thread raised. So a test that would hang fails instead, and an
 error in a thread doesn't get lost.
 """
+import sys
 import threading
 import time
 from types import TracebackType
 from typing import Any, Callable, ClassVar, Dict, List, Optional, Type
+
+import pytest
 
 from melder.aether.aether import Aether
 from melder.aether.conduit.conduit import Conduit
@@ -217,3 +220,45 @@ def wait_until(happened: Callable[[], bool], what: str, limit: float = 10.0) -> 
     while not happened():
         assert time.monotonic() < until, f"never happened: {what}"
         time.sleep(0.001)
+
+
+def ends_at(
+        monkeypatch: pytest.MonkeyPatch,
+        kind: type,
+        method: str,
+        caller: str,
+        ending: Conduit,
+        about: Optional[object] = None,
+) -> List[str]:
+    """
+    Let a root end on a thread of its own at the moment in which `caller` calls `method`, and hold that call meanwhile.
+
+    Contract:
+        - Happens once, at the first such call. The call goes on when the root has ended.
+        - An error of the ending root's thread is raised here, and so is one that never ends.
+
+    Args:
+        monkeypatch: Puts the real method back after the test.
+        kind: The class that has the method.
+        method: The method's name.
+        caller: The name of the function that has to be the one that calls it.
+        ending: The root that ends.
+        about: When it's given, only a call that has this object among its arguments counts.
+
+    Returns:
+        List[str]: Gets the root's name once it has ended. Empty when the moment never came.
+    """
+    original = getattr(kind, method)
+    ended: List[str] = []
+
+    def held(*arguments: Any, **options: Any) -> Any:
+        """The real method. Before the call that counts, the other root ends."""
+        counts = about is None or any(argument is about for argument in arguments)
+        if not ended and counts and sys._getframe(1).f_code.co_name == caller:
+            ended.append(str(ending.name))
+            with Threads() as threads:
+                threads.start(ending.cleanup)
+        return original(*arguments, **options)
+
+    monkeypatch.setattr(kind, method, held)
+    return ended

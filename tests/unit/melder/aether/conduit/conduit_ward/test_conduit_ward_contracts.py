@@ -3357,3 +3357,32 @@ def test_get_spell_in_contracts_returns_none_when_no_contracts(
 
     assert borrower._conduit_ward._get_spell_in_contracts("spell-44") is None
 
+
+@pytest.mark.parametrize("ended", [False, True])
+def test_the_record_of_a_contract_is_written_only_while_it_lives(ended: bool) -> None:
+    """
+    Purpose:
+        Ensure that nobody records a contract whose root has ended on another thread (GitHub #545).
+    Contract:
+        - A living contract's snapshot is emitted, and the contract's lock is free by then.
+        - For an ended one, nothing is taken and nothing is emitted.
+    """
+    contract = Contract(MagicMock(), MagicMock())
+    lock = contract._lock
+    free: list[bool] = []
+
+    def emit(crystal: object) -> None:
+        """Note whether another thread could take the contract's lock now."""
+        other = threading.Thread(target=lambda: free.append(lock.acquire(blocking=False)))
+        other.start()
+        other.join()
+
+    crystallizer = MagicMock(activated=True)
+    crystallizer.emit.side_effect = emit
+    if ended:
+        contract.cleanup()
+
+    ConduitWard._emit_contract_record(SimpleNamespace(_conduit=SimpleNamespace(_crystallizer=crystallizer)), contract)
+
+    assert crystallizer.create_contract_crystal.called is not ended
+    assert free == ([] if ended else [True])

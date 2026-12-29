@@ -544,6 +544,7 @@ class FakeCluster:
         """
         Initialize the shared spell registry.
         """
+        self.id: str = "cluster-id"
         self.members: Set[str] = set()
         self.shared_spells: Dict[str, set[SpellIndex]] = {}
 
@@ -1192,6 +1193,7 @@ class FakeConduit:
         )
         self._lock = threading.RLock()
         self._logger = FakeLogger()
+        self._cleaned: bool = False
 
     def get_conduit_cloud(self) -> FakeConduitCloud:
         """
@@ -1289,6 +1291,17 @@ class FakeContract:
         if ward is self._ward_b:
             return spell_id in self._details_b
         return False
+
+    def _shares_unless_cleaned(self, spell_id: str) -> bool:
+        """
+        Say whether one side lends the spell. This stand-in never ends.
+
+        Args:
+            spell_id: Spell id to find.
+        Returns:
+            True when either ward's details have it.
+        """
+        return spell_id in self._details_a or spell_id in self._details_b
 
     def _get_detail_map(self, ward: FakeConduitWard) -> Dict[str, SimpleNamespace]:
         """
@@ -2356,6 +2369,8 @@ def test_gate_transfer_impacts_marks_root_and_impacted_conduits_dirty() -> None:
     Verify impact gating marks the moved lineage and every impacted conduit.
 
     Contract:
+    - The look at who is concerned sets none of these marks. It runs while the transfer can still be taken back
+      (GitHub #546).
     - The transferred lineage is marked structurally changed.
     - Contracted peers, cluster members, and lineage holders are marked dirty.
     """
@@ -2401,10 +2416,14 @@ def test_gate_transfer_impacts_marks_root_and_impacted_conduits_dirty() -> None:
         spell=env.spell,
     )
 
-    transfer._gate_transfer_impacts(
+    concerned = transfer._find_concerned_conduits(
         spell_obj=env.spell,
         summary={"borrowers": [{"type": "cluster", "cluster": "cluster-1"}]},
     )
+    assert concerned == {SOURCE_ID, TARGET_ID, PEER_ID, "holder"}
+    assert env.states_system.mark_calls == [] and env.states_system.conduit_dirty_calls == []
+
+    transfer._gate_transfer_impacts(spell_obj=env.spell, conduit_ids=concerned)
 
     assert env.states_system.mark_calls == [
         {
@@ -5353,3 +5372,67 @@ def test_repoint_borrowers_ignores_cluster_borrower() -> None:
     assert env.target_ward.add_calls == []
 
 
+def test_nobody_is_concerned_by_a_spell_without_states() -> None:
+    """
+    Verify the look at who is concerned raises for a spell that has lost its SpellSystemStates.
+
+    Contract:
+    - RuntimeError names what is missing. The transfer can still be taken back at that point (GitHub #546).
+    """
+    env = build_environment()
+    env.spell._spell_system_states = None
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+    )
+    with pytest.raises(RuntimeError, match="missing SpellSystemStates"):
+        transfer._find_concerned_conduits(spell_obj=env.spell, summary={})
+
+
+def test_a_borrower_whose_root_is_ending_is_listed_without_its_id() -> None:
+    """
+    Verify the look for borrowers beside a borrower's teardown (GitHub #545).
+
+    Contract:
+    - The contract still lends the spell, but the borrower's ward has let go of its conduit already.
+    - The borrower is listed all the same, with None as its id, and nothing is raised.
+    """
+    env = build_environment(include_contract=True, contract_details_in_a=True, contract_details_in_b=False)
+    env.contract._peer_a = env.contract._peer_b = SimpleNamespace(_conduit=None)
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+    )
+    [borrower] = transfer._enumerate_borrowers(env.spell.spell_id)
+    assert borrower == {"type": "contract", "contract_id": env.contract._id, "borrower_conduit_id": None}
+
+
+@pytest.mark.parametrize("ended", ["the borrower", "the owner"])
+def test_a_share_is_not_given_back_when_one_of_the_two_roots_has_ended(ended: str) -> None:
+    """
+    Verify the undo of a share beside a root that is ending or has ended (GitHub #545).
+
+    Contract:
+    - No ward is asked for anything, and nothing is raised, so `_rollback` has nothing to report.
+    """
+    env = build_environment()
+    (env.peer if ended == "the borrower" else env.source)._cleaned = True
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+    )
+
+    transfer._restore_contract_entry_with_fallback(
+        primary_ward=env.target_ward,
+        fallback_ward=env.source_ward,
+        primary_peer=env.source,
+        fallback_peer=env.peer,
+        spell_obj=env.spell,
+        share=build_share(),
+    )
+
+    assert env.target_ward.link_calls == env.target_ward.add_calls == []
+    assert env.source_ward.link_calls == env.source_ward.add_calls == []
