@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 37, of 2026-12-29.
+**Signed off:** Not yet. This is a draft. It's draft 38, of 2026-12-29.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 37. Not signed off |
+| Status | Draft 38. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -464,7 +464,8 @@ it has what it knows and what it decides.
     And deleting the cluster leaves what was lent along with its spells (canvas of Conduit, 13 to 15).
 27. Two different objects of Python's library or of an installed package that look alike count as the same
     spell. So the second one can't be bound, also under another name (#462). A package installed while the
-    program runs, sharing its first name with one there before, counts from the next start (#463).
+    program runs, sharing its first name with one there before, counts from the next start, and an upgraded one
+    that is loaded again gets the old id (#525).
 28. After a change at the lender, a borrowed spell can lose what it builds on, for the lender, too. It happens when
     the borrower melds it first (canvas of Meld, 1).
 29. Beside other threads, a few calls can fail or wait forever: `cleanup_spell` while a linked root ends (#415),
@@ -601,3 +602,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
 - 2026-12-29, draft 36, melder_architect: the owner decided how a program of one file starts again (D76, #515).
 - 2026-12-29, draft 37, melder_architect: a program of one file starts again (0.2.8362); a class that is gone
   refuses the load (D77, #515, #524).
+- 2026-12-29, draft 38, melder_architect: what 0.2.8363 does with packages that come or are loaded again while
+  a program runs is on #525.

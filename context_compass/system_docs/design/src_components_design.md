@@ -36,8 +36,9 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
     counts (run by melder_design_eng on 2026-12-25, #441).
   - A package that is installed counts with its version (D6), and that is the version of exactly the package
     that the class comes from (the owner, 2026-12-25). *Not kept today* for a package that is installed while
-    the program runs and shares its first name with one that was there: it counts from the next start (#463, run
-    by melder_1, #497).
+    the program runs and shares its first name with one that was there: it counts from the next start. Nor after
+    `importlib.reload` of an upgraded package, while the Aether lives: the new class gets the old id (both run
+    by melder_1, #525).
     - The same object registers once (D6). *Not kept today* when two objects get the same id: `ensure_bound` then
       gives back the first one's id, and binds nothing (#411, #462).
   - Two different objects that exist already can both be bound, each under a name of its own, also when they look
@@ -111,8 +112,8 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
   one bind ends with that bind (the owner, 2026-12-28, #409). A borrower of a spell only lets go of it: that is
   ConduitWard's.
 - **How we'll know:** its checks in `tests_components_design.md`.
-- **Known differences:** #409, #411, #460 (D54), #462, #465, and #463 for a package installed while the
-  program runs. Without a ticket yet: canvas 9, the data inside an object (canvas 7), and
+- **Known differences:** #409, #411, #460 (D54), #462, #465, and #525 for packages that come, or are loaded
+  again, while the program runs. Without a ticket yet: canvas 9, the data inside an object (canvas 7), and
   `remove_from_spell_index` (D56).
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
   `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
