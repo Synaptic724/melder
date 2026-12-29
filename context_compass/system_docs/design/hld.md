@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 30, of 2026-12-29.
+**Signed off:** Not yet. This is a draft. It's draft 31, of 2026-12-29.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 30. Not signed off |
+| Status | Draft 31. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -590,3 +590,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   managed pool that is left behind is an exception (D72).
 - 2026-12-29, draft 30, melder_architect: a load never builds over something that is there (D73, #499), and
   the half-built world is no longer open.
+- 2026-12-29, draft 31, melder_architect: a managed spell isn't transferred without its objects while one is
+  out (D74, #519).

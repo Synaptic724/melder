@@ -560,6 +560,16 @@ a saved conduit into a live frame. A load that fails takes back all that it has 
 Built in Melder 0.2.8359. Turned down: using an empty frame that has the saved settings, and keeping a live
 Nexus or MutationResearch with a note in the report.
 
+### D74. A managed spell isn't transferred without its objects while one is out
+
+2026-12-29, #519. For ConduitWard, Creations.
+
+A managed spell can't be transferred without its objects while one of them is out. The transfer raises before
+anything changes, and says how many are out. It adds to D16 and D72. Not covered, and known to the owner: an
+object given back by its class after its root ended, or after its spell was cleaned up and bound elsewhere, can
+still go into another pool, and so can one that the caller built. *Not built yet.* Turned down: a pool that
+records what it built, for its cost on each give-back, and refusing every transfer while an object is out.
+
 ## Rooms
 
 ### D51. A room is a container of policies and features, and the user decides
