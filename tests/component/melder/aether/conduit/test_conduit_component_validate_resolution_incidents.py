@@ -6,7 +6,8 @@ E; Settled Choice 8; story #372, melder 0.2.8335).
 WHY THIS EXISTS. `validate_resolution()` is the check an agent runs after a fix that does not re-gate a broken spell
 - disposing one of two competing providers, for one (Settled Choice 11). Since 0.2.8335 it records what its
 structural run finds broken: one `spell_broken` incident per broken spell, found by "validate_resolution", pinned to
-the lineage's owner Book, naming the dependents that are waiting for a check in their own Book, while it raises the
+the lineage's owner Book, naming the dependents that are waiting for a check in their own Book - all of them since
+0.2.8367, because the run marks what stands on a broken spell before it raises (GitHub #535) - while it raises the
 same error it raised before (no first line is added: Scope 7 gives that to the meld's errors only). When a later run
 passes and its verdicts leave the spell with nothing to check, the incident resolves "validated" like any other.
 
@@ -22,7 +23,6 @@ import pytest
 from melder.aether.aether import Aether
 from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_manager import IncidentManager
 from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_record import IncidentRecord
-from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
 from melder.aether.spellbook.existence.existence import Existence
@@ -200,23 +200,20 @@ def test_validate_resolution_opens_spell_broken_for_the_spell_its_run_finds_brok
     )
 
 
-def test_validate_resolution_names_only_the_dependents_waiting_for_a_check(world: ResolutionWorld) -> None:
+def test_validate_resolution_names_every_dependent_of_the_broken_spell(world: ResolutionWorld) -> None:
     """
-    Side's root-level verdict is gated - it waits for a check in its Book - and Top waits for nothing: Mid's root
-    names Side as `impacted_by_dependency` and leaves Top out.
+    Top and Side stand on Mid, and both wait for a check once the run has found Mid broken: Mid's root names both as
+    `impacted_by_dependency` (0.2.8367, GitHub #535; until then only one that something else had marked).
     """
-    states = world.book._spell_system_states
-    states.get_conduit_resolution_state(world.root._id).set_root_validity(world.ids["Side"], SpellValidity.gated)
-
     with pytest.raises(SpellbookValidationError):
         world.root.validate_resolution()
 
     [root] = world.records_of("Mid")
     [side] = world.records_of("Side")
-    assert side.kind == "impacted_by_dependency"
-    assert side.root_incident_id == root.incident_id
-    assert list(root.dependent_incident_ids) == [side.incident_id]
-    assert world.records_of("Top") == []
+    [top] = world.records_of("Top")
+    assert (side.kind, top.kind) == ("impacted_by_dependency", "impacted_by_dependency")
+    assert (side.root_incident_id, top.root_incident_id) == (root.incident_id, root.incident_id)
+    assert set(root.dependent_incident_ids) == {side.incident_id, top.incident_id}
 
 
 def test_a_lesser_conduits_check_records_its_root_conduit(world: ResolutionWorld) -> None:

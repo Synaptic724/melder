@@ -706,58 +706,125 @@ class FrameACLBuilder(Cleanable):
         """
         Finalize and install the next family configuration revision.
 
+        Contract:
+            - The draft session ends as soon as the container's chain holds the
+              draft: its rules are in use then, and they are the chain's, whatever
+              fails after that, such as refreshing an open room. The error still
+              reaches the caller, and the next change can begin (0.2.8367, GitHub
+              #424). Until then the builder kept such a draft, and
+              `discard_change()` cleaned rules that were in use: every later
+              change of that set raised, and so did every new room.
+            - A draft that the container refuses stays open, so that it can be
+              discarded.
+
         Returns:
             FrameACLCommittedConfiguration: Newly installed family configuration
             revision for the active family.
 
         Raises:
             RuntimeError:
-                If no draft session is active.
+                If no draft session is active. Also when the open rooms couldn't
+                be refreshed; the rules are in use then, and the message says so.
+            ValueError:
+                If the container refuses the draft.
+
+        Threading:
+            Runs under the builder's lock, the refresh of the open rooms included.
         """
         self.check_cleaned()
         with self._lock:
             if not self._change_active or self._draft_configuration is None:
                 raise RuntimeError("FrameACLBuilder has no active change.")
-            contract_name = self._require_active_contract_name()
-            next_configuration: FrameACLCommittedConfiguration
-            if self._draft_family_name == "view":
-                view_configuration = self._require_active_view_configuration()
-                view_configuration.finalize()
-                next_configuration = self._container.insert_head_view_configuration(
-                    view_configuration,
-                    contract_name=contract_name,
-                    select_as_current=True,
-                )
-            elif self._draft_family_name == "command":
-                command_configuration = self._require_active_command_configuration()
-                command_configuration.finalize()
-                next_configuration = self._container.insert_head_command_configuration(
-                    command_configuration,
-                    contract_name=contract_name,
-                    select_as_current=True,
-                )
-            elif self._draft_family_name == "codegen":
-                codegen_configuration = self._require_active_codegen_configuration()
-                codegen_configuration.finalize()
-                next_configuration = self._container.insert_head_codegen_configuration(
-                    codegen_configuration,
-                    contract_name=contract_name,
-                    select_as_current=True,
-                )
-            else:
+            family_name = self._draft_family_name
+            if family_name is None:
                 raise RuntimeError("FrameACLBuilder has no draft family.")
-            self._draft_configuration = None
-            self._draft_family_name = None
-            self._draft_contract_name = None
-            self._change_active = False
-            return next_configuration
+            contract_name = self._require_active_contract_name()
+            configuration_id = self._draft_configuration.configuration_id
+            try:
+                return self._install_draft(family_name, contract_name)
+            finally:
+                if self._container.holds_configuration(family_name, contract_name, configuration_id):
+                    self._end_draft_session()
+
+    def _install_draft(self, family_name: str, contract_name: str) -> FrameACLCommittedConfiguration:
+        """
+        Finalize the active draft and hand it to the container as the new current revision.
+
+        Contract:
+            - Changes nothing about the draft session; `commit_change` ends it.
+
+        Args:
+            family_name:
+                The ACL family that the draft targets.
+            contract_name:
+                The contract that the draft targets.
+
+        Returns:
+            FrameACLCommittedConfiguration: The installed revision.
+
+        Raises:
+            RuntimeError:
+                If the family is unknown, or the open rooms couldn't be
+                refreshed.
+            ValueError:
+                If the container refuses the draft.
+
+        Threading:
+            The caller holds the builder's lock.
+        """
+        if family_name == "view":
+            view_configuration = self._require_active_view_configuration()
+            view_configuration.finalize()
+            return self._container.insert_head_view_configuration(
+                view_configuration,
+                contract_name=contract_name,
+                select_as_current=True,
+            )
+        if family_name == "command":
+            command_configuration = self._require_active_command_configuration()
+            command_configuration.finalize()
+            return self._container.insert_head_command_configuration(
+                command_configuration,
+                contract_name=contract_name,
+                select_as_current=True,
+            )
+        if family_name == "codegen":
+            codegen_configuration = self._require_active_codegen_configuration()
+            codegen_configuration.finalize()
+            return self._container.insert_head_codegen_configuration(
+                codegen_configuration,
+                contract_name=contract_name,
+                select_as_current=True,
+            )
+        raise RuntimeError("FrameACLBuilder has no draft family named '{0}'.".format(family_name))
+
+    def _end_draft_session(self) -> None:
+        """
+        Let go of the draft, so that another change can begin.
+
+        Contract:
+            - Cleans nothing: a committed draft belongs to its chain, and
+              `discard_change` has cleaned its own before.
+
+        Returns:
+            None.
+
+        Threading:
+            The caller holds the builder's lock.
+        """
+        self._draft_configuration = None
+        self._draft_family_name = None
+        self._draft_contract_name = None
+        self._change_active = False
 
     def discard_change(self) -> None:
         """
         Discard the current builder-owned change session.
 
         Contract:
-            - Cleans the draft configuration when one exists.
+            - Cleans the draft configuration when one exists. It is never one that
+              is in use: `commit_change` lets go of a draft as soon as its chain
+              holds it (0.2.8367, GitHub #424).
             - Clears draft family/session state so a later draft may begin.
 
         Returns:
@@ -767,7 +834,4 @@ class FrameACLBuilder(Cleanable):
         with self._lock:
             if self._draft_configuration is not None:
                 self._draft_configuration.cleanup()
-            self._draft_configuration = None
-            self._draft_family_name = None
-            self._draft_contract_name = None
-            self._change_active = False
+            self._end_draft_session()

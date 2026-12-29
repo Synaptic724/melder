@@ -261,7 +261,7 @@ def test_rift_create_frame_link_attaches_room_owned_viewer_path() -> None:
     viewer = rift.get_frame_viewer()
 
     assert rift.get_frame_link_contract("ops").frame_name == "ops"
-    assert rift.get_frame_link_contract("ops").get_selected_contract_name() == "ops"
+    assert rift.get_frame_link_contract("ops").get_selected_contract_name() == "default"
     assert isinstance(viewer, FrameViewer)
     assert viewer.list_frame_names() == ["ops"]
 

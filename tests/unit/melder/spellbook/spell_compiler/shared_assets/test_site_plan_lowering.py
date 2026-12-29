@@ -1471,3 +1471,73 @@ def test_a_miss_registers_its_built_children_in_the_innermost_scope_once_per_bui
     children = {value.name: value for value in values}
     assert store.disposal_adds == [("d1", children["d1"]), ("d2", children["d2"])]
     assert built == Counter({"d1": 1, "n": 1, "d2": 1, "t": 1, "s": 1, "root": 2})
+
+
+# --- An open contract, and what a parent hands down (0.2.8367, GitHub #532 and #536) ---
+def _contract(spell_id: str, name: str, position: int) -> SpellSocketDescriptor:
+    """Build one SPELL_CONTRACT socket descriptor."""
+    return SpellSocketDescriptor(
+        spell_id=spell_id, param_name=name, position=position, socket_kind=SocketKind.SPELL_CONTRACT,
+        is_collection=False, is_optional=False, target_spell_ids=(), contract_key=("thing", "__default__"),
+        parameter_kind="POSITIONAL_OR_KEYWORD",
+    )
+
+
+def _handing_step(key: Key, spell: SimpleNamespace, payload: Dict[str, Any]) -> SitePlanStep:
+    """Build a step without dependencies whose parent hands `payload` down."""
+    return SitePlanStep(
+        instance_key=key, spell=spell, existence=spell.existence, dependency_resolution_order=(),
+        collection_param_names=frozenset(), uses_positional_override="__args__" in payload,
+        contract_positional_override=payload.get("__args__"), has_contract_payload=True, contract_payload=payload,
+        use_spell_lock_hint=False,
+    )
+
+
+def test_plan_raises_an_open_contract_before_building_anything_and_builds_a_filled_one() -> None:
+    """Root(t: T(work by contract)): raises without a dependency for it, and builds with one, or with a value."""
+    built: Counter = Counter()
+    spells = {name: _spell(name, built) for name in ("x", "t", "root")}
+    topology = SpellLocalTopology("t", (_contract("t", "work", 0),))
+    _needs_input(spells["t"], topology)
+    topologies = {"root": SpellLocalTopology("root", (_socket("root", "t", 0),)), "t": topology}
+    root = _step(("root", 0), spells["root"], ("t", (("t", 1),)))
+    open_steps = (_step(("t", 1), spells["t"]), root)
+    filled_steps = (_step(("x", 2), spells["x"]), _step(("t", 1), spells["t"], ("work", (("x", 2),))), root)
+
+    with pytest.raises(UnresolvedInputError) as caught:
+        _compile_plan(open_steps, topologies, ("root", 0))(None, {})
+    assert (caught.value.param_name, caught.value.unresolved_params) == ("work", ("work",))
+    assert built == Counter()
+    value = object()
+    handed = _compile_plan(open_steps, topologies, ("root", 0), ("t>work",))(None, {"t>work": value}).args[0]
+    assert handed.args == (value,)
+    filled = _compile_plan(filled_steps, topologies, ("root", 0))(None, {}).args[0]
+    assert filled.args[0].name == "x"
+
+
+@pytest.mark.parametrize("make", [_unresolved, _contract], ids=["by_type", "by_contract"])
+def test_plan_takes_what_a_parent_hands_down_as_supplied(
+        make: Callable[[str, str, int], SpellSocketDescriptor],
+) -> None:
+    """A payload supplies the inputs that it names or places. One that is left out is still missing."""
+    built: Counter = Counter()
+    spells = {name: _spell(name, built) for name in ("t", "root")}
+    topology = SpellLocalTopology("t", (make("t", "work", 0), make("t", "rest", 1)))
+    _needs_input(spells["t"], topology)
+    topologies = {"root": SpellLocalTopology("root", (_socket("root", "t", 0),)), "t": topology}
+    root = _step(("root", 0), spells["root"], ("t", (("t", 1),)))
+
+    def missing(payload: Dict[str, Any]) -> Tuple[str, ...]:
+        """Run the plan, and return what it asks for."""
+        with pytest.raises(UnresolvedInputError) as caught:
+            _compile_plan((_handing_step(("t", 1), spells["t"], payload), root), topologies, ("root", 0))(None, {})
+        return caught.value.unresolved_params
+
+    assert missing({"work": 1}) == ("rest",)
+    assert missing({"rest": 1}) == ("work",)
+    assert missing({"__args__": (1,)}) == ("rest",)
+    assert built == Counter()
+    for payload in ({"work": 1, "rest": 2}, {"__args__": (1, 2)}, {"__args__": (1,), "rest": 2}):
+        plan = _compile_plan((_handing_step(("t", 1), spells["t"], payload), root), topologies, ("root", 0))
+        made = plan(None, {}).args[0]
+        assert [*made.args, *made.kwargs.values()] == [1, 2]

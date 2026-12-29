@@ -70,9 +70,10 @@ class Meld(Cleanable, ABC):
       concrete execution doors enforce capability while observational lookup remains available
     - normalize per-call override payloads
     - enforce structural validity and per-conduit resolution validity before
-      instance access; contract validity rides on structural validity (a
-      provider change marks its SpellContract consumers, and their structural
-      rerun rechecks the contract - no per-meld contract scan, 2026-10-16)
+      instance access; a provider change marks its SpellContract consumers, so
+      their next meld rebuilds the plan with the provider that is active then,
+      or with none (no per-meld contract scan, 2026-10-16; an open contract
+      stops no spell, 0.2.8367, GitHub #532)
     - before a plan compiles, refresh the structure of every stale dependency
       the plan expands (`_refresh_stale_dependencies`, 2026-10-16)
     - reuse existing creations when allowed, or dispatch into creation-context
@@ -178,11 +179,12 @@ class Meld(Cleanable, ABC):
         Meld is also the gate, not just the resolver: it enforces structural
         validity, per-conduit resolution validity, and change-control
         dirty-root state BEFORE any instance is handed back, and re-runs the
-        lazy phases when a SpellIndex's validity is UNKNOWN or GATED. Contract
-        validity is part of structural validity: a change of the provider a
-        SpellContract consumer resolves marks the consumer, and its structural
-        rerun (Phase 4) rechecks the contract; a satisfied contract costs no
-        per-meld scan (rule 2, 2026-10-16). Before a plan compiles, the gate
+        lazy phases when a SpellIndex's validity is UNKNOWN or GATED. A change
+        of the provider a SpellContract consumer resolves marks the consumer,
+        and its next meld rebuilds the plan; a satisfied contract costs no
+        per-meld scan (rule 2, 2026-10-16), and an open one is a missing input
+        for which the plan asks (0.2.8367, GitHub #532; until then it kept the
+        consumer gated). Before a plan compiles, the gate
         refreshes the structure of every stale dependency the plan expands, so
         no plan is compiled over a dependency's stale topology (D2).
 
@@ -1024,11 +1026,12 @@ class Meld(Cleanable, ABC):
           refresh the structure of every stale dependency its plan expands
           (`_refresh_stale_dependencies`, D2 of 2026-10-16); a valid spell with
           a valid verdict reads no topology
-        - rerun structural phases when its SpellIndex is unknown or gated; for a
-          SpellContract consumer that rerun is the contract recheck: a change
-          of its provider marked it `gated`, Phase 4 checks the provider is
-          present, and a consumer whose provider is gone stays `gated`, so the
-          gate raises the first meld's SpellbookValidationError
+        - rerun structural phases when its SpellIndex is unknown or gated; a
+          SpellContract consumer is `gated` once its provider has changed. One
+          whose provider is gone passes as well: an open contract is a missing
+          input, and the plan raises `UnresolvedInputError` when a meld needs it
+          and nobody supplies it (0.2.8367, GitHub #532; until then the consumer
+          stayed `gated`, and this gate refused it, also with an override)
         - gate the prior conduit-local resolution verdict after a structural
           rerun so changed dependency selection cannot retain an old executor
         - hand off to per-conduit resolution gating when structural validity is

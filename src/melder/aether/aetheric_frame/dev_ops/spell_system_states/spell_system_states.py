@@ -1,6 +1,6 @@
 import threading
-from typing import TYPE_CHECKING, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Set, Tuple, \
-    ClassVar, FrozenSet
+from typing import TYPE_CHECKING, Callable, Container, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, \
+    Set, Tuple, ClassVar, FrozenSet
 
 # Melder imports
 from melder.aether.aetheric_frame.dev_ops.devops_information_registry import (
@@ -1187,8 +1187,9 @@ class SpellSystemStates(Cleanable):
             A notch changes what every dependent of the notched index resolves: a dependent's plan names the
             old version, and the topology it expands may too. `Spellbook._apply_notch` calls this with the
             notched index, so each dependent's next meld rechecks its structure and rebuilds against the
-            versions now active (contract_recheck_on_notch_2026_10_16, D2). Mark only: no plan, context or
-            object is touched here.
+            versions now active (contract_recheck_on_notch_2026_10_16, D2). A whole check calls it as well, with the
+            spells that it finds broken and those that were broken before it (0.2.8367, GitHub #535). Mark only: no
+            plan, context or object is touched here.
 
         Contract:
             - The walk starts from the given indexes (the seeds) and follows, from every index it reaches,
@@ -1280,7 +1281,11 @@ class SpellSystemStates(Cleanable):
                 if index_id in self._states_by_index_id
             }
 
-    def _walk_dependents_locked(self, seeds: Set[str]) -> Tuple[Set[str], Set[str]]:
+    def _walk_dependents_locked(
+            self,
+            seeds: Set[str],
+            visible_spell_ids: Optional[Container[str]] = None,
+    ) -> Tuple[Set[str], Set[str]]:
         """
         Walk downstream of `seeds` without marking anything; the caller holds `_lock`.
 
@@ -1294,11 +1299,16 @@ class SpellSystemStates(Cleanable):
             - Reports how each index was reached: by edge, by contract key, or both. Seeds can appear in either
               set when a cycle reaches them; callers drop them. Indexes with no registered state are reported
               too; callers skip them.
+            - With `visible_spell_ids`, an index whose current version isn't in it is neither reported nor followed
+              (0.2.8367, GitHub #532). A plan only takes in what its Book sees, so the walk stays inside that Book's
+              world, however many others build on the same seeds.
             - Changes nothing.
 
         Args:
             seeds:
                 Non-empty spell-index ids the walk starts from.
+            visible_spell_ids:
+                The ids of the active versions that one Book sees. None, the default, follows every index.
 
         Returns:
             Tuple[Set[str], Set[str]]:
@@ -1315,12 +1325,16 @@ class SpellSystemStates(Cleanable):
             state = self._states_by_index_id.get(current)
             if state is not None:
                 dependents = state.direct_dependents
+                if visible_spell_ids is not None:
+                    dependents = self._select_visible_locked(dependents, visible_spell_ids)
                 edge_reached.update(dependents)
                 followers.extend(dependents)
             binding_key = self._binding_key_by_index.get(current)
             if binding_key is not None:
                 for book_index in self._contract_dependents_by_spellbook.values():
                     consumers = book_index.get(binding_key)
+                    if consumers and visible_spell_ids is not None:
+                        consumers = self._select_visible_locked(consumers, visible_spell_ids)
                     if consumers:
                         contract_reached.update(consumers)
                         followers.extend(consumers)
@@ -1330,13 +1344,44 @@ class SpellSystemStates(Cleanable):
                     worklist.append(follower)
         return edge_reached, contract_reached
 
-    def _mark_dependents_locked(self, seeds: Set[str]) -> Set[str]:
+    def _select_visible_locked(self, index_ids: Iterable[str], visible_spell_ids: Container[str]) -> Set[str]:
+        """
+        Return those of `index_ids` whose current version one Book sees; the caller holds `_lock`.
+
+        Contract:
+            - An index counts when it has a registered state, and that state's current version is in
+              `visible_spell_ids`. One without a state is left out.
+            - Changes nothing.
+
+        Args:
+            index_ids:
+                Spell-index ids to choose from.
+            visible_spell_ids:
+                The ids of the active versions that the Book sees.
+
+        Returns:
+            Set[str]: The visible ones, in a set of their own.
+        """
+        visible: Set[str] = set()
+        for index_id in index_ids:
+            state = self._states_by_index_id.get(index_id)
+            if state is not None and state.current_spell_id in visible_spell_ids:
+                visible.add(index_id)
+        return visible
+
+    def _mark_dependents_locked(
+            self,
+            seeds: Set[str],
+            owner_spellbook_id: Optional[str] = None,
+            visible_spell_ids: Optional[Container[str]] = None,
+    ) -> Set[str]:
         """
         Walk downstream of `seeds` and mark every index reached; the caller holds `_lock`.
 
         Purpose:
-            The one body behind `mark_dependents_for_revalidation` (a notch) and the walk-on of
-            `mark_contract_dependents_dirty` (a contract change), so both fan out the same way.
+            The one body behind `mark_dependents_for_revalidation` (a notch), the walk-on of
+            `mark_contract_dependents_dirty` (a contract change) and `mark_dependents_on_borrowed_consumers`, so all
+            three fan out the same way.
 
         Contract:
             - Follows reverse edges and the contract consumers of each reached index's binding key, across
@@ -1344,22 +1389,29 @@ class SpellSystemStates(Cleanable):
               traversal is `_walk_dependents_locked`, the one `dependents_of` reads.
             - Marks after the walk, so an index's mark knows every way it was reached: the contract mark
               first, then the edge mark. Seeds are never marked; indexes with no registered state are
-              skipped.
+              skipped, and so are those of other Books when `owner_spellbook_id` names one.
 
         Args:
             seeds:
                 Non-empty spell-index ids the walk starts from.
+            owner_spellbook_id:
+                The Book whose indexes are marked. None, the default, marks those of every Book.
+            visible_spell_ids:
+                Keeps the walk inside what one Book sees (`_walk_dependents_locked`). None, the default, follows
+                every index.
 
         Returns:
             Set[str]:
                 The spell-index ids marked.
         """
-        edge_reached, contract_reached = self._walk_dependents_locked(seeds)
+        edge_reached, contract_reached = self._walk_dependents_locked(seeds, visible_spell_ids)
 
         marked: Set[str] = set()
         for index_id in (edge_reached | contract_reached) - seeds:
             state = self._states_by_index_id.get(index_id)
             if state is None:
+                continue
+            if owner_spellbook_id is not None and self._index_owner_spellbook_id.get(index_id) != owner_spellbook_id:
                 continue
             if index_id in contract_reached:
                 state.set_validity(
@@ -2113,6 +2165,60 @@ class SpellSystemStates(Cleanable):
                 self._mark_dependents_locked(impacted)
 
         return impacted
+
+    def mark_dependents_on_borrowed_consumers(
+            self,
+            *,
+            spellbook_id: str,
+            contract_keys: Iterable[Tuple[str, str]],
+            visible_spell_ids: Container[str],
+    ) -> Set[str]:
+        """
+        Mark what one Book builds on SpellContract consumers that it has borrowed, for a change of those contracts.
+
+        Purpose:
+            A plan asks the Book of the melded spell for the provider of every contract in it, also of one that a
+            borrowed spell declares. `mark_contract_dependents_dirty` covers the consumers that the Book owns. A
+            borrowed one is filed under its owner's Book, so nothing marked what this Book builds on it, and a
+            provider that came later was only found by a whole check (0.2.8367, GitHub #532).
+
+        Contract:
+            - Starts from every consumer of `contract_keys` that another Book owns and that this one sees, and walks
+              downstream of them as a notch does (`_walk_dependents_locked`), inside what this Book sees.
+            - Marks only what `spellbook_id` owns, so its next meld rebuilds. The borrowed consumer itself, and what
+              its owner or anybody else builds on it, keep their plans: those ask another Book.
+            - Costs a look at each Book of the frame, at each consumer of the keys, and at what stands on those that
+              this Book sees.
+
+        Args:
+            spellbook_id:
+                The Book in which the providers changed.
+            contract_keys:
+                Canonical keys of those contracts.
+            visible_spell_ids:
+                The ids of the active versions that this Book sees, its own and the borrowed ones.
+
+        Returns:
+            Set[str]: The spell-index ids marked.
+
+        Raises:
+            RuntimeError: If the registry has been cleaned (`check_cleaned`), before or while waiting for its lock.
+
+        Threading:
+            Runs under the registry lock; each mark takes the state's lock inside it. The caller holds no Book lock.
+        """
+        self.check_cleaned()
+        with self._lock:
+            self.check_cleaned()
+            borrowed: Set[str] = set()
+            for owner_id, book_index in self._contract_dependents_by_spellbook.items():
+                if owner_id != spellbook_id:
+                    for contract_key in contract_keys:
+                        borrowed.update(book_index.get(contract_key, ()))
+            seeds = self._select_visible_locked(borrowed, visible_spell_ids)
+            if not seeds:
+                return seeds
+            return self._mark_dependents_locked(seeds, spellbook_id, visible_spell_ids)
 
     def register_local_topology(
             self,

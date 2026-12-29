@@ -164,7 +164,7 @@ def test_named_lookup_obeys_conduit_command_denial_after_acl_revision(room: str)
     root.create_lesser_conduit(name="request")
     rift.refresh_runtime_projections(frame_names=("named-scopes",))
     builder = Nexus().get_frame_acl_builder("named-scopes")
-    builder.begin_command_change(contract_name="named-scopes").deny_conduit_enable()
+    builder.begin_command_change().deny_conduit_enable()
     builder.commit_change()
     assert "request" not in rift.space.command_system.list_conduit_names(frame_name="named-scopes")
     with pytest.raises(ValueError, match="disabled"):

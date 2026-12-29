@@ -286,8 +286,8 @@ class SpellCompiler(Cleanable):
                 * Cache the resulting: class:`SpellValidationResult 'and expose it
                   via: attr:`validation_result`, :attr:`validated`,
                   and: attr:`is_broken`.
-                * Update global structural validity (SpellSystemState) when available,
-                  including gating spells with missing SpellContract providers.
+                * Update global structural validity (SpellSystemState) when available.
+                  A spell with an open SpellContract is valid (0.2.8367, GitHub #532).
             
             Contracts:
                 * Does **not** call Phases 1-3. If any of the required artifacts

@@ -602,9 +602,13 @@ class StructuralSnapshot:
               (de-duplicated ids, as phase 3 stores them), Nexus publication
               when `spellbook._nexus_publish_enabled`; then the verdict:
               `state.clear_dirty(now)` and `set_validity(valid,
-              validation_passed, flags_to_remove=[contract_unvalidated])` or
+              validation_passed, flags_to_remove=[contract_unvalidated])`, the
+              call phase 4 makes for a spell without an error, or
               `set_validity(gated, contract_unvalidated,
-              flags_to_add=[contract_unvalidated])` - the calls phase 4 makes.
+              flags_to_add=[contract_unvalidated])` for one that a change had
+              marked by the time of the capture, such as a conjure hook that
+              contracts a provider. Its next meld looks again. Until 0.2.8367
+              phase 4 made that call, too, for an open SpellContract (#532).
             - A spell whose SpellIndex state is missing raises RuntimeError (it
               exists from bind; its absence is a contract violation, not a
               cache condition).

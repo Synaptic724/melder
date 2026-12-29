@@ -307,7 +307,8 @@ def test_probe_residency_miss_is_none_not_an_exception():
 def test_probe_campaign_and_ancestry_are_explicit_at_both_ends():
     """Lesson 03 claim: campaigns and staged ancestry are set AND cleared
     explicitly. A half-built lineage stays visible as staged-but-
-    unrecorded rather than being silently attached to the next entry."""
+    unrecorded rather than being silently attached to the next entry.
+    A parent that nobody has recorded is refused, and nothing is staged."""
     research = _active_research()
     assert research.active_campaign is None
     research.set_active_campaign("probe-campaign")
@@ -315,6 +316,11 @@ def test_probe_campaign_and_ancestry_are_explicit_at_both_ends():
     research.clear_active_campaign()
     assert research.active_campaign is None
 
+    assert research.staged_ancestry is None
+    for parent in ("parent-a", "parent-b"):
+        research.record_world_entry(parent)
+    with pytest.raises(ValueError, match="nobody-recorded-me"):
+        research.stage_ancestry(["parent-a", "nobody-recorded-me"])
     assert research.staged_ancestry is None
     research.stage_ancestry(["parent-a", "parent-b"])
     assert research.staged_ancestry == ["parent-a", "parent-b"]

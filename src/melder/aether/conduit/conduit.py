@@ -6400,7 +6400,10 @@ class Conduit(Cleanable):
                 (0.2.8357, GitHub #473; until then it failed after 30 seconds);
                 and whatever the transaction or the switch raises, including a reversal
                 of an aborted notch that fails (a Melder bug; the message names both
-                versions).
+                versions). After the notch has committed, when MutationResearch refused
+                to record it: the version is active, the borrowers have followed, and
+                the message says so, why, and what to do (0.2.8367, GitHub #402; until
+                then the borrowers were moved back, and neither side could meld it).
             BaseException: An error the borrower fan-out raises, one that keeps the check
                 from running, or an interrupt such as KeyboardInterrupt (0.2.8357, GitHub #483),
                 as it is, after the notch and the fan-out were undone.
@@ -6525,7 +6528,8 @@ class Conduit(Cleanable):
         mediator.end_transaction(expected_type="notch", success=True)
         if check_error is not None:
             # The notch has committed with its version active and broken: tell the caller, who
-            # notches back to the version it replaced or fixes the cause.
+            # notches back to the version it replaced or fixes the cause. Or MutationResearch has
+            # no record of it (0.2.8367, GitHub #402), and the caller records it once the cause is gone.
             raise check_error
         return spell
 

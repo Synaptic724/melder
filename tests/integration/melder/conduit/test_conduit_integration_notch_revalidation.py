@@ -3,7 +3,9 @@
 A satisfied SpellContract is not checked on every meld. A change of what a spell resolves - a notch, park,
 reactivation or removal of its provider's active copy, or (D2) a notch of anything it depends on, in its Book or
 another - marks it for revalidation, and its next meld rechecks it and rebuilds against the versions now active, or
-fails with the error a first meld of them gives. Objects already built keep what they were built with.
+fails with the error a first meld of them gives: for a lost provider, UnresolvedInputError, because an open contract is
+a missing input (0.2.8367, GitHub #532; until then SpellbookValidationError). Objects already built keep what they were
+built with.
 
 Each test builds its own dynamic frame with caching off: a lender Book lends a provider under (IService, "svc") and
 a borrower Book's consumer holds a SpellContract on that key, or one Book holds a dependency chain.
@@ -301,13 +303,13 @@ def _lend(frame: str, impl: type, *, consumer_existence: Existence = Existence.m
     return _Lent(lender_book, borrower_book, lender, borrower, index, provider_id, consumer_id)
 
 
-def _assert_lost_contract_reported(error: SpellbookValidationError) -> None:
-    """The refusal names the lost contract and its remedy (D1-B), not the generic gated line."""
+def _assert_lost_contract_reported(error: UnresolvedInputError) -> None:
+    """The refusal names the lost contract and both ways out (D1-B, 0.2.8367), and nothing was called for it."""
     message = str(error)
-    assert "has no provider for its SpellContract" in message
+    assert "Consumer.service is left open by its SpellContract(" in message
     assert "add_index_to_contract" in message
-    assert "[SPELL_CONTRACT_MISSING_PROVIDER]" in message
-    assert "No validation error was recorded" not in message
+    assert "override={'service': ...}" in message
+    assert error.inner is None
 
 
 def test_contract_consumer_follows_notch_notch_back_and_repeat_notch_with_one_rebuild_each(
@@ -398,16 +400,15 @@ def test_a_notch_to_an_unresolvable_version_raises_the_first_melds_error_and_a_n
 
 
 def test_destroying_the_providers_index_fails_the_consumer_naming_the_lost_contract() -> None:
-    """S4: an index destroy fails the consumer with SpellbookValidationError naming the contract and the remedy."""
+    """S4: an index destroy fails the consumer with UnresolvedInputError naming the contract and both ways out."""
     world = _lend("s4", ImplA)
     try:
         assert world.meld_ping() == "A"
         world.lender.cleanup_spell(spell=world.lender_book.find_spell_by_spell_id(world.provider_id))
 
-        with pytest.raises(SpellbookValidationError) as raised:
+        with pytest.raises(UnresolvedInputError) as raised:
             world.meld_ping()
 
-        assert not isinstance(raised.value, MeldExecutionError)
         _assert_lost_contract_reported(raised.value)
     finally:
         world.cleanup()
@@ -420,7 +421,7 @@ def test_releasing_the_index_link_fails_the_consumer_naming_the_lost_contract() 
         assert world.meld_ping() == "A"
         world.borrower.remove_index_from_contract(index_id=world.index.id, conduit=world.lender)
 
-        with pytest.raises(SpellbookValidationError) as raised:
+        with pytest.raises(UnresolvedInputError) as raised:
             world.meld_ping()
 
         _assert_lost_contract_reported(raised.value)
@@ -436,7 +437,7 @@ def test_releasing_a_version_grant_fails_the_consumer_naming_the_lost_contract()
         with world.borrower.transaction("link", conduits=[world.borrower, world.lender]):
             world.borrower.remove_spell_from_contract(spell_id=world.provider_id, conduit=world.lender)
 
-        with pytest.raises(SpellbookValidationError) as raised:
+        with pytest.raises(UnresolvedInputError) as raised:
             world.meld_ping()
 
         _assert_lost_contract_reported(raised.value)
@@ -465,7 +466,7 @@ def test_a_notch_back_reactivates_a_version_grant_and_its_consumer_rebuilds_with
         assert before.service.ping() == "A"
 
         world.notch_to(ImplB)
-        with pytest.raises(SpellbookValidationError) as lost:
+        with pytest.raises(UnresolvedInputError) as lost:
             world.meld_ping()
         _assert_lost_contract_reported(lost.value)
 
@@ -477,7 +478,7 @@ def test_a_notch_back_reactivates_a_version_grant_and_its_consumer_rebuilds_with
         assert resolution_passes == ["Consumer"]
         assert before.service.ping() == "A"
 
-        with pytest.raises(SpellbookValidationError) as untouched:
+        with pytest.raises(UnresolvedInputError) as untouched:
             bystander.meld(spell_id=bystander_id)
         _assert_lost_contract_reported(untouched.value)
     finally:
@@ -506,7 +507,7 @@ def test_a_grant_of_a_parked_version_becomes_active_when_the_lender_notches_to_i
         parked_b = lender_book._get_owned_spell(b_id)
         with borrower.transaction("link", conduits=[borrower, lender]):
             assert borrower.add_spell_to_contract(spell=parked_b, conduit=lender, permissions="create")
-        with pytest.raises(SpellbookValidationError) as lost:
+        with pytest.raises(UnresolvedInputError) as lost:
             borrower.meld(spell=Consumer)
         _assert_lost_contract_reported(lost.value)
 
@@ -770,7 +771,7 @@ def test_melds_racing_notches_get_a_version_or_the_lost_provider_refusal_and_end
         while not stop.is_set():
             try:
                 world.meld_ping()
-            except SpellbookValidationError:
+            except (SpellbookValidationError, UnresolvedInputError):
                 continue
             except BaseException as exc:
                 unexpected.append(exc)

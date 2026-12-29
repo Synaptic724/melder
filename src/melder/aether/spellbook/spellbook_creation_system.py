@@ -1561,6 +1561,15 @@ class SpellbookCreationSystem(Cleanable):
         Contract:
             - Executes phases 1-4 through the configured scheduler.
             - Raises SpellbookValidationError when any spell resolves as broken.
+            - What is built on a broken spell, in any Spellbook, is marked as a
+              notch marks what is built on its spell, so its next meld looks
+              again (0.2.8367, GitHub #535). That happens twice. Before the run,
+              for the spells that were broken by then: when they have been
+              repaired, a borrower's classes above them are free again without a
+              check of their own. And after a run that raises, also for those that
+              it has just found: until then, the classes above came out of it
+              valid, because they are right in themselves, and were built from the
+              plan that they had before.
         Args:
             spellbook: Owning Spellbook instance.
             phase_scheduler_cls: Phase scheduler class to instantiate.
@@ -1570,6 +1579,9 @@ class SpellbookCreationSystem(Cleanable):
             SpellbookValidationError: If any spell validates as broken.
         """
         spellbook.check_cleaned()
+        spell_system_states = spellbook._spell_system_states
+        broken_before = SpellbookCreationSystem._invalid_index_ids(spellbook)
+        spell_system_states.mark_dependents_for_revalidation(broken_before)
         compiler_system = SpellCompilerSystem()
         try:
             results = SpellbookCreationSystem._run_scheduler_with_phases(
@@ -1589,6 +1601,10 @@ class SpellbookCreationSystem(Cleanable):
                 spells=list(spellbook._spells.values()),
             )
             if broken_spells:
+                # The run has cleared the first marks in this Book, and nothing looks at the plans after it raises.
+                spell_system_states.mark_dependents_for_revalidation(
+                    broken_before + SpellbookCreationSystem._invalid_index_ids(spellbook)
+                )
                 SpellbookCreationSystem._raise_structural_validation_error(
                     spellbook=spellbook,
                     broken_spells=broken_spells,
@@ -1598,6 +1614,31 @@ class SpellbookCreationSystem(Cleanable):
             return results
         finally:
             compiler_system.cleanup()
+
+    @staticmethod
+    def _invalid_index_ids(spellbook: Spellbook) -> list[str]:
+        """
+        Purpose:
+            Name the SpellIndexes of this Book whose structure is broken (0.2.8367, GitHub #535).
+        Contract:
+            - An index counts when its state in the registry is `invalid`, which is what phase 4 and the gate of a
+              meld make of a broken spell.
+            - Reads only. One look at each owned index.
+        Args:
+            spellbook: Owning Spellbook instance.
+        Returns:
+            List[str]: Their ids, in no particular order.
+        Threading:
+            Walks a one-call snapshot of the owned indexes, because a check that `Conduit.validate_resolution` starts
+            holds no Book lock.
+        """
+        spell_system_states = spellbook._spell_system_states
+        invalid: list[str] = []
+        for spell_index in list(spellbook._spells):
+            state = spell_system_states.get_by_index_id(spell_index.id)
+            if state is not None and state.validity is SpellValidity.invalid:
+                invalid.append(spell_index.id)
+        return invalid
 
     @staticmethod
     def run_post_conjure_structural_phases(spellbook: Spellbook, spells: Sequence[Spell]) -> None:

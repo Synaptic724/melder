@@ -1,6 +1,9 @@
 import threading
 import time
-from typing import TYPE_CHECKING, Any, ClassVar, Dict, List, Mapping, Optional, Sequence, Tuple, Union
+from functools import partial
+from typing import (
+    TYPE_CHECKING, Any, Callable, ClassVar, Dict, List, Mapping, Optional, Sequence, Tuple, TypeVar, Union,
+)
 
 if TYPE_CHECKING:
     from melder.aether.aether import Aether
@@ -60,6 +63,9 @@ from melder.aether.spellbook.configuration.system_state import SystemState
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.helpers.id_builder import IDBuilder
 from melder.utilities.helpers.init_helpers import InitHelpers
+
+ResultT = TypeVar("ResultT")
+
 
 class Nexus(Cleanable):
     """
@@ -356,7 +362,8 @@ class Nexus(Cleanable):
             if not self._crystallizer.cleaned and self._crystallizer.activated:
                 self._crystallizer.emit_nexus_state(RecordedUnitState.CLEANED)
             for rift in self._rifts_by_id.values():
-                rift.cleanup()
+                # Drained above, and the registries go below, so the Rift only has to clean itself.
+                rift._end_outside_nexus()
             if self._configuration is not None:
                 self._configuration.cleanup()
             for profile in self._rift_profiles_by_name.values():
@@ -1408,28 +1415,74 @@ class Nexus(Cleanable):
             RuntimeError: If threads other than the caller are still inside
                 when the drain times out; the message names the Rift, how many
                 threads are still inside, and that it stays registered with its
-                gate closed until a retry. Also if the Rift was already cleaned
-                outside Nexus: that is now refused before anything is drained
-                or popped, so the Rift, its name, gate and counts all stay.
+                gate closed until a retry.
+            Exception: What ending an orphaned Nexus-managed frame raised. The
+                Rift is removed and cleaned by then.
 
         Threading:
-            Resolves the Rift, its gate and the drain bounds under the Nexus
-            lock, then drains with the lock released: an agent inside may need
-            it to leave. The registry phase holds the Nexus lock and takes the
-            Rift lock inside it, briefly, to mark the Rift (Nexus, then Rift -
-            the order `Nexus.cleanup` takes). The Rift's teardown runs after
-            the Nexus lock is released: it cleans the room, whose command lock
-            an attaching agent holds while it reserves under the Nexus lock.
+            As `_end_rift`, which it goes through.
         """
         self._require_activated()
         with self._lock:
-            try:
-                rift_to_drain = self._rifts_by_id[rift_id]
-            except KeyError as exc:
-                raise ValueError("Rift with id '{0}' was not found.".format(rift_id)) from exc
-            # A Rift cleaned outside Nexus took its gate with it: refuse before draining or popping anything.
-            rift_to_drain.check_cleaned()
-            rift_name: Optional[str] = rift_to_drain.rift_name
+            rift = self._rifts_by_id.get(rift_id)
+        if rift is None or not self._end_rift(rift):
+            raise ValueError("Rift with id '{0}' was not found.".format(rift_id))
+
+    def _end_rift(self, rift: Rift) -> bool:
+        """
+        Internal
+
+        End one registered Rift: drain its gate, take it off every registry, and clean it.
+
+        Purpose:
+            The one way out for a registered Rift (0.2.8367, GitHub #495).
+            `remove_rift` and `Rift.cleanup` both go through it, so neither
+            leaves a registration, a name, a gate or a frame count behind. Until
+            then `Rift.cleanup` cleaned the Rift and told nobody: the next
+            change of the access rules failed for every room on its frames, its
+            name stayed taken, and `remove_rift` refused it.
+
+        Contract:
+            - In this order: drains the gate as `remove_rift` describes; takes
+              the Rift, its name and its gate off the registries, marks it
+              cleaned and gives back the counts of the frames attached at that
+              moment, in one step under the Nexus lock; removes the frames that
+              Nexus made and that no Rift needs any more; cleans the Rift's own
+              state.
+            - A drain that times out changes nothing but the gate, which stays
+              closed. The call can be repeated.
+            - The Rift's own state is cleaned also when removing a frame raises.
+            - Needs no activated Nexus: a Rift can end after `deactivate()`.
+
+        Args:
+            rift:
+                The Rift to end.
+
+        Returns:
+            bool: True when this call ended the Rift; False when it has ended
+            already, or another call ended it while this one drained.
+
+        Raises:
+            RuntimeError: If threads other than the caller are still inside when
+                the drain times out.
+            Exception: What ending a frame raised. The Rift has ended by then.
+
+        Threading:
+            Resolves the Rift's gate and the drain bounds under the Nexus lock,
+            then drains with the lock released: an agent inside may need it to
+            leave. The registry phase holds the Nexus lock and takes the Rift
+            lock inside it, briefly, to mark the Rift (Nexus, then Rift - the
+            order `Nexus.cleanup` takes). A registered Rift is marked cleaned
+            only under the Nexus lock, so its fields can be read under it. The
+            teardown runs after the Nexus lock is released: it cleans the room,
+            whose command lock an attaching agent holds while it reserves under
+            the Nexus lock.
+        """
+        with self._lock:
+            if rift.cleaned:
+                return False
+            rift_id = rift.id
+            rift_name = rift.rift_name
             rift_gate = self._rift_gate_controller.get_rift_gate(rift_id)
             timeout, interval = self._get_rift_gate_drain_bounds()
         if rift_gate is not None:
@@ -1442,14 +1495,12 @@ class Nexus(Cleanable):
             )
         frame_names_to_cleanup: List[str] = []
         with self._lock:
-            try:
-                rift = self._rifts_by_id.pop(rift_id)
-            except KeyError as exc:
-                raise ValueError("Rift with id '{0}' was not found.".format(rift_id)) from exc
-
-            rift_name = rift.rift_name
-            if rift.rift_name:
-                self._rift_ids_by_name.pop(rift.rift_name, None)
+            if rift.cleaned:
+                # Another end of this Rift, or of Nexus itself, won while this one drained.
+                return False
+            del self._rifts_by_id[rift_id]
+            if rift_name:
+                self._rift_ids_by_name.pop(rift_name, None)
             self._rift_gate_controller.unregister_rift_gate(rift_id)
             # Mark the Rift cleaned and take the frames it holds at that moment, in one step under the Rift lock: an
             # attach publishes under the same lock, so it lands before the mark - and its frame is decremented here -
@@ -1462,14 +1513,17 @@ class Nexus(Cleanable):
                 )
             )
 
-        for frame_name in frame_names_to_cleanup:
-            self._frame_manager.remove(frame_name)
-        # This call marked the Rift, so it owns the teardown (Rift._clean_owned_state), run without the Nexus lock.
-        rift._clean_owned_state()
+        try:
+            for frame_name in frame_names_to_cleanup:
+                self._frame_manager.remove(frame_name)
+        finally:
+            # This call marked the Rift, so it owns the teardown (Rift._clean_owned_state), run without the Nexus lock.
+            rift._clean_owned_state()
         self._logger.info(
             "Removed Rift '{0}' (id={1}).".format(rift_name, rift_id),
             "remove_rift",
         )
+        return True
 
     def _drain_rift_gate_for_removal(
             self,
@@ -1526,7 +1580,7 @@ class Nexus(Cleanable):
             message = (
                 "Rift '{0}' (id={1}) was not removed: {2} thread(s) were still inside it after the {3} s drain "
                 "timeout (projection_refresh_gate_timeout_seconds). It stays registered with its gate closed to "
-                "new work; call remove_rift again once they have left."
+                "new work; call remove_rift or the Rift's own cleanup() again once they have left."
             ).format(rift_name, rift_id, exc.threads_inside, timeout)
             self._logger.warning(message, "remove_rift")
             raise RuntimeError(message) from exc
@@ -2134,6 +2188,9 @@ class Nexus(Cleanable):
               lookup.
             - Returns the same builder object for repeated calls against the
               same frame.
+            - A change without a `contract_name` changes the set `default`, which
+              every room on the frame reads, so it takes hold at once in the open
+              rooms and in every new one (0.2.8367, GitHub #423).
 
         Args:
             frame_name:
@@ -2388,6 +2445,8 @@ class Nexus(Cleanable):
               being coerced.
             - STORES the configuration under a name for later selection; it does not make
               it current.
+            - No room reads a named contract yet: every room reads `default` until a Rift
+              can choose (GitHub #427). To change what rooms may do, change `default`.
 
         Args:
             frame_name:
@@ -2400,6 +2459,14 @@ class Nexus(Cleanable):
         Returns:
             FrameACLConfiguration:
                 Registered named configuration node.
+
+        Raises:
+            RuntimeError: If Nexus has been cleaned, or the open rooms couldn't be
+                refreshed.
+            TypeError: If `configuration` is not a `FrameACLConfiguration`.
+            ValueError: If the name is taken, or is the frame's own name, which no
+                room reads (0.2.8367, GitHub #423); or if the configuration targets
+                another frame or isn't locked.
         """
         self.check_cleaned()
         if not isinstance(configuration, FrameACLConfiguration):
@@ -2950,12 +3017,29 @@ class Nexus(Cleanable):
         """
         Synchronously refresh projection sets for all impacted Rifts in one batch.
 
+        Contract:
+            - A Rift that ends while this runs is left out, whichever step it has
+              reached, and the others are refreshed (0.2.8367, GitHub #495). Until
+              then its cleaned error stopped the refresh, and every open room kept
+              the old rules.
+            - Every gate that this disabled gets its attempt to reopen.
+
         Args:
             frame_names:
                 Changed frame names whose projections should refresh.
 
         Returns:
             None.
+
+        Raises:
+            RuntimeError: If a Rift's gate doesn't drain in time. No Rift is
+                refreshed then.
+            Exception: What refreshing a live Rift raises. The Rifts after it
+                aren't refreshed.
+
+        Threading:
+            Takes the Nexus lock for the snapshot only. Disables every impacted
+            gate and waits for the threads inside before the first refresh.
         """
         self.check_cleaned()
         if not self._configured or self._configuration is None or not self._activated:
@@ -2965,7 +3049,7 @@ class Nexus(Cleanable):
             argument_name="frame_names",
         )
         with self._lock:
-            rifts = list(self._rifts_by_id.values())
+            rifts = list(self._rifts_by_id.items())
             projection_refresh_gate_enabled = self._configuration.get_property(
                 "projection_refresh_gate_enabled"
             )
@@ -2974,40 +3058,31 @@ class Nexus(Cleanable):
                     "projection_refresh_gate_enabled must remain a bool."
                 )
             timeout, interval = self._get_rift_gate_drain_bounds()
-        impacted_rifts = []
-        frame_names_by_rift_id: Dict[str, Tuple[str, ...]] = {}
-        for rift in rifts:
-            assigned_frame_names = rift.list_assigned_frame_names()
+        impacted_rifts: List[Tuple[str, Rift, Tuple[str, ...]]] = []
+        for rift_id, rift in rifts:
+            assigned_frame_names = self._unless_it_ended(rift_id, rift, rift.list_assigned_frame_names) or ()
             impacted_frame_names = tuple(
                 frame_name
                 for frame_name in normalized_frame_names
                 if frame_name in assigned_frame_names
             )
-            if len(impacted_frame_names) == 0:
-                continue
-            impacted_rifts.append(rift)
-            frame_names_by_rift_id[rift.id] = impacted_frame_names
+            if impacted_frame_names:
+                impacted_rifts.append((rift_id, rift, impacted_frame_names))
         if not projection_refresh_gate_enabled:
-            for rift in impacted_rifts:
-                rift.refresh_runtime_projections(
-                    frame_names=frame_names_by_rift_id[rift.id]
-                )
+            self._refresh_impacted_rifts(impacted_rifts)
             return
         disabled_rift_ids: List[str] = []
         try:
-            for rift in impacted_rifts:
-                self.disable_rift_gate(rift.id)
-                disabled_rift_ids.append(rift.id)
-            for rift in impacted_rifts:
-                self._wait_until_rift_gate_is_idle(
-                    rift.id,
-                    timeout=timeout,
-                    interval=interval,
+            for rift_id, rift, _ in impacted_rifts:
+                self._unless_it_ended(rift_id, rift, partial(self.disable_rift_gate, rift_id))
+                disabled_rift_ids.append(rift_id)
+            for rift_id, rift, _ in impacted_rifts:
+                self._unless_it_ended(
+                    rift_id,
+                    rift,
+                    partial(self._wait_until_rift_gate_is_idle, rift_id, timeout=timeout, interval=interval),
                 )
-            for rift in impacted_rifts:
-                rift.refresh_runtime_projections(
-                    frame_names=frame_names_by_rift_id[rift.id]
-                )
+            self._refresh_impacted_rifts(impacted_rifts)
         finally:
             for rift_id in disabled_rift_ids:
                 try:
@@ -3017,6 +3092,62 @@ class Nexus(Cleanable):
                     self.enable_rift_gate(rift_id)
                 except Exception:
                     pass
+
+    def _refresh_impacted_rifts(self, impacted_rifts: Sequence[Tuple[str, Rift, Tuple[str, ...]]]) -> None:
+        """
+        Refresh the projections of each impacted Rift that is still open.
+
+        Args:
+            impacted_rifts:
+                The id, the Rift and its changed frames, for each impacted Rift.
+
+        Returns:
+            None.
+
+        Raises:
+            Exception: What refreshing a live Rift raises.
+        """
+        for rift_id, rift, frame_names in impacted_rifts:
+            self._unless_it_ended(rift_id, rift, partial(rift.refresh_runtime_projections, frame_names=frame_names))
+
+    def _unless_it_ended(self, rift_id: str, rift: Rift, step: Callable[[], ResultT]) -> Optional[ResultT]:
+        """
+        Run one step of a refresh on a Rift, and leave out one that ends meanwhile.
+
+        Contract:
+            - A Rift can end at any moment, between two steps and within one: it
+              then raises its cleaned error, misses a field, or isn't registered
+              any more. That is no failure of the refresh.
+            - Whether it has ended is asked of the registry and not of the Rift:
+              `_end_rift` takes it off and marks it in one step under the Nexus
+              lock. An error of a Rift that is still registered goes on.
+
+        Args:
+            rift_id:
+                The Rift's id. The Rift itself can't be asked once it has ended.
+            rift:
+                The Rift.
+            step:
+                What to run.
+
+        Returns:
+            Optional[ResultT]: What the step returned; None when the Rift has
+            ended meanwhile.
+
+        Raises:
+            Exception: What the step raised on a Rift that is still registered.
+
+        Threading:
+            Runs the step with no lock held, and takes the Nexus lock briefly
+            after an error.
+        """
+        try:
+            return step()
+        except (AttributeError, RuntimeError, ValueError):
+            with self._lock:
+                if not self._cleaned and self._rifts_by_id.get(rift_id) is rift:
+                    raise
+            return None
 
     def _on_frame_acl_changed(self, frame_name: str) -> None:
         """

@@ -390,7 +390,7 @@ class SitePlanRuntimeHelpers:
         )
 
     @staticmethod
-    def raise_unresolved_input(spell: Spell, param_names: Tuple[str, ...]) -> None:
+    def raise_unresolved_input(spell: Spell, param_names: Tuple[str, ...], melded: Spell) -> None:
         """
         Raise today's `UnresolvedInputError` for a site the plan is about to build (S4a, B6).
 
@@ -402,11 +402,12 @@ class SitePlanRuntimeHelpers:
         Args:
             spell: The consumer whose unresolved inputs have no winning key.
             param_names: Those parameters, in signature order.
+            melded: The plan's root, whose Spellbook a SpellContract asks.
 
         Raises:
             UnresolvedInputError: Always.
         """
-        raise UnresolvedInputError.for_unsupplied(spell, param_names)
+        raise UnresolvedInputError.for_unsupplied(spell, param_names, melded)
 
     @staticmethod
     def conflict_guard(
@@ -600,7 +601,10 @@ class SitePlanLowering:
         - A site with UNRESOLVED_INPUT parameters and no winning key for them
           raises `UnresolvedInputError` before anything under it is built
           (S4a, 2026-09-26; B6); OVERRIDE_REQUIRED parameters keep the
-          constructor's own error.
+          constructor's own error. So does a site with a SpellContract that no
+          conduit has filled for the Spellbook that compiles (0.2.8367, GitHub
+          #532): until then the argument was left out, and Python handed the
+          `SpellContract` itself over as the parameter's default.
         - Emission is a pure function of its inputs; the returned source names
           no identities, so equal shapes share one code object.
         - A `managed_spell_quantity` step is leased from its pool, one site per
@@ -931,8 +935,9 @@ class SitePlanEmission(Cleanable):
         - Unresolved inputs (S4a, 2026-09-26): a context (the plan top, or a
           shared site's miss) raises first for the first site it builds
           unconditionally, in step order, whose UNRESOLVED_INPUT parameters
-          have no winning key: its many children, then (in a miss) the site
-          itself. A stored site's miss never runs, so it never demands.
+          or open SpellContracts nobody supplies (`_unsupplied_unresolved`): its
+          many children, then (in a miss) the site itself. A stored site's miss
+          never runs, so it never demands.
         - A miss function takes `(meld, ov, c{i}, [args], v...)`: the outer
           values its sites read (call operands or dict-literal values), in
           step order. It builds the
@@ -1512,15 +1517,40 @@ class SitePlanEmission(Cleanable):
 
     def _unsupplied_unresolved(self, index: int) -> Tuple[str, ...]:
         """
-        Return kept step `index`'s UNRESOLVED_INPUT parameters that have no winning key, in signature order.
+        Return the missing inputs of kept step `index` that nobody supplies, in signature order.
+
+        Contract:
+            - Two kinds are missing: an UNRESOLVED_INPUT parameter, and a
+              SPELL_CONTRACT parameter without a dependency, whose contract no
+              active spell fills in the Spellbook that compiles (0.2.8367, GitHub
+              #532).
+            - A winning key supplies one. So does the payload that the parent's
+              SpellMap or SpellContract hands down, by name or by position
+              (0.2.8367, GitHub #536; until then only the winning keys counted).
+
+        Args:
+            index: The kept step.
+
+        Returns:
+            Tuple[str, ...]: The parameters' names.
         """
-        site_index = self._site_index(self._steps[index])
+        step = self._steps[index]
+        site_index = self._site_index(step)
         winners = self._winners
+        handed_down = step.contract_payload or {}
+        placed = len(handed_down.get("__args__") or ())
         unresolved = SocketKind._legacy_code(SocketKind.UNRESOLVED_INPUT)
-        return tuple(
-            param.name for param in self._site_graph.sites[site_index].params
-            if param.socket_kind_value == unresolved and (site_index, param.name) not in winners
-        )
+        contract = SocketKind._legacy_code(SocketKind.SPELL_CONTRACT)
+        missing: List[str] = []
+        for param in self._site_graph.sites[site_index].params:
+            if param.socket_kind_value != unresolved and (
+                    param.socket_kind_value != contract or param.source_kind == "dependency"
+            ):
+                continue
+            if (site_index, param.name) in winners or param.name in handed_down or 0 <= param.position < placed:
+                continue
+            missing.append(param.name)
+        return tuple(missing)
 
     def _unresolved_check_lines(self, context: Optional[int], indent: str) -> List[str]:
         """
@@ -1541,7 +1571,7 @@ class SitePlanEmission(Cleanable):
         for index in candidates:
             names = self._unsupplied_unresolved(index)
             if names:
-                return [f"{indent}_raise_unresolved_input(spells[{index}], {names!r})"]
+                return [f"{indent}_raise_unresolved_input(spells[{index}], {names!r}, spells[{self._root_index}])"]
         return []
 
     def _emit_context(self, context: Optional[int], indent: str, lines: List[str]) -> bool:

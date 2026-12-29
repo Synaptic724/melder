@@ -10,7 +10,7 @@ from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
 from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spellbook import Spellbook
-from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
+from melder.utilities.custom_exceptions.unresolved_input_error import UnresolvedInputError
 from tests.mocks.spellbook.core_classes import BasicConfig
 from tests.mocks.spellbook.core_classes import BasicService
 from tests.mocks.spellbook.protocols import IService
@@ -481,7 +481,7 @@ def test_conduit_spell_contract_missing_provider_raises() -> None:
     conduit = spellbook.conjure(dynamic=True, name="local")
     try:
         assert conduit.validate_contracts_and_define() == {}
-        with pytest.raises(SpellbookValidationError, match="Spellbook validation failed"):
+        with pytest.raises(UnresolvedInputError, match="is left open by its SpellContract"):
             conduit.meld(spell_id=consumer_id)
     finally:
         conduit.cleanup()

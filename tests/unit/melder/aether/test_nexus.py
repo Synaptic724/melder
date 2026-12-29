@@ -5641,10 +5641,10 @@ def test_nexus_can_register_and_list_named_frame_acl_configurations() -> None:
     ]
 
 
-def test_rift_create_frame_link_uses_frame_named_acl_contract_for_viewer_projection(
+def test_rift_create_frame_link_reads_default_beside_a_named_acl_contract(
 ) -> None:
     """
-    Verify frame-link creation selects the frame-named ACL contract.
+    Verify a frame link reads the frame's "default" contract, also while another named one is registered.
 
     Returns:
         None.
@@ -5674,7 +5674,7 @@ def test_rift_create_frame_link_uses_frame_named_acl_contract_for_viewer_project
     nexus.register_named_frame_acl_configuration(
         "ops",
         named_configuration,
-        contract_name="ops",
+        contract_name="partners",
     )
 
     rift = nexus.create_rift(rift_name="ops_rift")
@@ -5682,15 +5682,15 @@ def test_rift_create_frame_link_uses_frame_named_acl_contract_for_viewer_project
 
     viewer = rift.get_frame_viewer()
 
-    assert rift.get_frame_link_contract("ops").get_selected_contract_name() == "ops"
+    assert rift.get_frame_link_contract("ops").get_selected_contract_name() == "default"
     assert viewer._get_required_frame_acl_configuration("ops").to_json_dict() == (
-        named_configuration.to_json_dict()
+        nexus.get_current_frame_acl_configuration("ops").to_json_dict()
     )
     assert rift._build_frame_viewer_metadata()["contract_names_by_frame_name"] == {
         "ops": {
-            "view": "ops",
-            "command": "ops",
-            "codegen": "ops",
+            "view": "default",
+            "command": "default",
+            "codegen": "default",
         }
     }
 

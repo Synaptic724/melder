@@ -214,7 +214,8 @@ class ConduitCloud(Cleanable):
                 # Its team-store disposal failures are raised once the cloud is
                 # cleaned (0.2.8237).
                 try:
-                    cluster.cleanup()
+                    # The roots have left their clusters in their own teardown, and the register goes below.
+                    cluster._end_owned_state()
                 except ExceptionGroup as cluster_failures:
                     disposal_failures.append(cluster_failures)
                 except Exception:
@@ -823,6 +824,7 @@ class ConduitCloud(Cleanable):
                 self._conduits,
                 self._name,
                 self._devops_information_registry,
+                leave_register=self._leave_register,
             )
             self._conduit_clusters[cluster_name] = cluster
             self._cluster_names_by_id[cluster.id] = cluster_name
@@ -832,11 +834,16 @@ class ConduitCloud(Cleanable):
         Delete one frame-local conduit cluster.
 
         Contract:
-            - Removes the cluster from this cloud, unelects it when a leader is
-              elected (draining every member lineage), then cleans it: the
-              cluster's `unique_per_conduit_cluster` instances are disposed with
+            - Ends the cluster through its own `cleanup()`, which unelects it when
+              a leader is elected (draining every member lineage), takes it off
+              this cloud, and then cleans it: the cluster's
+              `unique_per_conduit_cluster` instances are disposed with
               it (0.2.8237; before, deleting a cluster disposed nothing and the
               instances died later with the leader conduit).
+            - A refused or failed unelection leaves the cluster as it was, still
+              listed here, so the deletion can be repeated (0.2.8367, GitHub #494).
+            - Returns at once while another thread is ending the same cluster, and
+              leaves it to that one.
             - The deletion finishes before any disposal failure is raised.
 
         Args:
@@ -844,6 +851,9 @@ class ConduitCloud(Cleanable):
 
         Raises:
             ValueError: If the cluster does not exist.
+            RuntimeError: If the frame's posture refuses clusters, or the leader
+                can't be unelected, such as from inside a meld of a member; the
+                cluster goes on.
             ExceptionGroup: One or more of the cluster's instances failed a
                 disposal method ("Conduit cluster cleaned with disposal
                 failures."); the cluster is already deleted.
@@ -853,22 +863,38 @@ class ConduitCloud(Cleanable):
         """
         self.check_cleaned()
         self._assert_cluster_operations_allowed()
+        self._get_cluster(cluster_name).cleanup()
+
+    def _leave_register(self, cluster: ConduitCluster) -> bool:
+        """
+        Internal
+
+        Take one cluster off this cloud, so that its name is free again.
+
+        Purpose:
+            Each cluster borrows this from its cloud and calls it at its own end
+            (0.2.8367, GitHub #494).
+
+        Contract:
+            - A cluster asks once, because only one thread ends it.
+
+        Args:
+            cluster (ConduitCluster): The cluster that ends.
+
+        Returns:
+            bool: True when this call took it off; False when this cloud has ended
+            meanwhile, and its register with it.
+
+        Threading:
+            Takes the Cloud lock briefly. The caller holds no cluster lock.
+        """
+        if self._cleaned:
+            return False
         with self._lock:
-            cluster = self._conduit_clusters.pop(cluster_name, None)
-            if cluster is not None:
-                del self._cluster_names_by_id[cluster.id]
-        if cluster is None:
-            raise ValueError(
-                "Cluster with name {0} does not exist.".format(cluster_name)
-            )
-        # Unelect first if a leader is still elected: deleting an active cluster
-        # must not leave member facades bound to a team store the cleanup below
-        # disposes. Members are still live here (delete is not frame teardown), so
-        # the drained unelect is safe, and it quiesces cluster melds before the
-        # cleanup disposes the cluster's instances.
-        if cluster.master_conduit_id is not None:
-            cluster.unelect_leader()
-        cluster.cleanup()
+            if self._cleaned:
+                return False
+            del self._conduit_clusters[self._cluster_names_by_id.pop(cluster.id)]
+            return True
 
     def add_conduit_to_cluster(self, conduit: Conduit, cluster_name: str) -> None:
         """

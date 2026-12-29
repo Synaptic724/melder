@@ -8,6 +8,7 @@ from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spellbook import Spellbook
 from melder.utilities.custom_exceptions.meld_execution_error import MeldExecutionError
 from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
+from melder.utilities.custom_exceptions.unresolved_input_error import UnresolvedInputError
 from tests.mocks.spellbook.contract_classes import ContractConfigPrimary
 from tests.mocks.spellbook.contract_classes import ContractConsumerConfigPrimary
 from tests.mocks.spellbook.contract_classes import ContractConsumerDual
@@ -161,7 +162,7 @@ def test_spell_contract_string_frame_missing_provider_raises() -> None:
     conduit = spellbook.conjure(dynamic=True, name="local")
     try:
         assert conduit.validate_contracts_and_define() == {}
-        with pytest.raises(SpellbookValidationError, match="Spellbook validation failed"):
+        with pytest.raises(UnresolvedInputError, match="is left open by its SpellContract"):
             conduit.meld(spell_id=consumer_id)
     finally:
         conduit.cleanup()
@@ -426,7 +427,7 @@ def test_spell_contract_missing_provider_raises() -> None:
 
     conduit = spellbook.conjure(dynamic=True, name="root")
     try:
-        with pytest.raises(SpellbookValidationError, match="Spellbook validation failed"):
+        with pytest.raises(UnresolvedInputError, match="is left open by its SpellContract"):
             conduit.meld(spell_id=consumer_id)
     finally:
         conduit.cleanup()
@@ -658,7 +659,7 @@ def test_spell_contract_contract_removed_raises_without_provider() -> None:
             assert borrower.remove_spell_from_contract(spell_id=service_id, conduit=owner) is True
         assert borrower.validate_contracts_and_define() == {}
 
-        with pytest.raises(SpellbookValidationError, match="Spellbook validation failed"):
+        with pytest.raises(UnresolvedInputError, match="is left open by its SpellContract"):
             borrower.meld(spell_id=consumer_id)
     finally:
         borrower.cleanup()
@@ -811,8 +812,8 @@ def test_spell_contract_transfer_ownership_force_unshare_blocks_contract() -> No
         assert _inbound_spell_ids(spells_by_conduit) == []
 
         with pytest.raises(
-                SpellbookValidationError,
-                match="Spellbook validation failed",
+                UnresolvedInputError,
+                match="is left open by its SpellContract",
         ):
             borrower.meld(spell_id=consumer_id)
     finally:

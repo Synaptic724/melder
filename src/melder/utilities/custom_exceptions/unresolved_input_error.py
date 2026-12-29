@@ -2,8 +2,9 @@ import annotationlib
 import inspect
 import types
 import typing
-from typing import TYPE_CHECKING, Any, Collection, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Collection, Dict, List, Optional, Tuple, Union
 
+from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
 from melder.aether.conduit.meld.contracts.spell_map import SpellMap
 from melder.aether.spellbook.spell_compiler.dag.socket_kind import SocketKind
 from melder.aether.spellbook.spell_compiler.phases.compiler_phase_3 import CompilerPhase3
@@ -29,8 +30,11 @@ class UnresolvedInputError(MeldExecutionError):
         Constructing an object whose Phase-3 topology carries an UNRESOLVED_INPUT
         socket (a single typed dependency no registered spell provides, or - since
         2026-11-16, GitHub #329 - a SpellMap default whose address has nothing
-        bound), and the constructing call's overrides did not supply that
-        parameter. It fires only
+        bound), or, since 0.2.8367 (GitHub #532), a SpellContract default that no
+        conduit has filled for the Spellbook of the melded class; and nobody
+        supplied that parameter, neither the constructing call's overrides nor the
+        override of the SpellMap or SpellContract that asks for the object. It
+        fires only
         when that object is actually built: a stored (reused) object never demands
         its unresolved inputs, and conjure succeeds regardless. It is decided before
         construction: the many_only and generalized plans raise it before building
@@ -47,7 +51,10 @@ class UnresolvedInputError(MeldExecutionError):
         the message names each such address and the lookup that reaches it, and
         `hidden_spell_ids` lists those spells (2026-11-07). For a SpellMap
         parameter the message names the SpellMap as written and asks for a spell
-        at that address; binding one there re-gates the consumer.
+        at that address; binding one there re-gates the consumer. For a
+        SpellContract parameter it names the contract and the Spellbook that has to
+        get the provider from a linked conduit; contracting one re-gates the
+        consumer as well.
 
     Contract:
         - A `MeldExecutionError`: code that catches `MeldExecutionError` keeps
@@ -56,8 +63,8 @@ class UnresolvedInputError(MeldExecutionError):
         - `expected_type` is the parameter annotation's display name, read from the
           constructor signature on the failure path (Optional and forward references
           unwrapped); the lowercased frame key is used only if that is unreadable.
-          For a parameter whose default is a SpellMap it is that SpellMap rendered
-          as written (`_spellmap_address_name`), whatever the annotation.
+          For a parameter whose default is a SpellMap or a SpellContract it is that
+          default rendered as written (`_address_name`), whatever the annotation.
         - `unresolved_params` lists every missing unresolved parameter of the
           consumer, in signature order.
         - `inner` is None: nothing has been called when it is raised.
@@ -96,9 +103,10 @@ class UnresolvedInputError(MeldExecutionError):
     AGENT_PURPOSE:
         access: public. Raised at meld when an object whose typed parameter has no
         registered provider, or whose SpellMap default's address has nothing bound,
-        is built without that value; supply it by override (root key, `>param` path
-        key or `**param`), or bind a provider for expected_type (for a SpellMap, a
-        spell at its address).
+        or whose SpellContract default no conduit has filled, is built without that
+        value; supply it by override (root key, `>param` path key or `**param`), or
+        bind a provider for expected_type (for a SpellMap, a spell at its address;
+        for a SpellContract, contract one from a linked conduit).
     """
 
     __slots__ = (
@@ -210,20 +218,23 @@ class UnresolvedInputError(MeldExecutionError):
         return repr(annotation)
 
     @staticmethod
-    def _spellmap_address_name(spell_map: SpellMap) -> str:
+    def _address_name(default: Union[SpellMap, SpellContract]) -> str:
         """
-        Render a SpellMap default as written: the expected-type text of a SpellMap socket.
+        Render a SpellMap or a SpellContract as written: the expected-type text of its parameter.
 
         Purpose:
             One naming rule for a SpellMap parameter in the Phase-4
             UNRESOLVED_INPUT warning and in this error (2026-11-16, GitHub #329: a
             SpellMap that matches nothing waits as an unresolved input), so both
-            name the address the consumer asks for rather than its annotation.
+            name the address the consumer asks for rather than its annotation. A
+            SpellContract that nothing fills is named the same way (0.2.8367,
+            GitHub #532).
 
         Contract:
-            - `SpellMap(<spell>, spellframe=<frame>, binding_name=<name>)` with the
-              fields the descriptor carries, in that order; a field that is None is
-              left out, and the override payload is never shown.
+            - `SpellMap(<spell>, spellframe=<frame>, binding_name=<name>)`, or
+              `SpellContract(...)`, with the fields the descriptor carries, in that
+              order; a field that is None is left out, and the override payload is
+              never shown.
             - A string (a category frame) renders with quotes; a function or
               method spell by its `__qualname__`; any other object as
               `expected_type_name` renders it (a class or Protocol by its
@@ -231,12 +242,12 @@ class UnresolvedInputError(MeldExecutionError):
             - Pure: no lookups, no side effects.
 
         Args:
-            spell_map:
-                The parameter's SpellMap default.
+            default:
+                The parameter's default.
 
         Returns:
             str: For example `SpellMap(spellframe='spectrum', binding_name='ServiceBuilder')`
-            or `SpellMap(ServiceBuilder)`.
+            or `SpellContract(ServiceBuilder)`.
         """
         def render(value: object) -> str:
             """Quote a string; name a function or method by its qualified name, any other object as an annotation."""
@@ -247,16 +258,21 @@ class UnresolvedInputError(MeldExecutionError):
             return UnresolvedInputError.expected_type_name(value)
 
         parts: List[str] = []
-        if spell_map.spell is not None:
-            parts.append(render(spell_map.spell))
-        if spell_map.spellframe is not None:
-            parts.append(f"spellframe={render(spell_map.spellframe)}")
-        if spell_map.binding_name is not None:
-            parts.append(f"binding_name={spell_map.binding_name!r}")
-        return f"SpellMap({', '.join(parts)})"
+        if default.spell is not None:
+            parts.append(render(default.spell))
+        if default.spellframe is not None:
+            parts.append(f"spellframe={render(default.spellframe)}")
+        if default.binding_name is not None:
+            parts.append(f"binding_name={default.binding_name!r}")
+        return f"{type(default).__name__}({', '.join(parts)})"
 
     @classmethod
-    def for_unsupplied(cls, spell: Spell, param_names: Collection[str]) -> UnresolvedInputError:
+    def for_unsupplied(
+            cls,
+            spell: Spell,
+            param_names: Collection[str],
+            melded: Optional[Spell] = None,
+    ) -> UnresolvedInputError:
         """
         Build the error for unresolved inputs a plan knows are unsupplied, before any construction.
 
@@ -266,15 +282,21 @@ class UnresolvedInputError(MeldExecutionError):
             calling a constructor that must fail.
 
         Contract:
-            - Selects the consumer's UNRESOLVED_INPUT sockets named in
-              `param_names` from its live Phase-3 topology and builds the message
-              and fields in signature order; `inner` is None (nothing was called).
+            - Selects the consumer's UNRESOLVED_INPUT and SPELL_CONTRACT sockets
+              named in `param_names` from its live Phase-3 topology and builds the
+              message and fields in signature order; `inner` is None (nothing was
+              called).
 
         Args:
             spell:
                 The consumer about to be built.
             param_names:
-                Its UNRESOLVED_INPUT parameters that the call does not supply.
+                Its UNRESOLVED_INPUT and SPELL_CONTRACT parameters that nobody
+                supplies.
+            melded:
+                The spell whose meld builds the consumer; its Spellbook is the one
+                that a SpellContract asks. None, the default, for the consumer
+                itself.
 
         Raises:
             RuntimeError:
@@ -289,29 +311,36 @@ class UnresolvedInputError(MeldExecutionError):
         missing: List[SpellSocketDescriptor] = []
         if topology is not None:
             for socket in topology.sockets:
-                if socket.socket_kind is SocketKind.UNRESOLVED_INPUT and socket.param_name in wanted:
+                if socket.param_name in wanted and (
+                        socket.socket_kind is SocketKind.UNRESOLVED_INPUT
+                        or socket.socket_kind is SocketKind.SPELL_CONTRACT
+                ):
                     missing.append(socket)
         if not missing:
             raise RuntimeError(
                 f"{spell.spell_name} has no unresolved input named {sorted(wanted)!r}; its plan is stale."
             )
-        return cls._from_missing_sockets(spell, missing)
+        return cls._from_missing_sockets(spell, missing, spell if melded is None else melded)
 
     @classmethod
     def _from_missing_sockets(
             cls,
             spell: Spell,
             missing: List[SpellSocketDescriptor],
+            melded: Spell,
     ) -> UnresolvedInputError:
         """
-        Build the error from the consumer's missing UNRESOLVED_INPUT sockets.
+        Build the error from the consumer's missing sockets.
 
         Contract:
             - The first missing socket (lowest position) names the type; the
               others are listed as "Also not supplied".
-            - When the first socket's parameter defaults to a SpellMap
-              (`_constructor_spell_map`; 2026-11-16, GitHub #329), the text names
-              that SpellMap (`_spellmap_address_name`) and asks for a spell at its
+            - When the first socket's parameter defaults to a SpellContract
+              (`_constructor_descriptor`; 0.2.8367, GitHub #532), the text names
+              that contract and the Spellbook that lacks its provider
+              (`_contract_message`).
+            - When it defaults to a SpellMap (2026-11-16, GitHub #329), the text
+              names that SpellMap (`_address_name`) and asks for a spell at its
               address. No class-lookup search runs for it: Phase 3 records a
               SpellMap's HIDDEN_PROVIDER shape itself, and a framed bind of its
               class re-gates the consumer into that refusal.
@@ -324,7 +353,8 @@ class UnresolvedInputError(MeldExecutionError):
 
         Args:
             spell: The consumer.
-            missing: Its unsupplied UNRESOLVED_INPUT sockets (any order; sorted here).
+            missing: Its unsupplied sockets (any order; sorted here).
+            melded: The spell whose meld builds the consumer.
 
         Returns:
             UnresolvedInputError: The error to raise.
@@ -333,10 +363,13 @@ class UnresolvedInputError(MeldExecutionError):
         first = missing[0]
         consumer = spell.spell_name
         param_name = first.param_name
-        spell_map = cls._constructor_spell_map(spell, first)
+        default = cls._constructor_descriptor(spell, first)
         candidates: List[Dict[str, Optional[str]]] = []
-        if spell_map is not None:
-            expected_type = cls._spellmap_address_name(spell_map)
+        if isinstance(default, SpellContract):
+            expected_type = cls._address_name(default)
+            message = cls._contract_message(consumer, param_name, default, melded.spell_name)
+        elif default is not None:
+            expected_type = cls._address_name(default)
             message = (
                 f"{consumer}.{param_name} asks for the spell its default {expected_type} names, but nothing is bound "
                 f"there and this meld did not supply it. Supply it with override={{{param_name!r}: ...}} when "
@@ -406,24 +439,57 @@ class UnresolvedInputError(MeldExecutionError):
         )
 
     @staticmethod
-    def _constructor_spell_map(spell: Spell, socket: SpellSocketDescriptor) -> Optional[SpellMap]:
+    def _contract_message(consumer: str, param_name: str, contract: SpellContract, melded_name: str) -> str:
         """
-        Read the SpellMap one unresolved parameter defaults to, from the consumer's constructor signature.
+        Word the error for a parameter whose SpellContract nothing fills.
+
+        Contract:
+            - Names the parameter, the contract as written and by its key, the
+              Spellbook that lacks the provider, and both ways out.
+            - Pure; reads only the arguments.
+
+        Args:
+            consumer: The consumer's spell name.
+            param_name: The first missing parameter.
+            contract: Its default.
+            melded_name: The name of the spell whose meld builds the consumer.
+
+        Returns:
+            str: The message, without the "Also not supplied" tail.
+        """
+        frame_key, binding_key = contract.canonical_key
+        return (
+            f"{consumer}.{param_name} is left open by its {UnresolvedInputError._address_name(contract)}, and nothing "
+            f"fills it: no active spell with that frame and binding name (frame_key={frame_key!r}, "
+            f"binding_key={binding_key!r}) is contracted to the Spellbook of {melded_name}, and this meld did not "
+            "supply it. Contract one there from a linked conduit (add_index_to_contract, or add_spell_to_contract for "
+            f"one version) and meld again. Or supply it with override={{{param_name!r}: ...}} when melding {consumer}, "
+            f"or a path key ending in '>{param_name}' (or '**{param_name}') when {consumer} is built as a dependency."
+        )
+
+    @staticmethod
+    def _constructor_descriptor(
+            spell: Spell,
+            socket: SpellSocketDescriptor,
+    ) -> Union[SpellMap, SpellContract, None]:
+        """
+        Read the SpellMap or SpellContract one missing parameter defaults to, from the consumer's constructor signature.
 
         Contract:
             - Returns the parameter's default when it is a `SpellMap` (2026-11-16,
               GitHub #329: a SpellMap that matches nothing is an UNRESOLVED_INPUT
-              socket), otherwise None - including when the signature cannot be
+              socket) or a `SpellContract` (0.2.8367, GitHub #532), otherwise
+              None - including when the signature cannot be
               read (TypeError, ValueError) or has no such parameter.
             - Reads the default by identity; it is never called or copied.
             - Failure path only.
 
         Args:
             spell: The consumer whose construction failed.
-            socket: One of its missing UNRESOLVED_INPUT sockets.
+            socket: One of its missing sockets.
 
         Returns:
-            Optional[SpellMap]: The SpellMap default, or None.
+            Union[SpellMap, SpellContract, None]: The default, or None.
         """
         try:
             signature = inspect.signature(
@@ -433,10 +499,12 @@ class UnresolvedInputError(MeldExecutionError):
         except (TypeError, ValueError):
             return None
         parameter = signature.parameters.get(socket.param_name)
-        if parameter is None or not isinstance(parameter.default, SpellMap):
+        if parameter is None:
             return None
-        spell_map: SpellMap = parameter.default
-        return spell_map
+        if isinstance(parameter.default, (SpellMap, SpellContract)):
+            default: Union[SpellMap, SpellContract] = parameter.default
+            return default
+        return None
 
     @staticmethod
     def _constructor_annotation(spell: Spell, socket: SpellSocketDescriptor) -> object:

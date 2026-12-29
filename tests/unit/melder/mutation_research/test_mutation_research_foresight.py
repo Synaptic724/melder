@@ -452,10 +452,12 @@ def test_synthesize_candidate_composes_previews_and_stages() -> None:
     Verify the surgical verb end to end: donor parts splice into the base
     root module, the composed candidate rides the full foresight preview
     against the base, parents are reported, and stage_ancestry=True arms
-    the mint seam.
+    the mint seam with the two parents, which are declared before.
     """
     aether = _two_world_aether()
     root = _activated_root(aether)
+    for parent in ("sha-base", "sha-donor"):
+        root.record_world_entry(parent)
 
     verdict = root.synthesize_candidate(
         "sha-base",
@@ -488,6 +490,8 @@ def test_synthesize_candidate_honest_and_loud_arms() -> None:
     """
     aether = _two_world_aether()
     root = _activated_root(aether)
+    for parent in ("sha-base", "sha-donor"):
+        root.record_world_entry(parent)
 
     with pytest.raises(ValueError, match="no top-level function"):
         root.synthesize_candidate(

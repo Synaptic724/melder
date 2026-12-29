@@ -14,7 +14,6 @@ from contextlib import contextmanager
 from typing import Any, Optional, Iterable, Dict, Union, Tuple
 
 import pytest
-from unittest.mock import MagicMock
 
 from melder.aether.conduit.conduit_cluster import ConduitCluster
 from melder.aether.conduit.creations.cluster_creations import ClusterCreations
@@ -653,17 +652,17 @@ def test_cleanup_returns_early_when_cleaned_flips_inside_lock() -> None:
     assert cluster.members == {"member-1"}
 
 
-def test_cleanup_tolerates_bucket_clear_errors() -> None:
-    """cleanup should tolerate errors while clearing individual shared-spell buckets."""
+def test_cleanup_empties_each_shared_spell_bucket() -> None:
+    """cleanup lets go of every shared index, also where somebody still holds the bucket."""
     cluster = _make_cluster("cluster")
-    broken_bucket = MagicMock()
-    broken_bucket.clear.side_effect = RuntimeError("bucket boom")
-    cluster.shared_spells["owner-1"] = broken_bucket
+    bucket = {SpellIndex("spell-1"), SpellIndex("spell-2")}
+    cluster.shared_spells["owner-1"] = bucket
 
     cluster.cleanup()
 
     assert cluster.cleaned is True
     assert cluster.shared_spells == {}
+    assert bucket == set()
 
 
 def test_init_defaults_auto_link_dependencies_true() -> None:

@@ -1048,9 +1048,9 @@ def _assert_capability_turn_script_result(
             scenario["created_frame_name"],
         )
         assert saved_results["selected_contracts"] == {
-            "view": scenario["created_frame_name"],
-            "command": scenario["created_frame_name"],
-            "codegen": scenario["created_frame_name"],
+            "view": "default",
+            "command": "default",
+            "codegen": "default",
         }
         return
     if kind == "nexus_frame_workstation_target":

@@ -34,9 +34,7 @@ class SpellbookValidationError(RuntimeError):
         dependency at fault and says what to change. Errors marked `[internal]`
         come from Melder's own consistency checks and are Melder bugs; report
         them with the message. Warnings never block conjure and are only
-        counted here, except one that holds a spell's SpellIndex gated (a lost
-        SpellContract provider at meld): it is listed as that spell's reason,
-        with its remedy. `conjure(validation_warnings=True)` logs the others.
+        counted here; `conjure(validation_warnings=True)` logs them.
         Fix the binding, not the validator.
 
     Message shape (2026-09-26):
@@ -49,10 +47,9 @@ class SpellbookValidationError(RuntimeError):
           CIRCULAR_DEPENDENCY is reported for the same spell, and CIRCULAR_DEPENDENCY
           when SELF_DEPENDENCY is (a spell that depends on itself); root_not_viable and
           broken_spell_in_dag are hidden when any other error is shown.
-        - A spell with no error that a Phase-4 warning holds gated
-          (`GATING_WARNING_CODES`, a lost SpellContract provider) lists that
-          warning as its reason, "  - <message> [CODE]", instead of saying no
-          error was recorded (D1-B, 2026-10-16).
+        - A spell with no error says that none was recorded. From 2026-10-16 to
+          0.2.8367 an open SpellContract was listed there as the reason (D1-B). It
+          refuses no spell any more (GitHub #532).
         - Footers count the hidden warnings and explain `[internal]`.
         - With `preface` (2026-10-19) that one line comes first and the message
           above follows it unchanged; a notch whose version fails its check
@@ -68,9 +65,7 @@ class SpellbookValidationError(RuntimeError):
         - Shows every recorded error reason: Phase 4 issues and Phase 6 errors
           on the spells, plus the conduit diagnostics handed in through
           `system_diagnostics`.
-        - Never lists warnings, strategy sources or details payloads, except the
-          gating warnings of a spell that shows no error: they are why its
-          SpellIndex is gated, so they are its reason (2026-10-16).
+        - Never lists warnings, strategy sources or details payloads.
         - Remains resilient when spell artifacts are partially unavailable or
           cleaned while the error is being rendered. Rendering a diagnostic must
           never raise a second error on top of the first.
@@ -146,11 +141,6 @@ class SpellbookValidationError(RuntimeError):
         "BINDING_RESOLUTION_CYCLE": "CIRCULAR_DEPENDENCY",
         "CIRCULAR_DEPENDENCY": "SELF_DEPENDENCY",
     }
-
-    # Phase-4 warnings that hold a SpellIndex `gated` (`CompilerPhase4.run`): a spell refused only because of one lists
-    # it as its reason instead of "No validation error was recorded" (D1-B, 2026-10-16). A unit test pins this set
-    # to the codes Phase 4 gates on.
-    GATING_WARNING_CODES: ClassVar[FrozenSet[str]] = frozenset({"SPELL_CONTRACT_MISSING_PROVIDER"})
 
     def __init__(
             self,
@@ -236,8 +226,8 @@ class SpellbookValidationError(RuntimeError):
         Purpose:
             Compose the full message from spell blocks, whole-graph errors and footers.
         Contract:
-            - Lists a spell when it has an error or a gating warning, and, when no
-              diagnostics were handed in (meld paths), a spell with neither too.
+            - Lists a spell when it has an error, and, when no diagnostics were
+              handed in (meld paths), a spell without one too.
             - Applies the dedupe, superseded and restating rules of the class docstring.
         Args:
             broken_spells: Spells supplied to the error.
@@ -245,14 +235,14 @@ class SpellbookValidationError(RuntimeError):
         Returns:
             str: The rendered message.
         """
-        blocks: List[Tuple[str, str, List[Tuple[str, str]], List[Tuple[str, str]]]] = []
+        blocks: List[Tuple[str, str, List[Tuple[str, str]]]] = []
         block_by_id: Dict[str, List[Tuple[str, str]]] = {}
         warning_count = 0
         for spell in broken_spells:
-            errors, gating, warnings = cls._spell_errors(spell)
+            errors, warnings = cls._spell_errors(spell)
             warning_count += warnings
             name = cls._read_text(spell, "spell_name") or "<unknown spell>"
-            blocks.append((name, cls._spell_label(spell, name), errors, gating))
+            blocks.append((name, cls._spell_label(spell, name), errors))
             spell_id = cls._read_text(spell, "spell_id")
             if spell_id is not None:
                 block_by_id.setdefault(spell_id, errors)
@@ -268,66 +258,51 @@ class SpellbookValidationError(RuntimeError):
     @classmethod
     def _compose(
             cls,
-            blocks: List[Tuple[str, str, List[Tuple[str, str]], List[Tuple[str, str]]]],
+            blocks: List[Tuple[str, str, List[Tuple[str, str]]]],
             graph_errors: List[Tuple[str, str]],
             warning_count: int,
             diagnostics_given: bool,
     ) -> str:
         """
         Purpose:
-            Turn collected (code, message) errors and gating warnings into the final text.
+            Turn collected (code, message) errors into the final text.
         Contract:
-            - Filters each block, then drops restating codes when anything else remains;
-              a gating warning counts as something else (it is shown as a reason).
-            - A block whose filtered errors are empty and whose gating warnings are not
-              lists those warnings as its reasons ("  - <message> [CODE]", never marked
-              internal); a block that shows errors counts its gating warnings with the
-              hidden ones.
-            - A block is shown when it has errors or gating warnings, or when no
-              diagnostics were handed in, where it says no error was recorded.
+            - Filters each block, then drops restating codes when anything else remains.
+            - A block is shown when it has errors, or when no diagnostics were handed
+              in, where it says no error was recorded.
             - Emits header, spell blocks, whole-graph block and footers in that order.
         Args:
-            blocks: (spell name, block label, errors, gating warnings) per supplied
-                spell, in supply order.
+            blocks: (spell name, block label, errors) per supplied spell, in supply
+                order.
             graph_errors: Errors attributed to no supplied spell.
-            warning_count: Phase-4 warnings seen on the supplied spells, gating
-                warnings not included.
+            warning_count: Phase-4 warnings seen on the supplied spells.
             diagnostics_given: Whether conduit diagnostics were handed in.
         Returns:
             str: The rendered message.
         """
-        filtered = [
-            (name, label, cls._filter(errors), cls._filter(gating)) for name, label, errors, gating in blocks
-        ]
+        filtered = [(name, label, cls._filter(errors)) for name, label, errors in blocks]
         graph = cls._filter(graph_errors)
-        all_codes = [code for _, _, errors, gating in filtered for code, _ in errors + gating]
+        all_codes = [code for _, _, errors in filtered for code, _ in errors]
         all_codes += [code for code, _ in graph]
         if any(code not in cls.RESTATING_CODES for code in all_codes):
             filtered = [
-                (name, label, [e for e in errors if e[0] not in cls.RESTATING_CODES], gating)
-                for name, label, errors, gating in filtered
+                (name, label, [e for e in errors if e[0] not in cls.RESTATING_CODES])
+                for name, label, errors in filtered
             ]
             graph = [e for e in graph if e[0] not in cls.RESTATING_CODES]
-        shown: List[Tuple[str, List[Tuple[str, str]], List[Tuple[str, str]]]] = []
+        shown: List[Tuple[str, List[Tuple[str, str]]]] = []
         names_shown: List[str] = []
-        for name, label, errors, gating in filtered:
-            if errors:
-                # The errors are the reason; a gating warning beside them is only counted.
-                warning_count += len(gating)
-                shown.append((label, errors, []))
-                names_shown.append(name)
-            elif gating or not diagnostics_given:
-                shown.append((label, [], gating))
+        for name, label, errors in filtered:
+            if errors or not diagnostics_given:
+                shown.append((label, errors))
                 names_shown.append(name)
         names = ", ".join(names_shown)
         lines = [f"Spellbook validation failed. Broken spells: {names}." if names
                  else "Spellbook validation failed. The dependency graph has errors."]
         has_internal = False
-        for label, errors, gating in shown:
+        for label, errors in shown:
             lines.append(f"{label}:")
-            for code, message in gating:
-                lines.append(f"  - {message} [{code}]")
-            if not errors and not gating:
+            if not errors:
                 lines.append("  - No validation error was recorded for this spell; its validity is "
                              "invalid, gated or disabled.")
             for code, message in errors:
@@ -389,26 +364,23 @@ class SpellbookValidationError(RuntimeError):
         return f"  - {marker}{message} [{code}]"
 
     @classmethod
-    def _spell_errors(cls, spell: Any) -> Tuple[List[Tuple[str, str]], List[Tuple[str, str]], int]:
+    def _spell_errors(cls, spell: Any) -> Tuple[List[Tuple[str, str]], int]:
         """
         Purpose:
-            Collect a spell's error (code, message) pairs and its gating warnings, and
-            count its other Phase-4 warnings.
+            Collect a spell's error (code, message) pairs, and count its Phase-4 warnings.
         Contract:
             - Phase 4: `validation_result_phase4.issues`, falling back to `.errors` plus
-              `.warnings` when `issues` is unreadable or empty. An error is collected; a
-              warning whose code is in `GATING_WARNING_CODES` is collected as a gating
-              warning, in issue order; any other warning is only counted.
+              `.warnings` when `issues` is unreadable or empty. An error is collected, and
+              a warning is only counted.
             - Phase 6: `validation_result_phase6.errors` (warnings ignored).
             - Any unreadable part is skipped; never raises.
         Args:
             spell: A Spell (or a stand-in exposing the same attributes).
         Returns:
-            Tuple[List[Tuple[str, str]], List[Tuple[str, str]], int]: Errors in order,
-                gating warnings in order, and the count of the other warnings.
+            Tuple[List[Tuple[str, str]], int]: Errors in order, and the count of the
+                warnings.
         """
         errors: List[Tuple[str, str]] = []
-        gating: List[Tuple[str, str]] = []
         warnings = 0
         for issue in cls._phase4_issues(spell):
             severity = cls._read_text(issue, "severity")
@@ -416,15 +388,12 @@ class SpellbookValidationError(RuntimeError):
             if severity == "error":
                 errors.append((code, cls._read_text(issue, "message") or repr(issue)))
             elif severity == "warning":
-                if code in cls.GATING_WARNING_CODES:
-                    gating.append((code, cls._read_text(issue, "message") or repr(issue)))
-                else:
-                    warnings += 1
+                warnings += 1
         for diagnostic in cls._read_list(cls._read_attr(spell, "validation_result_phase6"), "errors"):
             entry = cls._diagnostic_error(diagnostic)
             if entry is not None:
                 errors.append((entry[0], entry[1]))
-        return errors, gating, warnings
+        return errors, warnings
 
     @classmethod
     def _phase4_issues(cls, spell: Any) -> List[Any]:

@@ -145,7 +145,17 @@ def main() -> None:
     print("cleared - campaigns are explicit at both ends")
 
     # ANCESTRY IS STAGED FIRST. Declaring parents is a separate, visible
-    # step from recording the entry that uses them.
+    # step from recording the entry that uses them. Both parents have to be
+    # recorded by then: research refuses one that it doesn't know.
+    assert research.staged_ancestry is None
+    for parent in ("parent-a", "parent-b"):
+        research.record_world_entry(parent)
+    try:
+        research.stage_ancestry(["parent-a", "nobody-recorded-me"])
+        raise AssertionError("a parent that nobody has recorded was staged")
+    except ValueError as refusal:
+        print()
+        print("an unknown parent is refused:", refusal)
     assert research.staged_ancestry is None
     research.stage_ancestry(["parent-a", "parent-b"])
     assert research.staged_ancestry == ["parent-a", "parent-b"]

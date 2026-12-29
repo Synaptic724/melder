@@ -536,9 +536,9 @@ def _assert_nexus_frame_scenario(scenario_name: str) -> None:
     if scenario_name == "frame_link_contract_after_link":
         assert frame_name in rift.list_assigned_frame_names()
         assert rift.get_selected_contract_names(frame_name) == {
-            "view": frame_name,
-            "command": frame_name,
-            "codegen": frame_name,
+            "view": "default",
+            "command": "default",
+            "codegen": "default",
         }
         return
     if scenario_name == "get_conduit_by_id":
@@ -629,9 +629,9 @@ def _assert_dual_frame_scenario(scenario_name: str) -> None:
             "codegen": "default",
         }
         assert rift.get_selected_contract_names("ops") == {
-            "view": "ops",
-            "command": "ops",
-            "codegen": "ops",
+            "view": "default",
+            "command": "default",
+            "codegen": "default",
         }
         return
     if scenario_name == "get_default_and_ops_conduits":

@@ -1,6 +1,6 @@
 import threading
 from contextlib import nullcontext
-from typing import TYPE_CHECKING, Dict, Set, Optional, List, ClassVar
+from typing import TYPE_CHECKING, Callable, Dict, Set, Optional, List, ClassVar
 
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.conduit.conduit_state.conduit_state import ConduitState
@@ -131,6 +131,9 @@ class ConduitCluster(Cleanable):
         - The team store lives exactly as long as the cluster: built with it,
           never disposed by an election, an unelection or a member's exit, and
           disposed by `cleanup()` (0.2.8237).
+        - A cluster that has ended has no member bound to its store, and its
+          cloud doesn't list it: `cleanup()` does both before it ends the store
+          (0.2.8367, GitHub #494). `ConduitCloud.delete_cluster` goes through it.
 
     Threading:
         One internal `_lock` (RLock) guards membership and shared-root state.
@@ -138,9 +141,10 @@ class ConduitCluster(Cleanable):
         quiesce, not from this lock.
 
     Lifecycle:
-        Becomes unusable after `cleanup()` completes; cleanup clears membership
-        and shared-root state, disposes the team store's instances (raising their
-        disposal failures after it finished) and drops references.
+        Becomes unusable after `cleanup()` completes; cleanup unelects the leader,
+        leaves the cloud's register, clears membership and shared-root state,
+        disposes the team store's instances (raising their disposal failures
+        after it finished) and drops references.
 
     Attributes:
         members:
@@ -201,6 +205,8 @@ class ConduitCluster(Cleanable):
         "_lock",
         "_name",
         "_registry",
+        "_leave_register",
+        "_ending",
         "_aetheric_frame_name",
         "members",
         "shared_spells",
@@ -220,6 +226,7 @@ class ConduitCluster(Cleanable):
             aetheric_frame_name: str,
             devops_information_registry: DevopsInformationRegistry,
             auto_link_dependencies: bool = True,
+            leave_register: Optional[Callable[[ConduitCluster], bool]] = None,
     ):
         """
         Initialize a cluster container.
@@ -232,6 +239,10 @@ class ConduitCluster(Cleanable):
                 Frame-owned dev-ops registry used for cluster identity and
                 membership tracking.
             auto_link_dependencies: If True, sharing pulls dependency closure.
+            leave_register:
+                What takes this cluster off the cloud that lists it, borrowed from
+                that cloud. It returns False when that cloud has ended. None for a
+                cluster that no cloud lists.
 
         Contract:
             - Builds the cluster's team store (owner and scope id = the cluster
@@ -246,6 +257,9 @@ class ConduitCluster(Cleanable):
         self._id: str = IDBuilder.create_id()
         self._name: str = name
         self._registry: Dict[str, Conduit] = registry
+        self._leave_register: Optional[Callable[[ConduitCluster], bool]] = leave_register
+        # Whether a thread is ending this cluster right now (0.2.8367, GitHub #494). It's set under the lock.
+        self._ending: bool = False
         self._aetheric_frame_name: str = aetheric_frame_name
         self._devops_information_registry: DevopsInformationRegistry = (
             devops_information_registry
@@ -289,9 +303,67 @@ class ConduitCluster(Cleanable):
 
     def cleanup(self) -> None:
         """
-        Idempotently clear cluster membership state, dispose the team store and release references.
+        End the cluster: unbind its members, leave the cloud, dispose the team store.
 
         Contract:
+            - Safe to call multiple times. Of two threads that end it at once, one
+              does the work. The other returns at once, and leaves it to that one.
+            - Unelects the leader first, which drains every member's lineage and
+              unbinds their facades, then leaves the cloud's register, so its name
+              is free again. `ConduitCloud.delete_cluster` goes through here
+              (0.2.8367, GitHub #494). Until then a direct cleanup left every
+              member bound to a store that had ended, and the cloud went on
+              listing the cluster.
+            - An unelection that is refused or fails changes nothing: the cluster
+              goes on, listed as before. Until 0.2.8367 `delete_cluster` had taken
+              it off the cloud by then, and nobody could delete it any more.
+            - Then ends its own state (`_end_owned_state`).
+
+        Raises:
+            RuntimeError: If the leader can't be unelected, such as from inside a
+                meld of a member (GitHub #473).
+            ExceptionGroup: One or more team-store instances failed a disposal
+                method ("Conduit cluster cleaned with disposal failures."). The
+                cluster has ended by then.
+
+        Threading:
+            Calls out with no cluster lock held: the unelection drains melds, and
+            leaving the register takes the cloud's lock.
+
+        Returns:
+            None.
+        """
+        if self._cleaned:
+            return
+        with self._lock:
+            if self._cleaned or self._ending:
+                return
+            self._ending = True
+            elected = self.master_conduit_id is not None
+        inert = False
+        try:
+            if elected:
+                self.unelect_leader()
+            inert = True
+        finally:
+            if not inert:
+                with self._lock:
+                    self._ending = False
+        if self._leave_register is not None and not self._leave_register(self):
+            # The cloud has ended meanwhile, and ends its clusters itself.
+            return
+        self._end_owned_state()
+
+    def _end_owned_state(self) -> None:
+        """
+        Internal
+
+        Clear the membership state, dispose the team store and release references.
+
+        Contract:
+            - Called by `cleanup()`, and by the cloud at its own end, which clears
+              its register itself. The members have ended by then, so nothing is
+              left to unbind.
             - Safe to call multiple times.
             - Clears member and shared-root registries before dropping owned
               references.
@@ -310,7 +382,7 @@ class ConduitCluster(Cleanable):
         Threading:
             Membership state is cleared under the cluster lock; user disposal
             methods run after the lock is released. Callers quiesce cluster melds
-            first: `delete_cluster` unelects (which drains every member lineage)
+            first: `cleanup()` unelects (which drains every member lineage)
             and frame teardown has torn every member down.
 
         Returns:
@@ -334,15 +406,10 @@ class ConduitCluster(Cleanable):
                     record_crystallizer.emit_cluster_removed(self._id)
                 del record_crystallizer
             member_ids = list(self.members)
-            if self.members is not None:
-                self.members.clear()
-            if self.shared_spells is not None:
-                for v in self.shared_spells.values():
-                    try:
-                        v.clear()
-                    except Exception:
-                        pass
-                self.shared_spells.clear()
+            self.members.clear()
+            for shared_indexes in self.shared_spells.values():
+                shared_indexes.clear()
+            self.shared_spells.clear()
             for conduit_id in member_ids:
                 self._devops_identity.unregister_cluster_member(conduit_id)
             self._devops_identity.cleanup()
@@ -351,6 +418,8 @@ class ConduitCluster(Cleanable):
             del self._devops_information_registry
             del self._devops_identity
             del self._registry
+            del self._leave_register
+            del self._ending
             del self._aetheric_frame_name
             del self._name
             team_store = self._team_store
@@ -821,6 +890,9 @@ class ConduitCluster(Cleanable):
               (`master_conduit_id` is set), so an active cluster's leader is
               never silently replaced. The cluster must be unelected back to
               inert before a different leader can be elected.
+            - Refuses a cluster that is ending (0.2.8367, GitHub #494). An election
+              that has waited for the unelection of that end would bind the
+              members to a store that is about to go.
             - Records the elected leader id in `master_conduit_id`.
             - Binds only: it does not begin, commit, or abort the election
               transaction. The caller runs it as the in-window effect.
@@ -842,11 +914,16 @@ class ConduitCluster(Cleanable):
             None.
 
         Raises:
-            RuntimeError: If the cluster has been cleaned, a leader is already
-                elected (re-election without an intervening unelect), or the
-                leader conduit cannot be resolved.
+            RuntimeError: If the cluster has been cleaned or is ending, a leader
+                is already elected (re-election without an intervening unelect),
+                or the leader conduit cannot be resolved.
         """
         self.check_cleaned()
+        if self._ending:
+            raise RuntimeError(
+                f"Cannot elect a cluster leader: the cluster '{self._name}' is ending. "
+                "Create another one with ConduitCloud.create_cluster()."
+            )
         if self.master_conduit_id is not None:
             raise RuntimeError(
                 "Cannot elect a cluster leader: a leader is already elected "

@@ -27,6 +27,8 @@ class BindWindow(Cleanable):
           and compiles exactly those spells.
         - `stage` appends each spell the window bound, in bind order; their keys feed the commit's dirty marker, and
           the window's end compiles the late-bound ones among them.
+        - `note_unrecorded` keeps each bind of the window that MutationResearch refused to record, with the reason; the
+          window's end raises them as one error, once everything else is done (0.2.8367, GitHub #402).
         - The staged spells are borrowed: the Book owns them, and this record never cleans them.
         - The reads return detached tuples, so a caller never mutates the record through them.
         - Every method but `cleanup` raises RuntimeError once the record is cleaned.
@@ -35,6 +37,8 @@ class BindWindow(Cleanable):
         - `_window_id`: the window's request id.
         - `_late_bind_spell_ids`: the late-bound spell ids, in bind order.
         - `_staged_spells`: the staged spells, in bind order (borrowed references).
+        - `_unrecorded_binds`: the name, the spell id and the refusal of each bind that research has no record of, in
+          bind order.
 
     Threading:
         Holds no lock. Only the window's owner thread touches a record: only that thread can end the session, and a
@@ -45,8 +49,8 @@ class BindWindow(Cleanable):
         Created by `Spellbook.begin_transaction` at the root start of a bind window on a thread; popped from the
         Book's map at the window's outermost end (`Spellbook._finish_bind_window`) and cleaned by
         `Spellbook._end_bind_window` once the window's marks are cleared and its reason closed. The Book's cleanup
-        cleans every record still in its map. `cleanup()` is idempotent: it marks the record cleaned, clears both
-        lists and deletes the three fields.
+        cleans every record still in its map. `cleanup()` is idempotent: it marks the record cleaned, clears its
+        lists and deletes its fields.
 
     Registration:
         MELDER KERNEL - guarded. Spellbook-internal bookkeeping; never constructed by users.
@@ -67,6 +71,7 @@ class BindWindow(Cleanable):
         "_window_id",
         "_late_bind_spell_ids",
         "_staged_spells",
+        "_unrecorded_binds",
     ]
 
     def __init__(self, window_id: str) -> None:
@@ -74,7 +79,7 @@ class BindWindow(Cleanable):
         Open the record of one bind window.
 
         Contract:
-            - Starts with no late-bound spell id and no staged spell.
+            - Starts with no late-bound spell id, no staged spell and no refused record.
             - Stores `window_id` as given; the Book passes the root bind session's request id.
 
         Args:
@@ -87,6 +92,7 @@ class BindWindow(Cleanable):
         self._window_id: str = window_id
         self._late_bind_spell_ids: List[str] = []
         self._staged_spells: List[Spell] = []
+        self._unrecorded_binds: List[Tuple[str, str, Exception]] = []
 
     def cleanup(self) -> None:
         """
@@ -95,7 +101,7 @@ class BindWindow(Cleanable):
         Contract:
             - Idempotent: returns at once when already cleaned.
             - Marks the record cleaned first, so a read that comes after meets `check_cleaned()`'s RuntimeError, then
-              clears both lists and deletes the three fields. The staged spells are borrowed: they are dropped, never
+              clears its lists and deletes its fields. The staged spells are borrowed: they are dropped, never
               cleaned here.
 
         Threading:
@@ -110,8 +116,10 @@ class BindWindow(Cleanable):
         self._cleaned = True
         self._late_bind_spell_ids.clear()
         self._staged_spells.clear()
+        self._unrecorded_binds.clear()
         del self._late_bind_spell_ids
         del self._staged_spells
+        del self._unrecorded_binds
         del self._window_id
 
     @property
@@ -155,6 +163,43 @@ class BindWindow(Cleanable):
         """
         self.check_cleaned()
         return tuple(self._staged_spells)
+
+    @property
+    def unrecorded_binds(self) -> Tuple[Tuple[str, str, Exception], ...]:
+        """
+        Return the binds of the window that MutationResearch refused to record, in bind order.
+
+        Returns:
+            Tuple[Tuple[str, str, Exception], ...]: A detached tuple of the spell's name, its spell id and the refusal;
+                empty when research recorded every bind, or isn't active.
+
+        Raises:
+            RuntimeError: If the record has been cleaned.
+        """
+        self.check_cleaned()
+        return tuple(self._unrecorded_binds)
+
+    def note_unrecorded(self, spell_name: str, spell_id: str, refusal: Exception) -> None:
+        """
+        Keep that MutationResearch refused to record one bind of the window.
+
+        Contract:
+            - The bind itself goes on (0.2.8367, GitHub #402); the window's end tells the caller. Until then the refusal
+              stopped the bind halfway: its Book had the spell, and the frame and Nexus never heard of it.
+
+        Args:
+            spell_name: The bound spell's name, for the message.
+            spell_id: The bound spell's id, with which it can be declared later.
+            refusal: What research raised.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: If the record has been cleaned.
+        """
+        self.check_cleaned()
+        self._unrecorded_binds.append((spell_name, spell_id, refusal))
 
     def record_late_bind(self, spell_id: str) -> None:
         """

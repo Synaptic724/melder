@@ -3837,8 +3837,9 @@ class Spellbook(Cleanable):
         version leaving its index) marks the Book's SpellContract consumers of
         its key for revalidation after the Book lock is released, once the Book
         has conjured (`_mark_contract_dependents_dirty`; rule 2): their next meld
-        fails with the first meld's missing-provider report. A parked copy is
-        dropped without a mark - no consumer resolves it.
+        asks for the value (`UnresolvedInputError`, 0.2.8367, GitHub #532), unless
+        its override has it. A parked copy is dropped without a mark - no consumer
+        resolves it.
 
         Args:
             spell_id (str): The version SHA of the spell to remove.
@@ -3932,7 +3933,8 @@ class Spellbook(Cleanable):
                 removed_spell = spell
                 removed_key = key
                 conjured = self._conjured
-        # Rule 2: the active copy for this key is gone - its consumers recheck (and fail) at their next meld.
+        # Rule 2: the active copy for this key is gone - its consumers rebuild at their next meld, and ask for the value
+        # then (0.2.8367, GitHub #532).
         if removed_key is not None and conjured:
             self._mark_contract_dependents_dirty({removed_key})
         self._try_update_staged_contract_keys(conduit_id)
@@ -4407,7 +4409,7 @@ class Spellbook(Cleanable):
             after_switch: Optional[Callable[[], None]] = None,
             validate: bool = True,
             change_id: str,
-    ) -> Optional[SpellbookValidationError]:
+    ) -> Optional[RuntimeError]:
         """
         Internal -- called by the owning Conduit (Conduit.notch_spell is the public surface).
 
@@ -4500,10 +4502,12 @@ class Spellbook(Cleanable):
                 by it.
 
         Returns:
-            Optional[SpellbookValidationError]: None when the version passed its
-                check or was not checked; otherwise the report of its failed check,
-                for the Conduit to raise after the commit - carrying a note when
-                its incident could not be recorded. The notch stands either way.
+            Optional[RuntimeError]: What the Conduit raises after the commit, or
+                None. The SpellbookValidationError of a version that failed its
+                check, carrying a note when its incident could not be recorded,
+                and one when research refused the promotion as well. Otherwise
+                the error that says that MutationResearch has no record of the
+                notch (0.2.8367, GitHub #402). The notch stands either way.
 
         Raises:
             TypeError: If `change_id` is not a str; raised before anything moves.
@@ -4597,9 +4601,11 @@ class Spellbook(Cleanable):
         # Research record: the notch stands - journal the promotion
         # (forward-only; None on a first selection; the root declares an
         # unknown incoming id before journaling), a broken version's too.
-        self._record_research_promotion(
+        # What research refuses comes back, for the Conduit to raise after the commit (0.2.8367, GitHub #402): raised
+        # here, it made the Conduit move the borrowers back, while this Book stayed on the new version.
+        unrecorded = self._record_research_promotion(
             restored.spell_id if restored is not None else None,
-            spell.spell_id,
+            spell,
         )
         # Incidents (0.2.8335): the notch stands - the switch kept, the borrowers moved - so what its check found is
         # recorded now, inside the held window and before the Conduit's commit. A failure to record it becomes a note
@@ -4612,6 +4618,10 @@ class Spellbook(Cleanable):
             change_id=change_id,
             dependent_ids=dependents_marked,
         )
+        if check_error is None:
+            return unrecorded
+        if unrecorded is not None:
+            check_error.add_note(str(unrecorded))
         return check_error
 
     def _apply_notch(
@@ -6492,6 +6502,8 @@ class Spellbook(Cleanable):
             SpellbookValidationError: At the outermost end of a bind window after conjure - typed, or untyped while
                 the window is this thread's innermost session - when a spell it bound fails its Phases 1-4; the
                 spell stays bound and broken, and the first line says so.
+            RuntimeError: At the outermost end of a bind window that committed, when MutationResearch refused to
+                record a bind of it (0.2.8367, GitHub #402). Every bind stands, and the message names each such one.
         Threading:
             Uses the Spellbook lock for the local state; orchestrator handles admission state.
         """
@@ -6637,6 +6649,9 @@ class Spellbook(Cleanable):
             SpellbookValidationError: From the exit of a bind window after
                 conjure when a spell it bound fails its Phases 1-4; every spell
                 of the window stays bound, the failed ones broken.
+            RuntimeError: From the exit of a bind window when MutationResearch
+                refused to record a bind of it (0.2.8367, GitHub #402); every
+                spell of the window stays bound.
 
         Returns:
             Generator[Spellbook, None, None]: A context manager yielding this spellbook
@@ -6845,6 +6860,10 @@ class Spellbook(Cleanable):
             - Then, in a `finally`, `_end_bind_window(window)`: the window's late-bind marks come off and its reason
               closes after the compile on every path, and its record is cleaned; a window that aborted or failed its
               commit runs it alone.
+            - At last, for a committed window, raises what research refused to record, as one error
+              (`_unrecorded_binds_error`; 0.2.8367, GitHub #402). When the compile found a broken spell too, its error
+              is raised and carries the other as a note, so that neither hides the other. An aborted window raises its
+              own error; the log has the refusals.
 
         Args:
             window_id: The window's request id, read from its root session before the session ended.
@@ -6857,6 +6876,7 @@ class Spellbook(Cleanable):
             RuntimeError: When no record is filed under `window_id` - a Melder defect (every root bind session of the
                 Book creates its record at its start).
             SpellbookValidationError: From `_compile_committed_late_binds`, when a late-bound spell is broken.
+            RuntimeError: When research has no record of a bind of the committed window.
             Exception: A phase execution failure, as the phase runner raises it.
 
         Threading:
@@ -6871,11 +6891,19 @@ class Spellbook(Cleanable):
                 "every root bind session of this Spellbook creates one at its start (begin_transaction), so this is "
                 "a Melder defect; please report it."
             )
+        # Built before the window's end, which cleans the record.
+        unrecorded = self._unrecorded_binds_error(window) if committed else None
         try:
             if committed:
                 self._compile_committed_late_binds(window)
+        except SpellbookValidationError as report:
+            if unrecorded is not None:
+                report.add_note(str(unrecorded))
+            raise
         finally:
             self._end_bind_window(window)
+        if unrecorded is not None:
+            raise unrecorded
 
     def _compile_committed_late_binds(self, window: BindWindow) -> None:
         """
@@ -7519,13 +7547,15 @@ class Spellbook(Cleanable):
             Rule 2 of contract_recheck_on_notch_2026_10_16: a satisfied SpellContract is not checked on every meld.
             Instead every change of an active contracted (borrowed) copy - a lender's notch and notch back, a parked
             or reactivated version-anchored copy, an add, a removal, an index unlink or destroy, a contract clear -
-            marks the consumers of the copy's key, so their next meld reruns phases 1-4 (Phase 4 rechecks the
-            provider) and rebuilds against the copy now active, or fails with the first meld's error. Mark only:
-            objects already built keep their provider.
+            marks the consumers of the copy's key, so their next meld reruns phases 1-4 and rebuilds against the copy
+            now active, or asks for the value when there is none (0.2.8367, GitHub #532; until then it failed there,
+            also with an override). Mark only: objects already built keep their provider.
 
         Contract:
             - A no-op for no keys. Otherwise one `SpellSystemStates.mark_contract_dependents_dirty` call for this
-              Book, which gates the consumers (`contract_unvalidated`) and walks on to what depends on them.
+              Book, which gates the consumers (`contract_unvalidated`) and walks on to what depends on them. Then one
+              `mark_dependents_on_borrowed_consumers` call, for what this Book builds on consumers that it has
+              borrowed (0.2.8367, GitHub #532).
             - The five contracted-map mutators call it after releasing the Book lock, and only once the Book has
               conjured: before conjure, conjure runs phases 1-4 for every spell anyway.
 
@@ -7553,6 +7583,11 @@ class Spellbook(Cleanable):
             self._spell_system_states.mark_contract_dependents_dirty(
                 spellbook_id=self._id,
                 contract_keys=contract_keys,
+            )
+            self._spell_system_states.mark_dependents_on_borrowed_consumers(
+                spellbook_id=self._id,
+                contract_keys=contract_keys,
+                visible_spell_ids=self._spell_id_pool,
             )
         except Exception as e:
             self._logger.error(
@@ -7805,6 +7840,11 @@ class Spellbook(Cleanable):
             HookExecutionError:
                 A Book bind callback failed. Activation failure cleans its
                 unpublished allocation; post failure does not undo registration.
+            RuntimeError:
+                When MutationResearch refused to record the version. It's staged
+                all the same, and the message says so and what to do (0.2.8367,
+                GitHub #402). Inside an outer bind window, this comes at that
+                window's exit.
         """
         self.check_cleaned()
         self._refuse_unbindable_target(spell, "bind_inactive")
@@ -7964,9 +8004,7 @@ class Spellbook(Cleanable):
                 # Research record: a staged bind is a world entry too
                 # (bind_inactive is structurally dynamic-only, so no
                 # posture re-check is needed here).
-                self._record_research_world_entry(
-                    new_spell.spell_id, staged=True,
-                )
+                self._record_research_world_entry(new_spell, staged=True)
                 Bind.execute_post_hooks(new_spell, bind_hooks)
                 return new_spell.spell_id
             except Exception as e:
@@ -7977,14 +8015,9 @@ class Spellbook(Cleanable):
                 self._logger.error(f"Error while binding spell: {e}", "bind", exc_info=True)
                 raise
 
-    def _record_research_world_entry(
-            self,
-            spell_id: str,
-            *,
-            staged: bool,
-    ) -> None:
+    def _record_research_world_entry(self, spell: Spell, *, staged: bool) -> None:
         """
-        Declare one world entry into the research record, when it is live.
+        Declare one bind into the research record, when it is live.
 
         Purpose:
             The MutationResearch runtime seam: every dynamic-lane world
@@ -7998,47 +8031,123 @@ class Spellbook(Cleanable):
             - Rediscovery (identical content rebinding to the same SHA256)
               is a quiet no-op inside the root - research bookkeeping never
               gates a bind.
+            - An entry that research refuses doesn't stop the bind (0.2.8367,
+              GitHub #402): the refusal is logged and kept on the bind window,
+              whose outermost end raises it once everything else is done. Until
+              then it was raised here, halfway: the Book had the spell, the frame
+              and Nexus never heard of it, and no waiting consumer was woken.
 
         Args:
-            spell_id:
-                The spell_id (the SHA256 of the registered object's code) entering the world.
+            spell:
+                The bound spell, active or parked.
             staged:
                 True for parked (`bind_inactive`) entries.
 
         Returns:
             None.
+
+        Raises:
+            Exception: Any error of the root other than a refusal (KeyError,
+                RuntimeError, ValueError), as it is.
+
+        Threading:
+            Runs on the bind's thread, inside its window.
         """
         research = self._aether._mutation_research
         if research.cleaned or not research.activated:
             return
-        research.record_world_entry(spell_id, staged=staged)
+        try:
+            research.record_world_entry(spell.spell_id, staged=staged)
+        except (KeyError, RuntimeError, ValueError) as refusal:
+            self._logger.error(
+                f"MutationResearch has no record of '{spell.spell_name}' (spell_id {spell.spell_id}), which is bound: "
+                f"{refusal}",
+                "_record_research_world_entry",
+                exc_info=True,
+            )
+            self._current_bind_window().note_unrecorded(spell.spell_name, spell.spell_id, refusal)
 
     def _record_research_promotion(
             self,
             from_spell_id: Optional[str],
-            to_spell_id: str,
-    ) -> None:
+            spell: Spell,
+    ) -> Optional[RuntimeError]:
         """
         Record one notch selection change into the research record.
 
         Contract:
             - Same liveness gates as `_record_research_world_entry`; the
-              root declares an unknown `to_spell_id` before journaling the
+              root declares an unknown incoming version before journaling the
               promotion (world-entry catch-up).
+            - Raises no refusal of research: the notch stands, so its error is
+              returned, for the Conduit to raise after the commit (0.2.8367,
+              GitHub #402).
 
         Args:
             from_spell_id:
                 Previously selected spell id, when one existed.
-            to_spell_id:
-                Newly selected spell id.
+            spell:
+                The newly selected version.
 
         Returns:
-            None.
+            Optional[RuntimeError]: None when research has recorded the notch, or
+            isn't live. Otherwise the error that says what holds and what to do,
+            chained from the refusal.
+
+        Raises:
+            Exception: Any error of the root other than a refusal (KeyError,
+                RuntimeError, ValueError), as it is.
+
+        Threading:
+            Runs on the notch thread inside the held window.
         """
         research = self._aether._mutation_research
         if research.cleaned or not research.activated:
-            return
-        research.record_promotion(from_spell_id, to_spell_id)
+            return None
+        try:
+            research.record_promotion(from_spell_id, spell.spell_id)
+        except (KeyError, RuntimeError, ValueError) as refusal:
+            unrecorded = RuntimeError(
+                f"'{spell.spell_name}' (spell_id {spell.spell_id}) is active now, here and for its borrowers, but "
+                f"MutationResearch has no record of the notch: {refusal} Clear the cause, and then record it with "
+                f"MutationResearch().record_promotion({from_spell_id!r}, {spell.spell_id!r})."
+            )
+            unrecorded.__cause__ = refusal
+            return unrecorded
+        return None
+
+    @staticmethod
+    def _unrecorded_binds_error(window: BindWindow) -> Optional[RuntimeError]:
+        """
+        Internal
+
+        Build the error a bind window raises when MutationResearch refused to record binds of it.
+
+        Contract:
+            - One line for each such bind, in bind order, with its name, its spell_id and the refusal; then the way
+              out. Chained from the first refusal.
+            - Changes nothing.
+
+        Args:
+            window: The record of the window that ends, not cleaned yet.
+
+        Returns:
+            Optional[RuntimeError]: The error, or None when research recorded every bind of the window or isn't live.
+        """
+        unrecorded = window.unrecorded_binds
+        if not unrecorded:
+            return None
+        lines = [
+            f"'{name}' (spell_id {spell_id}) is bound, but MutationResearch has no record of it: {refusal}"
+            for name, spell_id, refusal in unrecorded
+        ]
+        lines.append(
+            "Nothing was undone. Clear the cause, and then declare each one with "
+            "MutationResearch().record_world_entry(spell_id)."
+        )
+        error = RuntimeError("\n".join(lines))
+        error.__cause__ = unrecorded[0][2]
+        return error
 
     def bind(
             self,
@@ -8206,6 +8315,11 @@ class Spellbook(Cleanable):
                 broken, and the first line says so (see Contract). Inside an
                 outer bind window the compile, and this error, come at that
                 window's exit.
+            RuntimeError:
+                When MutationResearch is active and refused to record the bind.
+                The bind is finished all the same - the frame and Nexus know the
+                spell, and it is checked - and the message says so, why, and what
+                to do (0.2.8367, GitHub #402). At an outer window's exit, too.
             Exception:
                 After conjure, what opening the window's reason in the
                 RiskManager raises (RuntimeError after its cleanup), before the
@@ -8426,9 +8540,7 @@ class Spellbook(Cleanable):
                 # declaration once MutationResearch is active (independent of
                 # crystallizer recording; the root handles rediscovery).
                 if self._is_dynamic_posture():
-                    self._record_research_world_entry(
-                        new_spell.spell_id, staged=False,
-                    )
+                    self._record_research_world_entry(new_spell, staged=False)
                 if self._conjured and self._conduit is not None:
                     self._aether._register_single_spell_index(
                         self._get_required_conduit_surface()._id,

@@ -75,8 +75,10 @@ class CompilerPhase4:
             * Cache the resulting :class:`SpellValidationResult` and expose it
               via the artifact validation fields and broken flag.
             * Update global structural validity (`SpellSystemState`) when
-              available, including gating spells with missing SpellContract
-              providers.
+              available. A spell without an error is valid, one with an open
+              SpellContract too: that is a missing input, for which its plan
+              asks when a meld needs it (0.2.8367, GitHub #532; until then such
+              a spell was gated).
 
         Contracts:
             * Does **not** call Phases 1-3. If any of the required artifacts
@@ -145,10 +147,6 @@ class CompilerPhase4:
 
         # For now: any error -> broken. You can refine this later via severity.
         artifact._is_broken = result.has_errors
-        has_contract_missing_provider = False
-        for issue in result.issues:
-            if issue.code == "SPELL_CONTRACT_MISSING_PROVIDER":
-                has_contract_missing_provider = True
 
         # Update global structural validity for this spell's SpellIndex.
         if spell_system_states is not None and spell.spell_index is not None:
@@ -162,17 +160,10 @@ class CompilerPhase4:
                     )
                 else:
                     state.clear_dirty(time.time())
-                    if has_contract_missing_provider:
-                        state.set_validity(
-                            SpellValidity.gated,
-                            change_reason=SpellStateChangeReason.contract_unvalidated,
-                            flags_to_add=[SpellState.contract_unvalidated],
+                    # Structural pass without an error -> mark valid.
+                    state.set_validity(
+                        SpellValidity.valid,
+                        change_reason=SpellStateChangeReason.validation_passed,
+                        flags_to_remove=[SpellState.contract_unvalidated],
                     )
-                    else:
-                        # Structural pass with no gated issues -> mark valid.
-                        state.set_validity(
-                            SpellValidity.valid,
-                            change_reason=SpellStateChangeReason.validation_passed,
-                            flags_to_remove=[SpellState.contract_unvalidated],
-                        )
         # Eager phase2_5 IR capture removed (write-only; see compiler_phase_2).

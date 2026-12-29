@@ -2522,8 +2522,9 @@ def test_removing_both_versions_of_an_index_in_either_order_leaves_no_copy(order
 class _RecordingContractRegistry:
     """
     Purpose:
-        Registry double for the Book's contract mark: records each call's Book id, keys and whether the Book lock
-        is held at the call, and optionally raises.
+        Registry double for the Book's contract marks: records each call's Book id, keys and whether the Book lock
+        is held at the call, and optionally raises. The marks for borrowed consumers go into a list of their own,
+        with what the Book said it sees (0.2.8367).
     """
 
     def __init__(self, book: Spellbook, *, error: Optional[Exception] = None) -> None:
@@ -2531,6 +2532,21 @@ class _RecordingContractRegistry:
         self.book = book
         self.error = error
         self.calls: list[tuple[str, frozenset[tuple[str, str]], bool]] = []
+        self.borrowed_calls: list[tuple[str, frozenset[tuple[str, str]], bool, bool]] = []
+
+    def mark_dependents_on_borrowed_consumers(
+            self,
+            *,
+            spellbook_id: str,
+            contract_keys: Any,
+            visible_spell_ids: Any,
+    ) -> set[str]:
+        """Record the call, and whether it got the Book's own pool of visible versions."""
+        self.borrowed_calls.append((
+            spellbook_id, frozenset(contract_keys), self.book._lock._is_owned(),
+            visible_spell_ids is self.book._spell_id_pool,
+        ))
+        return set()
 
     def mark_contract_dependents_dirty(
             self,
@@ -2546,7 +2562,7 @@ class _RecordingContractRegistry:
 
 
 def test_contract_marks_run_with_the_book_lock_free() -> None:
-    """Each mutator marks once, with the copy's key, after it releases the Book lock."""
+    """Each mutator marks the own and the borrowed consumers once, with the copy's key, with the Book lock free."""
     sb = _contracted_book()
     registry = _RecordingContractRegistry(sb)
     sb._spell_system_states = cast(Any, registry)
@@ -2560,6 +2576,7 @@ def test_contract_marks_run_with_the_book_lock_free() -> None:
     sb._clear_contracted_spells_for_conduit("peer")
 
     assert registry.calls == [(sb._id, frozenset({_COPY_KEY}), False)] * 6
+    assert registry.borrowed_calls == [(sb._id, frozenset({_COPY_KEY}), False, True)] * 6
 
 
 def test_contract_mark_failure_is_logged_and_propagates_after_the_map_change() -> None:

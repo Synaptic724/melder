@@ -28,8 +28,9 @@ def compile_solo_overrides_codegen_creation_executor(
         - Binds the established Spell disposal list directly into each fresh
           executor namespace, including when its code object is reused.
         - Binds `call_target` through `_call_target_for`: the raw spell callable,
-          or, when the spell has UNRESOLVED_INPUT sockets, a decided call target
-          that raises `UnresolvedInputError` for an unsupplied one before calling.
+          or, when the spell has UNRESOLVED_INPUT or SPELL_CONTRACT sockets, a
+          decided call target that raises `UnresolvedInputError` for an unsupplied
+          one before calling.
         - When `return_compiled_code_object` is true, also returns the
           compiled `CodeType`.
     """

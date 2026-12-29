@@ -21,10 +21,13 @@ from melder.aether.aetheric_mediator.transaction_type import TransactionType
 from melder.aether.conduit.creations.release_managed_spell import ReleaseManagedSpell
 from melder.aether.spellbook.bind.installed_packages import InstalledPackages
 from melder.aether.spellbook.bind.spell_index import SpellIndex
+from melder.aether.spellbook.spell_compiler.executor_code_cache import clear_executor_code_cache
+from melder.aether.spellbook.spell_compiler.executor_factory_cache import clear_executor_factory_cache
 from melder.crystallizer.crystallizer import Crystallizer
 from melder.mutation_research.mutation_research import MutationResearch
 from melder.nexus.nexus import Nexus
 from melder.utilities.general_base.cleanable import Cleanable
+from melder.utilities.helpers.general_helpers import SpellInputUtils
 from melder.utilities.helpers.init_helpers import InitHelpers
 from melder.utilities.helpers.ulid_factory import new_ulid
 from melder.utilities.interfaces.ichannellogger import IChannelLogger
@@ -307,6 +310,10 @@ class Aether(Cleanable):
               reference: its reads answer None and its releases are no-ops.
             - Cleans the `InstalledPackages` right after it. A Spellbook that
               outlives it can't bind the class of an installed package any more.
+            - Releases the caches that serve the whole process, in that same
+              `finally`: the two of compiled plans, which this root owns, and the
+              one of frame names, which holds classes of the program (0.2.8367,
+              GitHub #492; until then nobody released them).
             - Resets singleton bootstrap state in a `finally`, so `Aether()`
               can construct a fresh root even when a child cleanup fails: the
               child error is logged and re-raised, but this cleaned instance
@@ -379,6 +386,11 @@ class Aether(Cleanable):
                 # recovers here is this root's constructibility.
                 Aether._instance = None
                 Aether._initialized = False
+                # The caches of the whole process go last, and on every path: nothing above needs them any more, and
+                # what is asked for later is only worked out again.
+                clear_executor_code_cache()
+                clear_executor_factory_cache()
+                SpellInputUtils.normalize_frame_key.cache_clear()
 
         self._logger.cleanup()
         del self._logger

@@ -28,8 +28,9 @@ def compile_solo_no_overrides_codegen_creation_executor(
         - Binds the established Spell disposal list directly into each fresh
           executor namespace, including when its code object is reused.
         - Binds `call_target` through `_call_target_for`: the raw spell callable,
-          or, when the spell has UNRESOLVED_INPUT sockets, a decided call target
-          that raises `UnresolvedInputError` for an unsupplied one before calling.
+          or, when the spell has UNRESOLVED_INPUT or SPELL_CONTRACT sockets, a
+          decided call target that raises `UnresolvedInputError` for an unsupplied
+          one before calling.
         - When `return_compiled_code_object` is true, also returns the
           compiled `CodeType`.
     """
@@ -249,11 +250,14 @@ def _call_target_for(spell: Any) -> Callable[..., Any]:
         A solo root with an unresolved input (a typed parameter no registered
         spell provides) must name what the caller left out instead of letting its
         constructor fail. The decision is made before the call, as the many_only
-        and generalized plans make it (design v2 S4, B6).
+        and generalized plans make it (design v2 S4, B6). A SpellContract is one,
+        too: a solo root has no dependency, so nothing fills its contracts
+        (0.2.8367, GitHub #532).
 
     Contract:
-        - When the spell's Phase-3 topology has no UNRESOLVED_INPUT socket, returns
-          `spell.spell` itself: those executors keep the direct call.
+        - When the spell's Phase-3 topology has no UNRESOLVED_INPUT and no
+          SPELL_CONTRACT socket, returns `spell.spell` itself: those executors
+          keep the direct call.
         - Otherwise returns a decided call target. It checks the call's keyword
           names and positional count against those sockets (a positional-capable
           socket counts as supplied when its position is below the count; a name
@@ -284,7 +288,7 @@ def _call_target_for(spell: Any) -> Callable[..., Any]:
             else None,
         )
         for socket in topology.sockets
-        if socket.socket_kind is SocketKind.UNRESOLVED_INPUT
+        if socket.socket_kind is SocketKind.UNRESOLVED_INPUT or socket.socket_kind is SocketKind.SPELL_CONTRACT
     )
     if not unresolved:
         return call_target

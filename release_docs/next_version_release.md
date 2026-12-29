@@ -1,4 +1,4 @@
-# Melder 0.2.8366
+# Melder 0.2.8367
 
 **Unreleased**
 
@@ -428,6 +428,38 @@ loaded by a bind any more. Import it in your program, as you have to when nothin
 One thing in the record is right now that was wrong. When a method says `import shop.pdf`, and `shop/pdf/__init__.py`
 says `from .page import Page`, the record named `shop.page`, which doesn't exist, and left out `shop.pdf.page`.
 
+## A `SpellContract` that nobody has filled is a missing input
+
+A `SpellContract` leaves a hole on purpose, and another conduit fills it later. As long as nobody had, the class with
+the hole and the one right above it were refused, also when the `override` had the value. And every class further up
+was built, with the `SpellContract` object itself in place of what was asked for, and no error. A `unique` one kept it
+for good, also after the provider had come. A class above a borrowed one with a hole got the same (GitHub issue #532).
+
+Now the hole counts like any other input that nobody provides. Lend the provider, or hand the value over, on any
+level:
+
+```python
+services.meld(Report, override={"config": config})             # the class with the hole
+services.meld(Dashboard, override={"report>config": config})   # one above it, where "**config" works as well
+```
+
+A meld that needs it and has neither raises `UnresolvedInputError` before anything is built. The error names the
+class, the parameter, the contract and both ways out.
+
+- **It's another error than before:** the class with the hole raised `SpellbookValidationError`.
+  `UnresolvedInputError` is a `MeldExecutionError`.
+- **The provider has to be in the Spellbook of the class that is melded.** The lender's doesn't count for a borrower's
+  class. As soon as the borrower has it, the next meld builds on it, without a `validate_resolution()` in between.
+- **After a link is cut,** an object that exists already is handed out at once. Until now, that took a whole check.
+- **An open contract doesn't show up as something that owes a check any more.** `conjure(validation_warnings=True)`
+  still lists it.
+- **When `validate_resolution()` finds a broken class,** everything that is built on it is refused until a check
+  passes, and has an incident of its own. Classes further up, and those of a borrower, were still built from the plan
+  that they'd had before (GitHub issue #535).
+- **A value that a class hands down** with `SpellMap(X, override={...})` or `SpellContract(spell=X, override={...})`
+  arrives. When nothing registered provides that input, the meld was refused, as if the value were missing (GitHub
+  issue #536).
+
 ## A class that needs a spell space is refused with the reason, and only while it needs one
 
 A conduit can't build a class that lives as long as a spell space, nor a class that takes such an object. It says that
@@ -449,6 +481,21 @@ the spell "must be built from a spellspace".
 - **A child conduit that has ended** could still open a child. It got itself from the pool, and then its `cleanup()`
   raised. Now `create_lesser_conduit` and `enter_lesser_conduit` say that this conduit has ended (GitHub issue #480).
 
+## MutationResearch can't stop a bind halfway any more
+
+When MutationResearch refused an entry, the bind stopped in the middle. The Spellbook had the spell, and its world
+didn't know it. Every bind after it failed as well, in every Spellbook. After a notch, neither the lender nor the
+borrower could meld the spell (GitHub issue #402). Two calls led there. Both are refused now, and say what to do
+instead:
+
+- `stage_ancestry([...])`, or `synthesize_candidate(..., stage_ancestry=True)`, with a parent that nobody has
+  declared. Declare it first, with `record_world_entry(spell_id)`.
+- `join("default", into=...)`. Each new entry goes into the lane "default", so it has to stay open. Join the other
+  lane into it.
+
+When research still can't record something, the bind or the notch is finished first, and raises a `RuntimeError` after
+that. It names the spell and the reason, and says how to record it later. In a bind window, it comes once, at the end.
+
 ## A program can end the Aether and begin again
 
 `Aether().cleanup()` ends every world and the services around them, and the next `Aether()` is a new one. But the class
@@ -465,9 +512,51 @@ book = Spellbook(aetheric_frame="ops")   # belongs to the new Aether, which is e
 
 - In the new Aether, every name and every class is free again.
 - A Spellbook from before the cleanup never reaches into the new Aether.
+- The caches that Melder keeps for the whole process end with the Aether, too (GitHub issue #492). One of them held up
+  to 64 classes of your program, the ones that it uses as a `spellframe`, so they could never be collected. Two hold
+  compiled build plans, and the next start in the same process compiles those again. With 120 classes that need each
+  other, its first melds took 3.0 seconds, where they took 1.8. With 10 classes, it was 1 or 2 milliseconds more.
 - Did your tests set the private `Spellbook._aether` after a reset, to get around this? You can take that line out,
   because it has no effect any more. Reading it from the class doesn't give you the Aether any more either: call
   `Aether()` instead.
+
+## A change of the access rules reaches every room
+
+**Breaking change:** a change that names the world itself raises now. Leave the name out:
+
+```python
+rules = Nexus().get_frame_acl_builder("shop")
+rules.begin_view_change()                       # the set "default", which every room on "shop" reads
+rules.begin_view_change(contract_name="shop")   # KeyError: names the sets that there are
+```
+
+The same goes for commands and for codegen. `register_named_frame_acl_configuration` refuses a set with the name of
+its own world, because no room would read it. And `rift.get_selected_contract_names(...)` answers "default", where it
+answered with the name of the world.
+
+- **The rules of a world could only be changed until its first room opened.** That room made a copy, and every room
+  after it read the copy. A later change raised nothing, and counted for nobody: hidden spells went on showing, and
+  forbidden imports went on running. Now a change takes hold at once, in every open room and in every new one (GitHub
+  issue #423).
+- **The 15th change raised a `KeyError`** when the rules had been changed before the first room. There's no such limit
+  any more (GitHub issue #424).
+- **A change that couldn't refresh an open room** left the rules unusable after `discard_change()`: none of them could
+  be changed any more, and no room opened on that world. Now the error says that the new rules count, and the next
+  change works (GitHub issue #424).
+- **A change no longer fails because a room ends in the same moment** (GitHub issue #495).
+
+## `rift.cleanup()` and `cluster.cleanup()` do the whole job
+
+- **A room that was ended with `rift.cleanup()`** stayed on the lists of Nexus. Its name was taken, `remove_rift`
+  refused it, the next change of the access rules raised, and with the settings as they come, no room could open on
+  another world. Now it does what `nexus.remove_rift(...)` does (GitHub issue #495). So it waits for the threads that
+  are inside, 30 seconds at most unless you've set `projection_refresh_gate_timeout_seconds`, and raises when they
+  stay. A world that Nexus made for its rooms ends with its last room.
+- **A cluster that was ended with `cluster.cleanup()`** left its members tied to it. Each meld of a
+  `unique_per_conduit_cluster` spell raised an internal error, nobody could join the cluster, and its name was taken.
+  Now it does what `delete_cluster` does (GitHub issue #494).
+- **A `delete_cluster` that was refused,** because a constructor called it in the middle of a meld, lost the cluster:
+  nobody could delete it any more. Now a refused call changes nothing (GitHub issue #494).
 
 ## The error after `nexus.cleanup()` says what to do
 
@@ -910,4 +999,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `StorageFolders` and its error `StorageFolderError`, the loader's `LoadCollisions`, the binding pipeline's
 `InstalledPackages` with its value `InstalledPackage`, and the Crystallizer's `ModuleFinder` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8366.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8367.

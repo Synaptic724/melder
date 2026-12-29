@@ -576,14 +576,14 @@ def test_cleanup_cleans_owned_clusters_best_effort(conduit_cloud) -> None:
     cloud, _, _ = conduit_cloud
     good_cluster = MagicMock()
     bad_cluster = MagicMock()
-    bad_cluster.cleanup.side_effect = RuntimeError("boom")
+    bad_cluster._end_owned_state.side_effect = RuntimeError("boom")
     cloud._conduit_clusters["good"] = good_cluster
     cloud._conduit_clusters["bad"] = bad_cluster
 
     cloud.cleanup()
 
-    good_cluster.cleanup.assert_called_once()
-    bad_cluster.cleanup.assert_called_once()
+    good_cluster._end_owned_state.assert_called_once()
+    bad_cluster._end_owned_state.assert_called_once()
     assert cloud._cleaned is True
 
 
