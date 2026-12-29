@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_analysis/custody/site_package_custody_strategy.py",
- "source_sha256": "23a7621da6f73b5a169b50e0afa5ee9435be1d20e62e76389aa1e8e93f9d1293",
+ "source_sha256": "ccc7b33253d8e52c22031bc9ddf162a4e04ef42f898c6611ad43fa5a5b22a155",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_analysis.custody.site_package_custody_strategy": {
@@ -19,7 +19,7 @@
    "label": "SitePackageCustodyStrategy",
    "kind": "class",
    "file": "src/melder/crystallizer/crystal_analysis/custody/site_package_custody_strategy.py",
-   "lineno": 29,
+   "lineno": 27,
    "bases": [
     "SourceCustodyStrategy"
    ],
@@ -36,27 +36,29 @@
     "site_root_signature"
    ],
    "shape": {
-    "method_count": 10,
+    "method_count": 9,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "afc868d3936dab61b05212907d42fcc0a24184b80c8823c27e59f1beedca7dcd",
+   "span_sha256": "1415e7b0d5317d9d8f5a64927f9f5c87502247d3032a9880ea7d4dabf16a5c27",
    "include": true,
    "role": "Custody for installed site-package modules; reads their source but asserts no fingerprint over third-party code.",
    "responsibilities": [
     "claim modules under interpreter site roots or the historical path-text fallback",
     "expose source for fact analysis while returning None from fingerprint (no custody claim)",
-    "harvest distribution provenance through ModuleAnswerCache: installed metadata is read once per site-root state (each root's directory mtime_ns, from site_root_signature, which a reused world carrying provenance also re-checks) and every call returns a fresh payload (0.2.8304-0.2.8305)",
+    "harvest distribution provenance by asking InstalledPackages, so the record names the package that the spell_id counts (0.2.8365, GitHub #523); borrows the Aether's for one analysis, or makes and ends its own",
     "hold the site-root tuple fixed at construction and delete it on cleanup"
    ],
    "owns_state": [
-    "_site_package_root_paths"
+    "_site_package_root_paths",
+    "_installed_packages",
+    "_owns_installed_packages"
    ],
    "phases": [
     "bind",
     "cleanup"
    ],
-   "semantics_authored_against": "afc868d3936dab61b05212907d42fcc0a24184b80c8823c27e59f1beedca7dcd"
+   "semantics_authored_against": "1415e7b0d5317d9d8f5a64927f9f5c87502247d3032a9880ea7d4dabf16a5c27"
   }
  },
  "edges_out": [
@@ -67,7 +69,14 @@
    "to": "melder.crystallizer.crystal_analysis.custody.source_custody_strategy.SourceCustodyStrategy"
   }
  ],
- "edge_candidates": [],
+ "edge_candidates": [
+  {
+   "from": "melder.crystallizer.crystal_analysis.custody.site_package_custody_strategy.SitePackageCustodyStrategy",
+   "to_label": "InstalledPackages",
+   "relation": "creates",
+   "confidence": "candidate"
+  }
+ ],
  "published_aliases": [],
  "imports": {
   "Path": "pathlib.Path",
@@ -77,11 +86,9 @@
   "Optional": "typing.Optional",
   "Tuple": "typing.Tuple",
   "ClassVar": "typing.ClassVar",
+  "InstalledPackages": "melder.aether.spellbook.bind.installed_packages.InstalledPackages",
   "SourceCustodyStrategy": "melder.crystallizer.crystal_analysis.custody.source_custody_strategy.SourceCustodyStrategy",
-  "ModuleAnswerCache": "melder.crystallizer.crystal_analysis.module_answer_cache.ModuleAnswerCache",
-  "ProvenanceValues": "melder.crystallizer.crystal_analysis.module_answer_cache.ProvenanceValues",
-  "SiteRootSignature": "melder.crystallizer.crystal_analysis.module_answer_cache.SiteRootSignature",
-  "importlib_metadata": "importlib.metadata"
+  "SiteRootSignature": "melder.crystallizer.crystal_analysis.module_answer_cache.SiteRootSignature"
  },
  "collapse_candidate": {
   "module": "melder.crystallizer.crystal_analysis.custody.site_package_custody_strategy",
@@ -97,6 +104,16 @@
    "cardinality": "N",
    "phase": "runtime",
    "strength": "borrowed"
+  },
+  {
+   "from": "melder.crystallizer.crystal_analysis.custody.site_package_custody_strategy.SitePackageCustodyStrategy",
+   "to": "melder.aether.spellbook.bind.installed_packages.InstalledPackages",
+   "relation": "borrows",
+   "why": "The strategy asks it which package holds a module; it borrows the Aether's for one analysis, or makes and ends its own (0.2.8365).",
+   "cardinality": "many_to_one",
+   "phase": [
+    "runtime"
+   ]
   }
  ]
 }

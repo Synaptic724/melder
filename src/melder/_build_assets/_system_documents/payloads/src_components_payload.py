@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16696
-CONTENT_SHA256 = 'f85c20c84d25820e121b71d9b4f629372ba58df6aacb1e28732a863307865ccc'
+LINE_COUNT = 16698
+CONTENT_SHA256 = '06818992f831f14bf1686e298312c149ca6e4ece13c855718587e8de0f534801'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -2579,8 +2579,11 @@ Owned State:
 - `_spell_id_registry` (0.2.8327): the process-wide `SpellIdRegistry`, which every frame borrows under process-wide
   unique spell ids.
 - `_installed_packages` (0.2.8363, GitHub #486): the one `InstalledPackages`, which knows each module's installed
-  package; every Spellbook and every load borrows it. Made right after `_spell_id_registry`, cleaned right after it,
-  before the Crystallizer; a Spellbook that outlives the Aether can't bind the class of an installed package.
+  package; every Spellbook and every load borrows it, and the Crystallizer lends it to each save
+  (`create_spell_crystal`, `SpellCrystal`, `CrystalAnalyzer`, `SitePackageCustodyStrategy.harvest_provenance`,
+  0.2.8365, GitHub #523), so a record names the package that the spell_id counts. Made right after `_spell_id_registry`,
+  cleaned right after it, before the Crystallizer; a Spellbook that outlives the Aether can't bind the class of an
+  installed package.
 - Singleton state (`_instance`, `_initialized`, `_lock`).
 - `_storage_folders` (0.2.8354): the one `StorageFolders`, built before everything else and lent to the Crystallizer
   and every Spellbook; `storage_folders` reads it. `configure` and `activate` take over the configuration's home.
@@ -13436,9 +13439,9 @@ description of the file; what changed in a file is recorded in git and the relea
   note: remeasured for 0.2.8342 (GitHub #209), where its always-present fields lost their guards; it read 3109.
 - path: `src/melder/crystallizer/crystallizer.py`
   start_line: 1
-  end_line: 3268
-  loc: 3268
-  verified_at: 2026-12-29T14:13:50Z
+  end_line: 3271
+  loc: 3271
+  verified_at: 2026-12-29T17:35:10Z
 - path: `src/melder/mutation_research/mutation_research.py`
   start_line: 1
   end_line: 4040
@@ -14215,14 +14218,14 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-12-29T13:53:12Z
 - path: `src/melder/crystallizer/crystals/spell_crystal.py`
   start_line: 1
-  end_line: 1560
-  loc: 1560
-  verified_at: 2026-12-29T14:36:05Z
+  end_line: 1570
+  loc: 1570
+  verified_at: 2026-12-29T17:35:10Z
 - path: `src/melder/crystallizer/crystal_analysis/crystal_analyzer.py`
   start_line: 1
-  end_line: 2403
-  loc: 2403
-  verified_at: 2026-11-17T12:29:52Z
+  end_line: 2413
+  loc: 2413
+  verified_at: 2026-12-29T17:35:10Z
 - path: `src/melder/crystallizer/crystal_analysis/conduit_hierarchy.py`
   start_line: 1
   end_line: 264
@@ -14437,9 +14440,9 @@ Modules of `src/melder/nexus/acl/`:
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/crystallizer/crystal_analysis/module_answer_cache.py`
   start_line: 1
-  end_line: 1098
-  loc: 1098
-  verified_at: 2026-11-17T12:29:52Z
+  end_line: 982
+  loc: 982
+  verified_at: 2026-12-29T17:35:10Z
 - path: `src/melder/crystallizer/crystal_analysis/physical_source_cache.py`
   start_line: 1
   end_line: 231
@@ -15884,23 +15887,22 @@ facades only.
   process-wide `ModuleAnswerCache`: each module's resolved path (same module object and `__file__`; for a
   module not imported, the same `sys.path`), each path's custody kind under the same user, environment and
   site roots, each physical module's facts - dependency candidates after the member probes, fingerprint,
-  export surface - the resolved policy roots, and site-package provenance while the site roots' directories
-  keep their modification times. Since 0.2.8305 a loaded module's answers are checked in memory - the same
-  module object and import spec, which `importlib.reload` replaces - and its file is not stat'ed again; a
-  module not imported keeps the file (mtime_ns, size) check. A whole analysed world is kept per root module
-  after a walk with no read or parse error, and a later spell from that module, every touched module
-  unchanged, receives a copy (`CrystalAnalysisResult.load_described_payload`) instead of a walk. A walk that
-  still runs answers each import target once per pass and records each shared leaf once. Since 0.2.8306 the
-  first answer to an import target in a pass comes from an edge answer kept across walks
-  (`ModuleAnswerCache.lookup_edge_answer`: the resolved path, the custody kind and the leaf record, under the
-  path entry's guard and the custody policy roots), so a new root module's walk makes one lookup per target
-  instead of a path lookup, a custody lookup and a `Path` built from text; the dependency order is picked from a
-  heap, the same order at O(log n) per pick. Synthetic modules,
-  many with no physical copy, are never kept. Measured, 600 binds over 150 modules (Windows, GIL off): 14.2 s
-  at 0.2.8303, about 2 s at 0.2.8304, 1.15 s at 0.2.8305, about 1.0 s at 0.2.8306 (2.77 s at 0.2.8305 with
-  MutationResearch recording, 1.02-1.07 s at 0.2.8306). Accepted residuals: a loaded module's file edited
-  without a reload keeps its earlier analysis until a reload or re-import; a member submodule created later
-  is seen once its importer is reloaded.
+  export surface - and the resolved policy roots; a kept world that names a package is dropped when one of the
+  site roots' directories changes (the two provenance maps and their four functions went at 0.2.8365, GitHub #523,
+  because `InstalledPackages` keeps the answer itself). Since 0.2.8305 a loaded module's answers are checked in memory -
+  the same module object and import spec, which `importlib.reload` replaces - and its file is not stat'ed again; a
+  module not imported keeps the file (mtime_ns, size) check. A whole analysed world is kept per root module after a walk
+  with no read or parse error, and a later spell from that module, every touched module unchanged, receives a copy
+  (`CrystalAnalysisResult.load_described_payload`) instead of a walk. A walk that still runs answers each import target
+  once per pass and records each shared leaf once. Since 0.2.8306 the first answer to an import target in a pass comes
+  from an edge answer kept across walks (`ModuleAnswerCache.lookup_edge_answer`: the resolved path, the custody kind and
+  the leaf record, under the path entry's guard and the custody policy roots), so a new root module's walk makes one
+  lookup per target instead of a path lookup, a custody lookup and a `Path` built from text; the dependency order is
+  picked from a heap, the same order at O(log n) per pick. Synthetic modules, many with no physical copy, are never
+  kept. Measured, 600 binds over 150 modules (Windows, GIL off): 14.2 s at 0.2.8303, about 2 s at 0.2.8304, 1.15 s at
+  0.2.8305, about 1.0 s at 0.2.8306 (2.77 s at 0.2.8305 with MutationResearch recording, 1.02-1.07 s at 0.2.8306).
+  Accepted residuals: a loaded module's file edited without a reload keeps its earlier analysis until a reload or
+  re-import; a member submodule created later is seen once its importer is reloaded.
   EVIDENCE:
   `src/melder/crystallizer/crystal_analysis/custody/user_source_custody_strategy.py:UserSourceCustodyStrategy.matches`,
   `src/melder/crystallizer/crystal_analysis/crystal_analyzer.py:CrystalAnalyzer._match_custody`,

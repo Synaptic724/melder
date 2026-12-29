@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_analysis/crystal_analyzer.py",
- "source_sha256": "fb510b4d6a76df3b2b2e67a4f88e9008330b0e966b42ddc36b173057c9fbc034",
+ "source_sha256": "a3b2b8c9844cdd3f10c992c227e15b3bb09e34220a48a6cf6f3e785b52533dae",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_analysis.crystal_analyzer": {
@@ -37,7 +37,7 @@
    "label": "CrystalAnalyzer",
    "kind": "class",
    "file": "src/melder/crystallizer/crystal_analysis/crystal_analyzer.py",
-   "lineno": 109,
+   "lineno": 112,
    "bases": [
     "Cleanable"
    ],
@@ -57,7 +57,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "2bc1e2938d8ece9a1f15484e67a3f668f09ae0552fa4164e407e18183c4a2e6c",
+   "span_sha256": "180550328d07a632b0a254c66a67b2a203688b81e757de0034470a2eef84f1a8",
    "include": true,
    "role": "Single-use composer of custody and fact strategies that produces one CrystalAnalysisResult per module world.",
    "responsibilities": [
@@ -71,7 +71,8 @@
     "a miss computes path, custody and leaf, then store_edge_answer unless synthetic or __file__ is relative",
     "_module_file_text reads __file__ as text for that guard (None for no object, no attribute or an empty value)",
     "drive ONE ast.walk per module and dispatch every node to the fact strategies",
-    "own its strategy instances and clean them children-first; the shared syntax memo and ModuleAnswerCache survive instance cleanup"
+    "own its strategy instances and clean them children-first; the shared syntax memo and ModuleAnswerCache survive instance cleanup",
+    "hands the Aether's InstalledPackages, which it never keeps or ends, to the default custody chain's site-package strategy (0.2.8365, GitHub #523)"
    ],
    "owns_state": [
     "_custody_strategies",
@@ -92,7 +93,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "2bc1e2938d8ece9a1f15484e67a3f668f09ae0552fa4164e407e18183c4a2e6c"
+   "semantics_authored_against": "180550328d07a632b0a254c66a67b2a203688b81e757de0034470a2eef84f1a8"
   }
  },
  "edges_out": [
@@ -212,6 +213,7 @@
   "threading": "threading",
   "OrderedDict": "collections.OrderedDict",
   "Path": "pathlib.Path",
+  "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "Any": "typing.Any",
   "Dict": "typing.Dict",
   "List": "typing.List",
@@ -243,7 +245,8 @@
   "ImportStatementStrategy": "melder.crystallizer.crystal_analysis.strategies.import_statement_strategy.ImportStatementStrategy",
   "FromImportStatementStrategy": "melder.crystallizer.crystal_analysis.strategies.from_import_statement_strategy.FromImportStatementStrategy",
   "ExportSurfaceStrategy": "melder.crystallizer.crystal_analysis.strategies.export_surface_strategy.ExportSurfaceStrategy",
-  "DependencyViewStrategy": "melder.crystallizer.crystal_analysis.strategies.dependency_view_strategy.DependencyViewStrategy"
+  "DependencyViewStrategy": "melder.crystallizer.crystal_analysis.strategies.dependency_view_strategy.DependencyViewStrategy",
+  "InstalledPackages": "melder.aether.spellbook.bind.installed_packages.InstalledPackages"
  },
  "collapse_candidate": {
   "module": "melder.crystallizer.crystal_analysis.crystal_analyzer",

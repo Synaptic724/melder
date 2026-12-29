@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_architecture.md'
 LINE_COUNT = 7508
-CONTENT_SHA256 = '14e973152e4d970b7c6932fd52963d3e36e3b5e624b79673bcd8165bcbb6d24e'
+CONTENT_SHA256 = '68e0c118c3d8f5e73f96ccc97c1d8de85c2517602c18ed5014140bf73765e836'
 
 TEXT = """# Src Architecture (C4)
 
@@ -6083,17 +6083,17 @@ Aether and frames:
   note: process-wide utility/logging provider host.
 - path: `src/melder/crystallizer/crystallizer.py`
   start_line: 1
-  end_line: 3268
-  loc: 3268
-  verified_at: 2026-12-29T14:13:50Z
+  end_line: 3271
+  loc: 3271
+  verified_at: 2026-12-29T17:35:10Z
   note: hosted crystallizer root owned by Aether (owns three same-rank
     children since the 2026-07-10 decomposition: the record, the asset system,
     and the loader - see "Persistence Subsystem Topology" below).
 - path: `src/melder/crystallizer/crystals/spell_crystal.py`
   start_line: 1
-  end_line: 1560
-  loc: 1560
-  verified_at: 2026-12-29T14:36:05Z
+  end_line: 1570
+  loc: 1570
+  verified_at: 2026-12-29T17:35:10Z
   note: bind-signature CARRIER for one spell version.
 - path: `src/melder/crystallizer/persistence/persistence_profile.py`
   start_line: 1

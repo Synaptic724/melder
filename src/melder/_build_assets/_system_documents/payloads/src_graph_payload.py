@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 29650
-CONTENT_SHA256 = '639d54805f4ee0581f4f4b03a61055bf837111eba14382eaa3edbab7acd1f20f'
+LINE_COUNT = 29658
+CONTENT_SHA256 = '1581725217a3ce8b8473b82f86a47f07e85bbbeb58e5113f5289f9e5a18bee3e'
 
 TEXT = """# src_graph
 
@@ -227,7 +227,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `fa4b59ade49ffaf390650bba31514f465f13014b3ce54282e085c8f4e1765e0e`
+- source_sha256: `b66004ba1d877eaf4ac394f354d0db095b367779505e18efa2beba766afe8dec`
 - nodes: 1
 
 ### Nodes
@@ -316,7 +316,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `7f324b9ad1fe87c7c2d7ba850987cc3a8f3ee419685e376015def376766ecafd`
+- source_sha256: `a05c815ce121660a2457758cdf63f04b99c95a0904294c555e0affc52e2672dd`
 - nodes: 1
 
 ### Nodes
@@ -395,7 +395,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `ddeb462ffd0e99b10d3568da1f08a9877bcae8eedab7995cb14814121d42d95e`
+- source_sha256: `fb91c5a17db65b6943da5d9995d998af105b806c7f05c0d95f4495dc61faea12`
 - nodes: 1
 
 ### Nodes
@@ -473,7 +473,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `a9b2967d1df2893a46fae35daddc5f976cc354dab867be6992574a7bb6120a19`
+- source_sha256: `a883b1909ce605d754579d2a463ae8ef5830595c8b1e7c8a1bb5456bdcd66261`
 - nodes: 1
 
 ### Nodes
@@ -490,7 +490,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `784030f6ff2b85baa982f752b2e01b81d2bd79aad99e9e2258b57771aa4e6623`
+- source_sha256: `22b41a7db387b49c38504e72a26fe94e078f6fa3e8bc0cec609f1d84c68dc429`
 - nodes: 1
 
 ### Nodes
@@ -507,7 +507,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `7785ffabaf7813cc1a5c5c9eb2f3fdce9b959835dd31ca4fb105716c2a243316`
+- source_sha256: `e115707d13a1daf6d2794a3af8ed47bb26ad7eef339cdf0d7046c16b98d5d465`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `669336d01a5d36a9ada9bd1afc627774f86c416848d86384687d87e2b86cbe6f`
+- source_sha256: `a635956c097e6db15c6e783a6c91d17cf1b2356e08c43cf74069104192a56eed`
 - nodes: 1
 
 ### Nodes
@@ -544,7 +544,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `878c331670644622836dbf3e4f916cdb38e11d4ff89106104593fde940f883f4`
+- source_sha256: `f433edeae25663a3f54a2ed9cd2ad51bd219430669203ab558a470ce19851019`
 - nodes: 1
 
 ### Nodes
@@ -561,7 +561,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `d112888305262fbe49ee859bd6ca8b3ce49a59e74da1c64e0e2d3ff9189ebbe5`
+- source_sha256: `ed4d8588bed347e5c97968ea6a7d888915d0543bf4c856c4e8d868f63e216b4c`
 - nodes: 1
 
 ### Nodes
@@ -17244,7 +17244,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_analysis/crystal_analyzer.py
 
-- source_sha256: `fb510b4d6a76df3b2b2e67a4f88e9008330b0e966b42ddc36b173057c9fbc034`
+- source_sha256: `a3b2b8c9844cdd3f10c992c227e15b3bb09e34220a48a6cf6f3e785b52533dae`
 - nodes: 2
 
 ### Nodes
@@ -17268,7 +17268,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `CrystalAnalyzer` (class)
 
 - id: `melder.crystallizer.crystal_analysis.crystal_analyzer.CrystalAnalyzer`
-- defined at: `src/melder/crystallizer/crystal_analysis/crystal_analyzer.py:109`
+- defined at: `src/melder/crystallizer/crystal_analysis/crystal_analyzer.py:112`
 - extends: `Cleanable`
 - role: Single-use composer of custody and fact strategies that produces one CrystalAnalysisResult per module world.
 - responsibilities:
@@ -17283,6 +17283,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - _module_file_text reads __file__ as text for that guard (None for no object, no attribute or an empty value)
   - drive ONE ast.walk per module and dispatch every node to the fact strategies
   - own its strategy instances and clean them children-first; the shared syntax memo and ModuleAnswerCache survive instance cleanup
+  - hands the Aether's InstalledPackages, which it never keeps or ends, to the default custody chain's site-package strategy (0.2.8365, GitHub #523)
 - owns_state: `_custody_strategies`, `_fact_strategies`, `_retain_user_sources`, `_site_package_dependency_descent`, `_uses_default_fact_strategies`, `_pass_module_paths`, `_pass_custody`, `_answer_policy_key`, `_custody_by_kind`, `_pass_edges`, `_pass_file_guards`, `_pass_world_keepable`
 - phases: `bind`, `runtime`, `cleanup`
 - public methods: `analyze_payload`, `analyze_spell_root`, `cleanup`, `resolve_environment_root_paths`, `resolve_file_extension`, `resolve_module_path`, `resolve_site_package_root_paths`, `resolve_user_root_paths`
@@ -17365,7 +17366,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_analysis/custody/site_package_custody_strategy.py
 
-- source_sha256: `23a7621da6f73b5a169b50e0afa5ee9435be1d20e62e76389aa1e8e93f9d1293`
+- source_sha256: `ccc7b33253d8e52c22031bc9ddf162a4e04ef42f898c6611ad43fa5a5b22a155`
 - nodes: 2
 
 ### Nodes
@@ -17379,15 +17380,15 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `SitePackageCustodyStrategy` (class)
 
 - id: `melder.crystallizer.crystal_analysis.custody.site_package_custody_strategy.SitePackageCustodyStrategy`
-- defined at: `src/melder/crystallizer/crystal_analysis/custody/site_package_custody_strategy.py:29`
+- defined at: `src/melder/crystallizer/crystal_analysis/custody/site_package_custody_strategy.py:27`
 - extends: `SourceCustodyStrategy`
 - role: Custody for installed site-package modules; reads their source but asserts no fingerprint over third-party code.
 - responsibilities:
   - claim modules under interpreter site roots or the historical path-text fallback
   - expose source for fact analysis while returning None from fingerprint (no custody claim)
-  - harvest distribution provenance through ModuleAnswerCache: installed metadata is read once per site-root state (each root's directory mtime_ns, from site_root_signature, which a reused world carrying provenance also re-checks) and every call returns a fresh payload (0.2.8304-0.2.8305)
+  - harvest distribution provenance by asking InstalledPackages, so the record names the package that the spell_id counts (0.2.8365, GitHub #523); borrows the Aether's for one analysis, or makes and ends its own
   - hold the site-root tuple fixed at construction and delete it on cleanup
-- owns_state: `_site_package_root_paths`
+- owns_state: `_site_package_root_paths`, `_installed_packages`, `_owns_installed_packages`
 - phases: `bind`, `cleanup`
 - public methods: `claims_sha256_source_fingerprint`, `cleanup`, `descends`, `fingerprint`, `harvest_provenance`, `kind`, `matches`, `resolve_source`, `site_root_signature`
 
@@ -17397,8 +17398,16 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | --- | --- | --- | --- | --- | --- |
 | `melder.crystallizer.crystal_analysis.custody.site_package_custody_strategy.SitePackageCustodyStrategy` | specializes | `melder.crystallizer.crystal_analysis.custody.source_custody_strategy.SourceCustodyStrategy` | - | - | derived |
 | `melder.crystallizer.crystal_analysis.custody.site_package_custody_strategy` | uses | `melder.crystallizer.crystal_analysis.module_answer_cache` | N | runtime | authored |
+| `melder.crystallizer.crystal_analysis.custody.site_package_custody_strategy.SitePackageCustodyStrategy` | borrows | `melder.aether.spellbook.bind.installed_packages.InstalledPackages` | many_to_one | runtime | authored |
 
 - `melder.crystallizer.crystal_analysis.custody.site_package_custody_strategy` -> `melder.crystallizer.crystal_analysis.module_answer_cache`: Provenance harvests read the distribution map and per-package answers from the process-wide cache.
+- `melder.crystallizer.crystal_analysis.custody.site_package_custody_strategy.SitePackageCustodyStrategy` -> `melder.aether.spellbook.bind.installed_packages.InstalledPackages`: The strategy asks it which package holds a module; it borrows the Aether's for one analysis, or makes and ends its own (0.2.8365).
+
+### Edge candidates (1, unconfirmed)
+
+Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
+
+- `melder.crystallizer.crystal_analysis.custody.site_package_custody_strategy.SitePackageCustodyStrategy` creates `InstalledPackages`
 
 <!-- END FILE: src/melder/crystallizer/crystal_analysis/custody/site_package_custody_strategy.py -->
 
@@ -17561,7 +17570,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_analysis/module_answer_cache.py
 
-- source_sha256: `0151e92b30d387fdbc67d80133d3a5842dbb10ac78b88082eb0ea3f78a08280e`
+- source_sha256: `ee9e78fb5fdd2bdd4c21788e903963c13168e66edc76788c95d94cb5cfe3286f`
 - nodes: 2
 
 ### Nodes
@@ -17572,7 +17581,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/crystallizer/crystal_analysis/module_answer_cache.py:1`
 - role: Process-wide, guarded, value-only answers about modules that crystal analyses reuse across binds (#331).
 - responsibilities:
-  - declare the value shapes kept per module and per world: path, custody kind, walk facts, resolved roots, provenance, world entries
+  - declare the value shapes kept per module and per world: path, custody kind, walk facts, resolved roots, world entries
   - declare the edge-answer shapes EdgeLeafRecord, EdgeAnswer and RememberedEdgeAnswer (0.2.8306)
   - keep answers reusable only while their inputs are unchanged, so a repeat bind copies a kept world after in-memory checks and a new world's walk does lookups
 - phases: `bind`, `runtime`
@@ -17580,28 +17589,27 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `ModuleAnswerCache` (class)
 
 - id: `melder.crystallizer.crystal_analysis.module_answer_cache.ModuleAnswerCache`
-- defined at: `src/melder/crystallizer/crystal_analysis/module_answer_cache.py:111`
-- role: Class-hosted cache of the answers a CrystalAnalyzer would otherwise recompute for every bind: module paths, custody kinds, physical facts, policy roots and distribution provenance.
+- defined at: `src/melder/crystallizer/crystal_analysis/module_answer_cache.py:107`
+- role: Class-hosted cache of the answers a CrystalAnalyzer would otherwise recompute for every bind: module paths, custody kinds, physical facts and policy roots.
 - responsibilities:
   - serve a module's resolved path only for the same module object (weak reference) and __file__, or, with no module object, the same sys.path
   - serve a path's custody kind under the same user, environment and site roots
   - serve a loaded module's facts only for the same object, import spec (reload replaces it) and path, with no stat; a module not imported's facts only for the same path and file (mtime_ns, size)
-  - keep whole analysed worlds per root (policy, descent, root name and path) and serve one only when its root and every touched module pass those checks and recorded provenance's site roots are unchanged (0.2.8305)
+  - keep whole analysed worlds per root (policy, descent, root name and path) and serve one only when its root and every touched module pass those checks and, for a world that names a package, the site roots are unchanged (0.2.8305)
   - serve an import target's edge answer (Path, custody kind, leaf record) per policy key and module name (0.2.8306)
   - guard it as the path entry: same module object (weak reference) and __file__ text, or no object and same sys.path
-  - serve resolved policy roots per raw input and interpreter state, and distribution maps and provenance per site-root signature
+  - serve resolved policy roots per raw input and interpreter state
   - bound each map LRU (_MAX_ENTRIES; worlds _MAX_WORLDS) under one class RLock; never hold a module, source text, AST or result
-- owns_state: `_module_paths`, `_custody_kinds`, `_module_facts`, `_resolved_roots`, `_distribution_maps`, `_provenance`, `_hits`, `_misses`, `_worlds`, `_edge_answers`
+- owns_state: `_module_paths`, `_custody_kinds`, `_module_facts`, `_resolved_roots`, `_hits`, `_misses`, `_worlds`, `_edge_answers`
 - phases: `bind`, `runtime`
-- public methods: `lookup_custody_kind`, `lookup_distribution_map`, `lookup_edge_answer`, `lookup_module_facts`, `lookup_module_path`, `lookup_provenance`, `lookup_resolved_roots`, `lookup_world`, `make_world_entry`, `store_custody_kind`, `store_distribution_map`, `store_edge_answer` (+5 more)
+- public methods: `lookup_custody_kind`, `lookup_edge_answer`, `lookup_module_facts`, `lookup_module_path`, `lookup_resolved_roots`, `lookup_world`, `make_world_entry`, `store_custody_kind`, `store_edge_answer`, `store_module_facts`, `store_module_path`, `store_resolved_roots` (+1 more)
 
-### Edge candidates (3, unconfirmed)
+### Edge candidates (2, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
 - `melder.crystallizer.crystal_analysis.module_answer_cache.ModuleAnswerCache` creates `RLock`
 - `melder.crystallizer.crystal_analysis.module_answer_cache.ModuleAnswerCache` creates `OrderedDict`
-- `melder.crystallizer.crystal_analysis.module_answer_cache.ModuleAnswerCache` creates `MappingProxyType`
 
 <!-- END FILE: src/melder/crystallizer/crystal_analysis/module_answer_cache.py -->
 
@@ -18799,7 +18807,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystallizer.py
 
-- source_sha256: `2abac537d6874783d34a2a3061a127c5b1f7a7b78cb1013fbec1dd717cc5c650`
+- source_sha256: `1eb5c8a2580f05192e6ac8d9226e078a2c309b800bd38a9d3faed06b61a8440a`
 - nodes: 2
 
 ### Nodes
@@ -19255,7 +19263,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystals/spell_crystal.py
 
-- source_sha256: `7e35ac4c6ea8144d3b941360c942141660253c7778c280c2e1b657fd7971ca77`
+- source_sha256: `5876675ea081d064d6e6f2243190c32896eeb760976755767063821bd9e5b77e`
 - nodes: 2
 
 ### Nodes
@@ -19273,7 +19281,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `SpellCrystal` (class)
 
 - id: `melder.crystallizer.crystals.spell_crystal.SpellCrystal`
-- defined at: `src/melder/crystallizer/crystals/spell_crystal.py:17`
+- defined at: `src/melder/crystallizer/crystals/spell_crystal.py:18`
 - extends: `Cleanable`
 - role: Spell custody twin + module-dependency manifest; carries the full bind signature and, for synthetic roots, the rebuildable module SOURCES (M3); opt-in user-source TEXT rides beside them (S2).
 - responsibilities:

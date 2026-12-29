@@ -1855,15 +1855,14 @@ Protects:
   walk; a described payload loads as an exact, independent copy, only into a fresh result; an analyzer
   retaining sources walks every time; a synthetic module with no physical copy is read on every analysis;
   supplied fact strategies derive every module; a cached path keeps no module alive; each map, worlds
-  included, is LRU-bounded; site-package provenance reads installed metadata once until a site root
-  changes; the policy roots resolve once per input and working directory; eight concurrent analyses (the
-  GIL off) record the same result. Since 0.2.8306 a walk from a new root that shares modules with an earlier
-  walk asks no module path and no custody kind for them and records what a fresh analysis records; an edge
-  answer serves only the same module object, `__file__` and custody policy (with no object, the same
-  `sys.path`); a synthetic import target is matched live on every walk; an edge answer keeps no module alive
-  and its map is LRU-bounded; the heap-ordered load order and cycle error equal the sorted-list ones on
-  acyclic, diamond and cyclic graphs. The syntax-memo pins of `test_crystal_analyzer.py` clear the module
-  answers before their second analysis, so they still reach the memo beneath them
+  included, is LRU-bounded; the policy roots resolve once per input and working directory; eight concurrent analyses
+  (the GIL off) record the same result. Since 0.2.8306 a walk from a new root that shares modules with an earlier walk
+  asks no module path and no custody kind for them and records what a fresh analysis records; an edge answer serves only
+  the same module object, `__file__` and custody policy (with no object, the same `sys.path`); a synthetic import target
+  is matched live on every walk; an edge answer keeps no module alive and its map is LRU-bounded; the heap-ordered load
+  order and cycle error equal the sorted-list ones on acyclic, diamond and cyclic graphs. The syntax-memo pins of
+  `test_crystal_analyzer.py` clear the module answers before their second analysis, so they still reach the memo beneath
+  them
 - managed options in the record (0.2.8242): a managed crystal records the mode's name, the limit, the timeout
   and the reset names in order; other crystals carry none of the four keys; a payload's options replay as bind
   keywords (none from a 4.1 record or another existence); RecordVersion 4.2.0 still read 4.1 records,
@@ -1893,10 +1892,15 @@ Protects:
   `test_one_file_program_restart_integration.py` (19 collected) runs real programs in processes of their own - a script,
   `-m`, a worker, another program; `test_hydration_strategy.py` (19) pins the preflight row, and lessons 24, 27 and 38
   run as scripts in `test_expert_examples.py`
+- a saved class names the package that its spell_id counts (0.2.8365, GitHub #523):
+  `test_saved_class_names_its_package_integration.py` (4 test functions) through a real Spellbook, and seven tests in
+  `test_distribution_provenance.py`
 Key Files (C1):
 - `tests/unit/melder/crystallizer/test_crystallizer.py`
 - `tests/unit/melder/crystallizer/test_crystallizer_configuration.py`
 - `tests/unit/melder/crystallizer/test_spell_crystal.py`
+- `tests/integration/melder/crystallizer/test_saved_class_names_its_package_integration.py` (0.2.8365)
+- `tests/unit/melder/crystallizer/crystal_analysis/test_distribution_provenance.py` (0.2.8365)
 - `tests/integration/melder/crystallizer/test_one_file_program_restart_integration.py`
 - `tests/unit/melder/crystallizer/crystal_analysis/test_hydration_strategy.py`
 - `tests/unit/melder/crystallizer/test_synthetic_module.py`
@@ -4842,9 +4846,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     and a new analysis of the unchanged world copies the kept world (#331).
 - path: `tests/unit/melder/crystallizer/crystal_analysis/test_module_answer_cache.py`
   start_line: 1
-  end_line: 1153
-  loc: 1153
-  verified_at: 2026-11-17T12:31:06Z
+  end_line: 1103
+  loc: 1103
+  verified_at: 2026-12-29T17:35:10Z
   note: analyses reuse module paths, custody kinds, facts, roots, provenance, whole worlds and import-edge
     answers across binds; in-memory guards, reloads, residuals and the heap load order (#331).
 - path: `tests/unit/melder/mutation_research/research_set/test_research_set_lazy_ring.py`
