@@ -360,7 +360,7 @@ The most important recent integration addition is the dedicated
 2. Root `tests/conftest.py` runs at collection time and performs the two
    `sys.path` insertions above, guarding each with a membership test so a
    repeated invocation cannot duplicate an entry.
-   EVIDENCE: tests/conftest.py:1-22
+   EVIDENCE: tests/conftest.py:1-31
 3. Scoped conftests apply beneath their directories, and there are FOUR in the
    tree (three until the CI tests arrived) - the root,
    `tests/integration/melder/live_sim/conftest.py` (28 lines, providing
@@ -420,7 +420,7 @@ The most important recent integration addition is the dedicated
 3. the pass under test runs once: before the fix it fails the way the race did,
    after it passes. The multithreading suite stays the stress layer, but a rare
    race is proven by the stand-in, not by rerunning the suite.
-   EVIDENCE: tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_pool_snapshot_reads.py:51-103
+   EVIDENCE: tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_pool_snapshot_reads.py:52-104
 
 ### Flow: Cleanup Recheck Handshake
 1. a cleanup-recheck regression proves an object's inner `_cleaned` check with two real `cleanup()` callers
@@ -637,8 +637,8 @@ The most important recent integration addition is the dedicated
   EVIDENCE:
   - tests/component/melder/aether/conduit/test_conduit_component_creations.py:347-354
   - tests/integration/melder/spellbook/test_spellbook_integration_parked_before_conjure.py:224-232
-  - tests/unit/melder/aether/conduit/meld/test_meld.py:328-330
-  - tests/unit/melder/aether/conduit/creations/test_creations_store_slots.py:180-186
+  - tests/unit/melder/aether/conduit/meld/test_meld.py:332-334
+  - tests/unit/melder/aether/conduit/creations/test_creations_store_slots.py:252-258
 - A one-active-spell test runs once per address shape (0.2.8279-0.2.8280): the five ways two spells claim one
   normalized address - a category in three spellings, a Protocol, two Protocols named alike, three bare classes
   of one name in three scopes, three names differing in case - give X, Y and W their own code and spell_id, so
@@ -654,7 +654,7 @@ The most important recent integration addition is the dedicated
   never AssertionError, so a strict xfail (`raises=AssertionError`) cannot absorb a world that was not set up.
   EVIDENCE:
   - tests/component/melder/aether/conduit/test_conduit_component_waiting_consumer_wakes_for_its_provider.py:344-385
-  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:240-249
+  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:253-262
 
 ## Source Coverage and Evidence
 Direct evidence used in this pass:
@@ -853,7 +853,7 @@ the race module, 880 on 2026-11-01) are the count `tests_components` states.
   threads behind one barrier and join each with a timeout, so a deadlock or a lost wake-up fails the test (the
   pool's file names it "a worker hung") instead of stalling the CI cell; the queue pools there also give every
   waiting lease a deadline of its own.
-  EVIDENCE: tests/unit/melder/aether/conduit/creations/test_managed_spell_quantity_multithreaded.py:94-124
+  EVIDENCE: tests/unit/melder/aether/conduit/creations/test_managed_spell_quantity_multithreaded.py:100-130
 - HANDSHAKE FAILURE (unit-tier cleanup-recheck tests, 2026-11-08): a broken two-caller run fails with its
   reason instead of hanging - the first caller never took the lock (the cleanup did not take `_lock`, or the
   object was already cleaned), the second never reached it within `WAIT_SECONDS`, a caller still ran after
@@ -972,14 +972,14 @@ the race module, 880 on 2026-11-01) are the count `tests_components` states.
   verified_at: 2026-11-08T14:40:42Z
 - path: `tests/integration/melder/spellbook/test_socket_cache_strenum_657.py`
   start_line: 1
-  end_line: 85
-  loc: 85
-  verified_at: 2026-11-08T14:40:42Z
+  end_line: 84
+  loc: 84
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/integration/melder/crystallizer/test_crystallizer_restore_integration.py`
   start_line: 1
-  end_line: 3153
-  loc: 3153
-  verified_at: 2026-11-01T23:27:10Z
+  end_line: 3374
+  loc: 3374
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/integration/melder/crystallizer/test_restore_spellframe_kind_integration.py`
   start_line: 1
   end_line: 283
@@ -997,9 +997,9 @@ the race module, 880 on 2026-11-01) are the count `tests_components` states.
   verified_at: 2026-11-01T23:25:22Z
 - path: `tests/integration/melder/crystallizer/test_nexus_config_enum_persistence_657.py`
   start_line: 1
-  end_line: 98
-  loc: 98
-  verified_at: 2026-11-01T23:25:22Z
+  end_line: 99
+  loc: 99
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/unit/melder/spellbook/spellframe_kind/test_spellframe_kind_strenum_657.py`
   start_line: 1
   end_line: 117
@@ -1049,9 +1049,9 @@ the race module, 880 on 2026-11-01) are the count `tests_components` states.
 
 - path: `tests/integration/melder/crystallizer/test_cleaned_record_names_656.py`
   start_line: 1
-  end_line: 170
-  loc: 170
-  verified_at: 2026-11-01T13:44:23Z
+  end_line: 175
+  loc: 175
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/unit/melder/test_cleaned_strenum_657.py`
   start_line: 1
   end_line: 78
@@ -1075,14 +1075,14 @@ constituent files.
 
 - path: `pyproject.toml`
   start_line: 1
-  end_line: 248
-  loc: 248
-  verified_at: 2026-10-25T11:55:34Z
+  end_line: 250
+  loc: 250
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/conftest.py`
   start_line: 1
-  end_line: 22
-  loc: 22
-  verified_at: 2026-09-26T21:51:55Z
+  end_line: 31
+  loc: 31
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/_frame_posture_test_support.py`
   start_line: 1
   end_line: 263
@@ -1160,9 +1160,9 @@ constituent files.
   verified_at: 2026-09-26T21:51:55Z
 - path: `tests/unit/melder/aether/test_nexus.py`
   start_line: 1
-  end_line: 6423
-  loc: 6423
-  verified_at: 2026-12-17T13:28:08Z
+  end_line: 6438
+  loc: 6438
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/unit/melder/aether/test_rift_runtime_contracts.py`
   start_line: 1
   end_line: 458
@@ -1250,9 +1250,9 @@ constituent files.
   verified_at: 2026-10-24T19:37:10Z
 - path: `.github/scripts/run_runtime_tests.py`
   start_line: 1
-  end_line: 54
-  loc: 54
-  verified_at: 2026-09-26T21:51:55Z
+  end_line: 58
+  loc: 58
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/unit/github_workflows/conftest.py`
   start_line: 1
   end_line: 85
@@ -1270,9 +1270,9 @@ constituent files.
   verified_at: 2026-09-26T21:51:55Z
 - path: `tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_pool_snapshot_reads.py`
   start_line: 1
-  end_line: 241
-  loc: 241
-  verified_at: 2026-12-22T19:07:23Z
+  end_line: 256
+  loc: 256
+  verified_at: 2026-12-29T14:13:50Z
 
 ## Diagrams
 ### ASCII Diagram (C4)

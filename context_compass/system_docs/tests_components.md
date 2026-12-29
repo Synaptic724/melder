@@ -3852,7 +3852,7 @@ Key Files (C1):
    a coverage report was requested.
 4. `require_free_threading` runs again on the same process, then `main` returns
    pytest's exit code unchanged.
-   EVIDENCE: .github/scripts/run_runtime_tests.py:10-50
+   EVIDENCE: .github/scripts/run_runtime_tests.py:10-54
 
 ### Flow: Candidate Provenance Check End To End
 1. `CandidateRun(provenance, monkeypatch, tmp_path)` replaces every boundary of
@@ -3919,8 +3919,8 @@ Key Files (C1):
    live pool they fail as the race did: "dictionary changed size during iteration",
    "requires a live SpellSystemState", or a Phase-8 walk that returns None.
    EVIDENCE:
-   - tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_pool_snapshot_reads.py:51-103
-   - tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_pool_snapshot_reads.py:148-235
+   - tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_pool_snapshot_reads.py:52-104
+   - tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_pool_snapshot_reads.py:149-241
 
 ### Flow: FrameLink Cleanup Guard Stand-In
 1. `test_frame_link_cleanup_rechecks_cleaned_inside_lock` installs `_CoordinatedLock`, whose first
@@ -3989,7 +3989,7 @@ Key Files (C1):
    - src/melder/nexus/rift/rift.py:617-776 (remapped 2026-11-09 at 0.2.8301, the door and its untagged body
      `_create_frame_link`; it read 559-678, and 456-572 before 0.2.8292)
    - src/melder/nexus/rift/rift.py:884-952 (it read 786-854, and 680-748 before 0.2.8292)
-   - src/melder/nexus/nexus.py:3744-3802 (it read 3499-3557, and 3477-3535 before 0.2.8292)
+   - src/melder/nexus/nexus.py:3751-3809 (it read 3499-3557, and 3477-3535 before 0.2.8292)
 
 ### Flow: Rift Agents And Teardown Handshakes
 1. the autouse `_isolated_runtime` fixture resets the utility system, Nexus and Aether and binds a fresh Aether to
@@ -4043,7 +4043,7 @@ Key Files (C1):
    - src/melder/nexus/rift/rift_space/workstation.py:619-761
    - src/melder/nexus/rift/rift_space/rift_space.py:277-342
    - src/melder/nexus/rift/rift.py:297-443
-   - src/melder/nexus/nexus.py:1358-1530
+   - src/melder/nexus/nexus.py:1365-1537
 
 ### Flow: Rift Gate Drain Handshakes
 1. the autouse `_isolated_runtime` fixture resets the singletons around each test; `_build_world` conjures the
@@ -4078,7 +4078,7 @@ Key Files (C1):
    - tests/component/melder/aether/test_rift_component_gate_drains_before_teardown.py:411-621 (the fixture,
      `_build_world`, `_copy_of_the_current_acl`, `_nested_call`, the read pause, `_remove_while_an_agent_is_inside`)
    - tests/component/melder/aether/test_rift_component_gate_drains_before_teardown.py:624-1348 (the 13 tests)
-   - src/melder/nexus/nexus.py:306-473, :1358-1530
+   - src/melder/nexus/nexus.py:313-480, :1365-1537
    - src/melder/nexus/rift/rift_gate/rift_gate.py:316-628
 
 ### Flow: Cleanup Recheck Handshake
@@ -4122,10 +4122,10 @@ Key Files (C1):
    barrier of nine, the same join timeout) leaves the count equal to the objects built and not destroyed, every
    one idle and never more than 5 (0.2.8254).
    EVIDENCE:
-   - tests/unit/melder/aether/conduit/creations/test_managed_spell_quantity_multithreaded.py:77-124
-   - tests/unit/melder/aether/conduit/creations/test_managed_spell_quantity_multithreaded.py:127-238
-   - tests/unit/melder/aether/conduit/creations/test_managed_spell_quantity_multithreaded.py:241-311
-   - tests/unit/melder/aether/conduit/creations/test_release_managed_spell_multithreaded.py:94-122
+   - tests/unit/melder/aether/conduit/creations/test_managed_spell_quantity_multithreaded.py:83-130
+   - tests/unit/melder/aether/conduit/creations/test_managed_spell_quantity_multithreaded.py:133-244
+   - tests/unit/melder/aether/conduit/creations/test_managed_spell_quantity_multithreaded.py:247-317
+   - tests/unit/melder/aether/conduit/creations/test_release_managed_spell_multithreaded.py:100-128
 
 ### Flow: Cached Terminal State Round Trip
 1. `_record_world` configures hosted Nexus/MR, records lifecycle acts and seals/flushes a checkpoint.
@@ -4255,14 +4255,14 @@ Key Files (C1):
   verified_at: 2026-11-08T14:40:42Z
 - path: `tests/integration/melder/spellbook/test_socket_cache_strenum_657.py`
   start_line: 1
-  end_line: 85
-  loc: 85
-  verified_at: 2026-11-08T14:40:42Z
+  end_line: 84
+  loc: 84
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/integration/melder/crystallizer/test_crystallizer_restore_integration.py`
   start_line: 1
-  end_line: 3346
-  loc: 3346
-  verified_at: 2026-12-28T13:03:24Z
+  end_line: 3374
+  loc: 3374
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/integration/melder/crystallizer/test_restore_spellframe_kind_integration.py`
   start_line: 1
   end_line: 283
@@ -4280,9 +4280,9 @@ Key Files (C1):
   verified_at: 2026-11-01T23:26:08Z
 - path: `tests/integration/melder/crystallizer/test_nexus_config_enum_persistence_657.py`
   start_line: 1
-  end_line: 98
-  loc: 98
-  verified_at: 2026-11-01T23:26:08Z
+  end_line: 99
+  loc: 99
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/unit/melder/spellbook/spellframe_kind/test_spellframe_kind_strenum_657.py`
   start_line: 1
   end_line: 117
@@ -4327,9 +4327,9 @@ Key Files (C1):
 
 - path: `tests/integration/melder/crystallizer/test_cleaned_record_names_656.py`
   start_line: 1
-  end_line: 170
-  loc: 170
-  verified_at: 2026-11-01T13:44:23Z
+  end_line: 175
+  loc: 175
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/unit/melder/test_cleaned_strenum_657.py`
   start_line: 1
   end_line: 78
@@ -4402,9 +4402,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
 
 - path: `tests/conftest.py`
   start_line: 1
-  end_line: 22
-  loc: 22
-  verified_at: 2026-09-26T22:11:36Z
+  end_line: 31
+  loc: 31
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/_frame_posture_test_support.py`
   start_line: 1
   end_line: 263
@@ -4745,14 +4745,14 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/unit/melder/aether/test_nexus.py`
   start_line: 1
-  end_line: 6423
-  loc: 6423
-  verified_at: 2026-12-17T13:28:08Z
+  end_line: 6438
+  loc: 6438
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/unit/melder/aether/test_root_configuration_value_snapshots.py`
   start_line: 1
-  end_line: 197
-  loc: 197
-  verified_at: 2026-09-30T00:31:41Z
+  end_line: 199
+  loc: 199
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/unit/melder/aether/test_configuration_read_accessors.py`
   start_line: 1
   end_line: 80
@@ -4847,9 +4847,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/unit/melder/spellbook/test_spellbook.py`
   start_line: 1
-  end_line: 5869
-  loc: 5869
-  verified_at: 2026-12-24T11:21:14Z
+  end_line: 5868
+  loc: 5868
+  verified_at: 2026-12-29T14:13:50Z
   note: remeasured 2026-11-08 (it read 5605): the lanes of 0.2.8276 onward added cases this map does not
     describe yet. Since 0.2.8335 (#372; it read 5668) three tests cover the bind-window record and the flag's
     two writers, and since 0.2.8336 (C14 of #209; it read 5801) two cover a reactivated copy's announcement
@@ -4867,9 +4867,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: VALUE-format constructor reflection and retained Mock/MagicMock specification contracts.
 - path: `tests/unit/melder/spellbook/test_scan_bind.py`
   start_line: 1
-  end_line: 334
-  loc: 334
-  verified_at: 2026-09-26T22:11:36Z
+  end_line: 395
+  loc: 395
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/unit/melder/spellbook/test_scan_bind_option_parity.py`
   start_line: 1
   end_line: 770
@@ -4883,9 +4883,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/unit/melder/spellbook/test_cache_runtime_verification.py`
   start_line: 1
-  end_line: 843
-  loc: 843
-  verified_at: 2026-10-25T11:55:34Z
+  end_line: 846
+  loc: 846
+  verified_at: 2026-12-29T14:13:50Z
   note: Rewritten for S1 and S2 (0.2.8257-0.2.8258). The refused-save tests joined it (2026-10-24).
 - path: `tests/unit/melder/spellbook/configuration/test_configuration.py`
   start_line: 1
@@ -4986,9 +4986,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-30T18:35:14Z
 - path: `tests/component/melder/aether/conduit/test_conduit_component_injected_provider_direct_meld.py`
   start_line: 1
-  end_line: 295
-  loc: 295
-  verified_at: 2026-11-08T12:43:38Z
+  end_line: 291
+  loc: 291
+  verified_at: 2026-12-29T14:13:50Z
   note: remeasured 2026-11-08 (it read 286) after the 0.2.8278 class-lookup lane edited it.
 - path: `tests/component/melder/aether/conduit/test_kernel_pool_elastic_retention.py`
   start_line: 1
@@ -5048,9 +5048,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-12-15T23:02:21Z
 - path: `tests/component/melder/spellbook/test_spellbook_component_caching_system.py`
   start_line: 1
-  end_line: 675
-  loc: 675
-  verified_at: 2026-09-26T22:11:36Z
+  end_line: 664
+  loc: 664
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/component/melder/spellbook/test_spell_compiler_component_system.py`
   start_line: 1
   end_line: 810
@@ -5219,14 +5219,14 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `pyproject.toml`
   start_line: 1
-  end_line: 248
-  loc: 248
-  verified_at: 2026-10-25T11:55:34Z
+  end_line: 250
+  loc: 250
+  verified_at: 2026-12-29T14:13:50Z
 - path: `.github/scripts/run_runtime_tests.py`
   start_line: 1
-  end_line: 54
-  loc: 54
-  verified_at: 2026-09-26T22:11:36Z
+  end_line: 58
+  loc: 58
+  verified_at: 2026-12-29T14:13:50Z
 - path: `.github/workflows/test-runtime.yml`
   start_line: 1
   end_line: 175
@@ -5301,9 +5301,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: the index moves name their spell by spell_id or Spell; the argument checks and the resolution (0.2.8249).
 - path: `tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_pool_snapshot_reads.py`
   start_line: 1
-  end_line: 241
-  loc: 241
-  verified_at: 2026-12-22T19:07:23Z
+  end_line: 256
+  loc: 256
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/unit/melder/test_package_public_surface.py`
   start_line: 1
   end_line: 386
@@ -5346,9 +5346,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/unit/melder/build_assets/test_build_asset_runner.py`
   start_line: 1
-  end_line: 716
-  loc: 716
-  verified_at: 2026-09-26T22:11:36Z
+  end_line: 677
+  loc: 677
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/unit/melder/build_assets/test_system_documents_builder.py`
   start_line: 1
   end_line: 994
@@ -5363,14 +5363,14 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     removed module.
 - path: `tests/unit/melder/utilities/synchronization/test_creation_gate.py`
   start_line: 1
-  end_line: 579
-  loc: 579
-  verified_at: 2026-12-12T12:36:52Z
+  end_line: 589
+  loc: 589
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/unit/melder/utilities/synchronization/test_creation_gate_controller.py`
   start_line: 1
-  end_line: 749
-  loc: 749
-  verified_at: 2026-12-12T12:36:52Z
+  end_line: 752
+  loc: 752
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/unit/melder/utilities/synchronization/test_load_gate.py`
   start_line: 1
   end_line: 711
@@ -5395,9 +5395,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/unit/melder/utilities/test_caching_system.py`
   start_line: 1
-  end_line: 742
-  loc: 742
-  verified_at: 2026-10-15T22:33:31Z
+  end_line: 767
+  loc: 767
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/unit/melder/utilities/ai_native_support_tools/test_agent_text_reader.py`
   start_line: 1
   end_line: 581
@@ -5415,9 +5415,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-27T23:41:28Z
 - path: `tests/unit/github_workflows/test_ci_policy.py`
   start_line: 1
-  end_line: 604
-  loc: 604
-  verified_at: 2026-10-25T00:34:42Z
+  end_line: 620
+  loc: 620
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/unit/github_workflows/test_workflow_contracts.py`
   start_line: 1
   end_line: 1114
@@ -5671,9 +5671,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
 
 - path: `tests/unit/melder/aether/conduit/creations/test_managed_spell_quantity.py`
   start_line: 1
-  end_line: 1076
-  loc: 1076
-  verified_at: 2026-12-06T11:17:47Z
+  end_line: 1099
+  loc: 1099
+  verified_at: 2026-12-29T14:13:50Z
   note: the managed pool per mode: reserve, waits, put_back and resets, destroy, adopt, abandon, cleanup (0.2.8243);
     the rebind under the same spell_id (0.2.8254).
     The deadline-across-wakeups regression controls clock/wait boundaries and checks remaining budgets (2026-10-19).
@@ -5723,9 +5723,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: the meld doors' purge, existing-object and live-probe answers for a managed spell (0.2.8243).
 - path: `tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership_owner_stamps.py`
   start_line: 1
-  end_line: 495
-  loc: 495
-  verified_at: 2026-12-24T11:21:14Z
+  end_line: 503
+  loc: 503
+  verified_at: 2026-12-29T14:13:50Z
   note: the owner stamp through a transfer's flip, migration and rollback (0.2.8246).
 - path: `tests/unit/melder/aether/test_static_rooms_managed_spell_quantity.py`
   start_line: 1
@@ -5755,9 +5755,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     on (0.2.8250). Since 0.2.8337 (C4 of #209; it read 388) its tests read the marks on the lineage states.
 - path: `tests/unit/melder/crystallizer/test_spell_crystal_managed_options.py`
   start_line: 1
-  end_line: 230
-  loc: 230
-  verified_at: 2026-12-06T11:17:47Z
+  end_line: 233
+  loc: 233
+  verified_at: 2026-12-29T14:13:50Z
   note: the crystal's managed options and RecordVersion 4.2.0 (0.2.8242). Rewritten for S1 and S2 (0.2.8257-0.2.8258).
     Rewritten for one binding per index (0.2.8273): 5.0.0 refuses the 4.x records. Record 5.1.0: the elastic
     retention settings recorded only when set and replayed (0.2.8322, #351).
@@ -5891,9 +5891,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     Rewritten for S1 and S2 (0.2.8257-0.2.8258).
 - path: `tests/integration/melder/conduit/test_conduit_integration_managed_transfer.py`
   start_line: 1
-  end_line: 361
-  loc: 361
-  verified_at: 2026-10-25T13:29:00Z
+  end_line: 539
+  loc: 539
+  verified_at: 2026-12-29T14:13:50Z
   note: pools and owner stamps through moves, no-moves and failed transfers (0.2.8246).
     Rewritten for S1 and S2 (0.2.8257-0.2.8258).
 - path: `tests/integration/melder/conduit/test_conduit_integration_managed_settings_rebind.py`
@@ -6073,9 +6073,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     registered (0.2.8273).
 - path: `tests/unit/melder/crystallizer/persistence/test_record_version_and_json_contract.py`
   start_line: 1
-  end_line: 352
-  loc: 352
-  verified_at: 2026-12-06T11:17:47Z
+  end_line: 363
+  loc: 363
+  verified_at: 2026-12-29T14:13:50Z
   note: record versioning and the JSON contract: the stamp is 6.0.0 since 0.2.8356, a newer major is refused with the
     upgrade instruction and every major below 5 with the reason and the remedy (0.2.8273). The stamp was 5.0.0 at
     0.2.8273, the patch 5.0.1 from 0.2.8302 and the minor 5.1.0 from 0.2.8322 (corrected 2026-12-06: it read 5.0.0).
@@ -6088,9 +6088,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     `meld_existing_spell` by binding and a transfer of every binding (0.2.8274).
 - path: `tests/unit/melder/aether/conduit/creations/test_creations_store_slots.py`
   start_line: 1
-  end_line: 237
-  loc: 237
-  verified_at: 2026-10-25T13:29:00Z
+  end_line: 309
+  loc: 309
+  verified_at: 2026-12-29T14:13:50Z
   note: a store's shelves: every writer, the count, purge, extract and restore by key, concurrent first filings
     (0.2.8274).
 - path: `tests/unit/melder/spellbook/test_spell_store_key.py`
@@ -6107,23 +6107,23 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: plans, doors and solo executors file and read store slots by the store key (0.2.8274).
 - path: `tests/unit/melder/utilities/test_caching_system_refused_save.py`
   start_line: 1
-  end_line: 485
-  loc: 485
-  verified_at: 2026-11-08T12:43:38Z
+  end_line: 484
+  loc: 484
+  verified_at: 2026-12-29T14:13:50Z
   note: `CachingSystem.emit()` reports a refused save as False, leaves no temp file and keeps its payloads; the
     Windows rename retry and its budget, one WARNING per bundle, a temp file per writer (0.2.8266).
 - path: `tests/component/melder/aether/conduit/test_conduit_component_refused_cache_save_does_not_fail_meld.py`
   start_line: 1
-  end_line: 434
-  loc: 434
-  verified_at: 2026-11-08T12:43:38Z
+  end_line: 435
+  loc: 435
+  verified_at: 2026-12-29T14:13:50Z
   note: a refused cache save, at the rename or the temp write, fails no meld door: conduit melds, a conjure, a
     managed lease, a spellspace meld (0.2.8266).
 - path: `tests/integration/melder/conduit/test_conduit_integration_windows_held_cache_bundle.py`
   start_line: 1
-  end_line: 594
-  loc: 594
-  verified_at: 2026-11-08T12:43:38Z
+  end_line: 595
+  loc: 595
+  verified_at: 2026-12-29T14:13:50Z
   note: Windows only: the save against a rename Windows refuses while the bundle is held open - the premise, a
     hold within the retries, one that outlasts them, a meld through a refused save (2026-10-24).
 - path: `tests/component/melder/spellbook/test_spellbook_component_notch_seam_checks_incoming_first.py`
@@ -6174,9 +6174,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     kept byte for byte when nothing is (0.2.8281).
 - path: `tests/unit/melder/utilities/custom_exceptions/test_unresolved_input_error.py`
   start_line: 1
-  end_line: 187
-  loc: 187
-  verified_at: 2026-11-16T20:46:17Z
+  end_line: 190
+  loc: 190
+  verified_at: 2026-12-29T14:13:50Z
   note: UnresolvedInputError names where a class bound only under a frame or a name is, found live in the pool;
     "nothing registered provides it" only when nothing does (0.2.8281); a SpellMap parameter is named by its
     SpellMap (0.2.8303).
@@ -6238,9 +6238,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     address shape (0.2.8279).
 - path: `tests/integration/melder/crystallizer/test_crystallizer_lifecycle_integration.py`
   start_line: 1
-  end_line: 403
-  loc: 403
-  verified_at: 2026-11-08T14:40:42Z
+  end_line: 406
+  loc: 406
+  verified_at: 2026-12-29T14:13:50Z
   note: record lifecycle seams on the real runtime: staged custody, notch moves, recorded states with CLEANED,
     a reborn MutationResearch composition, frame eviction (catalogued 2026-11-08).
 - path: `tests/integration/melder/aether/conduit/test_one_active_spell_per_address_integration.py`
@@ -6580,9 +6580,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: `dependents_of` and `owner_spellbook_id`, the registry's read-only reads (0.2.8335, #372; 10 tests).
 - path: `tests/unit/melder/aether/dev_ops/incident_manager/test_incident_manager_lifecycle.py`
   start_line: 1
-  end_line: 847
-  loc: 847
-  verified_at: 2026-12-15T23:02:21Z
+  end_line: 879
+  loc: 879
+  verified_at: 2026-12-29T14:13:50Z
   note: the incident lifecycle: open, refresh, convert, link, resolve, retain, list (0.2.8335, #372; 30 tests).
 - path: `tests/unit/melder/aether/dev_ops/incident_manager/test_incident_manager_root_cause_of.py`
   start_line: 1
@@ -6647,9 +6647,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: `validate_resolution()` recording its broken spells, producer P7 (0.2.8335, #372; 6 tests).
 - path: `tests/unit/melder/aether/conduit/meld/test_meld_incident_producers.py`
   start_line: 1
-  end_line: 974
-  loc: 974
-  verified_at: 2026-12-17T13:28:08Z
+  end_line: 975
+  loc: 975
+  verified_at: 2026-12-29T14:13:50Z
   note: the meld gate's producers P3-P5, C4, U25 and the full target pass (0.2.8335, #372; 21 tests).
 - path: `tests/component/melder/aether/conduit/test_conduit_component_list_incidents.py`
   start_line: 1
@@ -6750,9 +6750,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   refused all or nothing (0.2.8341, #382; 6 tests).
 - path: `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`
   start_line: 1
-  end_line: 501
-  loc: 501
-  verified_at: 2026-12-19T22:08:40Z
+  end_line: 503
+  loc: 503
+  verified_at: 2026-12-29T14:13:50Z
   note: real checkpoint and formation loads holding their plane claims, paused after load authority (0.2.8340, C17
   of #209; 9 tests).
 
