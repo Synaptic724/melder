@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_architecture.md'
 LINE_COUNT = 7508
-CONTENT_SHA256 = 'f8daab46bc5f07cc4a8988bc66085d5d73e0fb3bc9de7a979225a0a865b5a65e'
+CONTENT_SHA256 = '065355d36c81fa5225e76bede4bbee011da65ae6256f6fbc223ffc8befe08b25'
 
 TEXT = """# Src Architecture (C4)
 
@@ -1738,9 +1738,9 @@ to report.
    0.2.8344 to 0.2.8351 a frame or Aether teardown stopped it there).
 3. `Aether.cleanup()` opens the LoadGate and cleans the aetheric mediator plane first, so parked waiters wake;
    then the frames; then `ReleaseManagedSpell` (the frames' root stores have unregistered their pools) and the
-   process-wide `SpellIdRegistry` (the frames' Books have released their spell_ids; 0.2.8327); then
-   Crystallizer, MutationResearch, the configuration, Nexus and the utility system. It resets singleton state in a
-   `finally`, whatever a child raised, and cleans the logger last.
+   process-wide `SpellIdRegistry` (the frames' Books have released their spell_ids; 0.2.8327) and
+   `InstalledPackages` (0.2.8363); then Crystallizer, MutationResearch, the configuration, Nexus and the utility system.
+   It resets singleton state in a `finally`, whatever a child raised, and cleans the logger last.
 4. `AetherUtilitySystem.cleanup()` clears the channel-resolver and
    default-logger providers and resets singleton state for tests.
 5. `Nexus.cleanup()` first drains every registered Rift's gate (0.2.8301, GitHub #274, step 3): with no Nexus lock

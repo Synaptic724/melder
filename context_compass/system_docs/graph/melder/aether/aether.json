@@ -104,6 +104,7 @@
     "_aetheric_frames",
     "_default_frame",
     "_spell_id_registry",
+    "_installed_packages",
     "_configuration",
     "_crystallizer",
     "_aether_utility_system",
@@ -429,6 +430,17 @@
     "cleanup"
    ],
    "why": "Aether builds the root mediator in __init__, runs FRAME_CREATE transactions on it and cleans it before its frames."
+  },
+  {
+   "from": "melder.aether.aether.Aether",
+   "to": "melder.aether.spellbook.bind.installed_packages.InstalledPackages",
+   "relation": "owns_lifecycle_of",
+   "why": "Aether builds the one InstalledPackages every Book and load borrows and cleans it after the frames (0.2.8363).",
+   "cardinality": "one_to_one",
+   "phase": [
+    "runtime",
+    "cleanup"
+   ]
   }
  ]
 }

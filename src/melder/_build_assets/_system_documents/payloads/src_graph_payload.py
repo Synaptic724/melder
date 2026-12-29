@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 29646
-CONTENT_SHA256 = 'ca60c73aad4bd6acf1648f3603d879191d4858f9e6033d8ca92924f84c5df372'
+LINE_COUNT = 29650
+CONTENT_SHA256 = 'db0d33cd9995ef4307bbb029272f2d0d0d492c1f68c57002c0c41f4e612aab12'
 
 TEXT = """# src_graph
 
@@ -658,7 +658,7 @@ descriptors and reassemble.
   - detaches a frame that cleaned itself (_detach_cleaned_frame) and tells Nexus through check_for_aetheric_frame
   - owns the one StorageFolders, built before everything else and lent to the Crystallizer and every Spellbook (storage_folders); configure and activate take over the configuration's melder_home and refuse another home while a frame exists; creating a frame raises ValueError when MELDER_HOME holds a relative path (0.2.8354, GitHub #488)
   - owns the InstalledPackages that every Spellbook and load borrows, made right after the spell-id registry and cleaned right after it (0.2.8363, GitHub #486)
-- owns_state: `_aetheric_frames`, `_default_frame`, `_spell_id_registry`, `_configuration`, `_crystallizer`, `_aether_utility_system`, `_load_gate`, `_aetheric_mediator`, `_mutation_research`, `_nexus`, `_release_managed_spell`, `_logger`
+- owns_state: `_aetheric_frames`, `_default_frame`, `_spell_id_registry`, `_installed_packages`, `_configuration`, `_crystallizer`, `_aether_utility_system`, `_load_gate`, `_aetheric_mediator`, `_mutation_research`, `_nexus`, `_release_managed_spell`, `_logger`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `acquire_load_authority`, `activate`, `activated`, `aetheric_mediator`, `attach_logger`, `cleanup`, `cleanup_aetheric_frames`, `configuration`, `configure`, `configured`, `count_root_conduits`, `create_configuration` (+25 more)
 
@@ -679,6 +679,7 @@ descriptors and reassemble.
 | `melder.aether.aether.Aether` | owns_lifecycle_of | `melder.aether.conduit.creations.release_managed_spell.ReleaseManagedSpell` | one_to_one | init,runtime,cleanup | authored |
 | `melder.aether.aether.Aether` | owns_lifecycle_of | `melder.aether.aetheric_frame.spell_id_registry.SpellIdRegistry` | one_to_one | init,cleanup | authored |
 | `melder.aether.aether.Aether` | owns_lifecycle_of | `melder.aether.aetheric_mediator.mediator.Mediator` | one_to_one | init,runtime,cleanup | authored |
+| `melder.aether.aether.Aether` | owns_lifecycle_of | `melder.aether.spellbook.bind.installed_packages.InstalledPackages` | one_to_one | runtime,cleanup | authored |
 
 - `melder.aether.aether.Aether` -> `melder.aether.aether_configuration.AetherConfiguration`: Aether installs and retains one root AetherConfiguration as its process-wide policy surface.
 - `melder.aether.aether.Aether` -> `melder.aether.aether_configuration_builder.AetherConfigurationBuilder`: Aether creates AetherConfigurationBuilder instances as the fluent assembly path for root configuration.
@@ -692,6 +693,7 @@ descriptors and reassemble.
 - `melder.aether.aether.Aether` -> `melder.aether.conduit.creations.release_managed_spell.ReleaseManagedSpell`: Aether builds the release registry last at boot and cleans it right after its frames; ReleaseManagedSpell() returns the instance it hosts.
 - `melder.aether.aether.Aether` -> `melder.aether.aetheric_frame.spell_id_registry.SpellIdRegistry`: Aether builds the process-wide spell-id registry in __init__ and cleans it at teardown, after the frames and ReleaseManagedSpell.
 - `melder.aether.aether.Aether` -> `melder.aether.aetheric_mediator.mediator.Mediator`: Aether builds the root mediator in __init__, runs FRAME_CREATE transactions on it and cleans it before its frames.
+- `melder.aether.aether.Aether` -> `melder.aether.spellbook.bind.installed_packages.InstalledPackages`: Aether builds the one InstalledPackages every Book and load borrows and cleans it after the frames (0.2.8363).
 
 ### Edge candidates (18, unconfirmed)
 
@@ -6782,8 +6784,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | --- | --- | --- | --- | --- | --- |
 | `melder.aether.spellbook.bind.spell_code_digest.SpellCodeDigest` | specializes | `melder.utilities.general_base.cleanable.Cleanable` | - | - | derived |
 | `melder.aether.spellbook.bind.spell_code_digest.SpellCodeDigest` | uses | `melder.aether.spellbook.spell_compiler.spell_examiner.inspectors.inspector_utility.InspectorUtility` | many_to_one | runtime | authored |
+| `melder.aether.spellbook.bind.spell_code_digest.SpellCodeDigest` | borrows | `melder.aether.spellbook.bind.installed_packages.InstalledPackages` | one_to_one | runtime | authored |
 
 - `melder.aether.spellbook.bind.spell_code_digest.SpellCodeDigest` -> `melder.aether.spellbook.spell_compiler.spell_examiner.inspectors.inspector_utility.InspectorUtility`: SpellCodeDigest encodes a target with no readable state, a value type's object, an installed third-party object, a typing object and an otherwise unnamed constant through InspectorUtility.stable_repr, the address-free full repr.
+- `melder.aether.spellbook.bind.spell_code_digest.SpellCodeDigest` -> `melder.aether.spellbook.bind.installed_packages.InstalledPackages`: A digest given the Aether's InstalledPackages borrows it; one that stands alone makes and ends its own (0.2.8363).
 
 ### Edge candidates (3, unconfirmed)
 

@@ -1827,9 +1827,8 @@ limit: a package installed while the program runs that shares its first name wit
 earlier answer until the next start; an object of such a class is
 its type, that version and its repr. A module that is not loaded, or has no file, is application code and is
 digested; so is an editable install of the project, whose files are not under a site-packages root. An upgrade of an
-installed distribution therefore moves the spell_id of every class over its code, and a namespace package that
-several distributions install is named by the first in sorted order. The third-party verdict is memoized per module
-name in the digest instance (one per Bind; `Bind.spell_id_inspector` builds a fresh one per call).
+installed distribution therefore moves the spell_id of every class over its code. The third-party verdict is memoized
+per module name in the digest instance (one per Bind; `Bind.spell_id_inspector` builds a fresh one per call).
 EVIDENCE: `src/melder/aether/spellbook/bind/spell_code_digest.py:SpellCodeDigest._is_third_party_module`,
 `SpellCodeDigest._discover_site_roots`, `SpellCodeDigest._named`, `SpellCodeDigest._external` and
 `src/melder/aether/spellbook/bind/installed_packages.py:InstalledPackages.package_of`.
@@ -2046,9 +2045,9 @@ Lifecycle/Cleanup:
     end (a direct `Spell.cleanup()` goes through the Book); an index with its last version or at the Book's end.
   - Order: in the spell-cleanup route the index ends before its last version. A second call returns. Not every
     method refuses afterward; some raise AttributeError.
-  - Not kept today: what the id work remembers lives until the Book ends (#409); a bind refused before its `Spell`
-    exists leaves an index and a profile behind (#441); failures in a spell's child
-    cleanups are swallowed.
+  - Not kept today: what the id work remembers - the code digests and the third-party verdicts - lives until the Book
+    ends (#409; which package a module comes from lives until the Aether ends, 0.2.8363); a bind refused before its
+    `Spell` exists leaves an index and a profile behind (#441); failures in a spell's child cleanups are swallowed.
 - SpellIndex and Spell are Cleanable and delete their fields on cleanup; a SpellIndex keeps its id and its binding
   (0.2.8273), immutable values a racing reader must never find deleted.
 
@@ -2568,7 +2567,8 @@ Owned State:
 Lifecycle/Cleanup:
 - `cleanup()` opens the LoadGate and cleans the mediator plane first (parked waiters wake), then tears down
   the frames, then cleans `ReleaseManagedSpell` (the frames' root stores unregistered their pools), the process-wide
-  `SpellIdRegistry` (the frames' Books released their spell_ids; 0.2.8327), Crystallizer, MutationResearch, the
+  `SpellIdRegistry` (the frames' Books released their spell_ids; 0.2.8327), `InstalledPackages` (0.2.8363),
+  Crystallizer, MutationResearch, the
   configuration, Nexus and the utility system; it resets the singleton bookkeeping in a
   `finally` whatever a child raised, so `Aether()` can build a fresh root, and cleans its logger last.
 
@@ -12156,7 +12156,8 @@ These flows describe concrete method sequences for core behaviors.
 
 ### Flow: Release Change to Cold Creation Cache
 1. Spellbook._get_or_create_caching_system constructs the cache owner for the configured frame/name.
-2. CachingSystem._load_or_initialize_from_disk unmarshals the envelope and calls
+2. CachingSystem._load_or_initialize_from_disk compares the checksum at the file's end (0.2.8363), unmarshals the
+   envelope only when it matches, and calls
    _normalize_loaded_cache_data, which accepts only the current format (`CURRENT_VERSION`), the exact
    installed Melder release and the interpreter tag.
 3. Rejection installs _build_empty_cache_data. _build_conjure_cache_state then selects a cache miss.

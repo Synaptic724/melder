@@ -146,6 +146,16 @@
     "runtime"
    ],
    "strength": "borrowed"
+  },
+  {
+   "from": "melder.aether.spellbook.bind.spell_code_digest.SpellCodeDigest",
+   "to": "melder.aether.spellbook.bind.installed_packages.InstalledPackages",
+   "relation": "borrows",
+   "why": "A digest given the Aether's InstalledPackages borrows it; one that stands alone makes and ends its own (0.2.8363).",
+   "cardinality": "one_to_one",
+   "phase": [
+    "runtime"
+   ]
   }
  ]
 }
