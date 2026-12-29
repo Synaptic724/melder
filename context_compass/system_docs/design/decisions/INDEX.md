@@ -244,6 +244,16 @@ is still open.
 It takes none into its care, and replaces none. Agents add code as modules that Melder builds, through a codegen
 room. Turned down: taking over the import of ordinary modules.
 
+### D84. Two classes of one name are told apart by their binding signature
+
+2026-12-29, #550. For Binding Pipeline, Spellbook.
+
+A spell's address stays the spellframe, or the class name when there is none, plus the binding name. The module
+isn't part of it, and one address has one active spell in a world. Turned down: changing that for classes that
+share a name. The price: whoever binds a second class of a name gives it a binding name or a spellframe. And until
+#408 is built, a lookup by the class alone goes by the name, so it can reach another class of that name without an
+error. Revisit if a program can't choose a binding signature for what it binds.
+
 ## Who owns what
 
 ### D11. An object belongs to the scope that built it

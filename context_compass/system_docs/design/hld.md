@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 44, of 2026-12-29.
+**Signed off:** Not yet. This is a draft. It's draft 45, of 2026-12-29.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 44. Not signed off |
+| Status | Draft 45. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -270,6 +270,9 @@ are the ones that shape the whole. What would open one of them again is *propose
   The price: Melder has to describe well what was left broken.
 - **Where does a spell's identity come from?** From its code (D6). Turned down: the settings of the bind call. The
   price: the same class can't be bound twice under one regime of ids.
+- **What tells two classes of one name apart?** Their binding signature: the module isn't part of the address
+  (D84). The price: a second class of a name says a binding name or a spellframe, and until #408 is built a
+  lookup by the class alone goes by the name.
 - **How is a world built again?** Through the normal public calls (D29). Turned down: special loaders. The price:
   what can't be called again is missing afterward, and the report names it.
 - **One check for everything, or one for each spell?** Both, kept apart (D36). How far the small one reaches from a
@@ -610,3 +613,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   input (D83, #532).
 - 2026-12-29, draft 44, melder_architect: wave 5 is built (0.2.8367) and its signed lines are worked into the
   component design.
+- 2026-12-29, draft 45, melder_architect: the owner decided that two classes of one name are told apart by
+  their binding signature, and that the address stays as it is (D84, #550).
