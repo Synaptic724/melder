@@ -2224,7 +2224,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `specialized_meld`, an estimated 12 to 22 ns a call. The index form costs 468 ns a warm automatic meld and 739 ns a
   dynamic one. Locks: the resolver's reads take none; a dynamic `Conduit.meld` holds its creation-gate ticket across
   the read, which a notch drains first, while an automatic conduit, a SpellSpace and `managed_spell_meld` read without
-  it, so a read racing a notch's park and promotion can miss the index, as a name meld misses its address; the error
+  it, so a read racing a notch's park and promotion can miss the index, as a name meld misses its address. In a spell
+  space the check and the build that follow can fail too, and then the version can't be melded until the next notch
+  (`SpellSpace.meld`; run, GitHub #481); the error
   paths read a parked version's index under that version's own lock. No lock or lock-order edge is added. An
   index-link borrower melds a version its lender staged after conjure and notched to, in every meld form and before
   the lender has melded it (0.2.8333, C9 of GitHub #209): the notch makes the borrower's copy of it active and
@@ -3633,7 +3635,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
 - Cross-object locks (0.2.8231): a reader and a writer of one map take the same lock, or the reader takes a view its
   writers publish whole. The owner-side index emissions (`ConduitWard._emit_index_notch`, `_emit_index_destroy`,
   `_emit_index_member_added`, `_emit_index_member_removed`) walk the ward's contract registry under the ward lock, the
-  lock link and sever write it under: they run after the owner's transaction has ended (notch, index moves,
+  lock link and sever write it under. The end of a linked root is the exception: it writes both wards' registries
+  without the peer ward's lock, so a walk on the peer's side can meet a change (`_sever_all_linked_conduits`; run,
+  GitHub #415). The walks run after the owner's transaction has ended (notch, index moves,
   bind_inactive) or with none (`Conduit.cleanup_spell`), so the frame mediator, which serializes LINK/UNLINK against
   those transactions, never orders them against a link or sever. Contract detail maps are read and written under the
   contract lock (`_contract_member_spell` included); the borrower reads answer by key first, and the contract listing

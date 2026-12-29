@@ -5908,13 +5908,15 @@ Failure Modes:
   EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:693-700 (remeasured 2026-12-06 at 0.2.8322).
 
 Concurrency detail:
-- Ordered two-ward locking covers BOTH creation and severing. `_sever_link`
+- Ordered two-ward locking covers creation and `_sever_link`, and not the end of a root: there
+  `_sever_all_linked_conduits` ends each link with its own ward's lock held and without the peer ward's
+  (`ConduitWard.cleanup`; run by melder_1 on 0.2.8355, open in GitHub #415). `_sever_link`
   takes `SafeGuard(self._lock, target_conduit._conduit_ward._lock)` before it
   looks for the contract.
-  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:1079-1097
-  (`_sever_link` at :1078, `SafeGuard` acquired at :1094, contract lookup at
-  :1095 - the guard is taken BEFORE the lookup, which is the ordering claim;
-  remeasured 2026-12-06 at 0.2.8322).
+  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:1079-1104
+  (`_sever_link` at :1079, `SafeGuard` acquired at :1095, contract lookup at
+  :1096 - the guard is taken BEFORE the lookup, which is the ordering claim;
+  remeasured 2026-12-29 at 0.2.8355).
 
 Observability:
 - `SafeLogger` with 80 `error` sites and, unusually for this codebase, 12 `info` sites. The info calls all mark
