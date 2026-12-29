@@ -201,6 +201,35 @@ def test_solo_overrides_compiler_emits_compiled_code_and_preserves_override_beha
     assert caller_creations.add_many_calls == []
 
 
+def test_solo_overrides_executor_calls_without_arguments_when_there_is_no_payload() -> None:
+    """No payload means that the class is built as it stands."""
+    executor = solo_overrides_compiler_module.compile_solo_overrides_codegen_creation_executor(
+        spell=_make_spell("solo-plain"),
+        solo_emit_key="many",
+    )
+
+    assert executor(_meld_for(_make_recording_creations()), None) == "value:solo-plain"
+    assert executor(_meld_for(_make_recording_creations()), {}) == "value:solo-plain"
+
+
+def test_solo_overrides_compiler_says_when_the_emitted_source_is_broken(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A fault in the emitted source is Melder's own, and names the lane's compiler."""
+
+    def refuse(*, source: str, source_name: str) -> None:
+        """Fail like `compile` does for text that isn't Python."""
+        raise SyntaxError("invalid syntax")
+
+    monkeypatch.setattr(solo_overrides_compiler_module, "get_or_compile_executor_code", refuse)
+
+    with pytest.raises(RuntimeError, match="Solo overrides codegen executor generation failed") as failed:
+        solo_overrides_compiler_module.compile_solo_overrides_codegen_creation_executor(
+            spell=_make_spell("solo-broken"),
+            solo_emit_key="many",
+        )
+
+    assert isinstance(failed.value.__cause__, SyntaxError)
+
+
 def _make_no_overrides_step_row(spell_id: str) -> dict[str, object]:
     """Build a minimal schema row accepted by the generalized row hydration."""
     return {

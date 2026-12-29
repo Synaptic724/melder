@@ -2632,6 +2632,50 @@ def test_cluster_world_parallel_restore_rebuilds_membership(cache_root):
     assert report["built_counts"].get("cluster_member", 0) == 2
 
 
+def test_what_a_deleted_cluster_had_lent_isnt_in_the_saved_world(cache_root):
+    """
+    Purpose:
+        A checkpoint that is made after a cluster was deleted has nothing left of what the cluster had lent
+        (GitHub #527).
+    Contract:
+        The loaded world has the link that the owner of both conduits had made, and lends nothing over it. Until
+        0.2.8369, the deletion left the shares, so the checkpoint kept them, and the load lent them anew.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If the loaded world still lends the shared spell.
+    """
+    crystallizer = _activate_crystallizer()
+    owner_book = _dynamic_book()
+    shared_id = owner_book.bind(
+        spell=RestoreAlpha,
+        existence=Existence.unique_per_conduit_cluster,
+        permissions="create",
+    )
+    owner = owner_book.conjure(dynamic=True, name="alpha")
+    member = _dynamic_book().conjure(dynamic=True, name="beta")
+    owner.link(member)
+    cloud = Aether()._aetheric_frames["default"].conduit_cloud
+    cloud.create_cluster("workers")
+    cloud.add_conduit_to_cluster(owner, "workers")
+    cloud.add_conduit_to_cluster(member, "workers")
+    assert member.get_spell_in_contracts(shared_id) is not None
+    cloud.delete_cluster("workers")
+    checkpoint_id = crystallizer.create_checkpoint()
+    crystallizer.flush_checkpoint(checkpoint_id)
+
+    rebooted = _fresh_boot()
+    rebooted.reload_cached_checkpoint(checkpoint_id)
+    report = rebooted.load_checkpoint(checkpoint_id)
+
+    assert report["status"] == "complete"
+    assert "cluster" not in report["built_counts"]
+    assert "contract_detail" not in report["built_counts"]
+    loaded = Aether()._aetheric_frames["default"].conduit_cloud
+    assert loaded.get_conduit("beta").get_spell_in_contracts(shared_id) is None
+    assert loaded.get_conduit("beta")._conduit_ward._find_contract(loaded.get_conduit("alpha")) is not None
+
+
 def test_staged_member_world_restores_identically_on_both_drivers(
         cache_root,
 ):

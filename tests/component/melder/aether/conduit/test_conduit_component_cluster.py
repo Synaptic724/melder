@@ -25,6 +25,7 @@ from melder.aether.spellbook.configuration.spellbook_configuration import (
 from tests._frame_posture_test_support import (
     apply_dynamic_defaults_for_spellbook_configuration,
 )
+from tests._linked_roots_support import WardStandIn
 from tests.mocks.spellbook.core_classes import BasicConfig
 from tests.mocks.spellbook.core_classes import BasicService
 
@@ -110,6 +111,7 @@ class _ContractingConduitStub:
         self._conduit_state = ConduitState.normal
         self.contract_calls: list[dict[str, object]] = []
         self.remove_root_calls: list[dict[str, object]] = []
+        self._conduit_ward = WardStandIn()
         self._cluster_creations = ClusterCreations()
 
     def _get_required_transaction_mediator(self) -> _NoOpClusterMediator:
@@ -367,6 +369,8 @@ def test_component_cluster_share_to_borrower_contracts_real_spell() -> None:
     )
     spell = _get_spell_by_version_id(spellbook, spell_id)
     assert spell is not None
+    cluster.add_member(owner._id)
+    cluster.add_member(borrower._id)
     cluster.add_shared_spell(owner._id, spell.spell_index)
 
     cluster.share_to_borrower(owner, borrower)
@@ -650,10 +654,10 @@ def test_component_cluster_refresh_member_shares_replays_owner_roots_to_existing
 def test_component_cluster_handle_leave_strips_roots_in_both_directions() -> None:
     """
     Purpose:
-        Validate handle_leave removes shared roots in both ownership directions.
+        Validate handle_leave takes back what was lent in both ownership directions.
     Contract:
-        - Remaining peers remove roots owned by the leaver.
-        - The leaver removes roots owned by remaining peers.
+        - Remaining peers give back what the leaver's spells have brought them.
+        - The leaver gives back what the spells of the remaining peers have brought it.
     Returns:
         None.
     Raises:
@@ -686,20 +690,8 @@ def test_component_cluster_handle_leave_strips_roots_in_both_directions() -> Non
 
     cluster.handle_leave(owner)
 
-    assert peer.remove_root_calls == [
-        {
-            "root_spell_id": cluster._cluster_root_id(owner._id, owner_spell.spell_id),
-            "conduit": owner,
-            "aetheric_frame": "frame-owner",
-        }
-    ]
-    assert owner.remove_root_calls == [
-        {
-            "root_spell_id": cluster._cluster_root_id(peer._id, peer_spell.spell_id),
-            "conduit": peer,
-            "aetheric_frame": "frame-owner",
-        }
-    ]
+    assert peer._conduit_ward.given_back == [cluster._mark(owner._id)]
+    assert owner._conduit_ward.given_back == [cluster._mark(peer._id)]
 
 
 def test_component_cluster_add_and_share_spell_uses_cluster_policy_when_override_missing() -> None:

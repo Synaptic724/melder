@@ -94,11 +94,17 @@ class Contract(Cleanable):
         "_details_b",
         "_index_details_a",
         "_index_details_b",
+        "_made_by_a_pull",
     ]
 
     def __init__(self, ward_a: "ConduitWard", ward_b: "ConduitWard"):
         """
         Create a new symmetric contract between two wards.
+
+        Contract:
+            - Starts empty, and as a link that somebody has asked for. A pull that has
+              to link two conduits for a dependency says so afterward, in
+              `_made_by_a_pull` (`ConduitWard._link_spell_dependencies`).
 
         Args:
             ward_a: First participating ward.
@@ -122,6 +128,10 @@ class Contract(Cleanable):
         # subscriptions; the borrower follows the index, not a captured version).
         self._index_details_a: Dict[str, IndexDetail] = {} # Borrowed from conduit b
         self._index_details_b: Dict[str, IndexDetail] = {} # Borrowed from conduit a
+
+        # Whether only a pull with its dependencies has asked for this link (0.2.8370, GitHub #527). Such a link ends
+        # with what a cluster has lent over it, and any other one stays.
+        self._made_by_a_pull: bool = False
 
     #region Cleanup
     def cleanup(self) -> None:

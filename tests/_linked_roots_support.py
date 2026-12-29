@@ -47,6 +47,28 @@ class Closings:
         return [type(closed).__name__ for closed in self.objects]
 
 
+class WardStandIn:
+    """
+    Stands in for a conduit's ward in tests of a cluster alone, and writes down what the conduit was to give back.
+
+    Contract:
+        - `given_back` has the mark of each call, in its order.
+    """
+
+    def __init__(self) -> None:
+        """Start with nothing given back."""
+        self.given_back: List[str] = []
+
+    def _give_back_shares(self, mark: str) -> None:
+        """
+        Write one mark down.
+
+        Args:
+            mark: What the root ids begin with of everything that goes back.
+        """
+        self.given_back.append(mark)
+
+
 class World:
     """
     One dynamic frame, whose roots lend to each other.

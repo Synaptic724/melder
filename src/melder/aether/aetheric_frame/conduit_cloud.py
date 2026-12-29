@@ -840,6 +840,9 @@ class ConduitCloud(Cleanable):
               `unique_per_conduit_cluster` instances are disposed with
               it (0.2.8237; before, deleting a cluster disposed nothing and the
               instances died later with the leader conduit).
+            - Takes back everything that the cluster has lent its members, also what
+              its shared spells need. What they have lent each other by themselves
+              stays, and so do the links between them (0.2.8370, GitHub #527).
             - A refused or failed unelection leaves the cluster as it was, still
               listed here, so the deletion can be repeated (0.2.8367, GitHub #494).
             - Returns at once while another thread is ending the same cluster, and
@@ -976,13 +979,16 @@ class ConduitCloud(Cleanable):
 
         Contract:
             - Runs the cluster's ordered exit (`ConduitCluster.release_member`): the
-              leave first - unelecting first when the conduit leads, then unsharing
-              the leaver's roots from every peer and every peer's roots from the
-              leaver while the leaver's share record is still present - and the
-              membership record after. Shares held for the member are released as
-              part of this call rather than lazily. Until 0.2.8236 the membership
-              went first, which popped the share record the unshare reads, so the
-              leaver's roots stayed contracted to every remaining member.
+              leave first - unelecting first when the conduit leads, then taking
+              back everything that the cluster has lent the leaver, and everything
+              that the leaver's spells have brought its peers - and the membership
+              record after. Shares held for the member are released as part of this
+              call rather than lazily. Until 0.2.8236 the membership went first, so
+              the leaver's roots stayed contracted to every remaining member.
+            - The links between the conduits stay, and so does what they have lent
+              each other by themselves. A conduit that comes back is served again.
+              Until 0.2.8369, a link was cut when nothing else was lent over it
+              (GitHub #527).
             - Refused by frame posture when cluster operations are disabled, and
               refused for non-NORMAL conduits. Note this is the DIRECT-API path: the
               transaction layer does not posture-gate cluster LEAVE, so the two

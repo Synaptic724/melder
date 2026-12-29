@@ -46,9 +46,9 @@ class ConduitCluster(Cleanable):
         - `handle_join(conduit)`: add the conduit to `members`, refresh its
           shareable roots, then share its roots TO every existing peer and each
           peer's roots TO it (both directions).
-        - `handle_leave(conduit)`: remove the conduit from `members`, tear down
-          the shared roots in both directions, and drop its `shared_spells`
-          entry.
+        - `handle_leave(conduit)`: remove the conduit from `members`, take back
+          what the cluster has lent in both directions, and drop its
+          `shared_spells` entry. The links between the members stay.
         - `release_member(conduit)`: the ordered exit every leave takes -
           `handle_leave` first (it unelects first when the leaver leads), then
           `remove_member` (the DevOps membership edge and the record). The
@@ -56,20 +56,23 @@ class ConduitCluster(Cleanable):
         - `drop_member(conduit)`: the same exit without transactions, for a
           root torn down while its frame is torn down (no transaction can
           start then) or whose transactional exit failed in its teardown.
-        - Each individual share/unshare is its own per-pair `cluster_link`
-          change-control transaction (opened via `peer.transaction(...)` inside
-          `share_to_borrower` / `remove_shared_from_borrower`).
+        - `cleanup()`: every member gives back everything that the cluster has
+          lent it, in one change (`_take_back_shares`, 0.2.8370, GitHub #527).
+        - A join and a leave are one change each, over every member. A refresh
+          (`refresh_member_shares`) shares pair by pair, each in a `cluster_link`
+          change of its own.
+        - Whatever the cluster lends, also a dependency, stands in the borrower's
+          contracts under a root id of the cluster (`_cluster_root_id`). What goes
+          back is found by that mark, so it doesn't matter which version is active
+          by now, or which conduit has lent it.
         - `shared_spells` maps owner conduit id -> the shareable root
           `SpellIndex`es that owner contributes.
         - `auto_link_dependencies`: when True each shared root drags its
           dependency closure into the contract; when False only the root shares.
 
-    CURRENT GAP (intended work, not yet built): the membership mutation
-    (`members.add` / `members.discard`) and the share fan-out are NOT wrapped as
-    a single atomic transaction today - membership is a bare lock op and each
-    share is a separate `cluster_link` transaction, so a concurrent join, leave,
-    or ownership transfer can interleave mid-entry/exit. Transactionalizing the
-    whole conduit entry/exit is planned.
+    A share that is on its way while a conduit leaves, or while the cluster ends,
+    looks inside its own change whether both are still members, and lends nothing
+    when they aren't.
 
     ==================================================================
     LAYER 2 - The cluster's team store, served through an elected leader
@@ -134,6 +137,11 @@ class ConduitCluster(Cleanable):
         - A cluster that has ended has no member bound to its store, and its
           cloud doesn't list it: `cleanup()` does both before it ends the store
           (0.2.8367, GitHub #494). `ConduitCloud.delete_cluster` goes through it.
+        - Nothing that a cluster has lent outlives a membership: not after a leave,
+          and not after the cluster's end (0.2.8370, GitHub #527). What two conduits
+          have lent each other by themselves stays, and so do their links. In a world
+          that was loaded from a checkpoint, what a cluster had lent before counts as
+          lent by hand (GitHub #548).
 
     Threading:
         One internal `_lock` (RLock) guards membership and shared-root state.
@@ -142,7 +150,8 @@ class ConduitCluster(Cleanable):
 
     Lifecycle:
         Becomes unusable after `cleanup()` completes; cleanup unelects the leader,
-        leaves the cloud's register, clears membership and shared-root state,
+        takes back what the cluster has lent, leaves the cloud's register, clears
+        membership and shared-root state,
         disposes the team store's instances (raising their disposal failures
         after it finished) and drops references.
 
@@ -185,10 +194,7 @@ class ConduitCluster(Cleanable):
         member formed independently. Permissions default to the spell's own
         `permissions` with a `create` fallback, because a cluster whose members
         could only READ each other's roots would be inert.
-        The CURRENT GAP above is a real, documented limitation, not an
-        oversight: membership mutation and the share fan-out are not yet one
-        atomic transaction, so a concurrent join, leave, or ownership transfer
-        can interleave mid-entry. Leadership is likewise a runtime election and
+        Leadership is a runtime election and
         is never replayed from a record - the crystallizer's
         `cluster_membership` preflight row reports a recorded leader as INFO
         rather than restoring it, for exactly this reason.
@@ -303,7 +309,7 @@ class ConduitCluster(Cleanable):
 
     def cleanup(self) -> None:
         """
-        End the cluster: unbind its members, leave the cloud, dispose the team store.
+        End the cluster: let its members go, leave the cloud, dispose the team store.
 
         Contract:
             - Safe to call multiple times. Of two threads that end it at once, one
@@ -317,18 +323,24 @@ class ConduitCluster(Cleanable):
             - An unelection that is refused or fails changes nothing: the cluster
               goes on, listed as before. Until 0.2.8367 `delete_cluster` had taken
               it off the cloud by then, and nobody could delete it any more.
+            - Then takes back everything that it has lent (`_take_back_shares`), in one
+              change over all members (0.2.8370, GitHub #527). Until then, the members
+              kept it, and went on melding what its shared spells need. When that
+              change is refused, the cluster goes on without a leader, listed as
+              before, and can be ended again.
             - Then ends its own state (`_end_owned_state`).
 
         Raises:
             RuntimeError: If the leader can't be unelected, such as from inside a
-                meld of a member (GitHub #473).
+                meld of a member (GitHub #473), or if another change holds a member
+                for too long.
             ExceptionGroup: One or more team-store instances failed a disposal
                 method ("Conduit cluster cleaned with disposal failures."). The
                 cluster has ended by then.
 
         Threading:
-            Calls out with no cluster lock held: the unelection drains melds, and
-            leaving the register takes the cloud's lock.
+            Calls out with no cluster lock held: the unelection drains melds, taking
+            back holds every member, and leaving the register takes the cloud's lock.
 
         Returns:
             None.
@@ -340,19 +352,83 @@ class ConduitCluster(Cleanable):
                 return
             self._ending = True
             elected = self.master_conduit_id is not None
-        inert = False
+        let_go = False
         try:
             if elected:
                 self.unelect_leader()
-            inert = True
+            self._take_back_shares()
+            let_go = True
         finally:
-            if not inert:
+            if not let_go:
                 with self._lock:
                     self._ending = False
         if self._leave_register is not None and not self._leave_register(self):
             # The cloud has ended meanwhile, and ends its clusters itself.
             return
         self._end_owned_state()
+
+    def _take_back_shares(self) -> None:
+        """
+        Internal
+
+        Let every member give back everything that this cluster has lent it, and let all of them go, as one change.
+
+        Purpose:
+            The end of a cluster does for all members at once what a leave does for one
+            (0.2.8370, GitHub #527).
+
+        Contract:
+            - Holds every member in one CLUSTER_LEAVE transaction, as a leave does.
+            - Each member gives back whatever carries this cluster's mark, over all its
+              links (`ConduitWard._give_back_shares`).
+            - Afterward, nobody is a member, neither here nor in the DevOps index. So a
+              share that has waited for this change lends nothing (`share_to_borrower`).
+            - A member that has ended meanwhile has left by itself, and is passed over.
+              Without a member that is still there, nothing is lent, and nothing happens.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: When the change isn't admitted, because another one holds a
+                member for too long. Then nothing has changed.
+        """
+        with self._lock:
+            member_ids = tuple(sorted(self.members))
+        any_member = next((member for member in map(self._registry.get, member_ids) if member is not None), None)
+        if any_member is None:
+            return
+
+        mediator = any_member._get_required_transaction_mediator()
+        mediator.start_transaction(
+            identity=self._devops_identity,
+            transaction_type=ChangeTransactionType.CLUSTER_LEAVE,
+            metadata={
+                "origin_surface": "conduit_cluster.cleanup",
+                "cluster_id": self._id,
+                "conduit_ids": member_ids,
+            },
+        )
+        succeeded = False
+        try:
+            # Looked up again: until this change was admitted, a member may have left, or ended.
+            with self._lock:
+                member_ids = tuple(sorted(self.members))
+            for member_id in member_ids:
+                member = self._registry.get(member_id)
+                if member is not None:
+                    member._conduit_ward._give_back_shares(self._mark())
+            with self._lock:
+                self.shared_spells.clear()
+                for member_id in tuple(self.members):
+                    self.members.discard(member_id)
+                    self._devops_identity.unregister_cluster_member(member_id)
+            succeeded = True
+        finally:
+            mediator.end_transaction(
+                expected_type=ChangeTransactionType.CLUSTER_LEAVE,
+                success=succeeded,
+            )
 
     def _end_owned_state(self) -> None:
         """
@@ -676,19 +752,22 @@ class ConduitCluster(Cleanable):
 
     def handle_leave(self, conduit: Conduit) -> None:
         """
-        Remove a member and tear down shared roots between it and remaining peers.
+        Remove a member, and take back what the cluster has lent between it and the remaining peers.
 
         Contract:
             - Removes the leaving conduit id from cluster membership first.
-            - Removes roots owned by the leaver from all remaining peers.
-            - Removes roots owned by remaining peers from the leaving conduit.
+            - Every remaining peer gives back what the leaver's spells have brought
+              it, and the leaver what the spells of every peer have brought it:
+              every version, and every dependency, whoever has lent it
+              (`remove_shared_from_borrower`). The links between them stay. Until
+              0.2.8369, only the active versions went back, and the links were cut
+              with the last of them (GitHub #527).
             - Drops the leaver's shared-root registry entry after teardown.
-            - Reads the leaver's share record, so it must run while that record
-              is present: callers take the ordered exit `release_member`, which
-              calls this first and `remove_member` (which pops the record)
-              after. Until 0.2.8236 the cloud's leave called `remove_member`
-              first, and the leaver's roots stayed contracted to every remaining
-              member.
+            - Callers take the ordered exit `release_member`, which calls this first
+              and `remove_member` (which pops the leaver's share record) after. Until
+              0.2.8236 the cloud's leave called `remove_member` first, and the
+              leaver's roots stayed contracted to every remaining member, because
+              what goes back was looked up in that record then.
             - Leaves the DevOps membership edge to `remove_member`.
 
         Args:
@@ -744,19 +823,9 @@ class ConduitCluster(Cleanable):
             # holds every involved conduit, so a nested cluster_link (a different
             # owner) would self-conflict and time out.
             for peer in peers:
-                self.remove_shared_from_borrower(
-                    conduit,
-                    peer,
-                    self._aetheric_frame_name,
-                    open_transaction=False,
-                )
+                self.remove_shared_from_borrower(conduit, peer, open_transaction=False)
             for peer in peers:
-                self.remove_shared_from_borrower(
-                    peer,
-                    conduit,
-                    self._aetheric_frame_name,
-                    open_transaction=False,
-                )
+                self.remove_shared_from_borrower(peer, conduit, open_transaction=False)
 
             with self._lock:
                 self.shared_spells.pop(leaver_id, None)
@@ -1375,6 +1444,10 @@ class ConduitCluster(Cleanable):
             - Resolves each root back to a live spell object before contracting.
             - Uses the current dependency-sharing policy to decide whether
               dependency closure is included.
+            - Looks inside the change of each share whether both are still members,
+              and stops when they aren't: one of them may have left, or the cluster
+              may have ended, while the share waited for its change (0.2.8370,
+              GitHub #527).
 
         Args:
             owner: Conduit that owns the roots.
@@ -1412,6 +1485,8 @@ class ConduitCluster(Cleanable):
                     else nullcontext()
                 )
                 with share_window:
+                    if owner_id not in self.members or borrower._id not in self.members:
+                        return
                     borrower.add_spell_to_contract(
                         spell=spell,
                         conduit=owner,
@@ -1428,62 +1503,50 @@ class ConduitCluster(Cleanable):
             self,
             owner: Conduit,
             borrower: Conduit,
-            aetheric_frame: str = "default",
             *,
             open_transaction: bool = True,
     ) -> None:
         """
-        Remove all shared roots from one owner on the borrower side.
+        Let one member give back everything that the shared spells of another one have brought it.
 
         Contract:
-            - Reads the owner's shared roots under the cluster lock.
-            - Resolves each root back to a live spell object before removal.
-            - Removes cluster-scoped root contracts only; unrelated manual
-              contracts are left to other flows.
+            - Goes by the mark that the cluster has lent it under, and not by what is
+              active or shared now. So an older version goes back as well, and so does
+              a dependency that a third conduit has lent.
+            - What the two have lent each other by themselves stays, and so does their
+              link (`ConduitWard._give_back_shares` has the rest).
 
         Args:
-            owner: Conduit that owns the roots.
-            borrower: Conduit to remove the contracted roots from.
-            aetheric_frame: Frame name for removal calls.
+            owner: Conduit that owns the shared spells.
+            borrower: Conduit that gives back.
             open_transaction:
-                When True (default) each per-pair unshare runs inside its own
-                `cluster_link` change-control transaction. When False the caller
-                already holds the change-control window -- a `CLUSTER_LEAVE`
-                transaction sealing every involved conduit -- so each unshare runs
-                directly under the held locks instead of opening a nested
-                transaction that would self-conflict on those scopes.
+                When True (default) it runs inside its own `cluster_link`
+                change-control transaction. When False the caller already holds the
+                change-control window -- a `CLUSTER_LEAVE` transaction sealing every
+                involved conduit -- so it runs directly under the held locks instead
+                of opening a nested transaction that would self-conflict on those
+                scopes.
 
         Returns:
             None
+
+        Raises:
+            RuntimeError: When the cluster has ended, one of the two isn't a normal
+                conduit, or a change of its own isn't admitted.
         """
         self.check_cleaned()
         self._assert_normal_conduit(owner)
         self._assert_normal_conduit(borrower)
-        owner_id = owner._id
-        with self._lock:
-            indices = set(self.shared_spells.get(owner_id, set()))
-        for idx in indices:
-            spell = self._resolve_spell_from_index(owner, idx)
-            if spell is None:
-                continue
-            try:
-                cluster_root_id = self._cluster_root_id(owner_id, spell.spell_id)
-                unshare_window = (
-                    borrower.transaction(
-                        ChangeTransactionType.CLUSTER_LINK,
-                        conduits=[borrower, owner],
-                    )
-                    if open_transaction
-                    else nullcontext()
-                )
-                with unshare_window:
-                    borrower.remove_root_from_contracts(
-                        root_spell_id=cluster_root_id,
-                        conduit=owner,
-                        aetheric_frame=aetheric_frame,
-                    )
-            except Exception:
-                continue
+        unshare_window = (
+            borrower.transaction(
+                ChangeTransactionType.CLUSTER_LINK,
+                conduits=[borrower, owner],
+            )
+            if open_transaction
+            else nullcontext()
+        )
+        with unshare_window:
+            borrower._conduit_ward._give_back_shares(self._mark(owner._id))
 
     # ------------------------------------------------------------------
     # Internals
@@ -1556,6 +1619,24 @@ class ConduitCluster(Cleanable):
         with self._lock:
             self.auto_link_dependencies = bool(enabled)
 
+    def _mark(self, owner_id: Optional[str] = None) -> str:
+        """
+        Internal
+
+        Return what the root ids of this cluster's shares begin with.
+
+        Purpose:
+            By it, a leave and the cluster's end find everything that the cluster has
+            lent (0.2.8370, GitHub #527).
+
+        Args:
+            owner_id: Only the shares of this member's spells. All of them, when left out.
+
+        Returns:
+            str: The beginning of every `_cluster_root_id` that is meant.
+        """
+        return f"cluster:{self._name}:" if owner_id is None else f"cluster:{self._name}:{owner_id}:"
+
     def _cluster_root_id(self, owner_id: str, spell_id: str) -> str:
         """
         Build a cluster-scoped root spell identifier for contract sources.
@@ -1572,7 +1653,7 @@ class ConduitCluster(Cleanable):
             str: Deterministic cluster-scoped root identifier.
         """
         self.check_cleaned()
-        return f"cluster:{self._name}:{owner_id}:{spell_id}"
+        return f"{self._mark(owner_id)}{spell_id}"
 
     def describe(self) -> dict:
         """

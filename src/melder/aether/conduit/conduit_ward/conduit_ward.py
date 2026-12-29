@@ -87,6 +87,8 @@ class ConduitWard(Cleanable):
       Spellbook contract buckets on both sides.
     - Sever: `_remove_contract` (via `_sever_link` or bulk `_sever_all_linked_conduits`)
       tears down Spellbook contracted maps and cleans the Contract.
+    - Give back: `_give_back_shares` returns what a cluster has lent this conduit, and
+      ends no link that somebody has asked for.
     - Lesser management: `_link_lesser_conduit` attaches children; cleanup tears
       them down best-effort.
     - Cleanup: idempotent, best-effort; severs peer links, cleans lesser tree,
@@ -831,6 +833,11 @@ class ConduitWard(Cleanable):
 
         Attempts to establish a link (contract) with another normal Conduit.
 
+        Contract:
+            - A link that exists already stays as it is, with what is lent over it. When
+              a pull had made it for a dependency, somebody has asked for it now, so it
+              doesn't end with that pull any more (0.2.8370, GitHub #527).
+
         Args:
             target_conduit (Conduit): The target Conduit to link to.
 
@@ -905,7 +912,9 @@ class ConduitWard(Cleanable):
             raise RuntimeError("Target conduit is outbound_only and rejects inbound link requests.")
 
         if target_conduit._conduit_state == ConduitState.normal:
-            if self._find_contract(target_conduit):
+            linked = self._find_contract(target_conduit)
+            if linked is not None:
+                linked._made_by_a_pull = False
                 return True
             return self._create_new_contract(target_conduit)
 
@@ -3100,6 +3109,119 @@ class ConduitWard(Cleanable):
             "failed": failed_contract_ids,
         }
 
+    def _give_back_shares(self, mark: str) -> None:
+        """
+        Internal
+
+        Give back everything that this conduit borrows for roots whose id begins with `mark`.
+
+        Purpose:
+            A cluster lends under root ids of its own (`ConduitCluster._cluster_root_id`). With this,
+            a member that leaves, or whose cluster ends, gives back whatever carries them: also a
+            version that is parked by now, and a dependency that a conduit outside of the cluster
+            lends (0.2.8370, GitHub #527).
+
+        Contract:
+            - Goes over every link of this conduit, and looks only at what the other side lends.
+            - What another root needs as well stays, and only loses the mark.
+            - This conduit's store lets go of what was built with it, undisposed, as after any other
+              removal (`_invalidate_contract_consumers`, D48). A conduit that is ending keeps its
+              objects, and closes them itself.
+            - Ends no link that somebody has asked for. One that a pull had made for a dependency ends
+              once nothing is lent over it any more, in either direction.
+
+        Args:
+            mark (str): What the root ids begin with.
+
+        Returns:
+            None.
+
+        Threading:
+            The caller holds a change window over this conduit. A link to a conduit that isn't in that
+            window can only be changed by whoever holds this one, too.
+        """
+        with self._lock:
+            contracts = list(self._contracts.values())
+        addresses: Set[Tuple[str, str]] = set()
+        for contract in contracts:
+            addresses.update(self._give_back_over_link(contract, mark))
+        if addresses:
+            self._invalidate_contract_consumers(addresses)
+
+    def _give_back_over_link(self, contract: Contract, mark: str) -> Set[Tuple[str, str]]:
+        """
+        Internal
+
+        Give back over one link what this conduit borrows for roots whose id begins with `mark`.
+
+        Contract:
+            - One share that this conduit's Book refuses to drop doesn't stop the others. It's
+              logged, and its entry goes all the same: the Book refuses only what it doesn't have.
+            - Without anything left from the other side, this conduit is no longer registered as
+              borrowing from it.
+            - The link's record is written anew when something has changed, and a link that a pull had
+              made ends when it's empty (`_give_back_shares`). When it can't be ended, that is logged,
+              and it stays, empty.
+            - Does nothing for a link that has ended meanwhile.
+
+        Args:
+            contract (Contract): The link.
+            mark (str): What the root ids begin with.
+
+        Returns:
+            Set[Tuple[str, str]]: The addresses of what has gone back.
+
+        Threading:
+            Changes the link under its lock. It ends, and its record is written, without that lock.
+        """
+        addresses: Set[Tuple[str, str]] = set()
+        changed = False
+        with contract._lock:
+            if contract._cleaned:
+                return addresses
+            lender = contract._get_peer(self)
+            lent = contract._get_detail_map(lender)
+            for spell_id, detail in list(lent.items()):
+                marked = {root_id for root_id in detail.sources if root_id.startswith(mark)}
+                if not marked:
+                    continue
+                changed = True
+                if marked != detail.sources:
+                    for root_id in marked:
+                        detail.remove_source(root_id)
+                    continue
+                signature = detail.spell_index.binding_signature
+                if signature is not None:
+                    addresses.add((signature[1], signature[2]))
+                try:
+                    self._conduit._spellbook._remove_contracted_spell(spell_id, lender._id)
+                except Exception as error:
+                    self._logger.error(
+                        f"_give_back_over_link: the Book didn't drop {spell_id} from {lender._id}: {error}",
+                        method_name="_give_back_over_link", exc_info=True,
+                        owner_id=self._id, owner_display=self._display_name,
+                        mask=True, groups=self._log_groups, system_groups=self._log_sysgroups,
+                    )
+                del lent[spell_id]
+                detail.cleanup()
+            if changed and not lent:
+                self._conduit._transaction_identity.unregister_provider_conduit(lender._id)
+            ends = changed and contract._made_by_a_pull and self._is_contract_empty(contract)
+            lender_conduit = lender._conduit
+        if changed:
+            self._emit_contract_record(contract)
+        if ends:
+            try:
+                self._remove_contract(lender_conduit)
+            except Exception as error:
+                self._logger.error(
+                    f"_give_back_over_link: the empty link {contract._id} couldn't be ended: {error}",
+                    method_name="_give_back_over_link", exc_info=True,
+                    owner_id=self._id, owner_display=self._display_name,
+                    mask=True, groups=self._log_groups, system_groups=self._log_sysgroups,
+                )
+        return addresses
+
     @staticmethod
     def _share_for_root(
             contract: Contract,
@@ -3156,6 +3278,8 @@ class ConduitWard(Cleanable):
         Link all transitive dependencies for a root spell by contracting them
         from their owning conduits. Each dependency detail is tagged with
         DetailReason.dependency and source=root_spell_id for reversible teardown.
+        A link that has to be made for that is marked as made by a pull
+        (`Contract._made_by_a_pull`).
 
         Args:
             root_spell (Spell): The spell whose dependencies are linked.
@@ -3203,11 +3327,13 @@ class ConduitWard(Cleanable):
                 return
 
             # Ensure we have a contract; will honor policy gating inside _link.
-            if not self._find_contract(owner_conduit):
-                self._link(owner_conduit)
             contract = self._find_contract(owner_conduit)
             if contract is None:
-                raise RuntimeError(f"Failed to create contract to owner of dependency '{dep_id}'.")
+                self._link(owner_conduit)
+                contract = self._find_contract(owner_conduit)
+                if contract is None:
+                    raise RuntimeError(f"Failed to create contract to owner of dependency '{dep_id}'.")
+                contract._made_by_a_pull = True
 
             # The root was compiled against `dep_id`; a notch may have parked that spell since. The
             # dependency is granted at the version its index has active now, in two explicit steps:

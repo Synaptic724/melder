@@ -1,4 +1,4 @@
-# Melder 0.2.8369
+# Melder 0.2.8370
 
 **Unreleased**
 
@@ -486,6 +486,22 @@ class, the parameter, the contract and both ways out.
   arrives. When nothing registered provides that input, the meld was refused, as if the value were missing (GitHub
   issue #536).
 
+## A key with a star in an `override` works on every class
+
+```python
+conduit.meld(Report, override={"**title": "final"})
+```
+
+When `Report` needed nothing from Melder, that raised `TypeError: Report.__init__() got an unexpected keyword argument
+'**title'`. With one dependency, it worked. Now `*name` and `**name` mean the same everywhere (GitHub issue #542):
+
+- **A value that nobody provides** can be handed over like that, too. Until now, the class went on saying that it was
+  missing.
+- **A name that isn't there** raises `MeldExecutionError`, as on every other class. A constructor that takes `**more` used
+  to get a value that was called `**name`, without an error.
+
+A meld of such a class with an `override` takes about 0.1 µs longer. Without one, it takes as long as before.
+
 ## A class that needs a spell space is refused with the reason, and only while it needs one
 
 A conduit can't build a class that lives as long as a spell space, nor a class that takes such an object. It says that
@@ -583,6 +599,28 @@ answered with the name of the world.
   Now it does what `delete_cluster` does (GitHub issue #494).
 - **A `delete_cluster` that was refused,** because a constructor called it in the middle of a meld, lost the cluster:
   nobody could delete it any more. Now a refused call changes nothing (GitHub issue #494).
+
+## What a cluster has lent goes back
+
+**Breaking change:** a conduit that has left a cluster can't go on with what the cluster had lent it, and neither can the
+members of a deleted one (GitHub issue #527). What it still needs, it has to pull itself.
+
+```python
+cloud.delete_cluster("team")
+member.meld(Config)      # KeyError. It went on working when a shared spell needed `Config`
+member.meld(Desk)        # UnresolvedInputError. It went on handing out a desk with the closed `Bus` of the cluster
+```
+
+- **A deleted cluster took nothing back.** Its members kept what its shared spells need. And an object of their own that
+  was built with a shared one was handed out again, with the closed one inside, also once there was a new cluster. Now
+  its next meld says what is missing, or builds a new object.
+- **A leave missed two things:** a version that wasn't active any more, and a dependency that a conduit outside of the
+  cluster had lent.
+- **The links that you've made stay.** A leave used to cut the link between two conduits when nothing else was lent over
+  it. A conduit that joined again was then served nothing, without an error. Now only a link that the cluster had made
+  itself ends.
+
+After a load from a checkpoint, what a cluster had lent still counts as lent by hand, so it stays (GitHub issue #548).
 
 ## The error after `nexus.cleanup()` says what to do
 
@@ -1019,6 +1057,8 @@ the limit. The README, the guide on registration and the operating sheet for age
 are checked, too (GitHub issues #459 and #461). The new internal `InstalledPackages` documents which package a module
 comes from, and belongs to the Aether (GitHub issues #463, #486 and #526).
 
+The guide on clusters says what goes back when a conduit leaves, or when the cluster is deleted (GitHub issue #527).
+
 The README has a section on `purge`: it disposes what Melder holds for one target, it doesn't cascade, and what it leaves
 alone (GitHub issue #543).
 
@@ -1028,4 +1068,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `StorageFolders` and its error `StorageFolderError`, the loader's `LoadCollisions`, the binding pipeline's
 `InstalledPackages` with its value `InstalledPackage`, and the Crystallizer's `ModuleFinder` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8369.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8370.

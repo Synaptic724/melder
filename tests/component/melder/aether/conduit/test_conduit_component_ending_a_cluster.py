@@ -107,7 +107,11 @@ class Team:
 @WAYS
 @pytest.mark.parametrize("elect", [True, False], ids=["with a leader", "without a leader"])
 def test_an_ended_cluster_lets_go_of_its_members_and_its_name(way: str, elect: bool) -> None:
-    """Its object is closed, no member is tied to it any more, and the same roots can make a new "team" at once."""
+    """
+    Its object is closed, no member is tied to it any more, and the same roots can make a new "team" at once.
+
+    Since 0.2.8370, `Shared` goes back with it, so the member doesn't find it any more (GitHub #527).
+    """
     team = Team(f"let-go-{way}-{elect}", elect=elect)
     first = team.lead.meld("Shared") if elect else None
     assert first is None or team.member.meld("Shared") is first
@@ -118,8 +122,10 @@ def test_an_ended_cluster_lets_go_of_its_members_and_its_name(way: str, elect: b
     assert team.cloud.list_cluster_names() == ()
     for conduit in (team.lead, team.member):
         assert team.cloud.get_clusters_for_conduit(conduit.id) == []
-        with pytest.raises(RuntimeError, match="no elected cluster leader"):
-            conduit.meld("Shared")
+    with pytest.raises(RuntimeError, match="no elected cluster leader"):
+        team.lead.meld("Shared")
+    with pytest.raises(KeyError, match="No spell found"):
+        team.member.meld("Shared")
     team.gather("team")
     second = team.lead.meld("Shared")
     assert team.member.meld("Shared") is second
@@ -302,7 +308,7 @@ def test_an_election_that_comes_during_the_end_is_refused(monkeypatch: pytest.Mo
     team.cluster.cleanup()
 
     with pytest.raises(RuntimeError, match="no elected cluster leader"):
-        team.member.meld("Shared")
+        team.lead.meld("Shared")
     team.gather("team")
     assert team.member.meld("Shared") is team.lead.meld("Shared")
 

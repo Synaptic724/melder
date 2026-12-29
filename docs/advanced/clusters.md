@@ -20,3 +20,17 @@ too: the sharing contracts use the relationship between the conduits.
 
 The final assertion checks that both members resolve the **same bus object**.
 Use that identity check when adapting the pattern, not merely the membership list.
+
+## Leave a cluster, or delete it
+
+`remove_conduit_from_cluster` takes one conduit out, and `delete_cluster` ends the
+cluster for all of them. Either way, whoever goes gives back everything that the
+cluster has lent it: the shared spells, and what they need. After that, a meld of one
+of them raises `KeyError`.
+
+An object of a conduit's own that was built with a shared one isn't handed out again.
+Its next meld says what is missing, or builds a new object once the conduit is back in
+a cluster.
+
+What you've linked and lent yourself stays. So the same conduits can make another
+cluster at once, without linking them again.
