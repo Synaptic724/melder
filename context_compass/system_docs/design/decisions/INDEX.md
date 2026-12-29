@@ -273,6 +273,10 @@ owner for each thing that has to be ended. Every design writes it clearly: that 
 and when it is released. And it says how cleanup is used: who calls it, when, in which order, and what a call
 afterward does.
 
+A note of 2026-12-29 (#492): the two caches of compiled plans are released at the end of the Aether. Keeping
+them for the process was turned down, although a restart in one process takes longer: 3.0 seconds instead of 1.8
+for 120 classes. Approved by the owner, not built yet.
+
 ### D54. Disposal methods that a bind names are called, whatever was bound
 
 2026-12-25, #460. For Binding Pipeline, Creations.
@@ -601,6 +605,24 @@ When a class of the started file was deleted or renamed, the load is refused and
 file lies where it was saved from. The owner had chosen the other way the same day, and took it back to keep it
 simple. Built in Melder 0.2.8362. Revisit with #524.
 
+### D78. A change that research can't record is finished, and then raises
+
+2026-12-29, #402 and #497. For MutationResearch, Spellbook, Conduit.
+
+When MutationResearch can't record a bind, a parked bind or a notch, the change is finished, and then the call
+raises, saying what is bound, that research has no record of it, why, and the way out. The calls that make the
+mistake in the first place are refused. It holds for research alone: what the Crystallizer and Nexus do when
+they can't hear of a change is still open. Turned down: returning as usual with a line in the log. *Not built
+yet.*
+
+### D79. A direct cleanup of a room or a cluster does the whole job
+
+2026-12-29, #494, #495 and #497. For Nexus, ConduitCluster Auto-Sharing.
+
+`rift.cleanup()` does all that `remove_rift` does: it waits for the threads that are inside, up to the
+configured time, and raises when they stay, and a world that Nexus made for its rooms ends with its last room.
+`cluster.cleanup()` does all that `delete_cluster` does. Neither is refused. *Not built yet.*
+
 ## Rooms
 
 ### D51. A room is a container of policies and features, and the user decides
@@ -641,6 +663,9 @@ It never hands out the frame. The caller can choose the name.
 A Rift chooses one of them. When it names none, it gets the one called "default". Turned down: one set of rules for
 everybody in a world. *Not kept today:* on 2026-04-21, a task took the choice out, and no word of the owner about
 that is on record. Since then, every Rift reads a set that has the name of its world (#423).
+
+A note of 2026-12-29 (#423): a room reads "default" again. A set of rules that somebody has registered under the
+name of the world is refused until a Rift can choose its set (#427). Approved by the owner, not built yet.
 
 ### D50. A rule above closes everything below it
 
