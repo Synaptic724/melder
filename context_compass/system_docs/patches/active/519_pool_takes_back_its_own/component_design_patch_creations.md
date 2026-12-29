@@ -1,34 +1,33 @@
 <!-- Structure only: no hostnames, passwords or other private details. Use the name of a private detail, never its
      value. -->
 
-# Design patch: Creations, what a managed pool takes back
+# Design patch: ConduitWard and Creations, a managed transfer while an object is out
 
-- **Signed off:** Not yet. This is a draft.
+- **Signed off:** Not yet. This is a draft. It takes the place of a first draft, which nobody signed.
 - **Worked in:** Nothing yet.
-- **Comes from:** #519. It adds to D43.
+- **Comes from:** #519, on the owner's idea of 2026-12-29. It adds to D16 and D72.
 - **Builds on:** Nothing.
 
 ## What changes, for a part that has an entry
 
 | Today | What it will say |
 | --- | --- |
-| A release is trusted: whatever is given back by its class goes into the pool of that class | A pool takes back by its class only what it has built. Any other object is refused, and belongs to whoever has it |
-| New | The pool records what it has built, and not who has it (D43). The record lets go of an object when the pool destroys it or lets go of it, and ends with the pool |
+| A managed spell can be transferred without its objects while some are out, and such an object can later get into a pool that didn't build it | A managed spell can't be transferred without its objects while one of them is out. The transfer raises before anything changes, and says how many are out |
 
-**One limit:** a class with only `__slots__` and no `__weakref__` can't be held weakly. Its pool goes by the
-object's address, so after a leased object is dropped without being given back, a new object at the same address
-can be taken.
+- An ordinary transfer takes the pool along, so what is out goes back into it, as today.
+- D72 stays for the idle objects of a pool that was left behind.
+- **Not covered:** an object given back by its class after its root ended, or after its spell was cleaned up and bound
+  elsewhere, can still go into another pool; so can one that the caller built, which also makes the count wrong.
 
 ## Its checks
 
-1. Transfer a managed spell without its objects, and give back an object of the old pool by its class. It's refused.
-   Not run.
-2. Give back an object that the caller built, or one melded with `override`, by its class. Refused. Not run.
-3. Leave a `with` block, and give back an object that was out during an ordinary transfer. Both go into the pool, as
-   today. Not run.
+1. Transfer a managed spell without its objects while one is out. It's refused, and nothing has changed. Not run.
+2. Give the object back, and transfer again. It goes through. Not run.
+3. Transfer with the objects while one is out, and give it back. It goes into the moved pool. Not run.
 
 ## Why
 
-- After one transfer without the objects, the new owner can lease an object built with the old owner's things, which
-  may be closed by then, and no error says so (#519, run by melder_1).
-- Turned down: leaving it, with the guide saying that such an object goes back by its `with` block (#519).
+- After a transfer without the objects, the new owner can lease an object that its pool never built (#519, run by
+  melder_1).
+- Turned down: a pool that records what it built, for its cost on each give-back, and refusing every transfer while
+  an object is out.
