@@ -19,9 +19,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8358"
-SOURCE_SHA256 = "4f87fa7143fa3797a8b0b360fbb546c9e331d9d5562d73bdd720832696f4baa3"
-MARKED_COUNT = 487
+BUILT_FOR_VERSION = "0.2.8359"
+SOURCE_SHA256 = "8e65c1e809f7e6e8f1cdb0dfc8375988fa0bb5f35e854ff817c02ce66de56044"
+MARKED_COUNT = 488
 EXEMPT_COUNT = 142
 PENDING_COUNT = 19
 
@@ -289,6 +289,7 @@ AGENT_METADATA = {
     ('melder.crystallizer.crystal_loader_system.crystal_loader_system', 'CrystalLoaderSystem'): ('internal', "access: internal. Own the crystallizer's load lanes and their durable state. Melder kernel machinery: read it to understand the runtime, do not drive it directly."),
     ('melder.crystallizer.crystal_loader_system.graft_runner', 'GraftRunner'): ('internal', 'access: internal. Re-integrate one captured spell_index into a live host book. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.crystallizer.crystal_loader_system.load_admission', 'LoadAdmission'): ('internal', 'access: internal. Plan, execute, and adjudicate admission-gated load transactions. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
+    ('melder.crystallizer.crystal_loader_system.load_collisions', 'LoadCollisions'): ('internal', 'access: internal. Say what a load would build over, and how to clear it. Read it to know why a load was refused.'),
     ('melder.crystallizer.crystal_loader_system.load_plan', 'LoadPlan'): ('internal', 'access: internal. Value carrier describing one planned load. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.crystallizer.crystal_loader_system.restore_engine', 'RestoreEngine'): ('internal', 'access: internal. Single-use driver that unfolds one folded checkpoint chain into the live runtime through the PUBLIC verbs (boot lane). Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.crystallizer.crystal_loader_system.restore_engine', 'RestoreReport'): ('internal', 'access: internal. Detached outcome record for one restore run. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),

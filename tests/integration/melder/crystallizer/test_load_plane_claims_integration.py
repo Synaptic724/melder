@@ -14,6 +14,7 @@ not frame births, and a birth on another thread inside the span could decide the
 - Nexus's create of a recorded frame froze its own posture before the frames stage, so the restored frame ran under
   Nexus's posture and gained Nexus's root.
 The restore also reports a recorded frame posture it cannot apply (`live_frame_posture_kept_recorded_posture_skipped`).
+Since 0.2.8359 only a saved conduit gets there, because a load that brings a frame needs a free name (GitHub #499).
 
 Each test pauses a real load right after it takes load authority (`CrystalLoaderSystem._enroll_restore_cohort`, which
 runs after both claims) and acts on another thread. Runs only on 3.14t (melder package root import chain).
@@ -350,14 +351,15 @@ def test_nexus_creating_a_recorded_frame_during_a_load_waits_then_finds_it_resto
 
 def test_a_recorded_frame_posture_the_load_cannot_apply_is_reported(cache_root: pathlib.Path) -> None:
     """
-    Contract: when the live frame of a recorded name already holds a frozen posture other than the recorded one, the
-    load keeps the live posture, as it always has, and now reports it: the shortfall
+    Contract: when a saved conduit goes into a live frame that holds a frozen posture other than the one that the load
+    would give it, the load keeps the live posture, as it always has, and reports it: the shortfall
     `live_frame_posture_kept_recorded_posture_skipped` for that frame.
     """
-    checkpoint_id = _record_tenant_world()
-    rebooted = _rebooted(checkpoint_id)
+    formation = _saved_formation_world()
+    _reset_world()
+    rebooted = _activate_crystallizer()
     aether = Aether()
-    frame = aether._create_frame("tenant_a")
+    frame = aether._create_frame("formation_home")
     live = AethericFrameConfiguration(
         origin_spellbook_id=None, system_state=SystemState.dynamic, ai_native_enabled=False, rift_enabled=True,
         shared_framewide_spellbook_configuration=False,
@@ -365,11 +367,11 @@ def test_a_recorded_frame_posture_the_load_cannot_apply_is_reported(cache_root: 
     live.with_system_caching_enabled(True)
     frame.bind_frame_configuration(live)
 
-    report = rebooted.load_checkpoint(checkpoint_id)
+    report = rebooted.restore_formation(formation)
 
     assert report["status"] == "complete"
     assert {
-        "kind": "frame", "key": "tenant_a", "reason": "live_frame_posture_kept_recorded_posture_skipped",
+        "kind": "frame", "key": "formation_home", "reason": "live_frame_posture_kept_recorded_posture_skipped",
     } in report["shortfalls"]
     assert frame.frame_configuration.rift_enabled is True
 

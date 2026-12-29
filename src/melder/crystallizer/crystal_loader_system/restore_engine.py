@@ -1,10 +1,11 @@
 
 
+import functools
 import importlib
 import sys
 import threading
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple, TYPE_CHECKING, cast
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union, TYPE_CHECKING, cast
 
 from melder.crystallizer.crystal_analysis.conduit_hierarchy import ConduitHierarchy
 from melder.crystallizer.crystals.spell_crystal import SpellCrystal
@@ -18,10 +19,16 @@ from melder.utilities.custom_exceptions.phase_timeout_error import (
 )
 
 if TYPE_CHECKING:
+    from melder.aether.aetheric_frame.aetheric_frame import AethericFrame
     from melder.aether.aetheric_frame.aetheric_frame_configuration import AethericFrameConfiguration
     from melder.aether.conduit.conduit import Conduit
     from melder.aether.spellbook.spell import Spell
     from melder.aether.spellbook.spellbook import Spellbook
+    from melder.crystallizer.synthetic_module import SyntheticModule
+    from melder.mutation_research.mutation_configuration import MutationResearchConfiguration
+    from melder.mutation_research.mutation_research import MutationResearch
+    from melder.nexus.configuration.nexus_configuration import NexusConfiguration
+    from melder.nexus.nexus import Nexus
     from melder.utilities.synchronization.phase_scheduler import (
         PhaseScheduler,
     )
@@ -106,6 +113,7 @@ class RestoreReport(Cleanable):
         "_failed_stage",
         "_preflight",
         "_plan_summary",
+        "_host_findings",
     ]
 
     def __init__(self, profile_name: str, checkpoint_ids: List[str]) -> None:
@@ -150,6 +158,8 @@ class RestoreReport(Cleanable):
         # S4 diagnostics: the parallel driver's level plan summary
         # (level count + nodes per level); empty for sequential runs.
         self._plan_summary: Dict[str, object] = {}
+        # What the check against the live world found and what was no reason to refuse (GitHub #499).
+        self._host_findings: List[Dict[str, str]] = []
 
     def cleanup(self) -> None:
         """
@@ -186,6 +196,7 @@ class RestoreReport(Cleanable):
             del self._failed_stage
             del self._preflight
             del self._plan_summary
+            del self._host_findings
         # Lock deleted last (cleanup discipline).
         del self._lock
 
@@ -232,6 +243,43 @@ class RestoreReport(Cleanable):
         self.check_cleaned()
         with self._lock:
             self._plan_summary = dict(plan_summary)
+
+    def set_host_findings(self, findings: List[Dict[str, str]]) -> None:
+        """
+        Keep what the check against the live world found, when the load goes on (GitHub #499).
+
+        Args:
+            findings:
+                The rows of `LoadCollisions.find`: frames that the load creates, and taken names that it was allowed to
+                skip. The report keeps copies.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: If the report has been cleaned.
+        """
+        self.check_cleaned()
+        with self._lock:
+            self._host_findings = [dict(row) for row in findings]
+
+    def host_findings(self) -> List[Dict[str, str]]:
+        """
+        Return what the check against the live world found.
+
+        Contract:
+            `describe()` leaves these rows out. `LoadAdmission` puts them into the admission view, as
+            `admission.host.findings`, where callers have always found them.
+
+        Returns:
+            List[Dict[str, str]]: Copies of the rows.
+
+        Raises:
+            RuntimeError: If the report has been cleaned.
+        """
+        self.check_cleaned()
+        with self._lock:
+            return [dict(row) for row in self._host_findings]
 
     def record_built(self, kind: str) -> None:
         """
@@ -454,9 +502,15 @@ class RestoreEngine(Cleanable):
         - A checkpoint holds the whole world, so its chain has one window and no
           tombstones (0.2.8356, GitHub #512). Longer chains, with tombstones,
           come only from the parts that an older version has saved.
-        - All-or-nothing: a stage failure tears down every unit this run
+        - Never over something that is there (GitHub #499): once the record is
+          folded, `LoadCollisions` compares what this run brings with what is
+          alive. When anything is taken, the run is refused before it builds
+          anything, and the error names each thing and how to clear it.
+        - All-or-nothing: a stage failure takes back everything this run
           built (reverse build order), then raises RuntimeError chaining the
-          stage error.
+          stage error. That includes the frames that it has created. Nexus and
+          MutationResearch belong to the program: they are switched off again
+          with what they held before, and never ended (GitHub #517).
         - Re-emission is intended: the rebuilt world re-records itself into
           the ACTIVE profile under fresh identities.
         - Single-use: `restore()` raises on a second call.
@@ -483,10 +537,12 @@ class RestoreEngine(Cleanable):
         the emit path).
 
     System Context:
-        Crystallizer layer (position 2), the boot lane. All-or-nothing: any stage failure tears
-        down every unit this run built (reverse order) and re-raises with the stage cause
-        chained. Fresh identities are always minted (never-rehydrate-ULIDs), and re-emission is
-        intended - the rebuilt world re-records itself into the active profile as it comes up.
+        Crystallizer layer (position 2), the boot lane. It never builds over a live world: what is
+        taken there is found before the first stage, and refuses the run. All-or-nothing: any
+        stage failure takes back everything this run built (reverse order) and re-raises with the
+        stage cause chained. Fresh identities are always minted (never-rehydrate-ULIDs), and
+        re-emission is intended - the rebuilt world re-records itself into the active profile as
+        it comes up.
 
     AGENT_ACCESS: internal
 
@@ -555,15 +611,16 @@ class RestoreEngine(Cleanable):
                 False preserves the legacy direct-engine behavior for
                 existing unit suites.
             skip_existing:
-                S1 skip lanes: when True, live-host name collisions met
-                DURING replay skip instead of failing - a taken conduit
+                S1 skip lanes: when True, live-host name collisions skip
+                instead of refusing the run - a taken conduit
                 name conjures UNNAMED with shortfall
                 "conduit_name_taken_built_unnamed", and an existing
                 cluster is REUSED (members join it) with shortfall
-                "cluster_existed_members_joined". False preserves the
-                fail-fast behavior (host preflight normally refused these
-                rows already; mid-replay collisions then surface as
-                stage failures).
+                "cluster_existed_members_joined". It is for names only:
+                anything else that is taken refuses the run with it, too.
+                With False, a taken name refuses the run before the replay;
+                one that another thread takes during the replay then
+                surfaces as a stage failure.
             scheduler:
                 Optional BORROWED PhaseScheduler (S4,
                 parallel_restore_ulid_identity). None selects the
@@ -634,9 +691,12 @@ class RestoreEngine(Cleanable):
         self._live_books: Dict[str, Any] = {}
         self._live_conduits: Dict[str, Any] = {}
         # Build bookkeeping: append order IS teardown order, so the stack
-        # is lock-serialized under the parallel driver.
-        self._build_lock: threading.Lock = threading.Lock()
-        self._built_stack: List[Tuple[str, Any]] = []
+        # is lock-serialized under the parallel driver. Each entry holds what
+        # takes one built thing back. The lock is reentrant, because the
+        # fallback posture creates its frame, and notes it here, while it
+        # already holds the lock.
+        self._build_lock: threading.RLock = threading.RLock()
+        self._built_stack: List[Tuple[str, Callable[[], None]]] = []
         # Borrowed execution pool (None = sequential driver).
         self._scheduler: Optional[PhaseScheduler] = scheduler
 
@@ -699,9 +759,31 @@ class RestoreEngine(Cleanable):
         # Lock deleted last of the engine-owned surfaces.
         del self._build_lock
 
-    def _record_built_unit(self, kind: str, unit: Any) -> None:
+    def _record_built_unit(self, kind: str, unit: Union[Cleanable, SyntheticModule]) -> None:
         """
         Record one built unit for all-or-nothing teardown (lock-ordered).
+
+        Contract:
+            When the run fails, the unit is cleaned up, unless something else
+            has done that by then. See `_record_way_back` for the order.
+
+        Args:
+            kind:
+                Unit kind label carried on the teardown stack.
+            unit:
+                The live built unit. A SyntheticModule isn't a Cleanable, but
+                has the same `cleaned` and `cleanup()`.
+
+        Returns:
+            None.
+        """
+        self._record_way_back(kind, functools.partial(self._end_unit, unit))
+
+    def _record_way_back(self, kind: str, take_back: Callable[[], None]) -> None:
+        """
+        Internal
+
+        Record how one thing that this run has done is taken back, should the run fail (lock-ordered).
 
         Contract:
             Append order IS the global teardown order (newest first on
@@ -711,14 +793,31 @@ class RestoreEngine(Cleanable):
         Args:
             kind:
                 Unit kind label carried on the teardown stack.
-            unit:
-                The live built unit (must expose cleaned/cleanup()).
+            take_back:
+                What takes it back. It is called at most once.
 
         Returns:
             None.
         """
         with self._build_lock:
-            self._built_stack.append((kind, unit))
+            self._built_stack.append((kind, take_back))
+
+    @staticmethod
+    def _end_unit(unit: Union[Cleanable, SyntheticModule]) -> None:
+        """
+        Internal
+
+        Clean up one unit that this run has built, unless that has happened already.
+
+        Args:
+            unit:
+                The built unit. A Spellbook, for example, has ended with its conduit by then.
+
+        Returns:
+            None.
+        """
+        if not unit.cleaned:
+            unit.cleanup()
 
     def restore(self) -> RestoreReport:
         """
@@ -726,6 +825,8 @@ class RestoreEngine(Cleanable):
 
         Contract:
             - Single-use; a second call raises RuntimeError.
+            - The record is checked first, then the live world: when something
+              that this run brings is there already, nothing is built.
             - All-or-nothing: on stage failure every built unit is torn down
               in reverse order, then RuntimeError raises chaining the cause.
 
@@ -735,8 +836,9 @@ class RestoreEngine(Cleanable):
 
         Raises:
             RuntimeError:
-                If the engine was cleaned, already consumed, or a replay
-                stage failed (after teardown; original error chained).
+                If the engine was cleaned or already consumed, the record can't
+                be rebuilt, something that it brings is there already, or a
+                replay stage failed (after teardown; original error chained).
         """
         self.check_cleaned()
         if self._consumed:
@@ -792,9 +894,44 @@ class RestoreEngine(Cleanable):
         except ValueError as error:
             self._report.mark_failed("conduit_hierarchy")
             raise RuntimeError(f"Conduit hierarchy cannot be restored: {error}; nothing was built.") from error
+        self._refuse_collisions()
         if self._scheduler is None:
             return self._restore_sequential()
         return self._restore_parallel()
+
+    def _refuse_collisions(self) -> None:
+        """
+        Internal
+
+        Refuse the run when something that it brings is there already (owner decision, 2026-12-29, GitHub #499).
+
+        Contract:
+            - Runs once the record is folded, which is when the run knows everything that it will bring, and before the
+              first stage, so a refused run has changed nothing.
+            - A Nexus or MutationResearch that had ended before the save isn't rebuilt, so it isn't brought.
+            - What was found and is no reason to refuse goes into the report, for the admission view.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: If anything is taken. The error names each thing and how to clear it.
+        """
+        # Lazy imports mirror the engine's runtime-surface import law.
+        from melder.aether.aether import Aether
+        from melder.crystallizer.crystal_loader_system.load_collisions import LoadCollisions
+
+        brought = self._folded_world()
+        if self._nexus_state_name in ("cleaned", "CLEANED"):
+            brought.pop("nexus", None)
+        if self._mutation_research_state_name in ("cleaned", "CLEANED"):
+            brought.pop("mutation_research", None)
+        findings = LoadCollisions.find(Aether(), brought, self._skip_existing)
+        blockers = [row for row in findings if row["severity"] == "blocker"]
+        if blockers:
+            self._report.mark_failed("admission")
+            raise RuntimeError(LoadCollisions.refusal(blockers))
+        self._report.set_host_findings(findings)
 
     def _restore_sequential(self) -> RestoreReport:
         """
@@ -1139,6 +1276,25 @@ class RestoreEngine(Cleanable):
             PersistenceAnalyzer,
         )
 
+        analyzer = PersistenceAnalyzer()
+        try:
+            return analyzer.analyze(self._folded_world())
+        finally:
+            analyzer.cleanup()
+
+    def _folded_world(self) -> Dict[str, Dict[str, Dict[str, object]]]:
+        """
+        Internal
+
+        Return the folded record in one map, for the checks that run before the replay.
+
+        Contract:
+            - The maps are new, the payloads in them are the engine's own. Callers only read them.
+            - The kinds of single things, such as "nexus", are only in it when the record has them, with the key "root".
+
+        Returns:
+            Dict[str, Dict[str, Dict[str, object]]]: kind -> recorded key -> payload.
+        """
         bundle: Dict[str, Dict[str, Dict[str, object]]] = {
             "frame": dict(self._frames),
             "spellbook": dict(self._books),
@@ -1163,11 +1319,7 @@ class RestoreEngine(Cleanable):
             bundle["mutation_research"] = {
                 "root": dict(self._mutation_research_payload)
             }
-        analyzer = PersistenceAnalyzer()
-        try:
-            return analyzer.analyze(bundle)
-        finally:
-            analyzer.cleanup()
+        return bundle
 
     def _fold_chain(self) -> None:
         """
@@ -1647,6 +1799,11 @@ class RestoreEngine(Cleanable):
               config only + shortfall "composition_not_recorded_pre_phase_b".
             - Folded "disabled" later-wins replays
               activate-then-deactivate (both acts are recorded history).
+            - The live root is off when this stage begins: a run that brings
+              one while it is active was refused before the first stage
+              (GitHub #499). Its settings and its research sets are replaced.
+              When the run fails, they come back
+              (`_switch_mutation_research_off`).
 
         Returns:
             None.
@@ -1688,13 +1845,21 @@ class RestoreEngine(Cleanable):
                 ),
             )
         root = Aether()._get_mutation_research()
-        # Live-world loads (LoadGate authority spans make them real): a
-        # root that is ALREADY active refuses reconfiguration, and a
-        # world-scope load REPLACES the world - deactivate first (a
-        # truthful recorded act), then rebuild from folded truth.
-        if root.activated:
-            root.deactivate()
-        root.activate(configuration, hydrate_from_record=False)
+        # An active root was refused before the first stage. Should another
+        # thread have switched it on since then, `configure` raises, and this
+        # run leaves it alone. Only from here on is there something to take back.
+        earlier_configuration = root.configuration
+        # With the whole journal of each set. The record itself keeps only the
+        # newest entries, so its form of them would lose the others.
+        earlier_research: Dict[str, object] = {
+            name: root.research_set(name).describe_composition(recent_transitions=None)
+            for name in root.list_research_set_names()
+        }
+        root.configure(configuration)
+        self._record_way_back("mutation_research", functools.partial(
+            self._switch_mutation_research_off, root, earlier_configuration, earlier_research,
+        ))
+        root.activate(hydrate_from_record=False)
         composition_payload = dict(
             self._mutation_research_payload.get("composition_payload", {})
         )
@@ -1709,8 +1874,42 @@ class RestoreEngine(Cleanable):
             # Recorded history: the world sealed with a deactivated MR -
             # activate-then-deactivate replays both truthful acts.
             root.deactivate()
-        self._record_built_unit("mutation_research", root)
         self._report.record_built("mutation_research")
+
+    @staticmethod
+    def _switch_mutation_research_off(
+            root: MutationResearch,
+            earlier_configuration: Optional[MutationResearchConfiguration],
+            earlier_research: Dict[str, object],
+    ) -> None:
+        """
+        Internal
+
+        Take stage 3 back when the run fails: MutationResearch is off again, and holds what it held before.
+
+        Contract:
+            - It is never ended. It belongs to the program, and without it no Spellbook could be built any more (GitHub
+              #517).
+            - Its research comes back while it is on, because only then does the record follow. Otherwise the next
+              checkpoint, or the next time somebody switches it on, would bring back what the failed run had put in.
+
+        Args:
+            root:
+                The live MutationResearch.
+            earlier_configuration:
+                The settings that it had before the run, or None when it had none. Then it keeps those of the run, and
+                the program's own replace them when it switches MutationResearch on.
+            earlier_research:
+                Its research sets from before the run: name -> `ResearchSet.describe_composition()`.
+
+        Returns:
+            None.
+        """
+        root.activate(hydrate_from_record=False)
+        root.load_recorded_composition(earlier_research)
+        root.deactivate()
+        if earlier_configuration is not None:
+            root.configure(earlier_configuration)
 
     def _replay_nexus(self) -> None:
         """
@@ -1728,11 +1927,10 @@ class RestoreEngine(Cleanable):
               "disabled" replays enable-then-disable (both acts are the
               recorded history); a final "CLEANED" or legacy "cleaned" skips the rebuild with
               an honest report (the world sealed AFTER its Nexus died).
-            - A Nexus that is ALREADY active (a live-world load) is
-              deactivated first: an active Nexus refuses reconfiguration
-              (0.2.8210), and a world-scope load replaces the world, so the
-              deactivation is a truthful recorded act - exactly as stage 3
-              does for MutationResearch.
+            - The live Nexus is off when this stage begins: a run that brings
+              one while it is active was refused before the first stage
+              (GitHub #499). Its settings are replaced. When the run fails,
+              they come back (`_switch_nexus_off`).
 
         Returns:
             None.
@@ -1769,20 +1967,45 @@ class RestoreEngine(Cleanable):
                 ),
             )
         nexus = Nexus()
-        # Live-world loads (LoadGate authority spans make them real): an
-        # ALREADY active Nexus refuses reconfiguration, and a world-scope
-        # load REPLACES the world - deactivate first (a truthful recorded
-        # act, as stage 3 does for MutationResearch), then activate the
-        # reloaded configuration.
-        if nexus.activated:
-            nexus.deactivate()
-        nexus.activate(configuration)
+        # An active Nexus was refused before the first stage. Should another
+        # thread have switched it on since then, `configure` raises, and this
+        # run leaves it alone. Only from here on is there something to take back.
+        earlier_configuration = nexus.configuration if nexus.configured else None
+        nexus.configure(configuration)
+        self._record_way_back(
+            "nexus", functools.partial(self._switch_nexus_off, nexus, earlier_configuration),
+        )
+        nexus.activate()
         if self._nexus_state_name == "disabled":
             # Recorded history: the world sealed with a disabled Nexus -
             # enable-then-disable replays both truthful acts.
             nexus.deactivate()
-        self._record_built_unit("nexus", nexus)
         self._report.record_built("nexus")
+
+    @staticmethod
+    def _switch_nexus_off(nexus: Nexus, earlier_configuration: Optional[NexusConfiguration]) -> None:
+        """
+        Internal
+
+        Take stage 4 back when the run fails: Nexus is off again, with the settings that it had before.
+
+        Contract:
+            - It is never ended. It belongs to the program, and without it no Spellbook could be built any more (GitHub
+              #517).
+
+        Args:
+            nexus:
+                The live Nexus.
+            earlier_configuration:
+                The settings that it had before the run, or None when it had none. Then it keeps those of the run, and
+                the program's own replace them when it switches Nexus on.
+
+        Returns:
+            None.
+        """
+        nexus.deactivate()
+        if earlier_configuration is not None:
+            nexus.configure(earlier_configuration)
 
     def _replay_frames(self) -> None:
         """
@@ -1928,9 +2151,12 @@ class RestoreEngine(Cleanable):
               `live_frame_posture_kept_recorded_posture_skipped` for the frame
               (patch plane_load_claims_2026_12_17), as the Aether stage
               reports a configured root whose recorded payload it skipped.
-            - The frame is fetched or born through `Aether._ensure_frame`: on the
+            - The frame is fetched or born through `_frame_to_build_in`: on the
               loading thread nested under the load's plane session (0.2.8341), on
               an enrolled restore worker covered by its claim - never waiting on it.
+              It is always a new one when the record brings the frame itself. Only
+              a saved conduit goes into a live frame, so the shortfall above is
+              about one of these (GitHub #499).
             - Posture construction belongs to the callers: the frames
               stage RELOADS recorded twins via
               AethericFrameConfiguration.from_recorded_posture; the
@@ -1946,12 +2172,7 @@ class RestoreEngine(Cleanable):
         Returns:
             None.
         """
-        from melder.aether.aether import Aether
-
-        # Deliberate private seam (same class as frame._conduit_cloud in
-        # the cluster stage): Aether exposes no public frame accessor yet;
-        # the public-accessor follow-up is tracked in the story ticket.
-        frame = Aether()._ensure_frame(frame_name)
+        frame = self._frame_to_build_in(frame_name)
         # Checked BEFORE the bind, which cleans the attempted posture when it
         # conflicts: a live frame of this name frozen under another posture
         # keeps it, and the record's posture is reported as not applied.
@@ -1963,6 +2184,32 @@ class RestoreEngine(Cleanable):
             )
         frame.bind_frame_configuration(posture)
         self._postured_frames.add(frame_name)
+
+    def _frame_to_build_in(self, frame_name: str) -> AethericFrame:
+        """
+        Internal
+
+        Return the live frame of this name, or create it.
+
+        Contract:
+            A frame that this run creates ends with it when the run fails. One that was there before is never ended.
+
+        Args:
+            frame_name:
+                Canonical frame name.
+
+        Returns:
+            AethericFrame: The live frame.
+        """
+        from melder.aether.aether import Aether
+
+        aether = Aether()
+        frame = aether.find_frame(frame_name)
+        if frame is None:
+            # Deliberate private seam: Aether creates frames for its own parts only.
+            frame = aether._ensure_frame(frame_name)
+            self._record_built_unit("frame", frame)
+        return frame
 
     def _replay_books_and_binds(self) -> None:
         """
@@ -2735,8 +2982,6 @@ class RestoreEngine(Cleanable):
         Returns:
             None.
         """
-        from melder.aether.aether import Aether
-
         cluster_name = payload.get("cluster_name")
         frame_name = str(payload.get("frame_name", "default"))
         if cluster_name is None:
@@ -2744,7 +2989,7 @@ class RestoreEngine(Cleanable):
                 "cluster", cluster_id, "recorded_cluster_has_no_name"
             )
             return
-        frame = Aether()._ensure_frame(frame_name)
+        frame = self._frame_to_build_in(frame_name)
         # NOTE (public_cloud_seams 2026-07-12): the documented
         # private seam here retired - the frame now exposes a public
         # conduit_cloud accessor and the cloud a has_cluster_name
@@ -3179,9 +3424,11 @@ class RestoreEngine(Cleanable):
 
     def _teardown_built(self) -> None:
         """
-        Tear down every unit this run built, newest first.
+        Take back everything this run has built or changed, newest first.
 
         Contract:
+            - Ends what the run has built, its frames included, and switches Nexus and MutationResearch off again
+              (GitHub #517). What was there before the run is never ended.
             - Best-effort per unit (teardown must reach the bottom of the
               stack even when one cleanup raises); the run's failure is the
               caller-visible error, not teardown noise.
@@ -3190,10 +3437,9 @@ class RestoreEngine(Cleanable):
             None.
         """
         while self._built_stack:
-            _kind, unit = self._built_stack.pop()
+            _kind, take_back = self._built_stack.pop()
             try:
-                if not unit.cleaned:
-                    unit.cleanup()
+                take_back()
             except Exception:
                 # Best-effort by contract: the original stage error is the
                 # signal; teardown noise must not mask it.

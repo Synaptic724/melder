@@ -541,7 +541,9 @@ if checkpoint_id not in recorder.list_cached_checkpoint_ids():
 
 **A successful local flush does not prove remote receipt.** Default remote handling is lenient; use your persistence handler's independent acknowledgment/verification. Local cache is FIFO-bounded; another flush may evict older data. Each checkpoint holds the **whole recorded world**, so one ID is enough for a load (0.2.8356). Only those that an older Melder has saved also need the ones before them: reload the whole profile for these. Profiles partition recording windows; changing the active profile does not copy previous content, and checkpoint ID listing is a process-wide ledger read. [RESTORE], [CACHE], [PERSIST]
 
-**Controlled replay:** quiesce application work and ordinary lesser/SpellSpace acquisition/cleanup; retire conflicting live roots only with host authorization. Keep the recorder alive for in-memory replay, or configure storage and reload the checkpoint after a process restart. Do not unconditionally destroy a production world just because load reports a collision.
+**A load never builds over something that is there** (0.2.8359). It refuses with a `RuntimeError` before it builds anything, names each thing in the way, and says how to clear it: a live frame of a saved name (also an empty one), a taken conduit or cluster name, a class that is already bound, a module with other code, or an active Nexus or MutationResearch that the checkpoint also holds. So a checkpoint with a Nexus cannot be loaded from inside a room, because the room needs its Nexus active; a saved piece (`restore_formation`) can. A load that fails halfway takes back everything it has built. [RESTORE]
+
+**Controlled replay:** quiesce application work and ordinary lesser/SpellSpace acquisition/cleanup; retire conflicting live roots, and their frames, only with host authorization. Keep the recorder alive for in-memory replay, or configure storage and reload the checkpoint after a process restart. Do not unconditionally destroy a production world just because load reports a collision.
 
 ```python
 # PRECONDITION: authorized, quiescent target; the checkpoint is in this process's ledger.

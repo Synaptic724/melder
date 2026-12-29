@@ -8,7 +8,8 @@ collides with the DevOps TransactionMediator).
 Every load runs plan -> map -> verdict -> execute: LoadAdmission BUILDS the
 declarative LoadPlan, the ENGINE maps it (authoritative folded preflight -
 the only seam owning folded truth, so no fold logic is duplicated here) and
-GATES it (blockers refuse before any replay), and LoadAdmission ADJUDICATES
+GATES it (blockers refuse before any replay, and so does anything that the
+load brings and that is there already - `LoadCollisions`), and LoadAdmission ADJUDICATES
 the resulting report per scope (conduit/frame loads reclassify the
 scope-blind frame-posture and mutation-research warnings into an
 expected-for-scope admission view without ever rewriting the raw findings).
@@ -24,7 +25,6 @@ from melder.crystallizer.crystal_loader_system.load_plan import LoadPlan
 from melder.crystallizer.crystals.spell_crystal import SpellCrystal
 
 if TYPE_CHECKING:
-    from melder.aether.aether import Aether
     from melder.utilities.synchronization.phase_scheduler import (
         PhaseScheduler,
     )
@@ -52,13 +52,11 @@ class LoadAdmission(Cleanable):
           additive "admission" payload only.
         - Formation windows are minted here in the canonical kind order
           (moved from the ledger in S4) so folds see parents first.
-        - A saved frame is loaded whole, and only where no live frame has
-          its name: `execute_plan` refuses it before anything is built (owner
-          decision, 2026-12-28, GitHub #416). A saved conduit loads into a
-          live frame.
-        - The persistence record and optional `Aether` host are borrowed;
-          admission never cleans either collaborator and never creates a frame
-          merely to look for one.
+        - Nothing is built over something that is there: the engine asks
+          `LoadCollisions`, and refuses a checkpoint and a saved piece alike
+          (owner decision, 2026-12-29, GitHub #499). What is free loads, also
+          a saved conduit into a live frame.
+        - The persistence record is borrowed, and never cleaned here.
 
     Threading:
         Thread-confined to its owning CrystalLoaderSystem, which
@@ -76,15 +74,13 @@ class LoadAdmission(Cleanable):
         The admission pipeline of THE UNFOLD: it turns a declarative `LoadPlan` into a gated
         engine run and a scope-adjudicated view (plan -> map -> verdict -> execute -> remember;
         renamed from BootMediator in S4). It mints formation windows in canonical kind order so
-        folds see parents first, and borrows the record plus an optional `Aether` host without
-        cleaning either.
+        folds see parents first, and borrows the record without cleaning it.
 
     System Context:
         Crystallizer layer (position 2). The verdict law lives here: the engine always runs
         `refuse_on_blockers=True`, so blocker refusal is standard admission, not an opt-in; and
         adjudication is a VIEW - raw preflight findings are never rewritten, scope-expected
-        warnings are only RECLASSIFIED into the additive "admission" payload. It never creates a
-        frame merely to look for one.
+        warnings are only RECLASSIFIED into the additive "admission" payload.
 
     AGENT_ACCESS: internal
 
@@ -103,14 +99,9 @@ class LoadAdmission(Cleanable):
 
     __slots__ = Cleanable.__slots__ + [
         "_persistence_system",
-        "_aether",
     ]
 
-    def __init__(
-            self,
-            persistence_system: PersistenceSystem,
-            aether: Optional["Aether"] = None,
-    ) -> None:
+    def __init__(self, persistence_system: PersistenceSystem) -> None:
         """
         Initialize the admission plane over one borrowed record.
 
@@ -118,14 +109,6 @@ class LoadAdmission(Cleanable):
             persistence_system:
                 The crystallizer's record (borrowed; used for chain
                 detachment only, never cleaned here).
-            aether:
-                Optional borrowed Aether singleton (S1 load-scope
-                maturity): when supplied, formation loads run the HOST
-                preflight - live-world collision checks (frame presence,
-                conduit and cluster name collisions) - before any replay,
-                and a saved frame is refused when a live frame has its name.
-                None = bare-record posture: no host to check, host preflight
-                reports empty (unit suites over records).
 
         Returns:
             None.
@@ -137,15 +120,14 @@ class LoadAdmission(Cleanable):
         if persistence_system is None:
             raise TypeError("persistence_system cannot be None.")
         self._persistence_system: PersistenceSystem = persistence_system
-        self._aether: Optional["Aether"] = aether
 
     def cleanup(self) -> None:
         """
-        Idempotently dereference the borrowed record and host.
+        Idempotently dereference the borrowed record.
 
         Contract:
-            Terminal for this admission object. Neither collaborator is owned,
-            so cleanup does not clean the persistence record or `Aether`.
+            Terminal for this admission object. The record isn't owned, so
+            cleanup does not clean it.
 
         Returns:
             None.
@@ -162,7 +144,6 @@ class LoadAdmission(Cleanable):
             return
         self._cleaned = True
         del self._persistence_system
-        del self._aether
 
     # ------------------------------------------------------------------
     # PLAN
@@ -236,7 +217,7 @@ class LoadAdmission(Cleanable):
                 Optional frame the load should aim at instead of the
                 recorded identity. None = keep the recorded frame.
             skip_existing:
-                When True, host name-collision blockers downgrade to
+                When True, taken conduit and cluster names downgrade to
                 "skipped_existing" and the engine runs its skip lanes.
 
         Returns:
@@ -368,17 +349,15 @@ class LoadAdmission(Cleanable):
         Contract:
             - The engine refuses "blockers" verdicts BEFORE any replay
               (standard admission; teach-grade error names the rows).
-            - A saved frame whose name a live frame has is refused first of
-              all, with or without skip_existing (`_refuse_existing_frame`).
-            - S1 HOST PREFLIGHT (conduit/frame scopes, live host wired):
-              live-world collision findings are computed FIRST; host
-              blockers refuse pre-replay unless the plan carries
-              skip_existing (which downgrades them to "skipped_existing"
-              and arms the engine's skip lanes).
+            - Then it refuses when something that the load brings is there
+              already (`LoadCollisions`, GitHub #499), for every scope. With
+              skip_existing, taken conduit and cluster names are reported as
+              "skipped_existing" instead, and the engine runs its skip lanes.
             - The returned payload is the engine report's describe() plus
               the additive "admission" view (facade payloads stay
-              byte-compatible superset); the admission view gains the
-              additive "host" key.
+              byte-compatible superset); its "host" key holds what the look
+              at the live world found: the frames that the load has created
+              and the names that it skipped.
 
         Args:
             plan:
@@ -398,36 +377,12 @@ class LoadAdmission(Cleanable):
 
         Raises:
             RuntimeError:
-                If the admission plane was cleaned, a live frame has the
-                saved frame's name, admission refused the load
-                (host-collision or preflight blockers), or a replay stage
-                failed (after teardown; cause chained).
+                If the admission plane was cleaned, admission refused the load
+                (preflight blockers, or something that the load brings is there
+                already), or a replay stage failed (after teardown; cause
+                chained).
         """
         self.check_cleaned()
-        self._refuse_existing_frame(plan)
-        host_findings = self._preflight_host(plan)
-        host_blockers = [
-            row for row in host_findings
-            if row["severity"] == "blocker"
-        ]
-        if host_blockers and not plan.skip_existing:
-            raise RuntimeError(
-                "Load admission refused by host preflight ({0} blocker "
-                "row(s)): {1}".format(
-                    len(host_blockers),
-                    "; ".join(
-                        "{0} {1}={2}".format(
-                            row["check"], row["kind"], row["key"]
-                        )
-                        for row in host_blockers
-                    ),
-                )
-            )
-        if plan.skip_existing:
-            for row in host_findings:
-                if row["severity"] == "blocker":
-                    row["severity"] = "skipped_existing"
-
         # Lazy import: the engine drives runtime surfaces (3.14t-only
         # import chain) and must not burden plan-only usage.
         from melder.crystallizer.crystal_loader_system.restore_engine import (
@@ -445,6 +400,7 @@ class LoadAdmission(Cleanable):
         try:
             report = engine.restore()
             payload = report.describe()
+            host_findings = report.host_findings()
             report.cleanup()
         finally:
             if not engine.cleaned:
@@ -455,148 +411,9 @@ class LoadAdmission(Cleanable):
         )
         payload["admission"]["host"] = {
             "findings": host_findings,
-            "checked": self._aether is not None,
+            "checked": True,
         }
         return payload
-
-    def _refuse_existing_frame(self, plan: LoadPlan) -> None:
-        """
-        Refuse a whole saved frame when a live frame already has its name.
-
-        Purpose:
-            A saved frame isn't mixed into a live one (owner decision,
-            2026-12-28, GitHub #416). In an automatic frame, what came in
-            could not link or bind, and a load with a link in it failed there
-            halfway.
-
-        Contract:
-            - Frame scope only. A saved conduit loads into a live frame, and a
-              checkpoint replays a whole world, so both pass.
-            - Any live frame counts, whatever its mode is: also before its
-              first conjure, and after its last root has ended, because the
-              frame stays then. The error says how to free its name.
-            - `skip_existing` makes no difference: it is for names that are
-              taken inside a frame.
-            - Asks `Aether.find_frame`, which never creates a frame. No other
-              thread can create one of this name after the check, because the
-              load holds its plane claim until it ends.
-            - No host wired (self._aether is None) -> nothing to check.
-
-        Args:
-            plan:
-                The plan about to run. A retargeted window carries the target's
-                name, so that is the name that has to be free.
-
-        Returns:
-            None.
-
-        Raises:
-            RuntimeError:
-                If a live frame has the name. Nothing has been built by then,
-                and the live frame is untouched.
-        """
-        if self._aether is None or plan.scope != "frame":
-            return
-        for frame_name in dict(dict(plan.chain[0].get("payloads", {})).get("frame", {})):
-            if self._aether.find_frame(str(frame_name)) is not None:
-                raise RuntimeError(
-                    "Load refused: the frame {0!r} already exists. A saved frame is only loaded where no "
-                    "frame of its name exists, so nothing was built and the live frame is unchanged. If nothing "
-                    "runs in that frame any more, clean it up first, and then load again. Otherwise load it before "
-                    "anything creates that frame, for example right after a restart.".format(str(frame_name))
-                )
-
-    def _preflight_host(self, plan: LoadPlan) -> List[Dict[str, object]]:
-        """
-        Compute live-world collision findings for one formation plan.
-
-        Contract:
-            - Conduit/frame scopes only; world loads replay onto fresh
-              boots and skip host checks entirely.
-            - NEVER creates frames: frame presence reads the Aether
-              registry directly (documented private seam - the
-              crystallizer is Aether-owned; under lazy frames an
-              _ensure_frame probe would BIRTH the frame it checks for).
-            - Checks: frame missing -> "info" (replay creates it; a saved
-              frame whose name is taken was refused before this, see
-              `_refuse_existing_frame`); conduit name collision -> "blocker";
-              cluster name collision -> "blocker". Both collision checks use
-              the frame's public `conduit_cloud` accessor and public name
-              probes.
-            - No host wired (self._aether is None) -> empty findings.
-
-        Args:
-            plan:
-                The plan whose single window is checked against the host.
-
-        Returns:
-            List[Dict[str, object]]:
-                Rows of {"check", "severity", "kind", "key", "detail"}.
-        """
-        if self._aether is None or plan.scope == "world":
-            return []
-        findings: List[Dict[str, object]] = []
-        window = plan.chain[0]
-        payloads = dict(window.get("payloads", {}))
-        frames = self._aether._aetheric_frames
-
-        for frame_name in dict(payloads.get("frame", {})):
-            if frames.get(str(frame_name)) is None:
-                findings.append({
-                    "check": "frame_missing", "severity": "info",
-                    "kind": "frame", "key": str(frame_name),
-                    "detail": "replay postures it into existence",
-                })
-
-        book_frames = {
-            str(book_key): str(dict(book).get("frame_name", "default"))
-            for book_key, book in dict(
-                payloads.get("spellbook", {})
-            ).items()
-        }
-        for conduit_key, conduit_payload in dict(
-                payloads.get("conduit", {})
-        ).items():
-            recorded_name = dict(conduit_payload).get("conduit_name")
-            if recorded_name is None:
-                continue
-            host_frame = frames.get(book_frames.get(
-                str(dict(conduit_payload).get("spellbook_id")), "default"
-            ))
-            if host_frame is None:
-                continue
-            if host_frame.conduit_cloud.has_conduit_name(
-                    str(recorded_name)
-            ):
-                findings.append({
-                    "check": "conduit_name_taken", "severity": "blocker",
-                    "kind": "conduit", "key": str(conduit_key),
-                    "detail": "name={0}".format(recorded_name),
-                })
-
-        for cluster_key, cluster_payload in dict(
-                payloads.get("cluster", {})
-        ).items():
-            cluster_name = dict(cluster_payload).get("cluster_name")
-            if cluster_name is None:
-                continue
-            host_frame = frames.get(str(
-                dict(cluster_payload).get("frame_name", "default")
-            ))
-            if host_frame is None:
-                continue
-            # NOTE (public_cloud_seams 2026-07-12): the documented
-            # private seam retired - the cloud now exposes
-            # has_cluster_name.
-            if host_frame.conduit_cloud.has_cluster_name(
-                    str(cluster_name)
-            ):
-                findings.append({
-                    "check": "cluster_name_taken", "severity": "blocker",
-                    "kind": "cluster", "key": str(cluster_key),
-                    "detail": "name={0}".format(cluster_name),
-                })
-        return findings
 
     @staticmethod
     def _adjudicate_for_scope(

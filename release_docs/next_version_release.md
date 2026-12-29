@@ -1,4 +1,4 @@
-# Melder 0.2.8358
+# Melder 0.2.8359
 
 **Unreleased**
 
@@ -496,9 +496,9 @@ The waiting thread goes on once the load ends. Nexus's create of a frame the loa
 plane's limit (30 seconds) raises `RuntimeError` naming the load's claim. Getting a frame that already exists never
 waits, and a load that nothing races restores what it always did.
 
-When a frame of a recorded name already exists with a settled posture other than the recorded one, the load keeps the
-live posture, as before, and its report now says so: the shortfall `live_frame_posture_kept_recorded_posture_skipped`
-for that frame.
+When a saved conduit goes into a live frame with a settled posture other than the one that it was saved with, the load
+keeps the live posture, as before, and its report now says so: the shortfall
+`live_frame_posture_kept_recorded_posture_skipped` for that frame.
 
 ## Auto-pruning weak containers no longer fail, slow down or remove the wrong element
 
@@ -563,22 +563,42 @@ longer opens every file at every save. With 100 checkpoints, finding the oldest 
 And two processes that save at the same time no longer fail with a `FileNotFoundError`, when both want to delete the
 same file.
 
-## A saved frame is only loaded where no frame of its name exists
+## A load never builds over something that is there
 
-**Breaking change:** `Crystallizer.restore_formation` refuses a formation of a whole frame when a frame of that name
-already exists (GitHub issue #416). It raises `RuntimeError` before anything is built, names the frame, and leaves the
-live one as it is. That holds whatever mode the live frame is in, before its first conjure as well, and also with
-`skip_existing=True`, which is for conduit and cluster names that are taken. With `target_frame_name`, the target's name
-has to be free.
+**Breaking change:** `Crystallizer.load_checkpoint` and `Crystallizer.restore_formation` look for everything that they
+would bring before they build anything. When something of it is there already, they raise `RuntimeError`, name each
+thing in the way and how to clear it, and leave what is alive as it is (GitHub issues #416 and #499). In the way are:
 
-Until now the saved frame was mixed into the live one. In an automatic frame, what came in could not link or bind, and a
-saved frame that held a link failed halfway and was torn down again. The report was meant to warn about the two modes,
-but the check read the record under a wrong name, so the warning never came.
+- a frame of a saved name, also an empty one. With `target_frame_name`, the target's name has to be free;
+- a conduit, a named lesser conduit or a cluster whose name is taken in the frame that it goes into;
+- a class or a function that is bound already, anywhere in the program, or whose address another spell has in that
+  frame. With `with_process_wide_unique_spell_ids(False)`, only the same frame counts;
+- a module that an agent has written, when one of its name is loaded with other code;
+- an active Nexus or MutationResearch, when the checkpoint holds one, too.
 
-To upgrade, load a saved frame before anything creates a frame of its name, for example right after a restart. A frame
-stays after its last conduit has ended. So when nothing runs in it any more, clean it up with
-`Aether().find_frame(name).cleanup()`, and then load. The error says that, too. Nothing changes for a formation of one
-conduit, which still loads into a live frame, or for `load_checkpoint`.
+Until now, a checkpoint built into a live frame of the same name and said "complete". It replaced the settings of an
+active Nexus and the research of an active MutationResearch, and used the live code of an agent's module instead of the
+saved one. A saved frame was mixed into a live one of its name. And a class that was bound already let the load fail
+halfway. What is free loads as before, for example a saved conduit into a live frame.
+
+A start with `CrystallizerBootstrap` in a new process works as before. To upgrade a program that loads later:
+
+- Load before the program builds anything, and before it switches Nexus or MutationResearch on.
+- To load a world back in the process that has just ended it, end its frame, too, because a frame stays after its last
+  conduit has ended: `Aether().find_frame(name).cleanup()`. When Nexus or MutationResearch was saved with it, switch
+  that one off with `Nexus().deactivate()` or `MutationResearch().deactivate()`.
+- `restore_formation(..., skip_existing=True)` still builds a saved conduit without its name when that is taken. It is
+  for names only, so a class that is bound already refuses the load with it, too.
+
+## A load that fails leaves nothing behind
+
+A load can fail halfway, for example when a class has changed since the save and the saved wiring doesn't fit it any
+more. Until now, its frame stayed, empty, and couldn't be configured again. And when the checkpoint held a Nexus or a
+MutationResearch, the failed load ended the program's own, and no Spellbook could be built in that process any more:
+"There is no live Nexus" (GitHub issue #517).
+
+Now the load takes back everything that it has built, its frames included. Nexus and MutationResearch are off again,
+with the settings and the research that they held before. So the program can load again, or build its world anew.
 
 ## `bind_inactive` refuses what `bind` refuses
 
@@ -613,9 +633,10 @@ The docstrings of `Conduit.cleanup_spell`, `Conduit.validate_resolution`, `Spell
 that are running in a frame. The expert guide on structural operations has a section on cleaning up a spell beside other
 threads (GitHub issue #391).
 
-The docstrings of `Crystallizer.restore_formation` and of the internal `LoadAdmission` and `CrystalLoaderSystem` say
-when a saved frame is refused, and the expert lesson "Restore and cold boot" says where a saved conduit and a saved
-frame can be loaded (GitHub issue #416).
+The docstrings of `Crystallizer.load_checkpoint`, `Crystallizer.restore_formation` and `CrystallizerBootstrap`, and of
+the internal `RestoreEngine`, `LoadAdmission` and `CrystalLoaderSystem`, say what is in the way of a load, and what a
+load that fails takes back. The guide "Restore and cold boot" has a section on it, and the README, the troubleshooting
+page, the operating sheet for agents and three expert lessons follow the rule (GitHub issues #416, #499 and #517).
 
 The docstrings of `Conduit.transfer_spell_ownership`, and of the internal `ConduitWard`, `TransferOfOwnership`,
 `Creations`, `ManagedSpellQuantity` and `AethericFrame`, say what a link's end drops, what a transfer refuses, and in
@@ -700,9 +721,9 @@ lessons say that each checkpoint holds the whole recorded world, and what that t
 expert lesson "A world that outlives its own runtime" names the real reason why its load is refused when it runs as a
 script: its class lives in the script itself, and nobody can import that again (GitHub issue #512).
 
-The internal-bind guard manifest holds 648 entries (639 at 0.2.8330): the new value records `ChangeRecord`
+The internal-bind guard manifest holds 649 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts`, the frame's `RunningChecks`, the Aether's
-`StorageFolders` and its error `StorageFolderError` joined it.
+`StorageFolders` and its error `StorageFolderError`, and the loader's `LoadCollisions` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8358.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8359.

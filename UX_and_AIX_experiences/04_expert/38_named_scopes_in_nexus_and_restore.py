@@ -7,8 +7,9 @@ GOAL: Observe named lesser scopes through Nexus, then restore their recorded str
       it does not save application instances or their mutable contents.
 SURFACE EXERCISED: md.Crystallizer.activate / create_checkpoint / load_checkpoint,
                    md.Spellbook.configure_aether_frame / bind / conjure,
-                   md.Nexus.activate / create_rift, md.Rift.create_frame_link /
-                   refresh_runtime_projections, capability create_lesser_conduit /
+                   md.Nexus.activate / deactivate / create_rift / remove_rift,
+                   md.Rift.create_frame_link / refresh_runtime_projections,
+                   capability create_lesser_conduit /
                    get_conduit_by_name, md.Conduit.get_conduit_cloud / cleanup.
 VERIFY: Requires a complete successful in-memory checkpoint replay. No exception is
         treated as success. A cold process restart additionally needs flush/reload.
@@ -29,8 +30,8 @@ def open_observer(name: str) -> md.Rift:
     """Open a capability room on the already-published named-jobs world.
 
     Contract:
-        Nexus configuration must already allow the target frame. The returned Rift
-        is caller-owned and must be cleaned before tearing down its observed world.
+        Nexus configuration must already allow the target frame. The caller ends the
+        returned Rift with Nexus.remove_rift before tearing down its observed world.
     Args:
         name: Unique name for this observer.
     Returns:
@@ -47,6 +48,8 @@ def main() -> None:
     """Capture a live named hierarchy, retire it and rebuild fresh structural identities.
 
     Contract:
+        The world is retired completely before the load, its frame included, and
+        Nexus is off: a load never builds over something that is there.
         Single-threaded: no scope acquisition/return races with load_checkpoint.
         The recorder remains alive, so this demonstrates in-memory replay; flush
         and reload are required when crossing process teardown instead.
@@ -92,9 +95,12 @@ def main() -> None:
         checkpoint = recorder.create_checkpoint()
         print("Checkpoint captured names and unnamed supporting ancestry, not notebook contents.")
     finally:
-        observer.cleanup()
+        nexus.remove_rift(observer.id)
         root.permanent_cleanup()
 
+    # The frame outlives its last root, and the checkpoint brings a Nexus of its own.
+    md.Aether().find_frame("named-jobs").cleanup()
+    nexus.deactivate()
     report = recorder.load_checkpoint(checkpoint)
     assert report["status"] == "complete"
     cloud = md.Aether().get_conduit_cloud("named-jobs")
@@ -113,7 +119,7 @@ def main() -> None:
         print("Restore rebuilt named scopes with fresh IDs and retained the unnamed ancestor.")
         print("A new meld creates an empty notebook; earlier application data is not restored.")
     finally:
-        restored_observer.cleanup()
+        nexus.remove_rift(restored_observer.id)
         restored_root.permanent_cleanup()
 
 

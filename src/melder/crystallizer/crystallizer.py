@@ -2500,9 +2500,9 @@ class Crystallizer(Cleanable):
             the formation - not the world - with the engine's normal
             all-or-nothing and shortfall semantics. S1 load-scope
             maturity: a saved conduit COMPOSES into a live world -
-            optionally retargeted onto another frame, optionally skipping
-            host name collisions instead of refusing on them. A whole
-            saved frame loads only where no frame of its name exists.
+            optionally retargeted onto another frame, optionally built
+            without the names that are taken there. A whole saved frame
+            loads only where no frame of its name exists.
 
         Contract:
             - REQUIRES AN ACTIVATED CRYSTALLIZER: it calls the activation guard before
@@ -2512,13 +2512,19 @@ class Crystallizer(Cleanable):
             - THREE-STAGE: the asset side loads the stored record, the loader mints a
               SCOPED PLAN, and a gated engine runs it. The ledger deliberately no
               longer replays anything itself.
-            - A SAVED FRAME NEEDS A FREE NAME: when a live frame already has it - the
-              target's name when `target_frame_name` is given - the load raises before
-              anything is built and leaves the live frame as it is, whatever its mode
-              (owner decision, 2026-12-28, GitHub #416). Until 0.2.8346 it was mixed into
-              the live frame. A frame stays after its last root has ended, so clean up an
-              empty one first (`AethericFrame.cleanup()`). A saved conduit still loads into
-              a live frame.
+            - NEVER OVER SOMETHING THAT IS THERE: the load raises before anything is built,
+              and leaves what is alive as it is (owner decisions, 2026-12-28 and 2026-12-29,
+              GitHub #416 and #499). In the way are a live frame of a saved frame's name (the
+              target's name when `target_frame_name` is given), empty or not and whatever its
+              mode; a conduit or cluster name that is taken in the live frame; a class or
+              function that is bound already, or whose address another spell has; and a module
+              that an agent has written, loaded with other code. The error names each of them
+              and how to clear it. A frame stays after its last root has ended, so clean up an
+              empty one first (`AethericFrame.cleanup()`). A saved conduit loads into a live
+              frame beside what is there.
+            - A LOAD THAT FAILS LEAVES NOTHING BEHIND (GitHub #517): everything that it has
+              built is taken back, also a frame that it has made. A frame that was there before
+              is never ended.
             - Restoration is PLANNED AND GATED rather than a blind replay, so it can
               legitimately refuse or partially apply - read the result rather than
               assuming a full restore.
@@ -2536,12 +2542,13 @@ class Crystallizer(Cleanable):
                 of its recorded frame (the rewrite happens in the
                 detached window; the stored record is never mutated).
             skip_existing:
-                When True, host name-collision blockers downgrade to
+                When True, taken conduit and cluster names downgrade to
                 "skipped_existing" in the admission view and the engine
                 runs its skip lanes (a taken conduit name builds unnamed
                 with a shortfall; an existing cluster is reused and
-                recorded members join it). It doesn't let a saved frame
-                into a live frame of its name.
+                recorded members join it). It is for names only: a live
+                frame of a saved frame's name and a class that is bound
+                already refuse the load all the same.
 
         Returns:
             Dict[str, object]: The detached restore report (+ "admission"
@@ -2549,9 +2556,9 @@ class Crystallizer(Cleanable):
 
         Raises:
             RuntimeError: If crystallizer is cleaned or not yet active,
-                a live frame has the saved frame's name, admission refused
-                the load (host-collision or preflight blockers), or the
-                replay failed (torn down; cause chained).
+                the piece can't be rebuilt here, something that it brings
+                is there already, or the replay failed (torn down; cause
+                chained).
             KeyError: If the formation does not exist.
             ValueError: If a retarget hits a multi-frame window or an
                 invalid target name.
@@ -3182,6 +3189,18 @@ class Crystallizer(Cleanable):
             line.
 
         Contract:
+            NEVER OVER SOMETHING THAT IS THERE (0.2.8359, GitHub #499): the load is
+            refused before it builds anything when a frame of a recorded name is
+            alive, empty or not, when a recorded class or function is bound already,
+            when a module that an agent has written is loaded with other code, or
+            when the checkpoint holds a Nexus or a MutationResearch and the live one
+            is active. The error names each of them and how to clear it. So load
+            before the program builds anything, or end what is in the way first. A
+            frame stays after its last root has ended
+            (`Aether().find_frame(name).cleanup()`).
+            A LOAD THAT FAILS LEAVES NOTHING BEHIND (GitHub #517): everything that it
+            has built is taken back, its frames included. Nexus and MutationResearch
+            are off again, as before the load.
             The owned loader builds a world-scoped `LoadPlan`, claims
             Aether's load authority for the replay span, refuses blocker
             verdicts before activation, and always releases authority.
@@ -3202,8 +3221,10 @@ class Crystallizer(Cleanable):
 
         Raises:
             RuntimeError:
-                If crystallizer is cleaned or not yet active, or a replay
-                stage failed (after teardown; original error chained).
+                If crystallizer is cleaned or not yet active, the checkpoint
+                can't be rebuilt here, something that it brings is there already,
+                or a replay stage failed (after teardown; original error
+                chained).
             KeyError:
                 If no checkpoint exists under `checkpoint_id`.
         """

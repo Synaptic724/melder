@@ -13,8 +13,15 @@ GOAL: SEAL A WORLD, THEN UNFOLD IT AGAIN. Expert 01 taught the pod-boot
         load_checkpoint(id)                     -> UNFOLD into the runtime
       Only the last one touches the live world. The first four move a
       record around; `load_checkpoint` is the boot verb.
-      The lesson retires its original root before replay so the saved root name
-      and binding identities are available. The recorder itself stays alive.
+
+      A LOAD NEVER BUILDS OVER SOMETHING THAT IS THERE
+      Before it builds anything, it looks for everything that it would
+      bring: frames, conduit and cluster names, bound classes, an active
+      Nexus or MutationResearch. When one is taken, it refuses, and the
+      error names EACH of them and how to clear it. A new process has
+      nothing in the way. This lesson loads in the same process, so it
+      ends its root, meets the refusal, and clears what that names. The
+      recorder itself stays alive.
 
       A RESTORE IS NOT A RESURRECTION, AND THE REPORT SAYS SO
       `load_checkpoint` hands back a RestoreReport carrying:
@@ -162,9 +169,27 @@ def main() -> None:
     print("reload_cached_checkpoint -> the checkpoint's own summary")
     print("  still no live object touched; that is the NEXT verb")
 
-    # 5. THE BOOT VERB. Release the old runtime's name and binding claims first;
-    # the sealed checkpoint remains in the living recorder, and needs no other.
+    # 5. THE BOOT VERB, and its first answer is no. The root has ended, but
+    # its frame outlives it, and the research that was saved with this world
+    # is still on.
     conduit.permanent_cleanup()
+    try:
+        crystallizer.load_checkpoint(second_id)
+    except RuntimeError as refusal:
+        reason = str(refusal)
+    else:
+        raise AssertionError("a load may never build over what is there")
+    assert "The frame 'restore-world' already exists" in reason, reason
+    assert "MutationResearch is active" in reason, reason
+    print()
+    print("load_checkpoint REFUSED, and built nothing. In the way:")
+    for line in reason.splitlines()[1:-1]:
+        print("  ", line[:88])
+
+    # Clear what it names, and load again. The sealed checkpoint remains in
+    # the living recorder, and needs no other.
+    md.Aether().find_frame(FRAME).cleanup()
+    research.deactivate()
     report = crystallizer.load_checkpoint(second_id)
     assert report["status"] == "complete"
     restored_conduit = md.Aether().get_conduit_by_name("restore-root", FRAME)

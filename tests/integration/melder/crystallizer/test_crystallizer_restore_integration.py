@@ -422,7 +422,7 @@ def test_failed_replay_tears_the_partial_world_down(cache_root):
     Contract:
         A hand-built chain whose conduit twin carries an impossible policy
         fails the books_and_binds stage; the engine raises RuntimeError
-        naming the stage and the frame holds no leftover conduits.
+        naming the stage, and nothing is left, not even the frame.
     Returns:
         None.
     Raises:
@@ -470,8 +470,8 @@ def test_failed_replay_tears_the_partial_world_down(cache_root):
         engine.restore()
     assert "books_and_binds" in str(raised.value)
     engine.cleanup()
-    frame = Aether()._aetheric_frames["default"]
-    assert frame._conduits == {}
+    # The frame that the load had made is gone, too (GitHub #517).
+    assert Aether().list_frame_names() == ()
 
 
 def test_pre_patch_custody_without_gap_fields_still_restores(cache_root):
@@ -2303,8 +2303,8 @@ def test_parallel_driver_failure_tears_the_partial_world_down(cache_root):
         engine.cleanup()
         scheduler.cleanup()
     assert "level_" in str(raised.value)
-    frame = Aether()._aetheric_frames["default"]
-    assert frame._conduits == {}
+    # The frame that the load had made is gone, too (GitHub #517).
+    assert Aether().list_frame_names() == ()
 
 
 def test_roots_only_configuration_parallel_restores_a_sealed_world(
@@ -2409,22 +2409,21 @@ def test_unknown_checkpoint_refusal_releases_load_authority(cache_root):
     assert conduit is not None
 
 
-def test_reload_over_live_world_fails_atomically_and_releases_authority(
+def test_reload_over_live_world_is_refused_and_releases_authority(
         cache_root,
 ):
     """
     Purpose:
-        Safety wave 2: the all-or-nothing law when a PARALLEL load fails
-        over a LIVE world. World-scope loads skip host preflight by
-        contract (load_admission._preflight_host), so replaying a
-        checkpoint onto its own restored world fails mid-replay on the
-        named-conduit collision - the failing run must tear down ONLY its
-        own partial units, release authority, and leave the first restored
-        world standing.
+        Safety wave 2: a checkpoint is loaded a second time over the LIVE
+        world that its first load has built. Until 0.2.8358 the second load
+        failed halfway, on the first conduit name that was taken. Now it is
+        refused before it builds anything, because its frame exists (GitHub
+        #499). Either way it must release authority, and leave the first
+        restored world standing.
     Contract:
         - First load completes (parallel driver, plan present).
-        - Second load of the SAME checkpoint raises RuntimeError (stage
-          failure, cause chained).
+        - Second load of the SAME checkpoint raises RuntimeError, which
+          names the frame.
         - Gate released; the restored world's named conduits are still
           registered afterwards (public cloud probe).
     Returns:
@@ -2458,7 +2457,7 @@ def test_reload_over_live_world_fails_atomically_and_releases_authority(
     assert first["status"] == "complete"
     assert first["plan"]["level_count"] >= 2
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="The frame 'default' already exists"):
         crystallizer.load_checkpoint(checkpoint_id)
 
     assert Aether()._load_gate.is_held() is False
@@ -3014,7 +3013,7 @@ def test_saved_frame_loads_back_once_the_empty_frame_is_cleaned_up(cache_root: P
     rebooted = _boot_with_a_saved_frame_and_conduit()
     _live_book("automatic").conjure(name="resident").permanent_cleanup()
 
-    with pytest.raises(RuntimeError, match="clean it up first, and then load again"):
+    with pytest.raises(RuntimeError, match=r"end it with Aether\(\)\.find_frame\('default'\)\.cleanup\(\)"):
         rebooted.restore_formation("whole-frame")
     Aether().find_frame("default").cleanup()
     report = rebooted.restore_formation("whole-frame")
@@ -3086,7 +3085,7 @@ def test_wide_pool_chaos_tears_down_three_book_world(cache_root):
         concurrently, and the all-or-nothing teardown still leaves zero
         survivors.
     Contract:
-        RuntimeError names a level_N stage; the frame holds no conduits;
+        RuntimeError names a level_N stage; no frame is left;
         the report reads failed with the level stage.
     Returns:
         None.
@@ -3178,8 +3177,8 @@ def test_wide_pool_chaos_tears_down_three_book_world(cache_root):
     assert "level_" in str(raised.value)
     assert report_payload["status"] == "failed"
     assert str(report_payload["failed_stage"]).startswith("level_")
-    frame = Aether()._aetheric_frames["default"]
-    assert frame._conduits == {}
+    # The frame that the load had made is gone, too (GitHub #517).
+    assert Aether().list_frame_names() == ()
 
 
 def test_restored_borrower_melds_the_granted_spell(cache_root):

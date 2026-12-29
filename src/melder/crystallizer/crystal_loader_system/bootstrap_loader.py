@@ -35,6 +35,11 @@ class CrystallizerBootstrap(Cleanable):
     Contract:
         - Composes ONLY Crystallizer facades (the crystallizer owns its
           internals; the bootstrap owns the ORDER).
+        - Runs BEFORE the program builds anything of its own: a load never
+          builds over something that is there, so a frame of a saved name, a
+          class that is bound already, or an active Nexus or MutationResearch
+          that the checkpoint holds, too, refuses it, and the error says how to
+          clear it (0.2.8359, GitHub #499).
         - Single-use: bootstrap() consumes the builder.
         - A fresh-ever pod is LEGAL: no history anywhere boots an empty
           recording world (restored_checkpoint_id None, no error).
@@ -404,7 +409,9 @@ class CrystallizerBootstrap(Cleanable):
         Raises:
             RuntimeError:
                 If cleaned, already consumed, chain verification is broken,
-                folded admission finds blockers, or replay fails.
+                folded admission finds blockers, something that the checkpoint
+                brings is there already, or replay fails. A replay that fails
+                leaves nothing behind, so the program can build its world anew.
             ValueError/TypeError/KeyError:
                 Propagated from configuration activation, transport setup, or
                 selected profile/history operations. A damaged newest file raises a

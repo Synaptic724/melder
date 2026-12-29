@@ -1343,8 +1343,9 @@ not write the checkpoint to disk;
 `flush_checkpoint()` stores it in the local cache and uses external storage when
 configured. An application object's current fields are not serialized by either
 step. External upload failures are lenient by default, so a returned ID is not
-proof that a remote store received it. Before replaying into a live process,
-retire original runtime claims that would collide with the restored structure.
+proof that a remote store received it. A load never builds over something that
+is there: in a live process, end the original root and its frame first, or the
+load is refused and names what is in the way.
 
 To continue an existing profile, start with the bootstrap below. Each checkpoint
 holds the whole recorded world, so a load needs no other file, and runs never mix.

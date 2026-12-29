@@ -14,9 +14,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8358"
-SOURCE_SHA256 = "4f87fa7143fa3797a8b0b360fbb546c9e331d9d5562d73bdd720832696f4baa3"
-ENTRY_COUNT = 648
+BUILT_FOR_VERSION = "0.2.8359"
+SOURCE_SHA256 = "8e65c1e809f7e6e8f1cdb0dfc8375988fa0bb5f35e854ff817c02ce66de56044"
+ENTRY_COUNT = 649
 
 ENTRIES = (
     ('melder.aether.aether', 'Aether'),
@@ -428,6 +428,7 @@ ENTRIES = (
     ('melder.crystallizer.crystal_loader_system.crystal_loader_system', 'CrystalLoaderSystem'),
     ('melder.crystallizer.crystal_loader_system.graft_runner', 'GraftRunner'),
     ('melder.crystallizer.crystal_loader_system.load_admission', 'LoadAdmission'),
+    ('melder.crystallizer.crystal_loader_system.load_collisions', 'LoadCollisions'),
     ('melder.crystallizer.crystal_loader_system.load_plan', 'LoadPlan'),
     ('melder.crystallizer.crystal_loader_system.restore_engine', 'RestoreEngine'),
     ('melder.crystallizer.crystal_loader_system.restore_engine', 'RestoreReport'),

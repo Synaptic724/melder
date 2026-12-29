@@ -23,6 +23,43 @@ those that an older Melder has saved, up to 0.2.8355, hold what had changed, and
 together with the ones before them. For these, reload the whole profile with
 `reload_profile_from_cache(...)`, or let `CrystallizerBootstrap` do it.
 
+## A load never builds over something that is there
+
+Before a load builds anything, it looks for everything that it would bring. When something
+of it is taken, the load raises a `RuntimeError`, and your running program stays as it is.
+That goes for a checkpoint and for one saved piece:
+
+| What the load brings | It is taken when |
+| --- | --- |
+| A frame | A frame of its name exists, also an empty one |
+| A conduit, a named lesser scope or a cluster | The frame that it goes into has one of that name |
+| A class or a function | It is bound already, anywhere in the program. Or another spell has its place in that frame |
+| A module that an agent has written | A module of its name is loaded with other code |
+| Nexus or MutationResearch | The checkpoint holds one, and yours is active |
+
+So load before the program builds anything, as `CrystallizerBootstrap` does at a start. The
+error names everything that is in the way, and how to clear it. To load a world back in the
+program that has just ended it:
+
+```python
+root.permanent_cleanup()
+md.Aether().find_frame("ops").cleanup()   # a frame outlives its last conduit
+md.Nexus().deactivate()                    # only when it was saved with the world
+md.MutationResearch().deactivate()         # the same
+report = recorder.load_checkpoint(checkpoint_id)
+```
+
+- The load then replaces the settings of that Nexus, and the settings and the research sets
+  of that MutationResearch.
+- Where spell IDs count for each frame (`with_process_wide_unique_spell_ids(False)`), a class
+  that is bound in another frame isn't in the way.
+- The settings of the Aether itself stay yours, and the report says so.
+
+A load can still fail halfway, for example when a class has changed since the save and the
+saved wiring doesn't fit it any more. Then it takes back everything that it has built. Nexus
+and MutationResearch are off again, with what they held before. So the program can repair the
+cause and load again, or build its world anew.
+
 ## Start again after a restart
 
 `CrystallizerBootstrap` runs these steps in their order. It loads the newest checkpoint
@@ -70,17 +107,16 @@ live restore. Transaction load authority does not drain those pool cycles.
 `save_formation` keeps one conduit with its Spellbook, or a whole frame, under a name that you choose.
 `restore_formation` loads that piece again, and leaves the rest of the world alone:
 
-- A saved conduit loads into a live frame, beside what is already there. When its name is taken there, the load
-  raises before it builds anything. With `skip_existing=True`, the conduit is built without a name instead.
-- A saved frame loads only where no frame of its name exists. Otherwise the load raises before it builds anything, and
-  the live frame stays as it is. Load it before anything creates that frame, for example right after a restart. A
-  frame stays after its last conduit has ended, so when nothing runs in it any more, clean it up with
-  `Aether().find_frame("ops").cleanup()`, and then load again.
+- A saved conduit loads into a live frame, beside what is already there. When its name is taken there, the load is
+  refused. With `skip_existing=True`, the conduit is built without a name instead. That is for names only: a class
+  that is bound already refuses the load all the same.
+- A saved frame loads only where no frame of its name exists. With `target_frame_name`, it goes under another name.
+- A saved piece never brings a Nexus or a MutationResearch, so it loads while yours are active.
 
 ## Follow both demonstrations
 
-Expert 24 keeps the recorder alive and retires the original root before rebuilding it. Expert 27
-flushes, tears down the root, creates a new runtime, and reads the cache again.
+Expert 24 keeps the recorder alive, meets the refusal, and ends the original root and its frame before
+rebuilding them. Expert 27 flushes, tears down the root, creates a new runtime, and reads the cache again.
 The latter reports a refusal when you run it as a script: its class lives in the script
 itself, and that can't be imported again.
 A script finishing successfully therefore does not, on its own, prove a complete

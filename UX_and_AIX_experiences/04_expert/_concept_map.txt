@@ -608,6 +608,12 @@ ARC F COMPLETE (lessons 20-21) - the agent's bench, and many agents on
      flush_checkpoint -> reload_cached_checkpoint -> load_checkpoint.
      The first four move a RECORD around; `load_checkpoint` unfolds it
      into the live runtime.
+     A LOAD NEVER BUILDS OVER SOMETHING THAT IS THERE. A live frame of
+     a saved name, a class that is bound already, an active Nexus or
+     MutationResearch that the checkpoint holds, too: it refuses before
+     it builds anything, and names EACH of them and how to clear it. A
+     new process has nothing in the way. In the same process, end the
+     root AND its frame first - a frame outlives its last root.
      A RESTORE IS NOT A RESURRECTION. The RestoreReport carries status,
      built counts, SHORTFALL ENTRIES, and an IDENTITY TRANSLATION MAP -
      old id -> new id. Rebuilt objects get NEW identities, so the world

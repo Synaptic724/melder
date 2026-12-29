@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 2c28ea83cce68feeb095bb65495ef99045f53f6705a577aac5945e513ae0b6aa
-FILE COUNT: 1310
+SOURCE FINGERPRINT: f7075a357d864fb141fc4b9114bc370ab31ec3a11f1d8b068d773ce92c06d530
+FILE COUNT: 1312
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -159626,7 +159626,7 @@ END FILE: tests/integration/melder/crystallizer/test_crystallizer_record_lanes_i
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_crystallizer_restore_integration.py
-CONTENT SHA256: cd717577e22c288f097c38d91708e258a44df292294da95ce60043aa36a86eb6
+CONTENT SHA256: 662e62883c7f7d4ea5c4981614644747f28056c41d0af4a90b4d28eca2f4c487
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -160053,7 +160053,7 @@ def test_failed_replay_tears_the_partial_world_down(cache_root):
     Contract:
         A hand-built chain whose conduit twin carries an impossible policy
         fails the books_and_binds stage; the engine raises RuntimeError
-        naming the stage and the frame holds no leftover conduits.
+        naming the stage, and nothing is left, not even the frame.
     Returns:
         None.
     Raises:
@@ -160101,8 +160101,8 @@ def test_failed_replay_tears_the_partial_world_down(cache_root):
         engine.restore()
     assert "books_and_binds" in str(raised.value)
     engine.cleanup()
-    frame = Aether()._aetheric_frames["default"]
-    assert frame._conduits == {}
+    # The frame that the load had made is gone, too (GitHub #517).
+    assert Aether().list_frame_names() == ()
 
 
 def test_pre_patch_custody_without_gap_fields_still_restores(cache_root):
@@ -161934,8 +161934,8 @@ def test_parallel_driver_failure_tears_the_partial_world_down(cache_root):
         engine.cleanup()
         scheduler.cleanup()
     assert "level_" in str(raised.value)
-    frame = Aether()._aetheric_frames["default"]
-    assert frame._conduits == {}
+    # The frame that the load had made is gone, too (GitHub #517).
+    assert Aether().list_frame_names() == ()
 
 
 def test_roots_only_configuration_parallel_restores_a_sealed_world(
@@ -162040,22 +162040,21 @@ def test_unknown_checkpoint_refusal_releases_load_authority(cache_root):
     assert conduit is not None
 
 
-def test_reload_over_live_world_fails_atomically_and_releases_authority(
+def test_reload_over_live_world_is_refused_and_releases_authority(
         cache_root,
 ):
     """
     Purpose:
-        Safety wave 2: the all-or-nothing law when a PARALLEL load fails
-        over a LIVE world. World-scope loads skip host preflight by
-        contract (load_admission._preflight_host), so replaying a
-        checkpoint onto its own restored world fails mid-replay on the
-        named-conduit collision - the failing run must tear down ONLY its
-        own partial units, release authority, and leave the first restored
-        world standing.
+        Safety wave 2: a checkpoint is loaded a second time over the LIVE
+        world that its first load has built. Until 0.2.8358 the second load
+        failed halfway, on the first conduit name that was taken. Now it is
+        refused before it builds anything, because its frame exists (GitHub
+        #499). Either way it must release authority, and leave the first
+        restored world standing.
     Contract:
         - First load completes (parallel driver, plan present).
-        - Second load of the SAME checkpoint raises RuntimeError (stage
-          failure, cause chained).
+        - Second load of the SAME checkpoint raises RuntimeError, which
+          names the frame.
         - Gate released; the restored world's named conduits are still
           registered afterwards (public cloud probe).
     Returns:
@@ -162089,7 +162088,7 @@ def test_reload_over_live_world_fails_atomically_and_releases_authority(
     assert first["status"] == "complete"
     assert first["plan"]["level_count"] >= 2
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="The frame 'default' already exists"):
         crystallizer.load_checkpoint(checkpoint_id)
 
     assert Aether()._load_gate.is_held() is False
@@ -162645,7 +162644,7 @@ def test_saved_frame_loads_back_once_the_empty_frame_is_cleaned_up(cache_root: P
     rebooted = _boot_with_a_saved_frame_and_conduit()
     _live_book("automatic").conjure(name="resident").permanent_cleanup()
 
-    with pytest.raises(RuntimeError, match="clean it up first, and then load again"):
+    with pytest.raises(RuntimeError, match=r"end it with Aether\(\)\.find_frame\('default'\)\.cleanup\(\)"):
         rebooted.restore_formation("whole-frame")
     Aether().find_frame("default").cleanup()
     report = rebooted.restore_formation("whole-frame")
@@ -162717,7 +162716,7 @@ def test_wide_pool_chaos_tears_down_three_book_world(cache_root):
         concurrently, and the all-or-nothing teardown still leaves zero
         survivors.
     Contract:
-        RuntimeError names a level_N stage; the frame holds no conduits;
+        RuntimeError names a level_N stage; no frame is left;
         the report reads failed with the level stage.
     Returns:
         None.
@@ -162809,8 +162808,8 @@ def test_wide_pool_chaos_tears_down_three_book_world(cache_root):
     assert "level_" in str(raised.value)
     assert report_payload["status"] == "failed"
     assert str(report_payload["failed_stage"]).startswith("level_")
-    frame = Aether()._aetheric_frames["default"]
-    assert frame._conduits == {}
+    # The frame that the load had made is gone, too (GitHub #517).
+    assert Aether().list_frame_names() == ()
 
 
 def test_restored_borrower_melds_the_granted_spell(cache_root):
@@ -163445,8 +163444,823 @@ def test_graft_refuses_to_bind_its_recorded_spell_at_an_address_the_host_frame_s
 END FILE: tests/integration/melder/crystallizer/test_graft_refuses_an_address_the_host_frame_serves_integration.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/integration/melder/crystallizer/test_load_collides_with_nothing_integration.py
+CONTENT SHA256: 0ca2cbd55bb83ed0b6d04cb6bbd94184eee4810551f3b32976e259ee69e59b0e
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+A load never builds over something that is there, and a load that fails leaves nothing behind (GitHub #499 and #517).
+
+Until 0.2.8358 only a saved frame looked whether its place was free. A checkpoint built into a live frame of the same
+name and said "complete", replaced a live Nexus or MutationResearch without a word, and used an agent's live module
+instead of the saved one. When it failed halfway, it left an empty frame behind, and ended the program's Nexus or
+MutationResearch, so that no Spellbook could be built any more.
+
+The saved world is the same everywhere: the frame "ops" with the root "saved", which has Cart and Order bound, its named
+lesser "job", and the cluster "team". It is saved as a checkpoint, as the whole frame, and as the root alone.
+
+`Aether().cleanup()` ends everything, and the next Aether has an empty record, as a new process has.
+"""
+import hashlib
+import sys
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Callable, Dict, Iterator, List
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.aether_configuration import AetherConfiguration
+from melder.aether.aetheric_frame.conduit_cloud import ConduitCloud
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.meld.contracts.spell_map import SpellMap
+from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.crystallizer.configuration.crystallizer_configuration import CrystallizerConfiguration
+from melder.crystallizer.crystal_loader_system.restore_engine import RestoreEngine
+from melder.crystallizer.crystallizer import Crystallizer
+from melder.crystallizer.synthetic_module import SyntheticModule
+from melder.nexus.rift.rift import Rift
+
+CHECKPOINT = "checkpoint"
+FRAME = "frame"
+CONDUIT = "conduit"
+
+
+class Cart:
+    """Bound in the saved world."""
+
+
+class Order:
+    """Bound in the saved world. A test changes it, so that the saved world doesn't fit any more."""
+
+    def __init__(self) -> None:
+        """Take nothing, until a test changes it."""
+        self.is_new: bool = True
+
+
+class Shelf:
+    """Bound only in what is alive when the load comes."""
+
+
+class SavedWorld:
+    """
+    The saved world, and the ways to load it back.
+
+    It is saved in a run of its own. What a test does afterwards happens in the next run, with nothing alive.
+    """
+
+    def __init__(self, home: Path, process_wide_ids: bool = True, in_parallel: bool = True) -> None:
+        """
+        Build the world, and save it as a checkpoint, as a frame and as a conduit.
+
+        Args:
+            home: The Melder home, where both runs keep their files.
+            process_wide_ids: Whether a class counts once for the whole process, or once for each frame.
+            in_parallel: Whether a load builds on several threads.
+        """
+        self.home: Path = home
+        self.process_wide_ids: bool = process_wide_ids
+        self.in_parallel: bool = in_parallel
+        self.checkpoint_id: str = ""
+        self.start()
+
+    def start(self) -> None:
+        """Begin as a new process does: nothing is alive, and the record is empty."""
+        Aether().cleanup()
+        configuration = AetherConfiguration().with_defaults().with_melder_home(self.home)
+        Aether().activate(configuration.with_process_wide_unique_spell_ids(self.process_wide_ids).activate())
+        policy = CrystallizerConfiguration().with_defaults()
+        policy.set_property("restore_parallel_enabled", self.in_parallel)
+        Aether().crystallizer.activate(policy.activate())
+
+    def build(self, *things: type) -> Conduit:
+        """Build the world, by default with Cart and Order, and return its root."""
+        root = _root("ops", "saved", *(things or (Cart, Order)))
+        root.create_lesser_conduit(name="job")
+        cloud = Aether().get_frame("ops").conduit_cloud
+        cloud.create_cluster("team")
+        cloud.add_conduit_to_cluster(root, "team")
+        return root
+
+    def save(self, root: Conduit) -> None:
+        """Save what is alive in the three ways, and write the checkpoint into the folder."""
+        recorder = Aether().crystallizer
+        recorder.save_formation(CONDUIT, conduit_id=root.id)
+        recorder.save_formation(FRAME, frame_name="ops")
+        self.checkpoint_id = recorder.create_checkpoint()
+        recorder.flush_checkpoint(self.checkpoint_id)
+
+    def start_again(self) -> None:
+        """Begin the next run, with the checkpoint read back."""
+        self.start()
+        Aether().crystallizer.reload_cached_checkpoint(self.checkpoint_id)
+
+    def load(self, what: str, skip_existing: bool = False) -> Dict[str, object]:
+        """Load the checkpoint, the frame or the conduit."""
+        recorder: Crystallizer = Aether().crystallizer
+        if what == CHECKPOINT:
+            return recorder.load_checkpoint(self.checkpoint_id)
+        return recorder.restore_formation(what, skip_existing=skip_existing)
+
+
+@pytest.fixture(autouse=True)
+def an_aether_of_its_own() -> Iterator[None]:
+    """End what an earlier test left, and what this test leaves, by the public call alone."""
+    Aether().cleanup()
+    yield
+    Aether().cleanup()
+
+
+@pytest.fixture()
+def saved(tmp_path: Path) -> SavedWorld:
+    """The saved world, in the next run, with nothing alive yet."""
+    world = SavedWorld(tmp_path)
+    world.save(world.build())
+    world.start_again()
+    return world
+
+
+def _book(frame_name: str) -> Spellbook:
+    """Open a Spellbook in a dynamic frame, which may be there already."""
+    is_new = Aether().find_frame(frame_name) is None
+    configuration = SpellbookConfiguration(frame_name).with_defaults().finalize()
+    book = Spellbook(aetheric_frame=frame_name, configuration=configuration)
+    if is_new:
+        book.configure_aether_frame(
+            system_state="dynamic", disposal=None, disposal_method_names=None, rift_enabled=True, ai_native=True,
+        )
+    return book
+
+
+def _root(frame_name: str, name: str, *things: type, **given: object) -> Conduit:
+    """Bind these things in a Spellbook of their own, and conjure its root."""
+    book = _book(frame_name)
+    for thing in things:
+        book.bind(spell=thing, existence="unique", **given)
+    return book.conjure(name=name)
+
+
+def _activate_nexus(*frame_names: str) -> None:
+    """Switch Nexus on, with rooms allowed in these frames."""
+    nexus = Aether().nexus
+    configuration = nexus.create_configuration()
+    configuration.with_rift_creation_enabled(True)
+    configuration.with_allowed_target_frame_names(list(frame_names))
+    nexus.activate(configuration)
+
+
+def _activate_research(*names: str) -> None:
+    """Switch MutationResearch on, with research sets of these names."""
+    research = Aether().mutation_research
+    configuration = research.create_configuration()
+    configuration.with_defaults().activate()
+    research.activate(configuration)
+    for name in names:
+        research.create_research_set(name)
+
+
+def _whole_research() -> Dict[str, object]:
+    """Describe every research set with its whole journal."""
+    research = Aether().mutation_research
+    return {
+        name: research.research_set(name).describe_composition(recent_transitions=None)
+        for name in research.list_research_set_names()
+    }
+
+
+def _seen() -> Dict[str, object]:
+    """Describe what is alive by the objects themselves, so that one which was built anew counts as another."""
+    aether = Aether()
+    seen: Dict[str, object] = {}
+    for name in aether.list_frame_names():
+        frame = aether.get_frame(name)
+        cloud = frame.conduit_cloud
+        seen["frame " + name] = id(frame)
+        seen["conduits " + name] = {conduit: id(cloud.get_conduit(conduit)) for conduit in cloud.list_conduit_names()}
+        seen["clusters " + name] = {cluster: id(cloud.get_cluster(cluster)) for cluster in cloud.list_cluster_names()}
+    research, nexus = aether.mutation_research, aether.nexus
+    seen["research"] = (research.activated, id(research.configuration), sorted(research.list_research_set_names()))
+    seen["nexus"] = (nexus.activated, id(nexus.configuration) if nexus.configured else None)
+    return seen
+
+
+@contextmanager
+def _refused(*texts: str) -> Iterator[pytest.ExceptionInfo[RuntimeError]]:
+    """The load in this block is refused with each of these texts, and what is alive stays as it is."""
+    before = _seen()
+    with pytest.raises(RuntimeError, match="Load refused") as refusal:
+        yield refusal
+    for text in texts:
+        assert text in str(refusal.value)
+    assert _seen() == before
+    assert Aether()._load_gate.is_held() is False
+
+
+def _assert_loaded(report: Dict[str, object]) -> Conduit:
+    """The load is complete, and its root melds a new Cart. Return the root."""
+    assert report["status"] == "complete"
+    root = Aether().get_conduit_by_name("saved", "ops")
+    assert isinstance(root.meld(Cart), Cart)
+    return root
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# What is taken
+# ----------------------------------------------------------------------------------------------------------------
+
+
+def test_checkpoint_is_refused_while_its_own_world_still_runs(saved: SavedWorld) -> None:
+    """
+    A checkpoint that is loaded beside the world that it was made of gets one line for the frame, and none for each
+    thing in it, because they go with the frame. The world runs on.
+    """
+    root = saved.build()
+    cart = root.meld(Cart)
+
+    with _refused("The frame 'ops' already exists", "Aether().find_frame('ops').cleanup()") as refusal:
+        saved.load(CHECKPOINT)
+
+    assert "Cart" not in str(refusal.value)
+    assert "'saved'" not in str(refusal.value)
+    assert root.meld(Cart) is cart
+
+
+def test_checkpoint_is_refused_when_only_a_spellbook_has_made_its_frame(saved: SavedWorld) -> None:
+    """A frame counts from its first Spellbook on, and not only from its first conjure on."""
+    book = _book("ops")
+    book.bind(spell=Shelf, existence="unique")
+
+    with _refused("The frame 'ops' already exists"):
+        saved.load(CHECKPOINT)
+
+    assert isinstance(book.conjure(name="mine").meld(Shelf), Shelf)
+
+
+def test_ended_root_loads_back_once_its_empty_frame_is_cleaned_up(saved: SavedWorld) -> None:
+    """The frame stays when its last root ends. The error names the step, and with it the load goes through."""
+    saved.build().permanent_cleanup()
+
+    with _refused("When nothing runs in it any more, end it with Aether().find_frame('ops').cleanup()"):
+        saved.load(CHECKPOINT)
+    Aether().find_frame("ops").cleanup()
+
+    _assert_loaded(saved.load(CHECKPOINT))
+
+
+@pytest.mark.parametrize("what", [CHECKPOINT, FRAME, CONDUIT])
+def test_load_is_refused_when_one_of_its_classes_is_bound_in_another_frame(saved: SavedWorld, what: str) -> None:
+    """A class counts once for the whole process, so one that is bound elsewhere is in the way."""
+    mine = _root("other", "mine", Cart)
+    cart = mine.meld(Cart)
+
+    with _refused(__name__ + ".Cart is already bound in the conduit 'mine' of the frame 'other'"):
+        saved.load(what)
+
+    assert mine.meld(Cart) is cart
+    assert Aether().find_frame("ops") is None
+
+
+@pytest.mark.parametrize("what", [CHECKPOINT, FRAME, CONDUIT])
+def test_load_is_refused_when_one_of_its_classes_waits_in_a_spellbook(saved: SavedWorld, what: str) -> None:
+    """A Spellbook that has not conjured yet holds its classes already."""
+    _book("other").bind(spell=Cart, existence="unique")
+
+    with _refused(__name__ + ".Cart is already bound in a Spellbook of the frame 'other' that has no conduit yet"):
+        saved.load(what)
+
+
+def test_load_is_refused_when_a_class_waits_in_a_spellbook_whose_frame_has_ended(saved: SavedWorld) -> None:
+    """A Spellbook that has never conjured outlives its frame, and goes on holding its classes."""
+    book = _book("other")
+    book.bind(spell=Cart, existence="unique")
+    Aether().find_frame("other").cleanup()
+
+    with _refused(__name__ + ".Cart is already bound in a Spellbook of the frame 'other' that has no conduit yet"):
+        saved.load(CHECKPOINT)
+    book.cleanup()
+
+    _assert_loaded(saved.load(CHECKPOINT))
+
+
+def test_changed_class_that_is_bound_already_is_in_the_way_too(
+        saved: SavedWorld, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The load binds a class as it is now. So when it was changed after the save, the changed one counts."""
+    monkeypatch.setattr(Cart, "color", "red", raising=False)
+    _root("other", "mine", Cart)
+
+    with _refused(__name__ + ".Cart is already bound in the conduit 'mine'"):
+        saved.load(CHECKPOINT)
+
+
+@pytest.mark.parametrize("name, words", [
+    ("saved", "The conduit 'saved' already exists in the frame 'ops'"),
+    ("job", "The conduit 'job' already exists in the frame 'ops'"),
+])
+def test_saved_conduit_is_refused_when_a_name_is_taken(saved: SavedWorld, name: str, words: str) -> None:
+    """The names of the root and of its named lesser both have to be free in the live frame."""
+    mine = _root("ops", "mine", Shelf)
+    taken = mine.create_lesser_conduit(name=name)
+
+    with _refused(words, "permanent_cleanup()", "skip_existing=True"):
+        saved.load(CONDUIT)
+
+    assert Aether().get_frame("ops").conduit_cloud.get_conduit(name) is taken
+
+
+def test_saved_conduit_is_built_without_the_names_that_are_taken(saved: SavedWorld) -> None:
+    """With `skip_existing=True` a taken name is no reason to refuse. The report says what lost its name."""
+    mine = _root("ops", "mine", Shelf)
+    taken = {name: mine.create_lesser_conduit(name=name) for name in ("saved", "job")}
+
+    report = saved.load(CONDUIT, skip_existing=True)
+
+    assert report["status"] == "complete"
+    findings = report["admission"]["host"]["findings"]
+    assert sorted((row["check"], row["severity"]) for row in findings) == [
+        ("conduit_name_taken", "skipped_existing"), ("conduit_name_taken", "skipped_existing"),
+    ]
+    assert all("is built without a name" in row["detail"] for row in findings)
+    cloud = Aether().get_frame("ops").conduit_cloud
+    assert {name: cloud.get_conduit(name) for name in taken} == taken
+
+
+def test_class_that_is_bound_already_is_refused_with_skip_existing_too(saved: SavedWorld) -> None:
+    """`skip_existing` is for names. A class can't be bound a second time, whatever its conduit is called."""
+    _root("ops", "mine", Cart)
+
+    with _refused(__name__ + ".Cart is already bound in the conduit 'mine' of the frame 'ops'"):
+        saved.load(CONDUIT, skip_existing=True)
+
+
+@pytest.mark.parametrize("given, words", [
+    ({}, "Another spell is already bound as 'Cart' in the frame 'ops'"),
+    ({"spellframe": "Cart"}, "Another spell is already bound as 'Cart' in the frame 'ops'"),
+])
+def test_saved_conduit_is_refused_when_another_class_has_its_address(
+        saved: SavedWorld, given: Dict[str, object], words: str,
+) -> None:
+    """Two classes of one name, or one under the name of the other, can't both be found in a frame."""
+    thing = type("Cart", (), {"__module__": "elsewhere"}) if not given else Shelf
+    _root("ops", "mine", thing, **given)
+
+    with _refused(words, __name__ + ".Cart"):
+        saved.load(CONDUIT)
+
+
+def test_address_with_a_binding_name_is_named_in_full(tmp_path: Path) -> None:
+    """The error says under which spellframe and which binding name the place is taken."""
+    world = SavedWorld(tmp_path)
+    root = _root("ops", "saved", Cart, spellframe="Baskets", binding_name="blue")
+    world.save(root)
+    world.start_again()
+    _root("ops", "mine", Shelf, spellframe="Baskets", binding_name="blue")
+
+    with _refused("Another spell is already bound as 'Baskets' with the binding name 'blue' in the frame 'ops'"):
+        world.load(CONDUIT)
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# Modules that an agent has written
+# ----------------------------------------------------------------------------------------------------------------
+
+
+def _agent_module(name: str, source: str) -> SyntheticModule:
+    """Load a module from its text, as code does that an agent has written in a room."""
+    module = SyntheticModule(
+        module_name=name,
+        spell_crystal_id="agent",
+        source_text=source,
+        source_sha256=hashlib.sha256(source.encode("utf-8")).hexdigest(),
+        binding_signature="agent",
+    )
+    module.register_in_import_registry()
+    module.publish_to_sys_modules()
+    module.execute_source()
+    return module
+
+
+@pytest.fixture()
+def agent_modules() -> Iterator[Callable[[str, str], SyntheticModule]]:
+    """Load modules from their text, and take all of them out again after the test."""
+    made: List[str] = []
+
+    def load(name: str, source: str) -> SyntheticModule:
+        """Load one module, and note its name."""
+        made.append(name)
+        return _agent_module(name, source)
+
+    yield load
+    for name in made:
+        module = sys.modules.pop(name, None)
+        if isinstance(module, SyntheticModule) and not module.cleaned:
+            module.cleanup()
+
+
+def _world_with_an_agents_class(
+        home: Path, load_module: Callable[[str, str], SyntheticModule],
+) -> SavedWorld:
+    """Save a world whose class comes from a module that an agent has written. That module needs another one."""
+    helper = load_module("agent_helper", "WORDS = 'saved'\n")
+    made = load_module(
+        "agent_made", "import agent_helper\n\n\nclass Made:\n    def say(self):\n        return agent_helper.WORDS\n",
+    )
+    world = SavedWorld(home)
+    world.save(world.build(made.__dict__["Made"]))
+    world.start_again()
+    made.cleanup()
+    helper.cleanup()
+    return world
+
+
+@pytest.mark.parametrize("what", [CHECKPOINT, FRAME, CONDUIT])
+@pytest.mark.parametrize("name", ["agent_made", "agent_helper"])
+def test_load_is_refused_when_an_agents_module_is_loaded_with_other_code(
+        tmp_path: Path, agent_modules: Callable[[str, str], SyntheticModule], what: str, name: str,
+) -> None:
+    """Until now, the load used the live code instead of the saved one, and said "complete"."""
+    world = _world_with_an_agents_class(tmp_path, agent_modules)
+    live = agent_modules(name, "WORDS = 'live'\n\n\nclass Made:\n    pass\n")
+
+    with _refused("The module '{0}' is already loaded with other code".format(name)):
+        world.load(what)
+    assert sys.modules[name] is live
+    live.cleanup()
+
+    assert world.load(what)["status"] == "complete"
+    assert Aether().get_conduit_by_name("saved", "ops").meld(sys.modules["agent_made"].Made).say() == "saved"
+
+
+def test_agents_module_with_the_same_code_is_no_collision(
+        tmp_path: Path, agent_modules: Callable[[str, str], SyntheticModule],
+) -> None:
+    """The load goes on with the module that is there."""
+    world = _world_with_an_agents_class(tmp_path, agent_modules)
+    live = agent_modules("agent_helper", "WORDS = 'saved'\n")
+
+    assert world.load(CHECKPOINT)["status"] == "complete"
+    assert sys.modules["agent_helper"] is live
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# Nexus and MutationResearch
+# ----------------------------------------------------------------------------------------------------------------
+
+
+@pytest.fixture(params=["on", "off"])
+def saved_with_both(request: pytest.FixtureRequest, tmp_path: Path) -> SavedWorld:
+    """The saved world with a Nexus and a MutationResearch, both saved while they were on, or after both were off."""
+    world = SavedWorld(tmp_path)
+    root = world.build()
+    _activate_nexus("ops")
+    _activate_research("ideas saved")
+    if request.param == "off":
+        Aether().nexus.deactivate()
+        Aether().mutation_research.deactivate()
+    world.save(root)
+    world.start_again()
+    return world
+
+
+def _room(frame_name: str) -> Rift:
+    """Open a room that sees one frame."""
+    nexus = Aether().nexus
+    rift = nexus.create_rift(
+        configuration=nexus.create_rift_configuration().with_space_type("capability"), rift_name="room",
+    )
+    rift.create_frame_link(frame_name)
+    return rift
+
+
+def test_checkpoint_with_a_nexus_is_refused_while_one_is_active(saved_with_both: SavedWorld) -> None:
+    """The live settings used to be replaced without a word. Now they stay, and so does an agent's room."""
+    _root("other", "mine", Shelf)
+    _activate_nexus("other")
+    room = _room("other")
+
+    with _refused("Nexus is active", "Nexus().deactivate()"):
+        saved_with_both.load(CHECKPOINT)
+
+    assert "mine" in room.space.command_system.list_conduit_names(frame_name="other")
+    room.cleanup()
+
+
+def test_checkpoint_with_research_is_refused_while_research_is_active(saved_with_both: SavedWorld) -> None:
+    """The live research sets used to be lost, and the load said "complete"."""
+    _activate_research("ideas live")
+
+    with _refused("MutationResearch is active", "MutationResearch().deactivate()"):
+        saved_with_both.load(CHECKPOINT)
+
+    assert "ideas live" in Aether().mutation_research.list_research_set_names()
+
+
+def test_checkpoint_without_them_loads_beside_an_active_nexus_and_research(saved: SavedWorld) -> None:
+    """Only a record that brings one can collide with one."""
+    _activate_nexus("ops")
+    _activate_research("ideas live")
+    settings = Aether().nexus.configuration
+
+    _assert_loaded(saved.load(CHECKPOINT))
+
+    assert Aether().nexus.configuration is settings
+    assert "ideas live" in Aether().mutation_research.list_research_set_names()
+
+
+@pytest.mark.parametrize("what", [FRAME, CONDUIT])
+def test_saved_piece_never_brings_nexus_or_research(saved_with_both: SavedWorld, what: str) -> None:
+    """So a piece loads while both are active, also from a room."""
+    _activate_nexus("ops")
+    _activate_research("ideas live")
+
+    _assert_loaded(saved_with_both.load(what))
+
+    assert "ideas live" in Aether().mutation_research.list_research_set_names()
+
+
+@pytest.mark.parametrize("kind", ["nexus", "mutation_research"])
+def test_one_that_had_ended_before_the_save_is_not_brought(kind: str) -> None:
+    """The load doesn't build it again, so an active one isn't in its way, and goes on as it is."""
+    _activate_nexus("ops")
+    _activate_research("ideas live")
+    before = _seen()
+    engine = RestoreEngine("default", ["checkpoint"], [{
+        "journal": [[1, kind, "root"], [2, kind + "_state", "CLEANED"]],
+        "payloads": {kind: {"root": {}}, kind + "_state": {"CLEANED": {"state": "CLEANED"}}},
+    }])
+
+    report = engine.restore()
+    engine.cleanup()
+
+    assert report.describe()["status"] == "complete"
+    assert _seen() == before
+
+
+def test_refusal_names_everything_and_each_step_clears_one(tmp_path: Path) -> None:
+    """
+    A root ends in a running program that has a Nexus, a MutationResearch and a second root with one of its classes. The
+    first error names all four things. Each step that it names takes one of them away, and after the last one the load
+    goes through with what was saved.
+    """
+    world = SavedWorld(tmp_path)
+    root = world.build()
+    _activate_nexus("ops")
+    _activate_research("ideas saved")
+    world.save(root)
+    root.permanent_cleanup()
+    mine = _root("other", "mine", Order)
+    words = ["The frame 'ops' already exists", ".Order is already bound", "MutationResearch is active", "Nexus is active"]
+
+    with _refused(*words):
+        world.load(CHECKPOINT)
+    Aether().find_frame("ops").cleanup()
+    with _refused(*words[1:]):
+        world.load(CHECKPOINT)
+    mine.permanent_cleanup()
+    with _refused(*words[2:]):
+        world.load(CHECKPOINT)
+    Aether().mutation_research.deactivate()
+    with _refused(*words[3:]):
+        world.load(CHECKPOINT)
+    Aether().nexus.deactivate()
+
+    _assert_loaded(world.load(CHECKPOINT))
+    assert Aether().nexus.activated is True
+    assert "ideas saved" in Aether().mutation_research.list_research_set_names()
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# What is free
+# ----------------------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("what", [CHECKPOINT, FRAME, CONDUIT])
+def test_load_goes_beside_another_frame_with_the_same_names(saved: SavedWorld, what: str) -> None:
+    """The name of a conduit or a cluster counts in its own frame only."""
+    mine = _root("other", "saved", Shelf)
+    Aether().get_frame("other").conduit_cloud.create_cluster("team")
+
+    root = _assert_loaded(saved.load(what))
+
+    assert root is not mine
+    assert isinstance(mine.meld(Shelf), Shelf)
+
+
+def test_saved_conduit_loads_into_a_live_frame_beside_what_is_there(saved: SavedWorld) -> None:
+    """A frame that exists is only in the way of a load that brings the frame."""
+    mine = _root("ops", "mine", Shelf)
+
+    _assert_loaded(saved.load(CONDUIT))
+
+    assert isinstance(mine.meld(Shelf), Shelf)
+
+
+def test_class_in_another_frame_is_free_where_ids_count_for_each_frame(tmp_path: Path) -> None:
+    """With `with_process_wide_unique_spell_ids(False)` only the class in the same frame is in the way."""
+    world = SavedWorld(tmp_path, process_wide_ids=False)
+    world.save(world.build())
+    world.start_again()
+    mine = _root("other", "mine", Cart, Order)
+
+    _assert_loaded(world.load(CHECKPOINT))
+    assert isinstance(mine.meld(Cart), Cart)
+
+    world.start_again()
+    _root("ops", "mine", Cart)
+    with _refused(__name__ + ".Cart is already bound in the conduit 'mine' of the frame 'ops'"):
+        world.load(CONDUIT)
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# A load that fails halfway
+# ----------------------------------------------------------------------------------------------------------------
+
+
+def _break_order(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Change Order as a developer does: it wants a Cart under a name that nobody has bound, so conjure fails."""
+
+    def changed(self: Order, cart: object = SpellMap(Cart, binding_name="nobody bound this")) -> None:
+        """Want a Cart that isn't there."""
+        self.is_new = False
+
+    monkeypatch.setattr(Order, "__init__", changed)
+
+
+def _break_bind(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Let the name Order stand for a number, which nobody can bind."""
+    monkeypatch.setattr(sys.modules[__name__], "Order", 5)
+
+
+def _break_cluster(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Let the cluster fail, as it does when another thread makes one of that name in the meantime."""
+
+    def taken(self: ConduitCloud, cluster_name: str) -> None:
+        """Refuse every cluster."""
+        raise ValueError("The cluster {0!r} was made by another thread.".format(cluster_name))
+
+    monkeypatch.setattr(ConduitCloud, "create_cluster", taken)
+
+
+@pytest.mark.parametrize("in_parallel", [True, False])
+@pytest.mark.parametrize("what", [CHECKPOINT, FRAME])
+@pytest.mark.parametrize("break_it", [_break_bind, _break_order, _break_cluster])
+def test_load_that_fails_leaves_nothing_and_the_next_try_can_succeed(
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        break_it: Callable[[pytest.MonkeyPatch], None],
+        what: str,
+        in_parallel: bool,
+) -> None:
+    """
+    A load fails while it binds, while it conjures, or at its cluster. Its frame used to stay, empty, and could never be
+    configured again. Now nothing is left: a new world of the same name can be built in the same process, and the same
+    load goes through as soon as its cause is gone.
+    """
+    world = SavedWorld(tmp_path, in_parallel=in_parallel)
+    world.save(world.build())
+    world.start_again()
+
+    with monkeypatch.context() as broken:
+        break_it(broken)
+        with pytest.raises(RuntimeError, match="restore failed at stage"):
+            world.load(what)
+        assert Aether().list_frame_names() == ()
+
+    own = _root("ops", "own", Cart, Order)
+    assert isinstance(own.meld(Order), Order)
+    own.permanent_cleanup()
+    Aether().find_frame("ops").cleanup()
+    _assert_loaded(world.load(what))
+
+
+def test_saved_conduit_that_fails_in_a_live_frame_leaves_that_frame_alone(
+        saved: SavedWorld, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The load didn't make the frame, so it doesn't end it. What it had bound by then is free again."""
+    mine = _root("ops", "mine", Shelf)
+    shelf = mine.meld(Shelf)
+    before = _seen()
+    _break_order(monkeypatch)
+
+    with pytest.raises(RuntimeError, match="restore failed at stage"):
+        saved.load(CONDUIT)
+
+    assert _seen() == before
+    assert mine.meld(Shelf) is shelf
+    assert isinstance(_root("ops", "next", Cart).meld(Cart), Cart)
+
+
+def test_saved_conduit_that_fails_takes_the_frame_back_that_it_made(
+        saved: SavedWorld, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A saved conduit makes its frame when nobody has made it yet, and then it has to end it, too."""
+    _break_order(monkeypatch)
+
+    with pytest.raises(RuntimeError, match="restore failed at stage"):
+        saved.load(CONDUIT)
+
+    assert Aether().list_frame_names() == ()
+
+
+@pytest.mark.parametrize("in_parallel", [True, False])
+def test_failed_load_switches_nexus_and_research_off_and_the_program_goes_on(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, in_parallel: bool,
+) -> None:
+    """
+    A load that failed used to end the Nexus and the MutationResearch of the program, and then no Spellbook could be
+    built any more. Now both are only off again, without anything that the load has put in, and the program can build its
+    world and switch them on.
+    """
+    world = SavedWorld(tmp_path, in_parallel=in_parallel)
+    root = world.build()
+    _activate_nexus("ops")
+    _activate_research("ideas saved")
+    world.save(root)
+    world.start_again()
+    empty = Aether().mutation_research.list_research_set_names()
+
+    with monkeypatch.context() as broken:
+        _break_order(broken)
+        with pytest.raises(RuntimeError, match="restore failed at stage"):
+            world.load(CHECKPOINT)
+
+    assert (Aether().nexus.activated, Aether().mutation_research.activated) == (False, False)
+    assert Aether().mutation_research.list_research_set_names() == empty
+    recorder = Aether().crystallizer
+    recorded = recorder.checkpoint_replay_data(recorder.create_checkpoint())["payloads"]
+    assert {"frame", "spellbook", "conduit", "cluster", "spell_crystal"}.isdisjoint(recorded)
+    assert "ideas saved" not in str(recorded["mutation_research"])
+    assert isinstance(_root("other", "mine", Order).meld(Order), Order)
+    _activate_nexus("other")
+    _activate_research("ideas live")
+    assert "ideas saved" not in Aether().mutation_research.list_research_set_names()
+
+
+@pytest.mark.parametrize("activate", [_activate_nexus, _activate_research])
+def test_one_that_another_thread_switches_on_during_the_load_stays_on(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, activate: Callable[..., None],
+) -> None:
+    """It was off when the load looked. The load then fails, and doesn't take back what it hasn't done."""
+    world = SavedWorld(tmp_path)
+    root = world.build()
+    _activate_nexus("ops")
+    _activate_research("ideas saved")
+    world.save(root)
+    world.start_again()
+    monkeypatch.setattr(RestoreEngine, "_replay_crystallizer_policy", lambda self: activate("other"))
+
+    with pytest.raises(RuntimeError, match="restore failed at stage"):
+        world.load(CHECKPOINT)
+
+    if activate is _activate_nexus:
+        assert Aether().nexus.activated is True
+        assert tuple(Aether().nexus.configuration.get_property("allowed_target_frame_names")) == ("other",)
+    else:
+        assert Aether().mutation_research.activated is True
+        assert "other" in Aether().mutation_research.list_research_set_names()
+    assert Aether().list_frame_names() == ()
+
+
+def test_failed_load_puts_back_the_settings_and_the_research_that_were_switched_off(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    A program switches its own Nexus and MutationResearch off, as the refusal says, and then the load fails. Both are as
+    it left them: the same settings, the same research with its whole history, which is longer than what the record
+    keeps of it, and the program only has to switch them on again.
+    """
+    world = SavedWorld(tmp_path)
+    root = world.build()
+    _activate_nexus("ops")
+    _activate_research("ideas saved")
+    world.save(root)
+    world.start_again()
+    _activate_nexus("other")
+    _activate_research("ideas live")
+    ideas = Aether().mutation_research.research_set("ideas live")
+    for number in range(ideas.TWIN_JOURNAL_WINDOW + 1):
+        ideas.create_lane("lane {0}".format(number))
+    Aether().nexus.deactivate()
+    Aether().mutation_research.deactivate()
+    before, research_before = _seen(), _whole_research()
+    _break_order(monkeypatch)
+
+    with pytest.raises(RuntimeError, match="restore failed at stage"):
+        world.load(CHECKPOINT)
+
+    assert _seen() == before
+    assert _whole_research() == research_before
+    Aether().nexus.activate()
+    Aether().mutation_research.activate()
+    assert tuple(Aether().nexus.configuration.get_property("allowed_target_frame_names")) == ("other",)
+    assert "ideas live" in Aether().mutation_research.list_research_set_names()
+================================================================================
+END FILE: tests/integration/melder/crystallizer/test_load_collides_with_nothing_integration.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_load_plane_claims_integration.py
-CONTENT SHA256: e2bb1db19db20f3b6d32c1c2c81afa68bd6ba84d5d73feb7eab9a0ac2788b56f
+CONTENT SHA256: 79d525a30cf18bc76283c65fef138a71a6443e3a9bb6af819d4342ac1f80ad84
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -163465,6 +164279,7 @@ not frame births, and a birth on another thread inside the span could decide the
 - Nexus's create of a recorded frame froze its own posture before the frames stage, so the restored frame ran under
   Nexus's posture and gained Nexus's root.
 The restore also reports a recorded frame posture it cannot apply (`live_frame_posture_kept_recorded_posture_skipped`).
+Since 0.2.8359 only a saved conduit gets there, because a load that brings a frame needs a free name (GitHub #499).
 
 Each test pauses a real load right after it takes load authority (`CrystalLoaderSystem._enroll_restore_cohort`, which
 runs after both claims) and acts on another thread. Runs only on 3.14t (melder package root import chain).
@@ -163801,14 +164616,15 @@ def test_nexus_creating_a_recorded_frame_during_a_load_waits_then_finds_it_resto
 
 def test_a_recorded_frame_posture_the_load_cannot_apply_is_reported(cache_root: pathlib.Path) -> None:
     """
-    Contract: when the live frame of a recorded name already holds a frozen posture other than the recorded one, the
-    load keeps the live posture, as it always has, and now reports it: the shortfall
+    Contract: when a saved conduit goes into a live frame that holds a frozen posture other than the one that the load
+    would give it, the load keeps the live posture, as it always has, and reports it: the shortfall
     `live_frame_posture_kept_recorded_posture_skipped` for that frame.
     """
-    checkpoint_id = _record_tenant_world()
-    rebooted = _rebooted(checkpoint_id)
+    formation = _saved_formation_world()
+    _reset_world()
+    rebooted = _activate_crystallizer()
     aether = Aether()
-    frame = aether._create_frame("tenant_a")
+    frame = aether._create_frame("formation_home")
     live = AethericFrameConfiguration(
         origin_spellbook_id=None, system_state=SystemState.dynamic, ai_native_enabled=False, rift_enabled=True,
         shared_framewide_spellbook_configuration=False,
@@ -163816,11 +164632,11 @@ def test_a_recorded_frame_posture_the_load_cannot_apply_is_reported(cache_root: 
     live.with_system_caching_enabled(True)
     frame.bind_frame_configuration(live)
 
-    report = rebooted.load_checkpoint(checkpoint_id)
+    report = rebooted.restore_formation(formation)
 
     assert report["status"] == "complete"
     assert {
-        "kind": "frame", "key": "tenant_a", "reason": "live_frame_posture_kept_recorded_posture_skipped",
+        "kind": "frame", "key": "formation_home", "reason": "live_frame_posture_kept_recorded_posture_skipped",
     } in report["shortfalls"]
     assert frame.frame_configuration.rift_enabled is True
 
@@ -165853,17 +166669,16 @@ END FILE: tests/integration/melder/crystallizer/test_restore_after_aether_cleanu
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_restore_over_active_nexus_integration.py
-CONTENT SHA256: e261986d541ef45e4528ce8d3c6058bb94192f7db9965ec92ffb8894dee92ab9
+CONTENT SHA256: 26eef9053b151de5c4ec3636e084c5fef055d3d0e354cb36b4333a9eb9d527e3
 SOURCE ENCODING: utf-8
 ================================================================================
 """
-Integration tests: restoring a recorded Nexus into a world whose Nexus is already active (0.2.8210).
+Integration tests: restoring a recorded Nexus into a world that has a Nexus of its own.
 
-An active Nexus now refuses reconfiguration (`configure`, or `activate` handed another configuration). Restore
-stage 4 rebuilds the recorded Nexus by activating a freshly reloaded configuration on the hosted Nexus, so a
-live-world load over an active Nexus would have been refused and rolled back. Stage 4 now deactivates an active
-Nexus first - a truthful recorded act, exactly as stage 3 does for MutationResearch - and these tests pin that a
-world-scope load still replaces the live Nexus policy with the recorded one, and replays a recorded "disabled".
+From 0.2.8210 to 0.2.8358, a load switched an active Nexus off and replaced its policy with the recorded one. The host
+didn't hear of it, and the load said "complete". Now such a load is refused, and the host's policy stays (owner
+decision, 2026-12-29, GitHub #499). A Nexus that is off isn't in the way: the load replaces its policy, and replays a
+recorded "disabled".
 
 Runs only on 3.14t (melder package root import chain).
 """
@@ -165942,7 +166757,7 @@ def _record_a_nexus_world(deactivate_before_seal: bool) -> str:
     return checkpoint_id
 
 
-def _reboot_with_an_active_host_nexus() -> Crystallizer:
+def _reboot_with_a_host_nexus() -> Crystallizer:
     """Simulate a new process whose host brought its own Nexus live (Rift cap 2) before the load."""
     _reset_world()
     rebooted = _activate_crystallizer()
@@ -165951,46 +166766,47 @@ def _reboot_with_an_active_host_nexus() -> Crystallizer:
     return rebooted
 
 
-def test_restore_replaces_an_active_live_nexus_policy_with_the_recorded_one(cache_root: Path) -> None:
+@pytest.mark.parametrize("deactivate_before_seal", [False, True])
+def test_restore_is_refused_while_the_host_nexus_is_active(cache_root: Path, deactivate_before_seal: bool) -> None:
     """
     Purpose:
-        A world-scope load over a live, active Nexus completes and leaves the recorded policy in force.
+        A checkpoint that brings a Nexus, whether it was saved switched on or off, isn't loaded over an active one.
     Contract:
-        The report completes with one nexus build; the Nexus is active under the recorded Rift cap, and the
-        host's policy object is no longer installed.
+        The load raises and says to switch Nexus off; the host's policy object stays installed and in force.
     """
-    checkpoint_id = _record_a_nexus_world(deactivate_before_seal=False)
-    rebooted = _reboot_with_an_active_host_nexus()
+    checkpoint_id = _record_a_nexus_world(deactivate_before_seal)
+    rebooted = _reboot_with_a_host_nexus()
     host_policy = Nexus().configuration
-
     rebooted.reload_cached_checkpoint(checkpoint_id)
-    report = rebooted.load_checkpoint(checkpoint_id)
 
-    assert report["status"] == "complete"
-    assert report["built_counts"]["nexus"] == 1
+    with pytest.raises(RuntimeError, match=r"Nexus is active\. Switch it off with Nexus\(\)\.deactivate\(\)"):
+        rebooted.load_checkpoint(checkpoint_id)
+
     assert Nexus().activated is True
-    assert Nexus().configuration is not host_policy
-    assert Nexus().configuration.get_property("max_active_rift_count") == 5
+    assert Nexus().configuration is host_policy
 
 
-def test_restore_of_a_disabled_nexus_over_an_active_live_nexus_ends_disabled(cache_root: Path) -> None:
+@pytest.mark.parametrize("deactivate_before_seal", [False, True])
+def test_restore_replaces_the_policy_of_a_host_nexus_that_is_off(
+        cache_root: Path, deactivate_before_seal: bool,
+) -> None:
     """
     Purpose:
-        A recorded "disabled" Nexus replays over a live, active one as enable-then-disable.
+        Once the host has switched its Nexus off, as the refusal says, the recorded one takes its place.
     Contract:
-        The report completes with one nexus build; the Nexus ends inactive, still configured with the
-        recorded Rift cap.
+        The report completes with one nexus build; the Nexus holds the recorded Rift cap, and ends active or
+        inactive, as it was saved.
     """
-    checkpoint_id = _record_a_nexus_world(deactivate_before_seal=True)
-    rebooted = _reboot_with_an_active_host_nexus()
-
+    checkpoint_id = _record_a_nexus_world(deactivate_before_seal)
+    rebooted = _reboot_with_a_host_nexus()
     rebooted.reload_cached_checkpoint(checkpoint_id)
+    Nexus().deactivate()
+
     report = rebooted.load_checkpoint(checkpoint_id)
 
     assert report["status"] == "complete"
     assert report["built_counts"]["nexus"] == 1
-    assert Nexus().activated is False
-    assert Nexus().configured is True
+    assert Nexus().activated is not deactivate_before_seal
     assert Nexus().configuration.get_property("max_active_rift_count") == 5
 ================================================================================
 END FILE: tests/integration/melder/crystallizer/test_restore_over_active_nexus_integration.py
@@ -331941,7 +332757,7 @@ END FILE: tests/unit/melder/crystallizer/crystal_analysis/test_user_source_reten
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/crystal_loader_system/test_crystal_loader_system.py
-CONTENT SHA256: ba9beb437fb073c5ddf6473505ae11783aa6b713b7651897fac10a37ddaf62d7
+CONTENT SHA256: aa175eeac47cd4ee17dd10b22042d15236b4384de97bcc18ba3cc6fea5e3942d
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -331952,8 +332768,6 @@ before any replay), and the loader's durable load state.
 
 Runs only on 3.14t (melder package root import chain).
 """
-from typing import Dict, Optional, Tuple
-
 import pytest
 
 from melder.crystallizer.crystal_loader_system.load_admission import (
@@ -332290,53 +333104,6 @@ def test_detach_profile_chain_refuses_unknown_checkpoints():
         record_system.cleanup()
 
 
-def _stub_host(frames: Dict[str, Dict[str, Tuple[str, ...]]]) -> object:
-    """
-    Build a minimal Aether stand-in for host-preflight unit runs.
-
-    The admission plane touches exactly: `_aetheric_frames` and
-    `find_frame` (registry reads, never creating), and the PUBLIC cloud
-    probes `has_conduit_name` / `has_cluster_name` via
-    `frame.conduit_cloud` (public_cloud_seams 2026-07-12) - so the
-    stubs carry exactly those surfaces.
-    """
-    class _StubCloud:
-        def __init__(self, taken_names=(), clusters=()):
-            self._taken = set(taken_names)
-            self._clusters = set(clusters)
-
-        def has_conduit_name(self, name):
-            return name in self._taken
-
-        def has_cluster_name(self, cluster_name):
-            return cluster_name in self._clusters
-
-    class _StubFrame:
-        """A live frame with the conduit and cluster names that are taken in it."""
-
-        def __init__(
-                self,
-                taken_names: Tuple[str, ...] = (),
-                clusters: Tuple[str, ...] = (),
-        ) -> None:
-            """Keep both lists of names behind the frame's cloud."""
-            # Public accessor spelling (public_cloud_seams 2026-07-12).
-            self.conduit_cloud = _StubCloud(taken_names, clusters)
-
-    class _StubAether:
-        def __init__(self, frame_map):
-            self._aetheric_frames = frame_map
-
-        def find_frame(self, aetheric_frame_name: str) -> Optional[_StubFrame]:
-            """Return the frame of this name or None, and never create one, as Aether does."""
-            return self._aetheric_frames.get(aetheric_frame_name)
-
-    built = {
-        name: _StubFrame(**spec) for name, spec in frames.items()
-    }
-    return _StubAether(built)
-
-
 def _retargetable_record():
     """One frame-scoped formation record with every frame-edge carrier."""
     return {
@@ -332364,14 +333131,6 @@ def _retargetable_record():
             },
         },
     }
-
-
-def _conduit_record() -> Dict[str, object]:
-    """The same record as one saved conduit, which carries no frame record."""
-    record = _retargetable_record()
-    record["scope"] = {"conduit_id": "cond-1"}
-    del record["payloads"]["frame"]
-    return record
 
 
 def test_retarget_rewrites_the_detached_window_only():
@@ -332433,107 +333192,6 @@ def test_retarget_refuses_multi_frame_windows_and_bad_names():
             except ValueError:
                 raised = True
             assert raised
-    finally:
-        admission_plane.cleanup()
-        record_system.cleanup()
-
-
-@pytest.mark.parametrize("skip_existing", [False, True])
-def test_saved_frame_is_refused_when_a_live_frame_has_its_name(skip_existing: bool) -> None:
-    """
-    Contract (owner decision, 2026-12-28, GitHub #416): a whole saved frame
-    raises when the host has a frame of its name, with skip_existing as well,
-    and the error names the frame and says that nothing was built.
-    """
-    record_system = PersistenceSystem()
-    admission_plane = LoadAdmission(record_system, aether=_stub_host({"alpha": {}}))
-    try:
-        plan = admission_plane.plan_formation_load(
-            _retargetable_record(), skip_existing=skip_existing
-        )
-        try:
-            with pytest.raises(RuntimeError, match="frame 'alpha' already exists.*nothing was built"):
-                admission_plane.execute_plan(plan)
-        finally:
-            plan.cleanup()
-    finally:
-        admission_plane.cleanup()
-        record_system.cleanup()
-
-
-def test_host_preflight_reports_all_three_check_kinds() -> None:
-    """
-    Contract (S1): against a wired host, the preflight reports frame
-    absence as info, and conduit/cluster name collisions as blockers; with
-    no host wired it reports empty.
-    """
-    record_system = PersistenceSystem()
-    host = _stub_host({
-        "alpha": {"taken_names": ("pump",), "clusters": ("pod",)},
-    })
-    admission_plane = LoadAdmission(record_system, aether=host)
-    bare_plane = LoadAdmission(PersistenceSystem())
-    try:
-        plan = admission_plane.plan_formation_load(_conduit_record())
-        try:
-            findings = admission_plane._preflight_host(plan)
-            by_check = {row["check"]: row for row in findings}
-            assert by_check["conduit_name_taken"]["severity"] == "blocker"
-            assert by_check["cluster_name_taken"]["severity"] == "blocker"
-            assert bare_plane._preflight_host(plan) == []
-
-            retargeted = admission_plane.plan_formation_load(
-                _retargetable_record(), target_frame_name="elsewhere"
-            )
-            try:
-                moved = admission_plane._preflight_host(retargeted)
-                moved_checks = {row["check"] for row in moved}
-                # The target frame does not exist: replay creates it, and
-                # nothing can collide inside a frame that is not there.
-                assert moved_checks == {"frame_missing"}
-            finally:
-                retargeted.cleanup()
-        finally:
-            plan.cleanup()
-    finally:
-        admission_plane.cleanup()
-        bare_plane.cleanup()
-        record_system.cleanup()
-
-
-def test_host_blockers_refuse_before_any_replay_unless_skipping() -> None:
-    """
-    Contract (S1): host-collision blockers refuse execute_plan BEFORE the
-    engine is even imported (teach-grade error names the rows); the same
-    plan with skip_existing carries the downgrade armed instead.
-    """
-    record_system = PersistenceSystem()
-    host = _stub_host({
-        "alpha": {"taken_names": ("pump",)},
-    })
-    admission_plane = LoadAdmission(record_system, aether=host)
-    try:
-        plan = admission_plane.plan_formation_load(_conduit_record())
-        try:
-            try:
-                admission_plane.execute_plan(plan)
-                raised = None
-            except RuntimeError as exc:
-                raised = str(exc)
-            assert raised is not None
-            assert "host preflight" in raised
-            assert "conduit_name_taken" in raised
-        finally:
-            plan.cleanup()
-
-        armed = admission_plane.plan_formation_load(
-            _conduit_record(), skip_existing=True
-        )
-        try:
-            assert armed.skip_existing is True
-            assert armed.describe()["skip_existing"] is True
-        finally:
-            armed.cleanup()
     finally:
         admission_plane.cleanup()
         record_system.cleanup()
@@ -332757,6 +333415,407 @@ def test_retarget_keeps_process_wide_custody_keys():
         record_system.cleanup()
 ================================================================================
 END FILE: tests/unit/melder/crystallizer/crystal_loader_system/test_crystal_loader_system.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/unit/melder/crystallizer/crystal_loader_system/test_load_collisions.py
+CONTENT SHA256: 3f6c8e3adb358958e6c97ec6f42aa4bc6e3daa9cff476f22e54ae369eb3f97aa
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+What `LoadCollisions` finds, row by row, over a stand-in for the live world (GitHub #499).
+
+The stand-ins answer what the check asks the real ones, and nothing else, so a new question fails here first. The whole
+way through a real world is in `tests/integration/.../test_load_collides_with_nothing_integration.py`.
+"""
+import sys
+from types import ModuleType
+from typing import Dict, Iterable, List, Optional, Tuple
+
+import pytest
+
+from melder.aether.spellbook.bind.spell_code_digest import SpellCodeDigest
+from melder.crystallizer.crystal_loader_system import load_collisions
+from melder.crystallizer.crystal_loader_system.load_collisions import LoadCollisions
+from melder.crystallizer.synthetic_module import SyntheticModule
+
+
+class Cart:
+    """A class that the record has bound. Its module is loaded, because it is this one."""
+
+
+class _Named:
+    """Stand in for a root conduit."""
+
+    def __init__(self, name: str) -> None:
+        """Have a name."""
+        self.name: str = name
+
+
+class _Book:
+    """Stand in for a Spellbook that holds a class."""
+
+    def __init__(self, frame_name: str, conduit_name: Optional[str]) -> None:
+        """Belong to a frame, and have a root unless its name is None."""
+        self._aetheric_frame_name: str = frame_name
+        self.conduit: Optional[_Named] = None if conduit_name is None else _Named(conduit_name)
+
+
+class _Registry:
+    """Stand in for the registry of spell ids."""
+
+    def __init__(self) -> None:
+        """Hold nothing yet, and remember what is asked for."""
+        self.owners: Dict[str, _Book] = {}
+        self.asked: List[str] = []
+
+    def owner_of(self, spell_id: str) -> Optional[_Book]:
+        """Return the Spellbook that holds the id."""
+        self.asked.append(spell_id)
+        return self.owners.get(spell_id)
+
+
+class _Cloud:
+    """Stand in for a frame's cloud."""
+
+    def __init__(self, conduits: Iterable[str], clusters: Iterable[str]) -> None:
+        """Know the names that are taken."""
+        self._conduits: List[str] = list(conduits)
+        self._clusters: List[str] = list(clusters)
+
+    def has_conduit_name(self, name: str) -> bool:
+        """Say whether a conduit has the name."""
+        return name in self._conduits
+
+    def has_cluster_name(self, name: str) -> bool:
+        """Say whether a cluster has the name."""
+        return name in self._clusters
+
+
+class _Frame:
+    """Stand in for a live frame."""
+
+    def __init__(
+            self, name: str, conduits: Iterable[str] = (), clusters: Iterable[str] = (),
+            addresses: Iterable[Tuple[str, str]] = (),
+    ) -> None:
+        """Know the names and the addresses that are taken in it."""
+        self.name: str = name
+        self.conduit_cloud: _Cloud = _Cloud(conduits, clusters)
+        self.spell_id_registry: _Registry = _Registry()
+        self._addresses: List[Tuple[str, str]] = list(addresses)
+
+    def has_lookup(self, key: Tuple[str, str]) -> bool:
+        """Say whether a spell has the address."""
+        return key in self._addresses
+
+
+class _Root:
+    """Stand in for Nexus and for MutationResearch."""
+
+    def __init__(self) -> None:
+        """Start switched off."""
+        self.activated: bool = False
+
+
+class _Aether:
+    """Stand in for the Aether, with these frames alive."""
+
+    def __init__(self, *frames: _Frame, process_wide: bool = True) -> None:
+        """Know the live frames, and whether an id counts for the whole process."""
+        self._frames: Dict[str, _Frame] = {frame.name: frame for frame in frames}
+        self._spell_id_registry: _Registry = _Registry()
+        self.process_wide_unique_spell_ids: bool = process_wide
+        self.nexus: _Root = _Root()
+        self.mutation_research: _Root = _Root()
+
+    def find_frame(self, name: str) -> Optional[_Frame]:
+        """Return the live frame, and never make one."""
+        return self._frames.get(name)
+
+    def list_frame_names(self) -> Tuple[str, ...]:
+        """Name the live frames."""
+        return tuple(self._frames)
+
+
+def _crystal(**given: object) -> Dict[str, object]:
+    """Describe `Cart` as the record does, with what a test changes."""
+    return {
+        "id": "recorded", "spellbook_id": "book", "spell_name": "Cart", "binding_name": None, "spellframe_name": None,
+        "rebindability": "hydratable", "root_module_kind": "user_source", "root_module_name": __name__,
+        "root_target_qualname": "Cart", **given,
+    }
+
+
+def _brought(**given: Dict[str, Dict[str, object]]) -> Dict[str, Dict[str, Dict[str, object]]]:
+    """Describe a load that brings one Spellbook in the frame "ops", and what a test adds."""
+    return {
+        "frame": {}, "spellbook": {"book": {"frame_name": "ops"}}, "conduit": {}, "cluster": {}, "spell_crystal": {},
+        **given,
+    }
+
+
+def _checks(rows: List[Dict[str, str]]) -> List[Tuple[str, str, str, str]]:
+    """Leave the sentences out."""
+    return [(row["check"], row["severity"], row["kind"], row["key"]) for row in rows]
+
+
+def _live_id(target: object) -> str:
+    """Work out the id that a bind would give."""
+    digest = SpellCodeDigest()
+    try:
+        return digest.spell_id(target)
+    finally:
+        digest.cleanup()
+
+
+def test_frame_that_is_free_is_information_and_one_that_is_taken_refuses() -> None:
+    """A saved frame needs a free name. The rest of the record isn't looked at in a frame that is taken itself."""
+    live = _Frame("ops", conduits=["pump"], clusters=["pod"], addresses=[("cart", "__default__")])
+    aether = _Aether(live)
+    aether._spell_id_registry.owners[_live_id(Cart)] = _Book("ops", "pump")
+    brought = _brought(
+        frame={"ops": {}, "shop": {}},
+        conduit={"c": {"conduit_name": "pump", "spellbook_id": "book"}},
+        cluster={"k": {"cluster_name": "pod", "frame_name": "ops"}},
+        spell_crystal={"recorded": _crystal()},
+    )
+
+    rows = LoadCollisions.find(aether, brought, skip_existing=False)
+
+    assert _checks(rows) == [
+        ("frame_name_taken", "blocker", "frame", "ops"), ("frame_missing", "info", "frame", "shop"),
+    ]
+    assert "Aether().find_frame('ops').cleanup()" in rows[0]["detail"]
+
+
+def test_class_of_a_taken_frame_that_is_bound_elsewhere_is_named_too() -> None:
+    """Ending the frame wouldn't free it."""
+    aether = _Aether(_Frame("ops"), _Frame("web"))
+    aether._spell_id_registry.owners[_live_id(Cart)] = _Book("web", "site")
+
+    rows = LoadCollisions.find(
+        aether, _brought(frame={"ops": {}}, spell_crystal={"recorded": _crystal()}), skip_existing=False,
+    )
+
+    assert _checks(rows) == [
+        ("frame_name_taken", "blocker", "frame", "ops"),
+        ("spell_already_bound", "blocker", "spell_crystal", "recorded"),
+    ]
+
+
+@pytest.mark.parametrize("skip_existing, severity, words", [
+    (False, "blocker", ["permanent_cleanup()", "delete_cluster('pod')"]),
+    (True, "skipped_existing", ["is built without a name", "the saved members join it"]),
+])
+def test_names_that_are_taken_in_the_live_frame(skip_existing: bool, severity: str, words: List[str]) -> None:
+    """Only the names that are taken count, each in the frame that it would go into. A conduit without one is free."""
+    aether = _Aether(_Frame("ops", conduits=["pump"], clusters=["pod"]), _Frame("web", conduits=["free"]))
+    brought = _brought(
+        conduit={
+            "c1": {"conduit_name": "pump", "spellbook_id": "book"},
+            "c2": {"conduit_name": "free", "spellbook_id": "book"},
+            "c3": {"conduit_name": None, "spellbook_id": "book"},
+            "c4": {"conduit_name": "pump", "spellbook_id": "no such book"},
+        },
+        cluster={
+            "k1": {"cluster_name": "pod", "frame_name": "ops"},
+            "k2": {"cluster_name": "pod", "frame_name": "web"},
+            "k3": {"cluster_name": "pod", "frame_name": "not alive"},
+            "k4": {"cluster_name": None, "frame_name": "ops"},
+        },
+    )
+
+    rows = LoadCollisions.find(aether, brought, skip_existing=skip_existing)
+
+    assert _checks(rows) == [
+        ("conduit_name_taken", severity, "conduit", "c1"), ("cluster_name_taken", severity, "cluster", "k1"),
+    ]
+    assert all(word in row["detail"] for word, row in zip(words, rows, strict=True))
+
+
+def test_class_counts_as_it_is_now_and_not_as_it_was_recorded() -> None:
+    """The load binds the live code. An older version of the class that is still bound under its own id is no collision."""
+    aether = _Aether(_Frame("web"))
+    aether._spell_id_registry.owners["recorded"] = _Book("web", "site")
+    brought = _brought(spell_crystal={"recorded": _crystal()})
+
+    assert LoadCollisions.find(aether, brought, skip_existing=False) == []
+
+    aether._spell_id_registry.owners[_live_id(Cart)] = _Book("web", "site")
+    rows = LoadCollisions.find(aether, brought, skip_existing=False)
+    assert _checks(rows) == [("spell_already_bound", "blocker", "spell_crystal", "recorded")]
+    assert "Cart is already bound in the conduit 'site' of the frame 'web'" in rows[0]["detail"]
+
+
+def test_class_whose_module_is_not_loaded_goes_by_its_recorded_id_and_nothing_is_imported() -> None:
+    """A refused load changes nothing, and an import would."""
+    aether = _Aether(_Frame("web"))
+    aether._spell_id_registry.owners["recorded"] = _Book("web", None)
+    name = "this"  # A module of the standard library that prints a poem when it is imported.
+    sys.modules.pop(name, None)
+
+    rows = LoadCollisions.find(
+        aether, _brought(spell_crystal={"recorded": _crystal(root_module_name=name)}), skip_existing=False,
+    )
+
+    assert name not in sys.modules
+    assert "that has no conduit yet. End that Spellbook with cleanup()." in rows[0]["detail"]
+
+
+def test_payload_without_an_id_goes_by_its_key() -> None:
+    """With ids that count for each frame, a key holds the id and the frame."""
+    aether = _Aether()
+    aether._spell_id_registry.owners["abc"] = _Book("web", None)
+    crystal = _crystal()
+    del crystal["id"]
+
+    rows = LoadCollisions.find(aether, _brought(spell_crystal={"abc@ops": crystal}), skip_existing=False)
+
+    assert _checks(rows) == [("spell_already_bound", "blocker", "spell_crystal", "abc@ops")]
+
+
+def test_start_with_nothing_alive_reads_no_code(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    With nothing alive there is nothing to look for, so the check works out no id. The recorded ones are asked for all
+    the same, because a Spellbook that never conjured outlives its frame.
+    """
+
+    class Costly:
+        """Stand in for what works out ids."""
+
+        def __init__(self) -> None:
+            """Fail, because nobody should need it here."""
+            raise AssertionError("The check worked out an id with nothing alive.")
+
+    monkeypatch.setattr(load_collisions, "SpellCodeDigest", Costly)
+    aether = _Aether()
+
+    assert LoadCollisions.find(aether, _brought(spell_crystal={"recorded": _crystal()}), skip_existing=False) == []
+    assert aether._spell_id_registry.asked == ["recorded"]
+
+
+@pytest.mark.parametrize("given", [
+    {"rebindability": "replay_required"},
+    {"spellbook_id": "no such book"},
+    {"root_target_qualname": "Gone"},
+    {"root_target_qualname": "Cart.gone.further"},
+])
+def test_class_that_the_load_does_not_bind_is_never_in_the_way(given: Dict[str, object]) -> None:
+    """An object from before its bind, a spell without its Spellbook, and a class that its module no longer has."""
+    aether = _Aether(_Frame("ops", addresses=[("cart", "__default__")]))
+    aether._spell_id_registry.owners["recorded"] = _Book("web", "site")
+
+    brought = _brought(spell_crystal={"recorded": _crystal(**given)})
+
+    assert LoadCollisions.find(aether, brought, skip_existing=False) == []
+
+
+@pytest.mark.parametrize("given, address, words", [
+    ({}, ("cart", "__default__"), "as 'Cart' in the frame 'ops'"),
+    ({"spellframe_name": "Baskets"}, ("baskets", "__default__"), "as 'Baskets' in the frame 'ops'"),
+    ({"binding_name": "blue"}, ("cart", "blue"), "as 'Cart' with the binding name 'blue' in the frame 'ops'"),
+])
+def test_address_that_another_spell_has(given: Dict[str, object], address: Tuple[str, str], words: str) -> None:
+    """The address is the spellframe or else the name, with the binding name. It counts in the live frame only."""
+    brought = _brought(spell_crystal={"recorded": _crystal(**given)})
+
+    rows = LoadCollisions.find(_Aether(_Frame("ops", addresses=[address])), brought, skip_existing=False)
+
+    assert _checks(rows) == [("address_taken", "blocker", "spell_crystal", "recorded")]
+    assert words in rows[0]["detail"]
+    assert LoadCollisions.find(_Aether(_Frame("web", addresses=[address])), brought, skip_existing=False) == []
+    assert LoadCollisions.find(_Aether(_Frame("ops", addresses=[("else", "x")])), brought, skip_existing=False) == []
+
+
+def test_class_counts_in_its_own_frame_only_where_ids_count_for_each_frame() -> None:
+    """The registry of the live frame answers, and never that of another one or of the Aether."""
+    ops, web = _Frame("ops"), _Frame("web")
+    aether = _Aether(ops, web, process_wide=False)
+    for registry in (web.spell_id_registry, aether._spell_id_registry):
+        registry.owners[_live_id(Cart)] = _Book("web", "site")
+    brought = _brought(spell_crystal={"recorded@ops": _crystal()})
+
+    assert LoadCollisions.find(aether, brought, skip_existing=False) == []
+
+    ops.spell_id_registry.owners[_live_id(Cart)] = _Book("ops", "mine")
+    assert _checks(LoadCollisions.find(aether, brought, skip_existing=False)) == [
+        ("spell_already_bound", "blocker", "spell_crystal", "recorded@ops"),
+    ]
+
+
+def test_modules_with_other_code(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Every module that the load would build from its text counts, each once. The class in one of them isn't looked at,
+    because it isn't the one that was saved. A module that came from a file can't be ended the same way.
+    """
+
+    def module(name: str, text: str) -> SyntheticModule:
+        """Make a module that an agent has written, and show it to Python."""
+        made = SyntheticModule(
+            module_name=name, spell_crystal_id="x", source_text=text, source_sha256="x", binding_signature="x",
+        )
+        monkeypatch.setitem(sys.modules, name, made)
+        return made
+
+    changed, same = module("agent_changed", "A = 2\n"), module("agent_same", "B = 1\n")
+    changed.__dict__["Cart"] = Cart
+    monkeypatch.setitem(sys.modules, "agent_file", ModuleType("agent_file"))
+    sources: Dict[str, object] = {
+        "agent_changed": {"source_text": "A = 1\n"}, "agent_same": {"source_text": "B = 1\n"},
+        "agent_file": {"source_text": "C = 1\n"}, "agent_not_loaded": {"source_text": "D = 1\n"},
+    }
+    aether = _Aether(_Frame("web"))
+    aether._spell_id_registry.owners[_live_id(Cart)] = _Book("web", "site")
+    made = {"root_module_kind": "synthetic_module", "synthetic_module_sources": sources}
+    brought = _brought(spell_crystal={
+        "one": _crystal(id="one", root_module_name="agent_changed", **made),
+        "two": _crystal(id="two", root_module_name="agent_not_loaded", **made),
+        "three": _crystal(
+            id="three", root_module_name="from_a_file", synthetic_module_sources={"agent_same": {"source_text": "E"}},
+        ),
+    })
+
+    rows = LoadCollisions.find(aether, brought, skip_existing=False)
+
+    assert _checks(rows) == [
+        ("module_has_other_code", "blocker", "synthetic_module", "agent_changed"),
+        ("module_has_other_code", "blocker", "synthetic_module", "agent_file"),
+    ]
+    assert "sys.modules['agent_changed'].cleanup()" in rows[0]["detail"]
+    assert "cleanup()" not in rows[1]["detail"]
+    changed.cleanup()
+    same.cleanup()
+
+
+def test_nexus_and_research_count_only_when_the_load_brings_them_and_they_are_active() -> None:
+    """One that is switched off, or that the record doesn't have, is in nobody's way."""
+    aether = _Aether()
+    both = _brought(nexus={"root": {}}, mutation_research={"root": {}})
+    assert LoadCollisions.find(aether, both, skip_existing=False) == []
+
+    aether.nexus.activated = aether.mutation_research.activated = True
+
+    assert LoadCollisions.find(aether, _brought(), skip_existing=False) == []
+    rows = LoadCollisions.find(aether, both, skip_existing=False)
+    assert _checks(rows) == [
+        ("mutation_research_active", "blocker", "mutation_research", "root"),
+        ("nexus_active", "blocker", "nexus", "root"),
+    ]
+    assert "MutationResearch().deactivate()" in rows[0]["detail"]
+    assert "Nexus().deactivate()" in rows[1]["detail"]
+
+
+def test_refusal_says_what_why_and_how_to_go_on() -> None:
+    """One line for each thing in the way, between what happened and what to do then."""
+    blockers = [{"detail": "The frame 'ops' already exists."}, {"detail": "Nexus is active."}]
+
+    lines = LoadCollisions.refusal(blockers).splitlines()
+
+    assert lines[0].startswith("Load refused, because something that it brings is there already. Nothing was built")
+    assert lines[1:3] == ["  - The frame 'ops' already exists.", "  - Nexus is active."]
+    assert lines[3].startswith("Then load again.")
+================================================================================
+END FILE: tests/unit/melder/crystallizer/crystal_loader_system/test_load_collisions.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/crystal_loader_system/test_restore_engine_lifecycle.py

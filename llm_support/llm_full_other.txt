@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 98c09bdbcf91d5c9729029cfc99bfadbcc4032362b101ab9867d4040e6134f1d
+SOURCE FINGERPRINT: ec2146e5b2f32141fec739323e2d9363997629b6087575e8c789f110b8378baf
 FILE COUNT: 447
 
 ================================================================================
@@ -9088,7 +9088,7 @@ END FILE: NOTICE
 ================================================================================
 ================================================================================
 BEGIN FILE: README.md
-CONTENT SHA256: c3e519d439b050e1957025169f4158525905d902afbea04f6da3f4445c01b32e
+CONTENT SHA256: 07ca20a29971dd74aeb2ab1c0534a23f703ef44e0cb9e546d45cfc3fd2fce8bb
 SOURCE ENCODING: utf-8
 ================================================================================
 <div align="center">
@@ -10436,8 +10436,9 @@ not write the checkpoint to disk;
 `flush_checkpoint()` stores it in the local cache and uses external storage when
 configured. An application object's current fields are not serialized by either
 step. External upload failures are lenient by default, so a returned ID is not
-proof that a remote store received it. Before replaying into a live process,
-retire original runtime claims that would collide with the restored structure.
+proof that a remote store received it. A load never builds over something that
+is there: in a live process, end the original root and its frame first, or the
+load is refused and names what is in the way.
 
 To continue an existing profile, start with the bootstrap below. Each checkpoint
 holds the whole recorded world, so a load needs no other file, and runs never mix.
@@ -24604,7 +24605,7 @@ END FILE: UX_and_AIX_experiences/04_expert/23_branching_the_record_and_joining_b
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/04_expert/24_loading_a_whole_world_back.py
-CONTENT SHA256: 3394646240704a898769ac1f169fe1b7081a74df2883a0880da4f21c3de9650f
+CONTENT SHA256: 6cd406431f231fe4dac24711fc372bf61ed668b295685a9d995b505a4bd83825
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -24622,8 +24623,15 @@ GOAL: SEAL A WORLD, THEN UNFOLD IT AGAIN. Expert 01 taught the pod-boot
         load_checkpoint(id)                     -> UNFOLD into the runtime
       Only the last one touches the live world. The first four move a
       record around; `load_checkpoint` is the boot verb.
-      The lesson retires its original root before replay so the saved root name
-      and binding identities are available. The recorder itself stays alive.
+
+      A LOAD NEVER BUILDS OVER SOMETHING THAT IS THERE
+      Before it builds anything, it looks for everything that it would
+      bring: frames, conduit and cluster names, bound classes, an active
+      Nexus or MutationResearch. When one is taken, it refuses, and the
+      error names EACH of them and how to clear it. A new process has
+      nothing in the way. This lesson loads in the same process, so it
+      ends its root, meets the refusal, and clears what that names. The
+      recorder itself stays alive.
 
       A RESTORE IS NOT A RESURRECTION, AND THE REPORT SAYS SO
       `load_checkpoint` hands back a RestoreReport carrying:
@@ -24771,9 +24779,27 @@ def main() -> None:
     print("reload_cached_checkpoint -> the checkpoint's own summary")
     print("  still no live object touched; that is the NEXT verb")
 
-    # 5. THE BOOT VERB. Release the old runtime's name and binding claims first;
-    # the sealed checkpoint remains in the living recorder, and needs no other.
+    # 5. THE BOOT VERB, and its first answer is no. The root has ended, but
+    # its frame outlives it, and the research that was saved with this world
+    # is still on.
     conduit.permanent_cleanup()
+    try:
+        crystallizer.load_checkpoint(second_id)
+    except RuntimeError as refusal:
+        reason = str(refusal)
+    else:
+        raise AssertionError("a load may never build over what is there")
+    assert "The frame 'restore-world' already exists" in reason, reason
+    assert "MutationResearch is active" in reason, reason
+    print()
+    print("load_checkpoint REFUSED, and built nothing. In the way:")
+    for line in reason.splitlines()[1:-1]:
+        print("  ", line[:88])
+
+    # Clear what it names, and load again. The sealed checkpoint remains in
+    # the living recorder, and needs no other.
+    md.Aether().find_frame(FRAME).cleanup()
+    research.deactivate()
     report = crystallizer.load_checkpoint(second_id)
     assert report["status"] == "complete"
     restored_conduit = md.Aether().get_conduit_by_name("restore-root", FRAME)
@@ -25296,7 +25322,7 @@ END FILE: UX_and_AIX_experiences/04_expert/26_codegen_create_modify_iterate.py
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/04_expert/27_a_world_that_outlives_its_own_runtime.py
-CONTENT SHA256: 45a6ac61518907a7f924e5d410304be83d7322be9cde2181c53190ea71b36a64
+CONTENT SHA256: 3163079668f607548d687237c02c97940ef36cb47eb1346aa9d38dcf890f33a5
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -25463,14 +25489,13 @@ def main() -> None:
     del aether
 
     # ------- AFTER: a runtime that has never seen this world -------
+    # Only the recorder comes up here. The checkpoint brings its own research
+    # and its own Nexus, and a load never builds over something that is there
+    # (expert 24).
     reborn = md.Crystallizer()
     reborn.activate(
         md.CrystallizerConfigurationBuilder().with_defaults().activate(),
     )
-    research = md.MutationResearch()
-    configuration = research.create_configuration()
-    configuration.with_defaults().activate()
-    research.activate(configuration)
 
     assert checkpoint_id in reborn.list_cached_checkpoint_ids(), (
         "the flushed checkpoint must survive the singleton teardown - if "
@@ -27947,7 +27972,7 @@ END FILE: UX_and_AIX_experiences/04_expert/37_review_agent_bindings.py
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/04_expert/38_named_scopes_in_nexus_and_restore.py
-CONTENT SHA256: c5530147ed0b3235c40512d6fcdc6c84447092f3d804f33c16cc23d3dde6f162
+CONTENT SHA256: 41e85955d3055c9503033d85f4b5c357c735f617dd9c13e7424cc9cd1ad674ed
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -27959,8 +27984,9 @@ GOAL: Observe named lesser scopes through Nexus, then restore their recorded str
       it does not save application instances or their mutable contents.
 SURFACE EXERCISED: md.Crystallizer.activate / create_checkpoint / load_checkpoint,
                    md.Spellbook.configure_aether_frame / bind / conjure,
-                   md.Nexus.activate / create_rift, md.Rift.create_frame_link /
-                   refresh_runtime_projections, capability create_lesser_conduit /
+                   md.Nexus.activate / deactivate / create_rift / remove_rift,
+                   md.Rift.create_frame_link / refresh_runtime_projections,
+                   capability create_lesser_conduit /
                    get_conduit_by_name, md.Conduit.get_conduit_cloud / cleanup.
 VERIFY: Requires a complete successful in-memory checkpoint replay. No exception is
         treated as success. A cold process restart additionally needs flush/reload.
@@ -27981,8 +28007,8 @@ def open_observer(name: str) -> md.Rift:
     """Open a capability room on the already-published named-jobs world.
 
     Contract:
-        Nexus configuration must already allow the target frame. The returned Rift
-        is caller-owned and must be cleaned before tearing down its observed world.
+        Nexus configuration must already allow the target frame. The caller ends the
+        returned Rift with Nexus.remove_rift before tearing down its observed world.
     Args:
         name: Unique name for this observer.
     Returns:
@@ -27999,6 +28025,8 @@ def main() -> None:
     """Capture a live named hierarchy, retire it and rebuild fresh structural identities.
 
     Contract:
+        The world is retired completely before the load, its frame included, and
+        Nexus is off: a load never builds over something that is there.
         Single-threaded: no scope acquisition/return races with load_checkpoint.
         The recorder remains alive, so this demonstrates in-memory replay; flush
         and reload are required when crossing process teardown instead.
@@ -28044,9 +28072,12 @@ def main() -> None:
         checkpoint = recorder.create_checkpoint()
         print("Checkpoint captured names and unnamed supporting ancestry, not notebook contents.")
     finally:
-        observer.cleanup()
+        nexus.remove_rift(observer.id)
         root.permanent_cleanup()
 
+    # The frame outlives its last root, and the checkpoint brings a Nexus of its own.
+    md.Aether().find_frame("named-jobs").cleanup()
+    nexus.deactivate()
     report = recorder.load_checkpoint(checkpoint)
     assert report["status"] == "complete"
     cloud = md.Aether().get_conduit_cloud("named-jobs")
@@ -28065,7 +28096,7 @@ def main() -> None:
         print("Restore rebuilt named scopes with fresh IDs and retained the unnamed ancestor.")
         print("A new meld creates an empty notebook; earlier application data is not restored.")
     finally:
-        restored_observer.cleanup()
+        nexus.remove_rift(restored_observer.id)
         restored_root.permanent_cleanup()
 
 
@@ -28076,7 +28107,7 @@ END FILE: UX_and_AIX_experiences/04_expert/38_named_scopes_in_nexus_and_restore.
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/04_expert/_concept_map.txt
-CONTENT SHA256: d5cd0188c8c1b051db6e1f30428adf201a81601ba06741b6dfb1ef016adab47a
+CONTENT SHA256: b18f9a8ce7afc79fcbfd71e4f935d715f64fc26007b83de60eed65c3d41a4a49
 SOURCE ENCODING: utf-8
 ================================================================================
 CONCEPT MAP - 04_expert (README tier: BLUE Expert)
@@ -28689,6 +28720,12 @@ ARC F COMPLETE (lessons 20-21) - the agent's bench, and many agents on
      flush_checkpoint -> reload_cached_checkpoint -> load_checkpoint.
      The first four move a RECORD around; `load_checkpoint` unfolds it
      into the live runtime.
+     A LOAD NEVER BUILDS OVER SOMETHING THAT IS THERE. A live frame of
+     a saved name, a class that is bound already, an active Nexus or
+     MutationResearch that the checkpoint holds, too: it refuses before
+     it builds anything, and names EACH of them and how to clear it. A
+     new process has nothing in the way. In the same process, end the
+     root AND its frame first - a frame outlives its last root.
      A RESTORE IS NOT A RESURRECTION. The RestoreReport carries status,
      built counts, SHORTFALL ENTRIES, and an IDENTITY TRANSLATION MAP -
      old id -> new id. Rebuilt objects get NEW identities, so the world
@@ -34578,7 +34615,7 @@ END FILE: agents.md
 ================================================================================
 ================================================================================
 BEGIN FILE: agents/MELDER_AGENT_OPERATIONS.md
-CONTENT SHA256: 426565f189a31b37b4dc59f509612ea13648db65355ec2322a00d72b7a2fe0eb
+CONTENT SHA256: bc4c3b3f99fa003787c2da763078afccfdc45c1925cccb96756cfd5a9a2a91f6
 SOURCE ENCODING: utf-8
 ================================================================================
 # Melder — Agent Operating Cheat Sheet
@@ -35124,7 +35161,9 @@ if checkpoint_id not in recorder.list_cached_checkpoint_ids():
 
 **A successful local flush does not prove remote receipt.** Default remote handling is lenient; use your persistence handler's independent acknowledgment/verification. Local cache is FIFO-bounded; another flush may evict older data. Each checkpoint holds the **whole recorded world**, so one ID is enough for a load (0.2.8356). Only those that an older Melder has saved also need the ones before them: reload the whole profile for these. Profiles partition recording windows; changing the active profile does not copy previous content, and checkpoint ID listing is a process-wide ledger read. [RESTORE], [CACHE], [PERSIST]
 
-**Controlled replay:** quiesce application work and ordinary lesser/SpellSpace acquisition/cleanup; retire conflicting live roots only with host authorization. Keep the recorder alive for in-memory replay, or configure storage and reload the checkpoint after a process restart. Do not unconditionally destroy a production world just because load reports a collision.
+**A load never builds over something that is there** (0.2.8359). It refuses with a `RuntimeError` before it builds anything, names each thing in the way, and says how to clear it: a live frame of a saved name (also an empty one), a taken conduit or cluster name, a class that is already bound, a module with other code, or an active Nexus or MutationResearch that the checkpoint also holds. So a checkpoint with a Nexus cannot be loaded from inside a room, because the room needs its Nexus active; a saved piece (`restore_formation`) can. A load that fails halfway takes back everything it has built. [RESTORE]
+
+**Controlled replay:** quiesce application work and ordinary lesser/SpellSpace acquisition/cleanup; retire conflicting live roots, and their frames, only with host authorization. Keep the recorder alive for in-memory replay, or configure storage and reload the checkpoint after a process restart. Do not unconditionally destroy a production world just because load reports a collision.
 
 ```python
 # PRECONDITION: authorized, quiescent target; the checkpoint is in this process's ledger.
@@ -74291,7 +74330,7 @@ END FILE: docs/expert/research.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/expert/restore.md
-CONTENT SHA256: 0cd759b9cc3cff82fe26b1a16a99d1887ce18b974c30a70edd2a0b8644273002
+CONTENT SHA256: fad3fe22d76bcdd476e0653c6e78d09da2be7e13382ace94ff821273fe1a2b50
 SOURCE ENCODING: utf-8
 ================================================================================
 # Restore and cold boot
@@ -74318,6 +74357,43 @@ A load needs one checkpoint, because each one holds the whole recorded world. On
 those that an older Melder has saved, up to 0.2.8355, hold what had changed, and load
 together with the ones before them. For these, reload the whole profile with
 `reload_profile_from_cache(...)`, or let `CrystallizerBootstrap` do it.
+
+## A load never builds over something that is there
+
+Before a load builds anything, it looks for everything that it would bring. When something
+of it is taken, the load raises a `RuntimeError`, and your running program stays as it is.
+That goes for a checkpoint and for one saved piece:
+
+| What the load brings | It is taken when |
+| --- | --- |
+| A frame | A frame of its name exists, also an empty one |
+| A conduit, a named lesser scope or a cluster | The frame that it goes into has one of that name |
+| A class or a function | It is bound already, anywhere in the program. Or another spell has its place in that frame |
+| A module that an agent has written | A module of its name is loaded with other code |
+| Nexus or MutationResearch | The checkpoint holds one, and yours is active |
+
+So load before the program builds anything, as `CrystallizerBootstrap` does at a start. The
+error names everything that is in the way, and how to clear it. To load a world back in the
+program that has just ended it:
+
+```python
+root.permanent_cleanup()
+md.Aether().find_frame("ops").cleanup()   # a frame outlives its last conduit
+md.Nexus().deactivate()                    # only when it was saved with the world
+md.MutationResearch().deactivate()         # the same
+report = recorder.load_checkpoint(checkpoint_id)
+```
+
+- The load then replaces the settings of that Nexus, and the settings and the research sets
+  of that MutationResearch.
+- Where spell IDs count for each frame (`with_process_wide_unique_spell_ids(False)`), a class
+  that is bound in another frame isn't in the way.
+- The settings of the Aether itself stay yours, and the report says so.
+
+A load can still fail halfway, for example when a class has changed since the save and the
+saved wiring doesn't fit it any more. Then it takes back everything that it has built. Nexus
+and MutationResearch are off again, with what they held before. So the program can repair the
+cause and load again, or build its world anew.
 
 ## Start again after a restart
 
@@ -74366,17 +74442,16 @@ live restore. Transaction load authority does not drain those pool cycles.
 `save_formation` keeps one conduit with its Spellbook, or a whole frame, under a name that you choose.
 `restore_formation` loads that piece again, and leaves the rest of the world alone:
 
-- A saved conduit loads into a live frame, beside what is already there. When its name is taken there, the load
-  raises before it builds anything. With `skip_existing=True`, the conduit is built without a name instead.
-- A saved frame loads only where no frame of its name exists. Otherwise the load raises before it builds anything, and
-  the live frame stays as it is. Load it before anything creates that frame, for example right after a restart. A
-  frame stays after its last conduit has ended, so when nothing runs in it any more, clean it up with
-  `Aether().find_frame("ops").cleanup()`, and then load again.
+- A saved conduit loads into a live frame, beside what is already there. When its name is taken there, the load is
+  refused. With `skip_existing=True`, the conduit is built without a name instead. That is for names only: a class
+  that is bound already refuses the load all the same.
+- A saved frame loads only where no frame of its name exists. With `target_frame_name`, it goes under another name.
+- A saved piece never brings a Nexus or a MutationResearch, so it loads while yours are active.
 
 ## Follow both demonstrations
 
-Expert 24 keeps the recorder alive and retires the original root before rebuilding it. Expert 27
-flushes, tears down the root, creates a new runtime, and reads the cache again.
+Expert 24 keeps the recorder alive, meets the refusal, and ends the original root and its frame before
+rebuilding them. Expert 27 flushes, tears down the root, creates a new runtime, and reads the cache again.
 The latter reports a refusal when you run it as a script: its class lives in the script
 itself, and that can't be imported again.
 A script finishing successfully therefore does not, on its own, prove a complete
@@ -76338,7 +76413,7 @@ END FILE: docs/reference/storage.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/reference/troubleshooting.md
-CONTENT SHA256: a06a03a7f81a8453fdfffbe36ce003704d2e6dda7dcf579f6cd8d8cdc8226b39
+CONTENT SHA256: 334af6bca368fa355a4a150fb3ef3bc5a909182a5be29865ce4ae8f0ce011071
 SOURCE ENCODING: utf-8
 ================================================================================
 # Troubleshooting by symptom
@@ -76365,7 +76440,8 @@ surface, and denied operation can mean different things.
 | Codegen returns a rejected result | Validation issues, execution errors, and the explicit target frame | [Codegen](../expert/codegen.md) |
 | Research appears unavailable | Root activation, custody setup, and the selected record/set | [Research](../expert/research.md) |
 | A clean flush has no remote copy | Store wiring, failure counters, and remote delivery policy | [External storage](../expert/external-storage.md) |
-| Restore refuses before building | Modules that can't be imported, source drift, collisions, and the admission report | [Restore](../expert/restore.md) |
+| Restore refuses before building | Modules that can't be imported, source drift, and the admission report | [Restore](../expert/restore.md) |
+| A load is refused because something is there already | What the error names, and how it says to clear it. A frame stays after its last conduit has ended | [Restore](../expert/restore.md) |
 | A start is refused because a checkpoint file is damaged | The file that the error names. Put a copy of it back, or delete it | [Restore](../expert/restore.md) |
 | A checkpoint or a formation can't be saved | The folder that the error names, and whether `MELDER_HOME` leads to one that can be written | [Where Melder stores things](storage.md) |
 | A start is refused because a module isn't importable | Whether another program saves under the same profile | [Give each program a profile](storage.md) |
@@ -85629,10 +85705,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 8dce174edaa9445be685cebcba30fee6732717af50a021b516c1d1bac2235a6c
+CONTENT SHA256: d8396f3cc9bae6e91c728b74f93d90ec93cc846401ddfd3b29051e0f9b9eb142
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8358
+# Melder 0.2.8359
 
 **Unreleased**
 
@@ -86130,9 +86206,9 @@ The waiting thread goes on once the load ends. Nexus's create of a frame the loa
 plane's limit (30 seconds) raises `RuntimeError` naming the load's claim. Getting a frame that already exists never
 waits, and a load that nothing races restores what it always did.
 
-When a frame of a recorded name already exists with a settled posture other than the recorded one, the load keeps the
-live posture, as before, and its report now says so: the shortfall `live_frame_posture_kept_recorded_posture_skipped`
-for that frame.
+When a saved conduit goes into a live frame with a settled posture other than the one that it was saved with, the load
+keeps the live posture, as before, and its report now says so: the shortfall
+`live_frame_posture_kept_recorded_posture_skipped` for that frame.
 
 ## Auto-pruning weak containers no longer fail, slow down or remove the wrong element
 
@@ -86197,22 +86273,42 @@ longer opens every file at every save. With 100 checkpoints, finding the oldest 
 And two processes that save at the same time no longer fail with a `FileNotFoundError`, when both want to delete the
 same file.
 
-## A saved frame is only loaded where no frame of its name exists
+## A load never builds over something that is there
 
-**Breaking change:** `Crystallizer.restore_formation` refuses a formation of a whole frame when a frame of that name
-already exists (GitHub issue #416). It raises `RuntimeError` before anything is built, names the frame, and leaves the
-live one as it is. That holds whatever mode the live frame is in, before its first conjure as well, and also with
-`skip_existing=True`, which is for conduit and cluster names that are taken. With `target_frame_name`, the target's name
-has to be free.
+**Breaking change:** `Crystallizer.load_checkpoint` and `Crystallizer.restore_formation` look for everything that they
+would bring before they build anything. When something of it is there already, they raise `RuntimeError`, name each
+thing in the way and how to clear it, and leave what is alive as it is (GitHub issues #416 and #499). In the way are:
 
-Until now the saved frame was mixed into the live one. In an automatic frame, what came in could not link or bind, and a
-saved frame that held a link failed halfway and was torn down again. The report was meant to warn about the two modes,
-but the check read the record under a wrong name, so the warning never came.
+- a frame of a saved name, also an empty one. With `target_frame_name`, the target's name has to be free;
+- a conduit, a named lesser conduit or a cluster whose name is taken in the frame that it goes into;
+- a class or a function that is bound already, anywhere in the program, or whose address another spell has in that
+  frame. With `with_process_wide_unique_spell_ids(False)`, only the same frame counts;
+- a module that an agent has written, when one of its name is loaded with other code;
+- an active Nexus or MutationResearch, when the checkpoint holds one, too.
 
-To upgrade, load a saved frame before anything creates a frame of its name, for example right after a restart. A frame
-stays after its last conduit has ended. So when nothing runs in it any more, clean it up with
-`Aether().find_frame(name).cleanup()`, and then load. The error says that, too. Nothing changes for a formation of one
-conduit, which still loads into a live frame, or for `load_checkpoint`.
+Until now, a checkpoint built into a live frame of the same name and said "complete". It replaced the settings of an
+active Nexus and the research of an active MutationResearch, and used the live code of an agent's module instead of the
+saved one. A saved frame was mixed into a live one of its name. And a class that was bound already let the load fail
+halfway. What is free loads as before, for example a saved conduit into a live frame.
+
+A start with `CrystallizerBootstrap` in a new process works as before. To upgrade a program that loads later:
+
+- Load before the program builds anything, and before it switches Nexus or MutationResearch on.
+- To load a world back in the process that has just ended it, end its frame, too, because a frame stays after its last
+  conduit has ended: `Aether().find_frame(name).cleanup()`. When Nexus or MutationResearch was saved with it, switch
+  that one off with `Nexus().deactivate()` or `MutationResearch().deactivate()`.
+- `restore_formation(..., skip_existing=True)` still builds a saved conduit without its name when that is taken. It is
+  for names only, so a class that is bound already refuses the load with it, too.
+
+## A load that fails leaves nothing behind
+
+A load can fail halfway, for example when a class has changed since the save and the saved wiring doesn't fit it any
+more. Until now, its frame stayed, empty, and couldn't be configured again. And when the checkpoint held a Nexus or a
+MutationResearch, the failed load ended the program's own, and no Spellbook could be built in that process any more:
+"There is no live Nexus" (GitHub issue #517).
+
+Now the load takes back everything that it has built, its frames included. Nexus and MutationResearch are off again,
+with the settings and the research that they held before. So the program can load again, or build its world anew.
 
 ## `bind_inactive` refuses what `bind` refuses
 
@@ -86247,9 +86343,10 @@ The docstrings of `Conduit.cleanup_spell`, `Conduit.validate_resolution`, `Spell
 that are running in a frame. The expert guide on structural operations has a section on cleaning up a spell beside other
 threads (GitHub issue #391).
 
-The docstrings of `Crystallizer.restore_formation` and of the internal `LoadAdmission` and `CrystalLoaderSystem` say
-when a saved frame is refused, and the expert lesson "Restore and cold boot" says where a saved conduit and a saved
-frame can be loaded (GitHub issue #416).
+The docstrings of `Crystallizer.load_checkpoint`, `Crystallizer.restore_formation` and `CrystallizerBootstrap`, and of
+the internal `RestoreEngine`, `LoadAdmission` and `CrystalLoaderSystem`, say what is in the way of a load, and what a
+load that fails takes back. The guide "Restore and cold boot" has a section on it, and the README, the troubleshooting
+page, the operating sheet for agents and three expert lessons follow the rule (GitHub issues #416, #499 and #517).
 
 The docstrings of `Conduit.transfer_spell_ownership`, and of the internal `ConduitWard`, `TransferOfOwnership`,
 `Creations`, `ManagedSpellQuantity` and `AethericFrame`, say what a link's end drops, what a transfer refuses, and in
@@ -86334,12 +86431,12 @@ lessons say that each checkpoint holds the whole recorded world, and what that t
 expert lesson "A world that outlives its own runtime" names the real reason why its load is refused when it runs as a
 script: its class lives in the script itself, and nobody can import that again (GitHub issue #512).
 
-The internal-bind guard manifest holds 648 entries (639 at 0.2.8330): the new value records `ChangeRecord`
+The internal-bind guard manifest holds 649 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts`, the frame's `RunningChecks`, the Aether's
-`StorageFolders` and its error `StorageFolderError` joined it.
+`StorageFolders` and its error `StorageFolderError`, and the loader's `LoadCollisions` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8358.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8359.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

@@ -162,14 +162,13 @@ def main() -> None:
     del aether
 
     # ------- AFTER: a runtime that has never seen this world -------
+    # Only the recorder comes up here. The checkpoint brings its own research
+    # and its own Nexus, and a load never builds over something that is there
+    # (expert 24).
     reborn = md.Crystallizer()
     reborn.activate(
         md.CrystallizerConfigurationBuilder().with_defaults().activate(),
     )
-    research = md.MutationResearch()
-    configuration = research.create_configuration()
-    configuration.with_defaults().activate()
-    research.activate(configuration)
 
     assert checkpoint_id in reborn.list_cached_checkpoint_ids(), (
         "the flushed checkpoint must survive the singleton teardown - if "

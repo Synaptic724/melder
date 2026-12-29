@@ -22,7 +22,8 @@ surface, and denied operation can mean different things.
 | Codegen returns a rejected result | Validation issues, execution errors, and the explicit target frame | [Codegen](../expert/codegen.md) |
 | Research appears unavailable | Root activation, custody setup, and the selected record/set | [Research](../expert/research.md) |
 | A clean flush has no remote copy | Store wiring, failure counters, and remote delivery policy | [External storage](../expert/external-storage.md) |
-| Restore refuses before building | Modules that can't be imported, source drift, collisions, and the admission report | [Restore](../expert/restore.md) |
+| Restore refuses before building | Modules that can't be imported, source drift, and the admission report | [Restore](../expert/restore.md) |
+| A load is refused because something is there already | What the error names, and how it says to clear it. A frame stays after its last conduit has ended | [Restore](../expert/restore.md) |
 | A start is refused because a checkpoint file is damaged | The file that the error names. Put a copy of it back, or delete it | [Restore](../expert/restore.md) |
 | A checkpoint or a formation can't be saved | The folder that the error names, and whether `MELDER_HOME` leads to one that can be written | [Where Melder stores things](storage.md) |
 | A start is refused because a module isn't importable | Whether another program saves under the same profile | [Give each program a profile](storage.md) |

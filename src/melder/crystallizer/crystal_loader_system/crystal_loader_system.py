@@ -135,9 +135,7 @@ class CrystalLoaderSystem(Cleanable):
         self._lock: threading.RLock = threading.RLock()
         self._persistence_system: PersistenceSystem = persistence_system
         self._aether: Optional[Aether] = aether
-        self._load_admission: LoadAdmission = LoadAdmission(
-            persistence_system, aether=aether
-        )
+        self._load_admission: LoadAdmission = LoadAdmission(persistence_system)
         # Durable load state: the last load's detached payload (report +
         # admission view). None until the first load completes.
         self._last_load: Optional[Dict[str, object]] = None
@@ -373,8 +371,9 @@ class CrystalLoaderSystem(Cleanable):
 
         Purpose:
             The boot verb's owner-side seat: plan (detached chain) ->
-            gated engine (blockers refuse pre-replay) -> adjudicated
-            payload -> remembered as the last load.
+            gated engine (blockers refuse pre-replay, and so does anything
+            that the checkpoint brings and that is there already, GitHub
+            #499) -> adjudicated payload -> remembered as the last load.
 
         Threading:
             Caller quiesces ordinary lesser/SpellSpace lifecycle work during live
@@ -396,9 +395,10 @@ class CrystalLoaderSystem(Cleanable):
         Raises:
             RuntimeError:
                 If the loader has been cleaned, admission refused the
-                load, the Aetheric Mediator refused its claim (a scope held
-                past the plane's wait limit), or a replay stage failed (after
-                teardown; cause chained).
+                load (the checkpoint can't be rebuilt, or something that it
+                brings is there already), the Aetheric Mediator refused its
+                claim (a scope held past the plane's wait limit), or a replay
+                stage failed (after teardown; cause chained).
             KeyError:
                 If no checkpoint exists under `checkpoint_id`.
         """
@@ -454,8 +454,8 @@ class CrystalLoaderSystem(Cleanable):
             engine replays it, and the adjudicated payload is remembered.
             S1 load-scope maturity: the load can RETARGET onto another
             frame and can SKIP host name collisions instead of refusing.
-            A whole saved frame is refused when a live frame has its name
-            (owner decision, 2026-12-28, GitHub #416).
+            When something that the record brings is there already, the load
+            is refused (owner decision, 2026-12-29, GitHub #499).
 
         Threading:
             Caller quiesces ordinary lesser/SpellSpace lifecycle work during live
@@ -473,9 +473,10 @@ class CrystalLoaderSystem(Cleanable):
                 of its recorded frame (rewrite happens in the detached
                 window only).
             skip_existing:
-                When True, host name-collision blockers downgrade to
+                When True, taken conduit and cluster names downgrade to
                 "skipped_existing" and the engine runs its skip lanes
-                (unnamed conjure fallback, cluster reuse).
+                (unnamed conjure fallback, cluster reuse). Anything else
+                that is taken refuses the load all the same.
 
         Returns:
             Dict[str, object]:
@@ -485,11 +486,11 @@ class CrystalLoaderSystem(Cleanable):
 
         Raises:
             RuntimeError:
-                If the loader has been cleaned, a live frame has the saved
-                frame's name, admission refused the load, the Aetheric
-                Mediator refused its claim (a scope held past the plane's
-                wait limit), or a replay stage failed (after teardown; cause
-                chained).
+                If the loader has been cleaned, admission refused the load
+                (the record can't be rebuilt, or something that it brings is
+                there already), the Aetheric Mediator refused its claim (a
+                scope held past the plane's wait limit), or a replay stage
+                failed (after teardown; cause chained).
             KeyError:
                 If the record lacks its required keys.
         """
