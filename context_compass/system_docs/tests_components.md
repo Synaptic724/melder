@@ -1803,7 +1803,8 @@ Purpose:
   91312668f. Made-up packages live in a site-packages folder of the tests' own (`tests/_made_up_packages_support.py`).
 Protects (the counts are the tests that the runner collects):
 - `tests/unit/melder/spellbook/bind/test_installed_packages.py` (48): which package holds a module, asked by eight
-  threads at once, and a digest ending what it made itself and never what it borrowed.
+  threads at once, a digest ending what it made itself and never what it borrowed, a broken package that stops nobody
+  (eight kinds of damage), its one warning, and the search held against Python's.
 - `tests/component/melder/spellbook/test_spellbook_component_one_package_lookup_for_all_books.py` (6): one search for all
   Books, the end with the Aether, and a module loaded again after an upgrade (0.2.8364).
 - `tests/component/melder/spellbook/test_spellbook_component_parent_protocols.py` (10): a parent Protocol's members count.

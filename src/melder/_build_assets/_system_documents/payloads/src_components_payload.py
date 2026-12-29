@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16755
-CONTENT_SHA256 = 'd6794b2d52d8df1f2390d41febb7b1370b68c9826dfd7d20a02fe9dd9174eecd'
+LINE_COUNT = 16756
+CONTENT_SHA256 = '60551c7312cb053a934d9972d59a0ff2d452e99edf51b4ac47afffbb9633b066'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -1836,28 +1836,29 @@ EVIDENCE: `src/melder/aether/spellbook/bind/spell_code_digest.py:SpellCodeDigest
 `BindingManifest.describe` and `src/melder/aether/spellbook/spell.py:Spell.binding_manifest`, `Spell.binding_hash`.
 
 Installed third-party code (decision B, 2026-10-18, 0.2.8257): the digest names, never digests, a class or plain
-function whose module is installed third-party - not standard library (its top-level name in
-`sys.stdlib_module_names`, or `builtins`), loaded in `sys.modules` with a `__file__` under one of the interpreter's
-site-packages roots (`sysconfig`'s purelib and platlib, `site.getsitepackages()` and `site.getusersitepackages()`) -
-as `<qualified name> <distribution>==<version>`, from the package whose files hold the module
-(`InstalledPackages.package_of`, 0.2.8363, GitHub #463): the one with the import's own name is asked first, then the
-others in alphabetical order; when none lists the file, the answer is the one of before (the version of the top-level
-name, else the first of the others that `InstalledPackages._search` finds, else `?==?`). It searches the installed
-packages itself, not through `packages_distributions()`: what it can't read is left out, with one warning that names the
-package's folder and the error, written after the look-up and not under its lock, and its classes count with `?==?`
-(0.2.8368, GitHub #538). A module of Python's standard library is answered at once. `package_of(module, file=None)` also
-answers for a module that isn't loaded, by the file that the record hands over (0.2.8366, GitHub #537); such an answer
-isn't kept. The answer is kept for each load of a module, with the `__spec__` that it had, so a package is searched once
-and not once for each Book (#486); a module that is loaded again, with `importlib.reload` or a new import, is looked up
-again (0.2.8364, GitHub #526), and a package is read once, its version and its list of files, and again only when
-another folder describes it (`InstalledPackages._described_in`); it is taken as the first that
+function whose module is installed third-party - not standard library (its top-level name in `sys.stdlib_module_names`,
+or `builtins`), loaded in `sys.modules` with a `__file__` under one of the interpreter's site-packages roots
+(`sysconfig`'s purelib and platlib, `site.getsitepackages()` and `site.getusersitepackages()`) - as `<qualified name>
+<distribution>==<version>`, from the package whose files hold the module (`InstalledPackages.package_of`, 0.2.8363,
+GitHub #463): the one with the import's own name is asked first, then the others in alphabetical order; when none lists
+the file, the answer is the one of before (the version of the top-level name, else the first of the others that
+`InstalledPackages._search` finds, else `?==?`). It searches the installed packages itself, not through
+`packages_distributions()`: what it can't read is left out, with one warning that names the package's folder and the
+error, written after the look-up and not under its lock, and its classes count with `?==?` (0.2.8368, GitHub #538). A
+module of Python's standard library is answered at once. `package_of(module, file=None)` also answers for a module that
+isn't loaded, by the file that the record hands over (0.2.8366, GitHub #537); such an answer isn't kept. The answer is
+kept for each load of a module, with the `__spec__` that it had, so a package is searched once and not once for each
+Book (#486); a module that is loaded again, with `importlib.reload` or a new import, is looked up again (0.2.8364,
+GitHub #526), and a package is read once, its version and its list of files, and again only when another folder
+describes it (`InstalledPackages._described_in`); it is taken as the first that
 `importlib.metadata.distributions(name=...)` finds, because Python 3.15 reads the METADATA already at a look-up by name.
-A package without METADATA counts as `<package>==None` on 3.14 and as unknown on 3.15. Known limit: a package installed
-while the program runs that shares
-its first name with one that was there before gets the earlier answer until the next start; an object of such a class is
-its type, that version and its repr. A module that is not loaded, or has no file, is application code and is
-digested; so is an editable install of the project, whose files are not under a site-packages root. An upgrade of an
-installed distribution therefore moves the spell_id of every class over its code. The third-party verdict is memoized
+A package without METADATA counts as `<package>==None` on 3.14 only when the import has the package's own name
+(`_look_up` asks `_package(first_name)` first); under another name `_search` finds no name in it and leaves it out with
+the warning, so its classes count with `?==?`, as they do on 3.15. Known limit: a package installed while the program
+runs that shares its first name with one that was there before gets the earlier answer until the next start; an object
+of such a class is its type, that version and its repr. A module that is not loaded, or has no file, is application code
+and is digested; so is an editable install of the project, whose files are not under a site-packages root. An upgrade of
+an installed distribution therefore moves the spell_id of every class over its code. The third-party verdict is memoized
 per module name in the digest instance (one per Bind; `Bind.spell_id_inspector` builds a fresh one per call).
 EVIDENCE: `src/melder/aether/spellbook/bind/spell_code_digest.py:SpellCodeDigest._is_third_party_module`,
 `SpellCodeDigest._discover_site_roots`, `SpellCodeDigest._named`, `SpellCodeDigest._external` and
