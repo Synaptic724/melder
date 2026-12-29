@@ -901,6 +901,9 @@ the limit. The README, the guide on registration and the operating sheet for age
 are checked, too (GitHub issues #459 and #461). The new internal `InstalledPackages` documents which package a module
 comes from, and belongs to the Aether (GitHub issues #463, #486 and #526).
 
+The README has a section on `purge`: it disposes what Melder holds for one target, it doesn't cascade, and what it leaves
+alone (GitHub issue #543).
+
 The internal-bind guard manifest holds 652 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts`, the frame's `RunningChecks`, the Aether's

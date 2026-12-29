@@ -676,6 +676,87 @@ with book.conjure() as root:
 Expected outcome: both assertions pass, with no printed output. The child scope
 ends first, then the root; a child does not create another book or another root.
 
+## 🟡 Purge One Target, Keep the Rest
+<sub>**Intermediate.** Dispose what's live for one address. The binding and the
+scope stay.</sub>
+
+`cleanup()` ends a whole scope. `purge()` disposes what Melder holds for **one
+target** and leaves the rest alone: the binding, the compiled graph, and the
+scope itself. When one object goes bad, you replace that object. You don't build
+a second container around it:
+
+```python
+import melder as md
+
+
+class Connection:
+    """A link that can die while the program runs."""
+
+    def __init__(self) -> None:
+        self.alive = True
+
+    def close(self) -> None:
+        self.alive = False
+
+
+class Importer:
+    """Refuses to start on a dead connection."""
+
+    def __init__(self, connection: Connection) -> None:
+        if not connection.alive:
+            raise ConnectionError("dead connection")
+        self.connection = connection
+
+
+book = md.Spellbook()
+book.bind(spell=Connection, existence="unique", disposal_method_names=["close"])
+book.bind(spell=Importer, existence="many")
+
+with book.conjure() as conduit:
+    old = conduit.meld("Connection")
+    old.alive = False                             # the other side hung up
+
+    try:
+        conduit.meld("Importer")                  # fails every time: same Connection
+    except md.MeldExecutionError:
+        assert conduit.purge("Connection") == 1   # disposed, and no longer held
+
+    importer = conduit.meld("Importer")           # same conduit, fresh Connection
+    assert importer.connection is not old
+```
+
+Expected outcome: both assertions pass, with no printed output.
+
+`purge` takes the same selectors as `meld` and returns how many objects it
+removed. By default (`purge_all=True`) that's every one that this scope holds for
+the target. To retire a single object, pass it:
+`conduit.purge(job, purge_all=False)`.
+
+**Purge does not cascade.** It disposes the target you name, with that target's
+own disposal methods. What the object was built with stays until you purge that,
+too. So does whatever was built with *it*: a `unique` service that took the old
+connection goes on holding it. One call doesn't unwind a whole build. You purge
+each part that went bad.
+
+What it leaves alone:
+
+- **A `many` without disposal methods.** Melder doesn't track those, so there's
+  nothing to purge, and you get `0`.
+- **Other scopes.** A conduit never reaches into an active spell space. Call
+  `space.purge(...)` there. A shared object is purged by the conduit that owns it.
+- **Managed spells.** You get `0`. Their objects go back to the pool instead.
+- **An object that you supplied.** Its registration keeps it: nothing gets
+  closed, and the next `meld()` hands out the same one.
+
+> **It's not a toy.** Purge asks nobody and tells nobody. Code that still holds
+> the object keeps its reference, and that object is closed now. Know who has it
+> before you purge it.
+
+The [scopes guide](https://github.com/Synaptic724/melder/blob/prod/docs/intermediate/scopes.md#purge-creations-while-keeping-the-scope)
+says who may purge which lifetime, and
+[lesson 39](https://github.com/Synaptic724/melder/blob/prod/UX_and_AIX_experiences/02_intermediate/39_purge_unneeded_objects.py)
+runs it all, spell spaces included.
+
 ## 🟡 Managed Spell Quantities
 <sub>**Intermediate.** Lease, reset, and reuse objects across requests.</sub>
 
