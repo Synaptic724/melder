@@ -26,6 +26,20 @@ inspects the report, and resolves from the new home. Read that report when
 diagnosing a transfer; sharing and moving ownership have different lifecycle
 consequences.
 
+**The target has to be another root conduit.** Only a root owns spells, so a
+transfer to a child conduit is refused, and so is one to the owner itself.
+
+**A transfer never replaces an object.** The new owner's own `many` objects stay
+beside the ones that arrive. When both conduits have built their own object of a
+`unique_per_conduit` spell, there is room for only one, so the transfer raises a
+`RuntimeError` and nothing has changed. The error names your ways out:
+
+- Purge one of the two with `purge(spell_id=...)`, which disposes it, and transfer
+  again.
+- Transfer with `move_creations=False`. The new owner keeps its own object, and
+  nobody disposes the old owner's any more. Purge that one first if it has
+  something to close.
+
 A transfer hands over stewardship, not a working setup. The spells the
 transferred spell depends on stay with the old owner unless
 `include_dependencies=True` moves the direct ones, so expect the new owner to
@@ -48,5 +62,10 @@ that second object. Other melds can fail with an internal error.
 sever lesson attempts another borrower meld, then checks the owner's live object.
 This distinguishes the borrower's resolution rights from the owner's retained
 creation. Application references you already hold still need their own lifecycle policy.
+
+When a link ends, the borrower drops the objects that it had built on what came over
+that link, and builds them anew once it can. It doesn't dispose the old ones, because
+your code may still use them. What it has built on another lender's things stays. When
+the borrower itself ends, it disposes everything that it still holds.
 
 Finish with the [connected-subsystem walkthrough](connected-subsystems.md).

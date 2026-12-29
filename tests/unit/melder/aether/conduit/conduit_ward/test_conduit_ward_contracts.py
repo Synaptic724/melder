@@ -169,6 +169,9 @@ class FakeSpellbook:
         self._detach_link_calls: list[str] = []
         self._reattach_link_calls: list[str] = []
         self._destroy_detached_calls: list[str] = []
+        self._id = "book"
+        # No spell in these Books takes anything through a SpellContract.
+        self._spell_system_states = SimpleNamespace(mark_contract_dependents_dirty=lambda **scope: set())
 
     def find_spell_by_spell_id(self, spell_id: str) -> Optional[FakeSpell]:
         """Resolve a locally owned spell by spell_id, as Spellbook.find_spell_by_spell_id answers from its id maps."""
@@ -343,6 +346,13 @@ class FakeSpellbook:
             for version_id in versions:
                 versions_set.discard(version_id)
 
+    def _keys_borrowed_from(self, conduit_id: str) -> set[tuple[str, str]]:
+        """Return the addresses of what is borrowed from one peer, as Spellbook._keys_borrowed_from does."""
+        return {
+            self._make_spell_key(spell.spellframe, spell.spell_name, spell.binding_name)
+            for spell in self._contracted_spells.get(conduit_id, {}).values()
+        }
+
     def _clear_contracted_spells_for_conduit(self, conduit_id: str) -> None:
         """Clear contracted spells for a peer while keeping buckets."""
         self._clear_contracted_calls.append(conduit_id)
@@ -452,6 +462,7 @@ class FakeConduit:
         self.__debugger_mode__ = False
         self.__dynamic_environment__ = dynamic
         self._aetheric_frame_name = "default"
+        self._aetheric_frame = SimpleNamespace(_cleaned=False)
         self._configuration = None
         self._logger = FakeLogger()
         self._spellbook = FakeSpellbook()
@@ -845,7 +856,7 @@ def test_add_spell_to_contract_logs_when_spellbook_add_rollback_fails(
 def test_add_spell_to_contract_rolls_back_root_when_dependency_linking_fails(
     linked_pair: tuple[FakeConduit, FakeConduit],
 ) -> None:
-    """Verify dependency-link failures remove the just-added root contract detail instead of leaving partial state."""
+    """Verify dependency-link failures take back the just-added root detail, and leave the link from before (#414)."""
     owner, borrower = linked_pair
     spell = _register_spell(owner, "spell-dep-fail", permissions=Permissions.create)
 
@@ -864,8 +875,9 @@ def test_add_spell_to_contract_rolls_back_root_when_dependency_linking_fails(
             )
 
     contract = borrower._conduit_ward._find_contract(owner)
-    assert contract is None
-    assert owner._id not in borrower._spellbook._contracted_spells
+    assert contract is not None
+    assert contract._get_detail_map(owner._conduit_ward) == {}
+    assert borrower._spellbook._contracted_spells[owner._id] == {}
 
 
 def test_add_spell_to_contract_logs_when_dependency_link_rollback_fails(
@@ -1132,7 +1144,7 @@ def test_remove_all_spells_from_contract_preserves_details_when_spellbook_clear_
 def test_remove_spell_from_contract_swallows_invalidate_contract_consumers_error(
     linked_pair: tuple[FakeConduit, FakeConduit],
 ) -> None:
-    """Verify invalidate-consumer failures are swallowed after successful spell removal."""
+    """Verify an invalidate-consumer failure is logged, and doesn't undo the removal."""
     owner, borrower = linked_pair
     spell = _register_spell(owner, "spell-invalidate-remove", permissions=Permissions.create)
 
@@ -1142,19 +1154,19 @@ def test_remove_spell_from_contract_swallows_invalidate_contract_consumers_error
         conduit=owner,
         permissions="create",
     )
-    with patch.object(
-        ConduitWard,
-        "_invalidate_contract_consumers",
-        side_effect=RuntimeError("invalidate boom"),
-    ):
-        result = borrower._conduit_ward._remove_spell_from_contract(
-            spell=spell,
-            spell_id=spell.spell_id,
-            conduit=owner,
-        )
+    states = MagicMock()
+    states.mark_contract_dependents_dirty.side_effect = RuntimeError("invalidate boom")
+    borrower._spellbook._spell_system_states = states
+    result = borrower._conduit_ward._remove_spell_from_contract(
+        spell=spell,
+        spell_id=spell.spell_id,
+        conduit=owner,
+    )
 
     assert result is True
     assert borrower._conduit_ward._find_contract(owner) is None
+    errors = [message for level, message in borrower._logger.messages if level == "error"]
+    assert [message for message in errors if "invalidate boom" in message]
 
 
 def test_remove_spell_from_contract_raises_when_contract_cleanup_fails(
@@ -1188,31 +1200,6 @@ def test_remove_spell_from_contract_raises_when_contract_cleanup_fails(
         level == "error" and "contract cleanup failed" in message
         for level, message in borrower._logger.messages
     )
-
-
-def test_remove_spell_from_contract_succeeds_when_contract_key_lookup_fails(
-    linked_pair: tuple[FakeConduit, FakeConduit],
-) -> None:
-    """Verify removal still succeeds when contracted-spell lookup for invalidation metadata fails."""
-    owner, borrower = linked_pair
-    spell = _register_spell(owner, "spell-key-lookup-fail", permissions=Permissions.create)
-
-    borrower._conduit_ward._add_spell_to_contract(
-        spell=spell,
-        spell_id=spell.spell_id,
-        conduit=owner,
-        permissions="create",
-    )
-    borrower._spellbook._find_contracted_spell_by_id = MagicMock(side_effect=RuntimeError("lookup boom"))
-    with patch.object(ConduitWard, "_invalidate_contract_consumers") as mock_invalidate:
-        result = borrower._conduit_ward._remove_spell_from_contract(
-            spell=spell,
-            spell_id=spell.spell_id,
-            conduit=owner,
-        )
-
-    assert result is True
-    mock_invalidate.assert_called_once_with(None)
 
 
 def test_remove_spell_from_contract_logs_when_restore_rollback_fails(
@@ -1251,10 +1238,10 @@ def test_remove_spell_from_contract_logs_when_restore_rollback_fails(
     )
 
 
-def test_remove_spell_from_contract_succeeds_when_contract_key_lookup_fails(
+def test_remove_spell_from_contract_names_the_address_of_the_removed_version(
     linked_pair: tuple[FakeConduit, FakeConduit],
 ) -> None:
-    """Verify removal still succeeds when contracted-spell lookup for invalidation metadata fails."""
+    """Verify the address comes from the version itself, so a parked copy has one, too (GitHub #405)."""
     owner, borrower = linked_pair
     spell = _register_spell(owner, "spell-key-lookup-fail", permissions=Permissions.create)
 
@@ -1264,7 +1251,8 @@ def test_remove_spell_from_contract_succeeds_when_contract_key_lookup_fails(
         conduit=owner,
         permissions="create",
     )
-    borrower._spellbook._find_contracted_spell_by_id = MagicMock(side_effect=RuntimeError("lookup boom"))
+    borrower._spellbook._find_contracted_spell_by_id = MagicMock(return_value=None)
+    key = borrower._spellbook._make_spell_key(spell.spellframe, spell.spell_name, spell.binding_name)
     with patch.object(ConduitWard, "_invalidate_contract_consumers") as mock_invalidate:
         result = borrower._conduit_ward._remove_spell_from_contract(
             spell=spell,
@@ -1273,13 +1261,13 @@ def test_remove_spell_from_contract_succeeds_when_contract_key_lookup_fails(
         )
 
     assert result is True
-    mock_invalidate.assert_called_once_with(None)
+    mock_invalidate.assert_called_once_with((key,))
 
 
 def test_remove_all_spells_from_contract_swallows_invalidate_contract_consumers_error(
     linked_pair: tuple[FakeConduit, FakeConduit],
 ) -> None:
-    """Verify invalidate-consumer failures are swallowed after successful bulk contract clearing."""
+    """Verify an invalidate-consumer failure is logged, and doesn't undo the bulk clearing."""
     owner, borrower = linked_pair
     spell = _register_spell(owner, "spell-invalidate-clear", permissions=Permissions.create)
 
@@ -1289,16 +1277,16 @@ def test_remove_all_spells_from_contract_swallows_invalidate_contract_consumers_
         conduit=owner,
         permissions="create",
     )
-    with patch.object(
-        ConduitWard,
-        "_invalidate_contract_consumers",
-        side_effect=RuntimeError("invalidate boom"),
-    ):
-        result = borrower._conduit_ward._remove_all_spells_from_contract(conduit=owner)
+    states = MagicMock()
+    states.mark_contract_dependents_dirty.side_effect = RuntimeError("invalidate boom")
+    borrower._spellbook._spell_system_states = states
+    result = borrower._conduit_ward._remove_all_spells_from_contract(conduit=owner)
 
     contract = borrower._conduit_ward._find_contract(owner)
     assert result is True
     assert contract._get_detail_map(owner._conduit_ward) == {}
+    errors = [message for level, message in borrower._logger.messages if level == "error"]
+    assert [message for message in errors if "invalidate boom" in message]
 
 
 def test_get_spells_in_contract_by_conduit_reports_inbound_and_outbound(
@@ -1714,6 +1702,7 @@ def test_link_spell_dependencies_creates_contract_and_details(
     borrower.register_spell_owner(dep_spell.spell_id, owner)
 
     borrower._conduit_ward._link_spell_dependencies(
+        added_shares=set(),
         root_spell=root_spell,
         root_spell_id=root_spell.spell_id,
         requested_permissions=Permissions.create,
@@ -1739,6 +1728,7 @@ def test_link_spell_dependencies_downgrades_permissions_to_read(
     borrower.register_spell_owner(dep_spell.spell_id, owner)
 
     borrower._conduit_ward._link_spell_dependencies(
+        added_shares=set(),
         root_spell=root_spell,
         root_spell_id=root_spell.spell_id,
         requested_permissions=Permissions.create,
@@ -1760,6 +1750,7 @@ def test_link_spell_dependencies_skips_local_versions(
     borrower.register_spell_owner(local_dep.spell_id, owner)
 
     borrower._conduit_ward._link_spell_dependencies(
+        added_shares=set(),
         root_spell=root_spell,
         root_spell_id=root_spell.spell_id,
         requested_permissions=Permissions.create,
@@ -1898,6 +1889,7 @@ def test_link_spell_dependencies_skips_owner_self_when_dependency_not_local(
     borrower.register_spell_owner("dep-self-owner", borrower)
 
     borrower._conduit_ward._link_spell_dependencies(
+        added_shares=set(),
         root_spell=root_spell,
         root_spell_id=root_spell.spell_id,
         requested_permissions=Permissions.create,
@@ -1922,6 +1914,7 @@ def test_link_spell_dependencies_skips_duplicate_dependency_ids(
     borrower.register_spell_owner(dep_spell.spell_id, owner)
 
     borrower._conduit_ward._link_spell_dependencies(
+        added_shares=set(),
         root_spell=root_spell,
         root_spell_id=root_spell.spell_id,
         requested_permissions=Permissions.create,
@@ -1946,6 +1939,7 @@ def test_link_spell_dependencies_adds_transitive_dependencies(
     borrower.register_spell_owner(dep_two.spell_id, owner)
 
     borrower._conduit_ward._link_spell_dependencies(
+        added_shares=set(),
         root_spell=root_spell,
         root_spell_id=root_spell.spell_id,
         requested_permissions=Permissions.create,
@@ -1978,6 +1972,7 @@ def test_link_spell_dependencies_downgrades_permissions_when_requested_read(
     borrower.register_spell_owner(dep_spell.spell_id, owner)
 
     borrower._conduit_ward._link_spell_dependencies(
+        added_shares=set(),
         root_spell=root_spell,
         root_spell_id=root_spell.spell_id,
         requested_permissions=Permissions.read,
@@ -1989,10 +1984,10 @@ def test_link_spell_dependencies_downgrades_permissions_when_requested_read(
     assert detail.permissions == Permissions.read
 
 
-def test_link_spell_dependencies_handles_dependency_without_dependencies_attr(
+def test_link_spell_dependencies_shares_a_dependency_that_has_none_of_its_own(
     conduit_pair: tuple[FakeConduit, FakeConduit],
 ) -> None:
-    """Verify dependency walking tolerates dependency spells that omit a dependencies attribute."""
+    """Verify the walk ends at a dependency that depends on nothing."""
     owner, borrower = conduit_pair
     dep_spell = SimpleNamespace(
         spell_id="dep-no-child-attr",
@@ -2002,6 +1997,7 @@ def test_link_spell_dependencies_handles_dependency_without_dependencies_attr(
         binding_name="binding-dep-no-child-attr",
         spell_name="DepNoChildAttr",
         __name__="DepNoChildAttr",
+        dependencies=[],
         _owner_conduit_id=owner._id,
     )
 
@@ -2021,6 +2017,7 @@ def test_link_spell_dependencies_handles_dependency_without_dependencies_attr(
     borrower.register_spell_owner(dep_spell.spell_id, owner)
 
     borrower._conduit_ward._link_spell_dependencies(
+        added_shares=set(),
         root_spell=root_spell,
         root_spell_id=root_spell.spell_id,
         requested_permissions=Permissions.create,
@@ -2051,6 +2048,7 @@ def test_link_spell_dependencies_raises_when_contract_cannot_be_established(
     ):
         with pytest.raises(RuntimeError, match="Failed to create contract"):
             borrower._conduit_ward._link_spell_dependencies(
+                added_shares=set(),
                 root_spell=root_spell,
                 root_spell_id=root_spell.spell_id,
                 requested_permissions=Permissions.create,
@@ -3015,6 +3013,7 @@ def test_link_spell_dependencies_raises_when_owner_missing(
 
     with pytest.raises(RuntimeError, match="owner not found"):
         borrower._conduit_ward._link_spell_dependencies(
+            added_shares=set(),
             root_spell=root_spell,
             root_spell_id=root_spell.spell_id,
             requested_permissions=Permissions.create,
@@ -3031,6 +3030,7 @@ def test_link_spell_dependencies_raises_when_dependency_missing(
 
     with pytest.raises(RuntimeError, match="not found in owner conduit"):
         borrower._conduit_ward._link_spell_dependencies(
+            added_shares=set(),
             root_spell=root_spell,
             root_spell_id=root_spell.spell_id,
             requested_permissions=Permissions.create,
@@ -3049,11 +3049,13 @@ def test_link_spell_dependencies_merges_sources_without_duplicate_contracts(
     root_two = _register_spell(borrower, "root-8", permissions=Permissions.create, dependencies=[dep_spell.spell_id])
 
     borrower._conduit_ward._link_spell_dependencies(
+        added_shares=set(),
         root_spell=root_one,
         root_spell_id=root_one.spell_id,
         requested_permissions=Permissions.create,
     )
     borrower._conduit_ward._link_spell_dependencies(
+        added_shares=set(),
         root_spell=root_two,
         root_spell_id=root_two.spell_id,
         requested_permissions=Permissions.create,
@@ -3075,6 +3077,7 @@ def test_link_spell_dependencies_raises_when_policy_block_all() -> None:
 
     with pytest.raises(RuntimeError, match="block_all"):
         borrower._conduit_ward._link_spell_dependencies(
+            added_shares=set(),
             root_spell=root_spell,
             root_spell_id=root_spell.spell_id,
             requested_permissions=Permissions.create,

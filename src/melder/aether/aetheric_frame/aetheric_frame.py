@@ -1,6 +1,6 @@
 import threading
 from types import TracebackType
-from typing import TYPE_CHECKING, Optional, Set, Dict, Tuple, Type, ClassVar, Any
+from typing import TYPE_CHECKING, List, Optional, Set, Dict, Tuple, Type, ClassVar, Any
 
 from melder.utilities.helpers.ulid_factory import new_ulid
 
@@ -305,11 +305,69 @@ class AethericFrame(Cleanable):
 
 
 
+    def _roots_borrowers_first(self) -> List[Conduit]:
+        """
+        Return the frame's roots in the order in which they have to end.
+
+        Purpose:
+            A borrower's objects may use what its lender built. So they are closed while that is still open
+            (GitHub #403). In the order of conjuring, a lender often came first.
+
+        Contract:
+            - Whoever borrows stands before whoever lends to it, also over several links. Otherwise, the order of
+              conjuring stays.
+            - In a ring of roots that borrow from each other, one has to end after its lender. Each of them still ends
+              once, and closes what it holds.
+            - Best-effort, like the teardown that it serves: a root whose links can't be read, because it's ending on
+              another thread, is logged and counts as one that lends nothing.
+
+        Returns:
+            List[Conduit]: Every root of the frame, once.
+
+        Threading:
+            Runs inside `cleanup()`, under the frame's lock. Takes one ward's lock at a time.
+        """
+        ordered: List[Conduit] = []
+        seen: Set[int] = set()
+        for root in list(self._conduits.values()):
+            pending: List[Tuple[Conduit, bool]] = [(root, False)]
+            while pending:
+                conduit, borrowers_are_in = pending.pop()
+                if borrowers_are_in:
+                    ordered.append(conduit)
+                    continue
+                if id(conduit) in seen:
+                    continue
+                seen.add(id(conduit))
+                pending.append((conduit, True))
+                try:
+                    borrowers = conduit._conduit_ward._get_borrowing_conduits()
+                except Exception:
+                    self._log_teardown_error("Error reading who borrows from a conduit during frame teardown")
+                    continue
+                pending.extend((borrower, False) for borrower in reversed(borrowers))
+        return ordered
+
+    def _log_teardown_error(self, message: str) -> None:
+        """
+        Log the error that is being handled, and let the teardown go on.
+
+        Args:
+            message: What the frame was doing.
+
+        Returns:
+            None.
+        """
+        if self._aether._logger is not None:
+            self._aether._logger.error(message, "_cleanup_data_structures", exc_info=True)
+
     def _cleanup_data_structures(self) -> None:
         """
         Clean up all frame-owned registries and child services.
 
         Contract:
+        - Ends a borrower before its lender (`_roots_borrowers_first`), so what a
+          borrower built is closed while the things it uses are still open.
         - Cleans child conduits before clearing conduit registries. A conduit whose
           teardown raises (disposal failures are raised only after its teardown
           finishes) is logged through the Aether logger and the frame keeps going.
@@ -331,7 +389,7 @@ class AethericFrame(Cleanable):
         """
         # Conduits
         if self._conduits is not None:
-            for conduit in list(self._conduits.values()):
+            for conduit in self._roots_borrowers_first():
                 try:
                     conduit.permanent_cleanup()
                 except Exception:
@@ -339,12 +397,7 @@ class AethericFrame(Cleanable):
                     # and keep going (DevOps surfaces can record incidents from the
                     # log). A conduit raises its disposal failures only after its
                     # own teardown finished.
-                    if self._aether._logger is not None:
-                        self._aether._logger.error(
-                            "Error cleaning conduit during frame teardown",
-                            "_cleanup_data_structures",
-                            exc_info=True,
-                        )
+                    self._log_teardown_error("Error cleaning conduit during frame teardown")
             self._conduits.clear()
 
         if self._conduit_ids_by_name is not None:
@@ -365,12 +418,7 @@ class AethericFrame(Cleanable):
             try:
                 self._conduit_cloud.cleanup()
             except Exception:
-                if self._aether._logger is not None:
-                    self._aether._logger.error(
-                        "Error cleaning the conduit cloud during frame teardown",
-                        "_cleanup_data_structures",
-                        exc_info=True,
-                    )
+                self._log_teardown_error("Error cleaning the conduit cloud during frame teardown")
 
         # Spell system states registry
         if self._spell_system_states is not None:

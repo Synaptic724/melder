@@ -1,4 +1,4 @@
-# Melder 0.2.8357
+# Melder 0.2.8358
 
 **Unreleased**
 
@@ -241,6 +241,42 @@ had ended, and now it looks every millisecond. Beside four threads that meld all
 before, and takes about 2 now.
 
 One case still waits as before: a constructor that binds or links while another thread's notch is waiting for its meld.
+
+## What a conduit builds is closed, and stays its own, when links end and spells move
+
+**Breaking change:** `transfer_spell_ownership` refuses three transfers that it accepted before. Each raises a
+`RuntimeError` before anything has changed, and says what to do.
+
+- **When both conduits have built their own object and there is room for only one.** That's a `unique_per_conduit` spell
+  that both have melded. Until now, the arriving object took the place of the other one, and nobody closed that. Purge
+  one of the two with `purge(spell_id=...)` and transfer again, or pass `move_creations=False`: then the new owner keeps
+  its own, and nobody closes the old owner's any more, unless you purge it there first (GitHub issue #458).
+- **When the target is a child conduit.** Afterward, nobody could meld the spell. Transfer to its root (GitHub issue
+  #478).
+- **When the target is the owner itself.** That took the spell out of its Spellbook.
+
+What was wrong, and is right now:
+
+- **A borrower's objects are closed when it ends.** An object that takes something through a `SpellContract` was never
+  closed, neither at the end of its conduit nor at the end of the frame, and no error said so. A frame ends a borrower
+  before its lender now, so each object is closed while what it uses is still open. In a ring of conduits that borrow
+  from each other, one has to end after its lender (GitHub issue #403).
+- **The end of one link leaves the others alone.** A sever, the end of a lender, or taking back a version that isn't
+  active any more also dropped the objects that were built on what *other* lenders lend, and nobody closed those (GitHub
+  issue #405).
+- **A managed spell that takes something through a `SpellContract` can be leased.** The pull that brought what it needs
+  took its pool away: "has no pool to lease from" (GitHub issue #404).
+- **A failed pull takes back only what it has added.** A pull with dependencies that failed, and the release of a root
+  spell, ended every empty link of the conduit. The failed pull also took away what the same spell had been lent before
+  (GitHub issue #414).
+- **A transfer leaves the new owner's `many` objects where they are.** They were dropped, also when the transfer failed,
+  and never closed (GitHub issue #458). An error while the objects move comes out now, and the transfer is taken back.
+- **An object that is a `dict` moves with its spell.** It stayed behind, and the new owner built a second one (GitHub
+  issue #468).
+
+What stays: when a link ends and the borrower goes on, the objects that were built on what went are dropped without
+being closed, because somebody may still use them. A managed object that is out at that moment goes back into its pool
+as usual. If it only comes back after the next pull, the next lease can get it with what it was built on.
 
 ## A program can end the Aether and begin again
 
@@ -581,6 +617,11 @@ The docstrings of `Crystallizer.restore_formation` and of the internal `LoadAdmi
 when a saved frame is refused, and the expert lesson "Restore and cold boot" says where a saved conduit and a saved
 frame can be loaded (GitHub issue #416).
 
+The docstrings of `Conduit.transfer_spell_ownership`, and of the internal `ConduitWard`, `TransferOfOwnership`,
+`Creations`, `ManagedSpellQuantity` and `AethericFrame`, say what a link's end drops, what a transfer refuses, and in
+which order a frame ends its roots. The guide "Named conduits, ownership transfer, and severing" says it for users
+(GitHub issues #403, #404, #405, #414, #458, #468 and #478).
+
 The docstrings of the internal `SpellCompilerSystem` and `SpellCompilerArtifact`, and of the compiler's phases 5 to 7,
 say who owns what a check of a whole Spellbook builds: the new internal `ResolutionRunArtifacts` holds the blueprint of
 every root and the system index for the run that built them and ends them with it, and each spell keeps its own
@@ -664,4 +705,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts`, the frame's `RunningChecks`, the Aether's
 `StorageFolders` and its error `StorageFolderError` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8357.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8358.

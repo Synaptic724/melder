@@ -1157,6 +1157,10 @@ class ConduitWard(Cleanable):
               payloads (`_destroy_detached_link_contract`) runs LAST as loud
               best-effort per side; a destroy failure is logged and can no
               longer resurrect or split the topology truth.
+            - Afterward, each side that borrowed lets go of what it had built on
+              the borrowed spells, and of nothing else: the consumers of another
+              lender keep their objects (GitHub #405). A side that is ending
+              itself lets go of nothing (`_invalidate_contract_consumers`).
 
         Args:
             target_conduit (Conduit): The conduit whose contract should be removed.
@@ -1171,8 +1175,6 @@ class ConduitWard(Cleanable):
         """
         self._check_conduit_id_and_conduit(conduit=target_conduit)
         if (contract := self._find_contract(target_conduit)) is not None:
-            invalidate_self_consumers = False
-            invalidate_target_consumers = False
             with contract._lock:
                 id_a = contract._ward_a._id
                 id_b = contract._ward_b._id
@@ -1184,6 +1186,10 @@ class ConduitWard(Cleanable):
                 )
                 target_borrows_from_self = bool(self_detail_map)
                 self_borrows_from_target = bool(target_detail_map)
+                # What each side borrowed over exactly this link, read while the
+                # Books still have it.
+                keys_borrowed_by_self = self._conduit._spellbook._keys_borrowed_from(target_conduit._id)
+                keys_borrowed_by_target = target_conduit._spellbook._keys_borrowed_from(self._id)
 
                 # Phase 1 - reversible detach (BUG-005): pop side A's bucket
                 # surface, then side B's; when B refuses, restore A exactly
@@ -1220,12 +1226,10 @@ class ConduitWard(Cleanable):
                     self._conduit._transaction_identity.unregister_provider_conduit(
                         target_conduit._id,
                     )
-                    invalidate_self_consumers = True
                 if target_borrows_from_self:
                     target_conduit._transaction_identity.unregister_provider_conduit(
                         self._id,
                     )
-                    invalidate_target_consumers = True
 
                 try:
                     contract.cleanup()
@@ -1269,18 +1273,13 @@ class ConduitWard(Cleanable):
             # remove_spell_from_contract): the borrowing side's SpellContract
             # consumers cached creations against the now-removed borrowed
             # spells, so force them to re-resolve and mark contract dependents
-            # dirty on the next meld. Existing creations rebuild lazily; nothing
-            # is torn down here.
-            if invalidate_self_consumers:
-                try:
-                    self._invalidate_contract_consumers()
-                except Exception:
-                    pass
-            if invalidate_target_consumers:
-                try:
-                    target_conduit._conduit_ward._invalidate_contract_consumers()
-                except Exception:
-                    pass
+            # dirty on the next meld. Only the consumers of what was borrowed over
+            # this link: for those of another lender, nothing has changed. Existing
+            # creations rebuild lazily; nothing is torn down here.
+            if self_borrows_from_target:
+                self._invalidate_contract_consumers(keys_borrowed_by_self)
+            if target_borrows_from_self:
+                target_conduit._conduit_ward._invalidate_contract_consumers(keys_borrowed_by_target)
             # Record: whichever side initiated, its outbound topology just
             # shrank - re-emit BOTH ends' twins (each helper gates itself;
             # a dying conduit's re-emit is swept moments later by its own
@@ -1442,6 +1441,32 @@ class ConduitWard(Cleanable):
             if (conduit := self._get_provider_conduit(conduit_id)) is not None
         ]
         return result
+
+    def _get_borrowing_conduits(self) -> List[Conduit]:
+        """
+        Internal
+
+        Return the conduits that borrow something from this one right now.
+
+        Purpose:
+            Lets a frame end a borrower before its lender (`AethericFrame._roots_borrowers_first`).
+
+        Contract:
+            - Goes by what is shared, and not by who made the link. A peer behind an empty link isn't in it.
+
+        Returns:
+            List[Conduit]: The borrowers, in the order of their links.
+
+        Threading:
+            - Holds the ward's lock. A peer that ends needs that lock to take its link away, so every peer in here
+              still has its conduit.
+        """
+        with self._lock:
+            return [
+                contract._get_peer(self)._conduit
+                for contract in self._contracts.values()
+                if contract._get_detail_map(self)
+            ]
 
     def _get_initiated_conduit(self, conduit_id: str) -> Optional[Conduit]:
         """
@@ -1941,6 +1966,10 @@ class ConduitWard(Cleanable):
         declare a matching SpellContract are invalidated so future melds
         re-resolve dependencies.
 
+        With `link_dependencies`, a dependency that can't be contracted ends the
+        whole pull: it takes back every share and every link that it has added, and
+        leaves alone what was there before, also an empty link (GitHub #414).
+
         Args:
             spell (Spell, optional): The spell object to contract.
             spell_id (str, optional): The unique version ID of the spell.
@@ -1948,6 +1977,9 @@ class ConduitWard(Cleanable):
             conduit_id (str, optional): The id of the target peer conduit.
             permissions (str): The permission level granted for this spell.
             aetheric_frame (str): The Aetheric Frame to resolve entities in.
+            reason (DetailReason): Why the spell is shared; it stands in the contract entry.
+            root_spell_id (str, optional): The root that the share belongs to. The spell itself, when left out.
+            link_dependencies (bool): Also contract everything that the spell depends on.
 
         Returns:
             bool | None: True if the contract was updated, None on internal error.
@@ -2021,19 +2053,18 @@ class ConduitWard(Cleanable):
         self._check_spell_if_eligible(spell, conduit, permissions_enum)
 
         spellbook = self._conduit._spellbook
-        if spellbook is not None:
-            contract_key = spellbook._make_spell_key(
-                spell.spellframe,
-                spell.spell_name,
-                spell.binding_name,
-            )
-            spellbook._assert_lookup_key_available(
-                lookup_key=contract_key,
-                spell_index=spell.spell_index,
-                context="_add_spell_to_contract",
-                check_local=False,
-                check_contracted=True,
-            )
+        contract_key = spellbook._make_spell_key(
+            spell.spellframe,
+            spell.spell_name,
+            spell.binding_name,
+        )
+        spellbook._assert_lookup_key_available(
+            lookup_key=contract_key,
+            spell_index=spell.spell_index,
+            context="_add_spell_to_contract",
+            check_local=False,
+            check_contracted=True,
+        )
 
         if link_dependencies:
             self._preflight_contract_dependency_collisions(
@@ -2047,16 +2078,19 @@ class ConduitWard(Cleanable):
         # a spell that the peer has **received** from us.
         contract_type = ContractTypes.received
 
-        added_new_detail = False
-        with contract._lock:
-            detail = self._create_detail(
-                spell,
-                permissions_enum,
-                contract_type,
-                reason=reason,
-                root_spell_id=source_root_id,
-            )
-            added_new_detail = contract._add(conduit._conduit_ward, detail)
+        # What a pull that fails has to take back: the links that weren't there, and the shares that it added.
+        links_before = set(self._contracts)
+        added_shares: set[tuple[str, str]] = set()
+        detail = self._create_detail(
+            spell,
+            permissions_enum,
+            contract_type,
+            reason=reason,
+            root_spell_id=source_root_id,
+        )
+        added_new_detail = self._share_for_root(
+            contract, conduit._conduit_ward, detail, source_root_id, added_shares,
+        )
 
         # Inform the peer spellbook about the contracted spell (SpellIndex-based) only when new
         if added_new_detail:
@@ -2101,18 +2135,7 @@ class ConduitWard(Cleanable):
             self._conduit._transaction_identity.register_provider_conduit(
                 conduit_id,
             )
-            try:
-                invalidate_contract_key: Optional[tuple[str, str]] = None
-                spellbook = self._conduit._spellbook
-                if spellbook is not None:
-                    invalidate_contract_key = spellbook._make_spell_key(
-                        spell.spellframe,
-                        spell.spell_name,
-                        spell.binding_name,
-                    )
-                self._invalidate_contract_consumers(invalidate_contract_key)
-            except Exception:
-                pass
+            self._invalidate_contract_consumers((contract_key,))
 
         self._logger.info(
             f"add_spell_to_contract: success spell_id={spell_id} conduit_id={conduit_id} perms={permissions_enum.name}",
@@ -2130,11 +2153,16 @@ class ConduitWard(Cleanable):
                     root_spell=spell,
                     root_spell_id=source_root_id,
                     requested_permissions=permissions_enum,
+                    added_shares=added_shares,
                     aetheric_frame=aetheric_frame,
                 )
             except Exception as e:
                 try:
-                    self._remove_root_from_contracts(root_spell_id=source_root_id)
+                    self._remove_root_from_contracts(
+                        root_spell_id=source_root_id,
+                        only_shares=added_shares,
+                        links_before=links_before,
+                    )
                 except Exception as rollback_error:
                     self._logger.error(
                         f"add_spell_to_contract: rollback failed after dependency link error: {rollback_error}",
@@ -2820,65 +2848,58 @@ class ConduitWard(Cleanable):
                 keys.add(default_value.canonical_key)
         return keys
 
-    def _invalidate_contract_consumers(self, contract_key: Optional[tuple[str, str]] = None) -> None:
+    def _invalidate_contract_consumers(self, contract_keys: Iterable[tuple[str, str]]) -> None:
         """
         Internal
 
         Clear cached creations for consumer spells that declare SpellContract sockets.
 
-        If `contract_key` is provided, only consumers that declare a SpellContract
-        with that canonical key are invalidated. When `contract_key` is None, all
-        spells with any SpellContract defaults are invalidated.
+        Contract:
+            - Concerns only the consumers that declare a SpellContract with one of
+              the `contract_keys`: they are marked for revalidation, and this
+              conduit's store lets go of their objects, undisposed (D48). A managed
+              consumer keeps its pool (`Creations.let_go_of_spell_creations`).
+            - Does nothing when this conduit is ending, or its whole frame. Its store
+              disposes those objects a moment later, and could no longer do that for
+              one that was let go of here (GitHub #403). That also holds when the
+              lender ends on another thread at the same moment.
 
         Args:
-            contract_key (Optional[tuple[str, str]]):
-                Canonical contract key to match, or None to invalidate all
-                SpellContract consumers.
+            contract_keys (Iterable[tuple[str, str]]):
+                Canonical contract keys of what was borrowed, or isn't any more.
 
         Returns:
             None.
 
         Threading:
             - Uses SpellSystemStates internal lock to resolve contract dependents.
-            - Uses Creations' internal lock via `extract_spell_creations`.
+            - Uses Creations' internal lock via `let_go_of_spell_creations`.
 
         Raises:
-            None. Best-effort; failures are swallowed to avoid blocking contract
-            operations.
+            None. Best-effort: the contract has changed already, so a failure is
+            logged and doesn't stop the caller.
         """
-        conduit = self._conduit
-        if conduit is None:
-            return
-        spellbook = conduit._spellbook
-        creations = conduit._creations
-        if spellbook is None or creations is None:
-            return
-        states = spellbook._spell_system_states
-        if states is None:
-            return
-
-        contract_keys: Optional[Iterable[tuple[str, str]]] = None
-        if contract_key is not None:
-            contract_keys = (contract_key,)
         try:
+            conduit = self._conduit
+            if conduit._cleaned or conduit._aetheric_frame._cleaned:
+                return
+            spellbook = conduit._spellbook
+            states = spellbook._spell_system_states
             impacted = states.mark_contract_dependents_dirty(
                 spellbook_id=spellbook._id,
                 contract_keys=contract_keys,
             )
-        except Exception:
-            impacted = set()
-
-        for lineage_id in impacted:
-            state = states.get_by_index_id(lineage_id)
-            if state is None:
-                continue
-            spell_id = state.current_spell_id
-            try:
-                creations.extract_spell_creations(spell_id)
-            except AttributeError:
-                return
-            except Exception:
-                continue
+            for lineage_id in impacted:
+                state = states.get_by_index_id(lineage_id)
+                if state is not None:
+                    conduit._creations.let_go_of_spell_creations(state.current_spell_id)
+        except Exception as e:
+            self._logger.error(
+                f"invalidate_contract_consumers failed: {e}",
+                method_name="_invalidate_contract_consumers", exc_info=True,
+                owner_id=self._id, owner_display=self._display_name,
+                mask=True, groups=self._log_groups, system_groups=self._log_sysgroups,
+            )
 
     def _has_local_spell_id(self, spell_id: str) -> bool:
         """
@@ -2907,6 +2928,8 @@ class ConduitWard(Cleanable):
             conduit: Optional[Conduit] = None,
             conduit_id: Optional[str] = None,
             aetheric_frame: str = "default",
+            only_shares: Optional[set[tuple[str, str]]] = None,
+            links_before: Optional[set[str]] = None,
     ) -> dict[str, Union[list[str], dict[str, str]]]:
         """
         Internal
@@ -2917,10 +2940,39 @@ class ConduitWard(Cleanable):
         contracted spells were pulled in transitively for one specific root
         spell. This helper removes one `root_spell_id` source from matching
         details, drops now-orphaned contracted spells from peer spellbooks, and
-        severs any contract that becomes empty afterward.
+        severs any contract that it has emptied.
 
         This is the rollback/cleanup counterpart to dependency-linked contract
         expansion.
+
+        Contract:
+            - A release severs only a contract that it has taken the last share
+              from. An empty link that it took nothing from stays (GitHub #414).
+            - A pull that failed names what it has added. Then only those shares go,
+              and only an empty link that wasn't there before the pull is severed.
+              A link from before stays, also when the pull was the only one that had
+              shared something over it.
+            - A borrower that has nothing left from a lender is no longer registered
+              as borrowing from it.
+            - One contract that fails doesn't stop the others.
+
+        Args:
+            root_spell_id (str): The root whose shares go.
+            conduit (Conduit, optional): Only the contract with this peer. All contracts, when left out.
+            conduit_id (str, optional): The peer's id, in place of `conduit`.
+            aetheric_frame (str): The Aetheric Frame to resolve entities in.
+            only_shares (set[tuple[str, str]], optional):
+                What a failed pull has added, as pairs of contract id and spell_id. None for a release.
+            links_before (set[str], optional):
+                The ids of the contracts from before a failed pull. None for a release.
+
+        Returns:
+            dict[str, Union[list[str], dict[str, str]]]: "success" has the ids of the contracts that lost a share,
+            "failed" the error for each contract that raised.
+
+        Raises:
+            TypeError: If `root_spell_id` is no string.
+            RuntimeError: If the peer can't be resolved.
         """
         if not isinstance(root_spell_id, str):
             raise TypeError("root_spell_id must be a string.")
@@ -2952,6 +3004,8 @@ class ConduitWard(Cleanable):
                     for ward in (contract._ward_a, contract._ward_b):
                         detail_map = contract._get_detail_map(ward)
                         for spell_id, detail in list(detail_map.items()):
+                            if only_shares is not None and (contract._id, spell_id) not in only_shares:
+                                continue
                             if detail.sources and root_spell_id in detail.sources:
                                 detail_snapshot = self._snapshot_detail(detail)
                                 should_delete = detail.remove_source(root_spell_id)
@@ -2992,15 +3046,19 @@ class ConduitWard(Cleanable):
                                     detail_map.pop(spell_id, None)
                                     detail.cleanup()
                                     removed_any = True
-                if self._is_contract_empty(contract):
+                                    if not detail_map:
+                                        borrower = contract._get_peer(ward)._conduit
+                                        borrower._transaction_identity.unregister_provider_conduit(ward._id)
+                ends_here = removed_any if links_before is None else contract._id not in links_before
+                if ends_here and self._is_contract_empty(contract):
                     if peer_conduit is not None:
                         contracts_to_sever.append(peer_conduit)
                 if removed_any:
                     success_contract_ids.append(contract._id)
             except Exception as e:
-                failed_contract_ids[getattr(contract, "_id", "unknown")] = str(e)
+                failed_contract_ids[contract._id] = str(e)
                 self._logger.error(
-                    f"_remove_root_from_contracts: failed for contract {getattr(contract, '_id', 'unknown')}: {e}",
+                    f"_remove_root_from_contracts: failed for contract {contract._id}: {e}",
                     method_name="_remove_root_from_contracts",
                     exc_info=True,
                     owner_id=self._id,
@@ -3017,7 +3075,7 @@ class ConduitWard(Cleanable):
                 self._remove_contract(peer)
             except Exception as e:
                 self._logger.error(
-                    f"_remove_root_from_contracts: contract sever failed for peer {getattr(peer, '_id', 'unknown')}: {e}",
+                    f"_remove_root_from_contracts: contract sever failed for peer {peer._id}: {e}",
                     method_name="_remove_root_from_contracts",
                     exc_info=True,
                     owner_id=self._id,
@@ -3032,12 +3090,54 @@ class ConduitWard(Cleanable):
             "failed": failed_contract_ids,
         }
 
+    @staticmethod
+    def _share_for_root(
+            contract: Contract,
+            lender_ward: ConduitWard,
+            detail: Detail,
+            root_spell_id: str,
+            added_shares: set[tuple[str, str]],
+    ) -> bool:
+        """
+        Internal
+
+        Add one share to a contract, and note it when it's new for this root.
+
+        Purpose:
+            A pull that fails later takes back exactly what stands in `added_shares`
+            (`_remove_root_from_contracts`), and nothing that the root had before.
+
+        Args:
+            contract (Contract): The contract to add to.
+            lender_ward (ConduitWard): The ward that lends the spell.
+            detail (Detail): The share, tagged with the root.
+            root_spell_id (str): The root that the pull is for.
+            added_shares (set[tuple[str, str]]): Gets the contract's id and the spell_id, when the share is new.
+
+        Returns:
+            bool: True when the spell wasn't shared yet, and False when only the root was added to its share.
+
+        Raises:
+            RuntimeError: When the spell is shared already with another permission. Then nothing has changed.
+
+        Threading:
+            - Looks and adds in one step under the contract's lock.
+        """
+        with contract._lock:
+            held = contract._get_detail_map(lender_ward).get(detail.spell_id)
+            new_for_root = held is None or root_spell_id not in held.sources
+            added_new_detail = contract._add(lender_ward, detail)
+            if new_for_root:
+                added_shares.add((contract._id, detail.spell_id))
+        return added_new_detail
+
     def _link_spell_dependencies(
             self,
             *,
             root_spell: Spell,
             root_spell_id: str,
             requested_permissions: Permissions,
+            added_shares: set[tuple[str, str]],
             aetheric_frame: str = "default",
     ) -> None:
         """
@@ -3046,8 +3146,21 @@ class ConduitWard(Cleanable):
         Link all transitive dependencies for a root spell by contracting them
         from their owning conduits. Each dependency detail is tagged with
         DetailReason.dependency and source=root_spell_id for reversible teardown.
+
+        Args:
+            root_spell (Spell): The spell whose dependencies are linked.
+            root_spell_id (str): The root that each share is tagged with.
+            requested_permissions (Permissions): The most that a dependency is shared with.
+            added_shares (set[tuple[str, str]]):
+                Gets the contract's id and the spell_id of each share that this call adds, also when it raises
+                later. So the caller can take them back.
+            aetheric_frame (str): The Aetheric Frame to resolve entities in.
+
+        Raises:
+            RuntimeError: When a dependency has no owner, isn't eligible, or can't be shared. A share that the
+                borrower's Book refused is gone again; the ones before it stay for the caller to take back.
         """
-        deps = getattr(root_spell, "dependencies", None) or []
+        deps = root_spell.dependencies
         if not deps:
             return
 
@@ -3108,24 +3221,30 @@ class ConduitWard(Cleanable):
 
             self._check_spell_if_eligible(dep_spell, owner_conduit, dep_permissions)
 
-            added_new_detail = False
-            with contract._lock:
-                detail = self._create_detail(
-                    dep_spell,
-                    dep_permissions,
-                    ContractTypes.received,
-                    reason=DetailReason.dependency,
-                    root_spell_id=root_spell_id,
-                )
-                added_new_detail = contract._add(owner_conduit._conduit_ward, detail)
+            detail = self._create_detail(
+                dep_spell,
+                dep_permissions,
+                ContractTypes.received,
+                reason=DetailReason.dependency,
+                root_spell_id=root_spell_id,
+            )
+            added_new_detail = self._share_for_root(
+                contract, owner_conduit._conduit_ward, detail, root_spell_id, added_shares,
+            )
 
             if added_new_detail:
                 borrower_conduit = contract._get_peer(owner_conduit._conduit_ward)._conduit
-                borrower_conduit._spellbook._add_contracted_spell(dep_spell, owner_conduit._id)
+                try:
+                    borrower_conduit._spellbook._add_contracted_spell(dep_spell, owner_conduit._id)
+                except Exception:
+                    # The Book doesn't have it, so the entry goes here: taking it back later would ask the Book.
+                    with contract._lock:
+                        contract._remove_source(owner_conduit._conduit_ward, dep_spell.spell_id, root_spell_id)
+                    added_shares.discard((contract._id, dep_spell.spell_id))
+                    raise
 
             # Recurse through transitive dependencies
-            child_deps = getattr(dep_spell, "dependencies", None) or []
-            for child_dep in child_deps:
+            for child_dep in dep_spell.dependencies:
                 walk(child_dep)
 
         for dep in deps:
@@ -3351,7 +3470,8 @@ class ConduitWard(Cleanable):
 
         When the contract entry is fully removed, cached consumer creations that
         declare a matching SpellContract are invalidated so future melds
-        re-resolve dependencies.
+        re-resolve dependencies. That goes for a parked version, too: only the
+        consumers of its address are concerned (GitHub #405).
 
         Args:
             spell (Spell, optional): The spell object to remove.
@@ -3384,20 +3504,11 @@ class ConduitWard(Cleanable):
                     f"'{governing_index.index_id}' and cannot be removed on its own. "
                     f"Use remove_index_from_contract to release the whole index."
                 )
-            contract_key = None
-            try:
-                spellbook = self._conduit._spellbook
-                if spellbook is not None:
-                    with spellbook._lock:
-                        contracted_spell = spellbook._find_contracted_spell_by_id(spell_id, conduit_id)
-                    if contracted_spell is not None:
-                        contract_key = spellbook._make_spell_key(
-                            contracted_spell.spellframe,
-                            contracted_spell.spell_name,
-                            contracted_spell.binding_name,
-                        )
-            except Exception:
-                contract_key = None
+            contract_key = self._conduit._spellbook._make_spell_key(
+                spell.spellframe,
+                spell.spell_name,
+                spell.binding_name,
+            )
             deleted_detail = False
             detail_snapshot: Optional[Dict[str, Any]] = None
             with contract._lock:
@@ -3453,10 +3564,7 @@ class ConduitWard(Cleanable):
                         self._conduit._transaction_identity.unregister_provider_conduit(
                             conduit_id,
                         )
-                try:
-                    self._invalidate_contract_consumers(contract_key)
-                except Exception:
-                    pass
+                self._invalidate_contract_consumers((contract_key,))
 
             if self._is_contract_empty(contract):
                 try:
@@ -3551,8 +3659,9 @@ class ConduitWard(Cleanable):
 
         Removes ALL spells from the contract associated with the specified peer conduit.
 
-        Cached consumer creations that declare SpellContract sockets are invalidated
-        so future melds re-resolve dependencies after the bulk removal.
+        Cached consumer creations that declare a SpellContract for one of the removed
+        spells are invalidated so future melds re-resolve dependencies after the bulk
+        removal. The consumers of another lender keep theirs (GitHub #405).
 
         Args:
             conduit (Conduit, optional): The target peer conduit.
@@ -3577,6 +3686,7 @@ class ConduitWard(Cleanable):
                 )
                 target_borrows_from_self = bool(self_detail_map)
                 self_borrows_from_target = bool(target_detail_map)
+                keys_borrowed_by_self = self._conduit._spellbook._keys_borrowed_from(conduit_id)
                 ward_a = contract._ward_a
                 ward_b = contract._ward_b
                 try:
@@ -3599,10 +3709,7 @@ class ConduitWard(Cleanable):
                 conduit._transaction_identity.unregister_provider_conduit(
                     self._id,
                 )
-            try:
-                self._invalidate_contract_consumers()
-            except Exception:
-                pass
+            self._invalidate_contract_consumers(keys_borrowed_by_self)
             self._logger.info(
                 f"remove_all_spells_from_contract: success conduit_id={conduit_id}",
                 method_name="_remove_all_spells_from_contract",

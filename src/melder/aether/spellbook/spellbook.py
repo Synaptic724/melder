@@ -4028,6 +4028,38 @@ class Spellbook(Cleanable):
         # 2) Remove the contract structure itself (three maps in lockstep)
         self._remove_link_contract(conduit_id)
 
+    def _keys_borrowed_from(self, conduit_id: str) -> set[tuple[str, str]]:
+        """
+        Internal
+
+        Return the addresses of everything this Book borrows from one peer.
+
+        Purpose:
+            Tells the ward which SpellContract consumers a link concerns, before the link ends
+            (`ConduitWard._remove_contract`, GitHub #405).
+
+        Contract:
+            - Has the address of each borrowed copy, of the active ones and of the parked ones.
+            - Is empty when nothing is borrowed from the peer. Changes nothing.
+
+        Args:
+            conduit_id (str): The peer conduit's id.
+
+        Returns:
+            set[tuple[str, str]]: The binding keys, as `_make_spell_key` makes them.
+
+        Threading:
+            - Reads the maps under the Spellbook lock, and returns a set of its own.
+        """
+        with self._lock:
+            borrowed = [
+                *self._contracted_spells.get(conduit_id, {}).values(),
+                *self._inactive_contracted_spells.get(conduit_id, {}).values(),
+            ]
+            return {
+                self._make_spell_key(spell.spellframe, spell.spell_name, spell.binding_name) for spell in borrowed
+            }
+
     def _detach_link_contract(
             self,
             conduit_id: str,

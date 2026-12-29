@@ -454,7 +454,8 @@ class FakeCreations:
 
     Contract:
     - extract_spell_creations removes entries and returns them.
-    - restore_spell_creations replaces entries with provided data.
+    - restore_spell_creations adds the provided entries to the ones that are there.
+    - take_out_arrived removes exactly the provided entries.
     """
 
     def __init__(self, initial: Optional[Dict[str, List[Any]]] = None) -> None:
@@ -488,7 +489,17 @@ class FakeCreations:
             spell_id: Identifier for the spell.
             extracted: Creations to restore.
         """
-        self._store[spell_id] = list(extracted)
+        self._store.setdefault(spell_id, []).extend(extracted)
+
+    def take_out_arrived(self, spell_id: str, extracted: List[Any]) -> None:
+        """
+        Remove entries that a restore has added, and leave the others.
+
+        Args:
+            spell_id: Identifier for the spell.
+            extracted: The entries that had been restored.
+        """
+        self._store[spell_id] = [entry for entry in self._store.get(spell_id, []) if entry not in extracted]
 
     def add(self, spell_obj: Any, obj: Any) -> None:
         """
@@ -3519,14 +3530,14 @@ def test_rollback_move_creation_restores_to_source() -> None:
     assert env.source_creations.get_creations(DEFAULT_SPELL_ID) == ["obj-1"]
 
 
-def test_rollback_creations_move_restores_source_and_clears_target() -> None:
+def test_rollback_creations_move_restores_source_and_leaves_the_targets_own() -> None:
     """
-    Verify rollback_creations_move restores source creations and clears target.
+    Verify rollback_creations_move takes back what had moved, and nothing else (GitHub #458).
 
     Contract:
-    - Target creations are extracted and source is restored.
+    - The source has its entries again, and the target keeps its own.
     """
-    env = build_environment(target_creations={DEFAULT_SPELL_ID: ["old"]})
+    env = build_environment(target_creations={DEFAULT_SPELL_ID: ["own", "new"]})
     transfer = TransferOfOwnership(
         source_conduit=env.source,
         target_conduit=env.target,
@@ -3534,7 +3545,7 @@ def test_rollback_creations_move_restores_source_and_clears_target() -> None:
     )
     transfer._rollback_creations_move(DEFAULT_SPELL_ID, ["new"])
     assert env.source_creations.get_creations(DEFAULT_SPELL_ID) == ["new"]
-    assert env.target_creations.get_creations(DEFAULT_SPELL_ID) == []
+    assert env.target_creations.get_creations(DEFAULT_SPELL_ID) == ["own"]
 
 
 def test_rollback_creations_move_restores_the_source_when_taking_out_of_the_target_fails(
@@ -3555,7 +3566,7 @@ def test_rollback_creations_move_restores_the_source_when_taking_out_of_the_targ
         spell=env.spell,
     )
 
-    def _refuse(_spell_id: str) -> List[Any]:
+    def _refuse(_spell_id: str, _extracted: List[Any]) -> None:
         """
         Purpose:
             Simulate a target store that cannot give the moved entries back.
@@ -3564,7 +3575,7 @@ def test_rollback_creations_move_restores_the_source_when_taking_out_of_the_targ
         """
         raise RuntimeError("store refused")
 
-    monkeypatch.setattr(env.target_creations, "extract_spell_creations", _refuse)
+    monkeypatch.setattr(env.target_creations, "take_out_arrived", _refuse)
 
     with pytest.raises(RuntimeError, match=DEFAULT_SPELL_ID) as raised:
         transfer._rollback_creations_move(DEFAULT_SPELL_ID, ["new"])

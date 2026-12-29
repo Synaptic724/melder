@@ -4709,8 +4709,12 @@ class Conduit(Cleanable):
                 move: they stay recorded in the store that built them, which
                 disposes them when it ends (the owner's decision, 2026-10-24;
                 from 0.2.8238 to 0.2.8265 they moved with the holder). A moved
-                entry replaces whatever the target's store already holds under
-                that spell id; the replaced instances are not disposed.
+                object never replaces one of the target's own (the owner's
+                decision, 2026-12-29). The target's `many` objects stay beside
+                the arriving ones. Where both conduits have an object of their
+                own and there is room for one, the transfer is refused: that's
+                a `unique_per_conduit`, or a `unique` whose parked version was
+                left behind by an earlier transfer.
                 False: nothing moves. The active member's instances are taken
                 out of this conduit's store and kept only until the transfer
                 has finished (for its rollback); they are neither moved nor
@@ -4737,8 +4741,14 @@ class Conduit(Cleanable):
                 when the frame posture disables ownership transfer, when the
                 world is not dynamic, or when `target_conduit` belongs to
                 another aetheric frame ("Cannot transfer spell ownership across
-                different AethericFrames: <source> != <target>. ..."); each is
+                different AethericFrames: <source> != <target>. ..."); when the
+                target is cleaned, is a child conduit, or is this conduit
+                itself; or when an arriving object needs a place that the
+                target's own object has, which names the ways out. Each is
                 raised before the transaction opens, so nothing has moved.
+                Also when a meld on another thread takes such a place while the
+                spell is moving: then the transfer is taken back, and both sides
+                keep their own object.
         """
         self.check_cleaned()
         if self._conduit_state is not ConduitState.normal:
@@ -4752,22 +4762,7 @@ class Conduit(Cleanable):
             )
         if not self.__dynamic_environment__:
             raise RuntimeError("Ownership transfer requires dynamic mode.")
-        if target_conduit._aetheric_frame_name != self._aetheric_frame_name:
-            # A frame is a world with its own addresses, links and contracts: a
-            # spell's stewardship never crosses one, as a link never does
-            # (`ConduitWard._link`). Refused before the transaction and its
-            # preflight, which would read the target against a foreign frame.
-            self._logger.error(
-                "transfer_spell_ownership: target conduit is in a different aetheric frame",
-                "transfer_spell_ownership",
-            )
-            raise RuntimeError(
-                "Cannot transfer spell ownership across different AethericFrames: "
-                f"{self._aetheric_frame_name} != {target_conduit._aetheric_frame_name}. "
-                "An aetheric frame is a world with its own addresses, links and contracts, so a spell's "
-                "stewardship moves only between conduits of one frame, as links do. To use the spell in "
-                "the other frame, bind it in a Spellbook of that frame."
-            )
+        self._refuse_transfer_target(target_conduit)
         with self.transaction(
                 ChangeTransactionType.TRANSFER_OWNERSHIP,
                 metadata=self._build_transfer_transaction_metadata(
@@ -4788,6 +4783,56 @@ class Conduit(Cleanable):
                 force_unshare=force_unshare,
                 invalidate_after_transfer=invalidate_after_transfer,
                 mark_dependencies_dirty=mark_dependencies_dirty,
+            )
+
+    def _refuse_transfer_target(self, target_conduit: "Conduit") -> None:
+        """
+        Raise when a conduit can't become the owner of this conduit's spells.
+
+        Contract:
+            - The target has to be a live root in this conduit's aetheric frame, and another conduit than this one.
+              Only a root owns spells: after a transfer to a child, nobody could meld the spell (GitHub #478).
+            - Reads only, before the transaction and its preflight.
+
+        Args:
+            target_conduit: The conduit that was named as the new owner.
+
+        Raises:
+            RuntimeError: When the target is cleaned, is a child, is this conduit itself, or is in another frame.
+
+        Returns:
+            None.
+        """
+        target_conduit.check_cleaned()
+        if target_conduit._conduit_state is not ConduitState.normal:
+            self._logger.error(
+                "transfer_spell_ownership: target conduit is not a root",
+                "transfer_spell_ownership",
+            )
+            raise RuntimeError(
+                f"Cannot transfer spell ownership to conduit '{target_conduit._id}': it's a child conduit, and only a "
+                "root conduit owns spells. Transfer to the root of that conduit instead; its children can then meld "
+                "the spell, too."
+            )
+        if target_conduit is self:
+            raise RuntimeError(
+                f"Cannot transfer spell ownership to conduit '{self._id}': it owns the spell already."
+            )
+        if target_conduit._aetheric_frame_name != self._aetheric_frame_name:
+            # A frame is a world with its own addresses, links and contracts: a
+            # spell's stewardship never crosses one, as a link never does
+            # (`ConduitWard._link`). Refused before the transaction and its
+            # preflight, which would read the target against a foreign frame.
+            self._logger.error(
+                "transfer_spell_ownership: target conduit is in a different aetheric frame",
+                "transfer_spell_ownership",
+            )
+            raise RuntimeError(
+                "Cannot transfer spell ownership across different AethericFrames: "
+                f"{self._aetheric_frame_name} != {target_conduit._aetheric_frame_name}. "
+                "An aetheric frame is a world with its own addresses, links and contracts, so a spell's "
+                "stewardship moves only between conduits of one frame, as links do. To use the spell in "
+                "the other frame, bind it in a Spellbook of that frame."
             )
 
     def _build_transfer_transaction_metadata(
@@ -4928,6 +4973,9 @@ class Conduit(Cleanable):
         Contract:
             - The preflight is read-only: it mutates no change-control, registry, or
               runtime state, and the helper is cleaned up on every exit path.
+            - Refuses the transfer here, before its transaction opens, when an arriving
+              object needs a place that is taken
+              (`TransferOfOwnership.refuse_taken_places`).
 
         Args:
             spell_obj: The resolved live spell being transferred.
@@ -4948,6 +4996,9 @@ class Conduit(Cleanable):
                 The discovered footprint: participant_conduit_ids,
                 affected_cluster_ids, affected_identity_keys, the source/target
                 spellbook ids, and the preflight borrower/dependency summaries.
+
+        Raises:
+            RuntimeError: When a place at the target is taken.
         """
         # Local import: TransferOfOwnership lives under the ward (below this module
         # in the import graph); a local import avoids a module-import cycle.
@@ -4968,6 +5019,7 @@ class Conduit(Cleanable):
             mark_dependencies_dirty=mark_dependencies_dirty,
         )
         try:
+            transfer_helper.refuse_taken_places(spell_obj)
             preflight_summary = transfer_helper._build_preflight_summary(spell_obj)
         finally:
             transfer_helper.cleanup()

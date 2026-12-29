@@ -339,6 +339,84 @@ class TransferOfOwnership(Cleanable):
             raise RuntimeError("Dependencies are not resolvable on target; set include_dependencies=True or fix target.")
         return self._preflight_summary
 
+    def refuse_taken_places(self, spell_obj: Spell) -> None:
+        """
+        Raise when an arriving object would need a place that is taken at the target.
+
+        Purpose:
+            A transfer never replaces an object (D71, GitHub #458). So it looks before the transaction starts, while
+            nothing has changed yet, and says what to do about it.
+
+        Contract:
+            - Looks at every version of the spell, active and parked, because all of them move. With
+              `include_dependencies`, also at each dependency that comes along.
+            - A place is taken when both stores have an object under the same key. That can happen with a
+              `unique_per_conduit`, and with a `unique` whose parked version was left behind by an earlier transfer
+              with `move_creations=False`.
+            - Looks at nothing when the objects don't move: without `move_creations`, and for a
+              `unique_per_conduit_lineage`. The objects of a cluster and of a SpellSpace are in no conduit's store.
+            - Reads only. A build that is still running can take a place later, so the store looks again as the
+              objects arrive (`Creations.restore_spell_creations`).
+
+        Args:
+            spell_obj: The active spell of the index that is about to move.
+
+        Raises:
+            RuntimeError: When a place is taken. Names the version, and the ways out.
+
+        Returns:
+            None.
+        """
+        self.check_cleaned()
+        if not self.move_creations:
+            return
+        moving = [spell_obj]
+        if self.include_dependencies:
+            for dep_id in self._enumerate_dependencies(spell_obj):
+                dep_spell = self.source_conduit.get_spell_by_spell_id(dep_id, self._frame_name)
+                if dep_spell is not None and dep_spell._owner_conduit_id == self.source_conduit._id:
+                    moving.append(dep_spell)
+        arriving = self.source_conduit._creations
+        present = self.target_conduit._creations
+        for spell in moving:
+            if spell.existence is Existence.unique_per_conduit_lineage:
+                continue
+            for member_id in spell.spell_index.spells_in_index():
+                if arriving.taken_places(member_id) & present.taken_places(member_id):
+                    raise RuntimeError(self._describe_taken_place(spell, member_id))
+
+    def _describe_taken_place(self, spell: Spell, member_id: str) -> str:
+        """
+        Say which place is taken, and how the caller gets on.
+
+        Contract:
+            Names only purges that work: the source owns every version and always reaches its own object. The target
+            reaches its own only while it borrows that version, and never for a `unique`, which only the owner purges.
+
+        Args:
+            spell: The spell that can't move.
+            member_id: The version whose place is taken.
+
+        Returns:
+            str: The error's text.
+        """
+        source_ward = self.source_conduit._conduit_ward
+        contract = self.target_conduit._conduit_ward._find_contract_by_id(self.source_conduit._id)
+        borrows = contract is not None and contract._check_if_exists(source_ward, member_id)
+        purge = f"purge(spell_id='{member_id}')"
+        ways = f"call {purge} on conduit '{self.source_conduit._id}', which closes the arriving one, and transfer again"
+        if borrows and spell.existence is not Existence.unique:
+            ways += (
+                f"; or call {purge} on conduit '{self.target_conduit._id}', which closes its own, and transfer again"
+            )
+        return (
+            f"Cannot transfer ownership of spell '{spell.spell_name}': conduit '{self.target_conduit._id}' has an "
+            f"object of version '{member_id}' already, and the arriving one needs the same place "
+            f"({spell.existence.name}). A transfer never replaces an object, and nothing has changed. Either {ways}; "
+            f"or transfer with move_creations=False. Then the target keeps its own, and nobody closes the one of the "
+            f"old owner any more, unless it's purged there first."
+        )
+
     def _build_preflight_summary(self, spell_obj: Any) -> Dict[str, Any]:
         """
         Build the pure preflight summary for one transfer candidate.
@@ -1355,12 +1433,15 @@ class TransferOfOwnership(Cleanable):
         Restore a bulk-extracted creation payload back to the source conduit.
 
         Some transfer paths move creation state in batches rather than one
-        object at a time. This rollback step first tries to drain any partial
-        target-side creations for that spell_id, then restores the original
-        extracted payload to the source so ownership and disposal state line up
-        with the pre-transfer world again.
+        object at a time. This rollback step first takes out of the target what
+        had come from the source, then restores the original extracted payload to
+        the source so ownership and disposal state line up with the pre-transfer
+        world again.
 
         Contract:
+            - The target keeps every object that it had itself (GitHub #458; until
+              0.2.8357 everything of that spell_id was taken out of it, and nobody
+              ended its own objects any more).
             - A failed drain of the target store does not stop the restore to the
               source; after the restore, a RuntimeError names the spell_id, chained
               from the drain's error, and `_rollback` reports it (0.2.8332, C11 of
@@ -1381,7 +1462,7 @@ class TransferOfOwnership(Cleanable):
         drain_error: Optional[Exception] = None
         try:
             # Remove from target
-            self.target_conduit._creations.extract_spell_creations(spell_id)
+            self.target_conduit._creations.take_out_arrived(spell_id, extracted)
         except Exception as error:  # best-effort undo: still restore the source below, then report this
             drain_error = error
         # Restore to source
@@ -1849,39 +1930,44 @@ class TransferOfOwnership(Cleanable):
         carries the holder alone: the `many` objects it was built with stay
         recorded in the store that built them (the owner's decision,
         2026-10-24; from 0.2.8238 to 0.2.8265 the row carried them). The restore
-        replaces whatever the target store already holds under a member id;
-        the replaced instances are not disposed. This applies only to
+        replaces nothing: the target's own `many` objects stay beside the
+        arriving ones (GitHub #458). This applies only to
         conduit-owned creation state; spellspace-local request objects are
         intentionally excluded because their lifetime is owned by the source
         spellspace request surface, not by conduit ownership transfer. A
-        rollback handler is then registered so the payload can be put back if
-        a later transfer step fails.
+        rollback handler is registered before a payload is handed over, so it
+        can be put back when that step or a later one fails.
 
         Args:
             spell_obj: Spell whose existing creations should follow the new
                 owner.
+
+        Raises:
+            RuntimeError: When a place at the target is taken after all: a meld
+                on another thread has finished since `refuse_taken_places`
+                looked. The transfer then fails and is taken back, and both sides
+                keep their own object.
+            Exception: Whatever a store raises. Until 0.2.8357 it was passed
+                over, and the transfer counted as done without the objects.
         """
         self.check_cleaned()
         creations = self.source_conduit._creations
         tgt_creations = self.target_conduit._creations
         # Migrate creations for every member of the SpellIndex (active + inactive),
-        # best-effort and per-member: a member with no extractable creations is
+        # per-member: a member with no extractable creations is
         # skipped. The whole index changes owners, so all members' creations follow.
         for member_id in spell_obj.spell_index.spells_in_index():
-            try:
-                extracted = creations.extract_spell_creations(member_id)
-                if not extracted:
-                    continue
-                tgt_creations.restore_spell_creations(member_id, extracted)
-                self._register_rollback(
-                    partial(
-                        self._rollback_creations_move,
-                        member_id,
-                        extracted,
-                    )
-                )
-            except Exception:
+            extracted = creations.extract_spell_creations(member_id)
+            if not extracted:
                 continue
+            self._register_rollback(
+                partial(
+                    self._rollback_creations_move,
+                    member_id,
+                    extracted,
+                )
+            )
+            tgt_creations.restore_spell_creations(member_id, extracted)
 
     def _teardown_creations(self, spell_obj: Any) -> None:
         """

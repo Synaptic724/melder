@@ -2550,19 +2550,19 @@ def test_invalidate_contract_consumers_filters_by_contract_key(ward):
 
     ward._conduit._spellbook = spellbook
     ward._conduit._creations = creations
+    ward._conduit._cleaned = False
+    ward._conduit._aetheric_frame._cleaned = False
 
-    ward._invalidate_contract_consumers(contract_a.canonical_key)
+    ward._invalidate_contract_consumers((contract_a.canonical_key,))
 
-    assert creations.extract_spell_creations.call_count == 1
-    assert creations.extract_spell_creations.call_args[0] == ("spell-a",)
+    creations.let_go_of_spell_creations.assert_called_once_with("spell-a")
 
-def test_invalidate_contract_consumers_invalidates_all_and_swallows_errors(ward):
+def test_invalidate_contract_consumers_lets_go_of_the_consumers_of_every_named_key(ward):
     """
-    Verify _invalidate_contract_consumers invalidates all consumers and swallows errors.
+    Verify _invalidate_contract_consumers reaches the consumers of each key that it's given.
 
     Contract:
-        - All spells declaring SpellContract defaults are invalidated.
-        - Errors during invalidation are suppressed.
+        - All spells declaring a SpellContract for one of the keys are let go of.
     """
     contract_a = SpellContract(spellframe="FrameA", binding_name="primary")
     contract_b = SpellContract(spellframe="FrameB", binding_name="secondary")
@@ -2652,108 +2652,83 @@ def test_invalidate_contract_consumers_invalidates_all_and_swallows_errors(ward)
     states.register_local_topology(index_b, topology_b)
 
     creations = MagicMock()
-    creations.extract_spell_creations = MagicMock(side_effect=[RuntimeError("boom"), None])
 
     ward._conduit._spellbook = spellbook
     ward._conduit._creations = creations
+    ward._conduit._cleaned = False
+    ward._conduit._aetheric_frame._cleaned = False
 
-    ward._invalidate_contract_consumers()
+    ward._invalidate_contract_consumers({contract_a.canonical_key, contract_b.canonical_key})
 
-    assert creations.extract_spell_creations.call_count == 2
-    called_spell_ids = {
-        call_args[0][0]
-        for call_args in creations.extract_spell_creations.call_args_list
-    }
+    called_spell_ids = {call_args[0][0] for call_args in creations.let_go_of_spell_creations.call_args_list}
     assert called_spell_ids == {"spell-a", "spell-b"}
 
-def test_invalidate_contract_consumers_noops_when_conduit_missing(ward) -> None:
+def _ward_with_one_consumer(ward: ConduitWard) -> MagicMock:
     """
-    Verify _invalidate_contract_consumers returns immediately when the ward has no conduit.
+    Give a ward a live conduit whose Book has one consumer, `spell-a`.
+
+    Args:
+        ward: The ward to prepare.
+
+    Returns:
+        MagicMock: The conduit.
     """
-    ward._conduit = None
-
-    ward._invalidate_contract_consumers()
-
-    assert ward._conduit is None
-
-def test_invalidate_contract_consumers_noops_when_spellbook_or_creations_missing(ward) -> None:
-    """
-    Verify _invalidate_contract_consumers returns when required owned collaborators are missing.
-    """
-    conduit = MagicMock()
-    conduit._spellbook = None
-    conduit._creations = MagicMock()
-    ward._conduit = conduit
-
-    ward._invalidate_contract_consumers()
-
-    conduit._creations.extract_spell_creations.assert_not_called()
-
-    conduit._spellbook = MagicMock()
-    conduit._creations = None
-    ward._invalidate_contract_consumers()
-
-def test_invalidate_contract_consumers_swallows_state_and_attribute_errors(ward) -> None:
-    """
-    Verify _invalidate_contract_consumers swallows mark-dirty errors and AttributeError from creations.
-    """
-    spellbook = MagicMock()
-    spellbook._id = "book-1"
-    spellbook._spell_system_states = MagicMock()
-    spellbook._spell_system_states.mark_contract_dependents_dirty.side_effect = RuntimeError("state boom")
-
-    conduit = MagicMock()
-    conduit._spellbook = spellbook
-    conduit._creations = MagicMock()
-    ward._conduit = conduit
-
-    ward._invalidate_contract_consumers()
-
-    spellbook._spell_system_states.mark_contract_dependents_dirty.assert_called_once()
-
     state = MagicMock()
     state.current_spell_id = "spell-a"
-    spellbook._spell_system_states = MagicMock()
-    spellbook._spell_system_states.mark_contract_dependents_dirty.return_value = {"lineage-a"}
-    spellbook._spell_system_states.get_by_index_id.return_value = state
-    conduit._creations = object()
-
-    ward._invalidate_contract_consumers()
-
-def test_invalidate_contract_consumers_noops_when_state_system_missing(ward) -> None:
-    """
-    Verify _invalidate_contract_consumers returns when the spellbook has no spell-system states.
-    """
-    spellbook = MagicMock()
-    spellbook._spell_system_states = None
     conduit = MagicMock()
-    conduit._spellbook = spellbook
-    conduit._creations = MagicMock()
+    conduit._cleaned = False
+    conduit._aetheric_frame._cleaned = False
+    conduit._spellbook._id = "book-1"
+    conduit._spellbook._spell_system_states.mark_contract_dependents_dirty.return_value = {"lineage-a"}
+    conduit._spellbook._spell_system_states.get_by_index_id.return_value = state
     ward._conduit = conduit
+    return conduit
 
-    ward._invalidate_contract_consumers()
 
-    conduit._creations.extract_spell_creations.assert_not_called()
+@pytest.mark.parametrize("ending", ["conduit", "frame"])
+def test_invalidate_contract_consumers_lets_go_of_nothing_while_the_conduit_or_its_frame_ends(
+        ward: ConduitWard, ending: str,
+) -> None:
+    """
+    Verify an ending conduit keeps its objects, so that its store can dispose them (GitHub #403).
+    """
+    conduit = _ward_with_one_consumer(ward)
+    if ending == "conduit":
+        conduit._cleaned = True
+    else:
+        conduit._aetheric_frame._cleaned = True
 
-def test_invalidate_contract_consumers_skips_missing_state_entries(ward) -> None:
+    ward._invalidate_contract_consumers((("store", "__default__"),))
+
+    conduit._creations.let_go_of_spell_creations.assert_not_called()
+    conduit._spellbook._spell_system_states.mark_contract_dependents_dirty.assert_not_called()
+
+
+@pytest.mark.parametrize("failing", ["mark", "store"])
+def test_invalidate_contract_consumers_logs_a_failure_and_doesnt_raise(ward: ConduitWard, failing: str) -> None:
+    """
+    Verify a failure is logged: the contract has changed already, so the caller has to go on.
+    """
+    conduit = _ward_with_one_consumer(ward)
+    ward._logger = MagicMock()
+    if failing == "mark":
+        conduit._spellbook._spell_system_states.mark_contract_dependents_dirty.side_effect = RuntimeError("boom")
+    else:
+        conduit._creations.let_go_of_spell_creations.side_effect = RuntimeError("boom")
+
+    ward._invalidate_contract_consumers((("store", "__default__"),))
+
+    ward._logger.error.assert_called_once()
+    assert "boom" in ward._logger.error.call_args[0][0]
+
+
+def test_invalidate_contract_consumers_skips_missing_state_entries(ward: ConduitWard) -> None:
     """
     Verify _invalidate_contract_consumers skips lineage ids whose state entries cannot be resolved.
     """
-    spellbook = MagicMock()
-    spellbook._id = "book-1"
-    spellbook._spell_system_states = MagicMock()
-    spellbook._spell_system_states.mark_contract_dependents_dirty.return_value = {"lineage-a"}
-    spellbook._spell_system_states.get_by_index_id.return_value = None
+    conduit = _ward_with_one_consumer(ward)
+    conduit._spellbook._spell_system_states.get_by_index_id.return_value = None
 
-    creations = MagicMock()
-    conduit = MagicMock()
-    conduit._spellbook = spellbook
-    conduit._creations = creations
-    ward._conduit = conduit
+    ward._invalidate_contract_consumers((("store", "__default__"),))
 
-    ward._invalidate_contract_consumers()
-
-    creations.extract_spell_creations.assert_not_called()
-
-
-
+    conduit._creations.let_go_of_spell_creations.assert_not_called()

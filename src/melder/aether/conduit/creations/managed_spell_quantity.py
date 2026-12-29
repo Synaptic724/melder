@@ -633,6 +633,44 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
         if len(idle) > self._baseline_idle:
             self._rebalance_after_return()
 
+    def let_go_of_idle(self) -> None:
+        """
+        Drop the idle objects undisposed, and make room for new ones.
+
+        Purpose:
+            The managed class takes something through a SpellContract, and what it takes has changed. The idle objects
+            were built on the old one, so no lease may get them any more (D48, GitHub #404).
+
+        Contract:
+            - Drops every idle object without its disposal methods, and frees its place: `count` goes down by one for
+              each, and every queue waiter is woken.
+            - The disposal-bearing `many` children built for such an object stay with the pool, which disposes them at
+              its teardown, as it does for an object that was dropped while it was out. They belong to the pool, and
+              nobody else would ever end them.
+            - An object that is out isn't touched, because the pool doesn't know who has it (D43). It comes back like
+              any other.
+            - Finds nothing to drop in a pool that is torn down already.
+
+        Threading:
+            Runs under `_condition`, and runs no user code. A lease can take an idle object at the same moment without
+            the lock: then that lease has it, and it isn't dropped.
+
+        Returns:
+            None.
+        """
+        with self._condition:
+            while True:
+                try:
+                    obj = self._idle.popleft()
+                except IndexError:
+                    break
+                children = self._children_by_object.pop(id(obj), None)
+                if children is not None:
+                    self._orphaned_children.append(children)
+                if self._count > 0:
+                    self._count -= 1
+            self._condition.notify_all()
+
     def release(self, obj: object) -> None:
         """
         Release one object; the base pool's verb, identical to `put_back`.
