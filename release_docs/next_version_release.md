@@ -1,4 +1,4 @@
-# Melder 0.2.8371
+# Melder 0.2.8372
 
 **Unreleased**
 
@@ -616,9 +616,9 @@ member.meld(Desk)        # UnresolvedInputError. It went on handing out a desk w
   its next meld says what is missing, or builds a new object.
 - **A leave missed two things:** a version that wasn't active any more, and a dependency that a conduit outside of the
   cluster had lent.
-- **The links that you've made stay.** A leave used to cut the link between two conduits when nothing else was lent over
-  it. A conduit that joined again was then served nothing, without an error. Now only a link that the cluster had made
-  itself ends.
+- **What happens to the links stays as it was.** A leave cuts the links between the conduit and the others in the
+  cluster, unless something else is lent over them. So link them again before it comes back. A deletion leaves them
+  alone. Only a link that the cluster had made itself, to reach a dependency, ends with it now.
 
 After a load from a checkpoint, what a cluster had lent still counts as lent by hand, so it stays (GitHub issue #548).
 
@@ -1091,4 +1091,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `StorageFolders` and its error `StorageFolderError`, the loader's `LoadCollisions`, the binding pipeline's
 `InstalledPackages` with its value `InstalledPackage`, and the Crystallizer's `ModuleFinder` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8371.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8372.

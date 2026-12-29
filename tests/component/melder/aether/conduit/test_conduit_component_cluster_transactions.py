@@ -482,6 +482,7 @@ def test_remove_shared_from_borrower_default_opens_cluster_link() -> None:
 
     assert borrower.transaction_calls == [ChangeTransactionType.CLUSTER_LINK]
     assert borrower._conduit_ward.given_back == [cluster._mark("owner-1")]
+    assert borrower._conduit_ward.cut_from == [["owner-1"]]
 
 
 # ---------------------------------------------------------------------------
@@ -632,7 +633,7 @@ def test_handle_leave_tears_down_shares_in_both_directions_without_nested_transa
     cluster.handle_leave(leaver)
 
     assert member._conduit_ward.given_back == [cluster._mark("l-1")]
-    assert leaver._conduit_ward.given_back == [cluster._mark("m-a")]
+    assert leaver._conduit_ward.given_back == [cluster._mark()]
     assert member.transaction_calls == []
     assert leaver.transaction_calls == []
 
@@ -644,6 +645,7 @@ def test_the_end_of_a_cluster_is_one_cluster_leave_over_every_member() -> None:
     Contract:
         - One CLUSTER_LEAVE names every member, says where it comes from, and commits.
         - Each member gives back whatever carries the cluster's mark, without a nested cluster_link.
+        - No link between two members may end with that.
         - Without a member that is still there, no transaction is opened.
     Returns:
         None.
@@ -670,6 +672,7 @@ def test_the_end_of_a_cluster_is_one_cluster_leave_over_every_member() -> None:
     }
     assert mediator.end_calls == [{"expected_type": ChangeTransactionType.CLUSTER_LEAVE, "success": True}]
     assert first._conduit_ward.given_back == second._conduit_ward.given_back == [mark]
+    assert first._conduit_ward.cut_from == second._conduit_ward.cut_from == [[]]
     assert first.transaction_calls == second.transaction_calls == []
     assert cluster.cleaned and alone.cleaned
 

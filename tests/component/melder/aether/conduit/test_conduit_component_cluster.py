@@ -657,7 +657,8 @@ def test_component_cluster_handle_leave_strips_roots_in_both_directions() -> Non
         Validate handle_leave takes back what was lent in both ownership directions.
     Contract:
         - Remaining peers give back what the leaver's spells have brought them.
-        - The leaver gives back what the spells of the remaining peers have brought it.
+        - The leaver gives back everything that the cluster has lent it.
+        - Only the link between the two may end with that.
     Returns:
         None.
     Raises:
@@ -691,7 +692,9 @@ def test_component_cluster_handle_leave_strips_roots_in_both_directions() -> Non
     cluster.handle_leave(owner)
 
     assert peer._conduit_ward.given_back == [cluster._mark(owner._id)]
-    assert owner._conduit_ward.given_back == [cluster._mark(peer._id)]
+    assert peer._conduit_ward.cut_from == [[owner._id]]
+    assert owner._conduit_ward.given_back == [cluster._mark()]
+    assert owner._conduit_ward.cut_from == [[peer._id]]
 
 
 def test_component_cluster_add_and_share_spell_uses_cluster_policy_when_override_missing() -> None:

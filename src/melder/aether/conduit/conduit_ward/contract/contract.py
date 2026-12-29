@@ -130,7 +130,7 @@ class Contract(Cleanable):
         self._index_details_b: Dict[str, IndexDetail] = {} # Borrowed from conduit a
 
         # Whether only a pull with its dependencies has asked for this link (0.2.8370, GitHub #527). Such a link ends
-        # with what a cluster has lent over it, and any other one stays.
+        # with what a cluster has lent over it. Any other one only does when a conduit leaves the cluster.
         self._made_by_a_pull: bool = False
 
     #region Cleanup

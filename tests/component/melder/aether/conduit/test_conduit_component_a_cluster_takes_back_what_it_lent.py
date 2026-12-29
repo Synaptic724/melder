@@ -4,7 +4,10 @@ the cluster ends (GitHub #527, melder 0.2.8370).
 
 Until 0.2.8369, a cluster that ended took nothing back. Its members went on melding what its shared spells need, and
 got their own objects with a closed one inside. A leave took back the active versions only, and only from the link
-between the two. And it cut that link, so that a conduit that came back was served nothing, without a word.
+between the two.
+
+What a leave does to that link has never changed: it cuts it once nothing is lent over it any more. The end of a cluster
+leaves the links alone.
 """
 import threading
 from collections.abc import Iterator
@@ -130,10 +133,14 @@ class Team:
             {"spell": Lamp, "existence": "unique_per_conduit_cluster", "permissions": "create"},
         )
         self.third: Conduit = self.world.root("third")
-        self.lead.link(self.member)
         self.lead.link(self.third)
-        self.member.link(self.third)
+        self.link_member()
         self.cloud: ConduitCloud = self.lead.get_conduit_cloud()
+
+    def link_member(self) -> None:
+        """Link `member` to the two others, as at the start. A leave cuts these links."""
+        self.lead.link(self.member)
+        self.member.link(self.third)
 
     def gather(self) -> ConduitCluster:
         """
@@ -169,9 +176,10 @@ class Team:
         Bring `member` back into a cluster of that name.
 
         Args:
-            way: How it had left: `part()` has the words.
+            way: How it had left: `part()` has the words. After a leave, it's linked again first.
         """
         if way == "leave":
+            self.link_member()
             self.cloud.add_conduit_to_cluster(self.member, "team")
         else:
             self.gather()
@@ -275,13 +283,13 @@ def test_what_a_conduit_outside_of_the_cluster_lends_along_goes_back(way: str) -
 
     with pytest.raises(KeyError, match="No spell found"):
         team.member.meld(Config)
-    assert names_of_links(team.member) == ["lead", "third"]
-    assert names_of_links(team.lead) == ["depot", "member", "third"]
+    assert "member" not in names_of_links(team.depot)
+    assert "lead" in names_of_links(team.depot)
 
 
 @pytest.mark.parametrize("linked", ["before", "afterward"])
 @pytest.mark.parametrize("way", ["leave", "delete_cluster"])
-def test_a_link_that_somebody_has_made_stays(way: str, linked: str) -> None:
+def test_a_link_to_a_conduit_outside_of_the_cluster_stays_when_somebody_has_made_it(way: str, linked: str) -> None:
     """Also when the cluster has used it, or had made it first."""
     team = Team(depot=True)
     if linked == "before":
@@ -292,7 +300,7 @@ def test_a_link_that_somebody_has_made_stays(way: str, linked: str) -> None:
 
     team.part(way)
 
-    assert names_of_links(team.member) == ["depot", "lead", "third"]
+    assert "depot" in names_of_links(team.member)
     assert lent(team.depot, team.member) == []
 
 
@@ -309,18 +317,86 @@ def test_a_link_that_the_cluster_made_stays_while_something_else_is_lent_over_it
     assert lent(team.depot, team.member) == [spare]
 
 
-@pytest.mark.parametrize("way", ["leave", "cleanup", "delete_cluster"])
-def test_a_conduit_that_comes_back_is_served_again(way: str) -> None:
-    """The links between the members stay, so nobody has to link them anew."""
+@pytest.mark.parametrize("way", ["cleanup", "delete_cluster"])
+def test_the_same_conduits_can_make_another_cluster_at_once(way: str) -> None:
+    """The links between them stay when a cluster ends, so nobody has to link them anew."""
     team = Team()
     team.gather()
 
     team.part(way)
     assert names_of_links(team.member) == ["lead", "third"]
-    team.meet_again(way)
+    team.gather()
 
     assert team.member.meld(Bus) is team.lead.meld(Bus)
     assert team.member.meld(Config) is team.lead.meld(Config)
+
+
+@pytest.mark.parametrize("leaver", ["lead", "member", "third"])
+def test_a_leave_cuts_the_links_to_the_others(leaver: str) -> None:
+    """Nothing is lent over them any more, in whichever direction it was. The others stay linked to each other."""
+    team = Team()
+    team.gather()
+    roots = {"lead": team.lead, "member": team.member, "third": team.third}
+
+    team.cloud.remove_conduit_from_cluster(roots[leaver], "team")
+
+    assert names_of_links(roots.pop(leaver)) == []
+    one, other = roots.values()
+    assert names_of_links(one) == [str(other.name)]
+    assert names_of_links(other) == [str(one.name)]
+
+
+def test_a_conduit_that_comes_back_is_served_again_once_it_is_linked() -> None:
+    """The leave has cut its links, so they come first."""
+    team = Team()
+    team.gather()
+    team.part("leave")
+
+    team.meet_again("leave")
+
+    assert team.member.meld(Bus) is team.lead.meld(Bus)
+    assert team.member.meld(Config) is team.lead.meld(Config)
+
+
+def test_a_leave_leaves_a_link_alone_while_something_else_is_lent_over_it() -> None:
+    """Somebody has pulled `Spare` over it. The link to `third` has nothing left, and is cut."""
+    team = Team()
+    spare = team.lead.bind(spell=Spare, existence="unique", permissions="create")
+    team.member.add_spell_to_contract(spell_id=spare, conduit=team.lead)
+    team.gather()
+
+    team.part("leave")
+
+    assert names_of_links(team.member) == ["lead"]
+    assert lent(team.lead, team.member) == [spare]
+
+
+def test_a_leave_leaves_a_link_alone_that_the_cluster_has_never_used() -> None:
+    """`other` and `third` share nothing with each other. The leave takes nothing off their link."""
+    team = Team()
+    other = team.world.root("other")
+    other.link(team.third)
+    other.link(team.lead)
+    team.gather()
+    team.cloud.add_conduit_to_cluster(other, "team")
+
+    team.cloud.remove_conduit_from_cluster(other, "team")
+
+    assert names_of_links(other) == ["third"]
+
+
+def test_a_leave_cuts_the_link_to_a_member_that_has_only_lent_a_dependency() -> None:
+    """`depot` is in the cluster as well. It shares no spell of its own, only what `Bus` needs."""
+    team = Team(depot=True)
+    team.member.link(team.depot)
+    team.gather()
+    team.cloud.add_conduit_to_cluster(team.depot, "team")
+    assert lent(team.depot, team.member) == [spell_id_of(team.depot, "Config")]
+
+    team.part("leave")
+
+    assert names_of_links(team.member) == []
+    assert names_of_links(team.depot) == ["lead", "third"]
 
 
 @pytest.mark.parametrize("pulled", ["before", "afterward"])
@@ -595,9 +671,10 @@ def test_nothing_stays_lent_when_a_cluster_ends_beside_another_change(beside: st
         cluster = team.gather()
         if beside == "a join":
             team.part("leave")
+            team.link_member()
         others: Dict[str, Callable[[], Any]] = {
             "a leave": lambda: team.part("leave"),
-            "a join": lambda: team.meet_again("leave"),
+            "a join": lambda: team.cloud.add_conduit_to_cluster(team.member, "team"),
             "a refresh": lambda: team.cloud.refresh_cluster_shares_for_conduit(team.lead),
             "a meld": lambda: team.third.meld(Config),
             "the end of a member": team.third.cleanup,

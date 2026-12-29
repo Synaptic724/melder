@@ -1026,10 +1026,10 @@ class ConduitCloud(Cleanable):
               record after. Shares held for the member are released as part of this
               call rather than lazily. Until 0.2.8236 the membership went first, so
               the leaver's roots stayed contracted to every remaining member.
-            - The links between the conduits stay, and so does what they have lent
-              each other by themselves. A conduit that comes back is served again.
-              Until 0.2.8369, a link was cut when nothing else was lent over it
-              (GitHub #527).
+            - Cuts the link between the leaver and each of the others when the leave has
+              taken the last thing off it. A link over which they have lent each other
+              something by themselves stays. Before a conduit comes back, those links
+              have to be made again, or it's served nothing.
             - Refused by frame posture when cluster operations are disabled, and
               refused for non-NORMAL conduits. Note this is the DIRECT-API path: the
               transaction layer does not posture-gate cluster LEAVE, so the two

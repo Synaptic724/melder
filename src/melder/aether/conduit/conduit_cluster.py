@@ -49,7 +49,8 @@ class ConduitCluster(Cleanable):
           peer's roots TO it (both directions).
         - `handle_leave(conduit)`: remove the conduit from `members`, take back
           what the cluster has lent in both directions, and drop its
-          `shared_spells` entry. The links between the members stay.
+          `shared_spells` entry. A link between the leaver and another member
+          ends with the last thing that was lent over it.
         - `release_member(conduit)`: the ordered exit every leave takes -
           `handle_leave` first (it unelects first when the leaver leads), then
           `remove_member` (the DevOps membership edge and the record). The
@@ -59,6 +60,7 @@ class ConduitCluster(Cleanable):
           start then) or whose transactional exit failed in its teardown.
         - `cleanup()`: every member gives back everything that the cluster has
           lent it, in one change (`_take_back_shares`, 0.2.8370, GitHub #527).
+          The links between the members stay.
         - A join and a leave are one change each, over every member. A refresh
           (`refresh_member_shares`) shares pair by pair, each in a `cluster_link`
           change of its own.
@@ -140,9 +142,12 @@ class ConduitCluster(Cleanable):
           (0.2.8367, GitHub #494). `ConduitCloud.delete_cluster` goes through it.
         - Nothing that a cluster has lent outlives a membership: not after a leave,
           and not after the cluster's end (0.2.8370, GitHub #527). What two conduits
-          have lent each other by themselves stays, and so do their links. In a world
-          that was loaded from a checkpoint, what a cluster had lent before counts as
-          lent by hand (GitHub #548).
+          have lent each other by themselves stays, and so does the link that it goes
+          over. In a world that was loaded from a checkpoint, what a cluster had lent
+          before counts as lent by hand (GitHub #548).
+        - A link that the cluster made itself, to reach a dependency, ends with what
+          was lent over it. A link that somebody has made only ends like that when
+          one of the two leaves the cluster of both.
 
     Threading:
         One internal `_lock` (RLock) guards membership and shared-root state.
@@ -376,7 +381,8 @@ class ConduitCluster(Cleanable):
 
         Purpose:
             The end of a cluster does for all members at once what a leave does for one
-            (0.2.8370, GitHub #527).
+            (0.2.8370, GitHub #527). Only the links between the members stay, so that the
+            same conduits can make another cluster at once.
 
         Contract:
             - Holds every member in one CLUSTER_LEAVE transaction, as a leave does.
@@ -758,11 +764,13 @@ class ConduitCluster(Cleanable):
         Contract:
             - Removes the leaving conduit id from cluster membership first.
             - Every remaining peer gives back what the leaver's spells have brought
-              it, and the leaver what the spells of every peer have brought it:
-              every version, and every dependency, whoever has lent it
-              (`remove_shared_from_borrower`). The links between them stay. Until
-              0.2.8369, only the active versions went back, and the links were cut
-              with the last of them (GitHub #527).
+              it (`remove_shared_from_borrower`), and the leaver everything that the
+              cluster has lent it: every version, and every dependency, whoever has
+              lent it. Until 0.2.8369, only the active versions went back
+              (GitHub #527).
+            - Cuts the link between the leaver and a peer when the leave has taken the
+              last thing off it. A link over which something else is lent stays, and so
+              do the links of the peers among each other.
             - Drops the leaver's shared-root registry entry after teardown.
             - Callers take the ordered exit `release_member`, which calls this first
               and `remove_member` (which pops the leaver's share record) after. Until
@@ -822,11 +830,12 @@ class ConduitCluster(Cleanable):
             # Tear down shared roots in both directions. The unshares run WITHOUT
             # their own cluster_link transactions: the CLUSTER_LEAVE seal already
             # holds every involved conduit, so a nested cluster_link (a different
-            # owner) would self-conflict and time out.
+            # owner) would self-conflict and time out. The leaver gives back for all
+            # peers in one go: a peer may have lent it what the spell of another one
+            # needs. Peer by peer, the order would decide which of the links end.
             for peer in peers:
                 self.remove_shared_from_borrower(conduit, peer, open_transaction=False)
-            for peer in peers:
-                self.remove_shared_from_borrower(peer, conduit, open_transaction=False)
+            conduit._conduit_ward._give_back_shares(self._mark(), cut_from={peer._id for peer in peers})
 
             with self._lock:
                 self.shared_spells.pop(leaver_id, None)
@@ -1514,8 +1523,9 @@ class ConduitCluster(Cleanable):
             - Goes by the mark that the cluster has lent it under, and not by what is
               active or shared now. So an older version goes back as well, and so does
               a dependency that a third conduit has lent.
-            - What the two have lent each other by themselves stays, and so does their
-              link (`ConduitWard._give_back_shares` has the rest).
+            - What the two have lent each other by themselves stays. Their link ends when
+              this has taken the last thing off it (`ConduitWard._give_back_shares` has
+              the rest).
 
         Args:
             owner: Conduit that owns the shared spells.
@@ -1547,7 +1557,7 @@ class ConduitCluster(Cleanable):
             else nullcontext()
         )
         with unshare_window:
-            borrower._conduit_ward._give_back_shares(self._mark(owner._id))
+            borrower._conduit_ward._give_back_shares(self._mark(owner._id), cut_from=(owner._id,))
 
     # ------------------------------------------------------------------
     # Internals

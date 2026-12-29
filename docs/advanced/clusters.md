@@ -32,5 +32,9 @@ An object of a conduit's own that was built with a shared one isn't handed out a
 Its next meld says what is missing, or builds a new object once the conduit is back in
 a cluster.
 
-What you've linked and lent yourself stays. So the same conduits can make another
-cluster at once, without linking them again.
+A leave also cuts the links between the conduit and the others in the cluster, unless
+something else is lent over them. Link them again before the conduit comes back,
+otherwise it's served nothing.
+
+When the cluster is deleted, the links between its conduits stay. So they can make
+another cluster at once. What you've lent yourself stays in both cases.

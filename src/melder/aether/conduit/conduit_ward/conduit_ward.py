@@ -7,6 +7,7 @@ from typing import (
     TYPE_CHECKING,
     List,
     Any,
+    Collection,
     Tuple,
     Dict,
     Iterable,
@@ -87,8 +88,9 @@ class ConduitWard(Cleanable):
       Spellbook contract buckets on both sides.
     - Sever: `_remove_contract` (via `_sever_link` or bulk `_sever_all_linked_conduits`)
       tears down Spellbook contracted maps and cleans the Contract.
-    - Give back: `_give_back_shares` returns what a cluster has lent this conduit, and
-      ends no link that somebody has asked for.
+    - Give back: `_give_back_shares` returns what a cluster has lent this conduit. A
+      leave cuts the links that it has emptied, and the cluster's end only those that
+      a pull had made.
     - Lesser management: `_link_lesser_conduit` attaches children; cleanup tears
       them down best-effort.
     - Cleanup: idempotent, best-effort; severs peer links, cleans lesser tree,
@@ -3146,7 +3148,7 @@ class ConduitWard(Cleanable):
             "failed": failed_contract_ids,
         }
 
-    def _give_back_shares(self, mark: str) -> None:
+    def _give_back_shares(self, mark: str, cut_from: Collection[str] = ()) -> None:
         """
         Internal
 
@@ -3164,11 +3166,14 @@ class ConduitWard(Cleanable):
             - This conduit's store lets go of what was built with it, undisposed, as after any other
               removal (`_invalidate_contract_consumers`, D48). A conduit that is ending keeps its
               objects, and closes them itself.
-            - Ends no link that somebody has asked for. One that a pull had made for a dependency ends
-              once nothing is lent over it any more, in either direction.
+            - Ends a link that it has emptied, in both directions, when the other side is in `cut_from`.
+              A leave cuts its links like that. A link that a pull had made for a dependency, and that
+              nobody has asked for since, ends like that, too. Every other link stays, also an empty one.
 
         Args:
             mark (str): What the root ids begin with.
+            cut_from (Collection[str]): The ids of the conduits whose link to this one ends with the last share.
+                None of them, when left out.
 
         Returns:
             None.
@@ -3181,11 +3186,16 @@ class ConduitWard(Cleanable):
             contracts = list(self._contracts.values())
         addresses: Set[Tuple[str, str]] = set()
         for contract in contracts:
-            addresses.update(self._give_back_over_link(contract, mark))
+            addresses.update(self._give_back_over_link(contract, mark, cut_from))
         if addresses:
             self._invalidate_contract_consumers(addresses)
 
-    def _give_back_over_link(self, contract: Contract, mark: str) -> Set[Tuple[str, str]]:
+    def _give_back_over_link(
+            self,
+            contract: Contract,
+            mark: str,
+            cut_from: Collection[str],
+    ) -> Set[Tuple[str, str]]:
         """
         Internal
 
@@ -3196,14 +3206,15 @@ class ConduitWard(Cleanable):
               logged, and its entry goes all the same: the Book refuses only what it doesn't have.
             - Without anything left from the other side, this conduit is no longer registered as
               borrowing from it.
-            - The link's record is written anew when something has changed, and a link that a pull had
-              made ends when it's empty (`_give_back_shares`). When it can't be ended, that is logged,
-              and it stays, empty.
+            - The link's record is written anew when something has changed. The link itself ends when this
+              has emptied it, and a pull had made it, or the other side is in `cut_from`
+              (`_give_back_shares`). When it can't be ended, that is logged, and it stays, empty.
             - Does nothing for a link that has ended meanwhile.
 
         Args:
             contract (Contract): The link.
             mark (str): What the root ids begin with.
+            cut_from (Collection[str]): The ids of the conduits whose link to this one ends with the last share.
 
         Returns:
             Set[Tuple[str, str]]: The addresses of what has gone back.
@@ -3243,7 +3254,8 @@ class ConduitWard(Cleanable):
                 detail.cleanup()
             if changed and not lent:
                 self._conduit._transaction_identity.unregister_provider_conduit(lender._id)
-            ends = changed and contract._made_by_a_pull and self._is_contract_empty(contract)
+            emptied = changed and self._is_contract_empty(contract)
+            ends = emptied and (contract._made_by_a_pull or lender._id in cut_from)
             lender_conduit = lender._conduit
         if changed:
             self._emit_contract_record(contract)

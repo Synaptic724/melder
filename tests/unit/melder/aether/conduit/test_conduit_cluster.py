@@ -393,7 +393,7 @@ def test_handle_leave_removes_peer_owned_roots_from_leaver() -> None:
 
     cluster.handle_leave(conduit_b)
 
-    assert conduit_b._conduit_ward.given_back == [cluster._mark(conduit_a._id)]
+    assert conduit_b._conduit_ward.given_back == [cluster._mark()]
     assert conduit_a._conduit_ward.given_back == [cluster._mark(conduit_b._id)]
     assert cluster.get_members() == {"conduit-a"}
 
