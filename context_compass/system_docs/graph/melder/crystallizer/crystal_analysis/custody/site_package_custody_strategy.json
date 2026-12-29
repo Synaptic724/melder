@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_analysis/custody/site_package_custody_strategy.py",
- "source_sha256": "ccc7b33253d8e52c22031bc9ddf162a4e04ef42f898c6611ad43fa5a5b22a155",
+ "source_sha256": "3677e30a2a6626e69ff422cd41e45e25307d80494a6988884d3c4ac137272a24",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_analysis.custody.site_package_custody_strategy": {
@@ -40,7 +40,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "1415e7b0d5317d9d8f5a64927f9f5c87502247d3032a9880ea7d4dabf16a5c27",
+   "span_sha256": "a40d0295f27f872ed536788b8408c2781fefaff667027d78837527318d1b93ae",
    "include": true,
    "role": "Custody for installed site-package modules; reads their source but asserts no fingerprint over third-party code.",
    "responsibilities": [
@@ -58,7 +58,7 @@
     "bind",
     "cleanup"
    ],
-   "semantics_authored_against": "1415e7b0d5317d9d8f5a64927f9f5c87502247d3032a9880ea7d4dabf16a5c27"
+   "semantics_authored_against": "a40d0295f27f872ed536788b8408c2781fefaff667027d78837527318d1b93ae"
   }
  },
  "edges_out": [

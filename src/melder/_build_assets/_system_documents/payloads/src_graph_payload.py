@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 29658
-CONTENT_SHA256 = '1581725217a3ce8b8473b82f86a47f07e85bbbeb58e5113f5289f9e5a18bee3e'
+LINE_COUNT = 29703
+CONTENT_SHA256 = '36a57038c4f9b242228794f8437825baceea5688215a25a7c93b7750d8d67169'
 
 TEXT = """# src_graph
 
@@ -227,7 +227,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `b66004ba1d877eaf4ac394f354d0db095b367779505e18efa2beba766afe8dec`
+- source_sha256: `707d6ed138a240ad0072bd862d2f448821921659f2700b7f1aa1779f5638f5f2`
 - nodes: 1
 
 ### Nodes
@@ -316,7 +316,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `a05c815ce121660a2457758cdf63f04b99c95a0904294c555e0affc52e2672dd`
+- source_sha256: `b8b6742fd427cc8233b860acc7fd974ee24e69e3dfdd142b55ca8d5ad3283023`
 - nodes: 1
 
 ### Nodes
@@ -395,7 +395,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `fb91c5a17db65b6943da5d9995d998af105b806c7f05c0d95f4495dc61faea12`
+- source_sha256: `8d4ef95f4bcf5db85a3724e034eac529e755d24bfa20ac7912f6b4b29603fb81`
 - nodes: 1
 
 ### Nodes
@@ -473,7 +473,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `a883b1909ce605d754579d2a463ae8ef5830595c8b1e7c8a1bb5456bdcd66261`
+- source_sha256: `8eb79d0c9d1faf173279f4a82724d6622c1cd6639fbeafc60168ba288f8bce39`
 - nodes: 1
 
 ### Nodes
@@ -490,7 +490,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `22b41a7db387b49c38504e72a26fe94e078f6fa3e8bc0cec609f1d84c68dc429`
+- source_sha256: `3af584fd1ae8edad81a1e556c4faadf19b9e6e0d3593debc463d38b75129e75a`
 - nodes: 1
 
 ### Nodes
@@ -507,7 +507,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `e115707d13a1daf6d2794a3af8ed47bb26ad7eef339cdf0d7046c16b98d5d465`
+- source_sha256: `acc1eba3962ca62aba0f2dedec8976292b5443286bf9fc15b2f7d3833f01834f`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `a635956c097e6db15c6e783a6c91d17cf1b2356e08c43cf74069104192a56eed`
+- source_sha256: `6bbdac6ee3bd94f156db1df0391f15f1af1e26e1e8e43301917930d1d0efd2c9`
 - nodes: 1
 
 ### Nodes
@@ -544,7 +544,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `f433edeae25663a3f54a2ed9cd2ad51bd219430669203ab558a470ce19851019`
+- source_sha256: `2b0884c3d0b9cf9ae608ec7d2b71e1973295c3770b3b01bf99a1f46a7a241431`
 - nodes: 1
 
 ### Nodes
@@ -561,7 +561,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `ed4d8588bed347e5c97968ea6a7d888915d0543bf4c856c4e8d868f63e216b4c`
+- source_sha256: `2c84083ab51d56a9d0b4344509444bc86910525abee3098794c011eed00a58d6`
 - nodes: 1
 
 ### Nodes
@@ -6624,7 +6624,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/bind/installed_packages.py
 
-- source_sha256: `89482878ee649e27e0a06c08aa0632f504c31544d95fc8ab8e968a84dd2764fa`
+- source_sha256: `797e5f3e35d853c051f9a950ce5cf08da01c6a4d16db130e4b249b556f51b12a`
 - nodes: 3
 
 ### Nodes
@@ -6656,6 +6656,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - package_of(module): the package whose files hold it, the one with the import's own name asked first, else the old answer; kept for each load of a module, `_answers` holding its `__spec__` with each answer (0.2.8364, GitHub #526; 0.2.8363, GitHub #463, #486)
   - searches the installed packages once and looks an unknown module up anew; two threads may ask at once
   - does not digest or name anything (SpellCodeDigest)
+  - answers for a module that isn't loaded by the file it is handed, and keeps no such answer (package_of(module, file), 0.2.8366, GitHub #537)
 - owns_state: `_answers`, `_packages`, `_names`, `_lock`
 - public methods: `cleanup`, `package_of`
 
@@ -17244,7 +17245,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_analysis/crystal_analyzer.py
 
-- source_sha256: `a3b2b8c9844cdd3f10c992c227e15b3bb09e34220a48a6cf6f3e785b52533dae`
+- source_sha256: `5fe43887a414afebf98f10a96c7ece7992c5823e5c99ca53746b68930253eacc`
 - nodes: 2
 
 ### Nodes
@@ -17284,6 +17285,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - drive ONE ast.walk per module and dispatch every node to the fact strategies
   - own its strategy instances and clean them children-first; the shared syntax memo and ModuleAnswerCache survive instance cleanup
   - hands the Aether's InstalledPackages, which it never keeps or ends, to the default custody chain's site-package strategy (0.2.8365, GitHub #523)
+  - resolves a module's path through ModuleFinder, loading nothing; a package that isn't loaded counts as its own for relative imports (_derive_current_package, 0.2.8366, GitHub #537)
 - owns_state: `_custody_strategies`, `_fact_strategies`, `_retain_user_sources`, `_site_package_dependency_descent`, `_uses_default_fact_strategies`, `_pass_module_paths`, `_pass_custody`, `_answer_policy_key`, `_custody_by_kind`, `_pass_edges`, `_pass_file_guards`, `_pass_world_keepable`
 - phases: `bind`, `runtime`, `cleanup`
 - public methods: `analyze_payload`, `analyze_spell_root`, `cleanup`, `resolve_environment_root_paths`, `resolve_file_extension`, `resolve_module_path`, `resolve_site_package_root_paths`, `resolve_user_root_paths`
@@ -17297,11 +17299,13 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | `melder.crystallizer.crystal_analysis.crystal_analyzer` | owns_lifecycle_of | `melder.crystallizer.crystal_analysis.custody` | 1 | runtime | authored |
 | `melder.crystallizer.crystal_analysis.crystal_analyzer` | owns_lifecycle_of | `melder.crystallizer.crystal_analysis.strategies.base_strategy` | 1 | runtime | authored |
 | `melder.crystallizer.crystal_analysis.crystal_analyzer` | uses | `melder.crystallizer.crystal_analysis.module_answer_cache` | N | runtime | authored |
+| `melder.crystallizer.crystal_analysis.crystal_analyzer.CrystalAnalyzer` | uses | `melder.crystallizer.crystal_analysis.module_finder.ModuleFinder` | many_to_one | runtime | authored |
 
 - `melder.crystallizer.crystal_analysis.crystal_analyzer` -> `melder.crystallizer.crystal_analysis.crystal_analysis_result`: Every analysis pass produces one detached result.
 - `melder.crystallizer.crystal_analysis.crystal_analyzer` -> `melder.crystallizer.crystal_analysis.custody`: The analyzer owns its custody strategy chain (per-analysis instances).
 - `melder.crystallizer.crystal_analysis.crystal_analyzer` -> `melder.crystallizer.crystal_analysis.strategies.base_strategy`: The analyzer owns its fact strategy list (per-analysis instances).
 - `melder.crystallizer.crystal_analysis.crystal_analyzer` -> `melder.crystallizer.crystal_analysis.module_answer_cache`: Analyses read and keep module answers in the process-wide cache; no analyzer owns it, so it outlives every analyzer's cleanup.
+- `melder.crystallizer.crystal_analysis.crystal_analyzer.CrystalAnalyzer` -> `melder.crystallizer.crystal_analysis.module_finder.ModuleFinder`: The analyzer finds the path of a module, and the member probes, without loading it (0.2.8366).
 
 ### Edge candidates (16, unconfirmed)
 
@@ -17366,7 +17370,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_analysis/custody/site_package_custody_strategy.py
 
-- source_sha256: `ccc7b33253d8e52c22031bc9ddf162a4e04ef42f898c6611ad43fa5a5b22a155`
+- source_sha256: `3677e30a2a6626e69ff422cd41e45e25307d80494a6988884d3c4ac137272a24`
 - nodes: 2
 
 ### Nodes
@@ -17570,7 +17574,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_analysis/module_answer_cache.py
 
-- source_sha256: `ee9e78fb5fdd2bdd4c21788e903963c13168e66edc76788c95d94cb5cfe3286f`
+- source_sha256: `3592cf9a0e33ae90a98cf33d7bbb6774bf231953315ed5fa26c06c9d907c8b9e`
 - nodes: 2
 
 ### Nodes
@@ -17612,6 +17616,41 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.crystallizer.crystal_analysis.module_answer_cache.ModuleAnswerCache` creates `OrderedDict`
 
 <!-- END FILE: src/melder/crystallizer/crystal_analysis/module_answer_cache.py -->
+
+<!-- BEGIN FILE: src/melder/crystallizer/crystal_analysis/module_finder.py -->
+
+## src/melder/crystallizer/crystal_analysis/module_finder.py
+
+- source_sha256: `e40567ee14f7a77d5f45e61f842c69adacd5b16612072e76af6bd019fb6d782f`
+- nodes: 2
+
+### Nodes
+
+#### `module_finder` (module)
+
+- id: `melder.crystallizer.crystal_analysis.module_finder`
+- defined at: `src/melder/crystallizer/crystal_analysis/module_finder.py:1`
+- role: Holds the module search that loads nothing.
+- responsibilities:
+  - defines ModuleFinder
+
+#### `ModuleFinder` (class)
+
+- id: `melder.crystallizer.crystal_analysis.module_finder.ModuleFinder`
+- defined at: `src/melder/crystallizer/crystal_analysis/module_finder.py:16`
+- role: Finds a module as Python's import would, and loads nothing; keeps no state.
+- responsibilities:
+  - find(name): the spec of a loaded module or a top-level one from Python, otherwise a search of the parent's places folder by folder, asking a loaded package for its __path__ itself (0.2.8366, GitHub #537)
+  - answers None for what it can't find or read, and never imports
+- public methods: `find`
+
+### Edge candidates (1, unconfirmed)
+
+Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
+
+- `melder.crystallizer.crystal_analysis.module_finder.ModuleFinder` creates `ModuleSpec`
+
+<!-- END FILE: src/melder/crystallizer/crystal_analysis/module_finder.py -->
 
 <!-- BEGIN FILE: src/melder/crystallizer/crystal_analysis/physical_source_cache.py -->
 
@@ -17835,7 +17874,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_analysis/preflight/hydration_strategy.py
 
-- source_sha256: `0dd3ef9690234e3221211b14eba934c98485663b6079195c03db6db3384c912f`
+- source_sha256: `5e15409ea24876306f39bdfb09c56e4882d28964ee36df2384e5d3c13daa386e`
 - nodes: 2
 
 ### Nodes
@@ -17855,7 +17894,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - block on custody that will not rebuild - absent owning book, pre-M3 synthetic root, unfindable module
   - warn on replay_required target kinds, where the restore completes but the custody shortfalls
-  - probe modules with importlib.util.find_spec only - nothing imports during analysis
+  - looks modules up with ModuleFinder only, so nothing is imported during the check (0.2.8366, GitHub #537)
   - checks a class saved from the started file by the program's file name and by whether the class is there, without importing: __main__ can't be looked up as other modules are (_started_file_findings, 0.2.8362, GitHub #515)
 - phases: `restore`
 - public methods: `analyze`, `name`
@@ -17865,6 +17904,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | from | relation | to | cardinality | phase | origin |
 | --- | --- | --- | --- | --- | --- |
 | `melder.crystallizer.crystal_analysis.preflight.hydration_strategy.HydrationStrategy` | specializes | `melder.crystallizer.crystal_analysis.preflight.persistence_analysis_strategy.PersistenceAnalysisStrategy` | - | - | derived |
+| `melder.crystallizer.crystal_analysis.preflight.hydration_strategy.HydrationStrategy` | uses | `melder.crystallizer.crystal_analysis.module_finder.ModuleFinder` | many_to_one | runtime | authored |
+
+- `melder.crystallizer.crystal_analysis.preflight.hydration_strategy.HydrationStrategy` -> `melder.crystallizer.crystal_analysis.module_finder.ModuleFinder`: The check before a load asks it where a saved class's module is, without loading it (0.2.8366).
 
 ### Edge candidates (1, unconfirmed)
 
@@ -18282,7 +18324,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_analysis/strategies/from_import_statement_strategy.py
 
-- source_sha256: `447ba6f07d2190477f93467c5ef32743d9c053b891b339a945f454c4c472d23a`
+- source_sha256: `8b4ecf3842b019d2123e6e5573e393c98ea421bf888b488d62230fa20b4b32e1`
 - nodes: 2
 
 ### Nodes
@@ -18294,13 +18336,13 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: Resolves from-imports (relative via package context), probes member submodules, keeps the member map.
 - responsibilities:
   - records one raw ('from', level, module, names) event per node, which CrystalAnalyzer's memo replays
-  - probes base.member with importlib.util.find_spec, which imports the parent package when it is not yet imported; a failed probe adds no submodule
+  - probes base.member with ModuleFinder, which loads nothing; a failed probe adds no submodule (0.2.8366, GitHub #537)
 - phases: `runtime`
 
 #### `FromImportStatementStrategy` (class)
 
 - id: `melder.crystallizer.crystal_analysis.strategies.from_import_statement_strategy.FromImportStatementStrategy`
-- defined at: `src/melder/crystallizer/crystal_analysis/strategies/from_import_statement_strategy.py:26`
+- defined at: `src/melder/crystallizer/crystal_analysis/strategies/from_import_statement_strategy.py:28`
 - extends: `CrystalFactStrategy`
 - role: Fact pass contributing from-import bases, probed submodule members, and the from-import diagnostics map.
 - responsibilities:
@@ -18315,6 +18357,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | from | relation | to | cardinality | phase | origin |
 | --- | --- | --- | --- | --- | --- |
 | `melder.crystallizer.crystal_analysis.strategies.from_import_statement_strategy.FromImportStatementStrategy` | specializes | `melder.crystallizer.crystal_analysis.strategies.base_strategy.CrystalFactStrategy` | - | - | derived |
+| `melder.crystallizer.crystal_analysis.strategies.from_import_statement_strategy.FromImportStatementStrategy` | uses | `melder.crystallizer.crystal_analysis.module_finder.ModuleFinder` | many_to_one | runtime | authored |
+
+- `melder.crystallizer.crystal_analysis.strategies.from_import_statement_strategy.FromImportStatementStrategy` -> `melder.crystallizer.crystal_analysis.module_finder.ModuleFinder`: The member probe asks whether base.member is a module of its own without loading base (0.2.8366).
 
 <!-- END FILE: src/melder/crystallizer/crystal_analysis/strategies/from_import_statement_strategy.py -->
 

@@ -1821,12 +1821,13 @@ site-packages roots (`sysconfig`'s purelib and platlib, `site.getsitepackages()`
 as `<qualified name> <distribution>==<version>`, from the package whose files hold the module
 (`InstalledPackages.package_of`, 0.2.8363, GitHub #463): the one with the import's own name is asked first, then the
 others in alphabetical order; when none lists the file, the answer is the one of before (the version of the top-level
-name, else the first distribution in sorted order that `packages_distributions()` maps it to, else `?==?`). The answer
-is kept for each load of a module, with the `__spec__` that it had, so a package is searched once and not once for each
-Book (#486); a module that is loaded again, with `importlib.reload` or a new import, is looked up again (0.2.8364,
-GitHub #526), and a package's list of files is read again only when its installed version has changed. Known limit: a
-package installed while the program runs that shares its first name with one that was there before gets the earlier
-answer until the next start; an object of such a class is
+name, else the first distribution in sorted order that `packages_distributions()` maps it to, else `?==?`).
+`package_of(module, file=None)` also answers for a module that isn't loaded, by the file that the record hands over
+(0.2.8366, GitHub #537); such an answer isn't kept. The answer is kept for each load of a module, with the `__spec__`
+that it had, so a package is searched once and not once for each Book (#486); a module that is loaded again, with
+`importlib.reload` or a new import, is looked up again (0.2.8364, GitHub #526), and a package's list of files is read
+again only when its installed version has changed. Known limit: a package installed while the program runs that shares
+its first name with one that was there before gets the earlier answer until the next start; an object of such a class is
 its type, that version and its repr. A module that is not loaded, or has no file, is application code and is
 digested; so is an editable install of the project, whose files are not under a site-packages root. An upgrade of an
 installed distribution therefore moves the spell_id of every class over its code. The third-party verdict is memoized
@@ -3464,6 +3465,7 @@ Key Files (C1):
 - `src/melder/crystallizer/crystal_loader_system/graft_runner.py`
 - `src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py`
 - `src/melder/crystallizer/crystal_analysis/crystal_analyzer.py`
+- `src/melder/crystallizer/crystal_analysis/module_finder.py` (0.2.8366)
 - `src/melder/crystallizer/crystal_analysis/conduit_hierarchy.py`
 - `src/melder/crystallizer/crystal_analysis/preflight/conduit_hierarchy_strategy.py`
 - `src/melder/crystallizer/crystal_analysis/crystal_analysis_result.py`
@@ -10943,6 +10945,7 @@ Concurrency/Threading:
 Key Files (C1):
 - `src/melder/crystallizer/crystals/spell_crystal.py`
 - `src/melder/crystallizer/crystal_analysis/crystal_analyzer.py`
+- `src/melder/crystallizer/crystal_analysis/module_finder.py` (0.2.8366)
 
 ### Subcomponent: SyntheticModule Runtime
 Parent Component: Crystallizer Root, Persistence Record, And Module-World Surfaces
@@ -13352,9 +13355,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-12-29T15:02:36Z
 - path: `src/melder/aether/spellbook/bind/installed_packages.py`
   start_line: 1
-  end_line: 297
-  loc: 297
-  verified_at: 2026-12-29T16:11:36Z
+  end_line: 306
+  loc: 306
+  verified_at: 2026-12-29T18:35:26Z
 - path: `src/melder/aether/spellbook/bind/spell_code_digest.py`
   start_line: 1
   end_line: 1293
@@ -14202,11 +14205,16 @@ description of the file; what changed in a file is recorded in git and the relea
   end_line: 1570
   loc: 1570
   verified_at: 2026-12-29T17:35:10Z
+- path: `src/melder/crystallizer/crystal_analysis/module_finder.py`
+  start_line: 1
+  end_line: 168
+  loc: 168
+  verified_at: 2026-12-29T18:35:01Z
 - path: `src/melder/crystallizer/crystal_analysis/crystal_analyzer.py`
   start_line: 1
-  end_line: 2413
-  loc: 2413
-  verified_at: 2026-12-29T17:35:10Z
+  end_line: 2423
+  loc: 2423
+  verified_at: 2026-12-29T18:35:26Z
 - path: `src/melder/crystallizer/crystal_analysis/conduit_hierarchy.py`
   start_line: 1
   end_line: 264
@@ -14401,9 +14409,9 @@ Modules of `src/melder/nexus/acl/`:
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py`
   start_line: 1
-  end_line: 673
-  loc: 673
-  verified_at: 2026-12-29T15:02:36Z
+  end_line: 674
+  loc: 674
+  verified_at: 2026-12-29T18:35:26Z
 - path: `src/melder/_build_assets/_build_asset_runner.py`
   start_line: 1
   end_line: 399
@@ -15496,6 +15504,7 @@ The citations read `aether.py:227` and `:1225-1249` until 0.2.8340, and `:1283-1
 - `src/melder/crystallizer/crystal_analysis/crystal_analysis_result.py`
   Value-only carrier for one crystal analysis pass
 - `src/melder/crystallizer/crystal_analysis/crystal_analyzer.py`
+- `src/melder/crystallizer/crystal_analysis/module_finder.py` (0.2.8366)
   Standalone crystal analyzer: custody dispatch + single-pass fact extraction
 - `src/melder/crystallizer/crystal_analysis/custody/binary_unknown_custody_strategy.py`
   Fallback custody strategy for unresolvable and non-source module targets
@@ -15859,6 +15868,14 @@ facades only.
   user_source SHA256 FINGERPRINTS at bind = on-disk drift detection, site_package path law, binary/unknown honest
   leaves), strategies/ (fact passes: import/from-import extraction, export_surface, dependency_view topological load
   order), preflight/ (the default preflight strategies + PersistenceAnalyzer).
+  `module_finder.py` (`ModuleFinder`, keeps nothing; 0.2.8366, GitHub #537) finds a module as Python's import would
+  and loads nothing: it asks a loaded package for its `__path__` itself, so a bind doesn't wait for a module that
+  another thread is loading, and searches folder by folder otherwise. The from-import strategy, the analyzer's member
+  probes and module paths, and `HydrationStrategy` ask it, not `importlib.util.find_spec`, which loads the parent of a
+  dotted name. Neither a bind nor the check before a load loads a module that the program hasn't loaded;
+  `CrystalAnalyzer._derive_current_package` takes the module's path, so an `__init__.py` that isn't loaded counts as
+  its own package. A module that only comes into being when another is loaded is recorded as "unknown" until then; a
+  load that builds modules from kept source texts still runs all of them.
   Since 0.2.8302 (#327; the owner's root-precedence answer, 2026-11-16) the environment wins: user_source never
   claims a module under an interpreter site root, under `sys.prefix`/`sys.base_prefix`/`sys.exec_prefix`
   (`CrystalAnalyzer.resolve_environment_root_paths`) or in a `site-packages`/`dist-packages` directory, even under
@@ -16538,6 +16555,7 @@ Primary source files (294, all resolved 2026-12-06T11:09:51Z; 293 resolved 2026-
 - `src/melder/crystallizer/crystal_analysis/conduit_hierarchy.py`
 - `src/melder/crystallizer/crystal_analysis/crystal_analysis_result.py`
 - `src/melder/crystallizer/crystal_analysis/crystal_analyzer.py`
+- `src/melder/crystallizer/crystal_analysis/module_finder.py` (0.2.8366)
 - `src/melder/crystallizer/crystal_analysis/impact_engine.py`
 - `src/melder/crystallizer/crystal_analysis/module_answer_cache.py`
 - `src/melder/crystallizer/crystal_analysis/physical_source_cache.py`

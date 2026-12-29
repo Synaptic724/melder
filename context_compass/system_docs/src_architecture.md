@@ -5770,9 +5770,9 @@ Package root:
     committed manifest via an accelerator cache.
 - path: `src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py`
   start_line: 1
-  end_line: 673
-  loc: 673
-  verified_at: 2026-12-29T15:02:36Z
+  end_line: 674
+  loc: 674
+  verified_at: 2026-12-29T18:35:26Z
   note: GENERATED DURABLE BUILD ASSET holding `ENTRIES`; committed, do not
     edit by hand; 645 entries.
 - path: `src/melder/_build_assets/_bind_guard/_builder.py`
@@ -5854,9 +5854,9 @@ Spellbook and binding:
   note: binding pipeline.
 - path: `src/melder/aether/spellbook/bind/installed_packages.py`
   start_line: 1
-  end_line: 297
-  loc: 297
-  verified_at: 2026-12-29T16:11:36Z
+  end_line: 306
+  loc: 306
+  verified_at: 2026-12-29T18:35:26Z
 - path: `src/melder/aether/spellbook/bind/spell_code_digest.py`
   start_line: 1
   end_line: 1293

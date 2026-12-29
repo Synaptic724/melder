@@ -1,0 +1,76 @@
+{
+ "schema_version": 1,
+ "source": "src/melder/crystallizer/crystal_analysis/module_finder.py",
+ "source_sha256": "e40567ee14f7a77d5f45e61f842c69adacd5b16612072e76af6bd019fb6d782f",
+ "generator": "tools/system_documents/python/extract_graph.py",
+ "nodes": {
+  "melder.crystallizer.crystal_analysis.module_finder": {
+   "id": "melder.crystallizer.crystal_analysis.module_finder",
+   "label": "module_finder",
+   "kind": "module",
+   "file": "src/melder/crystallizer/crystal_analysis/module_finder.py",
+   "lineno": 1,
+   "role": "Holds the module search that loads nothing.",
+   "responsibilities": [
+    "defines ModuleFinder"
+   ],
+   "owns_state": [],
+   "include": true,
+   "phases": [],
+   "semantics_authored_against": ""
+  },
+  "melder.crystallizer.crystal_analysis.module_finder.ModuleFinder": {
+   "id": "melder.crystallizer.crystal_analysis.module_finder.ModuleFinder",
+   "label": "ModuleFinder",
+   "kind": "class",
+   "file": "src/melder/crystallizer/crystal_analysis/module_finder.py",
+   "lineno": 16,
+   "bases": [],
+   "markers": [],
+   "public_methods": [
+    "find"
+   ],
+   "shape": {
+    "method_count": 4,
+    "has_bases": false,
+    "trivial": false
+   },
+   "span_sha256": "624f7ea95e113f263b1b60f4a3a6833fa51ad6fc5ddc5670ab73a11c511b276c",
+   "role": "Finds a module as Python's import would, and loads nothing; keeps no state.",
+   "responsibilities": [
+    "find(name): the spec of a loaded module or a top-level one from Python, otherwise a search of the parent's places folder by folder, asking a loaded package for its __path__ itself (0.2.8366, GitHub #537)",
+    "answers None for what it can't find or read, and never imports"
+   ],
+   "owns_state": [],
+   "include": true,
+   "phases": [],
+   "semantics_authored_against": "624f7ea95e113f263b1b60f4a3a6833fa51ad6fc5ddc5670ab73a11c511b276c"
+  }
+ },
+ "edges_out": [],
+ "edge_candidates": [
+  {
+   "from": "melder.crystallizer.crystal_analysis.module_finder.ModuleFinder",
+   "to_label": "ModuleSpec",
+   "relation": "creates",
+   "confidence": "candidate"
+  }
+ ],
+ "published_aliases": [],
+ "imports": {
+  "importlib": "importlib",
+  "pkgutil": "pkgutil",
+  "sys": "sys",
+  "types": "types",
+  "ModuleSpec": "importlib.machinery.ModuleSpec",
+  "PathFinder": "importlib.machinery.PathFinder",
+  "Iterable": "typing.Iterable",
+  "List": "typing.List",
+  "Optional": "typing.Optional"
+ },
+ "collapse_candidate": {
+  "module": "melder.crystallizer.crystal_analysis.module_finder",
+  "class": "melder.crystallizer.crystal_analysis.module_finder.ModuleFinder",
+  "label": "ModuleFinder"
+ }
+}

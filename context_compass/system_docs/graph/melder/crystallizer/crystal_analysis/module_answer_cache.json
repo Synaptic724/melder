@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_analysis/module_answer_cache.py",
- "source_sha256": "ee9e78fb5fdd2bdd4c21788e903963c13168e66edc76788c95d94cb5cfe3286f",
+ "source_sha256": "3592cf9a0e33ae90a98cf33d7bbb6774bf231953315ed5fa26c06c9d907c8b9e",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_analysis.module_answer_cache": {
@@ -17,12 +17,12 @@
     "declare the edge-answer shapes EdgeLeafRecord, EdgeAnswer and RememberedEdgeAnswer (0.2.8306)",
     "keep answers reusable only while their inputs are unchanged, so a repeat bind copies a kept world after in-memory checks and a new world's walk does lookups"
    ],
+   "owns_state": [],
    "phases": [
     "bind",
     "runtime"
    ],
-   "semantics_authored_against": "",
-   "owns_state": []
+   "semantics_authored_against": ""
   },
   "melder.crystallizer.crystal_analysis.module_answer_cache.ModuleAnswerCache": {
    "id": "melder.crystallizer.crystal_analysis.module_answer_cache.ModuleAnswerCache",
@@ -52,7 +52,7 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "ac8385feb436556e2027364263847d8b2b692bf1af1bae88e5bd71a174fc6187",
+   "span_sha256": "8de86ccd61e6803241e3cc9118c1b60d14876f307db570dc59298545df7aecd8",
    "include": true,
    "role": "Class-hosted cache of the answers a CrystalAnalyzer would otherwise recompute for every bind: module paths, custody kinds, physical facts and policy roots.",
    "responsibilities": [
@@ -79,7 +79,7 @@
     "bind",
     "runtime"
    ],
-   "semantics_authored_against": "ac8385feb436556e2027364263847d8b2b692bf1af1bae88e5bd71a174fc6187"
+   "semantics_authored_against": "8de86ccd61e6803241e3cc9118c1b60d14876f307db570dc59298545df7aecd8"
   }
  },
  "edges_out": [],

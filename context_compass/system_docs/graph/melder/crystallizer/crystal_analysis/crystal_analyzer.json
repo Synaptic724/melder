@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_analysis/crystal_analyzer.py",
- "source_sha256": "a3b2b8c9844cdd3f10c992c227e15b3bb09e34220a48a6cf6f3e785b52533dae",
+ "source_sha256": "5fe43887a414afebf98f10a96c7ece7992c5823e5c99ca53746b68930253eacc",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_analysis.crystal_analyzer": {
@@ -57,7 +57,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "180550328d07a632b0a254c66a67b2a203688b81e757de0034470a2eef84f1a8",
+   "span_sha256": "1389858989f4a743f5d9e839422143dbe5a2073a009f82102455a8635e609a75",
    "include": true,
    "role": "Single-use composer of custody and fact strategies that produces one CrystalAnalysisResult per module world.",
    "responsibilities": [
@@ -72,7 +72,8 @@
     "_module_file_text reads __file__ as text for that guard (None for no object, no attribute or an empty value)",
     "drive ONE ast.walk per module and dispatch every node to the fact strategies",
     "own its strategy instances and clean them children-first; the shared syntax memo and ModuleAnswerCache survive instance cleanup",
-    "hands the Aether's InstalledPackages, which it never keeps or ends, to the default custody chain's site-package strategy (0.2.8365, GitHub #523)"
+    "hands the Aether's InstalledPackages, which it never keeps or ends, to the default custody chain's site-package strategy (0.2.8365, GitHub #523)",
+    "resolves a module's path through ModuleFinder, loading nothing; a package that isn't loaded counts as its own for relative imports (_derive_current_package, 0.2.8366, GitHub #537)"
    ],
    "owns_state": [
     "_custody_strategies",
@@ -93,7 +94,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "180550328d07a632b0a254c66a67b2a203688b81e757de0034470a2eef84f1a8"
+   "semantics_authored_against": "1389858989f4a743f5d9e839422143dbe5a2073a009f82102455a8635e609a75"
   }
  },
  "edges_out": [
@@ -206,7 +207,6 @@
  "imports": {
   "ast": "ast",
   "hashlib": "hashlib",
-  "importlib": "importlib",
   "os": "os",
   "site": "site",
   "sys": "sys",
@@ -232,6 +232,7 @@
   "SiteRootSignature": "melder.crystallizer.crystal_analysis.module_answer_cache.SiteRootSignature",
   "WorldEntry": "melder.crystallizer.crystal_analysis.module_answer_cache.WorldEntry",
   "WorldKey": "melder.crystallizer.crystal_analysis.module_answer_cache.WorldKey",
+  "ModuleFinder": "melder.crystallizer.crystal_analysis.module_finder.ModuleFinder",
   "PhysicalSourceCache": "melder.crystallizer.crystal_analysis.physical_source_cache.PhysicalSourceCache",
   "CrystalAnalysisResult": "melder.crystallizer.crystal_analysis.crystal_analysis_result.CrystalAnalysisResult",
   "SourceCustodyStrategy": "melder.crystallizer.crystal_analysis.custody.source_custody_strategy.SourceCustodyStrategy",
@@ -289,6 +290,16 @@
    "cardinality": "N",
    "phase": "runtime",
    "strength": "borrowed"
+  },
+  {
+   "from": "melder.crystallizer.crystal_analysis.crystal_analyzer.CrystalAnalyzer",
+   "to": "melder.crystallizer.crystal_analysis.module_finder.ModuleFinder",
+   "relation": "uses",
+   "why": "The analyzer finds the path of a module, and the member probes, without loading it (0.2.8366).",
+   "cardinality": "many_to_one",
+   "phase": [
+    "runtime"
+   ]
   }
  ]
 }

@@ -1895,11 +1895,18 @@ Protects:
 - a saved class names the package that its spell_id counts (0.2.8365, GitHub #523):
   `test_saved_class_names_its_package_integration.py` (4 test functions) through a real Spellbook, and seven tests in
   `test_distribution_provenance.py`
+- a bind and the check before a load load nothing (0.2.8366, GitHub #537): `test_module_finder.py` holds `ModuleFinder`
+  against Python's own search, `test_module_finder_component.py` and `test_recording_loads_no_module_integration.py` the
+  record of a program that hasn't loaded its modules (helper `tests/_made_up_programs_support.py`)
 Key Files (C1):
 - `tests/unit/melder/crystallizer/test_crystallizer.py`
 - `tests/unit/melder/crystallizer/test_crystallizer_configuration.py`
 - `tests/unit/melder/crystallizer/test_spell_crystal.py`
 - `tests/integration/melder/crystallizer/test_saved_class_names_its_package_integration.py` (0.2.8365)
+- `tests/unit/melder/crystallizer/crystal_analysis/test_module_finder.py` (0.2.8366)
+- `tests/component/melder/crystallizer/test_module_finder_component.py` (0.2.8366)
+- `tests/integration/melder/crystallizer/test_recording_loads_no_module_integration.py` (0.2.8366)
+- `tests/_made_up_programs_support.py` (0.2.8366)
 - `tests/unit/melder/crystallizer/crystal_analysis/test_distribution_provenance.py` (0.2.8365)
 - `tests/integration/melder/crystallizer/test_one_file_program_restart_integration.py`
 - `tests/unit/melder/crystallizer/crystal_analysis/test_hydration_strategy.py`
