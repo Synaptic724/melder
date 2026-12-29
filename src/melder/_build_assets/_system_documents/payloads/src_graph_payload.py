@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_graph.md'
 LINE_COUNT = 29650
-CONTENT_SHA256 = 'db0d33cd9995ef4307bbb029272f2d0d0d492c1f68c57002c0c41f4e612aab12'
+CONTENT_SHA256 = '32a1e24277d4fbafb157d461b154f28ba8db15d04d7fa0849e4c6bb10eb8aa5e'
 
 TEXT = """# src_graph
 
@@ -679,7 +679,7 @@ descriptors and reassemble.
 | `melder.aether.aether.Aether` | owns_lifecycle_of | `melder.aether.conduit.creations.release_managed_spell.ReleaseManagedSpell` | one_to_one | init,runtime,cleanup | authored |
 | `melder.aether.aether.Aether` | owns_lifecycle_of | `melder.aether.aetheric_frame.spell_id_registry.SpellIdRegistry` | one_to_one | init,cleanup | authored |
 | `melder.aether.aether.Aether` | owns_lifecycle_of | `melder.aether.aetheric_mediator.mediator.Mediator` | one_to_one | init,runtime,cleanup | authored |
-| `melder.aether.aether.Aether` | owns_lifecycle_of | `melder.aether.spellbook.bind.installed_packages.InstalledPackages` | one_to_one | runtime,cleanup | authored |
+| `melder.aether.aether.Aether` | owns_lifecycle_of | `melder.aether.spellbook.bind.installed_packages.InstalledPackages` | one_to_one | init,cleanup | authored |
 
 - `melder.aether.aether.Aether` -> `melder.aether.aether_configuration.AetherConfiguration`: Aether installs and retains one root AetherConfiguration as its process-wide policy surface.
 - `melder.aether.aether.Aether` -> `melder.aether.aether_configuration_builder.AetherConfigurationBuilder`: Aether creates AetherConfigurationBuilder instances as the fluent assembly path for root configuration.
@@ -6784,7 +6784,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | --- | --- | --- | --- | --- | --- |
 | `melder.aether.spellbook.bind.spell_code_digest.SpellCodeDigest` | specializes | `melder.utilities.general_base.cleanable.Cleanable` | - | - | derived |
 | `melder.aether.spellbook.bind.spell_code_digest.SpellCodeDigest` | uses | `melder.aether.spellbook.spell_compiler.spell_examiner.inspectors.inspector_utility.InspectorUtility` | many_to_one | runtime | authored |
-| `melder.aether.spellbook.bind.spell_code_digest.SpellCodeDigest` | borrows | `melder.aether.spellbook.bind.installed_packages.InstalledPackages` | one_to_one | runtime | authored |
+| `melder.aether.spellbook.bind.spell_code_digest.SpellCodeDigest` | borrows | `melder.aether.spellbook.bind.installed_packages.InstalledPackages` | many_to_one | runtime | authored |
 
 - `melder.aether.spellbook.bind.spell_code_digest.SpellCodeDigest` -> `melder.aether.spellbook.spell_compiler.spell_examiner.inspectors.inspector_utility.InspectorUtility`: SpellCodeDigest encodes a target with no readable state, a value type's object, an installed third-party object, a typing object and an otherwise unnamed constant through InspectorUtility.stable_repr, the address-free full repr.
 - `melder.aether.spellbook.bind.spell_code_digest.SpellCodeDigest` -> `melder.aether.spellbook.bind.installed_packages.InstalledPackages`: A digest given the Aether's InstalledPackages borrows it; one that stands alone makes and ends its own (0.2.8363).

@@ -438,7 +438,7 @@
    "why": "Aether builds the one InstalledPackages every Book and load borrows and cleans it after the frames (0.2.8363).",
    "cardinality": "one_to_one",
    "phase": [
-    "runtime",
+    "init",
     "cleanup"
    ]
   }
