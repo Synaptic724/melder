@@ -61,7 +61,6 @@
     "_strategy_builder",
     "_sessions_by_request_id",
     "_thread_local",
-    "_queue_competing_root_transactions",
     "_max_transaction_wait_time_in_seconds"
    ],
    "phases": [

@@ -1808,14 +1808,13 @@ Protects:
   records its spell's `binding_hash`, two bindings of one spell_id record two binding hashes, and a cleaned
   crystal refuses the read; RecordVersion was 4.3.0 then (5.0.0 since 0.2.8273, 5.0.1 since 0.2.8302, 5.1.0
   since 0.2.8322)
-- every record older than 5.0.0 refused (0.2.8273; `test_record_version_and_json_contract.py`, 11 tests, 13
-  cases): `RecordVersion.stamp` writes the current version (5.1.0 since 0.2.8322, the minor of #351's retention
-  keys; 5.0.1 from 0.2.8302, a patch noting the custody change of #327) and the read gate passes the current major
-  at any minor, refuses a
-  newer major with the upgrade instruction and refuses a pre-versioning record, 0.9.0 and 4.3.0 - a record of an
-  older major cannot promise that every version of an index is bound the way its first version was - naming the
-  record, the reason and the remedy, to record the world again; `test_spell_crystal_managed_options.py` refuses
-  the 4.1-4.3 records that carried the managed options
+- every record older than 5.0.0 refused (0.2.8273; `test_record_version_and_json_contract.py`, 12 tests, 14
+  cases): `RecordVersion.stamp` writes the current version (6.0.0 since 0.2.8356; 5.1.0 from 0.2.8322, the minor of
+  #351's retention keys; 5.0.1 from 0.2.8302, a patch noting the custody change of #327) and the read gate passes the
+  current major at any minor, refuses a newer major with the upgrade instruction and refuses a pre-versioning record,
+  0.9.0 and 4.3.0 - a record of an older major cannot promise that every version of an index is bound the way its first
+  version was - naming the record, the reason and the remedy, to record the world again;
+  `test_spell_crystal_managed_options.py` refuses the 4.1-4.3 records that carried the managed options
 - the record's gates (`test_crystallizer_gates.py`, 5 tests; its enum case names CLEANED since 2026-11-08):
   minting or looking up a crystal on an inactive crystallizer raises RuntimeError; an activated sink refuses an
   unsupported twin with TypeError; `describe_profile` routes by an explicit name, the default while a named
@@ -6019,9 +6018,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   end_line: 352
   loc: 352
   verified_at: 2026-12-06T11:17:47Z
-  note: record versioning and the JSON contract: the stamp is 5.1.0, a newer major is refused with the upgrade
-    instruction and every major below 5 with the reason and the remedy (0.2.8273). The stamp was 5.0.0 at 0.2.8273,
-    the patch 5.0.1 from 0.2.8302 and the minor 5.1.0 from 0.2.8322 (corrected 2026-12-06: it read 5.0.0).
+  note: record versioning and the JSON contract: the stamp is 6.0.0 since 0.2.8356, a newer major is refused with the
+    upgrade instruction and every major below 5 with the reason and the remedy (0.2.8273). The stamp was 5.0.0 at
+    0.2.8273, the patch 5.0.1 from 0.2.8302 and the minor 5.1.0 from 0.2.8322 (corrected 2026-12-06: it read 5.0.0).
 - path: `tests/component/melder/aether/conduit/test_conduit_component_store_slots_by_binding.py`
   start_line: 1
   end_line: 381

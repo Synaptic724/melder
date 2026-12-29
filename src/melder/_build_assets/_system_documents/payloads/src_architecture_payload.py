@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_architecture.md'
 LINE_COUNT = 7466
-CONTENT_SHA256 = '630629a2554b328e6e0def4a96e3a0709a5388d804827e46f3bfff820faaa495'
+CONTENT_SHA256 = '70949a0ad1e49449d94b90478e95929a0d2afe3df0cc3e23ae72240273d13d26'
 
 TEXT = """# Src Architecture (C4)
 
@@ -5426,8 +5426,8 @@ frames own the dynamic gate that conjure's check_system_state reads.
   and legally precedes it.
 - R-A covenant: crystallizer-off worlds stay byte-identical; recording
   changes no runtime behavior.
-- Every snapshot is self-describing: the recorder's policy twin rides
-  every sealed window.
+- Every snapshot is self-describing: the recorder's policy twin is in
+  every sealed checkpoint.
 - Records carry plain values only; callables appear as presence flags
   (logger resolvers, DB handlers) and reload as code-participation
   reports.

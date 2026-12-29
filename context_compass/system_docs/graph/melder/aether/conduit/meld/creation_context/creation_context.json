@@ -51,9 +51,7 @@
     "registers or reuses instances through Creations"
    ],
    "owns_state": [
-    "_spell",
-    "_compiled_no_override_lane",
-    "_compiled_override_lane"
+    "_spell"
    ],
    "phases": [
     "runtime",

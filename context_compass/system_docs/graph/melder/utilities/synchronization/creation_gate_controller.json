@@ -86,8 +86,7 @@
    ],
    "owns_state": [
     "_conduit_creation_gates",
-    "_conduit_creation_gates_by_root",
-    "_spell_lineage_creation_gates"
+    "_conduit_creation_gates_by_root"
    ],
    "phases": [
     "runtime",

@@ -5407,8 +5407,8 @@ frames own the dynamic gate that conjure's check_system_state reads.
   and legally precedes it.
 - R-A covenant: crystallizer-off worlds stay byte-identical; recording
   changes no runtime behavior.
-- Every snapshot is self-describing: the recorder's policy twin rides
-  every sealed window.
+- Every snapshot is self-describing: the recorder's policy twin is in
+  every sealed checkpoint.
 - Records carry plain values only; callables appear as presence flags
   (logger resolvers, DB handlers) and reload as code-participation
   reports.

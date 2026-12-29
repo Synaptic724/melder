@@ -3069,8 +3069,9 @@ Named lesser structure (2026-09-23):
   configuration carries role, root, immediate parent and ordered lineage_ancestors values. Unnamed
   support lives inside surviving named carriers, not in a separate live registry or reference counter.
 - emit_conduit_removed -> PersistenceSystem -> PersistenceProfile.remove_conduit_crystal removes
-  the conduit's record without removing the shared Book. Capture/fold preserve emit/remove/re-emit order
-  for a reused ID, while exported nested values cannot modify sealed historical checkpoints.
+  the conduit's record without removing the shared Book. In a capture the last emit or removal of a reused
+  ID counts, and only the fold of older parts goes by their order; meanwhile exported nested values cannot modify sealed
+  historical checkpoints.
 - Formation selection includes the anchor's named subtree and required named/root ancestors;
   unnamed support remains embedded. ConduitHierarchy expands only surviving carriers and validates
   ownership, parent order, names, cycles and default-only lesser policy. Its preflight strategy
@@ -3356,7 +3357,8 @@ Failure Modes:
   asset-owned: atomic JSON per checkpoint ULID in
   the data folder ({profile}/ scoped; 0.2.8354); misses raise a teach-grade
   `KeyError`; `flush_checkpoint(id|None=what isn't stored yet)` / `reload_cached_checkpoint` /
-  `reload_newest_checkpoint` (0.2.8356; insert-if-absent, no retention on reload) /
+  `reload_newest_checkpoint` (0.2.8356; insert-if-absent, no retention of the ledger on reload, while what comes from
+  the database into the folder keeps the folder's limit) /
   `list_cached_checkpoint_ids` remain the byte-compatible facade lane; the
   user-DB seam is the asset-owned `ExternalPersistenceManager`.
 - A load whose plane admission is refused - another transaction holding a scope it needs past the plane's 30 s
@@ -15619,12 +15621,13 @@ facades only.
   AetherUtilitySystem mutation verbs re-emit the root twin so post-activation
   logger-policy flips never drift from the record.
 - EVERY snapshot is self-describing (owner ruling): the crystallizer's own
-  policy twin re-emits into each seal's window (`_emit_policy_twin`, direct
+  policy twin re-emits before each seal (`_emit_policy_twin`, direct
   record to keep the cadence ticker out of seal paths), so one cached
   crystal names the recording policy that made it.
 - Capture (`capture_whole`, 0.2.8356): every recorded unit with its complete state and nothing that was removed, in
   record order; spell payloads say their `custody_location`, state switches stand under their state's name. A payload is
-  made once and handed out again until the unit is recorded anew.
+  made once and handed out again until the unit is recorded anew, or a spell is parked or made active
+  (`custody_location` stands in it).
 - SpellCrystal carries the full bind signature (module coordinates,
   spellframe NAME, existence/permissions names, disposal_method_names,
   profile_family) - content-derived SHA256 ids are STABLE across restore.
@@ -15762,7 +15765,7 @@ facades only.
 - `crystallizer/persistence/` - the RECORD, ledger only:
   persistence_system.py + persistence_profile.py + persistence_crystal.py.
   Verbs: profiles, twins, checkpoint minting, retention, chain
-  verify, cached_item_form/forms (flush feedstock), insert_cached_items
+  verify, items_for_writing (flush feedstock), cached_item_form (one copy), insert_cached_items
   (the sink), capture_formation_record, detach_profile_chain (loader
   feedstock). The record touches NO disk, NO DB, and constructs NO
   engines; it calls nobody (edge law).

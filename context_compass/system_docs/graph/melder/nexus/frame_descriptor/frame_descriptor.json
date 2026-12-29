@@ -65,7 +65,6 @@
    ],
    "owns_state": [
     "_frame_overview",
-    "_nexus_frame_record",
     "_conduit_records_by_id",
     "_spell_records_by_key",
     "_spell_keys_by_conduit_id",

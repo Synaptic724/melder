@@ -74,7 +74,9 @@
    ],
    "owns_state": [
     "CrystallizerCache",
-    "optional ExternalPersistenceManager"
+    "optional ExternalPersistenceManager",
+    "_written_ids",
+    "_uploaded_ids"
    ],
    "phases": [
     "runtime"

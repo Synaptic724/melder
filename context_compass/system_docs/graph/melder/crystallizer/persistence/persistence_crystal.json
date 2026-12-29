@@ -13,7 +13,7 @@
    "include": true,
    "role": "One sealed checkpoint - the snapshot artifact of a profile's segment.",
    "responsibilities": [
-    "capture everything journaled since the previous mark",
+    "hold one profile's whole record at one moment (a part of an older version: what had changed)",
     "detach to and from a cached item losslessly"
    ],
    "phases": [
@@ -58,13 +58,14 @@
     "replay_data() feeds the restore engine",
     "to_cached_item()/from_cached_item() is the JSON codec for cache/DB transport",
     "deeply detaches nested captured values at sealed checkpoint input and export boundaries",
-    "carries its line of saves (line_id, None for a checkpoint of 0.2.8353 or older) and its number in that line, from 1 (0.2.8354, GitHub #510)",
+    "has its number within its run, from 1; only a part of an older version carries a line of saves (line_id, None up to 0.2.8353; 0.2.8354, GitHub #510)",
     "holds payloads that checkpoints of one run share while unchanged, lets go of them at cleanup, and hands copies out; to_item_for_writing alone gives the shared ones; whole says a load needs no other checkpoint, and a part of 0.2.8355 or older keeps its journal window and record version (0.2.8356, GitHub #512)"
    ],
    "owns_state": [
     "_journal_segment",
     "_captured_payloads",
-    "_sequence_range"
+    "_sequence_range",
+    "_record_version"
    ],
    "phases": [
     "runtime"

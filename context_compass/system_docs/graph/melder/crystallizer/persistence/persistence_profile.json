@@ -13,8 +13,8 @@
    "include": true,
    "role": "One recorded world: the flat level-mapped twin store for a single profile.",
    "responsibilities": [
-    "hold twins by level with an insertion-ordered journal",
-    "carry the emission mark that bounds each checkpoint window"
+    "hold twins by level in the order in which a load builds them",
+    "capture the whole record for a checkpoint, sharing what has not changed"
    ],
    "phases": [
     "runtime"
@@ -75,8 +75,6 @@
     "_lock",
     "_profile_name",
     "_emission_sequence",
-    "_emission_log",
-    "_last_checkpoint_sequence",
     "_aether_crystal",
     "_crystallizer_crystal",
     "_nexus_crystal",
@@ -90,7 +88,9 @@
     "_contract_crystals_by_contract_id",
     "_cluster_crystals_by_cluster_id",
     "_spell_crystals_by_spell_id",
-    "_inactive_spell_crystals_by_spell_id"
+    "_inactive_spell_crystals_by_spell_id",
+    "_checkpoint_count",
+    "_captured_units"
    ],
    "phases": [
     "runtime"

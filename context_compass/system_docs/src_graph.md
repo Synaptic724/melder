@@ -2179,7 +2179,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - waits on scope-local admission retry when requests are blocked by overlapping claims
   - routes transaction strategy start/end/commit-delta hooks before root commit or abort finalization
   - writes exactly one ChangeRecord at every root end through its borrowed record_change_fn, after the strategy's on_end in a nested finally, with outcome committed, aborted or failed fixed by the branch that completed; a refused admission, a nested leave and a session that never ends write none, and a record-write failure propagates (_finalize_root_session, _write_change_record, _change_record_for; 0.2.8335)
-- owns_state: `_wait_condition`, `_strategy_builder`, `_sessions_by_request_id`, `_thread_local`, `_queue_competing_root_transactions`, `_max_transaction_wait_time_in_seconds`
+- owns_state: `_wait_condition`, `_strategy_builder`, `_sessions_by_request_id`, `_thread_local`, `_max_transaction_wait_time_in_seconds`
 - phases: `runtime`, `cleanup`
 - public methods: `begin_frame`, `begin_transaction`, `cleanup`, `configure`, `describe`, `end_frame`, `end_transaction`, `end_transaction_by_request_id`, `end_transaction_for_identity`, `get_active_request`, `get_active_session`, `get_session_by_request_id` (+5 more)
 
@@ -5964,7 +5964,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - holds compiled execution lanes
   - dispatches no-override and override execution paths
   - registers or reuses instances through Creations
-- owns_state: `_spell`, `_compiled_no_override_lane`, `_compiled_override_lane`
+- owns_state: `_spell`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`, `execute`, `execute_no_hooks`, `load_cached`
 
@@ -16727,7 +16727,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - EPM configure/describe/reload_from_external
   - hands the Aether's StorageFolders on to its CrystallizerCache (0.2.8354)
   - reload_newest_checkpoint reads the profile's newest checkpoint alone, from the folder or the database (newest id; a tie by created_at, then number), writes what came from the database into the folder, and reads them all only for a part of an older version (0.2.8356)
-- owns_state: `CrystallizerCache`, `optional ExternalPersistenceManager`
+- owns_state: `CrystallizerCache`, `optional ExternalPersistenceManager`, `_written_ids`, `_uploaded_ids`
 - phases: `runtime`
 - public methods: `apply_external_retention`, `cleanup`, `configure_external_persistence_manager`, `delete_cached_checkpoint`, `delete_formation`, `describe_external_interface`, `describe_external_persistence_manager`, `emission_tap_enabled`, `fetch_index_graft`, `flush_checkpoint`, `list_cached_checkpoint_ids`, `list_formations` (+10 more)
 
@@ -18964,7 +18964,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.crystallizer.crystals.crystallizer_crystal.CrystallizerCrystal`
 - defined at: `src/melder/crystallizer/crystals/crystallizer_crystal.py:8`
 - extends: `Cleanable`
-- role: Pure-data twin of the crystallizer's configured surface, re-emitted into every sealed window.
+- role: Pure-data twin of the crystallizer's configured surface, re-emitted before every seal.
 - responsibilities:
   - carry source-root and retention policy
   - make a cached crystal name the policy that made it
@@ -19265,7 +19265,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/crystallizer/persistence/persistence_crystal.py:1`
 - role: One sealed checkpoint - the snapshot artifact of a profile's segment.
 - responsibilities:
-  - capture everything journaled since the previous mark
+  - hold one profile's whole record at one moment (a part of an older version: what had changed)
   - detach to and from a cached item losslessly
 - phases: `runtime`
 
@@ -19279,9 +19279,9 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - replay_data() feeds the restore engine
   - to_cached_item()/from_cached_item() is the JSON codec for cache/DB transport
   - deeply detaches nested captured values at sealed checkpoint input and export boundaries
-  - carries its line of saves (line_id, None for a checkpoint of 0.2.8353 or older) and its number in that line, from 1 (0.2.8354, GitHub #510)
+  - has its number within its run, from 1; only a part of an older version carries a line of saves (line_id, None up to 0.2.8353; 0.2.8354, GitHub #510)
   - holds payloads that checkpoints of one run share while unchanged, lets go of them at cleanup, and hands copies out; to_item_for_writing alone gives the shared ones; whole says a load needs no other checkpoint, and a part of 0.2.8355 or older keeps its journal window and record version (0.2.8356, GitHub #512)
-- owns_state: `_journal_segment`, `_captured_payloads`, `_sequence_range`
+- owns_state: `_journal_segment`, `_captured_payloads`, `_sequence_range`, `_record_version`
 - phases: `runtime`
 - public methods: `checkpoint_number`, `cleanup`, `created_at`, `describe`, `description`, `from_cached_item`, `id`, `line_id`, `profile_name`, `replay_data`, `sequence_range`, `to_cached_item` (+2 more)
 
@@ -19318,8 +19318,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - defined at: `src/melder/crystallizer/persistence/persistence_profile.py:1`
 - role: One recorded world: the flat level-mapped twin store for a single profile.
 - responsibilities:
-  - hold twins by level with an insertion-ordered journal
-  - carry the emission mark that bounds each checkpoint window
+  - hold twins by level in the order in which a load builds them
+  - capture the whole record for a checkpoint, sharing what has not changed
 - phases: `runtime`
 
 #### `PersistenceProfile` (class)
@@ -19334,7 +19334,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - keys spell custody by custody key (the spell id, or "<spell_id>@<frame>" under per-frame spell ids); activity and removal address one frame's copy, and a lookup without frame_name answers the lowest frame key
   - counts its checkpoints (checkpoint_count), anew with each profile object and after clear()
   - keeps no journal (0.2.8356, GitHub #512): capture_whole returns every recorded unit and nothing that was removed, spells with their custody_location; a payload is made once and shared until the unit is recorded anew
-- owns_state: `_lock`, `_profile_name`, `_emission_sequence`, `_emission_log`, `_last_checkpoint_sequence`, `_aether_crystal`, `_crystallizer_crystal`, `_nexus_crystal`, `_mutation_research_crystal`, `_nexus_state`, `_mutation_research_state`, `_frame_crystals_by_name`, `_spellbook_crystals_by_id`, `_conduit_crystals_by_id`, `_spell_index_crystals_by_index_id`, `_contract_crystals_by_contract_id`, `_cluster_crystals_by_cluster_id`, `_spell_crystals_by_spell_id`, `_inactive_spell_crystals_by_spell_id`
+- owns_state: `_lock`, `_profile_name`, `_emission_sequence`, `_aether_crystal`, `_crystallizer_crystal`, `_nexus_crystal`, `_mutation_research_crystal`, `_nexus_state`, `_mutation_research_state`, `_frame_crystals_by_name`, `_spellbook_crystals_by_id`, `_conduit_crystals_by_id`, `_spell_index_crystals_by_index_id`, `_contract_crystals_by_contract_id`, `_cluster_crystals_by_cluster_id`, `_spell_crystals_by_spell_id`, `_inactive_spell_crystals_by_spell_id`, `_checkpoint_count`, `_captured_units`
 - phases: `runtime`
 - public methods: `capture_formation_slice`, `capture_index_graft`, `capture_whole`, `checkpoint_count`, `cleanup`, `clear`, `count_checkpoint`, `describe`, `describe_mutation_research_record`, `describe_spell_crystals`, `get_spell_crystal`, `profile_name` (+12 more)
 
@@ -22387,7 +22387,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - holds typed view, command, and codegen ACL configuration for one frame
   - preserves bundle identity and linked-history metadata
-- owns_state: `_view_configuration`, `_command_configuration`, `_codegen_configuration`, `_configuration_id`, `_previous_configuration_id`
+- owns_state: `_view_configuration`, `_command_configuration`, `_codegen_configuration`, `_previous_configuration_id`
 - phases: `runtime`, `refresh`, `cleanup`
 - public methods: `cleanup`, `codegen_configuration`, `command_configuration`, `configuration_id`, `create_default`, `create_from_selected_configurations`, `create_new_from_acl_configuration`, `created_at`, `finalize`, `frame_name`, `from_json_configuration_string`, `locked` (+12 more)
 
@@ -23367,7 +23367,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - owns frame, conduit, and spell records for one frame
   - stores descriptor-local secondary indexes
   - holds non-owned references to the runtime frame and frame configuration
-- owns_state: `_frame_overview`, `_nexus_frame_record`, `_conduit_records_by_id`, `_spell_records_by_key`, `_spell_keys_by_conduit_id`, `_spell_keys_by_spellbook_id`
+- owns_state: `_frame_overview`, `_conduit_records_by_id`, `_spell_records_by_key`, `_spell_keys_by_conduit_id`, `_spell_keys_by_spellbook_id`
 - phases: `runtime`, `refresh`, `cleanup`
 - public methods: `cleanup`, `clear_runtime_publication_state`, `conduit_records_by_id`, `frame_configuration`, `frame_handle`, `frame_name`, `frame_overview`, `remove_conduit_record`, `remove_spell_record`, `set_frame_configuration`, `set_frame_handle`, `set_frame_overview` (+5 more)
 
@@ -24298,7 +24298,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - cleans owned strategies on teardown
   - builds the builtins mapping alone (build_builtins) through its builtins strategy, for materialized code (D-20, 0.2.8272)
   - builds one CodegenOutputCapture per request from the owning Rift's configuration (codegen_output_capture, codegen_output_limit), passes it to the builtins strategy and the namespace, and cleans it when no namespace takes it; build_builtins never captures (GitHub #337, 0.2.8312)
-- owns_state: `_room_objects_strategy`, `_workstation_strategy`, `_command_strategy`, `_target_strategy`, `_builtins_strategy`, `_control_strategy`
+- owns_state: `_room_objects_strategy`, `_workstation_strategy`, `_command_strategy`, `_target_strategy`, `_builtins_strategy`
 - phases: `runtime`, `cleanup`
 - public methods: `build`, `build_builtins`, `cleanup`
 
@@ -26125,7 +26125,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - holds the current projection family for one targeted frame
   - owns one generation marker for projection refresh
   - cleans the projection family as one unit
-- owns_state: `_view_projection`, `_command_projection`, `_codegen_projection`, `_generation`
+- owns_state: `_view_projection`, `_command_projection`, `_codegen_projection`
 - phases: `refresh`, `runtime`, `cleanup`
 - public methods: `cleanup`, `codegen_projection`, `command_projection`, `frame_name`, `generation`, `metadata`, `view_projection`
 
@@ -29016,7 +29016,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - indexes conduit-scope and spell-lineage gates
   - fan-outs enable, disable, and drain operations across both registries
   - closes one root's lineage gates and the index gates it is given terminally, then waits once under one deadline and returns the gates still held, raising nothing for them and unregistering nothing (close_for_teardown, for a root's teardown; 0.2.8331)
-- owns_state: `_conduit_creation_gates`, `_conduit_creation_gates_by_root`, `_spell_lineage_creation_gates`
+- owns_state: `_conduit_creation_gates`, `_conduit_creation_gates_by_root`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`, `close_and_drain_conduit_lineage`, `close_and_wait_until_conduit_free`, `close_and_wait_until_conduit_lineage_free`, `close_and_wait_until_spell_index_free`, `close_for_teardown`, `count_active_threads_conduits`, `count_active_threads_for_conduit`, `count_active_threads_for_conduit_lineage`, `count_active_threads_for_spell_index`, `count_active_threads_spell_indexes`, `count_active_threads_total` (+16 more)
 
