@@ -1,0 +1,85 @@
+{
+ "schema_version": 1,
+ "source": "src/melder/crystallizer/crystal_loader_system/load_collisions.py",
+ "source_sha256": "8c53b5a435777f5d44d35e4a131dbc2e510c73c5d294d757b9a29e32cabe6185",
+ "generator": "tools/system_documents/python/extract_graph.py",
+ "nodes": {
+  "melder.crystallizer.crystal_loader_system.load_collisions": {
+   "id": "melder.crystallizer.crystal_loader_system.load_collisions",
+   "label": "load_collisions",
+   "kind": "module",
+   "file": "src/melder/crystallizer/crystal_loader_system/load_collisions.py",
+   "lineno": 1,
+   "role": "Holds the one look that keeps a load from building over something that is there.",
+   "responsibilities": [
+    "defines LoadCollisions"
+   ],
+   "owns_state": [],
+   "include": true,
+   "phases": [],
+   "semantics_authored_against": ""
+  },
+  "melder.crystallizer.crystal_loader_system.load_collisions.LoadCollisions": {
+   "id": "melder.crystallizer.crystal_loader_system.load_collisions.LoadCollisions",
+   "label": "LoadCollisions",
+   "kind": "class",
+   "file": "src/melder/crystallizer/crystal_loader_system/load_collisions.py",
+   "lineno": 16,
+   "bases": [],
+   "markers": [],
+   "public_methods": [
+    "find",
+    "refusal"
+   ],
+   "shape": {
+    "method_count": 12,
+    "has_bases": false,
+    "trivial": false
+   },
+   "span_sha256": "cdacaf9d3784de24464234442fc45ad6ceb36b072c3f2877df3ce0785f0506ec",
+   "role": "Static check of what a load brings against what is alive; holds nothing.",
+   "responsibilities": [
+    "find(aether, brought, skip_existing): rows for a taken frame name, conduit or cluster name, bound class or address, module with other code, and an active Nexus or MutationResearch",
+    "reads registries only and never makes a frame; taken conduit and cluster names become skipped_existing under skip_existing",
+    "refusal(blockers): the text of the error, one line for each thing in the way and how to clear it",
+    "does not decide when it runs (RestoreEngine) and builds or ends nothing"
+   ],
+   "owns_state": [],
+   "include": true,
+   "phases": [],
+   "semantics_authored_against": "cdacaf9d3784de24464234442fc45ad6ceb36b072c3f2877df3ce0785f0506ec"
+  }
+ },
+ "edges_out": [],
+ "edge_candidates": [
+  {
+   "from": "melder.crystallizer.crystal_loader_system.load_collisions.LoadCollisions",
+   "to_label": "SpellCodeDigest",
+   "relation": "creates",
+   "confidence": "candidate"
+  }
+ ],
+ "published_aliases": [],
+ "imports": {
+  "sys": "sys",
+  "Dict": "typing.Dict",
+  "List": "typing.List",
+  "Optional": "typing.Optional",
+  "Set": "typing.Set",
+  "TYPE_CHECKING": "typing.TYPE_CHECKING",
+  "cast": "typing.cast",
+  "SpellCodeDigest": "melder.aether.spellbook.bind.spell_code_digest.SpellCodeDigest",
+  "SpellCrystal": "melder.crystallizer.crystals.spell_crystal.SpellCrystal",
+  "SyntheticModule": "melder.crystallizer.synthetic_module.SyntheticModule",
+  "SpellInputUtils": "melder.utilities.helpers.general_helpers.SpellInputUtils",
+  "Aether": "melder.aether.aether.Aether",
+  "AethericFrame": "melder.aether.aetheric_frame.aetheric_frame.AethericFrame",
+  "SpellIdRegistry": "melder.aether.aetheric_frame.spell_id_registry.SpellIdRegistry",
+  "Spellbook": "melder.aether.spellbook.spellbook.Spellbook"
+ },
+ "collapse_candidate": {
+  "module": "melder.crystallizer.crystal_loader_system.load_collisions",
+  "class": "melder.crystallizer.crystal_loader_system.load_collisions.LoadCollisions",
+  "label": "LoadCollisions"
+ }
+}
