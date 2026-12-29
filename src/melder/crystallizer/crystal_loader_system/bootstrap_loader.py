@@ -411,7 +411,8 @@ class CrystallizerBootstrap(Cleanable):
                 If cleaned, already consumed, chain verification is broken,
                 folded admission finds blockers, something that the checkpoint
                 brings is there already, or replay fails. A replay that fails
-                leaves nothing behind, so the program can build its world anew.
+                takes back what it has built, so the program can build its world
+                anew.
             ValueError/TypeError/KeyError:
                 Propagated from configuration activation, transport setup, or
                 selected profile/history operations. A damaged newest file raises a

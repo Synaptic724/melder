@@ -598,7 +598,8 @@ MutationResearch, the failed load ended the program's own, and no Spellbook coul
 "There is no live Nexus" (GitHub issue #517).
 
 Now the load takes back everything that it has built, its frames included. Nexus and MutationResearch are off again,
-with the settings and the research that they held before. So the program can load again, or build its world anew.
+with the settings and the research that they held before. So the program can load again, or build its world anew. Only
+the recorded settings of the Aether stay, when the program had given it none. Its own replace them.
 
 ## `bind_inactive` refuses what `bind` refuses
 

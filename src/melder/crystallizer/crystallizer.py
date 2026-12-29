@@ -3200,7 +3200,9 @@ class Crystallizer(Cleanable):
             (`Aether().find_frame(name).cleanup()`).
             A LOAD THAT FAILS LEAVES NOTHING BEHIND (GitHub #517): everything that it
             has built is taken back, its frames included. Nexus and MutationResearch
-            are off again, as before the load.
+            are off again, with what they held before the load. Only the recorded
+            settings of the Aether stay, when the program had given it none; its own
+            replace them.
             The owned loader builds a world-scoped `LoadPlan`, claims
             Aether's load authority for the replay span, refuses blocker
             verdicts before activation, and always releases authority.

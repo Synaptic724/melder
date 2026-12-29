@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: ec2146e5b2f32141fec739323e2d9363997629b6087575e8c789f110b8378baf
+SOURCE FINGERPRINT: 2764fcdea84e3e47ceb607ca30d5f9395d703dcb9540e3e7fd683939b1bd5ed0
 FILE COUNT: 447
 
 ================================================================================
@@ -74330,7 +74330,7 @@ END FILE: docs/expert/research.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/expert/restore.md
-CONTENT SHA256: fad3fe22d76bcdd476e0653c6e78d09da2be7e13382ace94ff821273fe1a2b50
+CONTENT SHA256: fb93697bb8f7994c1b130ed608cd63914a63337509b328ed9a8bbba987f89b47
 SOURCE ENCODING: utf-8
 ================================================================================
 # Restore and cold boot
@@ -74393,7 +74393,8 @@ report = recorder.load_checkpoint(checkpoint_id)
 A load can still fail halfway, for example when a class has changed since the save and the
 saved wiring doesn't fit it any more. Then it takes back everything that it has built. Nexus
 and MutationResearch are off again, with what they held before. So the program can repair the
-cause and load again, or build its world anew.
+cause and load again, or build its world anew. Only the saved settings of the Aether stay, when
+the program had given it none. Its own replace them.
 
 ## Start again after a restart
 
@@ -85705,7 +85706,7 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: d8396f3cc9bae6e91c728b74f93d90ec93cc846401ddfd3b29051e0f9b9eb142
+CONTENT SHA256: 68ef0ac3079679d96cede2a5d0a2abeb78e3539abcbe58592d6b4fb947550de9
 SOURCE ENCODING: utf-8
 ================================================================================
 # Melder 0.2.8359
@@ -86308,7 +86309,8 @@ MutationResearch, the failed load ended the program's own, and no Spellbook coul
 "There is no live Nexus" (GitHub issue #517).
 
 Now the load takes back everything that it has built, its frames included. Nexus and MutationResearch are off again,
-with the settings and the research that they held before. So the program can load again, or build its world anew.
+with the settings and the research that they held before. So the program can load again, or build its world anew. Only
+the recorded settings of the Aether stay, when the program had given it none. Its own replace them.
 
 ## `bind_inactive` refuses what `bind` refuses
 

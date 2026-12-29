@@ -58,7 +58,8 @@ report = recorder.load_checkpoint(checkpoint_id)
 A load can still fail halfway, for example when a class has changed since the save and the
 saved wiring doesn't fit it any more. Then it takes back everything that it has built. Nexus
 and MutationResearch are off again, with what they held before. So the program can repair the
-cause and load again, or build its world anew.
+cause and load again, or build its world anew. Only the saved settings of the Aether stay, when
+the program had given it none. Its own replace them.
 
 ## Start again after a restart
 

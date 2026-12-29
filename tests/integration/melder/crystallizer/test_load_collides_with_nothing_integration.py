@@ -747,6 +747,27 @@ def test_failed_load_switches_nexus_and_research_off_and_the_program_goes_on(
     assert "ideas saved" not in Aether().mutation_research.list_research_set_names()
 
 
+def test_only_the_settings_of_an_aether_without_any_outlive_a_failed_load(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A load gives the saved settings to an Aether that has none. They stay when it fails, and the program's own win."""
+    world = SavedWorld(tmp_path, process_wide_ids=False)
+    world.save(world.build())
+    monkeypatch.setenv("MELDER_HOME", str(tmp_path))
+    Aether().cleanup()
+    Aether().crystallizer.activate(CrystallizerConfiguration().with_defaults().activate())
+    Aether().crystallizer.reload_cached_checkpoint(world.checkpoint_id)
+    assert Aether().configured is False
+    _break_order(monkeypatch)
+
+    with pytest.raises(RuntimeError, match="restore failed at stage"):
+        world.load(CHECKPOINT)
+
+    assert Aether().process_wide_unique_spell_ids is False
+    Aether().activate(AetherConfiguration().with_defaults().activate())
+    assert Aether().process_wide_unique_spell_ids is True
+
+
 @pytest.mark.parametrize("activate", [_activate_nexus, _activate_research])
 def test_one_that_another_thread_switches_on_during_the_load_stays_on(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch, activate: Callable[..., None],

@@ -1582,6 +1582,10 @@ class RestoreEngine(Cleanable):
               default regime and reports the key missing.
             - Property failures degrade to shortfall entries (the root config
               is advisory for the world structure that follows).
+            - When a later stage fails, the settings installed here stay. An
+              Aether that has settings can't go back to having none. The
+              program's own replace them, because no frame is left by then.
+
         Returns:
             None.
         """
@@ -3424,11 +3428,12 @@ class RestoreEngine(Cleanable):
 
     def _teardown_built(self) -> None:
         """
-        Take back everything this run has built or changed, newest first.
+        Take back what this run has built, newest first.
 
         Contract:
             - Ends what the run has built, its frames included, and switches Nexus and MutationResearch off again
               (GitHub #517). What was there before the run is never ended.
+            - The settings that stage 1 gave to an Aether without any stay (`_replay_aether_configuration`).
             - Best-effort per unit (teardown must reach the bottom of the
               stack even when one cleanup raises); the run's failure is the
               caller-visible error, not teardown noise.

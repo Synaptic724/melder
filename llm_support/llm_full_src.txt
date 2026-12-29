@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: d9d27c813b58d718e58f2e1a4ce71c845a0c6f0402caf394c948151d7cc57b55
+SOURCE FINGERPRINT: 067ba85e022ba2fd550aa9254c724201262b315254532f96760f416d9acbea97
 FILE COUNT: 601
 
 ================================================================================
@@ -177619,7 +177619,7 @@ END FILE: src/melder/crystallizer/crystal_analysis/strategies/import_statement_s
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/bootstrap_loader.py
-CONTENT SHA256: 26df64c5ef43d693f089057d0137dbcc52c4fafa0a365783cffbf8adbd9e8605
+CONTENT SHA256: 0591b2589beda2943971d121f9b202932ad6f9ebd50564218144f92ab70120d0
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -178035,7 +178035,8 @@ class CrystallizerBootstrap(Cleanable):
                 If cleaned, already consumed, chain verification is broken,
                 folded admission finds blockers, something that the checkpoint
                 brings is there already, or replay fails. A replay that fails
-                leaves nothing behind, so the program can build its world anew.
+                takes back what it has built, so the program can build its world
+                anew.
             ValueError/TypeError/KeyError:
                 Propagated from configuration activation, transport setup, or
                 selected profile/history operations. A damaged newest file raises a
@@ -180805,7 +180806,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/load_plan.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/restore_engine.py
-CONTENT SHA256: 211b49e7555e6a8511109a481a9937975f32a089d0c6e77d154c47ce1c36927e
+CONTENT SHA256: 66fc0a348d6dd4fdf9c519c90fa8a3569e5a29e7eb0ffc889ee4713f816239fc
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -182392,6 +182393,10 @@ class RestoreEngine(Cleanable):
               default regime and reports the key missing.
             - Property failures degrade to shortfall entries (the root config
               is advisory for the world structure that follows).
+            - When a later stage fails, the settings installed here stay. An
+              Aether that has settings can't go back to having none. The
+              program's own replace them, because no frame is left by then.
+
         Returns:
             None.
         """
@@ -184234,11 +184239,12 @@ class RestoreEngine(Cleanable):
 
     def _teardown_built(self) -> None:
         """
-        Take back everything this run has built or changed, newest first.
+        Take back what this run has built, newest first.
 
         Contract:
             - Ends what the run has built, its frames included, and switches Nexus and MutationResearch off again
               (GitHub #517). What was there before the run is never ended.
+            - The settings that stage 1 gave to an Aether without any stay (`_replay_aether_configuration`).
             - Best-effort per unit (teardown must reach the bottom of the
               stack even when one cleanup raises); the run's failure is the
               caller-visible error, not teardown noise.
@@ -184397,7 +184403,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystallizer.py
-CONTENT SHA256: fca58096c08d2ca318c3969db8a8db2fd0dca3a9a658e4950c986fc6974d3842
+CONTENT SHA256: 2abac537d6874783d34a2a3061a127c5b1f7a7b78cb1013fbec1dd717cc5c650
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -187602,7 +187608,9 @@ class Crystallizer(Cleanable):
             (`Aether().find_frame(name).cleanup()`).
             A LOAD THAT FAILS LEAVES NOTHING BEHIND (GitHub #517): everything that it
             has built is taken back, its frames included. Nexus and MutationResearch
-            are off again, as before the load.
+            are off again, with what they held before the load. Only the recorded
+            settings of the Aether stay, when the program had given it none; its own
+            replace them.
             The owned loader builds a world-scoped `LoadPlan`, claims
             Aether's load authority for the replay span, refuses blocker
             verdicts before activation, and always releases authority.

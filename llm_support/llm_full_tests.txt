@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: f7075a357d864fb141fc4b9114bc370ab31ec3a11f1d8b068d773ce92c06d530
+SOURCE FINGERPRINT: 00fbdfd5c9a1f50f53fc0e9dd15f2a8481ca1c7201460d3ab2e27198a45f3f62
 FILE COUNT: 1312
 
 ================================================================================
@@ -163445,7 +163445,7 @@ END FILE: tests/integration/melder/crystallizer/test_graft_refuses_an_address_th
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_load_collides_with_nothing_integration.py
-CONTENT SHA256: 0ca2cbd55bb83ed0b6d04cb6bbd94184eee4810551f3b32976e259ee69e59b0e
+CONTENT SHA256: 44232f901ba450eea3bb83623373618c6fca6b14ebe30ce067ea138748426da2
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -164195,6 +164195,27 @@ def test_failed_load_switches_nexus_and_research_off_and_the_program_goes_on(
     _activate_nexus("other")
     _activate_research("ideas live")
     assert "ideas saved" not in Aether().mutation_research.list_research_set_names()
+
+
+def test_only_the_settings_of_an_aether_without_any_outlive_a_failed_load(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A load gives the saved settings to an Aether that has none. They stay when it fails, and the program's own win."""
+    world = SavedWorld(tmp_path, process_wide_ids=False)
+    world.save(world.build())
+    monkeypatch.setenv("MELDER_HOME", str(tmp_path))
+    Aether().cleanup()
+    Aether().crystallizer.activate(CrystallizerConfiguration().with_defaults().activate())
+    Aether().crystallizer.reload_cached_checkpoint(world.checkpoint_id)
+    assert Aether().configured is False
+    _break_order(monkeypatch)
+
+    with pytest.raises(RuntimeError, match="restore failed at stage"):
+        world.load(CHECKPOINT)
+
+    assert Aether().process_wide_unique_spell_ids is False
+    Aether().activate(AetherConfiguration().with_defaults().activate())
+    assert Aether().process_wide_unique_spell_ids is True
 
 
 @pytest.mark.parametrize("activate", [_activate_nexus, _activate_research])
