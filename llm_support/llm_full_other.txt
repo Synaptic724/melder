@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 7b4b8a3b55dd86e79dcb4d2ee538211db2b9cc9470a89613224a907a99090708
+SOURCE FINGERPRINT: c0f333ae76fd82597daad2be87321c7c57477265c50f151aa9358187a7d68a08
 FILE COUNT: 447
 
 ================================================================================
@@ -25322,7 +25322,7 @@ END FILE: UX_and_AIX_experiences/04_expert/26_codegen_create_modify_iterate.py
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/04_expert/27_a_world_that_outlives_its_own_runtime.py
-CONTENT SHA256: 3163079668f607548d687237c02c97940ef36cb47eb1346aa9d38dcf890f33a5
+CONTENT SHA256: 9a98b3596ec19373f6e2936de1e0c26562663c7ff104f0f3c6395829ef7b9f80
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -25369,11 +25369,11 @@ GOAL: TEAR THE RUNTIME DOWN ON PURPOSE, THEN COME BACK. Expert 24 walked
       declining to START rather than half-building a world and unwinding
       it.
 
-      RUN THIS FILE AS A SCRIPT AND YOU MEET ONE. `Vault` is defined in
-      the file you started, and Python calls that file `__main__`.
-      Nobody can import `__main__` again, so the check answers "root
-      module '__main__' is not importable". A program that wants to come
-      back keeps the classes it binds in a module of their own.
+      A PROGRAM OF ONE FILE COMES BACK, TOO. Run this lesson as a script:
+      `Vault` is defined in the file you started, and Python calls that
+      file `__main__`, whatever its name is. So the check goes by the
+      name of the file. This lesson gets its own world back, and another
+      program that starts on the same profile is refused.
 SURFACE EXERCISED: md.Crystallizer create_checkpoint / flush_checkpoint /
                    list_checkpoint_ids / list_cached_checkpoint_ids /
                    reload_cached_checkpoint / load_checkpoint,
@@ -25509,29 +25509,23 @@ def main() -> None:
     print("reload_cached_checkpoint -> summary keys:", sorted(summary)[:5])
 
     # THE BOOT VERB. It checks the whole world first, and refuses before
-    # it builds anything. Vault can't be imported again when this file is
-    # the script itself.
-    try:
-        report = reborn.load_checkpoint(checkpoint_id)
-    except RuntimeError as refusal:
-        reason = str(refusal)
-        start = max(reason.find("root module"), 0)
-        print()
-        print("load_checkpoint REFUSED at admission:")
-        print("  ", reason[start:start + 90])
-        print("  preflight ran BEFORE any replay, so nothing was built.")
-        print("  Keep the classes you bind in a module of their own")
-    else:
-        assert isinstance(report, dict)
-        print()
-        print("load_checkpoint -> RestoreReport keys:", sorted(report))
-        for key in ("identity_translation", "identity_translation_map",
-                    "translation_map", "identity_map"):
-            if key in report:
-                print("   %s: %d remapped" % (key, len(report[key])))
-                print("  rebuilt objects get NEW ids - the world that comes")
-                print("  back is EQUIVALENT, not identical")
-                break
+    # it builds anything. Vault is found in this file, also when it's the
+    # one that you started.
+    report = reborn.load_checkpoint(checkpoint_id)
+    assert report["status"] == "complete"
+    print()
+    print("load_checkpoint -> status:", report["status"])
+    print("RestoreReport keys:", sorted(report))
+    for key in ("identity_translation", "identity_translation_map",
+                "translation_map", "identity_map"):
+        if key in report:
+            print("   %s: %d remapped" % (key, len(report[key])))
+            print("  rebuilt objects get NEW ids - the world that comes")
+            print("  back is EQUIVALENT, not identical")
+            break
+    returned = md.Aether().get_conduit_by_name("outlive-root", FRAME)
+    assert returned.meld("Vault", binding_name="outlive-vault").contents == []
+    print("the vault is back, and empty: a record holds no contents")
 
     print()
     print("the CACHE outlived the runtime that minted it; ledger is memory")
@@ -28107,7 +28101,7 @@ END FILE: UX_and_AIX_experiences/04_expert/38_named_scopes_in_nexus_and_restore.
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/04_expert/_concept_map.txt
-CONTENT SHA256: b18f9a8ce7afc79fcbfd71e4f935d715f64fc26007b83de60eed65c3d41a4a49
+CONTENT SHA256: 69a41f0e246e187eee9e1b5d6743db67c1be70cbcfb1dd07b6a65adb1a9493a8
 SOURCE ENCODING: utf-8
 ================================================================================
 CONCEPT MAP - 04_expert (README tier: BLUE Expert)
@@ -29112,9 +29106,9 @@ SOURCE FIXES MADE ALONGSIDE THIS TIER (2026-08-03)
      deterministically, so a collect is how the old world is PROVEN gone
      rather than asserted gone.
      ONE RELOADED CHECKPOINT IS ENOUGH, because each holds the whole
-     recorded world. Run as a script, the load is REFUSED all the same,
-     before it builds anything: Vault lives in `__main__`, and nobody can
-     import that again.)
+     recorded world. The round trip completes as a script, too: Vault
+     lives in the started file then, and the load knows that file by its
+     name.)
 
   28 the_record_crosses_as_a_json_string (NO FILE, NO DATABASE, NO
      DRIVER - a Python string. Two lanes merge (one clean join, one
@@ -29204,9 +29198,9 @@ OWNER 3.14t RUN 2026-08-04 - 26/27/28 RED, ALL AUTHOR ERROR
   partially reloaded folds an INCOMPLETE chain. Cross-teardown restores
   want flush_checkpoint() with no argument (whole ledger).
   (NO LONGER TRUE SINCE 0.2.8356: each checkpoint holds the whole
-  recorded world and loads alone. The lesson still meets a refusal when
-  it runs as a script, and that one is explained: `Vault` lives in
-  `__main__`, which nobody can import again.)
+  recorded world and loads alone. As a script, the lesson still met a
+  refusal until 0.2.8362: `Vault` lives in the started file, and Python
+  calls that `__main__`. Now it completes the round trip both ways.)
   27 no longer claims a completed round trip. It teaches what the run
   PROVED - ledger vs cache, the public teardown, cache survival, ledger
   recovery - then teaches the admission refusal as the all-or-nothing
@@ -31832,7 +31826,7 @@ END FILE: UX_and_AIX_experiences/pytest_examples/test_example_contract.py
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/pytest_examples/test_expert_examples.py
-CONTENT SHA256: 24835557e796c9bfdffd1a2f93f84868bcea073d79ed4e18faa6bef6b6915660
+CONTENT SHA256: 184ceb16dbcb7079c6e4b22e955d9a258bbf4dd6ae49d8b2a940ad2274db54a4
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -31842,10 +31836,14 @@ other tiers). Run on 3.14t:
     pytest UX_and_AIX_experiences/pytest_examples -v
 """
 import importlib.util
+import os
+import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+
+import melder
 
 EXAMPLES = sorted(
     (Path(__file__).parent.parent / "04_expert").glob("[0-9]*.py")
@@ -31870,6 +31868,41 @@ def test_expert_example_runs_green(path, capsys):
     module.main()
     out = capsys.readouterr().out
     assert out.strip(), "examples narrate - silence means something broke"
+
+
+@pytest.mark.parametrize("number", ["24", "27", "38"])
+def test_a_lesson_that_loads_its_world_ended_with_a_refusal_as_a_script(number: str, tmp_path: Path) -> None:
+    """
+    Purpose:
+        A person runs a lesson as a script. Its classes are in the file
+        that was started then, and the load refused those (GitHub #515).
+        Imported, as above, the same lessons went through.
+
+    Contract:
+        - Lessons 24, 27 and 38 save a world and load it back. Each ends
+          without an error, and says that the world is back.
+        - The process has a Melder folder of its own.
+
+    Args:
+        number: The number of the lesson.
+        tmp_path: The folder that pytest makes for this test.
+    """
+    lesson = next(path for path in EXAMPLES if path.name.startswith(number))
+    surroundings = dict(
+        os.environ, MELDER_HOME=str(tmp_path), PYTHONPATH=str(Path(melder.__file__).resolve().parents[1]),
+        PYTHONIOENCODING="utf-8",
+    )
+    ended = subprocess.run(
+        [sys.executable, "-B", str(lesson)], cwd=tmp_path, env=surroundings, timeout=120, capture_output=True,
+        text=True, encoding="utf-8",
+    )
+    assert ended.returncode == 0, ended.stderr
+    said = {
+        "24": "status: complete",
+        "27": "load_checkpoint -> status: complete",
+        "38": "Restore rebuilt named scopes with fresh IDs",
+    }
+    assert said[number] in ended.stdout
 ================================================================================
 END FILE: UX_and_AIX_experiences/pytest_examples/test_expert_examples.py
 ================================================================================
@@ -74330,7 +74363,7 @@ END FILE: docs/expert/research.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/expert/restore.md
-CONTENT SHA256: fb93697bb8f7994c1b130ed608cd63914a63337509b328ed9a8bbba987f89b47
+CONTENT SHA256: 112208c0d57a500f04a42e5fd84cc7af01284e458ff4776979b0fd52a375decd
 SOURCE ENCODING: utf-8
 ================================================================================
 # Restore and cold boot
@@ -74409,6 +74442,19 @@ report = md.CrystallizerBootstrap().with_profile("shop").bootstrap()
 - Name a profile when other programs save on the same computer. Without a name it's
   `default`, which all of them share. A start that meets the world of another program is
   refused when that program's classes aren't there.
+- Your program can be a single file, with its classes in the file that you start. It's known
+  by the name of that file. So `shop.py` gets back what it has saved, also after you've
+  changed the file or moved it, and so do its worker processes (`multiprocessing`). A
+  program with another file name is refused, even when its classes have the same names, and
+  the error names both. That goes for your own program too, once you rename its file.
+- Every class that was saved from that file has to be there. So load after the classes are
+  defined. When you've deleted or renamed one, the start is refused, and the error names it.
+  Name a new profile then, and the program builds its world anew.
+- A package that you start with `python -m` goes by the name of its folder. Its worker
+  processes don't run its `__main__.py`, so keep the classes that they need in another
+  module.
+- A console or a notebook has no file, so there only the names of the classes count.
+- Two programs whose files have the same name, such as two `main.py`, need a profile each.
 - It reads one checkpoint, the newest of the profile, and after the start only that one
   is in memory. To go back to an older one, read it with `reload_cached_checkpoint(id)`,
   and then load it.
@@ -74453,9 +74499,8 @@ live restore. Transaction load authority does not drain those pool cycles.
 
 Expert 24 keeps the recorder alive, meets the refusal, and ends the original root and its frame before
 rebuilding them. Expert 27 flushes, tears down the root, creates a new runtime, and reads the cache again.
-The latter reports a refusal when you run it as a script: its class lives in the script
-itself, and that can't be imported again.
-A script finishing successfully therefore does not, on its own, prove a complete
+Both run as scripts, with their classes in the one file.
+A script finishing successfully does not, on its own, prove a complete
 world was restored. Read the reported status, built resources, and shortfalls.
 
 `CrystallizerBootstrap` packages the restart sequence into a one-shot operation:
@@ -76445,7 +76490,7 @@ END FILE: docs/reference/storage.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/reference/troubleshooting.md
-CONTENT SHA256: 334af6bca368fa355a4a150fb3ef3bc5a909182a5be29865ce4ae8f0ce011071
+CONTENT SHA256: e6ba1a6671290c89934b4d032b649ae58785138638359110ebe2e6ec5182e5d5
 SOURCE ENCODING: utf-8
 ================================================================================
 # Troubleshooting by symptom
@@ -76477,6 +76522,7 @@ surface, and denied operation can mean different things.
 | A start is refused because a checkpoint file is damaged | The file that the error names. Put a copy of it back, or delete it | [Restore](../expert/restore.md) |
 | A checkpoint or a formation can't be saved | The folder that the error names, and whether `MELDER_HOME` leads to one that can be written | [Where Melder stores things](storage.md) |
 | A start is refused because a module isn't importable | Whether another program saves under the same profile | [Give each program a profile](storage.md) |
+| A start is refused because another program has saved the world | The two programs that the error names. One of them may be yours, before its file was renamed | [Give each program a profile](storage.md) |
 | A research join refuses | Anchor, receiver tip, and whether a supersede is actually intended | [Governed change](../expert/governed-change.md) |
 
 The [public error reference](api/errors.md) describes catchable exception types.
@@ -85737,10 +85783,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: ed68c834589ade3705c951de6598ce10a34f4baa7eec2fb3abd0bc39bbcad844
+CONTENT SHA256: b4635414e3732ffe066fcf20bf5166fbf2028e421f2d0fa9156ca99edc352f2d
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8361
+# Melder 0.2.8362
 
 **Unreleased**
 
@@ -85788,6 +85834,31 @@ checkpoint, and a new environment lost them all (GitHub issue #488). Now there a
   works, and what the program saves afterward goes into the same profile.
 
 A checkpoint's number now counts within the run that saved it, from 1.
+
+## A program in one file can start again from what it saved
+
+A program with its classes in the file that you start could save its world, and never load it (GitHub issue #515):
+
+```
+python shop.py      builds its world, and saves it
+python shop.py      RuntimeError: ... root module '__main__' is not importable in this environment
+```
+
+Python calls the started file `__main__`, whatever its name is, and the check before each load couldn't look that up.
+Now the check goes by the name of the file. The world of `shop.py` loads when a program called `shop` runs and has the
+classes. That also goes for a saved piece (`restore_formation`), and for the worker processes that the program starts
+with `multiprocessing`. The file may have changed or moved. In a console or a notebook there is no file, so only the
+names of the classes count.
+
+**What is refused now,** where a program in one file could already load, because it was started with `python -m`:
+
+- A start under another file name, also after you've renamed your own.
+- A start without one of the saved classes. Until now, the rest was loaded, and only the report named the missing one.
+  Start under a new profile when you've deleted or renamed a class.
+- A start of another program that shares the profile. It could get the first one's world, empty or filled with its own
+  classes of the same names. Now the error names both programs, and says to give each a profile of its own.
+
+What a worker process has saved with an older version stays refused. The next save puts that right.
 
 ## Each checkpoint holds the whole world
 
@@ -86496,16 +86567,16 @@ deleted and when, and why a program names a profile of its own. The README and t
 external storage point to it, and the troubleshooting page has two more rows (GitHub issue #488).
 
 The README, the guides on checkpoints, restore, storage and external storage, the operating sheet for agents and six
-lessons say that each checkpoint holds the whole recorded world, and what that takes on the disk and in a database. The
-expert lesson "A world that outlives its own runtime" names the real reason why its load is refused when it runs as a
-script: its class lives in the script itself, and nobody can import that again (GitHub issue #512).
+lessons say that each checkpoint holds the whole recorded world, and what that takes on the disk and in a database
+(GitHub issue #512). The expert lesson "A world that outlives its own runtime" loads its world when it runs as a script,
+too. The guide on restore says how a program in one file is known (GitHub issue #515).
 
 The internal-bind guard manifest holds 649 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts`, the frame's `RunningChecks`, the Aether's
 `StorageFolders` and its error `StorageFolderError`, and the loader's `LoadCollisions` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8361.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8362.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

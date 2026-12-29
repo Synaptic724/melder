@@ -1000,9 +1000,9 @@ SOURCE FIXES MADE ALONGSIDE THIS TIER (2026-08-03)
      deterministically, so a collect is how the old world is PROVEN gone
      rather than asserted gone.
      ONE RELOADED CHECKPOINT IS ENOUGH, because each holds the whole
-     recorded world. Run as a script, the load is REFUSED all the same,
-     before it builds anything: Vault lives in `__main__`, and nobody can
-     import that again.)
+     recorded world. The round trip completes as a script, too: Vault
+     lives in the started file then, and the load knows that file by its
+     name.)
 
   28 the_record_crosses_as_a_json_string (NO FILE, NO DATABASE, NO
      DRIVER - a Python string. Two lanes merge (one clean join, one
@@ -1092,9 +1092,9 @@ OWNER 3.14t RUN 2026-08-04 - 26/27/28 RED, ALL AUTHOR ERROR
   partially reloaded folds an INCOMPLETE chain. Cross-teardown restores
   want flush_checkpoint() with no argument (whole ledger).
   (NO LONGER TRUE SINCE 0.2.8356: each checkpoint holds the whole
-  recorded world and loads alone. The lesson still meets a refusal when
-  it runs as a script, and that one is explained: `Vault` lives in
-  `__main__`, which nobody can import again.)
+  recorded world and loads alone. As a script, the lesson still met a
+  refusal until 0.2.8362: `Vault` lives in the started file, and Python
+  calls that `__main__`. Now it completes the round trip both ways.)
   27 no longer claims a completed round trip. It teaches what the run
   PROVED - ledger vs cache, the public teardown, cache survival, ledger
   recovery - then teaches the admission refusal as the all-or-nothing

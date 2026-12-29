@@ -50,6 +50,9 @@ class SpellCrystal(Cleanable):
           per-frame ids, where one spell id may be bound in several frames
           (0.2.8214)
         - resolves the root target module (crystal-side identity work)
+        - records what a worker process saves as its program would record it:
+          `multiprocessing` runs the started file again as `__mp_main__`, and
+          the crystal says `__main__` (0.2.8362)
         - DELEGATES the module-world analysis to `CrystalAnalyzer`
           (crystal_analysis subsystem) and CARRIES the returned
           `CrystalAnalysisResult` - per the V3 carrier law, crystals own
@@ -330,7 +333,9 @@ class SpellCrystal(Cleanable):
         # Plain values only; the enum is read off the Spell, never imported here.
         self._spellframe_kind: str = spell.spellframe_kind.name
         self._spellframe_module: Optional[str] = (
-            spellframe.__module__ if self._spellframe_kind == "contract" else None
+            SpellCrystal._recorded_module_name(spellframe.__module__)
+            if self._spellframe_kind == "contract"
+            else None
         )
         self._spellframe_qualname: Optional[str] = (
             spellframe.__qualname__ if self._spellframe_kind == "contract" else None
@@ -617,7 +622,9 @@ class SpellCrystal(Cleanable):
 
         Returns:
             str:
-                Canonical dotted module name for the root spell target.
+                Canonical dotted module name for the root spell target. It's
+                `__main__` for one from the started file, also in a worker
+                process.
         """
         self.check_cleaned()
         with self._lock:
@@ -823,7 +830,8 @@ class SpellCrystal(Cleanable):
 
         Returns:
             Optional[str]: `__module__` of the Protocol spellframe when the kind
-            is "contract"; None for a bare binding or a string category.
+            is "contract" (`__main__` for one from the started file, also in a
+            worker process); None for a bare binding or a string category.
         """
         self.check_cleaned()
         with self._lock:
@@ -1337,7 +1345,8 @@ class SpellCrystal(Cleanable):
         Returns:
             Tuple[Any, str, str, str, str]:
                 `(root_target, target_name, target_qualname, target_kind,
-                root_module_name)`.
+                root_module_name)`, with the module's name as it's recorded
+                (`_recorded_module_name`).
 
         Raises:
             ValueError:
@@ -1371,8 +1380,29 @@ class SpellCrystal(Cleanable):
             root_target_name,
             root_target_qualname,
             root_target_kind,
-            root_module_name,
+            self._recorded_module_name(root_module_name),
         )
+
+    @staticmethod
+    def _recorded_module_name(module_name: str) -> str:
+        """
+        Internal
+
+        Return the name under which every process of a program finds a module again.
+
+        Contract:
+            - Under `multiprocessing` with spawn, Python runs the started file again in each worker, and calls it
+              `__mp_main__` there. `__main__` is the same module in that worker, and the started file in the program
+              itself. So that name is recorded, and every process of the program can load what a worker has saved.
+            - Every other name stays as it is.
+
+        Args:
+            module_name: The name that the class or the Protocol gives for its module.
+
+        Returns:
+            str: The name for the record.
+        """
+        return "__main__" if module_name == "__mp_main__" else module_name
 
     # NOTE (S1 decomposition): module-path resolution, file-extension
     # resolution, synthetic-protocol detection, and root-module resolution

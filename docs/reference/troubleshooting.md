@@ -27,6 +27,7 @@ surface, and denied operation can mean different things.
 | A start is refused because a checkpoint file is damaged | The file that the error names. Put a copy of it back, or delete it | [Restore](../expert/restore.md) |
 | A checkpoint or a formation can't be saved | The folder that the error names, and whether `MELDER_HOME` leads to one that can be written | [Where Melder stores things](storage.md) |
 | A start is refused because a module isn't importable | Whether another program saves under the same profile | [Give each program a profile](storage.md) |
+| A start is refused because another program has saved the world | The two programs that the error names. One of them may be yours, before its file was renamed | [Give each program a profile](storage.md) |
 | A research join refuses | Anchor, receiver tip, and whether a supersede is actually intended | [Governed change](../expert/governed-change.md) |
 
 The [public error reference](api/errors.md) describes catchable exception types.

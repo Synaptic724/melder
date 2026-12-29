@@ -74,6 +74,19 @@ report = md.CrystallizerBootstrap().with_profile("shop").bootstrap()
 - Name a profile when other programs save on the same computer. Without a name it's
   `default`, which all of them share. A start that meets the world of another program is
   refused when that program's classes aren't there.
+- Your program can be a single file, with its classes in the file that you start. It's known
+  by the name of that file. So `shop.py` gets back what it has saved, also after you've
+  changed the file or moved it, and so do its worker processes (`multiprocessing`). A
+  program with another file name is refused, even when its classes have the same names, and
+  the error names both. That goes for your own program too, once you rename its file.
+- Every class that was saved from that file has to be there. So load after the classes are
+  defined. When you've deleted or renamed one, the start is refused, and the error names it.
+  Name a new profile then, and the program builds its world anew.
+- A package that you start with `python -m` goes by the name of its folder. Its worker
+  processes don't run its `__main__.py`, so keep the classes that they need in another
+  module.
+- A console or a notebook has no file, so there only the names of the classes count.
+- Two programs whose files have the same name, such as two `main.py`, need a profile each.
 - It reads one checkpoint, the newest of the profile, and after the start only that one
   is in memory. To go back to an older one, read it with `reload_cached_checkpoint(id)`,
   and then load it.
@@ -118,9 +131,8 @@ live restore. Transaction load authority does not drain those pool cycles.
 
 Expert 24 keeps the recorder alive, meets the refusal, and ends the original root and its frame before
 rebuilding them. Expert 27 flushes, tears down the root, creates a new runtime, and reads the cache again.
-The latter reports a refusal when you run it as a script: its class lives in the script
-itself, and that can't be imported again.
-A script finishing successfully therefore does not, on its own, prove a complete
+Both run as scripts, with their classes in the one file.
+A script finishing successfully does not, on its own, prove a complete
 world was restored. Read the reported status, built resources, and shortfalls.
 
 `CrystallizerBootstrap` packages the restart sequence into a one-shot operation:

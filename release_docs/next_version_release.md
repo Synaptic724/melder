@@ -1,4 +1,4 @@
-# Melder 0.2.8361
+# Melder 0.2.8362
 
 **Unreleased**
 
@@ -46,6 +46,31 @@ checkpoint, and a new environment lost them all (GitHub issue #488). Now there a
   works, and what the program saves afterward goes into the same profile.
 
 A checkpoint's number now counts within the run that saved it, from 1.
+
+## A program in one file can start again from what it saved
+
+A program with its classes in the file that you start could save its world, and never load it (GitHub issue #515):
+
+```
+python shop.py      builds its world, and saves it
+python shop.py      RuntimeError: ... root module '__main__' is not importable in this environment
+```
+
+Python calls the started file `__main__`, whatever its name is, and the check before each load couldn't look that up.
+Now the check goes by the name of the file. The world of `shop.py` loads when a program called `shop` runs and has the
+classes. That also goes for a saved piece (`restore_formation`), and for the worker processes that the program starts
+with `multiprocessing`. The file may have changed or moved. In a console or a notebook there is no file, so only the
+names of the classes count.
+
+**What is refused now,** where a program in one file could already load, because it was started with `python -m`:
+
+- A start under another file name, also after you've renamed your own.
+- A start without one of the saved classes. Until now, the rest was loaded, and only the report named the missing one.
+  Start under a new profile when you've deleted or renamed a class.
+- A start of another program that shares the profile. It could get the first one's world, empty or filled with its own
+  classes of the same names. Now the error names both programs, and says to give each a profile of its own.
+
+What a worker process has saved with an older version stays refused. The next save puts that right.
 
 ## Each checkpoint holds the whole world
 
@@ -754,13 +779,13 @@ deleted and when, and why a program names a profile of its own. The README and t
 external storage point to it, and the troubleshooting page has two more rows (GitHub issue #488).
 
 The README, the guides on checkpoints, restore, storage and external storage, the operating sheet for agents and six
-lessons say that each checkpoint holds the whole recorded world, and what that takes on the disk and in a database. The
-expert lesson "A world that outlives its own runtime" names the real reason why its load is refused when it runs as a
-script: its class lives in the script itself, and nobody can import that again (GitHub issue #512).
+lessons say that each checkpoint holds the whole recorded world, and what that takes on the disk and in a database
+(GitHub issue #512). The expert lesson "A world that outlives its own runtime" loads its world when it runs as a script,
+too. The guide on restore says how a program in one file is known (GitHub issue #515).
 
 The internal-bind guard manifest holds 649 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts`, the frame's `RunningChecks`, the Aether's
 `StorageFolders` and its error `StorageFolderError`, and the loader's `LoadCollisions` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8361.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8362.

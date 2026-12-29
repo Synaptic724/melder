@@ -42,11 +42,11 @@ GOAL: TEAR THE RUNTIME DOWN ON PURPOSE, THEN COME BACK. Expert 24 walked
       declining to START rather than half-building a world and unwinding
       it.
 
-      RUN THIS FILE AS A SCRIPT AND YOU MEET ONE. `Vault` is defined in
-      the file you started, and Python calls that file `__main__`.
-      Nobody can import `__main__` again, so the check answers "root
-      module '__main__' is not importable". A program that wants to come
-      back keeps the classes it binds in a module of their own.
+      A PROGRAM OF ONE FILE COMES BACK, TOO. Run this lesson as a script:
+      `Vault` is defined in the file you started, and Python calls that
+      file `__main__`, whatever its name is. So the check goes by the
+      name of the file. This lesson gets its own world back, and another
+      program that starts on the same profile is refused.
 SURFACE EXERCISED: md.Crystallizer create_checkpoint / flush_checkpoint /
                    list_checkpoint_ids / list_cached_checkpoint_ids /
                    reload_cached_checkpoint / load_checkpoint,
@@ -182,29 +182,23 @@ def main() -> None:
     print("reload_cached_checkpoint -> summary keys:", sorted(summary)[:5])
 
     # THE BOOT VERB. It checks the whole world first, and refuses before
-    # it builds anything. Vault can't be imported again when this file is
-    # the script itself.
-    try:
-        report = reborn.load_checkpoint(checkpoint_id)
-    except RuntimeError as refusal:
-        reason = str(refusal)
-        start = max(reason.find("root module"), 0)
-        print()
-        print("load_checkpoint REFUSED at admission:")
-        print("  ", reason[start:start + 90])
-        print("  preflight ran BEFORE any replay, so nothing was built.")
-        print("  Keep the classes you bind in a module of their own")
-    else:
-        assert isinstance(report, dict)
-        print()
-        print("load_checkpoint -> RestoreReport keys:", sorted(report))
-        for key in ("identity_translation", "identity_translation_map",
-                    "translation_map", "identity_map"):
-            if key in report:
-                print("   %s: %d remapped" % (key, len(report[key])))
-                print("  rebuilt objects get NEW ids - the world that comes")
-                print("  back is EQUIVALENT, not identical")
-                break
+    # it builds anything. Vault is found in this file, also when it's the
+    # one that you started.
+    report = reborn.load_checkpoint(checkpoint_id)
+    assert report["status"] == "complete"
+    print()
+    print("load_checkpoint -> status:", report["status"])
+    print("RestoreReport keys:", sorted(report))
+    for key in ("identity_translation", "identity_translation_map",
+                "translation_map", "identity_map"):
+        if key in report:
+            print("   %s: %d remapped" % (key, len(report[key])))
+            print("  rebuilt objects get NEW ids - the world that comes")
+            print("  back is EQUIVALENT, not identical")
+            break
+    returned = md.Aether().get_conduit_by_name("outlive-root", FRAME)
+    assert returned.meld("Vault", binding_name="outlive-vault").contents == []
+    print("the vault is back, and empty: a record holds no contents")
 
     print()
     print("the CACHE outlived the runtime that minted it; ledger is memory")

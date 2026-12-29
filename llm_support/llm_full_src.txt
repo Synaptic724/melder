@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: cb94fb692d9b546e8d5ab8a51add6151cd162c7d340c38610fca79c499cad1c5
+SOURCE FINGERPRINT: 550f29f2f95a208c39f00642710ad5c7fd197201b6408a6be5e4f8566449558e
 FILE COUNT: 601
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 7838b1c9ac341a652cb17dcc534e4b4786e67cb91dca586e7bcb8ba0beb6f451
+CONTENT SHA256: a7e68df888fd839b9f97ea24fbbe50f80281736b4ba88031812b10b0dd5892fa
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8361"
+__version__ = "0.2.8362"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -175215,13 +175215,19 @@ END FILE: src/melder/crystallizer/crystal_analysis/preflight/frame_posture_strat
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_analysis/preflight/hydration_strategy.py
-CONTENT SHA256: 59f5d6f7c31f9b0f79dd3e04f683e76ac75beb3c1887fdd67f85b01456b6e789
+CONTENT SHA256: 0dd3ef9690234e3221211b14eba934c98485663b6079195c03db6db3384c912f
 SOURCE ENCODING: utf-8
 ================================================================================
 
 import importlib.util
-from typing import ClassVar, Dict, List
+import sys
+from pathlib import PureWindowsPath
+from types import ModuleType
+from typing import Dict, List, Optional
 
+from melder.crystallizer.crystal_analysis.crystal_analyzer import (
+    CrystalAnalyzer,
+)
 from melder.crystallizer.crystal_analysis.preflight.persistence_analysis_strategy import (
     PersistenceAnalysisStrategy,
 )
@@ -175235,19 +175241,29 @@ class HydrationStrategy(PersistenceAnalysisStrategy):
         The bootloader's hardest failures are hydration failures. This
         pass pre-flights every custody payload: replay-required target
         kinds, synthetic roots sealed BEFORE the M3 source capture,
-        unresolvable importable roots, and custody whose owning book is
-        absent from the bundle.
+        unresolvable importable roots, classes from the file of another
+        program, and custody whose owning book is absent from the bundle.
 
     Contract:
         - "blocker": the anchor will NOT rebuild (missing book, pre-M3
-          synthetic root, unfindable module).
+          synthetic root, unfindable module, a class that the started file
+          doesn't have), or another program has saved it.
         - "warning": the restore completes but this custody shortfalls
           (replay_required target kinds).
         - Module probing uses importlib.util.find_spec (spec lookup
           only; nothing imports during analysis).
+        - A class from the file that was started (`__main__`) isn't looked
+          up that way, because Python can't (0.2.8362, GitHub #515). It
+          rebuilds when a program with that file name runs, and has the
+          class. Where one of the two has no file, such as a notebook, the
+          class alone counts. A worker process counts as the program that
+          started it: there, `__main__` is the started file, too. Retained
+          source text doesn't help here, because `__main__` is always
+          loaded.
 
     Threading:
-        Stateless - no instance state and no locks. One analyzer pass
+        Stateless - no instance state and no locks. It reads the process's
+        `__main__` module, and never changes it. One analyzer pass
         calls `analyze` once and the strategy retains nothing between
         calls, so a single instance is safe to reuse across bundles.
 
@@ -175256,7 +175272,7 @@ class HydrationStrategy(PersistenceAnalysisStrategy):
         `PersistenceAnalyzer`, never bound as spells.
 
     Subsystem Context:
-        The heaviest of the ten DEFAULT preflight rows and the only one
+        The heaviest of the eleven DEFAULT preflight rows and the only one
         that emits blockers for the CUSTODY family. It reads the
         `SpellCrystal` payload - `rebindability`, `root_module_kind`,
         `synthetic_module_sources`, `user_module_sources` - which the
@@ -175317,6 +175333,7 @@ class HydrationStrategy(PersistenceAnalysisStrategy):
         """
         books = dict(payload_bundle.get("spellbook", {}))
         findings: List[Dict[str, object]] = []
+        started_file_classes: Dict[str, Dict[str, object]] = {}
         for spell_id, payload in dict(
                 payload_bundle.get("spell_crystal", {})
         ).items():
@@ -175348,6 +175365,9 @@ class HydrationStrategy(PersistenceAnalysisStrategy):
                         ),
                     ))
                 continue
+            if module_name == "__main__":
+                started_file_classes[spell_id] = payload
+                continue
             try:
                 spec = importlib.util.find_spec(module_name)
             except (ImportError, ValueError):
@@ -175376,7 +175396,97 @@ class HydrationStrategy(PersistenceAnalysisStrategy):
                         module_name
                     ),
                 ))
+        findings.extend(self._started_file_findings(started_file_classes))
         return findings
+
+    def _started_file_findings(
+            self,
+            classes: Dict[str, Dict[str, object]],
+    ) -> List[Dict[str, object]]:
+        """
+        Internal
+
+        Check the classes and functions that were saved from the file of a program.
+
+        Purpose:
+            Python calls the file that was started `__main__`, whatever its name is, so that name says nothing about
+            the program. The path of the file is in the record of each class. The program is known by the name in it.
+
+        Contract:
+            - A blocker for each one that another program has saved. It names both programs.
+            - A blocker for each one that the running program doesn't have: it was deleted or renamed, or the program
+              loads before it's defined.
+            - Imports nothing: `__main__` is loaded in every process.
+
+        Args:
+            classes: The recorded payloads whose module is `__main__`, by their key.
+
+        Returns:
+            List[Dict[str, object]]: One row for each of them that can't be rebuilt.
+        """
+        started = sys.modules["__main__"]
+        running = self._program_name(CrystalAnalyzer.resolve_module_path("__main__", started))
+        findings: List[Dict[str, object]] = []
+        for spell_id, payload in classes.items():
+            qualname = str(payload.get("root_target_qualname"))
+            saved = self._program_name(payload.get("root_module_path"))
+            if saved is not None and running is not None and saved != running:
+                findings.append(self._finding(
+                    "blocker", spell_id,
+                    f"{qualname!r} was saved by the program {saved!r}, and the program {running!r} runs now",
+                ))
+            elif not self._is_there(started, qualname):
+                program = "the running program" if running is None else f"the program {running!r}"
+                findings.append(self._finding(
+                    "blocker", spell_id,
+                    f"{program} has no {qualname!r}. Load after its classes are defined, or start under a new profile "
+                    "when it's gone for good",
+                ))
+        return findings
+
+    @staticmethod
+    def _program_name(path: object) -> Optional[str]:
+        """
+        Internal
+
+        Return the name by which a started file is known.
+
+        Contract:
+            - `shop` for `shop.py`, in whichever folder it lies.
+            - The file of every package that is started with `-m` is called `__main__.py`, so such a package is known by
+              the name of its folder.
+            - Reads a path of any system, because a record can come from another computer.
+
+        Args:
+            path: The path of the file, or None for a program without one, such as a notebook.
+
+        Returns:
+            Optional[str]: The name, or None without a file.
+        """
+        if path is None:
+            return None
+        file = PureWindowsPath(str(path))
+        return file.parent.name if file.stem == "__main__" else file.stem
+
+    @staticmethod
+    def _is_there(module: ModuleType, qualname: str) -> bool:
+        """
+        Internal
+
+        Return whether the load would find this class or function in the module.
+
+        Args:
+            module: The module of the started file.
+            qualname: The name of the class in it, such as `Outer.Inner`.
+
+        Returns:
+            bool: True when it's there. A class that is defined inside a function never is.
+        """
+        target: object = module
+        for part in qualname.split("."):
+            # The name is only known from the record, and the module is the user's own.
+            target = getattr(target, part, None)
+        return target is not None
 
     def _finding(
             self,
@@ -189915,7 +190025,7 @@ END FILE: src/melder/crystallizer/crystals/recorded_unit_state.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystals/spell_crystal.py
-CONTENT SHA256: e6629aed09cf294c6ce445dfb8ed611588b69abc4a3d484d2547c54d061fa89c
+CONTENT SHA256: 7e35ac4c6ea8144d3b941360c942141660253c7778c280c2e1b657fd7971ca77
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -189970,6 +190080,9 @@ class SpellCrystal(Cleanable):
           per-frame ids, where one spell id may be bound in several frames
           (0.2.8214)
         - resolves the root target module (crystal-side identity work)
+        - records what a worker process saves as its program would record it:
+          `multiprocessing` runs the started file again as `__mp_main__`, and
+          the crystal says `__main__` (0.2.8362)
         - DELEGATES the module-world analysis to `CrystalAnalyzer`
           (crystal_analysis subsystem) and CARRIES the returned
           `CrystalAnalysisResult` - per the V3 carrier law, crystals own
@@ -190250,7 +190363,9 @@ class SpellCrystal(Cleanable):
         # Plain values only; the enum is read off the Spell, never imported here.
         self._spellframe_kind: str = spell.spellframe_kind.name
         self._spellframe_module: Optional[str] = (
-            spellframe.__module__ if self._spellframe_kind == "contract" else None
+            SpellCrystal._recorded_module_name(spellframe.__module__)
+            if self._spellframe_kind == "contract"
+            else None
         )
         self._spellframe_qualname: Optional[str] = (
             spellframe.__qualname__ if self._spellframe_kind == "contract" else None
@@ -190537,7 +190652,9 @@ class SpellCrystal(Cleanable):
 
         Returns:
             str:
-                Canonical dotted module name for the root spell target.
+                Canonical dotted module name for the root spell target. It's
+                `__main__` for one from the started file, also in a worker
+                process.
         """
         self.check_cleaned()
         with self._lock:
@@ -190743,7 +190860,8 @@ class SpellCrystal(Cleanable):
 
         Returns:
             Optional[str]: `__module__` of the Protocol spellframe when the kind
-            is "contract"; None for a bare binding or a string category.
+            is "contract" (`__main__` for one from the started file, also in a
+            worker process); None for a bare binding or a string category.
         """
         self.check_cleaned()
         with self._lock:
@@ -191257,7 +191375,8 @@ class SpellCrystal(Cleanable):
         Returns:
             Tuple[Any, str, str, str, str]:
                 `(root_target, target_name, target_qualname, target_kind,
-                root_module_name)`.
+                root_module_name)`, with the module's name as it's recorded
+                (`_recorded_module_name`).
 
         Raises:
             ValueError:
@@ -191291,8 +191410,29 @@ class SpellCrystal(Cleanable):
             root_target_name,
             root_target_qualname,
             root_target_kind,
-            root_module_name,
+            self._recorded_module_name(root_module_name),
         )
+
+    @staticmethod
+    def _recorded_module_name(module_name: str) -> str:
+        """
+        Internal
+
+        Return the name under which every process of a program finds a module again.
+
+        Contract:
+            - Under `multiprocessing` with spawn, Python runs the started file again in each worker, and calls it
+              `__mp_main__` there. `__main__` is the same module in that worker, and the started file in the program
+              itself. So that name is recorded, and every process of the program can load what a worker has saved.
+            - Every other name stays as it is.
+
+        Args:
+            module_name: The name that the class or the Protocol gives for its module.
+
+        Returns:
+            str: The name for the record.
+        """
+        return "__main__" if module_name == "__mp_main__" else module_name
 
     # NOTE (S1 decomposition): module-path resolution, file-extension
     # resolution, synthetic-protocol detection, and root-module resolution
