@@ -193,7 +193,9 @@ For **"everything releases its references"** (D64):
 
 1. `Report` asks for `Storage`, which is another name for `SqlStorage`. `FileStorage` is bound as well. Conjure, and
    end the program. Let `Storage` mean `FileStorage`, and conjure again. `Report` gets a `FileStorage`.
-
+2. Meld a class that takes a `SpellContract` with no provider, and one built on it: both raise
+   `UnresolvedInputError`, naming the class, the parameter and the contract. With the value in the `override`,
+   both are built.
 ### Component: ConduitWard and Contracts
 
 **Signed off:** by the owner on 2026-12-29 (#519).
@@ -223,3 +225,41 @@ For wave 3 of #497, with D71 and D72:
 1. `limited_quantity` with 1: lease, lease once more with an `override`, and give both back. After that, a second
    lease at the same time is refused. With a limit of 2, three can be out one time after the same steps, and two once
    those are back.
+
+### Component: MutationResearch
+
+**Signed off:** by the owner on 2026-12-29 (#402).
+
+1. Make research unable to record a bind, and bind. The spell is bound, and the call raises and says so. A later
+   bind works.
+2. Stage a parent that isn't declared, and join the lane "default". Each is refused, and nothing changes.
+
+### Component: AR Runtime Surface (Nexus, Rift, RiftSpace)
+
+**Signed off:** by the owner on 2026-12-29 (#495).
+
+1. End a room with `rift.cleanup()`, and then with the last room of a world that Nexus made. The name is free,
+   and the world ends.
+2. End a room while a thread is inside. It waits, and raises when the thread stays.
+
+### Component: Nexus Descriptor And ACL Managers
+
+**Signed off:** by the owner on 2026-12-29 (#423).
+
+1. Open a room, and change the rules without naming a set. The open room and a new one follow it at once.
+2. Register a set of rules under the name of the world. It's refused, and the error says to leave the name out.
+
+### Component: ConduitCluster Auto-Sharing
+
+**Signed off:** by the owner on 2026-12-29 (#494).
+
+1. End a cluster with `cluster.cleanup()`. Its members meld, its name is free, and nothing is left listed.
+2. Call `delete_cluster` from inside a meld. It's refused, and the cluster is as before.
+
+### Component: Aether Singleton (Global Runtime)
+
+**Signed off:** by the owner on 2026-12-29 (#492).
+
+1. Bind a class under a spellframe, end the Aether, and drop the class. Nothing of Melder holds it, and the plan
+   caches are empty.
+

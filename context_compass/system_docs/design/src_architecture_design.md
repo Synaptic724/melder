@@ -119,8 +119,9 @@ part.
 
 They stand on #398 in full, under "Next questions".
 
-1. **When a service can't record a bind, does the bind raise all the same?** #402 waits for it. *Proposed:* yes, at
-   its end. The error says that the spell is bound, and which service doesn't have it.
+1. **When the Crystallizer or Nexus can't hear of a change, does the call raise all the same?** For research it
+   does, at its end (D78). *Proposed:* the same for them. The error says what is bound, and which service
+   doesn't have it.
 2. **How far does "nothing changes in an automatic world" reach?** *Proposed:* to each Spellbook. The world itself
    can still gain and lose whole roots.
 3. **From when on can people count on what is public?** *Proposed:* from 0.5 on, as in the roadmap.

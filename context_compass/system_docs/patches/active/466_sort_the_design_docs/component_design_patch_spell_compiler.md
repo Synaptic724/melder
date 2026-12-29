@@ -26,7 +26,7 @@
   - A `SpellContract` without a provider is a missing input like any other: the `override` of a meld can hand
     its value over, also on the class itself. The contract is answered by the Spellbook of the class that is
     melded. While nothing fills it, a meld that needs it raises before anything is built, and names the class,
-    the parameter and the contract (the owner, 2026-12-29, D83). *Not built yet:* #532.
+    the parameter and the contract (the owner, 2026-12-29, D83). Built in 0.2.8367 (#532).
 - **What people see:** At conjure, a report that names the spell, the parameter and what to write, and there is no
   conduit (D5). At a late bind, the same report. The spell stays bound, and can be melded once the cause is gone
   (D13). When a name in an annotation can't be found, the report says which one (*proposed*, not built yet).

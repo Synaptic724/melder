@@ -12,11 +12,11 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_components_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-29T18:07:02Z |
-| line_count | 267 |
+| generated_at | 2026-12-29T19:45:08Z |
+| line_count | 329 |
 | line_ending | lf |
-| content_sha256 | `ee5fe110c0dd6c54f1fd7b986fc5179d6364707463199cd09ec5f43e6f731933` |
-| sections | 6 |
+| content_sha256 | `b25f27f215da6e8358bf9579511de6d8d8f37beb9cd57816dc18ae09c897fbea` |
+| sections | 11 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
 before slicing. On any mismatch: STOP, do not slice, do not eyeball an
@@ -27,9 +27,14 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 14-267 | 2 | C3 Components Catalog |
+| 14-329 | 2 | C3 Components Catalog |
 | 16-127 | 3 | C3 Components Catalog > Component: Binding Pipeline (Bind, Spell, SpellIndex) |
 | 128-214 | 3 | C3 Components Catalog > Component: Spellbook Core (Binding and Conjure) |
-| 215-228 | 3 | C3 Components Catalog > Component: SpellCompiler and Validation Pipeline |
-| 229-255 | 3 | C3 Components Catalog > Component: ConduitWard and Contracts |
-| 256-267 | 3 | C3 Components Catalog > Component: Creations and SpellSpace |
+| 215-232 | 3 | C3 Components Catalog > Component: SpellCompiler and Validation Pipeline |
+| 233-259 | 3 | C3 Components Catalog > Component: ConduitWard and Contracts |
+| 260-272 | 3 | C3 Components Catalog > Component: Creations and SpellSpace |
+| 273-287 | 3 | C3 Components Catalog > Component: MutationResearch |
+| 288-298 | 3 | C3 Components Catalog > Component: AR Runtime Surface (Nexus, Rift, RiftSpace) |
+| 299-310 | 3 | C3 Components Catalog > Component: Nexus Descriptor And ACL Managers |
+| 311-320 | 3 | C3 Components Catalog > Component: ConduitCluster Auto-Sharing |
+| 321-329 | 3 | C3 Components Catalog > Component: Aether Singleton (Global Runtime) |

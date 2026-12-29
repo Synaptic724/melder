@@ -23,8 +23,9 @@ off, and then it stands in `src_components_design.md`.
   and the clusters. When ids only have to be unique in one world, it has a registry of its own for them (D7). It
   leaves order among changes to the Transaction Admission Plane. Only its clusters have an entry, "ConduitCluster
   Auto-Sharing".
-- **Spellbook** owns the spells of one Book, active, parked and borrowed, and its open bind windows. Its entry is
-  written out, after its canvas. What a bind tells the others (#402) waits for question 1 on #398.
+- **Spellbook** owns the spells of one Book, active, parked and borrowed, and its open bind windows. Its entry
+  is written out, after its canvas. What a bind tells the others is decided for research (D78), and open for the
+  other services.
 - **Binding Pipeline** owns the identity of a spell, how it's bound, and the index, which says which version is
   active. Spellbook changes that at a notch. Its entry is written out, after its canvas.
 - **SpellCompiler** owns what each step of its work found out about a spell, and the result of the check. It has a
@@ -90,7 +91,7 @@ yet. *Proposed:* what isn't listed here needs a change of this list first.
 Each with how somebody would see it broken.
 
 - **The structure is right, and never stuck** (D1). Broken when two records contradict each other, or a call waits
-  without an end. *Not kept today:* #392 and #402.
+  without an end. *Not kept today:* #392.
 - **Fixing one spell never stops the others** (D17). Broken when a meld waits for a spell that it doesn't need.
 - **The meld path stays as it is** (D18). Broken when a warm meld gets slower than in the version before, measured
   with the old version run twice as the control.

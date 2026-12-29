@@ -275,7 +275,7 @@ afterward does.
 
 A note of 2026-12-29 (#492): the two caches of compiled plans are released at the end of the Aether. Keeping
 them for the process was turned down, although a restart in one process takes longer: 3.0 seconds instead of 1.8
-for 120 classes. Approved by the owner, not built yet.
+for 120 classes. Built in Melder 0.2.8367.
 
 ### D54. Disposal methods that a bind names are called, whatever was bound
 
@@ -612,8 +612,8 @@ simple. Built in Melder 0.2.8362. Revisit with #524.
 When MutationResearch can't record a bind, a parked bind or a notch, the change is finished, and then the call
 raises, saying what is bound, that research has no record of it, why, and the way out. The calls that make the
 mistake in the first place are refused. It holds for research alone: what the Crystallizer and Nexus do when
-they can't hear of a change is still open. Turned down: returning as usual with a line in the log. *Not built
-yet.*
+they can't hear of a change is still open. Turned down: returning as usual with a line in the log. Built in
+Melder 0.2.8367.
 
 ### D79. A direct cleanup of a room or a cluster does the whole job
 
@@ -621,7 +621,7 @@ yet.*
 
 `rift.cleanup()` does all that `remove_rift` does: it waits for the threads that are inside, up to the
 configured time, and raises when they stay, and a world that Nexus made for its rooms ends with its last room.
-`cluster.cleanup()` does all that `delete_cluster` does. Neither is refused. *Not built yet.*
+`cluster.cleanup()` does all that `delete_cluster` does. Neither is refused. Built in Melder 0.2.8367.
 
 ### D80. Recording loads no module
 
@@ -654,7 +654,8 @@ that names the broken package.
 A `SpellContract` without a provider is a missing input like any other: the `override` of a meld can hand its
 value over, also on the class itself. The contract is answered by the Spellbook of the class that is melded.
 While nothing fills it, a meld that needs it raises before anything is built, and names the class, the parameter
-and the contract. It takes the place of the gate of 2026-10-16, which refused the class itself. *Not built yet.*
+and the contract. It takes the place of the gate of 2026-10-16, which refused the class itself. Built in Melder
+0.2.8367.
 
 ## Rooms
 
@@ -698,7 +699,7 @@ everybody in a world. *Not kept today:* on 2026-04-21, a task took the choice ou
 that is on record. Since then, every Rift reads a set that has the name of its world (#423).
 
 A note of 2026-12-29 (#423): a room reads "default" again. A set of rules that somebody has registered under the
-name of the world is refused until a Rift can choose its set (#427). Approved by the owner, not built yet.
+name of the world is refused until a Rift can choose its set (#427). Built in Melder 0.2.8367.
 
 ### D50. A rule above closes everything below it
 

@@ -35,7 +35,7 @@
     hidden, because a hidden spell can stand in the same file.
   - A room reads one set of rules for each world: the one that its Rift has chosen, or "default" (D45). A change
     takes hold at once in every room that reads that set. When it names none, it changes "default". *Not kept
-    today:* #423 and #427.
+    today:* #427. Built in 0.2.8367 (#423).
   - A rule above closes everything below it (D50). So a hidden world hides its conduits and its spells, and a denied
     member stands in no list, and no command reaches it. *Not kept today:* #425.
 - **What people see:** A read leaves out what is hidden, and doesn't say so. Whoever wants to know asks what is
@@ -60,7 +60,7 @@
   | The access rules, and the descriptions of worlds | Nexus | One for all, each with its own lock | With Nexus |
   | The record of the worlds that Nexus made | Nexus | One for all, with its own lock | With Nexus, which only lets go of them |
 - **How we'll know:** "Its checks", below
-- **State:** Built. Known differences: #419, #421, #423, #424, #425 and #427. #428 collects them, with four more
+- **State:** Built. Known differences: #419, #421, #425 and #427. #428 collects them, with four more
   that have no ticket of their own. In a codegen room, the rules about conduits and spells don't hold for room
   code yet (D31, #338).
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
@@ -89,7 +89,7 @@ call). `Store` and `Vault` stand in one file. The room may see `Store` with its 
 For **"a room reads one set of rules"** (D45) and **"a rule above closes everything below it"** (D50):
 
 6. Open a room, and then hide `Store` without naming a set. It's gone from that room at once, and from the next one.
-   *Today*, the change is accepted, and `Store` still shows (#423).
+   As today since 0.2.8367 (#423).
 7. One world has two sets, and a Rift for each. Each room follows its own set. A Rift that names none follows
    "default". *Today*, no Rift can choose (#427).
 8. Hide the world. None of its conduits and spells shows, in any call. A rule that opens one of its spells is

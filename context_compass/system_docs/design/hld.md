@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 43, of 2026-12-29.
+**Signed off:** Not yet. This is a draft. It's draft 44, of 2026-12-29.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 43. Not signed off |
+| Status | Draft 44. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -420,8 +420,7 @@ it has what it knows and what it decides.
    #398).
 8. The Crystallizer doesn't follow a new link policy, so a checkpoint made afterward doesn't have it.
 9. A bind and a notch tell the others while they are still in the middle. When one of them fails, the rest is
-   skipped. A wrong parent that somebody has staged in MutationResearch then stops every bind of something new in
-   the process. And when the research record of a notch fails, lender and borrower can't meld any more (#402).
+   skipped. For research it was repaired in 0.2.8367 (#402, D78).
 10. `unrestricted_module_mutations`, a setting of MutationResearch, is required, and nothing reads it.
 11. Repaired in 0.2.8358 (#403, #405).
 12. Repaired in 0.2.8358 (#404).
@@ -442,7 +441,7 @@ it has what it knows and what it decides.
     `whitelist_all`, a spell that was bound with `block` still can't be borrowed in the ordinary way (#422).
 20. The rules of a room don't hold everywhere (#428). What a rule hides still comes out in some places: the code of
     a class (#419), and descriptions and permissions in the calls over several worlds (#421). Three rules hide
-    nothing (#425). A change of the rules that names no set takes no effect once a room has been opened (#423). And
+    nothing (#425). A change of the rules that names no set was ignored by open rooms until 0.2.8367 (#423). And
     the README says that a static room can change nothing. It creates and links nothing, but it can use live
     objects, and that is meant (D52, #428). The docs promise that a room learns what is withheld by its name, and
     never what's inside.
@@ -476,8 +475,7 @@ it has what it knows and what it decides.
     Spellbook, 2). And two arguments of `configure_aether_frame` raise whatever somebody passes, in a Book that was
     made without a configuration (3).
 32. Repaired in 0.2.8361 (#464).
-33. One thing doesn't keep the cleanup rule (D64), by reading and not run: two caches of compiled plans have no
-    owner. They keep up to 4,096 entries each for as long as the process runs (#492).
+33. Repaired in 0.2.8367 (#492).
 
 ## 6. Delivery and operation
 
@@ -610,3 +608,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   stops no bind (D81, D82).
 - 2026-12-29, draft 43, melder_architect: the owner decided that a SpellContract without a provider is a missing
   input (D83, #532).
+- 2026-12-29, draft 44, melder_architect: wave 5 is built (0.2.8367) and its signed lines are worked into the
+  component design.

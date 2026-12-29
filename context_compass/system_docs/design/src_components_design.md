@@ -200,7 +200,7 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
   | Its settings | The Book, unless its world shares one set | One for all | Ended with the Book. Shared ones are only let go of |
   | Its cache of plans | The Book | One for all | Ended with the Book |
 - **How we'll know:** its checks in `tests_components_design.md`.
-- **Known differences:** #294 and #402. Without a ticket yet: canvas 2, 3, 4, 7, 9 and 11, the Book's own bind
+- **Known differences:** #294. Without a ticket yet: canvas 2, 3, 4, 7, 9 and 11, the Book's own bind
   hooks after conjure, and conjure hooks that run while the Book is locked. What a bind tells the others, and
   what happens when one of them fails, is open (#398).
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
@@ -220,6 +220,10 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
   kind of world, and what each constructor parameter means are unchanged: what it asks for, what a `SpellMap` or a
   `SpellContract` names, and the plain values that its `override` hands over. Otherwise all plans of the Book are made
   anew. In doubt, plans are made anew.
+- **Contracts:** a `SpellContract` without a provider is a missing input like any other: the `override` of a
+  meld can hand its value over, also on the class itself. The contract is answered by the Spellbook of the class
+  that is melded. While nothing fills it, a meld that needs it raises before anything is built, and names the
+  class, the parameter and the contract (D83). Built in Melder 0.2.8367.
 - **What people see:** nothing is said when plans are made anew. Two mistakes that a first start refuses can go
   unnoticed on a later one: a `SpellMap` that names another ready object under the old binding name, and two consumers
   that give one shared object equal lists, and later different ones.
@@ -265,3 +269,61 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
     again (D75).
 - **Known differences:** none for these lines.
 - **Why:** `decisions/INDEX.md`, D43 and D75. Built in Melder 0.2.8363.
+
+### Component: MutationResearch
+
+- **Signed off:** 2026-12-29, #402 (D78), the lines below, approved with the plan of wave 5 of #497. The rest of
+  the entry isn't signed yet.
+- **Promises:**
+  - When research can't record a bind, a parked bind or a notch, the change is finished, and then the call
+    raises: it says what is bound, that research has no record of it, why, and the way out. A window records
+    every bind that research can record, and its error names each that it couldn't; a failed check of the window
+    doesn't hide it.
+  - A call that would make research fail, such as staging a parent that isn't declared, or joining the lane
+    "default", is refused.
+  - It holds for research alone. What the Crystallizer and Nexus do when they can't hear of a change is open.
+- **Known differences:** none for these lines.
+- **Why:** `decisions/INDEX.md`, D78. Built in Melder 0.2.8367.
+
+### Component: AR Runtime Surface (Nexus, Rift, RiftSpace)
+
+- **Signed off:** 2026-12-29, #495 (D79), the lines below, approved with the plan of wave 5 of #497. The rest of
+  the entry isn't signed yet.
+- **Promises:**
+  - `rift.cleanup()` does all that `remove_rift` does: it waits for the threads that are inside, up to the
+    configured time, and raises when they stay. A world that Nexus made for its rooms ends with its last room. A
+    direct cleanup isn't refused.
+- **Known differences:** none for these lines.
+- **Why:** `decisions/INDEX.md`, D79. Built in Melder 0.2.8367.
+
+### Component: Nexus Descriptor And ACL Managers
+
+- **Signed off:** 2026-12-29, #423, the lines below, approved with the plan of wave 5 of #497. The rest is a
+  draft in `system_docs/patches/active/466_sort_the_design_docs/`, and isn't signed off yet.
+- **Promises:**
+  - A room reads the set of rules called "default" (D45), and a change of the rules takes hold at once, in every
+    open room and in every new one.
+  - A set of rules that somebody has registered under the name of the world is refused, until a Rift can choose
+    its set (#427).
+- **Known differences:** none for these lines.
+- **Why:** `decisions/INDEX.md`, D45 and its note of 2026-12-29. Built in Melder 0.2.8367.
+
+### Component: ConduitCluster Auto-Sharing
+
+- **Signed off:** 2026-12-29, #494 (D79), the lines below, approved with the plan of wave 5 of #497. The rest is
+  a draft in `system_docs/patches/active/436_conduit/`, and isn't signed off yet.
+- **Promises:**
+  - `cluster.cleanup()` does all that `delete_cluster` does. A call that is refused changes nothing.
+  - Only one thread ends a cluster: another cleanup or delete returns meanwhile.
+- **Known differences:** none for these lines.
+- **Why:** `decisions/INDEX.md`, D79. Built in Melder 0.2.8367.
+
+### Component: Aether Singleton (Global Runtime)
+
+- **Signed off:** 2026-12-29, #492, the lines below, approved with the plan of wave 5 of #497. The rest of the
+  entry isn't signed yet.
+- **Promises:**
+  - The two caches of compiled plans that the process shares are released at the end of the Aether, and so is
+    the cache of names that holds classes of the program. A restart in the same process takes longer for it.
+- **Known differences:** none for these lines.
+- **Why:** `decisions/INDEX.md`, D64 and its note of 2026-12-29. Built in Melder 0.2.8367.
