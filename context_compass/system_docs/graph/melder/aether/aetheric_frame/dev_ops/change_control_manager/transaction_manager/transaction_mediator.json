@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_mediator.py",
- "source_sha256": "5086d10000f7feaf408d2dce9367cacceafa5b1524155e392f548e840c85614f",
+ "source_sha256": "f56141b5c97a97dbf5a4d6e56c22fd8079fd86224cf24663554fb4684354fd20",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_mediator": {
@@ -48,13 +48,14 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "659374c10d99d305dfbe5c2392ddef6ec4386a9a223a796a0da7f17bdf0c3510",
+   "span_sha256": "440d943970ddb97cd7e7f67aa4f40fa7960d42372a5694cac8de31b9bcafc54d",
    "role": "Frame-local live transaction session mediator above admitted requests and staged mutations.",
    "responsibilities": [
     "creates or joins root transaction sessions for same-thread nested work",
     "waits on scope-local admission retry when requests are blocked by overlapping claims",
     "routes transaction strategy start/end/commit-delta hooks before root commit or abort finalization",
-    "writes exactly one ChangeRecord at every root end through its borrowed record_change_fn, after the strategy's on_end in a nested finally, with outcome committed, aborted or failed fixed by the branch that completed; a refused admission, a nested leave and a session that never ends write none, and a record-write failure propagates (_finalize_root_session, _write_change_record, _change_record_for; 0.2.8335)"
+    "writes exactly one ChangeRecord at every root end through its borrowed record_change_fn, after the strategy's on_end in a nested finally, with outcome committed, aborted or failed fixed by the branch that completed; a refused admission, a nested leave and a session that never ends write none, and a record-write failure propagates (_finalize_root_session, _write_change_record, _change_record_for; 0.2.8335)",
+    "ends a transaction as failed after any BaseException, when its strategy's start raises and at commit, and lets the interrupt go on (0.2.8357, GitHub #483)"
    ],
    "owns_state": [
     "_wait_condition",
@@ -67,7 +68,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "659374c10d99d305dfbe5c2392ddef6ec4386a9a223a796a0da7f17bdf0c3510"
+   "semantics_authored_against": "440d943970ddb97cd7e7f67aa4f40fa7960d42372a5694cac8de31b9bcafc54d"
   }
  },
  "edges_out": [

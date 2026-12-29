@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_cluster.py",
- "source_sha256": "6d4b80a86d49a4437d9fd51329539048cf07026e23c7999aaaf7016b061acaa8",
+ "source_sha256": "ccc2b299fbed992a41bd98b2cb9cc7cc2a8781652643cbd31550fa1fb82abe37",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_cluster": {
@@ -66,7 +66,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "27e9c88be8900c0feef76fce8c24279457ce836b5f483aa9569340d7a67d5e46",
+   "span_sha256": "aac023eb2d2aacde7810cc43b8cdac9dae0dd7a976e886d0a19c99af9ea225b7",
    "role": "Cluster-local conduit membership and shared-root manager.",
    "responsibilities": [
     "tracks conduit membership by cluster",
@@ -78,7 +78,8 @@
     "join, leave, elect and unelect each run in their own change-control transaction; other share and unshare calls open one cluster_link transaction for each shared spell of a pair",
     "a share or unshare that fails for one spell or peer is swallowed and the pass goes on",
     "cleanup, and so ConduitCloud.delete_cluster, removes no contract between former members",
-    "emits a ClusterCrystal on membership, share and leader changes, and records its removal, when the Crystallizer is activated"
+    "emits a ClusterCrystal on membership, share and leader changes, and records its removal, when the Crystallizer is activated",
+    "refuses unelect_leader from inside a meld of a member at once, with nothing changed (0.2.8357, GitHub #473)"
    ],
    "owns_state": [
     "members",
@@ -94,7 +95,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "27e9c88be8900c0feef76fce8c24279457ce836b5f483aa9569340d7a67d5e46"
+   "semantics_authored_against": "aac023eb2d2aacde7810cc43b8cdac9dae0dd7a976e886d0a19c99af9ea225b7"
   }
  },
  "edges_out": [

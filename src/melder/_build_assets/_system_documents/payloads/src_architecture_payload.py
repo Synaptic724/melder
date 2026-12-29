@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 7466
-CONTENT_SHA256 = '70949a0ad1e49449d94b90478e95929a0d2afe3df0cc3e23ae72240273d13d26'
+LINE_COUNT = 7484
+CONTENT_SHA256 = '966dcaa19c7033007f29d6a8b8d69d8bc55eb8ef2fd5180b49e1a47d769717b5'
 
 TEXT = """# Src Architecture (C4)
 
@@ -1261,7 +1261,7 @@ changes after conjure, and before conjure no consumer is marked, because conjure
      src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:800-837 (`_gate_transfer_impacts`)
    - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2783-2841 (`_invalidate_contract_consumers`), called by the
      sever at src/melder/aether/conduit/conduit_ward/conduit_ward.py:1233-1248 (`_remove_contract`), and at a root's end
-     by src/melder/aether/conduit/conduit_ward/conduit_ward.py:1458-1497 (`_sever_all_linked_conduits`)
+     by src/melder/aether/conduit/conduit_ward/conduit_ward.py:1493-1539 (`_sever_all_linked_conduits`)
    - src/melder/aether/conduit/conduit.py:7406-7493 (`validate_resolution`) and
      src/melder/aether/conduit/conduit.py:7627-7769 (`_validate_pending`, `_pending_validation_targets`)
 
@@ -1721,7 +1721,8 @@ to report.
    Creations, clear hooks, logger last, and
    then raise the collected disposal failures as one ExceptionGroup (0.2.8203). A root first closes every creation
    gate it owns - its own, its lessers' and its Book's indexes' - so a meld that arrives afterwards is refused, and
-   gives the melds already inside up to one second (0.2.8331, C10 of GitHub #209; Operational Invariants). A lesser's
+   gives the melds already inside up to one second (0.2.8331, C10 of GitHub #209; Operational Invariants), which running
+   checks share (0.2.8357, GitHub #415); its links end before the ward takes its own lock. A lesser's
    ward also takes the lesser out of its parent's lesser registry, so it does not resolve by
    id (0.2.8319, GitHub #354). On a lesser, `cleanup()` is the pool return of the Create Lesser Conduit sequence.
 2. `Spellbook.cleanup()` cleans spells and SpellIndex keys - its parked versions and the indexes only they
@@ -2242,15 +2243,15 @@ each entry in `src_components.md`; this list is the set that crosses components.
   NOTE in `Conduit.meld` records the split that would win it back - `spell_id` and `spell_index_id` moved into a
   `specialized_meld`, an estimated 12 to 22 ns a call. The index form costs 468 ns a warm automatic meld and 739 ns a
   dynamic one. Locks: the resolver's reads take none; a dynamic `Conduit.meld` holds its creation-gate ticket across
-  the read, which a notch drains first, while an automatic conduit, a SpellSpace and `managed_spell_meld` read without
-  it, so a read racing a notch's park and promotion can miss the index, as a name meld misses its address. In a spell
-  space the check and the build that follow can fail too, and then the version can't be melded until the next notch
-  (`SpellSpace.meld`; run, GitHub #481); the error
-  paths read a parked version's index under that version's own lock. No lock or lock-order edge is added. An
-  index-link borrower melds a version its lender staged after conjure and notched to, in every meld form and before
-  the lender has melded it (0.2.8333, C9 of GitHub #209): the notch makes the borrower's copy of it active and
-  registers that copy with the RiskManager, so the borrower's first meld compiles the version through the meld-time
-  gate (Data Flows and Sequences, step 7 of the SpellIndex mutation entry; Failure Modes and Error Paths).
+  the read, which a notch drains first, while an automatic conduit, a spell space of an automatic world and
+  `managed_spell_meld` read without it, so a read racing a notch's park and promotion can miss the index, as a name meld
+  misses its address. A spell space of a dynamic world holds a ticket at its root conduit's gate from before the read
+  until the meld returns, as a conduit does, so no notch lands between (0.2.8357, GitHub #481); the error paths read a
+  parked version's index under that version's own lock. No lock or lock-order edge is added. An index-link borrower
+  melds a version its lender staged after conjure and notched to, in every meld form and before the lender has melded it
+  (0.2.8333, C9 of GitHub #209): the notch makes the borrower's copy of it active and registers that copy with the
+  RiskManager, so the borrower's first meld compiles the version through the meld-time gate (Data Flows and Sequences,
+  step 7 of the SpellIndex mutation entry; Failure Modes and Error Paths).
   EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.meld`, `Conduit._meld_by_spell_index_id`,
   `Conduit.managed_spell_meld`, `src/melder/aether/conduit/spell_space/spell_space.py:SpellSpace.meld`,
   `SpellSpace._meld_by_spell_index_id`,
@@ -3562,6 +3563,24 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/aetheric_frame/conduit_cloud.py:ConduitCloud.remove_conduit_from_cluster` and
   `ConduitCloud.get_clusters_for_conduit`.
 
+### Changes and running melds: a thread that is inside gets in again
+
+- A change closes the gates of every lineage it touches in one call (`close_and_drain_conduit_lineages`): it marks them
+  all as its own, closes them, and only then waits, with one limit for all and a look every millisecond (0.2.8357,
+  GitHub #473). A thread that holds a ticket at one of them gets into any of them again, so a constructor that melds
+  goes on while another thread's notch waits for it. Each door notes its gate in a local variable `entered_gate`, and
+  only a thread that would have to wait looks for it; only the thread itself counts. A terminal close refuses it like
+  any other.
+- A change that would wait for its own meld raises RuntimeError at once, before it claims anything: `notch_spell`,
+  `upgrade_to_normal`, a cluster's `unelect_leader`, and a new Spellbook for an existing conduit.
+- A transaction ends as failed after any BaseException, at its start and its commit too, and the interrupt goes on
+  (GitHub #483). A gate that has ended is passed over, so no other gate of the lineage stays closed (#479).
+- Not covered: a constructor that binds or links while another thread's notch waits for its meld still waits the 30 s,
+  and so does one that lets another thread meld and waits for it (GitHub #473).
+  EVIDENCE: `src/melder/utilities/synchronization/creation_gate.py:CreationGate`,
+  `src/melder/utilities/synchronization/creation_gate_controller.py:CreationGateController.close_and_drain_conduit_lineages`
+  and `src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_mediator.py`.
+
 ### Teardown closes creation gates first
 
 - A root's teardown closes its creation gates before anything else ends, and its Book's teardown ends its indexes'
@@ -3654,19 +3673,18 @@ each entry in `src_components.md`; this list is the set that crosses components.
 - Cross-object locks (0.2.8231): a reader and a writer of one map take the same lock, or the reader takes a view its
   writers publish whole. The owner-side index emissions (`ConduitWard._emit_index_notch`, `_emit_index_destroy`,
   `_emit_index_member_added`, `_emit_index_member_removed`) walk the ward's contract registry under the ward lock, the
-  lock link and sever write it under. The end of a linked root is the exception: it writes both wards' registries
-  without the peer ward's lock, so a walk on the peer's side can meet a change (`_sever_all_linked_conduits`; run,
-  GitHub #415). The walks run after the owner's transaction has ended (notch, index moves,
-  bind_inactive) or with none (`Conduit.cleanup_spell`), so the frame mediator, which serializes LINK/UNLINK against
-  those transactions, never orders them against a link or sever. Contract detail maps are read and written under the
-  contract lock (`_contract_member_spell` included); the borrower reads answer by key first, and the contract listing
-  resolves ids through the Book (`_find_contracted_spell_by_id`, `find_spell_by_spell_id`), never through the Conduit
-  lookups, whose conduit lock taken under the ward lock deadlocked with link and sever (conduit lock, then ward
-  locks). `Conduit.cleanup_spell` emits the index destroy that `Spellbook._dispose_spell` reports from its decision
-  under the Book lock; it first releases the version from every contract of the Book's root ward
+  lock link and sever write it under - at the end of a linked root too, which since 0.2.8357 ends each link under
+  both wards' locks (`_sever_all_linked_conduits`, GitHub #415). The walks run after the owner's transaction has ended
+  (notch, index moves, bind_inactive) or with none (`Conduit.cleanup_spell`), so the frame mediator, which serializes
+  LINK/UNLINK against those transactions, never orders them against a link or sever. Contract detail maps are read and
+  written under the contract lock (`_contract_member_spell` included); the borrower reads answer by key first, and the
+  contract listing resolves ids through the Book (`_find_contracted_spell_by_id`, `find_spell_by_spell_id`), never
+  through the Conduit lookups, whose conduit lock taken under the ward lock deadlocked with link and sever (conduit
+  lock, then ward locks). `Conduit.cleanup_spell` emits the index destroy that `Spellbook._dispose_spell` reports from
+  its decision under the Book lock; it first releases the version from every contract of the Book's root ward
   (`_emit_spell_disposed`, under the ward lock). Lock orders: ward -> contract -> Book (as sever), ward -> Book (as
-  link), frame -> SpellIndex; nothing these walks run under a ward lock takes a conduit, frame or Aether lock, so
-  frame teardown (frame -> conduit -> ward) closes no cycle with them, and links are same-frame only.
+  link), frame -> SpellIndex; nothing these walks run under a ward lock takes a conduit, frame or Aether lock, so frame
+  teardown (frame -> conduit -> ward) closes no cycle with them, and links are same-frame only.
   EVIDENCE: `src/melder/aether/conduit/conduit_ward/conduit_ward.py:ConduitWard._emit_index_destroy`,
   `ConduitWard._get_spells_in_contract_by_conduit`, `src/melder/aether/conduit/conduit.py:Conduit.cleanup_spell`
   and `src/melder/aether/spellbook/spellbook.py:Spellbook._dispose_spell`.

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/unelect_conduit_cluster_leader_transaction_strategy.py",
- "source_sha256": "35ccff2a4ebb8cfc67dace241d131db9cc5b6e53abd0979f29d0d51fc4eefc84",
+ "source_sha256": "04820512db1b0333e6547b239c2363aed7011268d8fec18fc10489850095cf0b",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.unelect_conduit_cluster_leader_transaction_strategy": {
@@ -34,7 +34,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "8cc43eff9239f49d8c5de9a5a5351fdf3d6a731bbdb0605a35bdb228f3412ace",
+   "span_sha256": "da59fb4c082903c5a16265c22174223ec9bb1b0bc6b406caca797bb0801f9c78",
    "include": true,
    "role": "Deactivation half of the leader layer and the heavier twin of election: active -> inert, so readers may be in flight and the store must not be re-targeted underneath them.",
    "responsibilities": [
@@ -45,7 +45,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "8cc43eff9239f49d8c5de9a5a5351fdf3d6a731bbdb0605a35bdb228f3412ace"
+   "semantics_authored_against": "da59fb4c082903c5a16265c22174223ec9bb1b0bc6b406caca797bb0801f9c78"
   }
  },
  "edges_out": [

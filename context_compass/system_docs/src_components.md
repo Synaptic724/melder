@@ -597,8 +597,8 @@ because a notch may have parked it since. `_wait_for_running_checks` holds no Bo
 warns and goes on. An index move and `bind_inactive` pass no `wait_until`; the Book's teardown doesn't go through
 `_destroy_spell_index` and waits for no check. A thread doesn't wait for its own checks, checks that start later
 aren't waited for, and nothing waits for the cleanup. Not covered: a whole-Book check that begins while the spell is
-leaving the lists, another change to the Book during such a check (#392), and the end of a lender's whole root
-(#415).
+leaving the lists, and another change to the Book during such a check (#392). Since 0.2.8357 the end of a lender's whole
+root lets earlier checks end too, within its one second (GitHub #415).
 EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.cleanup_spell`, `Spellbook._dispose_spell`,
 `Spellbook._cleanup_and_remove_spell`, `Spellbook._destroy_spell_index`, `Spellbook._release_unwound_gate`,
 `Spellbook._refuse_spell_cleanup_where_bind_is_refused`, `Spellbook._bind_family_disabled_for_current_posture`,
@@ -5478,12 +5478,13 @@ Lifecycle/Cleanup:
     (#436).
   - Not kept today: the ward ends before the store, so a consumer that takes a `SpellContract` is not disposed
     (#403); only failures of the facade, ward, spaces and store are raised, others are logged or abort the rest; a
-    spell space another thread holds open outlives the conduit (#474); a pooled child can get itself as its own
-    child (#480).
+    pooled child can get itself as its own child (#480).
 - Root cleanup (and a lesser's permanent cleanup) fires hooks, tears down Meld, ConduitWard, SpellSpaces
   and Creations, and raises the collected disposal failures last (0.2.8203); the ward lets go of the
   logger that it borrows (0.2.8355; until then it ended it). A root first
-  closes every creation gate it owns and gives the melds inside up to one second (0.2.8331). A lesser's
+  closes every creation gate it owns and gives the melds inside up to one second (0.2.8331), and what is left of it to
+  running checks before its Book is cleaned; a conduit that ends for good also ends the spell spaces that other threads
+  hold (0.2.8357, GitHub #415, #474). A lesser's
   soft cleanup is its pool return: descendants, SpellSpaces, own store, retirement or detach, hooks, pool,
   then its disposal failures. `with conduit:` runs that cleanup at block exit.
 - Upgrade retains Creations, detaches the former parent reciprocally and replaces Book/Meld/Space
@@ -5493,7 +5494,8 @@ Concurrency/Threading:
 - Internal RLock guards conduit operations.
 - `with conduit:` takes no lock (0.2.8203); `cleanup()` holds the conduit lock for the pool return or teardown.
 - `CreationGate` uses an internal RLock and Event to block/unblock meld calls
-  and a per-gate ticket deque for active meld tracking and close-and-drain.
+  and a per-gate ticket deque for active meld tracking and close-and-drain. A thread that is inside gets in again while
+  a change holds the gates closed, and a change that would wait for its own meld raises at once (0.2.8357, #473).
 - A root's teardown closes its gates terminally - its lineage's and its Book's indexes' - before it waits on any,
   then waits under one deadline of one second while it holds the conduit lock, which no meld takes
   (`_close_gates_for_teardown` -> `CreationGateController.close_for_teardown`; 0.2.8331, C10 of GitHub #209).
@@ -5912,9 +5914,9 @@ Failure Modes:
   EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:693-700 (remeasured 2026-12-06 at 0.2.8322).
 
 Concurrency detail:
-- Ordered two-ward locking covers creation and `_sever_link`, and not the end of a root: there
-  `_sever_all_linked_conduits` ends each link with its own ward's lock held and without the peer ward's
-  (`ConduitWard.cleanup`; run by melder_1 on 0.2.8355, open in GitHub #415). `_sever_link`
+- Ordered two-ward locking covers creation, `_sever_link` and, since 0.2.8357, the end of a root: there
+  `ConduitWard._held_without_links` ends the links before the ward takes its own lock, each under both wards' locks, and
+  goes round again when a link arrives meanwhile (GitHub #415). `_sever_link`
   takes `SafeGuard(self._lock, target_conduit._conduit_ward._lock)` before it
   looks for the contract.
   EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:1079-1104
@@ -6101,7 +6103,7 @@ then propagates. `__exit__` of a space released or destroyed inside its own bloc
 returns, so an owner cleaned inside its own managed space does not make that exit raise "stack
 corruption".
 EVIDENCE: `src/melder/aether/conduit/spell_space/spell_space.py:SpellSpace.__exit__`, `SpellSpace.cleanup`,
-`SpellSpace._cleanup_for_destroy`, `SpellSpace._refuse_released`,
+`SpellSpace._cleanup_for_destroy`, `SpellSpace._refuse_released`, `SpellSpace.end_with_conduit`,
 `src/melder/aether/conduit/spell_space/spell_space_pool.py:SpellSpacePool.release` and
 `src/melder/aether/conduit/spell_space/spell_space_thread_state.py:SpellSpaceThreadState.discard_expected`.
 
@@ -6932,8 +6934,8 @@ Lifecycle/Cleanup:
   - Order: it deletes its fields and ends the compiler system afterward. A second call returns; a later meld raises
     AttributeError.
   - Not kept today: a lesser going back to its pool keeps its cache, and with it any object passed as `spell=`
-    (run); a creation context's cleanup swallows errors (#439); the cache can grow past its limit (#477);
-    `SpellContract` and `SpellMap` cleanup empty the caller's own `override`.
+    (run); a creation context's cleanup swallows errors (#439); `SpellContract` and `SpellMap` cleanup empty the
+    caller's own `override`.
 - Cleanup clears the spellbook references, the lookup caches and the compiler system; creation contexts end with
   their spell.
 
@@ -8223,6 +8225,9 @@ Concurrency/Threading:
   `deadline = time.monotonic() + timeout`, then
   `while self.has_active_tickets(): ... time.sleep(interval)`. Defaults are
   `timeout=30.0` and `interval=0.1`.
+  A change does not go this way: it closes all gates of its lineages through
+  `CreationGateController.close_and_drain_conduit_lineages`, with one limit of 30 s for all of them and a look every
+  millisecond, and opens them with `open_conduit_lineage` (0.2.8357).
   So a single conduit with a stuck in-flight ticket STALLS EVERY OTHER DEVOPS
   PLANE OPERATION for up to thirty seconds, because they all need the same
   `_lock` that the waiter is holding. On expiry the gate raises
@@ -11286,13 +11291,17 @@ Purpose:
 - Refuse use of a SpellSpace outside its lease (0.2.8203).
 Contract/Interface:
 - `SpellSpace.meld()` and `purge()` read `_released` first and call `_refuse_released()` when it is set:
-  SpellSpaceScopeError for a space released to its pool, the cleaned RuntimeError after destroy. A
-  leased space then runs through its own SpellSpaceMeld door (the warm lanes, or `SpellSpaceMeld.meld`);
-  it need not be the top of its thread's stack.
+  SpellSpaceScopeError for a space released to its pool or ended with its conduit, the cleaned RuntimeError after
+  destroy. A conduit that ends for good disposes the objects of spaces that other threads hold and marks them ended
+  (`SpellSpace.end_with_conduit`); the thread inside takes the space apart when it leaves (0.2.8357, GitHub #474). In a
+  dynamic world a meld holds a ticket at the root conduit's gate from the lookup to its end (GitHub #481). A leased
+  space then runs through its own SpellSpaceMeld door (the warm lanes, or `SpellSpaceMeld.meld`); it need not be the top
+  of its thread's stack.
 - `SpellSpacePool.release()` sets the flag; `acquire()`/`prepare_object()` and `acquire_untracked()`
   clear it.
 Data Structures:
-- The space id and one bool lease flag, `_released`; no version counter.
+- The space id and one bool lease flag, `_released`; no version counter. The pool keeps a set of the spaces that it
+  has made until each is destroyed (`spaces_in_use`, `forget`; 0.2.8357).
 Concurrency/Threading:
 - No lock on the check: the leasing thread and the pool write the flag, and the idle-deque hand-off
   orders it for the next lease.
@@ -12988,7 +12997,8 @@ src/melder/aether/conduit/conduit.py:7627-7769 and src/melder/aether/conduit/mel
 
 ### Flow: Root Transaction End -> ChangeRecord
 0.2.8335 (GitHub #372).
-1. A root session ends through the close primitives -> `TransactionMediator._finalize_root_session(session)`:
+1. A root session ends through the close primitives -> `TransactionMediator._finalize_root_session(session)` (it,
+   and `_start_strategy_transaction`, end the transaction after any BaseException; 0.2.8357, GitHub #483):
    `outcome = ChangeRecord.OUTCOME_FAILED`; abort-only -> abort pipeline, `mark_aborted`, orchestrator abort,
    `outcome = OUTCOME_ABORTED`; otherwise `mark_committing`, commit pipeline, `_apply_strategy_commit_delta`,
    orchestrator commit (on a raise: `mark_abort_only`, abort pipeline, `mark_aborted`, orchestrator abort, re-raise),
@@ -13015,7 +13025,9 @@ and src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_contr
    one second has passed -> the held gates as `{"conduit:<id>" | "spell_index:<id>": count}`; a non-empty result is
    logged at WARNING and an exception at ERROR, and the teardown goes on.
 4. Step 1 unregisters and cleans the root's own conduit gate; the cluster facade, Meld, ward (lessers), SpellSpaces,
-   stores, frame removal and resolution state follow as before.
+   stores, frame removal and resolution state follow as before. The ward ends its links before it takes its own lock
+   (`_held_without_links`). Then `_let_running_checks_end` waits for earlier checks for what is left of the second
+   (0.2.8357, GitHub #415).
 5. Step 5, `Spellbook.cleanup()` -> `_cleanup_components()` -> `_cleanup_spells()` under the Book lock: for each
    active index `SpellSystemStates.unregister_index`, then `_release_index_gate_for_teardown(controller, index_id)`
    -> `_release_unwound_gate` (unregister, clean), then the spell and the index; for each parked-only index the

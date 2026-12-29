@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/synchronization/creation_gate.py",
- "source_sha256": "1077852fb12bd122bdaaaa1109cad90dc4eac8fd0e82313a66cad8e49cc5a2c1",
+ "source_sha256": "c2b503a37402908c69c75f17971b1e967b57880355a788460ee6cc2f6f2479b6",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.synchronization.creation_gate": {
@@ -16,7 +16,8 @@
     "block or admit callers via an enabled flag",
     "track in-flight work as tickets",
     "support close-and-drain so teardown waits for active work",
-    "keep the wait path lock-free"
+    "keep the wait path lock-free",
+    "let a thread that is inside get in again while a change holds the gate closed"
    ],
    "owns_state": [
     "_lock",
@@ -37,7 +38,7 @@
    "label": "CreationGate",
    "kind": "class",
    "file": "src/melder/utilities/synchronization/creation_gate.py",
-   "lineno": 9,
+   "lineno": 11,
    "bases": [
     "Cleanable"
    ],
@@ -45,41 +46,47 @@
    "public_methods": [
     "active_ticket_count",
     "admit_ticket",
+    "calling_thread_is_inside",
     "cleanup",
     "close",
     "close_and_drain",
     "close_and_wait_until_free",
     "close_terminally",
+    "entered_by_calling_thread",
     "has_active_tickets",
     "is_closed",
+    "join_change",
     "open",
+    "refuse_calling_thread_inside",
     "register_ticket",
     "unregister_ticket",
     "wait"
    ],
    "shape": {
-    "method_count": 13,
+    "method_count": 17,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "86d926f402f16376742cec2b73e322bb909132373c69a1bcaa81788fd6ea1791",
+   "span_sha256": "b4774bedfc169a3043476016df42ad376859f87e7a90e622af475b02bce5657c",
    "role": "Reusable admission and drain gate for creation work.",
    "responsibilities": [
     "blocks or releases entry to guarded creation paths",
     "tracks in-flight tickets and supports terminal drain waits",
-    "closes terminally without waiting (close_terminally), so a root's teardown closes all its gates before one wait; a caller parked at the close wakes refused, and later admissions are refused at once (0.2.8331)"
+    "closes terminally without waiting (close_terminally), so a root's teardown closes all its gates before one wait; a caller parked at the close wakes refused, and later admissions are refused at once (0.2.8331)",
+    "lets a thread that holds a ticket at it, or at another gate of the same change (join_change), in again while closed; every door notes its gate in a local variable entered_gate, which refuse_calling_thread_inside looks for; a terminal close refuses such a thread like any other (0.2.8357, GitHub #473); _lock and _change stay after cleanup (#479)"
    ],
    "owns_state": [
     "enabled",
     "_event",
     "_tickets",
-    "_closed"
+    "_closed",
+    "_change"
    ],
    "phases": [
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "86d926f402f16376742cec2b73e322bb909132373c69a1bcaa81788fd6ea1791"
+   "semantics_authored_against": "b4774bedfc169a3043476016df42ad376859f87e7a90e622af475b02bce5657c"
   }
  },
  "edges_out": [
@@ -112,10 +119,15 @@
  ],
  "published_aliases": [],
  "imports": {
+  "sys": "sys",
   "threading": "threading",
   "time": "time",
   "deque": "collections.deque",
+  "FrameType": "types.FrameType",
   "ClassVar": "typing.ClassVar",
+  "Iterable": "typing.Iterable",
+  "List": "typing.List",
+  "Optional": "typing.Optional",
   "Cleanable": "melder.utilities.general_base.cleanable.Cleanable"
  },
  "collapse_candidate": {

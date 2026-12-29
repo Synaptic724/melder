@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spellbook.py",
- "source_sha256": "588fac5eafcbc38ce5e9211a7efaf4f0b7363fd826a3d1b930fd1d160c3393ab",
+ "source_sha256": "0fdeb572088aaca40c90130413e4632e6f75ec6135834caffa11091f48e3a7a6",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spellbook": {
@@ -19,7 +19,7 @@
    "label": "Spellbook",
    "kind": "class",
    "file": "src/melder/aether/spellbook/spellbook.py",
-   "lineno": 85,
+   "lineno": 86,
    "bases": [
     "Cleanable"
    ],
@@ -63,7 +63,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "f48bd0dba104139d2f114876d6d40971b754fe30c545988f34ba3c6df64f41ae",
+   "span_sha256": "9f13075449fa8c61cc318bf3c87aae9d46701e7954d6d44e4003932603c12875",
    "role": "Public binding, validation, and conjure surface.",
    "responsibilities": [
     "binds and scans spells into local and contracted lookup surfaces",
@@ -121,7 +121,8 @@
     "waits for running checks before a retired version leaves and is taken apart (_wait_for_running_checks: a whole-Book check first, then every earlier check, one ten-second deadline, no Book lock held), and registers its own check walks (0.2.8351)",
     "takes the live Aether when it is built, keeps it (borrowed) and never reaches into a later one; its cleanup takes the frame's RiskManager from the frame it holds, so a teardown by the frame or the Aether runs it to the end (0.2.8352)",
     "keeps its build plans in the Aether's StorageFolders cache folder, in the folder that the frame's system_cache_root_path names (0.2.8354, GitHub #488)",
-    "refuses in bind_inactive what bind refuses (_refuse_unbindable_target) and a world that isn't dynamic, before a transaction opens or a hook runs (0.2.8355, GitHub #472), and cleans a scan's helper up when the scan ends (#489)"
+    "refuses in bind_inactive what bind refuses (_refuse_unbindable_target) and a world that isn't dynamic, before a transaction opens or a hook runs (0.2.8355, GitHub #472), and cleans a scan's helper up when the scan ends (#489)",
+    "ends a bind window after any BaseException, so an interrupt leaves none open (0.2.8357, GitHub #483)"
    ],
    "owns_state": [
     "_bind",
@@ -141,7 +142,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "f48bd0dba104139d2f114876d6d40971b754fe30c545988f34ba3c6df64f41ae"
+   "semantics_authored_against": "9f13075449fa8c61cc318bf3c87aae9d46701e7954d6d44e4003932603c12875"
   }
  },
  "edges_out": [
@@ -304,6 +305,7 @@
   "SpellInputUtils": "melder.utilities.helpers.general_helpers.SpellInputUtils",
   "IDBuilder": "melder.utilities.helpers.id_builder.IDBuilder",
   "InitHelpers": "melder.utilities.helpers.init_helpers.InitHelpers",
+  "CreationGate": "melder.utilities.synchronization.creation_gate.CreationGate",
   "PhaseScheduler": "melder.utilities.synchronization.phase_scheduler.PhaseScheduler",
   "RunningChecks": "melder.utilities.synchronization.running_checks.RunningChecks",
   "TransactionMediator": "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_mediator.TransactionMediator",

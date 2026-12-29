@@ -1749,6 +1749,29 @@ Protects (the counts are the tests that the runner collects):
 Open (no test):
 - the usual folders on a real Linux or macOS (not run), and a cache folder deleted under a running program.
 
+### Subcomponent: Threads Beside Changes And Ending Conduits Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover melds, changes and ending conduits that meet on several threads (GitHub #473, #474, #477, #479, #481, #415,
+  #483; wave 2 of #497). Read at commit ae3563b43. Orders are forced, and every wait has a limit
+  (`tests/_threads_beside_changes_support.py`).
+Protects (the counts are the tests that the runner collects):
+- `tests/component/melder/aether/conduit/test_conduit_component_changes_beside_running_melds.py` (24): a borrower ending
+  beside a notch, a space meld beside a notch, a constructor that melds, and the changes refused from inside a meld.
+- `tests/component/melder/aether/conduit/test_conduit_component_a_root_ends_beside_linked_roots.py` (9): linked roots
+  ending, and the one second that melds and checks share.
+- `tests/component/melder/aether/conduit/test_conduit_component_interrupted_transactions_end.py` (12): an interrupt ends
+  the transaction and opens the gates again.
+- `tests/component/melder/aether/conduit/test_conduit_component_meld_cache_with_several_threads.py` (7): the limit holds
+  with several threads, and a lookup that is in the cache takes no lock.
+- `tests/component/melder/aether/conduit/test_conduit_component_spaces_of_other_threads_end_with_their_conduit.py` (22):
+  the spaces of other threads end with their conduit.
+- `tests/unit/melder/utilities/synchronization/test_creation_gate_threads_inside.py` (15): the gate and the changes of
+  several gates.
+Open (no test):
+- a constructor that binds or links while another thread's notch waits for its meld (it still waits 30 s), and Linux
+  and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:
@@ -6750,6 +6773,13 @@ graph TD
 ```
 
 ## Information Sources
+- `tests/_threads_beside_changes_support.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_changes_beside_running_melds.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_a_root_ends_beside_linked_roots.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_interrupted_transactions_end.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_meld_cache_with_several_threads.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_spaces_of_other_threads_end_with_their_conduit.py`
+- `tests/unit/melder/utilities/synchronization/test_creation_gate_threads_inside.py`
 - `tests/unit/melder/crystallizer/persistence/test_whole_checkpoints.py`
 - `tests/unit/melder/crystallizer/asset_management/test_stored_once_and_read_once.py`
 - `tests/integration/melder/crystallizer/test_whole_checkpoints_integration.py`

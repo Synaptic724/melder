@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 29515
-CONTENT_SHA256 = '0ef4f07249db292aafa854dc25404bce6a12d2c79999a61ca1b825ae06661b1b'
+LINE_COUNT = 29528
+CONTENT_SHA256 = '58068b0f6dadf7b9592e48f411c866d4e8ec16dbf0d10ae1147077e3a99117ef'
 
 TEXT = """# src_graph
 
@@ -227,7 +227,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `85cc3a4ef97c00e48813bdba38d9fdf90bb75ac252aeb9ef7d13516403cbdf5a`
+- source_sha256: `eafc65be6daa79a294ae226d145675d1efeaec8b33eff35badb3c4d7d54296b4`
 - nodes: 1
 
 ### Nodes
@@ -316,7 +316,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `e49e7732fdde2229c60b7a1ad84c39e0124089d3b5becf98dd96d5cd842c95e8`
+- source_sha256: `7d15cb7ae8fa2f3f87e18b600c53b9407527a611f0376527a241d372a141cd5f`
 - nodes: 1
 
 ### Nodes
@@ -395,7 +395,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `304578d78641f4e58eda6baa50aec1985a4897bc45ba161428d817a8e7050e23`
+- source_sha256: `a56fc3faa4d3a7878abd239ed46c7588796d7456b74ecacd45878e02fef1f0bf`
 - nodes: 1
 
 ### Nodes
@@ -473,7 +473,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `675ac0c436b9152f2d680a7b778ca1afa5b25ef0692ec0c9d6f9e86e1acf15fa`
+- source_sha256: `4abad9de748ba16420f964e661f2e4b042ac2999e8154ee85dbfadb1a05ff028`
 - nodes: 1
 
 ### Nodes
@@ -490,7 +490,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `484e1d9428b42f9a28c11118b681dab070624df6312f14564a06e1b75d4771d9`
+- source_sha256: `3074219032dad5e98c9a44ba7986a8a734259437396dea28334f3f64ee2206eb`
 - nodes: 1
 
 ### Nodes
@@ -507,7 +507,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `65a3b1ad5e282b750e81c4605e7ff4fa163b15660ca4daff69939c1ceb0a9e48`
+- source_sha256: `bfedbecc19304723cb3134d286f2b64c9d12669b1aa7fe2c5da2bb41bb19ff62`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `7778bedb74f97f8366453348de2f86f698200eb18df9cec5c66b7ac99e7cee1e`
+- source_sha256: `083a0bed81ee63ba7a7ab4ca2bff1822f93085afd3a013a6a2b3f04850df66b5`
 - nodes: 1
 
 ### Nodes
@@ -544,7 +544,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `6b2de5c6b545f7cdf5e204d585fecae61decc097f07d0a6ca13cdc81acff0f27`
+- source_sha256: `c3c3f69ab48ad482f9185572f333837cee21519348021e026a74200e13e7c221`
 - nodes: 1
 
 ### Nodes
@@ -561,7 +561,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `9412522f1eba91926bb97743c1e7532b5eb97ede7e34af329bf4c7acb7f64104`
+- source_sha256: `a442f62ff4e617b642bec3d3d56ecaf55835c7bf8128d6f67df1d5b7b4633287`
 - nodes: 1
 
 ### Nodes
@@ -1457,7 +1457,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/add_to_index_transaction_strategy.py
 
-- source_sha256: `76f7b5928581aa2f9e4c52182ba3abef64a381156022bde9b1d43d006b09a1fd`
+- source_sha256: `99ef07a94da84db2d950340b313c47b25bc943916aba0e77ab11bb7fdb1ccbe6`
 - nodes: 2
 
 ### Nodes
@@ -1798,7 +1798,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/notch_transaction_strategy.py
 
-- source_sha256: `729d2c39cf77d9f3ee5390a4a172ade8c4e76fbeaf29c46a3797b4c2ed5c7cb5`
+- source_sha256: `ad7057ea0145da1a3735f02787719a277ea6637f9035756e6675fc24d2fcbaad`
 - nodes: 2
 
 ### Nodes
@@ -1834,7 +1834,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/remove_from_index_transaction_strategy.py
 
-- source_sha256: `0ae1afc595888cb95685c756fffbab237ebff2e4294f4d009fa9a34f16f929b0`
+- source_sha256: `67b3db68de7dad218efb2ca9c68e73a8736122ff9f3f9e184b2f86534812d47b`
 - nodes: 2
 
 ### Nodes
@@ -1987,7 +1987,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/transfer_ownership_transaction_strategy.py
 
-- source_sha256: `f1c6643f0b5b9928d2af2b514535e860242c47ba5210f6ed602a8e03ebbd5db9`
+- source_sha256: `be549066befbde56524a2f6393e1937f5abdbb1e737c983e3e5d1ad48bd39f7c`
 - nodes: 2
 
 ### Nodes
@@ -2038,7 +2038,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/unelect_conduit_cluster_leader_transaction_strategy.py
 
-- source_sha256: `35ccff2a4ebb8cfc67dace241d131db9cc5b6e53abd0979f29d0d51fc4eefc84`
+- source_sha256: `04820512db1b0333e6547b239c2363aed7011268d8fec18fc10489850095cf0b`
 - nodes: 2
 
 ### Nodes
@@ -2176,7 +2176,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_mediator.py
 
-- source_sha256: `5086d10000f7feaf408d2dce9367cacceafa5b1524155e392f548e840c85614f`
+- source_sha256: `f56141b5c97a97dbf5a4d6e56c22fd8079fd86224cf24663554fb4684354fd20`
 - nodes: 2
 
 ### Nodes
@@ -2198,6 +2198,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - waits on scope-local admission retry when requests are blocked by overlapping claims
   - routes transaction strategy start/end/commit-delta hooks before root commit or abort finalization
   - writes exactly one ChangeRecord at every root end through its borrowed record_change_fn, after the strategy's on_end in a nested finally, with outcome committed, aborted or failed fixed by the branch that completed; a refused admission, a nested leave and a session that never ends write none, and a record-write failure propagates (_finalize_root_session, _write_change_record, _change_record_for; 0.2.8335)
+  - ends a transaction as failed after any BaseException, when its strategy's start raises and at commit, and lets the interrupt go on (0.2.8357, GitHub #483)
 - owns_state: `_wait_condition`, `_strategy_builder`, `_sessions_by_request_id`, `_thread_local`, `_max_transaction_wait_time_in_seconds`
 - phases: `runtime`, `cleanup`
 - public methods: `begin_frame`, `begin_transaction`, `cleanup`, `configure`, `describe`, `end_frame`, `end_transaction`, `end_transaction_by_request_id`, `end_transaction_for_identity`, `get_active_request`, `get_active_session`, `get_session_by_request_id` (+5 more)
@@ -2354,7 +2355,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/conduit_lineage_gate_ops.py
 
-- source_sha256: `3d33923465e767b06b8a1a6f0b73fa1cb7ae16ff6c240781993715fc4e492de8`
+- source_sha256: `4e1f2874f2e822be548376e8b63ba2df8375ec33329fb29d7a1546d8cff99c68`
 - nodes: 2
 
 ### Nodes
@@ -2373,11 +2374,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - role: The runtime-gate seam transaction strategies reach through: a narrow drain/reopen/close/count facade over the frame's single CreationGateController.
 - responsibilities:
   - wrap the controller BY REFERENCE and never clean it - DevOpsManager owns that lifecycle; cleanup drops the borrowed reference only
-  - scope every operation to a conduit lineage, keyed by root_conduit_id
+  - scope every operation to conduit lineages, keyed by root_conduit_id; one change hands all of its lineages to quiesce_conduit_lineages at once (0.2.8357)
   - capture the controller under its own RLock then delegate OUTSIDE it, so a long blocking drain never holds this facade's lock
 - owns_state: `_lock`, `_creation_gate_controller`
 - phases: `runtime`, `cleanup`
-- public methods: `cleanup`, `close_and_wait_conduit_lineage`, `count_active_tickets_for_conduit_lineage`, `disable_conduit_lineage`, `enable_conduit_lineage`, `quiesce_conduit_lineage`
+- public methods: `cleanup`, `close_and_wait_conduit_lineage`, `count_active_tickets_for_conduit_lineage`, `disable_conduit_lineage`, `enable_conduit_lineage`, `quiesce_conduit_lineages`, `refuse_calling_thread_inside`
 
 ### Edges out
 
@@ -4735,7 +4736,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit.py
 
-- source_sha256: `90771e44f25ef0497eac370efbc1b8c237f800ece9101f36d871b3c28ad7f38e`
+- source_sha256: `ebab3fe28bcbf0e9fcfabe5f58ead61b9a7b529d779f93d7c32112d595680bd9`
 - nodes: 2
 
 ### Nodes
@@ -4804,6 +4805,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - OPEN FINDING #403: a root severs its links (the ward's cleanup) before it empties its store, so SpellContract consumers it holds are not disposed; a lender that ends before its borrower takes such objects out of the borrower's store the same way, and whether that counts is open on #403
   - cleanup_spell waits, ten seconds at most, for checks already running in the frame before the spell is taken apart (0.2.8351)
   - cleans up the Scan that its scan makes, also when the scan fails (0.2.8355, GitHub #489)
+  - refuses at once a change that would wait for its own meld (notch_spell, upgrade_to_normal, a new Spellbook for it) and ends its transactions after any BaseException (0.2.8357, GitHub #473, #483)
+  - a root's teardown lets earlier checks end within its one second, and a conduit that ends for good ends the spell spaces that other threads hold (0.2.8357, GitHub #415, #474)
 - owns_state: `_meld`, `_creations`, `_conduit_ward`, `_creation_gate`, `_spellspace_stack`, `_spellspace_pool`, `_conduit_pool`, `_cluster_creations`, `_transaction_identity`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `add_bind_hooks`, `add_index_to_contract`, `add_spell_to_contract`, `add_spell_to_contract_with_dependencies`, `add_spells_to_contract`, `add_to_spell_index`, `begin_transaction`, `bind`, `bind_inactive`, `check_if_bound`, `check_spell_id`, `cleanup` (+69 more)
@@ -4875,7 +4878,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_cluster.py
 
-- source_sha256: `6d4b80a86d49a4437d9fd51329539048cf07026e23c7999aaaf7016b061acaa8`
+- source_sha256: `ccc2b299fbed992a41bd98b2cb9cc7cc2a8781652643cbd31550fa1fb82abe37`
 - nodes: 2
 
 ### Nodes
@@ -4907,6 +4910,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - a share or unshare that fails for one spell or peer is swallowed and the pass goes on
   - cleanup, and so ConduitCloud.delete_cluster, removes no contract between former members
   - emits a ClusterCrystal on membership, share and leader changes, and records its removal, when the Crystallizer is activated
+  - refuses unelect_leader from inside a meld of a member at once, with nothing changed (0.2.8357, GitHub #473)
 - owns_state: `members`, `shared_spells`, `auto_link_dependencies`, `master_conduit_id`, `_lock`, `_devops_identity`, `_team_store`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `add_and_share_spell`, `add_member`, `add_shared_spell`, `bind_elected_leader`, `bind_member`, `cleanup`, `describe`, `drop_member`, `elect_leader`, `get_members`, `get_shared_spells`, `handle_join` (+15 more)
@@ -5027,7 +5031,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/conduit_ward.py
 
-- source_sha256: `4095f48d5ba6c8ae568be2529b0253a0cebfcb01693407aa70e9c8d915abb908`
+- source_sha256: `aa9e33d20fbcc7ae0e0ecbb9a6a07b46d82036839bca397d652e5efa778a28e6`
 - nodes: 2
 
 ### Nodes
@@ -5046,7 +5050,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `ConduitWard` (class)
 
 - id: `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard`
-- defined at: `src/melder/aether/conduit/conduit_ward/conduit_ward.py:56`
+- defined at: `src/melder/aether/conduit/conduit_ward/conduit_ward.py:59`
 - extends: `Cleanable`
 - role: Contract and lineage graph manager for a conduit.
 - responsibilities:
@@ -5064,7 +5068,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - resolves a grant's or release's spell_id exactly (_check_spell_id_and_spell), so a parked spell_id is granted or released as itself, and names each granted version's own Spell in the outbound half of a contract listing; the contract dependency walk and its preflight (_link_spell_dependencies, _preflight_contract_dependency_collisions) and the transfer's spell_id handle (_transfer_spell_ownership) take an explicit index step - the spell that owns the spell_id, then the spell its index has active in the owner's Book (0.2.8253)
   - releases a disposed version from every contract whose owner side holds its Detail - an index link's member Detail or a version grant, with the borrower's entry, active or parked, and its borrowed id - under its own lock, before the Book disposes it, and emits each changed contract's record afterwards (_emit_spell_disposed, 0.2.8261)
   - takes its conduit out of its parent ward's _lesser_conduits in cleanup(), under its own lock and after its own children are cleaned, so a lesser torn down for good leaves the registry as a pool return does; cleanup_all_lesser_conduits walks a list() snapshot because each child removes itself during the walk (#354, 0.2.8319)
-  - cleanup severs every link, permanently cleans the lesser conduits and only lets go of the SafeLogger that it borrows from its conduit (0.2.8355, GitHub #493)
+  - cleanup severs every link before it takes its own lock, each under both wards' locks (0.2.8357, GitHub #415), permanently cleans the lesser conduits and only lets go of the SafeLogger that it borrows from its conduit (0.2.8355, GitHub #493)
   - with link_dependencies, preflights binding-key collisions over the dependency closure, contracts each dependency another conduit owns (linking to that owner first) and removes the root's sources when that fails
   - index links (_add_index_to_contract) contract the current and later members of a SpellIndex; a member of an index link is neither re-granted at another permission nor released on its own
   - a release that empties a contract severs the link (_remove_spell_from_contract, _remove_root_from_contracts); releasing a root spell from every contract also severs links whose contracts were already empty
@@ -5799,7 +5803,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/meld/conduit_meld.py
 
-- source_sha256: `54793ced63a7e363994810e00ab925eef0653216e744a6ccf7917c38e3e2188f`
+- source_sha256: `30ec019bf21256b923379a0125bff79e180b6e879ece13833c11105fe1e6b7ca`
 - nodes: 2
 
 ### Nodes
@@ -5958,7 +5962,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/meld/creation_context/creation_context.py
 
-- source_sha256: `23633afe6926d2630c4d9e943beca4cafb68c85666947e5e876a36192da32eb8`
+- source_sha256: `35af689b283f8595c687a083d1d2e2757f552a0439aae85792aca462a9cc4992`
 - nodes: 2
 
 ### Nodes
@@ -6098,7 +6102,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/meld/creation_context/creation_context_rebuild.py
 
-- source_sha256: `69550981be88a8a862246385554d00055e5131697868953837d5494b79cd7e0a`
+- source_sha256: `56a222f2884908594f34340007037bcee767d1c10582f9229254bc87e8ee73eb`
 - nodes: 2
 
 ### Nodes
@@ -6145,7 +6149,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/meld/meld.py
 
-- source_sha256: `b62ff1734743ee828d0fdc94ec11b738ec84ab96e416f4691d389b83af0891a0`
+- source_sha256: `a1c2cef05196af5b762a090276b5a5905095fbde507e87af2c082ecc8971bc56`
 - nodes: 2
 
 ### Nodes
@@ -6193,6 +6197,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - records the gate's failed checks in a dynamic frame as spell_broken incidents - P3 its own structural rerun, P4 a stale dependency's refresh (the melded consumer among the dependents), P5 a full check failing at resolution in the gate, the deferred lane or a Conduit._validate_pending pass, pinned to this Meld's Book - and raises the same error with a first line naming the incident and, since 0.2.8338, devops_list_incidents in a Nexus capability or codegen room; records nothing for an automatic Meld or a P5 failure that only restates a broken dependency, and turns a recording failure into a note (_report_broken_spell, _record_broken_spell, _run_reported_target_pass; 0.2.8335)
   - runs a spell's full target pass whatever verdicts it reads, under its rebuild window and lock, for Conduit._validate_pending, the check behind a capability or codegen room's devops_validate_pending (_run_full_target_pass)
   - runs its own structural rerun and a stale dependency's as registered checks of the frame (RunningChecks), so no spell they walk is taken apart under them (0.2.8351)
+  - keeps the input-resolution cache within its limit with several threads, taking its lock only to remember a lookup that was not in it (_remember_resolution; 0.2.8357, GitHub #477)
 - owns_state: `_input_resolution_cache`, `_change_control_manager_by_frame`, `_spell_compiler_system`, `_fast_meld_doors`, `_fast_input_doors`, `_meld_hooks`, `_baseline_meld_hooks`, `_meld_hooks_modified`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`, `describe_live_creation_status`, `has_live_creation`, `hooks_modified`, `meld`, `meld_existing_spell`, `purge`, `register_meld_hooks`, `set_meld_hooks`
@@ -6238,7 +6243,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/meld/spellspace_meld.py
 
-- source_sha256: `842c11f12b80f1447521e593606ec751d190bc4362ede54bc6755d73fb746967`
+- source_sha256: `ec9144fd6f921c4f892eb7b0cd783b1d3f592c27e1ece3d57b2b541dc6791aad`
 - nodes: 2
 
 ### Nodes
@@ -6301,7 +6306,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/spell_space/spell_space.py
 
-- source_sha256: `f2f1c5b5ee31713c215aa383d66a39b704b57e8b9e1e268d5a2bcf4a7b71bde8`
+- source_sha256: `91b9d928c2c5857831baf45d7f89dbb5788bc0f48cdc880992b0afc6e6173cba`
 - nodes: 2
 
 ### Nodes
@@ -6332,9 +6337,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - leaves its thread stack without error when released or destroyed inside its own managed block
   - serves warm melds by id, by name and by class from its door's fast-door entries
   - melds by spell_index_id after its released check: the owner conduit's Spellbook answers the index's active spell_id and the space melds it in its id lanes (_meld_by_spell_index_id) (#346, 0.2.8317)
+  - is ended by its conduit when another thread holds it (end_with_conduit): objects disposed, later use raises SpellSpaceScopeError, and the thread inside takes it apart when it leaves (0.2.8357, GitHub #474)
+  - in a dynamic world holds a ticket at the root conduit's gate from the lookup to the end of a meld (0.2.8357, GitHub #481)
 - owns_state: `_id`, `_owner_conduit_id`, `_meld`, `_creations`, `_owner_conduit_creations`, `_spellspace_pool`, `_spellspace_stack_state`, `_released`
 - phases: `runtime`, `cleanup`
-- public methods: `cleanup`, `id`, `meld`, `owner_conduit_id`, `permanent_cleanup`, `purge`, `recycle_from_managed_context`
+- public methods: `cleanup`, `end_with_conduit`, `id`, `meld`, `owner_conduit_id`, `permanent_cleanup`, `purge`, `recycle_from_managed_context`
 
 ### Edges out
 
@@ -6363,7 +6370,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/spell_space/spell_space_pool.py
 
-- source_sha256: `b60b5f871e1b8140e51acd14dee8c1d953aa423f29f22b4a43902ee032406e73`
+- source_sha256: `4775fe72c081f102c4380993e40d6f94ec54cc21953e69f31fe950a0dbbc554c`
 - nodes: 2
 
 ### Nodes
@@ -6389,9 +6396,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - keeps returned spellspaces up to the elastic target and destroys the oldest surplus; records a miss when it builds one (0.2.8234)
   - adopts the immediate owner's current local hook map at acquisition only when its divergence bool is set
   - sets a space's released flag on release and clears it on every acquisition
-- owns_state: `_owner_conduit_creations`, `_conduit_meld`, `_owner_conduit_id`, `_spellspace_registry`, `_spellspace_stack_state`
+  - remembers every space that it has made until that space is destroyed (spaces_in_use, forget), so the conduit can end them (0.2.8357, GitHub #474)
+- owns_state: `_owner_conduit_creations`, `_conduit_meld`, `_owner_conduit_id`, `_spellspace_registry`, `_spellspace_stack_state`, `_made`
 - phases: `init`, `runtime`, `cleanup`
-- public methods: `acquire`, `acquire_untracked`, `create_object`, `destroy_object`, `prepare_object`, `release`
+- public methods: `acquire`, `acquire_untracked`, `cleanup`, `create_object`, `destroy_object`, `forget`, `prepare_object`, `release`, `spaces_in_use`
 
 ### Edges out
 
@@ -16415,7 +16423,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook.py
 
-- source_sha256: `588fac5eafcbc38ce5e9211a7efaf4f0b7363fd826a3d1b930fd1d160c3393ab`
+- source_sha256: `0fdeb572088aaca40c90130413e4632e6f75ec6135834caffa11091f48e3a7a6`
 - nodes: 2
 
 ### Nodes
@@ -16429,7 +16437,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `Spellbook` (class)
 
 - id: `melder.aether.spellbook.spellbook.Spellbook`
-- defined at: `src/melder/aether/spellbook/spellbook.py:85`
+- defined at: `src/melder/aether/spellbook/spellbook.py:86`
 - extends: `Cleanable`
 - role: Public binding, validation, and conjure surface.
 - responsibilities:
@@ -16489,6 +16497,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - takes the live Aether when it is built, keeps it (borrowed) and never reaches into a later one; its cleanup takes the frame's RiskManager from the frame it holds, so a teardown by the frame or the Aether runs it to the end (0.2.8352)
   - keeps its build plans in the Aether's StorageFolders cache folder, in the folder that the frame's system_cache_root_path names (0.2.8354, GitHub #488)
   - refuses in bind_inactive what bind refuses (_refuse_unbindable_target) and a world that isn't dynamic, before a transaction opens or a hook runs (0.2.8355, GitHub #472), and cleans a scan's helper up when the scan ends (#489)
+  - ends a bind window after any BaseException, so an interrupt leaves none open (0.2.8357, GitHub #483)
 - owns_state: `_bind`, `_spells`, `_spells_by_id`, `_lookup_spells`, `_contracted_spells`, `_configuration`, `_conduit`, `_spell_indexes_by_id`, `_spell_id_registry`, `_bind_windows`
 - phases: `init`, `validation`, `runtime`, `cleanup`
 - public methods: `add_bind_hooks`, `begin_transaction`, `bind`, `bind_inactive`, `check_if_bound`, `cleanup`, `cleanup_spell`, `clear_bind_hooks`, `conduit`, `configure_aether_frame`, `conjure`, `contracted_spells` (+20 more)
@@ -28952,7 +28961,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/synchronization/creation_gate.py
 
-- source_sha256: `1077852fb12bd122bdaaaa1109cad90dc4eac8fd0e82313a66cad8e49cc5a2c1`
+- source_sha256: `c2b503a37402908c69c75f17971b1e967b57880355a788460ee6cc2f6f2479b6`
 - nodes: 2
 
 ### Nodes
@@ -28967,22 +28976,24 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - track in-flight work as tickets
   - support close-and-drain so teardown waits for active work
   - keep the wait path lock-free
+  - let a thread that is inside get in again while a change holds the gate closed
 - owns_state: `_lock`, `enabled`, `_event`, `_tickets`, `_closed`
 - phases: `init`, `runtime`, `cleanup`
 
 #### `CreationGate` (class)
 
 - id: `melder.utilities.synchronization.creation_gate.CreationGate`
-- defined at: `src/melder/utilities/synchronization/creation_gate.py:9`
+- defined at: `src/melder/utilities/synchronization/creation_gate.py:11`
 - extends: `Cleanable`
 - role: Reusable admission and drain gate for creation work.
 - responsibilities:
   - blocks or releases entry to guarded creation paths
   - tracks in-flight tickets and supports terminal drain waits
   - closes terminally without waiting (close_terminally), so a root's teardown closes all its gates before one wait; a caller parked at the close wakes refused, and later admissions are refused at once (0.2.8331)
-- owns_state: `enabled`, `_event`, `_tickets`, `_closed`
+  - lets a thread that holds a ticket at it, or at another gate of the same change (join_change), in again while closed; every door notes its gate in a local variable entered_gate, which refuse_calling_thread_inside looks for; a terminal close refuses such a thread like any other (0.2.8357, GitHub #473); _lock and _change stay after cleanup (#479)
+- owns_state: `enabled`, `_event`, `_tickets`, `_closed`, `_change`
 - phases: `runtime`, `cleanup`
-- public methods: `active_ticket_count`, `admit_ticket`, `cleanup`, `close`, `close_and_drain`, `close_and_wait_until_free`, `close_terminally`, `has_active_tickets`, `is_closed`, `open`, `register_ticket`, `unregister_ticket` (+1 more)
+- public methods: `active_ticket_count`, `admit_ticket`, `calling_thread_is_inside`, `cleanup`, `close`, `close_and_drain`, `close_and_wait_until_free`, `close_terminally`, `entered_by_calling_thread`, `has_active_tickets`, `is_closed`, `join_change` (+5 more)
 
 ### Edges out
 
@@ -29007,7 +29018,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/synchronization/creation_gate_controller.py
 
-- source_sha256: `d53db1c6d1e8a0d28e0b260d67ce8b9b56e6bd7c3be24bb04fa600dec9afea04`
+- source_sha256: `5991f66ffa78a9f529c56fba3288f7ef55938a5666e31b639d4df73bacb838b2`
 - nodes: 2
 
 ### Nodes
@@ -29035,9 +29046,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - indexes conduit-scope and spell-lineage gates
   - fan-outs enable, disable, and drain operations across both registries
   - closes one root's lineage gates and the index gates it is given terminally, then waits once under one deadline and returns the gates still held, raising nothing for them and unregistering nothing (close_for_teardown, for a root's teardown; 0.2.8331)
+  - closes the gates of all lineages of one change together, with one limit and a look every millisecond (close_and_drain_conduit_lineages), refuses a caller that is inside one of them, and passes over a gate that has ended (0.2.8357, GitHub #473, #479)
 - owns_state: `_conduit_creation_gates`, `_conduit_creation_gates_by_root`
 - phases: `runtime`, `cleanup`
-- public methods: `cleanup`, `close_and_drain_conduit_lineage`, `close_and_wait_until_conduit_free`, `close_and_wait_until_conduit_lineage_free`, `close_and_wait_until_spell_index_free`, `close_for_teardown`, `count_active_threads_conduits`, `count_active_threads_for_conduit`, `count_active_threads_for_conduit_lineage`, `count_active_threads_for_spell_index`, `count_active_threads_spell_indexes`, `count_active_threads_total` (+16 more)
+- public methods: `cleanup`, `close_and_drain_conduit_lineages`, `close_and_wait_until_conduit_free`, `close_and_wait_until_conduit_lineage_free`, `close_and_wait_until_spell_index_free`, `close_for_teardown`, `count_active_threads_conduits`, `count_active_threads_for_conduit`, `count_active_threads_for_conduit_lineage`, `count_active_threads_for_spell_index`, `count_active_threads_spell_indexes`, `count_active_threads_total` (+18 more)
 
 ### Edges out
 
@@ -29050,13 +29062,14 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.utilities.synchronization.creation_gate_controller.CreationGateController` -> `melder.utilities.general_base.cleanable.Cleanable`: CreationGateController inherits the common explicit-cleanup lifecycle from Cleanable.
 - `melder.utilities.synchronization.creation_gate_controller.CreationGateController` -> `melder.utilities.synchronization.creation_gate.CreationGate`: CreationGateController owns the conduit and spell-lineage CreationGate instances registered under it.
 
-### Edge candidates (3, unconfirmed)
+### Edge candidates (4, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
 - `melder.utilities.synchronization.creation_gate_controller.CreationGateController` creates `RLock`
 - `melder.utilities.synchronization.creation_gate_controller.CreationGateController` creates `CreationGate`
 - `melder.utilities.synchronization.creation_gate_controller.CreationGateController` creates `ValueError`
+- `melder.utilities.synchronization.creation_gate_controller.CreationGateController` creates `RuntimeError`
 
 <!-- END FILE: src/melder/utilities/synchronization/creation_gate_controller.py -->
 

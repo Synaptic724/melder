@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit.py",
- "source_sha256": "90771e44f25ef0497eac370efbc1b8c237f800ece9101f36d871b3c28ad7f38e",
+ "source_sha256": "ebab3fe28bcbf0e9fcfabe5f58ead61b9a7b529d779f93d7c32112d595680bd9",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit": {
@@ -118,11 +118,11 @@
     "validate_resolution"
    ],
    "shape": {
-    "method_count": 150,
+    "method_count": 151,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "9e6e0ff132c0a99cf5909940557e9b13df6d9d60cd8f390f16703d72a38f2cb0",
+   "span_sha256": "91793f50cbbd0678f3ba50a1de8b467740d9e465bcc8ca0ceb2118060e41c634",
    "role": "Runtime execution scope for spell resolution.",
    "responsibilities": [
     "hosts meld execution",
@@ -170,7 +170,9 @@
     "validate_resolution() runs Phases 1-4 over the Book's active spells (unless refresh_structural=False), then phases 5-11 for the root conduit, with no rebuild window and no gate (GitHub #392); the run is registered as a check of the whole Book, which a cleanup_spell that starts meanwhile lets end (0.2.8351)",
     "OPEN FINDING #403: a root severs its links (the ward's cleanup) before it empties its store, so SpellContract consumers it holds are not disposed; a lender that ends before its borrower takes such objects out of the borrower's store the same way, and whether that counts is open on #403",
     "cleanup_spell waits, ten seconds at most, for checks already running in the frame before the spell is taken apart (0.2.8351)",
-    "cleans up the Scan that its scan makes, also when the scan fails (0.2.8355, GitHub #489)"
+    "cleans up the Scan that its scan makes, also when the scan fails (0.2.8355, GitHub #489)",
+    "refuses at once a change that would wait for its own meld (notch_spell, upgrade_to_normal, a new Spellbook for it) and ends its transactions after any BaseException (0.2.8357, GitHub #473, #483)",
+    "a root's teardown lets earlier checks end within its one second, and a conduit that ends for good ends the spell spaces that other threads hold (0.2.8357, GitHub #415, #474)"
    ],
    "owns_state": [
     "_meld",
@@ -188,7 +190,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "9e6e0ff132c0a99cf5909940557e9b13df6d9d60cd8f390f16703d72a38f2cb0"
+   "semantics_authored_against": "91793f50cbbd0678f3ba50a1de8b467740d9e465bcc8ca0ceb2118060e41c634"
   }
  },
  "edges_out": [
@@ -378,6 +380,7 @@
   "IncidentStatus": "melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status.IncidentStatus",
   "RiskManager": "melder.aether.aetheric_frame.dev_ops.risk_manager.risk_manager.RiskManager",
   "SpellbookValidationError": "melder.utilities.custom_exceptions.spellbook_validation_error.SpellbookValidationError",
+  "CreationGate": "melder.utilities.synchronization.creation_gate.CreationGate",
   "Nexus": "melder.nexus.nexus.Nexus",
   "AethericFrame": "melder.aether.aetheric_frame.aetheric_frame.AethericFrame",
   "ConduitCloud": "melder.aether.aetheric_frame.conduit_cloud.ConduitCloud",
@@ -390,7 +393,6 @@
   "ConduitResolutionState": "melder.aether.aetheric_frame.dev_ops.spell_system_states.conduit_resolution_state.ConduitResolutionState",
   "IncidentRecord": "melder.aether.aetheric_frame.dev_ops.incident_manager.incident_record.IncidentRecord",
   "SafeLogger": "melder.utilities.logger.safe_logger.SafeLogger",
-  "CreationGate": "melder.utilities.synchronization.creation_gate.CreationGate",
   "CreationGateController": "melder.utilities.synchronization.creation_gate_controller.CreationGateController",
   "Crystallizer": "melder.crystallizer.crystallizer.Crystallizer",
   "MutationResearch": "melder.mutation_research.mutation_research.MutationResearch",

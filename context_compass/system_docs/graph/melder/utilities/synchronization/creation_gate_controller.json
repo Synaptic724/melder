@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/synchronization/creation_gate_controller.py",
- "source_sha256": "d53db1c6d1e8a0d28e0b260d67ce8b9b56e6bd7c3be24bb04fa600dec9afea04",
+ "source_sha256": "5991f66ffa78a9f529c56fba3288f7ef55938a5666e31b639d4df73bacb838b2",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.synchronization.creation_gate_controller": {
@@ -44,7 +44,7 @@
    "markers": [],
    "public_methods": [
     "cleanup",
-    "close_and_drain_conduit_lineage",
+    "close_and_drain_conduit_lineages",
     "close_and_wait_until_conduit_free",
     "close_and_wait_until_conduit_lineage_free",
     "close_and_wait_until_spell_index_free",
@@ -67,22 +67,25 @@
     "get_conduit_lineage_gates",
     "get_root_conduit_id_for_conduit",
     "get_spell_index_gate",
+    "open_conduit_lineage",
+    "refuse_calling_thread_inside",
     "register_conduit_gate",
     "register_spell_index_gate",
     "unregister_conduit_gate",
     "unregister_spell_index_gate"
    ],
    "shape": {
-    "method_count": 33,
+    "method_count": 37,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "89f24836d3a385732a860599a342ed60667f2faa2d989b9a9a34bf2bb48710f9",
+   "span_sha256": "fc9f62b11447e2fcd8cb9390ca944e79f405c49e0b71a0596e7fceedddd89638",
    "role": "Registry and control plane for CreationGate instances.",
    "responsibilities": [
     "indexes conduit-scope and spell-lineage gates",
     "fan-outs enable, disable, and drain operations across both registries",
-    "closes one root's lineage gates and the index gates it is given terminally, then waits once under one deadline and returns the gates still held, raising nothing for them and unregistering nothing (close_for_teardown, for a root's teardown; 0.2.8331)"
+    "closes one root's lineage gates and the index gates it is given terminally, then waits once under one deadline and returns the gates still held, raising nothing for them and unregistering nothing (close_for_teardown, for a root's teardown; 0.2.8331)",
+    "closes the gates of all lineages of one change together, with one limit and a look every millisecond (close_and_drain_conduit_lineages), refuses a caller that is inside one of them, and passes over a gate that has ended (0.2.8357, GitHub #473, #479)"
    ],
    "owns_state": [
     "_conduit_creation_gates",
@@ -92,7 +95,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "89f24836d3a385732a860599a342ed60667f2faa2d989b9a9a34bf2bb48710f9"
+   "semantics_authored_against": "fc9f62b11447e2fcd8cb9390ca944e79f405c49e0b71a0596e7fceedddd89638"
   }
  },
  "edges_out": [
@@ -121,14 +124,22 @@
    "to_label": "ValueError",
    "relation": "creates",
    "confidence": "candidate"
+  },
+  {
+   "from": "melder.utilities.synchronization.creation_gate_controller.CreationGateController",
+   "to_label": "RuntimeError",
+   "relation": "creates",
+   "confidence": "candidate"
   }
  ],
  "published_aliases": [],
  "imports": {
   "threading": "threading",
   "time": "time",
+  "Callable": "typing.Callable",
   "Dict": "typing.Dict",
   "Iterable": "typing.Iterable",
+  "List": "typing.List",
   "Optional": "typing.Optional",
   "ClassVar": "typing.ClassVar",
   "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
