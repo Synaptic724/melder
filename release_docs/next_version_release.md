@@ -1,4 +1,4 @@
-# Melder 0.2.8360
+# Melder 0.2.8361
 
 **Unreleased**
 
@@ -94,6 +94,37 @@ Nothing ever deleted a saved build plan. A program that builds a world for each 
 ever. Now a folder keeps 100 plans, and the one that was saved longest ago goes first (GitHub issue #509). The plans
 of all worlds lie in one folder, and a world can have any name: a character that a file name may not have no longer
 stops its plan from being saved.
+
+## A saved build plan follows what a constructor asks for
+
+Melder saves the build plans of a program, so that its next start is faster. A plan was used again as long as the
+classes and their binds were the same. But a class can ask for something else without a change in its own code (GitHub
+issue #464):
+
+```python
+# config.py said SqlStorage until yesterday
+from storages import FileStorage as Storage
+
+# report.py is unchanged
+class Report:
+    def __init__(self, storage: Storage) -> None: ...
+```
+
+The next start went on with the plan from before, and `Report` got a `SqlStorage` without an error. Now a Spellbook
+makes all its plans anew when a parameter in one of its constructors asks for something else:
+
+- another class or Protocol, a list instead of one object, or something that is no longer optional,
+- a `SpellMap` or a `SpellContract` that names another spell, frame or binding name,
+- an `override` in one of them that hands over another number or text, or fills another parameter.
+
+**What to watch for:** an `override` with a number or a text that differs at every start, such as a time or a free port,
+makes the plans anew at every start. Until now, such a program silently got the value of its first start. A list or an
+object of your own doesn't do that. A saved plan only holds where the values of an `override` are, and each start reads
+them there.
+
+Two mistakes that a first start refuses can still go unnoticed on a later one. A `SpellMap` names another ready object,
+but still the binding name of the old one. Or two consumers give one shared object equal lists, and later different
+ones. A start without saved plans finds both.
 
 ## `import melder` closes the files that it reads
 
@@ -732,4 +763,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts`, the frame's `RunningChecks`, the Aether's
 `StorageFolders` and its error `StorageFolderError`, and the loader's `LoadCollisions` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8360.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8361.

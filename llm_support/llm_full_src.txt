@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 0e3a56b5194671b4ec62fb0be2acdf591071bcd955011a41208ae366d11b65a1
+SOURCE FINGERPRINT: 6baef06d8e22b36b107d699dade5ae7565a0d84b0d345d12af2de98f1f9d0df1
 FILE COUNT: 601
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 88278590b76be3e842ac2e956c6c5a86bf17286c700473364b1aeb70c8f42841
+CONTENT SHA256: 7838b1c9ac341a652cb17dcc534e4b4786e67cb91dca586e7bcb8ba0beb6f451
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8360"
+__version__ = "0.2.8361"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -92495,7 +92495,7 @@ END FILE: src/melder/aether/spellbook/spell.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/artifact_processor/data/spell_injection_analysis.py
-CONTENT SHA256: b6732a8bc1970e7b97fbb72951c7a4e5e98b4bc8c9334fbc148f17c5106d7126
+CONTENT SHA256: 2cdd0cc58afeabf3b0d28ae31445e165e7e186606d5a8bc7ea403d4e5aa2b709
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Any, Dict, List, Optional, Tuple
@@ -92619,8 +92619,8 @@ class SpellInjectionInstanceSpec:
             - `contract_payload_refs` mirrors `contract_payload` key for key with the
               value-only references phase 9 built (`__args__` maps to a tuple of
               references); it is `None` exactly when `contract_payload` is `None`.
-              Phase-11 rows emit a reference wherever the payload value is not a
-              scalar, and hydration reads the live value back (2026-09-26).
+              Phase-11 rows hold the reference in place of each value, and hydration
+              reads the live value back (2026-09-26, for plain values since 0.2.8361).
         """
         self.param_sources: Dict[str, SpellInjectionParamSource] = param_sources
         self.allow_list_aggregation: bool = allow_list_aggregation
@@ -92791,7 +92791,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/artifact_processor/data/spe
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/artifact_processor/data/spell_occurrence_contract_analysis.py
-CONTENT SHA256: 71e8ba6e9fedc73288fe570a01f9d2e7afa9ea65daf4191e6486e7b0b79c09a7
+CONTENT SHA256: eca811ce90dc375d07657326ec6f2db23ab0026882f8ed05da51cc73f8a23429
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Any, Dict, List, Tuple
@@ -92848,7 +92848,8 @@ class SpellOccurrenceContractAnalysis(Cleanable):
                 Per occurrence, the value-only reference for every payload entry
                 (same keys as the payload; `__args__` maps to a tuple of refs), built
                 by `CodegenSignature.build_contract_override_ref`. The phase-11 rows
-                carry these instead of any non-scalar payload value (2026-09-26).
+                carry these instead of the payload values (2026-09-26, instead of plain
+                ones since 0.2.8361).
 
         Returns:
             None.
@@ -97572,7 +97573,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/sha
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/codegen_creation_schema_helpers.py
-CONTENT SHA256: 434dd5e23dd216121a3f8fe5565514107a91a7451392d551c953007d2ad78924
+CONTENT SHA256: 71659ed8dae294f7f80b84539c6050d3010b53ec6656037619acc3cf6d5d5778
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -97603,8 +97604,8 @@ class CodegenCreationSchemaHelpers:
           `CodegenSignature` under `spell_compiler/shared_assets/`, the single
           implementation also used by the phase-side `SharedCompilerExecutions`;
           this subsystem still never imports the phase helper surface itself.
-        - Contract override payloads (2026-09-26): rows carry a scalar payload
-          value frozen as before and a value-only REFERENCE for every other value;
+        - Contract override payloads (2026-09-26): rows carry a value-only
+          REFERENCE for every value, for plain ones too since 0.2.8361;
           `resolve_contract_payload_row_values` reads the live value back from the
           consumer's descriptor at hydration. The descriptor classes are imported
           here only for that read (they import utilities only).
@@ -97684,21 +97685,20 @@ class CodegenCreationSchemaHelpers:
     @staticmethod
     def is_replayable_contract_payload_value(value: Any) -> bool:
         """
-        Return whether one contract payload value survives a phase-11 row unchanged.
+        Return whether one contract payload value is a plain one.
 
         Contract:
-            Delegates to `CodegenSignature.is_replayable_contract_payload_value`,
-            the one classifier every codegen family's row builder applies: `None`,
-            exact `bool`/`int`/`float`/`str`, and exact tuples of those are row
-            fixed points; everything else is written to a row only as its
-            reference. Pure; never raises.
+            Delegates to `CodegenSignature.is_replayable_contract_payload_value`:
+            `None`, exact `bool`/`int`/`float`/`str`, and exact tuples of those.
+            The row builders no longer ask it, because every value stands in a row
+            as its reference (0.2.8361). Pure; never raises.
 
         Args:
             value:
                 Raw payload value taken from `step.contract_payload`.
 
         Returns:
-            bool: True when a row reproduces `value` exactly.
+            bool: True for a plain value.
         """
         return CodegenSignature.is_replayable_contract_payload_value(value)
 
@@ -97709,18 +97709,16 @@ class CodegenCreationSchemaHelpers:
             payload_refs: Optional[Dict[str, Any]],
     ) -> Any:
         """
-        Project one contract payload entry into its row form: the value or its reference.
+        Project one contract payload entry into its row form: its reference, never the value.
 
         Contract:
-            Delegates to `CodegenSignature.project_contract_payload_entry`: a
-            replayable value is written as it is (byte-identical to the frozen
-            rows it replaces), any other value as the reference recorded by
-            phase 9; `"__args__"` projects a positional payload element by
-            element. Pure.
+            Delegates to `CodegenSignature.project_contract_payload_entry`: every
+            value is written as the reference recorded by phase 9; `"__args__"`
+            gives one reference for each position. Pure.
 
         Raises:
-            RuntimeError: When a non-replayable value has no reference to stand in
-                for it (a step built without `contract_payload_refs`).
+            RuntimeError: When the entry has no reference (a step built without
+                `contract_payload_refs`).
         """
         return CodegenSignature.project_contract_payload_entry(param_name, value, payload_refs)
 
@@ -97824,8 +97822,8 @@ class CodegenCreationSchemaHelpers:
             - `contract_payload_items` and `contract_positional_override` are read from
               `row`; every reference (`CodegenSignature.is_contract_override_ref`) is
               replaced by its live value through `resolve_contract_override_ref`, tuples
-              are walked element by element, and every other value passes through
-              untouched (scalar rows resolve to themselves, allocation aside).
+              are walked element by element, and anything else passes through
+              untouched. No row builder writes a value itself since 0.2.8361.
             - Pure over the row; the row itself is never mutated.
 
         Args:
@@ -97866,9 +97864,9 @@ class CodegenCreationSchemaHelpers:
         Contract:
             - Keyword entries whose row value is a reference map to that reference.
             - The `__args__` entry (or the row's `contract_positional_override`)
-              maps to a tuple with the reference at each referenced index and
-              `None` where the element is a scalar, matching what
-              `project_contract_payload_entry` reads.
+              maps to a tuple with the reference at each index, which is what
+              `project_contract_payload_entry` gives back. An element that is no
+              reference counts as `None`; no row builder writes one since 0.2.8361.
             - Returns None when the row carries no reference at all.
             - Pure; the row is not mutated.
 
@@ -98114,10 +98112,11 @@ class CodegenCreationSchemaHelpers:
             is False, every override-lane field (override_match_prefix and its
             length, override_keys, expects_overrides, contract_keys) is emitted
             empty/false, so the no-overrides lane's rows stay byte-identical even
-            when the step object physically carries override data. A scalar payload
-            value is written as it is; any other payload value is emitted as its
-            reference (`project_contract_payload_entry`), so rows are deterministic
-            and replayable by construction (2026-09-26).
+            when the step object physically carries override data. Every payload
+            value is emitted as its reference (`project_contract_payload_entry`),
+            so rows are deterministic and replayable by construction, and hold no
+            value that a user hands over (2026-09-26, for plain values since
+            0.2.8361).
 
         Args:
             step:
@@ -98207,9 +98206,8 @@ class CodegenCreationSchemaHelpers:
             instance key, selected spell id, existence NAME, target kind,
             dependency-resolution order, sorted collection params, the
             positional-override flag and projected value, contract-payload
-            presence and projected sorted items (a scalar entry as itself, any
-            other entry as its phase-9 reference, 2026-09-26), and the lock-hint
-            and must-register flags.
+            presence and projected sorted items (each entry as its phase-9
+            reference, 2026-09-26), and the lock-hint and must-register flags.
             Override-lane fields are intentionally excluded - this row is the
             no-overrides cache key, so it stays stable across override churn.
 
@@ -99509,7 +99507,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/sha
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/manifest_creation_cache.py
-CONTENT SHA256: 462d3afc6b6b8ed45956bb697a313362b5c905fa7fa98048fce86eb335457899
+CONTENT SHA256: 03b1f21da1f14f73b912f4ce07e2df7cd7f811f537277f54f2d8889c85b7c48b
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -99558,10 +99556,10 @@ def build_package(spell: Any) -> Dict[str, Any]:
     Contract:
         - Exports the family manifest exactly as the producing family stored it.
         - Every manifest is replayable by construction (2026-09-26): a contract
-          override payload entry is either a scalar written as itself or the
-          phase-9 reference to the consumer's live descriptor, resolved at
-          hydration; the emission gate that refused object payloads (owner
-          option B, task 4) is retired with it.
+          override payload entry is the phase-9 reference to the consumer's live
+          descriptor, resolved at hydration; the emission gate that refused object
+          payloads (owner option B, task 4) is retired with it. So a package holds
+          no value that a user hands over.
 
     Raises:
         RuntimeError:
@@ -102742,7 +102740,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/spe
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/strategies/generalized/compilers/generalized_manifest_no_overrides_compiler.py
-CONTENT SHA256: 4417b9249064216e23cb9a1e656331268286e9c1eead8ba124f7a0dbfb557a9b
+CONTENT SHA256: 6225912dc5f5f9918cd51b4906bac71a134ffc94f5477c83bcea9853788b8ee2
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -103541,8 +103539,8 @@ def _row_contract_call_extras(
         - Payload VALUES never appear in emitted source (identity-free
           emission); they ride the `step_contract_values` /
           `step_positional_args` bindings.
-        - A row straight from a manifest may carry phase-9 REFERENCES in place
-          of object values (2026-09-26); this helper reads only names and the
+        - A row straight from a manifest carries phase-9 REFERENCES in place
+          of the values (2026-09-26); this helper reads only names and the
           positional container's shape, so it is correct on raw and on resolved
           rows alike. `_build_step_bindings` resolves the values before binding.
 
@@ -103716,9 +103714,9 @@ def resolve_contract_payload_rows(
     Purpose:
         The single resolution point of the manifest-first no-overrides lane
         (2026-09-26): rows persist a contract override payload entry as a
-        scalar or as a reference to the consumer's descriptor, and this turns
-        every reference back into the object the descriptor holds right now,
-        before runtime rows, bindings or specialization read the rows.
+        reference to the consumer's descriptor, and this turns every reference
+        back into the value the descriptor holds right now, before runtime
+        rows, bindings or specialization read the rows.
 
     Contract:
         - Rows without a payload and without a positional override are returned
@@ -104352,7 +104350,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/str
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/strategies/generalized/compilers/generalized_no_overrides_codegen_creation_compiler.py
-CONTENT SHA256: 648e4b015d3e4ce08f756785abd7028a69c573626257015b900c02f68ec6f6fc
+CONTENT SHA256: e3844f41e2ae83a910fcc49669b175641438500972e1caa8909c92fb020b604d
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -104398,8 +104396,8 @@ def _hydrate_steps_from_rows(
         - Contract payload entries are resolved to LIVE values here (2026-09-26):
           a phase-9 reference in a row is read back from the consumer's
           descriptor through `spell_lookup` (the consumer is always a step of
-          the same lane), scalars pass through, and the adapter also carries
-          the references (`contract_payload_refs`) so it mirrors a plan step.
+          the same lane), and the adapter also carries the references
+          (`contract_payload_refs`) so it mirrors a plan step.
 
     Raises:
         RuntimeError:
@@ -107001,7 +106999,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/str
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/strategies/many_only/compilers/many_only_no_overrides_codegen_creation_compiler.py
-CONTENT SHA256: c291ed39214c56cb69b879520f31ba205a46528420886012f5058ed9e97e884b
+CONTENT SHA256: a179e2e31637d1b5dc7dcf44565fe173dea32b98471037241b1c59562d500e08
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -107119,8 +107117,8 @@ def _hydrate_steps_from_rows(
         - Contract payload entries are resolved to LIVE values here (2026-09-26):
           a phase-9 reference in a row is read back from the consumer's
           descriptor through `spell_lookup` (the consumer is always a step of
-          the same lane), scalars pass through, and the adapter also carries
-          the references (`contract_payload_refs`) so it mirrors a plan step.
+          the same lane), and the adapter also carries the references
+          (`contract_payload_refs`) so it mirrors a plan step.
 
     Raises:
         RuntimeError:
@@ -107585,7 +107583,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/str
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/strategies/many_only/manifest/many_only_manifest.py
-CONTENT SHA256: 3797ccce67626ef849fa807dd4002fd128f1655e287ea83aa7bae3592933b07c
+CONTENT SHA256: 65da7b72fa6bc4a90111cfc623239ee332a40de66155ad6e81f85d9c0c370e03
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -107739,9 +107737,9 @@ def _build_many_only_no_overrides_row(step: Any) -> Dict[str, Any]:
         - The shared generalized row builder is NOT usable here: it reads
           `step.existence`, which many_only steps do not expose.
         - Contract payload entries are projected by
-          `CodegenSignature.project_contract_payload_entry`: a scalar as itself, any
-          other value as its phase-9 reference, resolved live at hydration
-          (2026-09-26).
+          `CodegenSignature.project_contract_payload_entry`: each value as its
+          phase-9 reference, resolved live at hydration (2026-09-26, plain values
+          since 0.2.8361).
     """
     contract_payload_items: Tuple[Any, ...] = ()
     if step.contract_payload:
@@ -107855,7 +107853,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/str
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/strategies/many_only/many_only_codegen_creation_helpers.py
-CONTENT SHA256: 259e32cd893954efdaf5e65f6a65c613fa89f5d3c879ed09e29647f2fd1dfe21
+CONTENT SHA256: 87fb479d40eee0d3a112319ce6128d7f72647c2f73a444e24a98ef6b1c879585
 SOURCE ENCODING: utf-8
 ================================================================================
 import hashlib
@@ -107985,8 +107983,8 @@ class ManyOnlyCodegenCreationHelpers:
             Returns a fixed-order tuple of the caching-relevant step facts:
             instance key, selected spell id, dependency-resolution order, sorted
             collection params, positional-override flag + projected value,
-            contract-payload presence + projected sorted items (a scalar entry as
-            itself, any other entry as its phase-9 reference, 2026-09-26), and
+            contract-payload presence + projected sorted items (each entry as its
+            phase-9 reference, 2026-09-26), and
             disposal-method presence + names. Override-lane fields are excluded - this row is the
             no-overrides cache key.
 
@@ -111240,7 +111238,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/codegen_planner/codegen_pla
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/codegen_planner/data/many_only_codegen_plan.py
-CONTENT SHA256: 37edc6a282c0bc981d3feba97761eac57bf17c257e52f2fcd0ae94a67bf70562
+CONTENT SHA256: 132bdc6ee95c0f8eab91387487fc5ce02678c8d01f633023d5dfa6e2dc5f4b19
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Tuple
@@ -111383,8 +111381,8 @@ class ManyOnlyCodegenPlanStep:
                 construction obligations, independent of optional targeting metadata.
             contract_payload_refs:
                 Value-only reference map keyed like `contract_payload` (`__args__`
-                maps to a tuple of references); phase-11 rows emit a reference wherever
-                the payload value is not a scalar (2026-09-26). None without a payload.
+                maps to a tuple of references); phase-11 rows emit the reference in place
+                of each payload value (2026-09-26). None without a payload.
 
         Raises:
             ValueError: If `collection_param_names` is None.
@@ -112665,7 +112663,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/codegen_planner/data/many_o
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/codegen_planner/data/spell_generalized_codegen_lane_plan.py
-CONTENT SHA256: 884d078523517efdbeb9a75d619f9b34b87fa1e26075d53dc24f4e9e092cbc5e
+CONTENT SHA256: e403093535dcba0512d788220d1a47b529226b796cbbd58c25a452acd54a084b
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, ClassVar
@@ -113062,8 +113060,8 @@ class SpellGeneralizedCodegenPlanStep:
 
         Contract:
             Keyed like `contract_payload` (`__args__` maps to a tuple of references);
-            phase-11 rows emit a reference wherever the payload value is not a
-            scalar, and hydration reads the live value back (2026-09-26). `None` on
+            phase-11 rows emit the reference in place of each payload value, and
+            hydration reads the live value back (2026-09-26). `None` on
             steps that carry no payload or that predate the reference map.
         """
         return self._contract_payload_refs
@@ -124627,7 +124625,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/profiles/resolution_profile
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/shared_assets/codegen_signature.py
-CONTENT SHA256: 30b6be4ab544db3b3b8bea7a126a852a71dff6e7bc879408a938959140b4bfef
+CONTENT SHA256: bc46a6ac282c06c8d70fed909dd30f015ab93cb01d7b89aaf5c8381a5ebb107e
 SOURCE ENCODING: utf-8
 ================================================================================
 import hashlib
@@ -124758,21 +124756,20 @@ class CodegenSignature:
     @staticmethod
     def is_replayable_contract_payload_value(value: Any) -> bool:
         """
-        Return whether one contract payload value survives a phase-11 row unchanged.
+        Return whether one contract payload value is a plain one, whose text says what it is in every process.
 
         Purpose:
-            The row builders' classifier shared by every codegen family (2026-09-26):
-            a value that passes is written into the row exactly as it is; any other
-            value is replaced by its reference (`build_contract_override_ref`) and
-            read back live at hydration, so no row ever carries a value the marshal
-            envelope or a freeze projection would mangle.
+            `SpellParameterRequirement.meaning` writes a plain value of an `override`
+            into the text by which saved plans are checked (0.2.8361, GitHub #464),
+            and says of any other value only that each start reads it. The row
+            builders don't ask it: every value stands in a row as its reference
+            (`project_contract_payload_entry`).
 
         Contract:
             - True for `None`, for values whose EXACT type is `bool`, `int`, `float`
               or `str`, and for an exact `tuple` whose items are all replayable:
               these are the values `freeze_phase11_schema_value` and the many-only
-              `freeze_value` return unchanged, the row hydration passes through
-              as-is, and `marshal` persists.
+              `freeze_value` return unchanged.
             - False for everything else. `list` and `set` thaw as tuples, `dict` as
               a sorted tuple of pairs, plain enum members and classes as `repr`
               text, callables and default-`repr` instances as marker tuples - none
@@ -124806,7 +124803,7 @@ class CodegenSignature:
             payload_refs: Optional[Dict[str, Any]],
     ) -> Any:
         """
-        Project one contract payload entry into its row form: the value itself or its reference.
+        Project one contract payload entry into its row form: its reference, never the value.
 
         Purpose:
             The one rule every family's row builder applies to `step.contract_payload`
@@ -124814,64 +124811,37 @@ class CodegenSignature:
             many-only and solo rows agree on what a payload entry looks like.
 
         Contract:
-            - A replayable value (`is_replayable_contract_payload_value`) is returned
-              as it is; it is a fixed point of every freeze in the compiler, so the
-              row bytes equal the previous frozen bytes.
-            - Any other value is replaced by its reference from `payload_refs`; the
-              value itself never enters a row.
-            - `param_name == "__args__"` projects a positional list/tuple element by
-              element against the tuple of references stored under that key, so a
-              scalar element stays a value while an object element becomes a
-              reference; the result is always a `tuple`. A `None` positional
-              payload projects to `None`.
+            - Every value stands in a row as its reference from `payload_refs`, plain
+              ones such as a number or a text too (0.2.8361). So neither a saved plan
+              nor a signature holds a value that a user hands over, and each start
+              reads it from the descriptor.
+            - `param_name == "__args__"` gives the tuple of references stored under
+              that key, one for each position. A `None` positional payload projects
+              to `None`.
             - Pure over its arguments.
 
         Args:
             param_name: Payload key, or `"__args__"` for the positional payload.
-            value: Raw payload value from the plan step.
+            value: Raw payload value from the plan step. Only read to tell a step
+                without a positional payload.
             payload_refs: The step's `contract_payload_refs` map, or None.
 
         Returns:
-            Any: The value, its reference, or the projected positional tuple.
+            Any: The reference, the tuple of them for a positional payload, or None.
 
         Raises:
-            RuntimeError: When a non-replayable value has no reference to stand in
-                for it (a plan step built without `contract_payload_refs`), or a
-                positional payload is neither a list/tuple nor replayable; rows must
-                never fall back to writing such a value.
+            RuntimeError: When the entry has no reference (a plan step built without
+                `contract_payload_refs`); rows must never fall back to writing the
+                value.
         """
-        if param_name == "__args__":
-            if value is None:
-                return None
-            if not isinstance(value, (list, tuple)):
-                if CodegenSignature.is_replayable_contract_payload_value(value):
-                    return value
-                raise RuntimeError(
-                    "Phase-11 row build: the positional contract payload is neither a "
-                    f"list/tuple nor a scalar ({type(value).__name__})."
-                )
-            positional_refs = None
-            if payload_refs is not None:
-                positional_refs = payload_refs.get("__args__")
-            projected = []
-            for index, item in enumerate(value):
-                if CodegenSignature.is_replayable_contract_payload_value(item):
-                    projected.append(item)
-                    continue
-                if positional_refs is None or index >= len(positional_refs):
-                    raise RuntimeError(
-                        "Phase-11 row build: positional contract payload item "
-                        f"{index} is not a scalar and carries no reference."
-                    )
-                projected.append(positional_refs[index])
-            return tuple(projected)
-        if CodegenSignature.is_replayable_contract_payload_value(value):
-            return value
+        if param_name == "__args__" and value is None:
+            return None
         ref = None if payload_refs is None else payload_refs.get(param_name)
         if ref is None:
             raise RuntimeError(
-                "Phase-11 row build: contract payload value for parameter "
-                f"{param_name!r} is not a scalar and carries no reference."
+                f"Phase-11 row build: the contract payload entry {param_name!r} carries no reference, and a row "
+                "never holds the value itself. The plan step has to carry the contract_payload_refs that phase 9 "
+                "builds beside the payload."
             )
         return ref
 
@@ -132824,21 +132794,26 @@ END FILE: src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/p
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/spell_parameter_requirements.py
-CONTENT SHA256: bb74bb7ab3332532c49702295b323d8d467f54056c9e05820cbb70ec54d3823e
+CONTENT SHA256: b84837e0f7cd8b41d3e5cf8cdb8310e829ab7721511d6092639013b2e7380f57
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
 import threading
-from typing import TYPE_CHECKING, Any, Optional, ClassVar
+import types
+import typing
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, ClassVar, Tuple, Union
 
 
 
 # Melder imports
+from melder.aether.spellbook.spell_compiler.shared_assets.codegen_signature import CodegenSignature
 from melder.aether.spellbook.spell_compiler.spell_requirements_finder.parameter_di_shape import (
     ParameterDIShape,
 )
 from melder.utilities.general_base.cleanable import Cleanable
+from melder.utilities.helpers.general_helpers import SpellInputUtils
 if TYPE_CHECKING:
+    from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
     from melder.aether.conduit.meld.contracts.spell_map import SpellMap
 
 class SpellParameterRequirement(Cleanable):
@@ -132860,6 +132835,7 @@ class SpellParameterRequirement(Cleanable):
         * The raw parameter signature shape (name, position, kind, default).
         * How DI *might* satisfy it (via type-hint, SpellMap, collection).
         * Optionality and element type info for collections.
+        * What it asks for, as one text (`meaning`, 0.2.8361). Saved plans are checked by it.
 
     Registration:
         MELDER KERNEL - guarded. A per-parameter compiler artifact constructed by
@@ -132874,6 +132850,8 @@ class SpellParameterRequirement(Cleanable):
         A Phase-1 (requirements extraction) artifact of the conjure pipeline. It
         feeds Phase 2 (symbolic graph) and Phase 3 (DAG) but performs no spellbook
         lookups, no existence decisions, and no graph construction itself.
+        At each conjure, `StructuralSnapshot.world_stamp` reads what the parameters
+        mean, to see whether the plans of an earlier run still fit.
 
     AGENT_ACCESS: internal
 
@@ -133138,12 +133116,162 @@ class SpellParameterRequirement(Cleanable):
         """
         self.check_cleaned()
         return self._spellmap_default
+
+    # ------------------------------------------------------------------
+    # What the parameter means
+    # ------------------------------------------------------------------
+
+    def meaning(self) -> str:
+        """
+        Say in one text what this parameter asks for.
+
+        Purpose:
+            A plan of an earlier run is right only while every parameter means what it meant then. The code of a class
+            holds the name `Storage`, and not which class that is. A `SpellMap` counts there only as "a SpellMap". So
+            neither the spell_id nor the binding hash notices when one of them means something else.
+            `StructuralSnapshot.world_stamp` takes this text in for that (0.2.8361, GitHub #464).
+
+        Contract:
+            - The parameter's name, its `di_shape`, and a "?" when it may stay empty.
+            - Then, for a class or a Protocol that is looked up, its module and qualified name. For a list, those of
+              its elements.
+            - For a `SpellMap` or a `SpellContract`, what it names and what its `override` hands over
+              (`_descriptor_meaning`).
+            - Nothing more for any other parameter. Its default is code, and the spell_id covers that.
+            - The same program gives the same text in every process. No address of an object is in it.
+            - Looks nothing up and resolves nothing.
+
+        Returns:
+            str: The text. It can hold the plain values of an `override`, so it is only hashed, and never saved, logged
+                or shown.
+
+        Raises:
+            RuntimeError: If this requirement has been cleaned.
+        """
+        self.check_cleaned()
+        shape = self._di_shape
+        parts: List[str] = [self._name, shape]
+        if self._is_optional:
+            parts.append("?")
+        if shape is ParameterDIShape.SINGLE_BY_ANNOTATION:
+            parts.append(self._reference(self._annotation))
+        elif shape is ParameterDIShape.COLLECTION_BY_ANNOTATION:
+            parts.append(self._reference(self._collection_element_annotation))
+        elif shape is ParameterDIShape.SPELLMAP_DEFAULT or shape is ParameterDIShape.SPELL_CONTRACT:
+            parts.append(self._descriptor_meaning(self._default_value))
+        return ":".join(parts)
+
+    @staticmethod
+    def _reference(value: Any) -> str:
+        """
+        Internal
+
+        Name what an annotation or a descriptor refers to, the same way in every process.
+
+        Contract:
+            - Anything with a qualified name, such as a class, a Protocol or a function: module and qualified name.
+            - A text, None, and a name that Python couldn't resolve: the text itself, in quotes, or None. The repr of
+              such a name would hold the address of the function that it stands in.
+            - An `Optional` or a `Union`: its members without None, joined by "or".
+            - Any other typing construct: its repr, such as `typing.List[shop.First]`.
+            - Any other object: the class that it is of. Two objects of one class aren't told apart here. When they are
+              bound, their spell_ids are.
+
+        Args:
+            value: The annotation, or the `spell` or `spellframe` of a descriptor.
+
+        Returns:
+            str: The name.
+        """
+        if value is None or isinstance(value, str):
+            return repr(value)
+        if isinstance(value, typing.ForwardRef):
+            return repr(value.__forward_arg__)
+        origin = typing.get_origin(value)
+        if origin in (typing.Union, types.UnionType):
+            members = [member for member in typing.get_args(value) if member is not types.NoneType]
+            return " or ".join(SpellParameterRequirement._reference(member) for member in members)
+        if origin is not None:
+            return repr(value)
+        # The object is the user's own, so nobody knows whether it has a qualified name.
+        qualified_name = getattr(value, "__qualname__", None)
+        if isinstance(qualified_name, str):
+            return f"{value.__module__}.{qualified_name}"
+        return "an object of " + SpellParameterRequirement._reference(type(value))
+
+    @staticmethod
+    def _descriptor_meaning(descriptor: Union[SpellMap, SpellContract]) -> str:
+        """
+        Internal
+
+        Say what a descriptor names, and what its `override` hands over.
+
+        Contract:
+            - The `spell` and the `spellframe` with their modules, and the binding name as phase 3 compares it, in
+              small letters. Not `canonical_key`: that has no module, and of an unusual frame it can hold an address.
+            - Of an `override` the names of the parameters, or their positions, each with its value
+              (`_value_meaning`). The order in which a dict was written doesn't count.
+
+        Args:
+            descriptor: The `SpellMap` or `SpellContract` that is the parameter's default.
+
+        Returns:
+            str: The text.
+        """
+        override: object = descriptor.override
+        payload: Dict[object, object]
+        if isinstance(override, dict):
+            payload = override
+        elif isinstance(override, (list, tuple)):
+            payload = {"__args__": override}
+        elif override is None:
+            payload = {}
+        else:
+            # Conjure refuses anything else, and a saved plan mustn't hide that.
+            payload = {"": override}
+        values: List[Tuple[str, str]] = []
+        for name, value in payload.items():
+            if name == "__args__" and isinstance(value, (list, tuple)):
+                values += [
+                    (str(index), SpellParameterRequirement._value_meaning(item)) for index, item in enumerate(value)
+                ]
+            else:
+                values.append((repr(name), SpellParameterRequirement._value_meaning(value)))
+        return repr((
+            SpellParameterRequirement._reference(descriptor.spell),
+            SpellParameterRequirement._reference(descriptor.spellframe),
+            SpellInputUtils.normalize_binding_name(descriptor.binding_name),
+            sorted(values),
+        ))
+
+    @staticmethod
+    def _value_meaning(value: Any) -> str:
+        """
+        Internal
+
+        Say what one value of an `override` counts as.
+
+        Contract:
+            - A plain value, such as a number or a text, counts as itself. Conjure compares it: two consumers that give
+              one shared object different values are refused. So a saved plan has to notice when it changes.
+            - Any other value counts only as one that each start reads. That is what happens with it, and its text
+              wouldn't be the same in another process.
+
+        Args:
+            value: The value.
+
+        Returns:
+            str: The text.
+        """
+        if CodegenSignature.is_replayable_contract_payload_value(value):
+            return repr(value)
+        return "read at each start"
 ================================================================================
 END FILE: src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/spell_parameter_requirements.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/spell_requirements.py
-CONTENT SHA256: 791efbf87f775d70648054ec8bd8d82eb13414671ee9e0997ce7820c42e8337b
+CONTENT SHA256: d6f5bba815fb9fcac19b0dab8679215280982274f30ff7c1d0247096c9836a6d
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -133174,6 +133302,8 @@ class SpellRequirements(Cleanable):
           binding_name).
         * A sequence of :class:`SpellParameterRequirement` instances describing
           the constructor/call parameters.
+        * What all of them ask for, as one text (`meaning`, 0.2.8361), worked out
+          when somebody first reads it.
 
     It does **not**:
 
@@ -133214,6 +133344,7 @@ class SpellRequirements(Cleanable):
         "_spellframe",
         "_binding_name",
         "_parameters",
+        "_meaning",
     ]
 
     def __init__(
@@ -133260,6 +133391,8 @@ class SpellRequirements(Cleanable):
         self._parameters: List["SpellParameterRequirement"] = (
             parameters if parameters is not None else []
         )
+        # None until `meaning` is read for the first time.
+        self._meaning: Optional[str] = None
 
     # ------------------------------------------------------------------
     # Cleanup
@@ -133287,6 +133420,7 @@ class SpellRequirements(Cleanable):
             self._cleaned = True
 
             del self._parameters
+            del self._meaning
             del self._spell_id
             del self._spell_type
             del self._existence
@@ -133354,6 +133488,29 @@ class SpellRequirements(Cleanable):
         """
         self.check_cleaned()
         return tuple(self._parameters)
+
+    @property
+    def meaning(self) -> str:
+        """
+        What the parameters together ask for (`SpellParameterRequirement.meaning`), in their order.
+
+        Contract:
+            - Worked out at the first read and kept until the cleanup, because a conjure reads it several times. A
+              dict that a `SpellMap` hands over counts as it is at that first read, which is the Book's conjure.
+            - Two threads that read it first at the same moment both work out the same text.
+            - Only for `StructuralSnapshot.world_stamp`, which hashes it. It can hold the plain values of an
+              `override`, so nobody saves, logs or shows it.
+
+        Returns:
+            str: The text, empty for a spell without parameters.
+
+        Raises:
+            RuntimeError: If these requirements have been cleaned.
+        """
+        self.check_cleaned()
+        if self._meaning is None:
+            self._meaning = ";".join([parameter.meaning() for parameter in self._parameters])
+        return self._meaning
 
 
     # ------------------------------------------------------------------
@@ -134797,14 +134954,12 @@ END FILE: src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/s
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/structural_snapshot/structural_snapshot.py
-CONTENT SHA256: c5e0fcc72d5011bc5da1568306e4a9dec0241fcd29c9cf12a1140445f54b7599
+CONTENT SHA256: d176077c0dac621ec98e6c591d60639621bd75789073240733471483816d3f9a
 SOURCE ENCODING: utf-8
 ================================================================================
 import hashlib
 import time
-import types
-import typing
-from typing import TYPE_CHECKING, Any, ClassVar, Dict, List, Optional, Sequence, Set, Tuple, Union, get_args, get_origin
+from typing import TYPE_CHECKING, Any, ClassVar, Dict, List, Optional, Sequence, Set, Tuple
 
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state import SpellState
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason import (
@@ -134813,14 +134968,10 @@ from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
 from melder.aether.spellbook.spell_compiler.dag.socket_kind import SocketKind
 from melder.aether.spellbook.spell_compiler.phases.compiler_phase_3 import CompilerPhase3
-from melder.aether.spellbook.spell_compiler.spell_requirements_finder.parameter_di_shape import (
-    ParameterDIShape,
-)
 from melder.aether.spellbook.spell_compiler.topology.spell_local_topology import (
     SpellLocalTopology,
     SpellSocketDescriptor,
 )
-from melder.utilities.helpers.general_helpers import SpellInputUtils
 
 if TYPE_CHECKING:
     from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states import (
@@ -134858,9 +135009,9 @@ class StructuralSnapshot:
           before conjure end, so the rows come from `Spell.dependencies`, the
           registered `SpellLocalTopology`, the SpellIndex's `SpellSystemState`
           (validity and the `contract_unvalidated` flag) and the bind-time
-          profile requirements (annotation type references for the key).
-        - Payload schema (`PAYLOAD_FORMAT` 3):
-          ``{"key": {"format", "spell_id", "binding_hash", "annotation_refs"},
+          profile requirements (what the parameters mean, for the world stamp).
+        - Payload schema (`PAYLOAD_FORMAT` 4):
+          ``{"key": {"format", "spell_id", "binding_hash"},
              "world_stamp": str, "replayable": bool,
              "phase3": {"dependency_ids": [...], "sockets": [...]},
              "phase4": {"validity": str, "contract_unvalidated": bool}}``
@@ -134878,11 +135029,17 @@ class StructuralSnapshot:
           dependency ids (without the spell itself) followed by the spell id,
           the same law phase 3 applies.
         - The world stamp is a SHA-256 over the inputs phases 3-4 read from
-          the world: the sorted pool ids, each with its spell's binding hash,
-          the frame posture and the sorted borrowed (contracted) spell ids,
-          each with its binding hash. A payload is only meaningful for the
-          world it was captured in; a binding changed under one spell_id is
-          another world (EPIC-2026-10-18-spell_identity_is_the_code).
+          the world: the sorted pool ids, each with its spell's binding hash
+          and what its parameters mean, the frame posture and the sorted
+          borrowed (contracted) spell ids, each with the same two. A payload is
+          only meaningful for the world it was captured in; a binding changed
+          under one spell_id is another world
+          (EPIC-2026-10-18-spell_identity_is_the_code), and so is a parameter
+          that means something else (0.2.8361, GitHub #464).
+        - The stamp is the one rule for both halves of the cache: these payloads,
+          and the executor payloads, which `CachingSystem.world_stamp` admits
+          (0.2.8361). Until then the key of a payload held the types that the
+          parameters name, and the executor payloads were checked for none of it.
         - Replayability is a POOL property: phase 3 disables its candidate
           index, and so falls back to `==` scans, when any bound object or
           spellframe in the pool overrides `__eq__`; such matching cannot be
@@ -134945,97 +135102,9 @@ class StructuralSnapshot:
     # binding hash beside its spell_id, which became the code digest alone.
     # Format 3 (patch hidden_provider_2026_11_07): a socket row carries the descriptor's
     # `hidden_spell_ids` and `hidden_frame_keys` (12 fields); a format-2 payload misses.
-    PAYLOAD_FORMAT: ClassVar[int] = 3
-
-    @staticmethod
-    def type_refs(value: Any) -> List[Tuple[str, str]]:
-        """
-        Render one annotation-like value as address-free reference rows.
-
-        Contract:
-            - `None` -> ``("none", "None")``; a string -> ``("str", text)``; a
-              `typing.ForwardRef` -> ``("forward_ref", text)``; a class ->
-              ``(module, qualname)``; an `Optional`/`Union` -> the refs of its
-              non-None members (one row each); any other typing construct ->
-              ``("typing", repr)`` (typing reprs carry no addresses); any
-              other object -> ``("object", "<module>.<qualname>")`` of its type.
-            - Deterministic across processes for the same source.
-
-        Args:
-            value:
-                Annotation, spellframe or bound object to reference.
-
-        Returns:
-            List[Tuple[str, str]]:
-                One or more reference rows, in member order for unions.
-        """
-        if value is None:
-            return [("none", "None")]
-        if isinstance(value, str):
-            return [("str", value)]
-        if isinstance(value, typing.ForwardRef):
-            return [("forward_ref", value.__forward_arg__)]
-        if isinstance(value, type):
-            return [(value.__module__, value.__qualname__)]
-        origin = get_origin(value)
-        if origin in (Union, types.UnionType):
-            rows: List[Tuple[str, str]] = []
-            for member in get_args(value):
-                if member is type(None):
-                    continue
-                rows.extend(StructuralSnapshot.type_refs(member))
-            return rows
-        if origin is not None:
-            return [("typing", repr(value))]
-        return [("object", f"{type(value).__module__}.{type(value).__qualname__}")]
-
-    @staticmethod
-    def annotation_refs(requirements: "SpellRequirements") -> List[Tuple[str, str]]:
-        """
-        Collect the sorted, de-duplicated type references phase 3 matches on.
-
-        Contract:
-            - SINGLE_BY_ANNOTATION parameters contribute their annotation;
-              COLLECTION_BY_ANNOTATION parameters their element annotation
-              (the annotation itself when no element is recorded);
-              SPELLMAP_DEFAULT parameters the map's `spell`, `spellframe` and
-              a ``("binding_name", normalized name)`` row; PLAIN and SpellContract
-              parameters contribute nothing (contract keys are already
-              strings inside the socket rows).
-            - Sorted and unique, so two processes render the same rows.
-
-        Args:
-            requirements:
-                Bind-time phase-1 requirements of the spell.
-
-        Returns:
-            List[Tuple[str, str]]:
-                Sorted reference rows.
-        """
-        rows: set[Tuple[str, str]] = set()
-        for parameter in requirements.parameters:
-            di_shape = parameter.di_shape
-            if di_shape is ParameterDIShape.SINGLE_BY_ANNOTATION:
-                rows.update(StructuralSnapshot.type_refs(parameter.annotation))
-            elif di_shape is ParameterDIShape.COLLECTION_BY_ANNOTATION:
-                element = parameter.collection_element_annotation
-                if element is None:
-                    element = parameter.annotation
-                rows.update(StructuralSnapshot.type_refs(element))
-            elif di_shape is ParameterDIShape.SPELLMAP_DEFAULT:
-                spellmap = parameter.spellmap_default
-                if spellmap is None:
-                    continue
-                if spellmap.spell is not None:
-                    rows.update(StructuralSnapshot.type_refs(spellmap.spell))
-                if spellmap.spellframe is not None:
-                    rows.update(StructuralSnapshot.type_refs(spellmap.spellframe))
-                # The normalized name Phase 3 matches by: SpellMap keeps the caller's text
-                # since 0.2.8226, and these rows stay byte-identical to what they were.
-                binding_name = spellmap.binding_name
-                rows.add(("binding_name",
-                          SpellInputUtils.normalize_binding_name(binding_name) if binding_name is not None else ""))
-        return sorted(rows)
+    # Format 4 (0.2.8361, GitHub #464): the key no longer holds the types that the parameters
+    # name. What they mean is in the world stamp, for both halves of the cache.
+    PAYLOAD_FORMAT: ClassVar[int] = 4
 
     @staticmethod
     def bind_time_requirements(spell: "Spell") -> Optional["SpellRequirements"]:
@@ -135076,14 +135145,13 @@ class StructuralSnapshot:
 
         Contract:
             - ``{"format": PAYLOAD_FORMAT, "spell_id": spell.spell_id,
-              "binding_hash": spell.binding_hash, "annotation_refs": [...]}``.
+              "binding_hash": spell.binding_hash}``.
               The spell_id is the spell's code (`SpellCodeDigest`), the binding
               hash how it is bound - address, spellframe, existence, disposal
               order, resolvable and managed settings (`BindingManifest`) - so
               a payload captured for one binding is never replayed for another
-              under the same spell_id. The annotation refs add the (module,
-              qualname) of every type the spell's sockets match on, so a type
-              that moves module while keeping its rendered name changes the key.
+              under the same spell_id. What the spell's parameters mean is in
+              the world stamp, which a payload carries beside its key.
             - None when the spell has no live bind-time requirements.
 
         Args:
@@ -135101,23 +135169,52 @@ class StructuralSnapshot:
             "format": StructuralSnapshot.PAYLOAD_FORMAT,
             "spell_id": spell.spell_id,
             "binding_hash": spell.binding_hash,
-            "annotation_refs": StructuralSnapshot.annotation_refs(requirements),
         }
+
+    @staticmethod
+    def _world_entry(spell: "Spell") -> str:
+        """
+        Internal
+
+        Write down everything about one spell that a saved plan was made from.
+
+        Contract:
+            - ``<spell_id>=<binding_hash>=<meaning>``: its code, how it is bound,
+              and what its parameters ask for (`SpellRequirements.meaning`).
+            - Without the last part for a spell that has no live bind-time
+              requirements. It has no structural key either, so its Book never
+              replays the structural half.
+
+        Args:
+            spell:
+                Owned or borrowed spell.
+
+        Returns:
+            str:
+                The entry. It can hold plain values of an `override`, so it is
+                only hashed.
+        """
+        entry = f"{spell.spell_id}={spell.binding_hash}"
+        requirements = StructuralSnapshot.bind_time_requirements(spell)
+        return entry if requirements is None else f"{entry}={requirements.meaning}"
 
     @staticmethod
     def world_stamp(spellbook: "Spellbook") -> str:
         """
-        Digest the world inputs phases 3-4 read for this Book.
+        Digest the world inputs that a plan of this Book is made from.
 
         Contract:
-            - SHA-256 hex over three lines: `pool:` and the sorted
-              `<spell_id>=<binding_hash>` entries of `spellbook._spell_id_pool`,
+            - SHA-256 hex over three lines: `pool:` and the sorted entries
+              (`_world_entry`) of `spellbook._spell_id_pool`,
               `posture:` and the frame posture name (`system_state`, empty when
               no frame configuration is bound), and `borrowed:` and the sorted
-              `<spell_id>=<binding_hash>` entries of the borrowed spells in
-              `spellbook._contracted_spells`. With the binding hash a binding
-              changed under one spell_id is another world, for both cache
-              tiers (payload format 2, cache generation 23).
+              entries of the borrowed spells in `spellbook._contracted_spells`.
+              With the binding hash a binding changed under one spell_id is
+              another world, for both cache tiers (payload format 2, cache
+              generation 23). With the meaning of the parameters, so is a
+              program in which a name of a constructor means another class, or
+              in which a `SpellMap` names or hands over something else (payload
+              format 4, cache generation 28).
             - No runtime identity (frame name, conduit id, ULIDs) enters the
               stamp.
 
@@ -135129,15 +135226,13 @@ class StructuralSnapshot:
             str:
                 Hex digest.
         """
-        pool_entries = sorted(
-            f"{spell_id}={spell.binding_hash}" for spell_id, spell in spellbook._spell_id_pool.items()
-        )
+        pool_entries = sorted(StructuralSnapshot._world_entry(spell) for spell in spellbook._spell_id_pool.values())
         frame_configuration = spellbook._aetheric_frame_configuration
         posture = "" if frame_configuration is None else frame_configuration.system_state.name
         borrowed_entries: set[str] = set()
         for by_index in spellbook._contracted_spells.values():
             for borrowed in by_index.values():
-                borrowed_entries.add(f"{borrowed.spell_id}={borrowed.binding_hash}")
+                borrowed_entries.add(StructuralSnapshot._world_entry(borrowed))
         text = "\n".join((
             "pool:" + ",".join(pool_entries),
             "posture:" + posture,
@@ -135281,8 +135376,6 @@ class StructuralSnapshot:
         if not isinstance(key, dict):
             return False
         if key.get("format") != StructuralSnapshot.PAYLOAD_FORMAT or key.get("spell_id") != spell_id:
-            return False
-        if not isinstance(key.get("annotation_refs"), list):
             return False
         if not isinstance(payload.get("world_stamp"), str):
             return False
@@ -158261,7 +158354,7 @@ END FILE: src/melder/aether/spellbook/spellbook.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook_creation_system.py
-CONTENT SHA256: f188a2d8af35249f3f2c0eb96ba8af3e71d3d22eb20c0963dca85616dfe814ec
+CONTENT SHA256: fc801e87fdcab2dab85f6facbec3534481f69cdf84bd531ffab3c5fa9444626e
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -158923,6 +159016,9 @@ class SpellbookCreationSystem(Cleanable):
               EPIC-2026-10-18-spell_identity_is_the_code), so a binding
               changed under one spell_id - its existence, disposal order,
               address, resolvable or managed settings - is another world too.
+              Since generation 28 (0.2.8361, GitHub #464) it also carries what
+              each spell's parameters mean, so a program in which a name of a
+              constructor means another class makes its plans anew.
             - Creates the Spellbook-owned CachingSystem only when caching is
               enabled; the stamp is computed only then.
 
@@ -158956,8 +159052,9 @@ class SpellbookCreationSystem(Cleanable):
             cached_spell_ids = set(caching_system.cached_spell_ids)
             # The executor payloads are a function of the world the structural
             # tier already stamps (pool and borrowed ids, each with its binding
-            # hash, and the posture); a bundle staged in another world - another
-            # binding under one spell_id included - is never replayed as a full hit.
+            # hash and what its parameters mean, and the posture); a bundle staged
+            # in another world - another binding under one spell_id included - is
+            # never replayed as a full hit.
             world_stamp = StructuralSnapshot.world_stamp(spellbook)
             world_matches = caching_system.world_stamp == world_stamp
         matched_spell_ids = live_spell_ids.intersection(cached_spell_ids)
@@ -289546,7 +289643,7 @@ END FILE: src/melder/utilities/caching_system/asset_cache.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/caching_system/caching_system.py
-CONTENT SHA256: 7d835a0050d6896da5bc447d6daf6050512506513de89b6f53f2d32f30f31f29
+CONTENT SHA256: 33dd9f6cf240bc65fa196212ad26761aa164038487162091b585db92d5bbcea3
 SOURCE ENCODING: utf-8
 ================================================================================
 import logging
@@ -289652,7 +289749,8 @@ class CachingSystem(Cleanable):
           Book captures its own on its next conjure).
         - Since generation 19 the envelope also carries `world_stamp`: the
           structural tier's world stamp (the sorted pool and borrowed ids,
-          each with its spell's binding hash since generation 23, and the
+          each with its spell's binding hash since generation 23 and with what
+          its parameters mean since generation 28, and the
           posture) recorded by `set_world_stamp` when the executor payloads were
           last staged. The executor tier admits a full hit only when the live
           world carries the same stamp; "" (an empty store, or a bundle
@@ -289820,6 +289918,14 @@ class CachingSystem(Cleanable):
     # rows lack the hidden-candidate fields (payload format 3). A release change
     # already cold-starts every bundle (version 9); the bump records why, as
     # versions 18, 20 and 26 did for the earlier matching-rule changes.
+    # Version 28 retires bundles whose world stamp didn't know what a parameter
+    # means (0.2.8361, GitHub #464). When a name in a constructor meant another
+    # class at the next start, or a `SpellMap` named or handed over something
+    # else, the plans from before were used, and gave the old object. The stamp
+    # holds what every parameter asks for now, for both tiers, the structural
+    # key no longer holds the types (payload format 4), and a row holds a
+    # reference to every value of an `override`. A release change already
+    # cold-starts every bundle (version 9); the bump records why.
     CACHE_VERSION_HISTORY: ClassVar[Mapping[int, str]] = MappingProxyType({
         1: "legacy_executor_payloads",
         2: "decoded_manifest_package_payloads",
@@ -289848,6 +289954,7 @@ class CachingSystem(Cleanable):
         25: "creation_store_slots_by_binding",
         26: "class_lookup_bare_spells",
         27: "class_lookup_hidden_providers",
+        28: "world_stamp_parameter_meanings",
     })
     CURRENT_VERSION: ClassVar[int] = max(CACHE_VERSION_HISTORY)
 

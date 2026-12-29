@@ -126,21 +126,20 @@ class CodegenSignature:
     @staticmethod
     def is_replayable_contract_payload_value(value: Any) -> bool:
         """
-        Return whether one contract payload value survives a phase-11 row unchanged.
+        Return whether one contract payload value is a plain one, whose text says what it is in every process.
 
         Purpose:
-            The row builders' classifier shared by every codegen family (2026-09-26):
-            a value that passes is written into the row exactly as it is; any other
-            value is replaced by its reference (`build_contract_override_ref`) and
-            read back live at hydration, so no row ever carries a value the marshal
-            envelope or a freeze projection would mangle.
+            `SpellParameterRequirement.meaning` writes a plain value of an `override`
+            into the text by which saved plans are checked (0.2.8361, GitHub #464),
+            and says of any other value only that each start reads it. The row
+            builders don't ask it: every value stands in a row as its reference
+            (`project_contract_payload_entry`).
 
         Contract:
             - True for `None`, for values whose EXACT type is `bool`, `int`, `float`
               or `str`, and for an exact `tuple` whose items are all replayable:
               these are the values `freeze_phase11_schema_value` and the many-only
-              `freeze_value` return unchanged, the row hydration passes through
-              as-is, and `marshal` persists.
+              `freeze_value` return unchanged.
             - False for everything else. `list` and `set` thaw as tuples, `dict` as
               a sorted tuple of pairs, plain enum members and classes as `repr`
               text, callables and default-`repr` instances as marker tuples - none
@@ -174,7 +173,7 @@ class CodegenSignature:
             payload_refs: Optional[Dict[str, Any]],
     ) -> Any:
         """
-        Project one contract payload entry into its row form: the value itself or its reference.
+        Project one contract payload entry into its row form: its reference, never the value.
 
         Purpose:
             The one rule every family's row builder applies to `step.contract_payload`
@@ -182,64 +181,37 @@ class CodegenSignature:
             many-only and solo rows agree on what a payload entry looks like.
 
         Contract:
-            - A replayable value (`is_replayable_contract_payload_value`) is returned
-              as it is; it is a fixed point of every freeze in the compiler, so the
-              row bytes equal the previous frozen bytes.
-            - Any other value is replaced by its reference from `payload_refs`; the
-              value itself never enters a row.
-            - `param_name == "__args__"` projects a positional list/tuple element by
-              element against the tuple of references stored under that key, so a
-              scalar element stays a value while an object element becomes a
-              reference; the result is always a `tuple`. A `None` positional
-              payload projects to `None`.
+            - Every value stands in a row as its reference from `payload_refs`, plain
+              ones such as a number or a text too (0.2.8361). So neither a saved plan
+              nor a signature holds a value that a user hands over, and each start
+              reads it from the descriptor.
+            - `param_name == "__args__"` gives the tuple of references stored under
+              that key, one for each position. A `None` positional payload projects
+              to `None`.
             - Pure over its arguments.
 
         Args:
             param_name: Payload key, or `"__args__"` for the positional payload.
-            value: Raw payload value from the plan step.
+            value: Raw payload value from the plan step. Only read to tell a step
+                without a positional payload.
             payload_refs: The step's `contract_payload_refs` map, or None.
 
         Returns:
-            Any: The value, its reference, or the projected positional tuple.
+            Any: The reference, the tuple of them for a positional payload, or None.
 
         Raises:
-            RuntimeError: When a non-replayable value has no reference to stand in
-                for it (a plan step built without `contract_payload_refs`), or a
-                positional payload is neither a list/tuple nor replayable; rows must
-                never fall back to writing such a value.
+            RuntimeError: When the entry has no reference (a plan step built without
+                `contract_payload_refs`); rows must never fall back to writing the
+                value.
         """
-        if param_name == "__args__":
-            if value is None:
-                return None
-            if not isinstance(value, (list, tuple)):
-                if CodegenSignature.is_replayable_contract_payload_value(value):
-                    return value
-                raise RuntimeError(
-                    "Phase-11 row build: the positional contract payload is neither a "
-                    f"list/tuple nor a scalar ({type(value).__name__})."
-                )
-            positional_refs = None
-            if payload_refs is not None:
-                positional_refs = payload_refs.get("__args__")
-            projected = []
-            for index, item in enumerate(value):
-                if CodegenSignature.is_replayable_contract_payload_value(item):
-                    projected.append(item)
-                    continue
-                if positional_refs is None or index >= len(positional_refs):
-                    raise RuntimeError(
-                        "Phase-11 row build: positional contract payload item "
-                        f"{index} is not a scalar and carries no reference."
-                    )
-                projected.append(positional_refs[index])
-            return tuple(projected)
-        if CodegenSignature.is_replayable_contract_payload_value(value):
-            return value
+        if param_name == "__args__" and value is None:
+            return None
         ref = None if payload_refs is None else payload_refs.get(param_name)
         if ref is None:
             raise RuntimeError(
-                "Phase-11 row build: contract payload value for parameter "
-                f"{param_name!r} is not a scalar and carries no reference."
+                f"Phase-11 row build: the contract payload entry {param_name!r} carries no reference, and a row "
+                "never holds the value itself. The plan step has to carry the contract_payload_refs that phase 9 "
+                "builds beside the payload."
             )
         return ref
 

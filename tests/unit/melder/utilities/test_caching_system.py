@@ -567,7 +567,7 @@ def _make_structural_payload(label: str) -> dict[str, object]:
             Value-only structural payload.
     """
     return {
-        "key": {"format": 1, "spell_id": label, "annotation_refs": [("mod", "Type")]},
+        "key": {"format": 4, "spell_id": label, "binding_hash": "b" * 64},
         "world_stamp": "stamp-" + label,
         "replayable": True,
         "phase3": {"dependency_ids": ["d" * 64], "sockets": [("dep", 0, "NORMAL", False, False, ("d" * 64,), None, None, (), "POSITIONAL_OR_KEYWORD")]},

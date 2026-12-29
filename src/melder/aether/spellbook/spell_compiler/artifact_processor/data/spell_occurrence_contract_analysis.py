@@ -52,7 +52,8 @@ class SpellOccurrenceContractAnalysis(Cleanable):
                 Per occurrence, the value-only reference for every payload entry
                 (same keys as the payload; `__args__` maps to a tuple of refs), built
                 by `CodegenSignature.build_contract_override_ref`. The phase-11 rows
-                carry these instead of any non-scalar payload value (2026-09-26).
+                carry these instead of the payload values (2026-09-26, instead of plain
+                ones since 0.2.8361).
 
         Returns:
             None.

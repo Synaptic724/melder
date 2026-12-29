@@ -138,8 +138,8 @@ class ManyOnlyCodegenPlanStep:
                 construction obligations, independent of optional targeting metadata.
             contract_payload_refs:
                 Value-only reference map keyed like `contract_payload` (`__args__`
-                maps to a tuple of references); phase-11 rows emit a reference wherever
-                the payload value is not a scalar (2026-09-26). None without a payload.
+                maps to a tuple of references); phase-11 rows emit the reference in place
+                of each payload value (2026-09-26). None without a payload.
 
         Raises:
             ValueError: If `collection_param_names` is None.

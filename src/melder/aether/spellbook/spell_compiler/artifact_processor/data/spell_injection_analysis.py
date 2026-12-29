@@ -119,8 +119,8 @@ class SpellInjectionInstanceSpec:
             - `contract_payload_refs` mirrors `contract_payload` key for key with the
               value-only references phase 9 built (`__args__` maps to a tuple of
               references); it is `None` exactly when `contract_payload` is `None`.
-              Phase-11 rows emit a reference wherever the payload value is not a
-              scalar, and hydration reads the live value back (2026-09-26).
+              Phase-11 rows hold the reference in place of each value, and hydration
+              reads the live value back (2026-09-26, for plain values since 0.2.8361).
         """
         self.param_sources: Dict[str, SpellInjectionParamSource] = param_sources
         self.allow_list_aggregation: bool = allow_list_aggregation

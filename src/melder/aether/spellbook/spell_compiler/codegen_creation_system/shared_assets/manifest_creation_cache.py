@@ -44,10 +44,10 @@ def build_package(spell: Any) -> Dict[str, Any]:
     Contract:
         - Exports the family manifest exactly as the producing family stored it.
         - Every manifest is replayable by construction (2026-09-26): a contract
-          override payload entry is either a scalar written as itself or the
-          phase-9 reference to the consumer's live descriptor, resolved at
-          hydration; the emission gate that refused object payloads (owner
-          option B, task 4) is retired with it.
+          override payload entry is the phase-9 reference to the consumer's live
+          descriptor, resolved at hydration; the emission gate that refused object
+          payloads (owner option B, task 4) is retired with it. So a package holds
+          no value that a user hands over.
 
     Raises:
         RuntimeError:

@@ -101,7 +101,8 @@ class CachingSystem(Cleanable):
           Book captures its own on its next conjure).
         - Since generation 19 the envelope also carries `world_stamp`: the
           structural tier's world stamp (the sorted pool and borrowed ids,
-          each with its spell's binding hash since generation 23, and the
+          each with its spell's binding hash since generation 23 and with what
+          its parameters mean since generation 28, and the
           posture) recorded by `set_world_stamp` when the executor payloads were
           last staged. The executor tier admits a full hit only when the live
           world carries the same stamp; "" (an empty store, or a bundle
@@ -269,6 +270,14 @@ class CachingSystem(Cleanable):
     # rows lack the hidden-candidate fields (payload format 3). A release change
     # already cold-starts every bundle (version 9); the bump records why, as
     # versions 18, 20 and 26 did for the earlier matching-rule changes.
+    # Version 28 retires bundles whose world stamp didn't know what a parameter
+    # means (0.2.8361, GitHub #464). When a name in a constructor meant another
+    # class at the next start, or a `SpellMap` named or handed over something
+    # else, the plans from before were used, and gave the old object. The stamp
+    # holds what every parameter asks for now, for both tiers, the structural
+    # key no longer holds the types (payload format 4), and a row holds a
+    # reference to every value of an `override`. A release change already
+    # cold-starts every bundle (version 9); the bump records why.
     CACHE_VERSION_HISTORY: ClassVar[Mapping[int, str]] = MappingProxyType({
         1: "legacy_executor_payloads",
         2: "decoded_manifest_package_payloads",
@@ -297,6 +306,7 @@ class CachingSystem(Cleanable):
         25: "creation_store_slots_by_binding",
         26: "class_lookup_bare_spells",
         27: "class_lookup_hidden_providers",
+        28: "world_stamp_parameter_meanings",
     })
     CURRENT_VERSION: ClassVar[int] = max(CACHE_VERSION_HISTORY)
 

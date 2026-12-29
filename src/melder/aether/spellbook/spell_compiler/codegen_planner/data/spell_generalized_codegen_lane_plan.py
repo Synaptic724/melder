@@ -392,8 +392,8 @@ class SpellGeneralizedCodegenPlanStep:
 
         Contract:
             Keyed like `contract_payload` (`__args__` maps to a tuple of references);
-            phase-11 rows emit a reference wherever the payload value is not a
-            scalar, and hydration reads the live value back (2026-09-26). `None` on
+            phase-11 rows emit the reference in place of each payload value, and
+            hydration reads the live value back (2026-09-26). `None` on
             steps that carry no payload or that predate the reference map.
         """
         return self._contract_payload_refs

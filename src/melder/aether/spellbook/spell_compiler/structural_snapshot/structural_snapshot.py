@@ -1,8 +1,6 @@
 import hashlib
 import time
-import types
-import typing
-from typing import TYPE_CHECKING, Any, ClassVar, Dict, List, Optional, Sequence, Set, Tuple, Union, get_args, get_origin
+from typing import TYPE_CHECKING, Any, ClassVar, Dict, List, Optional, Sequence, Set, Tuple
 
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state import SpellState
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason import (
@@ -11,14 +9,10 @@ from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
 from melder.aether.spellbook.spell_compiler.dag.socket_kind import SocketKind
 from melder.aether.spellbook.spell_compiler.phases.compiler_phase_3 import CompilerPhase3
-from melder.aether.spellbook.spell_compiler.spell_requirements_finder.parameter_di_shape import (
-    ParameterDIShape,
-)
 from melder.aether.spellbook.spell_compiler.topology.spell_local_topology import (
     SpellLocalTopology,
     SpellSocketDescriptor,
 )
-from melder.utilities.helpers.general_helpers import SpellInputUtils
 
 if TYPE_CHECKING:
     from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states import (
@@ -56,9 +50,9 @@ class StructuralSnapshot:
           before conjure end, so the rows come from `Spell.dependencies`, the
           registered `SpellLocalTopology`, the SpellIndex's `SpellSystemState`
           (validity and the `contract_unvalidated` flag) and the bind-time
-          profile requirements (annotation type references for the key).
-        - Payload schema (`PAYLOAD_FORMAT` 3):
-          ``{"key": {"format", "spell_id", "binding_hash", "annotation_refs"},
+          profile requirements (what the parameters mean, for the world stamp).
+        - Payload schema (`PAYLOAD_FORMAT` 4):
+          ``{"key": {"format", "spell_id", "binding_hash"},
              "world_stamp": str, "replayable": bool,
              "phase3": {"dependency_ids": [...], "sockets": [...]},
              "phase4": {"validity": str, "contract_unvalidated": bool}}``
@@ -76,11 +70,17 @@ class StructuralSnapshot:
           dependency ids (without the spell itself) followed by the spell id,
           the same law phase 3 applies.
         - The world stamp is a SHA-256 over the inputs phases 3-4 read from
-          the world: the sorted pool ids, each with its spell's binding hash,
-          the frame posture and the sorted borrowed (contracted) spell ids,
-          each with its binding hash. A payload is only meaningful for the
-          world it was captured in; a binding changed under one spell_id is
-          another world (EPIC-2026-10-18-spell_identity_is_the_code).
+          the world: the sorted pool ids, each with its spell's binding hash
+          and what its parameters mean, the frame posture and the sorted
+          borrowed (contracted) spell ids, each with the same two. A payload is
+          only meaningful for the world it was captured in; a binding changed
+          under one spell_id is another world
+          (EPIC-2026-10-18-spell_identity_is_the_code), and so is a parameter
+          that means something else (0.2.8361, GitHub #464).
+        - The stamp is the one rule for both halves of the cache: these payloads,
+          and the executor payloads, which `CachingSystem.world_stamp` admits
+          (0.2.8361). Until then the key of a payload held the types that the
+          parameters name, and the executor payloads were checked for none of it.
         - Replayability is a POOL property: phase 3 disables its candidate
           index, and so falls back to `==` scans, when any bound object or
           spellframe in the pool overrides `__eq__`; such matching cannot be
@@ -143,97 +143,9 @@ class StructuralSnapshot:
     # binding hash beside its spell_id, which became the code digest alone.
     # Format 3 (patch hidden_provider_2026_11_07): a socket row carries the descriptor's
     # `hidden_spell_ids` and `hidden_frame_keys` (12 fields); a format-2 payload misses.
-    PAYLOAD_FORMAT: ClassVar[int] = 3
-
-    @staticmethod
-    def type_refs(value: Any) -> List[Tuple[str, str]]:
-        """
-        Render one annotation-like value as address-free reference rows.
-
-        Contract:
-            - `None` -> ``("none", "None")``; a string -> ``("str", text)``; a
-              `typing.ForwardRef` -> ``("forward_ref", text)``; a class ->
-              ``(module, qualname)``; an `Optional`/`Union` -> the refs of its
-              non-None members (one row each); any other typing construct ->
-              ``("typing", repr)`` (typing reprs carry no addresses); any
-              other object -> ``("object", "<module>.<qualname>")`` of its type.
-            - Deterministic across processes for the same source.
-
-        Args:
-            value:
-                Annotation, spellframe or bound object to reference.
-
-        Returns:
-            List[Tuple[str, str]]:
-                One or more reference rows, in member order for unions.
-        """
-        if value is None:
-            return [("none", "None")]
-        if isinstance(value, str):
-            return [("str", value)]
-        if isinstance(value, typing.ForwardRef):
-            return [("forward_ref", value.__forward_arg__)]
-        if isinstance(value, type):
-            return [(value.__module__, value.__qualname__)]
-        origin = get_origin(value)
-        if origin in (Union, types.UnionType):
-            rows: List[Tuple[str, str]] = []
-            for member in get_args(value):
-                if member is type(None):
-                    continue
-                rows.extend(StructuralSnapshot.type_refs(member))
-            return rows
-        if origin is not None:
-            return [("typing", repr(value))]
-        return [("object", f"{type(value).__module__}.{type(value).__qualname__}")]
-
-    @staticmethod
-    def annotation_refs(requirements: "SpellRequirements") -> List[Tuple[str, str]]:
-        """
-        Collect the sorted, de-duplicated type references phase 3 matches on.
-
-        Contract:
-            - SINGLE_BY_ANNOTATION parameters contribute their annotation;
-              COLLECTION_BY_ANNOTATION parameters their element annotation
-              (the annotation itself when no element is recorded);
-              SPELLMAP_DEFAULT parameters the map's `spell`, `spellframe` and
-              a ``("binding_name", normalized name)`` row; PLAIN and SpellContract
-              parameters contribute nothing (contract keys are already
-              strings inside the socket rows).
-            - Sorted and unique, so two processes render the same rows.
-
-        Args:
-            requirements:
-                Bind-time phase-1 requirements of the spell.
-
-        Returns:
-            List[Tuple[str, str]]:
-                Sorted reference rows.
-        """
-        rows: set[Tuple[str, str]] = set()
-        for parameter in requirements.parameters:
-            di_shape = parameter.di_shape
-            if di_shape is ParameterDIShape.SINGLE_BY_ANNOTATION:
-                rows.update(StructuralSnapshot.type_refs(parameter.annotation))
-            elif di_shape is ParameterDIShape.COLLECTION_BY_ANNOTATION:
-                element = parameter.collection_element_annotation
-                if element is None:
-                    element = parameter.annotation
-                rows.update(StructuralSnapshot.type_refs(element))
-            elif di_shape is ParameterDIShape.SPELLMAP_DEFAULT:
-                spellmap = parameter.spellmap_default
-                if spellmap is None:
-                    continue
-                if spellmap.spell is not None:
-                    rows.update(StructuralSnapshot.type_refs(spellmap.spell))
-                if spellmap.spellframe is not None:
-                    rows.update(StructuralSnapshot.type_refs(spellmap.spellframe))
-                # The normalized name Phase 3 matches by: SpellMap keeps the caller's text
-                # since 0.2.8226, and these rows stay byte-identical to what they were.
-                binding_name = spellmap.binding_name
-                rows.add(("binding_name",
-                          SpellInputUtils.normalize_binding_name(binding_name) if binding_name is not None else ""))
-        return sorted(rows)
+    # Format 4 (0.2.8361, GitHub #464): the key no longer holds the types that the parameters
+    # name. What they mean is in the world stamp, for both halves of the cache.
+    PAYLOAD_FORMAT: ClassVar[int] = 4
 
     @staticmethod
     def bind_time_requirements(spell: "Spell") -> Optional["SpellRequirements"]:
@@ -274,14 +186,13 @@ class StructuralSnapshot:
 
         Contract:
             - ``{"format": PAYLOAD_FORMAT, "spell_id": spell.spell_id,
-              "binding_hash": spell.binding_hash, "annotation_refs": [...]}``.
+              "binding_hash": spell.binding_hash}``.
               The spell_id is the spell's code (`SpellCodeDigest`), the binding
               hash how it is bound - address, spellframe, existence, disposal
               order, resolvable and managed settings (`BindingManifest`) - so
               a payload captured for one binding is never replayed for another
-              under the same spell_id. The annotation refs add the (module,
-              qualname) of every type the spell's sockets match on, so a type
-              that moves module while keeping its rendered name changes the key.
+              under the same spell_id. What the spell's parameters mean is in
+              the world stamp, which a payload carries beside its key.
             - None when the spell has no live bind-time requirements.
 
         Args:
@@ -299,23 +210,52 @@ class StructuralSnapshot:
             "format": StructuralSnapshot.PAYLOAD_FORMAT,
             "spell_id": spell.spell_id,
             "binding_hash": spell.binding_hash,
-            "annotation_refs": StructuralSnapshot.annotation_refs(requirements),
         }
+
+    @staticmethod
+    def _world_entry(spell: "Spell") -> str:
+        """
+        Internal
+
+        Write down everything about one spell that a saved plan was made from.
+
+        Contract:
+            - ``<spell_id>=<binding_hash>=<meaning>``: its code, how it is bound,
+              and what its parameters ask for (`SpellRequirements.meaning`).
+            - Without the last part for a spell that has no live bind-time
+              requirements. It has no structural key either, so its Book never
+              replays the structural half.
+
+        Args:
+            spell:
+                Owned or borrowed spell.
+
+        Returns:
+            str:
+                The entry. It can hold plain values of an `override`, so it is
+                only hashed.
+        """
+        entry = f"{spell.spell_id}={spell.binding_hash}"
+        requirements = StructuralSnapshot.bind_time_requirements(spell)
+        return entry if requirements is None else f"{entry}={requirements.meaning}"
 
     @staticmethod
     def world_stamp(spellbook: "Spellbook") -> str:
         """
-        Digest the world inputs phases 3-4 read for this Book.
+        Digest the world inputs that a plan of this Book is made from.
 
         Contract:
-            - SHA-256 hex over three lines: `pool:` and the sorted
-              `<spell_id>=<binding_hash>` entries of `spellbook._spell_id_pool`,
+            - SHA-256 hex over three lines: `pool:` and the sorted entries
+              (`_world_entry`) of `spellbook._spell_id_pool`,
               `posture:` and the frame posture name (`system_state`, empty when
               no frame configuration is bound), and `borrowed:` and the sorted
-              `<spell_id>=<binding_hash>` entries of the borrowed spells in
-              `spellbook._contracted_spells`. With the binding hash a binding
-              changed under one spell_id is another world, for both cache
-              tiers (payload format 2, cache generation 23).
+              entries of the borrowed spells in `spellbook._contracted_spells`.
+              With the binding hash a binding changed under one spell_id is
+              another world, for both cache tiers (payload format 2, cache
+              generation 23). With the meaning of the parameters, so is a
+              program in which a name of a constructor means another class, or
+              in which a `SpellMap` names or hands over something else (payload
+              format 4, cache generation 28).
             - No runtime identity (frame name, conduit id, ULIDs) enters the
               stamp.
 
@@ -327,15 +267,13 @@ class StructuralSnapshot:
             str:
                 Hex digest.
         """
-        pool_entries = sorted(
-            f"{spell_id}={spell.binding_hash}" for spell_id, spell in spellbook._spell_id_pool.items()
-        )
+        pool_entries = sorted(StructuralSnapshot._world_entry(spell) for spell in spellbook._spell_id_pool.values())
         frame_configuration = spellbook._aetheric_frame_configuration
         posture = "" if frame_configuration is None else frame_configuration.system_state.name
         borrowed_entries: set[str] = set()
         for by_index in spellbook._contracted_spells.values():
             for borrowed in by_index.values():
-                borrowed_entries.add(f"{borrowed.spell_id}={borrowed.binding_hash}")
+                borrowed_entries.add(StructuralSnapshot._world_entry(borrowed))
         text = "\n".join((
             "pool:" + ",".join(pool_entries),
             "posture:" + posture,
@@ -479,8 +417,6 @@ class StructuralSnapshot:
         if not isinstance(key, dict):
             return False
         if key.get("format") != StructuralSnapshot.PAYLOAD_FORMAT or key.get("spell_id") != spell_id:
-            return False
-        if not isinstance(key.get("annotation_refs"), list):
             return False
         if not isinstance(payload.get("world_stamp"), str):
             return False

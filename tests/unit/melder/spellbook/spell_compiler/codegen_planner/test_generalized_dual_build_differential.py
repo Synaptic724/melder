@@ -256,8 +256,11 @@ def test_dual_build_matches_two_build_multi_instance_key_payload_and_positional(
             "dep": [("dep", "pathA"), ("dep", "pathB")], "root": [("root", None)],
         },
         specs_by_key={
-            ("dep", "pathA"): spec(payload={"cfg": 1}),
-            ("dep", "pathB"): spec(payload={"__args__": (1, 2), "z": 3}, uses_pos=True),
+            ("dep", "pathA"): spec(payload={"cfg": 1}, payload_refs={"cfg": ("ref", "cfg")}),
+            ("dep", "pathB"): spec(
+                payload={"__args__": (1, 2), "z": 3}, uses_pos=True,
+                payload_refs={"__args__": (("ref", 0), ("ref", 1)), "z": ("ref", "z")},
+            ),
             ("root", None): spec({
                 "d": source([("dep", "pathA"), ("dep", "pathB")], override_key="ov"),
             }, allow_list=True),

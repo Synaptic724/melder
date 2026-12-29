@@ -657,6 +657,9 @@ class SpellbookCreationSystem(Cleanable):
               EPIC-2026-10-18-spell_identity_is_the_code), so a binding
               changed under one spell_id - its existence, disposal order,
               address, resolvable or managed settings - is another world too.
+              Since generation 28 (0.2.8361, GitHub #464) it also carries what
+              each spell's parameters mean, so a program in which a name of a
+              constructor means another class makes its plans anew.
             - Creates the Spellbook-owned CachingSystem only when caching is
               enabled; the stamp is computed only then.
 
@@ -690,8 +693,9 @@ class SpellbookCreationSystem(Cleanable):
             cached_spell_ids = set(caching_system.cached_spell_ids)
             # The executor payloads are a function of the world the structural
             # tier already stamps (pool and borrowed ids, each with its binding
-            # hash, and the posture); a bundle staged in another world - another
-            # binding under one spell_id included - is never replayed as a full hit.
+            # hash and what its parameters mean, and the posture); a bundle staged
+            # in another world - another binding under one spell_id included - is
+            # never replayed as a full hit.
             world_stamp = StructuralSnapshot.world_stamp(spellbook)
             world_matches = caching_system.world_stamp == world_stamp
         matched_spell_ids = live_spell_ids.intersection(cached_spell_ids)

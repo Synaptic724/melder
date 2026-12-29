@@ -26,6 +26,8 @@ class SpellRequirements(Cleanable):
           binding_name).
         * A sequence of :class:`SpellParameterRequirement` instances describing
           the constructor/call parameters.
+        * What all of them ask for, as one text (`meaning`, 0.2.8361), worked out
+          when somebody first reads it.
 
     It does **not**:
 
@@ -66,6 +68,7 @@ class SpellRequirements(Cleanable):
         "_spellframe",
         "_binding_name",
         "_parameters",
+        "_meaning",
     ]
 
     def __init__(
@@ -112,6 +115,8 @@ class SpellRequirements(Cleanable):
         self._parameters: List["SpellParameterRequirement"] = (
             parameters if parameters is not None else []
         )
+        # None until `meaning` is read for the first time.
+        self._meaning: Optional[str] = None
 
     # ------------------------------------------------------------------
     # Cleanup
@@ -139,6 +144,7 @@ class SpellRequirements(Cleanable):
             self._cleaned = True
 
             del self._parameters
+            del self._meaning
             del self._spell_id
             del self._spell_type
             del self._existence
@@ -206,6 +212,29 @@ class SpellRequirements(Cleanable):
         """
         self.check_cleaned()
         return tuple(self._parameters)
+
+    @property
+    def meaning(self) -> str:
+        """
+        What the parameters together ask for (`SpellParameterRequirement.meaning`), in their order.
+
+        Contract:
+            - Worked out at the first read and kept until the cleanup, because a conjure reads it several times. A
+              dict that a `SpellMap` hands over counts as it is at that first read, which is the Book's conjure.
+            - Two threads that read it first at the same moment both work out the same text.
+            - Only for `StructuralSnapshot.world_stamp`, which hashes it. It can hold the plain values of an
+              `override`, so nobody saves, logs or shows it.
+
+        Returns:
+            str: The text, empty for a spell without parameters.
+
+        Raises:
+            RuntimeError: If these requirements have been cleaned.
+        """
+        self.check_cleaned()
+        if self._meaning is None:
+            self._meaning = ";".join([parameter.meaning() for parameter in self._parameters])
+        return self._meaning
 
 
     # ------------------------------------------------------------------

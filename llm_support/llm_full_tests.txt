@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 4f8da6ba007aabe53b9e53e3e04679dcf15f6d9a65237df0b89197f8b0abf49c
-FILE COUNT: 1312
+SOURCE FINGERPRINT: d3bcd5490f1901a821f8a28fa691a92ed1e3de586840db147d9c318c2b416d57
+FILE COUNT: 1313
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -67601,7 +67601,7 @@ END FILE: tests/component/melder/spellbook/test_bind_lifecycle_hooks.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_codegen_signature_determinism.py
-CONTENT SHA256: 3b18b941a8441c16ee35ae4e085712470b6b05d5d32703aa4d49ec2f466bfed0
+CONTENT SHA256: bc2748523dbdf0c8e079466da34db1d077699137bcbc138027645b94b238badc
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -67762,10 +67762,10 @@ class ContractConsumer:
 
 class StringPayloadContractConsumer:
     """
-    Same contract shape as `ContractConsumer` with a replayable (string) payload value.
+    Same contract shape as `ContractConsumer` with a plain (string) payload value.
 
     Contract:
-        - Its row carries the string itself; the object-payload sibling's row carries a reference.
+        - Its row carries a reference, as the object-payload sibling's row does (since 0.2.8361).
     """
 
     def __init__(
@@ -68214,19 +68214,12 @@ def _row_payload_value(rows: Tuple[Dict[str, Any], ...], param_name: str) -> Any
     raise AssertionError("no row carries the contract payload {0!r}".format(param_name))
 
 
-@pytest.mark.parametrize(
-    ("consumer_class", "expect_reference"),
-    [(ContractConsumer, True), (StringPayloadContractConsumer, False)],
-)
-def test_cache_package_carries_a_reference_for_an_object_payload(
-        consumer_class: type,
-        expect_reference: bool,
-) -> None:
+@pytest.mark.parametrize("consumer_class", [ContractConsumer, StringPayloadContractConsumer])
+def test_cache_package_carries_a_reference_for_every_payload(consumer_class: type) -> None:
     """
-    Both consumers package (the emission gate is retired, 2026-09-26). The object-payload
-    consumer's row carries the phase-9 reference naming the consumer, its parameter and the
-    payload key - never the object - and the whole package marshals; the string-payload
-    consumer's row carries the string itself, exactly as before.
+    Both consumers package (the emission gate is retired, 2026-09-26). Each row carries the
+    phase-9 reference naming the consumer, its parameter and the payload key - never the object,
+    and since 0.2.8361 never the string either - and the whole package marshals.
     """
     owner, borrower, borrower_book, consumer_id = _compile_contract_payload_book(consumer_class)
     try:
@@ -68238,13 +68231,10 @@ def test_cache_package_carries_a_reference_for_an_object_payload(
         assert package["spell_id"] == consumer_id
         rows = _package_no_overrides_rows(package)
         row_value = _row_payload_value(rows, "marker")
-        if expect_reference:
-            assert CodegenSignature.is_contract_override_ref(row_value)
-            assert row_value == CodegenSignature.build_contract_override_ref(
-                consumer_id, "service", "marker",
-            )
-        else:
-            assert row_value == "override"
+        assert CodegenSignature.is_contract_override_ref(row_value)
+        assert row_value == CodegenSignature.build_contract_override_ref(
+            consumer_id, "service", "marker",
+        )
         assert not any(
             isinstance(value, PayloadMarker)
             for row in rows for _name, value in row["contract_payload_items"]
@@ -81958,6 +81948,548 @@ def test_a_late_binds_risk_manager_registration_error_reaches_its_caller_with_th
 END FILE: tests/component/melder/spellbook/test_spellbook_component_risk_manager_errors_surface.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_saved_plans_follow_parameters.py
+CONTENT SHA256: f8b921179100614cee6d415a93b3f7cb268092ae2adc357ce059dad4f2d14c13
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+A saved plan is only used while every constructor parameter means what it meant when the plan was made (GitHub #464).
+
+A program saves its build plans, so that its next start is faster. The code of a class holds the name `Storage`, and not
+which class that is. When the name meant something else at the next start, the plan from before was used, and the
+program got the wrong object without an error.
+
+Every test here starts a small program twice on one computer: a file with the program, a new Aether, the same binds, a
+conjure and a meld. Between two starts only the lines of the case differ, so all spell_ids stay the same. What a later
+start gives has to be what a first start on an empty computer gives.
+"""
+
+import importlib.util
+import sys
+from pathlib import Path
+from types import ModuleType
+from typing import Any, Callable, Iterator, List, Tuple
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.aether.spellbook.spellbook_creation_system import SpellbookCreationSystem
+from melder.utilities.custom_exceptions.phase_execution_error import PhaseExecutionError
+from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
+
+
+class Case:
+    """Two versions of one program that differ in what a parameter means, and what its report gets in each."""
+
+    def __init__(
+            self, name: str, before: str, after: str, first: Any, later: Any, later_in_dynamic: Any = None,
+    ) -> None:
+        """
+        Hold one case.
+
+        Args:
+            name: What changes between the two starts.
+            before: The lines of the program on the first day.
+            after: The lines of the program on the next day.
+            first: What the report gets on the first day, or the name of the error.
+            later: The same on the next day.
+            later_in_dynamic: The same in a dynamic world, or None when it is the same as in an automatic one.
+        """
+        self.name = name
+        self.before = before
+        self.after = after
+        self.first = first
+        self._later = later
+        self._later_in_dynamic = later_in_dynamic
+
+    def later(self, mode: str) -> Any:
+        """Return what the report gets on the next day, in a world of this mode."""
+        if mode == "dynamic" and self._later_in_dynamic is not None:
+            return self._later_in_dynamic
+        return self._later
+
+    @staticmethod
+    def of_name(name: str, before: str, after: str, first: Any, later: Any, later_in_dynamic: Any = None) -> Case:
+        """Build a case in which the name `Storage` means something else. `before` and `after` are its meanings."""
+        lines = (
+            "Storage = {0}\n\n\n"
+            "class Report:\n    def __init__(self, got: Storage) -> None:\n        self.got = got\n"
+        )
+        return Case(name, lines.format(before), lines.format(after), first, later, later_in_dynamic)
+
+    @staticmethod
+    def of_default(name: str, before: str, after: str, first: Any, later: Any) -> Case:
+        """Build a case in which the parameter's `SpellMap` differs. `before` and `after` are the two of them."""
+        lines = "class Report:\n    def __init__(self, got={0}) -> None:\n        self.got = got\n"
+        return Case(name, lines.format(before), lines.format(after), first, later)
+
+
+class Programs:
+    """The programs that the tests start: one frame around the lines of each case, and the cases."""
+
+    # Everything is bound at every start, whether a case uses it or not. So no spell_id tells two starts apart.
+    FRAME = '''
+"""A program that is started again and again."""
+import typing
+
+import melder as md
+
+
+class First:
+    """A storage with a size and a color."""
+
+    def __init__(self, size: typing.Any = 0, color: str = "plain") -> None:
+        self.size, self.color = size, color
+
+
+class Second:
+    """Another storage."""
+
+
+class Missing:
+    """Bound nowhere."""
+
+
+class Shape(typing.Protocol):
+    """A contract."""
+
+
+class Form(typing.Protocol):
+    """Another contract."""
+
+
+class Round:
+    """Bound under Shape."""
+
+
+class Square:
+    """Bound under Form."""
+
+
+class North:
+    """Bound under the category "sides", as "north"."""
+
+
+class South:
+    """Bound under the category "sides", as "south"."""
+
+
+def make_first() -> Second:
+    """Make a storage."""
+    return Second()
+
+
+def make_second() -> Square:
+    """Make another one, with other code."""
+    made = Square()
+    return made
+
+
+{lines}
+
+def bind(book: md.Spellbook) -> None:
+    """Bind everything, the same at every start."""
+    book.bind(spell=First, existence="{storage}")
+    book.bind(spell=Second, existence="unique")
+    book.bind(spell=Round, spellframe=Shape, existence="unique")
+    book.bind(spell=Square, spellframe=Form, existence="unique")
+    book.bind(spell=North, spellframe="sides", binding_name="north", existence="unique")
+    book.bind(spell=South, spellframe="sides", binding_name="south", existence="unique")
+    book.bind(spell=make_first, existence="unique")
+    book.bind(spell=make_second, existence="unique")
+    for name in ("Left", "Right"):
+        if name in globals():
+            book.bind(spell=globals()[name], existence="unique")
+    book.bind(spell=Report, existence="many")
+'''
+
+    SWAPPED = (
+        "Wide, Narrow = {0}\n\n\n"
+        "class Report:\n    def __init__(self, wide: Wide, narrow: Narrow) -> None:\n"
+        "        self.got = [wide, narrow]\n"
+    )
+    # Left and Right both ask for the one First, and each gives it a size.
+    SHARED = (
+        "class Left:\n    def __init__(self, storage=md.SpellMap(First, override={{'size': {0}}})) -> None:\n"
+        "        self.storage = storage\n\n\n"
+        "class Right:\n    def __init__(self, storage=md.SpellMap(First, override={{'size': {1}}})) -> None:\n"
+        "        self.storage = storage\n\n\n"
+        "class Report:\n    def __init__(self, left: Left, right: Right) -> None:\n"
+        "        self.got = [left.storage, right.storage]\n"
+    )
+
+    # A program that conjure refuses has no plans to save.
+    REFUSED_AT_CONJURE = ("PhaseExecutionError", "SpellbookValidationError")
+
+    CASES = (
+        Case.of_name("the name means another class", "First", "Second", "First(0, plain)", "Second"),
+        Case.of_name("the name means another Protocol", "Shape", "Form", "Round", "Square"),
+        Case.of_name("a list instead of one", "First", "list[First]", "First(0, plain)", ["First(0, plain)"]),
+        Case.of_name("one instead of a list", "list[First]", "First", ["First(0, plain)"], "First(0, plain)"),
+        Case.of_name("a number instead of a bound class", "First", "int", "First(0, plain)", "TypeError"),
+        Case.of_name("a bound class instead of a number", "int", "First", "TypeError", "First(0, plain)"),
+        Case.of_name(
+            "a list that may no longer stay away", "typing.Optional[list[Missing]]", "list[Missing]",
+            "TypeError", "SpellbookValidationError", [],
+        ),
+        Case.of_name("a text that names another class", "First", "'Second'", "First(0, plain)", "Second"),
+        Case(
+            "two names swap what they mean", SWAPPED.format("First, Second"), SWAPPED.format("Second, First"),
+            ["First(0, plain)", "Second"], ["Second", "First(0, plain)"],
+        ),
+        Case.of_default(
+            "a SpellMap names another class", "md.SpellMap(First)", "md.SpellMap(Second)", "First(0, plain)", "Second",
+        ),
+        Case.of_default(
+            "a SpellMap names another function", "md.SpellMap(make_first)", "md.SpellMap(make_second)",
+            "Second", "Square",
+        ),
+        Case.of_default(
+            "a SpellMap names another frame", "md.SpellMap(spellframe=Shape)", "md.SpellMap(spellframe=Form)",
+            "Round", "Square",
+        ),
+        Case.of_default(
+            "a SpellMap names another binding name", "md.SpellMap(spellframe='sides', binding_name='north')",
+            "md.SpellMap(spellframe='sides', binding_name='south')", "North", "South",
+        ),
+        Case.of_default(
+            "an override has another number", "md.SpellMap(First, override={'size': 1})",
+            "md.SpellMap(First, override={'size': 2})", "First(1, plain)", "First(2, plain)",
+        ),
+        Case.of_default(
+            "an override has another text", "md.SpellMap(First, override={'color': 'red'})",
+            "md.SpellMap(First, override={'color': 'blue'})", "First(0, red)", "First(0, blue)",
+        ),
+        Case.of_default(
+            "an override has another kind of value", "md.SpellMap(First, override={'size': 1})",
+            "md.SpellMap(First, override={'size': '1'})", "First(1, plain)", "First('1', plain)",
+        ),
+        Case.of_default(
+            "an override names another parameter", "md.SpellMap(First, override={'size': 1})",
+            "md.SpellMap(First, override={'color': 'red'})", "First(1, plain)", "First(0, red)",
+        ),
+        Case.of_default(
+            "an override comes", "md.SpellMap(First)", "md.SpellMap(First, override={'size': 5})",
+            "First(0, plain)", "First(5, plain)",
+        ),
+        Case.of_default(
+            "an override comes that conjure refuses", "md.SpellMap(First)", "md.SpellMap(First, override=5)",
+            "First(0, plain)", "PhaseExecutionError",
+        ),
+        Case.of_default(
+            "an override goes", "md.SpellMap(First, override={'size': 5})", "md.SpellMap(First)",
+            "First(5, plain)", "First(0, plain)",
+        ),
+        Case.of_default(
+            "an override by position has another number", "md.SpellMap(First, override=[1, 'red'])",
+            "md.SpellMap(First, override=[2, 'red'])", "First(1, red)", "First(2, red)",
+        ),
+        Case.of_default(
+            "an override by position beside a name", "md.SpellMap(First, override={'__args__': [1], 'color': 'red'})",
+            "md.SpellMap(First, override={'__args__': [2], 'color': 'red'})", "First(1, red)", "First(2, red)",
+        ),
+        Case(
+            "two consumers give one object the same number, and then two", SHARED.format(1, 1), SHARED.format(1, 2),
+            ["First(1, plain)", "First(1, plain)"], "PhaseExecutionError",
+        ),
+    )
+
+
+class Computer:
+    """A computer with a Melder folder of its own, on which a program is started again and again."""
+
+    def __init__(self, folder: Path, mode: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        """
+        Set up an empty computer.
+
+        Args:
+            folder: Holds the program and Melder's folder.
+            mode: "automatic" or "dynamic", the kind of world that the program builds.
+            monkeypatch: Lent by pytest. It takes the environment and the program's module back after the test.
+        """
+        self.home: Path = folder / "home"
+        self._folder: Path = folder
+        self._mode: str = mode
+        self._starts: int = 0
+        self._monkeypatch: pytest.MonkeyPatch = monkeypatch
+        self._cleaned: bool = False
+
+    def cleanup(self) -> None:
+        """End the world of the last start, and let go of what pytest lent. A second call does nothing."""
+        if self._cleaned:
+            return
+        Aether().cleanup()
+        del self._monkeypatch
+        self._cleaned = True
+
+    def start(self, lines: str, storage: str = "unique") -> Any:
+        """
+        Start the program with these lines, in a new Aether.
+
+        Args:
+            lines: The lines of a case.
+            storage: The existence of First. With "many", the whole plan is one of objects that nobody shares.
+
+        Returns:
+            Any: What the report got, as text, or the name of the error that a user would see.
+        """
+        program = self.load(Programs.FRAME.format(lines=lines, storage=storage))
+        book = self.new_book()
+        program.bind(book)
+        try:
+            return self.shown(book.conjure(name="root").meld(program.Report).got)
+        except (TypeError, PhaseExecutionError, SpellbookValidationError) as error:
+            # What a user would see is the result: a first start and a later one have to raise the same.
+            return type(error).__name__
+
+    def load(self, source: str) -> ModuleType:
+        """Begin a new start: end the last world, and import the program from a folder that no start has used."""
+        Aether().cleanup()
+        self._monkeypatch.setenv("MELDER_HOME", str(self.home))
+        self._starts += 1
+        file = self._folder / "start_{0}".format(self._starts) / "the_program.py"
+        file.parent.mkdir(parents=True)
+        file.write_text(source, encoding="utf-8")
+        spec = importlib.util.spec_from_file_location("the_program", file)
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        self._monkeypatch.setitem(sys.modules, "the_program", module)
+        spec.loader.exec_module(module)
+        return module
+
+    def new_book(self) -> Spellbook:
+        """Open a Spellbook in the frame of the program, whose first one says what kind of world it is."""
+        is_first = Aether().find_frame("ops") is None
+        book = Spellbook(aetheric_frame="ops")
+        if is_first and self._mode == "dynamic":
+            book.configure_aether_frame(system_state="dynamic", disposal=None, disposal_method_names=None)
+        return book
+
+    def saved(self) -> List[Tuple[str, bytes, int]]:
+        """Return the saved plans: each file with its content and the time of its last save."""
+        files = sorted(self.home.rglob("*.meldercache"))
+        return [(file.name, file.read_bytes(), file.stat().st_mtime_ns) for file in files]
+
+    @staticmethod
+    def shown(got: Any) -> Any:
+        """Write down what somebody got, so that the objects of two starts can be compared."""
+        if isinstance(got, list):
+            return [Computer.shown(item) for item in got]
+        name = type(got).__name__
+        return "First({0!r}, {1})".format(got.size, got.color) if name == "First" else name
+
+
+@pytest.fixture()
+def new_computer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[str, str], Computer]]:
+    """Give the test empty computers, by name and mode, and end their worlds after it."""
+    computers: List[Computer] = []
+
+    def make(name: str, mode: str) -> Computer:
+        """Set up one more computer."""
+        computers.append(Computer(tmp_path / name, mode, monkeypatch))
+        return computers[-1]
+
+    yield make
+    for computer in computers:
+        computer.cleanup()
+
+
+@pytest.fixture()
+def structural_runs(monkeypatch: pytest.MonkeyPatch) -> List[str]:
+    """Give the test a list that grows with each run of the phases that a replay of the first half leaves out."""
+    runs: List[str] = []
+    original = SpellbookCreationSystem.run_structural_phases
+
+    def counted(*args: Any, **kwargs: Any) -> Any:
+        """Write the run down, and do it."""
+        runs.append("run")
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(SpellbookCreationSystem, "run_structural_phases", staticmethod(counted))
+    return runs
+
+
+@pytest.mark.parametrize("mode", ["automatic", "dynamic"])
+@pytest.mark.parametrize("case", Programs.CASES, ids=lambda case: case.name)
+def test_later_start_gives_what_a_first_start_gives(
+        case: Case, mode: str, new_computer: Callable[[str, str], Computer],
+) -> None:
+    """The second start used to go on with the plan of the first one, and gave the object from before."""
+    computer = new_computer("used", mode)
+    assert computer.start(case.before) == case.first
+    assert computer.saved() != []
+
+    later = computer.start(case.after)
+
+    assert later == case.later(mode)
+    assert later == new_computer("empty", mode).start(case.after)
+
+
+@pytest.mark.parametrize(
+    ("case", "mode"),
+    [
+        pytest.param(case, mode, id="{0}-{1}".format(case.name, mode))
+        for case in Programs.CASES for mode in ("automatic", "dynamic")
+        if case.later(mode) not in Programs.REFUSED_AT_CONJURE
+    ],
+)
+def test_unchanged_program_goes_on_using_its_saved_plans(
+        case: Case, mode: str, new_computer: Callable[[str, str], Computer], structural_runs: List[str],
+) -> None:
+    """Neither half of the cache is made anew: the phases for who gets what don't run, and no file is saved again."""
+    computer = new_computer("used", mode)
+    assert computer.start(case.after) == case.later(mode)
+    saved, runs = computer.saved(), len(structural_runs)
+
+    assert computer.start(case.after) == case.later(mode)
+
+    assert len(structural_runs) == runs
+    assert computer.saved() == saved
+
+
+@pytest.mark.parametrize("mode", ["automatic", "dynamic"])
+@pytest.mark.parametrize(
+    ("before", "after", "first", "later"),
+    [
+        ("{'size': [1]}", "{'size': [2]}", "First([1], plain)", "First([2], plain)"),
+        ("[(1, [1])]", "[(1, [2])]", "First((1, [1]), plain)", "First((1, [2]), plain)"),
+        ("{'size': {'a': 1}}", "{'size': {'a': 2}}", "First({'a': 1}, plain)", "First({'a': 2}, plain)"),
+    ],
+    ids=["a list", "a list in a tuple", "a dict"],
+)
+def test_changed_object_in_an_override_arrives_without_new_plans(
+        before: str, after: str, first: str, later: str, mode: str, new_computer: Callable[[str, str], Computer],
+        structural_runs: List[str],
+) -> None:
+    """Each start reads such a value from the SpellMap, so the saved plans stay right."""
+    lines = (
+        "class Report:\n    def __init__(self, got=md.SpellMap(First, override={0})) -> None:\n        self.got = got\n"
+    )
+    computer = new_computer("used", mode)
+    assert computer.start(lines.format(before)) == first
+    saved, runs = computer.saved(), len(structural_runs)
+
+    assert computer.start(lines.format(after)) == later
+
+    assert len(structural_runs) == runs
+    assert computer.saved() == saved
+
+
+@pytest.mark.parametrize("storage", ["unique", "many"])
+@pytest.mark.parametrize(
+    ("override", "got"),
+    [
+        ("{'color': 'a_text_of_the_user'}", "First(0, a_text_of_the_user)"),
+        ("[1, 'a_text_of_the_user']", "First(1, a_text_of_the_user)"),
+        ("{'__args__': [1, 'a_text_of_the_user']}", "First(1, a_text_of_the_user)"),
+        ("{'size': ('a_text_of_the_user', 1)}", "First(('a_text_of_the_user', 1), plain)"),
+    ],
+    ids=["by name", "by position", "by position in a dict", "in a tuple"],
+)
+def test_saved_plan_holds_no_value_of_an_override(
+        override: str, got: str, storage: str, new_computer: Callable[[str, str], Computer],
+) -> None:
+    """The file holds a reference to each value, as the docstring of SpellMap says, and a later start still gets it."""
+    lines = (
+        "class Report:\n    def __init__(self, got=md.SpellMap(First, override={0})) -> None:\n        self.got = got\n"
+    ).format(override)
+    computer = new_computer("used", "automatic")
+
+    assert computer.start(lines, storage) == got
+    assert computer.start(lines, storage) == got
+
+    files = [content for _name, content, _time in computer.saved()]
+    assert files != []
+    assert not any(b"a_text_of_the_user" in content for content in files)
+
+
+class LinkedPrograms:
+    """A program with two roots that are linked. The report asks for a storage of the other root by a SpellContract."""
+
+    SOURCE = '''
+"""A program with two roots, which is started again and again."""
+import typing
+
+import melder as md
+
+
+class Storage(typing.Protocol):
+    """What the report asks for."""
+
+
+class First:
+    """A storage of the other root, bound as "first"."""
+
+    def __init__(self, size: int = 0, color: str = "plain") -> None:
+        self.size, self.color = size, color
+
+
+class Second:
+    """Another one, bound as "second"."""
+
+
+class Report:
+    """Asks for a storage that is only there after the link."""
+
+    def __init__(self, got: Storage = md.SpellContract(spellframe=Storage, {contract})) -> None:
+        self.got = got
+'''
+
+    @staticmethod
+    def start(computer: Computer, contract: str) -> Any:
+        """
+        Start the program: conjure both roots, link them, lend both storages, and meld the report.
+
+        Args:
+            computer: Where it is started. Its mode has to be "dynamic".
+            contract: The arguments of the SpellContract that differ between two starts.
+
+        Returns:
+            Any: What the report got, as text.
+        """
+        program = computer.load(LinkedPrograms.SOURCE.format(contract=contract))
+        lender, borrower = computer.new_book(), computer.new_book()
+        lent = [
+            lender.bind(spell=storage, spellframe=program.Storage, binding_name=name, existence="unique",
+                        permissions="create")
+            for storage, name in ((program.First, "first"), (program.Second, "second"))
+        ]
+        report = borrower.bind(spell=program.Report, existence="unique")
+        platform: Conduit = lender.conjure(dynamic=True, name="platform")
+        services: Conduit = borrower.conjure(dynamic=True, name="services")
+        platform.link(services)
+        for spell_id in lent:
+            services.add_spell_to_contract(spell_id=spell_id, conduit=platform, permissions="create")
+        return Computer.shown(services.meld(spell_id=report).got)
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "first", "later"),
+    [
+        ("binding_name='first'", "binding_name='second'", "First(0, plain)", "Second"),
+        (
+            "binding_name='first', override={'color': 'a_text_of_the_user'}",
+            "binding_name='first', override={'color': 'blue'}", "First(0, a_text_of_the_user)", "First(0, blue)",
+        ),
+        ("binding_name='first'", "binding_name='first', override={'size': 5}", "First(0, plain)", "First(5, plain)"),
+    ],
+    ids=["another binding name", "another text", "an override comes"],
+)
+def test_contract_over_a_link_follows_the_program_too(
+        before: str, after: str, first: str, later: str, new_computer: Callable[[str, str], Computer],
+) -> None:
+    """Such a plan is made after the link. It has always followed a change, and its file holds no value either."""
+    computer = new_computer("used", "dynamic")
+
+    assert LinkedPrograms.start(computer, before) == first
+    assert not any(b"a_text_of_the_user" in content for _name, content, _time in computer.saved())
+    assert LinkedPrograms.start(computer, after) == later
+================================================================================
+END FILE: tests/component/melder/spellbook/test_spellbook_component_saved_plans_follow_parameters.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_signature_release_on_removal.py
 CONTENT SHA256: 9699e247e01e7fed35916ba30af539b5b922f3561734e2343a7899eebb63d399
 SOURCE ENCODING: utf-8
@@ -88540,7 +89072,7 @@ END FILE: tests/component/melder/spellbook/test_spellbook_component_staged_versi
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_structural_snapshot_capture.py
-CONTENT SHA256: ffd006808af1ea384eb5d05b3a60128a3ffc2a566ecc3feac8def5b40c82bf53
+CONTENT SHA256: f36b9c11ef467c6f5f0d4a31d5b5407eaf9bebf97b97aea7e4db686443ef3d41
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -88659,13 +89191,11 @@ def test_conjure_end_captures_a_structural_payload_per_owned_spell() -> None:
     car_hash = book.find_spell_by_spell_id(car_id).binding_hash
     assert engine_payload["key"] == {
         "format": StructuralSnapshot.PAYLOAD_FORMAT, "spell_id": engine_id, "binding_hash": engine_hash,
-        "annotation_refs": [],
     }
     assert car_payload["key"] == {
         "format": StructuralSnapshot.PAYLOAD_FORMAT,
         "spell_id": car_id,
         "binding_hash": car_hash,
-        "annotation_refs": [(Engine.__module__, Engine.__qualname__)],
     }
     assert engine_payload["world_stamp"] == car_payload["world_stamp"] == StructuralSnapshot.world_stamp(book)
     assert engine_payload["replayable"] is True and car_payload["replayable"] is True
@@ -175509,7 +176039,7 @@ END FILE: tests/integration/melder/spellbook/test_cache_runtime_integration.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/spellbook/test_cache_schema_version_integration.py
-CONTENT SHA256: 3062b25d1a1bf0659f6b64fb66f888e9f8a51a56f6729f4b790b896af3a3444e
+CONTENT SHA256: f9dfa9c8169d2a5864318fa32b3fd823992ea24eb2f63a54583d8fd08d605577
 SOURCE ENCODING: utf-8
 ================================================================================
 import logging
@@ -175551,6 +176081,7 @@ EXPECTED_CACHE_VERSION_HISTORY = {
     25: "creation_store_slots_by_binding",
     26: "class_lookup_bare_spells",
     27: "class_lookup_hidden_providers",
+    28: "world_stamp_parameter_meanings",
 }
 
 
@@ -355641,7 +356172,7 @@ END FILE: tests/unit/melder/spellbook/configuration/test_configuration_hook_defa
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_compiler/codegen_planner/test_generalized_dual_build_differential.py
-CONTENT SHA256: 938ddc4687df6fdcab23fad9e5bb90579a80fff2091ea44534868bf171d4cc4a
+CONTENT SHA256: bf5a977f779364dc30b5b70350a189aff09b4be8912a62f7b278255bb2ba1204
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -355902,8 +356433,11 @@ def test_dual_build_matches_two_build_multi_instance_key_payload_and_positional(
             "dep": [("dep", "pathA"), ("dep", "pathB")], "root": [("root", None)],
         },
         specs_by_key={
-            ("dep", "pathA"): spec(payload={"cfg": 1}),
-            ("dep", "pathB"): spec(payload={"__args__": (1, 2), "z": 3}, uses_pos=True),
+            ("dep", "pathA"): spec(payload={"cfg": 1}, payload_refs={"cfg": ("ref", "cfg")}),
+            ("dep", "pathB"): spec(
+                payload={"__args__": (1, 2), "z": 3}, uses_pos=True,
+                payload_refs={"__args__": (("ref", 0), ("ref", 1)), "z": ("ref", "z")},
+            ),
             ("root", None): spec({
                 "d": source([("dep", "pathA"), ("dep", "pathB")], override_key="ov"),
             }, allow_list=True),
@@ -361936,15 +362470,15 @@ END FILE: tests/unit/melder/spellbook/spell_compiler/shared_assets/test_codegen_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_compiler/shared_assets/test_contract_override_refs.py
-CONTENT SHA256: 42eb1ee14a9e23fcb974ecc905991d42c9def1dd3b61722907bd127287d448ea
+CONTENT SHA256: cefef78fa2f6995e28439ff5dcf5626a251bb7fcc9313f55ef1f698b2c73d615
 SOURCE ENCODING: utf-8
 ================================================================================
 """
 Unit tests for contract override references (owner ruling 2026-09-26).
 
 A `SpellContract` / `SpellMap` override payload may hold any object. Phase 9 records a value-only
-reference beside every payload entry; the phase-11 row builders of every codegen family write a
-scalar entry as itself and any other entry as that reference; the no-overrides hydration sites
+reference beside every payload entry; the phase-11 row builders of every codegen family write each
+entry as that reference, a number or a text too (since 0.2.8361); the no-overrides hydration sites
 resolve the reference back to the consumer's LIVE descriptor value, so the provider's constructor
 receives the object by identity, in-process and after a cache load alike. The former emission gate
 (owner option B) is retired: the manifest package builder packages every plan (the legacy
@@ -362051,7 +362585,7 @@ def test_reference_shape_is_a_scalar_tuple_and_is_recognised() -> None:
     [None, True, False, 0, -7, 1.5, "", "marker", (), (1, "a", None), (("nested", 2), (3.5,))],
 )
 def test_replayable_values_are_the_freeze_fixed_points(value: Any) -> None:
-    """Every value the rows keep as-is freezes to itself, in the leaf and through the facade."""
+    """Every plain value freezes to itself, in the leaf and through the facade."""
     assert CodegenSignature.is_replayable_contract_payload_value(value) is True
     assert CodegenCreationSchemaHelpers.is_replayable_contract_payload_value(value) is True
     assert CodegenSignature.freeze_phase11_schema_value(value) == value
@@ -362065,8 +362599,8 @@ def test_replayable_values_are_the_freeze_fixed_points(value: Any) -> None:
         (1, [2]), ("ok", {"nested": "dict"}),
     ],
 )
-def test_non_replayable_values_become_references(value: Any) -> None:
-    """Containers other than tuples, scalar subclasses, enums, classes, callables and objects are refs."""
+def test_other_values_are_not_replayable(value: Any) -> None:
+    """Containers other than tuples, scalar subclasses, enums, classes, callables and objects are no plain values."""
     assert CodegenSignature.is_replayable_contract_payload_value(value) is False
     assert CodegenCreationSchemaHelpers.is_replayable_contract_payload_value(value) is False
 
@@ -362075,34 +362609,35 @@ def test_non_replayable_values_become_references(value: Any) -> None:
 # Row projection rule
 # ---------------------------------------------------------------------------
 
-def test_projection_keeps_scalars_and_substitutes_references() -> None:
-    """A scalar entry is written as itself; an object entry as its reference; the facade delegates."""
+def test_projection_gives_the_reference_for_every_value() -> None:
+    """A number, None and an object all go into a row as their reference; the facade delegates."""
     refs = {"marker": _ref("cfg", "marker"), "level": _ref("cfg", "level")}
 
-    assert CodegenSignature.project_contract_payload_entry("level", 3, refs) == 3
+    assert CodegenSignature.project_contract_payload_entry("level", 3, refs) == refs["level"]
+    assert CodegenSignature.project_contract_payload_entry("level", None, refs) == refs["level"]
     assert CodegenSignature.project_contract_payload_entry("marker", _MARKER, refs) == refs["marker"]
-    assert CodegenCreationSchemaHelpers.project_contract_payload_entry("marker", _MARKER, refs) == refs["marker"]
-    assert CodegenSignature.project_contract_payload_entry("marker", ("a", 1), None) == ("a", 1)
+    assert CodegenCreationSchemaHelpers.project_contract_payload_entry("level", 3, refs) == refs["level"]
 
 
-def test_projection_of_positional_payload_is_elementwise() -> None:
-    """`__args__` projects element by element into a tuple; None stays None; a scalar stays itself."""
-    refs = {"__args__": (None, _ref("args_only", 1))}
+def test_projection_of_a_positional_payload_gives_a_reference_for_each_position() -> None:
+    """`__args__` projects into the tuple of references; a step without a positional payload stays None."""
+    refs = {"__args__": (_ref("args_only", 0), _ref("args_only", 1))}
 
-    assert CodegenSignature.project_contract_payload_entry("__args__", [1, _HOOK], refs) == (1, refs["__args__"][1])
-    assert CodegenSignature.project_contract_payload_entry("__args__", (1, "b"), None) == (1, "b")
+    assert CodegenSignature.project_contract_payload_entry("__args__", [1, _HOOK], refs) == refs["__args__"]
+    assert CodegenSignature.project_contract_payload_entry("__args__", (), {"__args__": ()}) == ()
     assert CodegenSignature.project_contract_payload_entry("__args__", None, None) is None
-    assert CodegenSignature.project_contract_payload_entry("__args__", 5, None) == 5
 
 
-def test_projection_refuses_an_object_without_a_reference() -> None:
-    """A step built without references cannot write an object into a row: the builder fails loudly."""
-    with pytest.raises(RuntimeError, match="carries no reference"):
-        CodegenSignature.project_contract_payload_entry("marker", _MARKER, None)
-    with pytest.raises(RuntimeError, match="positional contract payload item 1"):
-        CodegenSignature.project_contract_payload_entry("__args__", [1, _HOOK], {"__args__": (None,)})
-    with pytest.raises(RuntimeError, match="neither a list/tuple nor a scalar"):
-        CodegenSignature.project_contract_payload_entry("__args__", _HOOK, None)
+@pytest.mark.parametrize("value", ["a_text_of_the_user", 3, None, _MARKER])
+def test_projection_refuses_a_value_without_a_reference(value: Any) -> None:
+    """A step built without references cannot write a value into a row, and the error doesn't show it either."""
+    with pytest.raises(RuntimeError, match="'cfg' carries no reference") as refusal:
+        CodegenSignature.project_contract_payload_entry("cfg", value, None)
+    assert "a_text_of_the_user" not in str(refusal.value)
+    with pytest.raises(RuntimeError, match="'cfg' carries no reference"):
+        CodegenSignature.project_contract_payload_entry("cfg", value, {"other": _ref("cfg", "other")})
+    with pytest.raises(RuntimeError, match="'__args__' carries no reference"):
+        CodegenSignature.project_contract_payload_entry("__args__", (value,), {})
 
 
 # ---------------------------------------------------------------------------
@@ -362241,51 +362776,44 @@ def _step(
     )
 
 
-def test_generalized_rows_write_scalars_as_is_and_objects_as_references() -> None:
-    """Both generalized row builders emit the projection rule; the object never enters a row."""
-    refs = {"marker": _ref("cfg", "marker"), "__args__": (None, _ref("args_only", 1))}
+def _refs_of_a_step() -> Dict[str, Any]:
+    """The references that phase 9 builds beside the payload `{"level": 3, "marker": _MARKER}` and `[1, _HOOK]`."""
+    return {
+        "level": _ref("cfg", "level"), "marker": _ref("cfg", "marker"),
+        "__args__": (_ref("args_only", 0), _ref("args_only", 1)),
+    }
+
+
+def test_generalized_rows_write_every_value_as_a_reference() -> None:
+    """Both generalized row builders emit the projection rule; neither the number nor the object enters a row."""
+    refs = _refs_of_a_step()
     step = _step({"level": 3, "marker": _MARKER}, refs, positional=[1, _HOOK])
 
     row = CodegenCreationSchemaHelpers.build_phase11_step_ir_row(step, include_override_metadata=False)
     signature_row = CodegenCreationSchemaHelpers.build_no_overrides_codegen_creation_step_signature_row(step)
 
-    assert row["contract_payload_items"] == (("level", 3), ("marker", refs["marker"]))
-    assert row["contract_positional_override"] == (1, refs["__args__"][1])
-    assert signature_row[7] == (1, refs["__args__"][1])
-    assert signature_row[9] == (("level", 3), ("marker", refs["marker"]))
-    assert _MARKER not in (value for _name, value in row["contract_payload_items"])
+    assert row["contract_payload_items"] == (("level", refs["level"]), ("marker", refs["marker"]))
+    assert row["contract_positional_override"] == refs["__args__"]
+    assert signature_row[7] == refs["__args__"]
+    assert signature_row[9] == (("level", refs["level"]), ("marker", refs["marker"]))
 
 
-def test_generalized_rows_keep_previous_bytes_for_scalar_payloads() -> None:
-    """A scalar-only payload rows exactly as the frozen rows did, so payload-free books keep their cache."""
-    step = _step({"marker": "override", "count": (1, 2)}, None, positional=(9,))
-
-    row = CodegenCreationSchemaHelpers.build_phase11_step_ir_row(step)
-
-    assert row["contract_payload_items"] == (("count", (1, 2)), ("marker", "override"))
-    assert row["contract_positional_override"] == (9,)
-    assert CodegenCreationSchemaHelpers.hash_codegen_signature(row["contract_payload_items"]) == (
-        CodegenCreationSchemaHelpers.hash_codegen_signature(
-            (("count", CodegenSignature.freeze_phase11_schema_value((1, 2))), ("marker", "override")),
-        )
-    )
-
-
-def test_generalized_rows_refuse_an_object_without_a_reference() -> None:
-    """A plan step that carries an object but no references fails the row build instead of freezing it."""
+@pytest.mark.parametrize("value", ["a_text_of_the_user", _MARKER])
+def test_generalized_rows_refuse_a_value_without_a_reference(value: Any) -> None:
+    """A plan step that carries a value but no references fails the row build instead of writing it."""
     with pytest.raises(RuntimeError, match="carries no reference"):
-        CodegenCreationSchemaHelpers.build_phase11_step_ir_row(_step({"marker": _MARKER}, None))
+        CodegenCreationSchemaHelpers.build_phase11_step_ir_row(_step({"marker": value}, None))
 
 
 def test_many_only_rows_follow_the_same_projection_rule() -> None:
-    """The many-only signature row writes scalars as-is and objects as references."""
-    refs = {"marker": _ref("cfg", "marker"), "__args__": (None, _ref("args_only", 1))}
+    """The many-only signature row writes each value as its reference, too."""
+    refs = _refs_of_a_step()
     step = _step({"level": 3, "marker": _MARKER}, refs, positional=[1, _HOOK])
 
     signature_row = ManyOnlyCodegenCreationHelpers.build_no_overrides_step_signature_row(step)
 
-    assert signature_row[5] == (1, refs["__args__"][1])
-    assert signature_row[7] == (("level", 3), ("marker", refs["marker"]))
+    assert signature_row[5] == refs["__args__"]
+    assert signature_row[7] == (("level", refs["level"]), ("marker", refs["marker"]))
 
 
 # ---------------------------------------------------------------------------
@@ -365320,24 +365848,24 @@ END FILE: tests/unit/melder/spellbook/spell_compiler/shared_assets/test_store_ke
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_compiler/structural_snapshot/test_structural_snapshot.py
-CONTENT SHA256: 24ebbff88de5836465bf2939650ad22499268e01b2821c999c2fdd240d5641ab
+CONTENT SHA256: ce7f5da000cb649cb1ccc494d55eef952cb857851ae146b459a9454ab2f3c69d
 SOURCE ENCODING: utf-8
 ================================================================================
 """
 Unit contracts for the structural snapshot capture seam.
 
-Every value the seam writes is address-free: type references are (module, qualname) rows, the world
-stamp is a digest over the sorted `<spell_id>=<binding_hash>` entries and the posture name, and the
+Every value the seam writes is address-free: the world stamp is a digest over the sorted
+`<spell_id>=<binding_hash>=<meaning of its parameters>` entries and the posture name, and the
 payload rows hold spell ids and enum names only. A spell's binding hash (S2) sits in its key beside its
 spell_id (payload format 2), so a payload captured for one binding is never replayed for another; since format 3
-(patch hidden_provider_2026_11_07) a socket row also carries the descriptor's hidden-candidate fields. The
+(patch hidden_provider_2026_11_07) a socket row also carries the descriptor's hidden-candidate fields. Since format 4
+(GitHub #464) what the parameters mean is in the stamp alone, and no longer in the key. The
 stubs here mirror the shapes the seam borrows (requirements, profile, registry).
 """
 
 import hashlib
 import logging
 import marshal
-import typing
 from enum import Enum, auto
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -365350,9 +365878,6 @@ from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change
 )
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
 from melder.aether.spellbook.spell_compiler.dag.socket_kind import SocketKind
-from melder.aether.spellbook.spell_compiler.spell_requirements_finder.parameter_di_shape import (
-    ParameterDIShape,
-)
 from melder.aether.spellbook.spell_compiler.structural_snapshot.structural_snapshot import (
     StructuralSnapshot,
 )
@@ -365380,42 +365905,13 @@ class _CustomEq:
     __hash__ = object.__hash__
 
 
-class _Parameter:
-    """Stub of one bind-time parameter row."""
-
-    __slots__ = ("di_shape", "annotation", "collection_element_annotation", "spellmap_default")
-
-    def __init__(
-            self,
-            di_shape: ParameterDIShape,
-            annotation: Any = None,
-            collection_element_annotation: Any = None,
-            spellmap_default: Any = None,
-    ) -> None:
-        self.di_shape = di_shape
-        self.annotation = annotation
-        self.collection_element_annotation = collection_element_annotation
-        self.spellmap_default = spellmap_default
-
-
-class _SpellMap:
-    """Stub of a SpellMap default."""
-
-    __slots__ = ("spell", "spellframe", "binding_name")
-
-    def __init__(self, spell: Any = None, spellframe: Any = None, binding_name: Optional[str] = None) -> None:
-        self.spell = spell
-        self.spellframe = spellframe
-        self.binding_name = binding_name
-
-
 class _Requirements:
     """Stub of the phase-1 requirements a profile holds."""
 
-    __slots__ = ("parameters", "cleaned", "spell_id")
+    __slots__ = ("meaning", "cleaned", "spell_id")
 
-    def __init__(self, parameters: List[_Parameter], spell_id: str, cleaned: bool = False) -> None:
-        self.parameters = parameters
+    def __init__(self, spell_id: str, meaning: str = "", cleaned: bool = False) -> None:
+        self.meaning = meaning
         self.cleaned = cleaned
         self.spell_id = spell_id
 
@@ -365576,54 +366072,6 @@ def _binding_hash(spell_id: str) -> str:
 
 
 # --------------------------------------------------------------------------- #
-# type_refs / annotation_refs
-# --------------------------------------------------------------------------- #
-
-@pytest.mark.parametrize(
-    "value, expected",
-    [
-        pytest.param(None, [("none", "None")], id="none"),
-        pytest.param("Engine", [("str", "Engine")], id="string"),
-        pytest.param(typing.ForwardRef("Car"), [("forward_ref", "Car")], id="forward-ref"),
-        pytest.param(_Alpha, [(__name__, "_Alpha")], id="class"),
-        pytest.param(Optional[_Alpha], [(__name__, "_Alpha")], id="optional"),
-        pytest.param(typing.Union[_Alpha, _Beta], [(__name__, "_Alpha"), (__name__, "_Beta")], id="union"),
-        pytest.param(_Alpha | None, [(__name__, "_Alpha")], id="pep604-optional"),
-        pytest.param(typing.List[_Alpha], [("typing", repr(typing.List[_Alpha]))], id="typing-generic"),
-        pytest.param(list[_Alpha], [("typing", repr(list[_Alpha]))], id="builtin-generic"),
-        pytest.param(_Beta(), [("object", f"{__name__}._Beta")], id="instance"),
-    ],
-)
-def test_type_refs_render_address_free_rows(value: Any, expected: List[Tuple[str, str]]) -> None:
-    """Each annotation-like value renders to (kind|module, name) rows without object addresses."""
-    rows = StructuralSnapshot.type_refs(value)
-    assert rows == expected
-    assert all("0x" not in text for _kind, text in rows)
-
-
-def test_annotation_refs_collect_sorted_unique_rows_per_shape() -> None:
-    """SINGLE/COLLECTION/SPELLMAP contribute; PLAIN and SPELL_CONTRACT do not; rows are sorted and unique."""
-    requirements = _Requirements(
-        [
-            _Parameter(ParameterDIShape.SINGLE_BY_ANNOTATION, annotation=_Beta),
-            _Parameter(ParameterDIShape.COLLECTION_BY_ANNOTATION, annotation=list[_Alpha],
-                       collection_element_annotation=_Alpha),
-            _Parameter(ParameterDIShape.COLLECTION_BY_ANNOTATION, annotation=_Beta),
-            _Parameter(ParameterDIShape.SPELLMAP_DEFAULT,
-                       spellmap_default=_SpellMap(spell=_Alpha, spellframe=_Beta, binding_name="svc")),
-            _Parameter(ParameterDIShape.SPELLMAP_DEFAULT, spellmap_default=_SpellMap()),
-            _Parameter(ParameterDIShape.SPELLMAP_DEFAULT, spellmap_default=None),
-            _Parameter(ParameterDIShape.PLAIN, annotation=int),
-            _Parameter(ParameterDIShape.SPELL_CONTRACT, annotation=_Alpha),
-        ],
-        _sid("consumer"),
-    )
-    rows = StructuralSnapshot.annotation_refs(requirements)
-    assert rows == sorted({(__name__, "_Alpha"), (__name__, "_Beta"), ("binding_name", "svc"), ("binding_name", "")})
-    assert rows == sorted(rows)
-
-
-# --------------------------------------------------------------------------- #
 # bind_time_requirements / structural_key
 # --------------------------------------------------------------------------- #
 
@@ -365631,8 +366079,8 @@ def test_annotation_refs_collect_sorted_unique_rows_per_shape() -> None:
     "make_spell",
     [
         pytest.param(lambda: _Spell(_sid("s")), id="no-profile"),
-        pytest.param(lambda: _Spell(_sid("s"), requirements=_Requirements([], _sid("s"), cleaned=True)), id="cleaned"),
-        pytest.param(lambda: _Spell(_sid("s"), requirements=_Requirements([], _sid("other"))), id="foreign-id"),
+        pytest.param(lambda: _Spell(_sid("s"), requirements=_Requirements(_sid("s"), cleaned=True)), id="cleaned"),
+        pytest.param(lambda: _Spell(_sid("s"), requirements=_Requirements(_sid("other"))), id="foreign-id"),
     ],
 )
 def test_bind_time_requirements_borrow_rule_rejects_unusable_profiles(make_spell: Any) -> None:
@@ -365651,28 +366099,27 @@ def test_bind_time_requirements_tolerates_missing_profile_links() -> None:
     assert StructuralSnapshot.bind_time_requirements(spell) is None
 
 
-def test_structural_key_holds_format_id_and_sorted_refs() -> None:
+def test_structural_key_holds_format_id_and_binding_hash() -> None:
     """
-    The key is value-only: format 3, the spell id, its binding hash and the sorted annotation refs.
+    The key is value-only: format 4, the spell id and its binding hash.
 
-    Format 3 (patch hidden_provider_2026_11_07): socket rows carry the descriptor's hidden-candidate fields, so a
-    format-2 payload - written before them - never replays.
+    Format 4 (GitHub #464): what the parameters mean is in the world stamp, so a format-3 payload - whose stamp didn't
+    know it - never replays.
     """
-    requirements = _Requirements([_Parameter(ParameterDIShape.SINGLE_BY_ANNOTATION, annotation=_Alpha)], _sid("s"))
+    requirements = _Requirements(_sid("s"), meaning="alpha:SINGLE_BY_ANNOTATION:shop.Alpha")
     spell = _Spell(_sid("s"), requirements=requirements)
     assert StructuralSnapshot.bind_time_requirements(spell) is requirements
-    assert StructuralSnapshot.PAYLOAD_FORMAT == 3
+    assert StructuralSnapshot.PAYLOAD_FORMAT == 4
     assert StructuralSnapshot.structural_key(spell) == {
         "format": StructuralSnapshot.PAYLOAD_FORMAT,
         "spell_id": _sid("s"),
         "binding_hash": _binding_hash(_sid("s")),
-        "annotation_refs": [(__name__, "_Alpha")],
     }
 
 
 def test_structural_key_follows_the_binding_hash_under_one_spell_id() -> None:
     """One spell_id bound two ways keys two payloads, so neither is replayed for the other binding."""
-    requirements = _Requirements([], _sid("s"))
+    requirements = _Requirements(_sid("s"))
     first = _Spell(_sid("s"), requirements=requirements, binding_hash=_sid("unique binding"))
     second = _Spell(_sid("s"), requirements=requirements, binding_hash=_sid("many binding"))
     first_key = StructuralSnapshot.structural_key(first)
@@ -365734,6 +366181,32 @@ def test_world_stamp_moves_with_a_binding_change_under_one_spell_id() -> None:
     assert StructuralSnapshot.world_stamp(relent) != StructuralSnapshot.world_stamp(lent)
 
 
+def _asking(spell_id: str, meaning: str) -> _Spell:
+    """A stub spell whose parameters mean this."""
+    return _Spell(spell_id, requirements=_Requirements(spell_id, meaning=meaning))
+
+
+def test_world_stamp_moves_when_a_parameter_means_something_else() -> None:
+    """One spell_id with one binding whose parameters ask for something else is another world, borrowed or not."""
+    a, b = _sid("a"), _sid("b")
+    stamp = StructuralSnapshot.world_stamp(_Spellbook({a: _asking(a, "storage:shop.First")}))
+    assert StructuralSnapshot.world_stamp(_Spellbook({a: _asking(a, "storage:shop.First")})) == stamp
+    assert StructuralSnapshot.world_stamp(_Spellbook({a: _asking(a, "storage:shop.Second")})) != stamp
+    lent = _Spellbook({a: _Spell(a)})
+    lent._contracted_spells = {"conduit": {"idx": _asking(b, "storage:shop.First")}}
+    relent = _Spellbook({a: _Spell(a)})
+    relent._contracted_spells = {"conduit": {"idx": _asking(b, "storage:shop.Second")}}
+    assert StructuralSnapshot.world_stamp(relent) != StructuralSnapshot.world_stamp(lent)
+
+
+def test_world_stamp_tells_which_spell_a_meaning_belongs_to() -> None:
+    """Two spells that swap what their parameters mean are another world."""
+    a, b = _sid("a"), _sid("b")
+    first = _Spellbook({a: _asking(a, "storage:shop.First"), b: _asking(b, "storage:shop.Second")})
+    swapped = _Spellbook({a: _asking(a, "storage:shop.Second"), b: _asking(b, "storage:shop.First")})
+    assert StructuralSnapshot.world_stamp(first) != StructuralSnapshot.world_stamp(swapped)
+
+
 def test_pool_replayable_follows_the_phase3_eq_safety_rule() -> None:
     """Plain classes, strings and default-eq instances replay; a custom __eq__ on a bound object or frame does not."""
     a, b = _sid("a"), _sid("b")
@@ -365754,9 +366227,9 @@ def test_pool_replayable_follows_the_phase3_eq_safety_rule() -> None:
 def _consumer_world() -> Tuple[_Spellbook, _Spell, str, str]:
     """Book with a provider and a consumer whose registry state and topology are populated."""
     provider_id, consumer_id = _sid("provider"), _sid("consumer")
-    requirements = _Requirements([_Parameter(ParameterDIShape.SINGLE_BY_ANNOTATION, annotation=_Alpha)], consumer_id)
+    requirements = _Requirements(consumer_id, meaning="alpha:SINGLE_BY_ANNOTATION:shop.Alpha")
     consumer = _Spell(consumer_id, requirements=requirements, index_id="idx-consumer", dependencies=[provider_id])
-    provider = _Spell(provider_id, requirements=_Requirements([], provider_id), index_id="idx-provider")
+    provider = _Spell(provider_id, requirements=_Requirements(provider_id), index_id="idx-provider")
     book = _Spellbook({provider_id: provider, consumer_id: consumer})
     book._spells = {"idx-provider": provider, "idx-consumer": consumer}
     registry = book._spell_system_states
@@ -365779,10 +366252,7 @@ def test_build_payload_renders_phase3_and_phase4_rows_from_durable_state() -> No
     book, consumer, provider_id, consumer_id = _consumer_world()
     payload = StructuralSnapshot.build_payload(consumer, book._spell_system_states, world_stamp="stamp", replayable=True)
     assert payload == {
-        "key": {
-            "format": 3, "spell_id": consumer_id, "binding_hash": _binding_hash(consumer_id),
-            "annotation_refs": [(__name__, "_Alpha")],
-        },
+        "key": {"format": 4, "spell_id": consumer_id, "binding_hash": _binding_hash(consumer_id)},
         "world_stamp": "stamp",
         "replayable": True,
         "phase3": {
@@ -365909,12 +366379,9 @@ def test_capture_marks_every_payload_non_replayable_for_an_eq_risky_pool(tmp_pat
 # --------------------------------------------------------------------------- #
 
 def _good_payload(spell_id: str) -> Dict[str, Any]:
-    """A format-3 payload whose one socket row carries every descriptor field, the two hidden-candidate fields too."""
+    """A format-4 payload whose one socket row carries every descriptor field, the two hidden-candidate fields too."""
     return {
-        "key": {
-            "format": 3, "spell_id": spell_id, "binding_hash": _binding_hash(spell_id),
-            "annotation_refs": [("m", "T")],
-        },
+        "key": {"format": 4, "spell_id": spell_id, "binding_hash": _binding_hash(spell_id)},
         "world_stamp": "stamp",
         "replayable": True,
         "phase3": {
@@ -365942,9 +366409,8 @@ def _mutate(payload: Dict[str, Any], path: Tuple[Any, ...], value: Any) -> Dict[
 @pytest.mark.parametrize(
     "path, value",
     [
-        pytest.param(("key", "format"), 1, id="format"),
+        pytest.param(("key", "format"), 3, id="format"),
         pytest.param(("key", "spell_id"), _sid("other"), id="foreign-id"),
-        pytest.param(("key", "annotation_refs"), None, id="refs-not-list"),
         pytest.param(("world_stamp",), 7, id="stamp-not-str"),
         pytest.param(("replayable",), "yes", id="replayable-not-bool"),
         pytest.param(("phase3", "dependency_ids"), ("a",), id="deps-not-list"),
@@ -365987,7 +366453,7 @@ def test_payload_well_formed_rejects_non_dict_shapes() -> None:
     assert StructuralSnapshot.payload_well_formed([], spell_id) is False
     assert StructuralSnapshot.payload_well_formed({"key": None}, spell_id) is False
     no_sections = {
-        "key": {"format": 3, "spell_id": spell_id, "binding_hash": _binding_hash(spell_id), "annotation_refs": []},
+        "key": {"format": 4, "spell_id": spell_id, "binding_hash": _binding_hash(spell_id)},
         "world_stamp": "s", "replayable": True, "phase3": None, "phase4": {},
     }
     assert StructuralSnapshot.payload_well_formed(no_sections, spell_id) is False
@@ -366065,7 +366531,10 @@ def test_classify_reports_full_hit_after_a_capture_of_the_same_world(tmp_path: P
 
 
 def test_classify_misses_on_stamp_key_replayability_or_index(tmp_path: Path) -> None:
-    """Each hit condition is necessary: world stamp, key (its binding hash too), replayable, live key, index."""
+    """
+    Each hit condition is necessary: world stamp (what a parameter means is in it), key (its binding hash too),
+    replayable, live key, index.
+    """
     book, consumer, provider_id, consumer_id = _consumer_world()
     caching_system = _make_caching_system(tmp_path)
     try:
@@ -366079,9 +366548,6 @@ def test_classify_misses_on_stamp_key_replayability_or_index(tmp_path: Path) -> 
         caching_system.upsert_structural_payload(consumer_id, _mutate(consumer_payload, ("replayable",), False))
         assert StructuralSnapshot.classify(book, caching_system)["misses"] == {consumer_id}
 
-        caching_system.upsert_structural_payload(consumer_id, _mutate(consumer_payload, ("key", "annotation_refs"), [("m", "Other")]))
-        assert StructuralSnapshot.classify(book, caching_system)["misses"] == {consumer_id}
-
         rebound = _mutate(consumer_payload, ("key", "binding_hash"), _sid("another binding"))
         caching_system.upsert_structural_payload(consumer_id, rebound)
         assert StructuralSnapshot.classify(book, caching_system)["misses"] == {consumer_id}
@@ -366093,6 +366559,12 @@ def test_classify_misses_on_stamp_key_replayability_or_index(tmp_path: Path) -> 
         consumer.spell_index = None
         assert StructuralSnapshot.classify(book, caching_system)["misses"] == {consumer_id}
         consumer.spell_index = index
+
+        requirements = consumer.profile.resolution_profile.requirements
+        meaning, requirements.meaning = requirements.meaning, "alpha:SINGLE_BY_ANNOTATION:shop.Beta"
+        assert StructuralSnapshot.classify(book, caching_system)["misses"] == {provider_id, consumer_id}
+        requirements.meaning = meaning
+        assert StructuralSnapshot.classify(book, caching_system)["structural_path"] == "full_hit"
 
         book._spell_id_pool[_sid("newcomer")] = _Spell(_sid("newcomer"))
         state = StructuralSnapshot.classify(book, caching_system)
@@ -378916,13 +379388,16 @@ END FILE: tests/unit/melder/spellbook/spell_crafter/spell_examiner/spell_require
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_crafter/spell_examiner/spell_requirements_finder/test_spell_parameter_requirements.py
-CONTENT SHA256: 0cf54c4ab9878e5e6f287710c789005bde74c7a0f34652fe34168585363ac3f2
+CONTENT SHA256: b0aa60faaa77a3779ccbfbd6156f21bf2ced6fa31858d50410acaf2f60b3b0fd
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
+import typing
+from typing import Any, List, Optional, Union
 
 import pytest
 
+from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
 from melder.aether.conduit.meld.contracts.spell_map import SpellMap
 from melder.aether.spellbook.spell_compiler.spell_requirements_finder.parameter_di_shape import (
     ParameterDIShape,
@@ -379038,18 +379513,215 @@ def test_cleanup_rechecks_cleaned_inside_lock() -> None:
     handshake.run(req.cleanup)
 
     assert req.cleaned is True
+
+
+class _First:
+    """A class that a parameter can ask for."""
+
+    def build(self) -> None:
+        """A method, which has a module and a qualified name, too."""
+
+
+class _Second:
+    """Another one."""
+
+
+class _Sides(typing.Protocol):
+    """A contract that a parameter can ask for."""
+
+
+def _build() -> _First:
+    """A function that a SpellMap can name."""
+    return _First()
+
+
+def _asks(
+        meaning: Any, shape: ParameterDIShape = ParameterDIShape.SINGLE_BY_ANNOTATION, *, name: str = "storage",
+        optional: bool = False,
+) -> SpellParameterRequirement:
+    """Describe a parameter that asks for something by its type hint. For a list, `meaning` is what its elements are."""
+    in_list = shape is ParameterDIShape.COLLECTION_BY_ANNOTATION
+    return SpellParameterRequirement(
+        name=name, position=1, kind=inspect.Parameter.POSITIONAL_OR_KEYWORD,
+        annotation=list[Any] if in_list else meaning, default_value=None, has_default=False,
+        is_var_positional=False, is_var_keyword=False, is_keyword_only=False,
+        is_optional=optional, di_shape=shape, collection_element_annotation=meaning if in_list else None,
+    )
+
+
+def _given(descriptor: Union[SpellMap, SpellContract]) -> SpellParameterRequirement:
+    """Describe a parameter whose default is this descriptor."""
+    is_map = isinstance(descriptor, SpellMap)
+    return SpellParameterRequirement(
+        name="storage", position=1, kind=inspect.Parameter.POSITIONAL_OR_KEYWORD, annotation=None,
+        default_value=descriptor, has_default=True,
+        is_var_positional=False, is_var_keyword=False, is_keyword_only=False,
+        is_optional=True, di_shape=ParameterDIShape.SPELLMAP_DEFAULT if is_map else ParameterDIShape.SPELL_CONTRACT,
+        spellmap_default=descriptor if is_map else None,
+    )
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        pytest.param(_asks(_First), _asks(_Second), id="another class"),
+        pytest.param(_asks(_First), _asks(_Sides), id="a Protocol instead"),
+        pytest.param(_asks(_First), _asks("_First"), id="a text that nobody could resolve"),
+        pytest.param(_asks("_First"), _asks("_Second"), id="another text"),
+        pytest.param(_asks(typing.ForwardRef("_First")), _asks(typing.ForwardRef("_Second")), id="another forward ref"),
+        pytest.param(
+            _asks(Optional[typing.ForwardRef("_First")]), _asks(Optional[typing.ForwardRef("_Second")]),
+            id="another forward ref in an Optional",
+        ),
+        pytest.param(_asks(Union[_First, _Second]), _asks(Union[_First, _Sides]), id="another member of a union"),
+        pytest.param(_asks(typing.List[_First]), _asks(typing.List[_Second]), id="another typing construct"),
+        pytest.param(
+            _asks(_First), _asks(_First, ParameterDIShape.COLLECTION_BY_ANNOTATION), id="a list instead of one",
+        ),
+        pytest.param(
+            _asks(_First, ParameterDIShape.COLLECTION_BY_ANNOTATION),
+            _asks(_Second, ParameterDIShape.COLLECTION_BY_ANNOTATION), id="a list of others",
+        ),
+        pytest.param(_asks(_First), _asks(_First, ParameterDIShape.PLAIN), id="no longer looked up"),
+        pytest.param(_asks(_First), _asks(_First, optional=True), id="may stay empty"),
+        pytest.param(_asks(_First), _asks(_First, name="other"), id="another parameter"),
+        pytest.param(_given(SpellMap(_First)), _given(SpellMap(_Second)), id="map: another class"),
+        pytest.param(_given(SpellMap(_build)), _given(SpellMap(_First.build)), id="map: another function"),
+        pytest.param(
+            _given(SpellMap(_First)), _given(SpellMap(spellframe=_First)), id="map: a frame instead of a class",
+        ),
+        pytest.param(
+            _given(SpellMap(spellframe="sides", binding_name="north")),
+            _given(SpellMap(spellframe="sides", binding_name="south")), id="map: another binding name",
+        ),
+        pytest.param(
+            _given(SpellMap(spellframe="sides")), _given(SpellMap(spellframe="corners")), id="map: another frame",
+        ),
+        pytest.param(_given(SpellMap(_First)), _given(SpellContract(_First)), id="a contract instead of a map"),
+        pytest.param(_given(SpellContract(_First)), _given(SpellContract(_Second)), id="contract: another class"),
+        pytest.param(
+            _given(SpellContract(_First, override=[1])), _given(SpellContract(_First, override=[2])),
+            id="contract: another value",
+        ),
+        pytest.param(_given(SpellMap(_First)), _given(SpellMap(_First, override={"size": 1})), id="an override comes"),
+        pytest.param(
+            _given(SpellMap(_First, override={"size": 1})), _given(SpellMap(_First, override={"size": 2})),
+            id="another number",
+        ),
+        pytest.param(
+            _given(SpellMap(_First, override={"size": 1})), _given(SpellMap(_First, override={"size": "1"})),
+            id="a text instead of a number",
+        ),
+        pytest.param(
+            _given(SpellMap(_First, override={"size": 1})), _given(SpellMap(_First, override={"size": True})),
+            id="True instead of 1",
+        ),
+        pytest.param(
+            _given(SpellMap(_First, override={"size": 1})), _given(SpellMap(_First, override={"width": 1})),
+            id="for another parameter",
+        ),
+        pytest.param(
+            _given(SpellMap(_First, override={"size": 1})), _given(SpellMap(_First, override=[1])),
+            id="by position instead of by name",
+        ),
+        pytest.param(
+            _given(SpellMap(_First, override=[1, 2])), _given(SpellMap(_First, override=[2, 1])), id="another order",
+        ),
+        pytest.param(
+            _given(SpellMap(_First, override={"size": 1})), _given(SpellMap(_First, override={"size": [1]})),
+            id="a list instead of a number",
+        ),
+        pytest.param(
+            _given(SpellMap(_First)), _given(SpellMap(_First, override=5)), id="something that conjure refuses",
+        ),
+    ],
+)
+def test_meaning_changes_with_what_the_parameter_asks_for(
+        before: SpellParameterRequirement, after: SpellParameterRequirement,
+) -> None:
+    """A saved plan of the one is wrong for the other, so their texts have to differ."""
+    assert before.meaning() != after.meaning()
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        pytest.param(_asks(_First), _asks(_First), id="the same class"),
+        pytest.param(
+            _asks(Optional[typing.ForwardRef("_Nowhere", owner=_build)]),
+            _asks(Optional[typing.ForwardRef("_Nowhere", owner=_First.build)]), id="a name that nobody can resolve",
+        ),
+        pytest.param(
+            _given(SpellMap(_First, override={"size": 1, "color": "red"})),
+            _given(SpellMap(_First, override={"color": "red", "size": 1})), id="a dict written in another order",
+        ),
+        pytest.param(
+            _given(SpellMap(_First, override=[1])), _given(SpellMap(_First, override=(1,))), id="a tuple as well",
+        ),
+        pytest.param(
+            _given(SpellMap(_First, override=[1])), _given(SpellMap(_First, override={"__args__": [1]})),
+            id="positions in a dict",
+        ),
+        pytest.param(_given(SpellMap(_First)), _given(SpellMap(_First, override={})), id="an empty override"),
+        pytest.param(
+            _given(SpellMap(_First, binding_name="North")), _given(SpellMap(_First, binding_name="north")),
+            id="capital letters in a binding name",
+        ),
+        pytest.param(
+            _given(SpellMap(_First, override={"size": [1]})), _given(SpellMap(_First, override={"size": [2]})),
+            id="a list, which each start reads",
+        ),
+        pytest.param(
+            _given(SpellMap(_First, override={"size": _First()})),
+            _given(SpellMap(_First, override={"size": _First()})), id="an object, which each start reads",
+        ),
+        pytest.param(_given(SpellMap(_First())), _given(SpellMap(_First())), id="a ready object of the same class"),
+    ],
+)
+def test_meaning_stays_when_a_saved_plan_still_fits(
+        before: SpellParameterRequirement, after: SpellParameterRequirement,
+) -> None:
+    """Otherwise an unchanged program would make its plans anew at every start."""
+    assert before.meaning() == after.meaning()
+    assert " at 0x" not in before.meaning()
+
+
+def test_meaning_names_a_class_with_its_module() -> None:
+    """Two classes of one name in two modules are two different things to ask for."""
+    assert "{0}._First".format(__name__) in _asks(_First).meaning()
+    assert "{0}._First".format(__name__) in _asks(Optional[_First], optional=True).meaning()
+    assert "{0}._First".format(__name__) in _given(SpellMap(_First)).meaning()
+
+
+def test_meaning_of_an_unusual_frame_holds_no_address() -> None:
+    """Its key in the Spellbook is made from its text, which can hold an address. A saved plan would never fit again."""
+    texts: List[str] = [_given(SpellMap(_First, spellframe=_Second())).meaning() for _ in range(2)]
+
+    assert texts[0] == texts[1]
+    assert " at 0x" not in texts[0]
+
+
+def test_meaning_is_refused_after_the_cleanup() -> None:
+    """A requirement that is gone says nothing any more."""
+    requirement = _asks(_First)
+    requirement.cleanup()
+
+    with pytest.raises(RuntimeError):
+        requirement.meaning()
 ================================================================================
 END FILE: tests/unit/melder/spellbook/spell_crafter/spell_examiner/spell_requirements_finder/test_spell_parameter_requirements.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_crafter/spell_examiner/spell_requirements_finder/test_spell_requirements.py
-CONTENT SHA256: c04451a4b7ce04525f7f1583db235611b0daa77e53093fa1bc7a0a4b1c7eae30
+CONTENT SHA256: a7d9d510cff28b70511763f510f67748ffe89bf44bbe9121510dc1c44c98878a
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
+from typing import Any, Dict, List
 
 import pytest
 
+from melder.aether.conduit.meld.contracts.spell_map import SpellMap
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spell_compiler.spell_requirements_finder.parameter_di_shape import (
     ParameterDIShape,
@@ -379230,6 +379902,60 @@ def test_cleanup_rechecks_cleaned_inside_lock() -> None:
 
     assert reqs.cleaned is True
     assert not hasattr(reqs, '_lock')
+
+
+def _requirements(parameters: List[SpellParameterRequirement]) -> SpellRequirements:
+    """Describe a spell with these parameters."""
+    return SpellRequirements(
+        spell_id="sid", spell_type=SpellType.SPELL, existence=Existence.unique, spellframe=None, binding_name=None,
+        parameters=parameters,
+    )
+
+
+def _given(override: Dict[str, Any]) -> SpellParameterRequirement:
+    """Describe a parameter whose SpellMap hands this over."""
+    descriptor = SpellMap("Storage", override=override)
+    return SpellParameterRequirement(
+        name="storage", position=0, kind=inspect.Parameter.POSITIONAL_OR_KEYWORD, annotation=None,
+        default_value=descriptor, has_default=True, is_var_positional=False, is_var_keyword=False,
+        is_keyword_only=False, is_optional=True, di_shape=ParameterDIShape.SPELLMAP_DEFAULT,
+        spellmap_default=descriptor,
+    )
+
+
+def test_meaning_covers_every_parameter_in_its_order() -> None:
+    """What any of them asks for counts, and which one it is. A spell without parameters asks for nothing."""
+    left = _param("left", ParameterDIShape.SINGLE_BY_ANNOTATION)
+    right = _param("right", ParameterDIShape.PLAIN)
+
+    both = _requirements([left, right]).meaning
+
+    others = [_requirements([left]), _requirements([right]), _requirements([right, left])]
+    assert both not in [requirements.meaning for requirements in others]
+    assert _requirements([]).meaning == ""
+
+
+def test_meaning_is_worked_out_once() -> None:
+    """A conjure reads it several times, and has to go by one text, whatever happens to the override meanwhile."""
+    override = {"size": 1}
+    requirements = _requirements([_given(override)])
+    first = requirements.meaning
+
+    override["size"] = 2
+
+    assert requirements.meaning == first
+    assert _requirements([_given(override)]).meaning != first
+
+
+def test_meaning_is_refused_after_the_cleanup() -> None:
+    """Requirements that are gone say nothing any more, whether somebody had read it before or not."""
+    read, unread = _requirements([_given({"size": 1})]), _requirements([_given({"size": 1})])
+    assert read.meaning != ""
+
+    for requirements in (read, unread):
+        requirements.cleanup()
+        with pytest.raises(RuntimeError):
+            _ = requirements.meaning
 ================================================================================
 END FILE: tests/unit/melder/spellbook/spell_crafter/spell_examiner/spell_requirements_finder/test_spell_requirements.py
 ================================================================================
@@ -400947,7 +401673,7 @@ END FILE: tests/unit/melder/spellbook/test_bind_window.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/test_cache_runtime_verification.py
-CONTENT SHA256: 1ffadbfcb403a2253d8f4ac6e0eacf0d3bd290efa2dacda980ac0416e9abdc78
+CONTENT SHA256: 1c6c7fd356f747e3e87e552fd05b43b4d43d86270c5c0528063a5de0a911ae63
 SOURCE ENCODING: utf-8
 ================================================================================
 import hashlib
@@ -401025,6 +401751,9 @@ class _RecordingSpell:
         self.spell_id = spell_id
         self.resolvable = True
         self.spell_name = spell_id
+        # The world stamp reads the id, and what the parameters mean from the profile, when there is one (#464).
+        self.spell_id = spell_id
+        self.profile = None
         # The binding hash the world stamp and the structural key read (`Spell.binding_hash`, S2).
         self.binding_hash = hashlib.sha256(("binding:" + spell_id).encode("utf-8")).hexdigest()
         self._caching_enabled = caching_enabled
@@ -413807,7 +414536,7 @@ END FILE: tests/unit/melder/spellbook/test_spellbook_creation_system_parked_vers
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/test_spellbook_creation_system_resolution_fastpath.py
-CONTENT SHA256: 12ffc4cc311442e11be2be2bec3d0d38da61a7d71b1baa22fd914f2e14d238c6
+CONTENT SHA256: a6291a4a52993f1c9e39d7e6a8ab17533e52cd15c6a240a274f76f819ca215de
 SOURCE ENCODING: utf-8
 ================================================================================
 import types
@@ -415380,6 +416109,13 @@ def test_run_deferred_resolution_phases_for_target_spell_success_and_non_visibil
         )
 
 
+def _live_spell(spell_id: str) -> types.SimpleNamespace:
+    """Build a spell that can have a saved plan, with what the world stamp reads of it."""
+    return types.SimpleNamespace(
+        spell_id=spell_id, is_existing_creation=False, resolvable=True, binding_hash="b" * 64, profile=None,
+    )
+
+
 def test_build_conjure_cache_state_reports_disabled_path() -> None:
     """
     Verify disabled Spellbook cache posture returns the disabled cache path.
@@ -415389,7 +416125,7 @@ def test_build_conjure_cache_state_reports_disabled_path() -> None:
     """
     spellbook = types.SimpleNamespace(
         _spell_id_pool={
-            "spell-a": types.SimpleNamespace(is_existing_creation=False, resolvable=True, binding_hash="b" * 64),
+            "spell-a": _live_spell("spell-a"),
         },
         _system_caching_enabled_in_aether=lambda: False,
     )
@@ -415423,8 +416159,8 @@ def test_build_conjure_cache_state_reports_full_hit_path() -> None:
     )
     spellbook = types.SimpleNamespace(
         _spell_id_pool={
-            "spell-a": types.SimpleNamespace(is_existing_creation=False, resolvable=True, binding_hash="b" * 64),
-            "spell-b": types.SimpleNamespace(is_existing_creation=False, resolvable=True, binding_hash="b" * 64),
+            "spell-a": _live_spell("spell-a"),
+            "spell-b": _live_spell("spell-b"),
         },
         _system_caching_enabled_in_aether=lambda: True,
         _get_or_create_caching_system=lambda conduit_name=None: caching_system,
@@ -415465,8 +416201,8 @@ def test_build_conjure_cache_state_reports_mixed_path() -> None:
     )
     spellbook = types.SimpleNamespace(
         _spell_id_pool={
-            "spell-a": types.SimpleNamespace(is_existing_creation=False, resolvable=True, binding_hash="b" * 64),
-            "spell-b": types.SimpleNamespace(is_existing_creation=False, resolvable=True, binding_hash="b" * 64),
+            "spell-a": _live_spell("spell-a"),
+            "spell-b": _live_spell("spell-b"),
         },
         _system_caching_enabled_in_aether=lambda: True,
         _get_or_create_caching_system=lambda conduit_name=None: caching_system,
@@ -415504,8 +416240,8 @@ def test_build_conjure_cache_state_treats_stale_surplus_cache_as_full_hit() -> N
     )
     spellbook = types.SimpleNamespace(
         _spell_id_pool={
-            "spell-a": types.SimpleNamespace(is_existing_creation=False, resolvable=True, binding_hash="b" * 64),
-            "spell-b": types.SimpleNamespace(is_existing_creation=False, resolvable=True, binding_hash="b" * 64),
+            "spell-a": _live_spell("spell-a"),
+            "spell-b": _live_spell("spell-b"),
         },
         _system_caching_enabled_in_aether=lambda: True,
         _get_or_create_caching_system=lambda conduit_name=None: caching_system,
@@ -430661,7 +431397,7 @@ END FILE: tests/unit/melder/utilities/test_asset_cache.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/utilities/test_caching_system.py
-CONTENT SHA256: 406db62cb0233d0af57ab2cac1df1928da1c752ff579179001b1914e754d4e02
+CONTENT SHA256: 351b33fe92f7df292e1a6cefe833f4e9e56b1a54961817500ab91943cbfd5af2
 SOURCE ENCODING: utf-8
 ================================================================================
 import logging
@@ -431233,7 +431969,7 @@ def _make_structural_payload(label: str) -> dict[str, object]:
             Value-only structural payload.
     """
     return {
-        "key": {"format": 1, "spell_id": label, "annotation_refs": [("mod", "Type")]},
+        "key": {"format": 4, "spell_id": label, "binding_hash": "b" * 64},
         "world_stamp": "stamp-" + label,
         "replayable": True,
         "phase3": {"dependency_ids": ["d" * 64], "sockets": [("dep", 0, "NORMAL", False, False, ("d" * 64,), None, None, (), "POSITIONAL_OR_KEYWORD")]},

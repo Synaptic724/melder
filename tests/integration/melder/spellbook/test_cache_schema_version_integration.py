@@ -37,6 +37,7 @@ EXPECTED_CACHE_VERSION_HISTORY = {
     25: "creation_store_slots_by_binding",
     26: "class_lookup_bare_spells",
     27: "class_lookup_hidden_providers",
+    28: "world_stamp_parameter_meanings",
 }
 
 
