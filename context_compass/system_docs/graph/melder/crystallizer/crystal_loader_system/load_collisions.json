@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_loader_system/load_collisions.py",
- "source_sha256": "8c53b5a435777f5d44d35e4a131dbc2e510c73c5d294d757b9a29e32cabe6185",
+ "source_sha256": "56129f1a7917dea8e25f14eb2f10a915cd6dbe03331a7605dadd0f9350df81fa",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_loader_system.load_collisions": {
@@ -36,7 +36,7 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "cdacaf9d3784de24464234442fc45ad6ceb36b072c3f2877df3ce0785f0506ec",
+   "span_sha256": "6d07240daaca8f2df95cd81668fe218298cbc2caea4a09ed60bf69583aa2c5c6",
    "include": true,
    "role": "Static check of what a load brings against what is alive; holds nothing.",
    "responsibilities": [
@@ -47,7 +47,7 @@
    ],
    "owns_state": [],
    "phases": [],
-   "semantics_authored_against": "cdacaf9d3784de24464234442fc45ad6ceb36b072c3f2877df3ce0785f0506ec"
+   "semantics_authored_against": "6d07240daaca8f2df95cd81668fe218298cbc2caea4a09ed60bf69583aa2c5c6"
   }
  },
  "edges_out": [],

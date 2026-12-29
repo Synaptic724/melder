@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/meld/conduit_meld.py",
- "source_sha256": "30ec019bf21256b923379a0125bff79e180b6e879ece13833c11105fe1e6b7ca",
+ "source_sha256": "5f23d8b417c413bb59674c7e760438b56e2eb8b65c8ab7e3f49512a23cbe234a",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.meld.conduit_meld": {
@@ -40,11 +40,11 @@
     "purge"
    ],
    "shape": {
-    "method_count": 8,
+    "method_count": 9,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "e104e379ad65d161b5e4751d3dc4ffac3b438609e945d2710f314e709682ff47",
+   "span_sha256": "3141205e4f1e822116391b197c74734a67394134cb17fd8f43f666949ecb265c",
    "role": "Conduit-facing meld front door.",
    "responsibilities": [
     "routes conduit-local unique_per_conduit and many storage through ConduitCreations",
@@ -58,7 +58,8 @@
     "grants purge of a unique_per_conduit_cluster instance to the elected leader recorded on its cluster facade, since the team store's owner id is the cluster's (0.2.8237)",
     "routes a managed spell's purge to the caller's own store, where Creations.purge returns 0, and answers its live-creation probe from the owner store's pool (0.2.8243)",
     "probes and purges the exact version a spell_id names, a parked version or a borrowed copy included, through Meld._resolve_probe_target, in the store and under the authority that version's existence selects (0.2.8269)",
-    "refuses purge of a unique version with no owner store - its owner stamp failed at conjure - with a RuntimeError naming it and the remedy, before reading the store's owner id (0.2.8269)"
+    "refuses purge of a unique version with no owner store - its owner stamp failed at conjure - with a RuntimeError naming it and the remedy, before reading the store's owner id (0.2.8269)",
+    "refuses a spell that must be built from a spellspace after the checks that are owed; the calls that only look go by the mark only while no check is owed (_refuse_spellspace_request, 0.2.8363, GitHub #471)"
    ],
    "owns_state": [],
    "phases": [
@@ -66,7 +67,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "e104e379ad65d161b5e4751d3dc4ffac3b438609e945d2710f314e709682ff47"
+   "semantics_authored_against": "3141205e4f1e822116391b197c74734a67394134cb17fd8f43f666949ecb265c"
   }
  },
  "edges_out": [

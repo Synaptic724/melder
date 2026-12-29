@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 29584
-CONTENT_SHA256 = 'ae5ca1610733978a0e14af022025334139411b5e6ad0cd4b6a25cd594425b002'
+LINE_COUNT = 29646
+CONTENT_SHA256 = 'ca60c73aad4bd6acf1648f3603d879191d4858f9e6033d8ca92924f84c5df372'
 
 TEXT = """# src_graph
 
@@ -227,7 +227,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `a7e68df888fd839b9f97ea24fbbe50f80281736b4ba88031812b10b0dd5892fa`
+- source_sha256: `b4431caeaaf80db292ac6ad61a51c6d6cd2b3ed4d26919c7f97bc468b3162ca4`
 - nodes: 1
 
 ### Nodes
@@ -316,7 +316,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `4c87348753a6ba3a828eb947ebad57863e3749bb9a2eda17e2992668fe79ed4e`
+- source_sha256: `83f2b0fae1bdeb33a924972d17cb2fa7d40a039bb1c1b5044fb306947ae6b1f9`
 - nodes: 1
 
 ### Nodes
@@ -395,7 +395,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `f265c3b617ac97c464a26ded899b72be3f23db19c91e5f4bfd984abe0dbb3631`
+- source_sha256: `d472c7378a89d3b997811b56738f39117b4dac94d04861e8f31a73555401f59d`
 - nodes: 1
 
 ### Nodes
@@ -473,7 +473,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `c55a4f94274d1e03ab711275ebb1ebb92dee29bd9d6ebab0d6606d306fd10c75`
+- source_sha256: `2f2094076d91a0861079c787cb7d77a0a5939945df53cfd86949cfdfc1978ab6`
 - nodes: 1
 
 ### Nodes
@@ -490,7 +490,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `da5b6c6c81ea1eb0c5628491e18bfbe686faf6068912ab25c181f269786803d8`
+- source_sha256: `3baca62942d7279b579404f964841038e47b8ad3832479bee54833e501f06b1a`
 - nodes: 1
 
 ### Nodes
@@ -507,7 +507,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `3ab85358d0524773342c081b00c41179c5ad61a8a106c3ab828ff6a0904c36d2`
+- source_sha256: `5ce87fec54daab50d45aeb3d9a9efb87f240053cfdce66f5999de51e6d700a7c`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `9cec4eec663f55c0f2e9a1b3a28b11c42c3a30988bdb582d1173a52fb7c4b3b7`
+- source_sha256: `4755b7002d5f9bac631331bcb5c51a06f1b68978c5117902976dad6a8254d66f`
 - nodes: 1
 
 ### Nodes
@@ -544,7 +544,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `7b96cc816ba68dc1525bc1d7e065341e9a5bed8958f910ba85e6ab5a92978f98`
+- source_sha256: `1f24f38ce8aae7ab679ea567ffe46d19ecd5d53c30bcdff004c0fd4fa2734b50`
 - nodes: 1
 
 ### Nodes
@@ -561,7 +561,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `259490d661553ce37b917eefca8a4fe931494f711d6ed5c29445a103c292cec1`
+- source_sha256: `ae89655892692db9d3b7accef5195bd0391eda250f98a4e2627d1948129fa65d`
 - nodes: 1
 
 ### Nodes
@@ -617,7 +617,7 @@ descriptors and reassemble.
 
 ## src/melder/aether/aether.py
 
-- source_sha256: `0f6d758a0f5b8f069cfca0c6d8bfa831e7fc343216bb519df3e7f5b5c2bd20a6`
+- source_sha256: `8c5bb8449c3dc4b9c1d107837344c18d86825bddd78eb904299f4200070e9b06`
 - nodes: 2
 
 ### Nodes
@@ -636,7 +636,7 @@ descriptors and reassemble.
 #### `Aether` (class)
 
 - id: `melder.aether.aether.Aether`
-- defined at: `src/melder/aether/aether.py:51`
+- defined at: `src/melder/aether/aether.py:52`
 - extends: `Cleanable`
 - role: Global Melder substrate root.
 - responsibilities:
@@ -657,6 +657,7 @@ descriptors and reassemble.
   - activate() validates the configuration and applies its logger settings to AetherUtilitySystem
   - detaches a frame that cleaned itself (_detach_cleaned_frame) and tells Nexus through check_for_aetheric_frame
   - owns the one StorageFolders, built before everything else and lent to the Crystallizer and every Spellbook (storage_folders); configure and activate take over the configuration's melder_home and refuse another home while a frame exists; creating a frame raises ValueError when MELDER_HOME holds a relative path (0.2.8354, GitHub #488)
+  - owns the InstalledPackages that every Spellbook and load borrows, made right after the spell-id registry and cleaned right after it (0.2.8363, GitHub #486)
 - owns_state: `_aetheric_frames`, `_default_frame`, `_spell_id_registry`, `_configuration`, `_crystallizer`, `_aether_utility_system`, `_load_gate`, `_aetheric_mediator`, `_mutation_research`, `_nexus`, `_release_managed_spell`, `_logger`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `acquire_load_authority`, `activate`, `activated`, `aetheric_mediator`, `attach_logger`, `cleanup`, `cleanup_aetheric_frames`, `configuration`, `configure`, `configured`, `count_root_conduits`, `create_configuration` (+25 more)
@@ -692,7 +693,7 @@ descriptors and reassemble.
 - `melder.aether.aether.Aether` -> `melder.aether.aetheric_frame.spell_id_registry.SpellIdRegistry`: Aether builds the process-wide spell-id registry in __init__ and cleans it at teardown, after the frames and ReleaseManagedSpell.
 - `melder.aether.aether.Aether` -> `melder.aether.aetheric_mediator.mediator.Mediator`: Aether builds the root mediator in __init__, runs FRAME_CREATE transactions on it and cleans it before its frames.
 
-### Edge candidates (17, unconfirmed)
+### Edge candidates (18, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
@@ -707,6 +708,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.aether.aether.Aether` creates `StorageFolders`
 - `melder.aether.aether.Aether` creates `Crystallizer`
 - `melder.aether.aether.Aether` creates `SpellIdRegistry`
+- `melder.aether.aether.Aether` creates `InstalledPackages`
 - `melder.aether.aether.Aether` creates `AetherUtilitySystem`
 - `melder.aether.aether.Aether` creates `LoadGate`
 - `melder.aether.aether.Aether` creates `AethericMediator`
@@ -4737,7 +4739,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit.py
 
-- source_sha256: `0d9e2c57943945eb5fef9e2224ad5a9914bf3318b47b2079e6d0e85c5652f7ac`
+- source_sha256: `6cac3c5f2983938c2851c7c7045f9fdf02249b4522cd9ed714f48df801a50a6f`
 - nodes: 2
 
 ### Nodes
@@ -4809,6 +4811,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - refuses at once a change that would wait for its own meld (notch_spell, upgrade_to_normal, a new Spellbook for it) and ends its transactions after any BaseException (0.2.8357, GitHub #473, #483)
   - a root's teardown lets earlier checks end within its one second, and a conduit that ends for good ends the spell spaces that other threads hold (0.2.8357, GitHub #415, #474)
   - refuses a transfer target that has ended, is a child conduit, is this conduit itself or stands in another frame (_refuse_transfer_target, 0.2.8358, GitHub #478)
+  - refuses to open a child on a lesser that has ended and is back in its pool (0.2.8363, GitHub #480)
 - owns_state: `_meld`, `_creations`, `_conduit_ward`, `_creation_gate`, `_spellspace_stack`, `_spellspace_pool`, `_conduit_pool`, `_cluster_creations`, `_transaction_identity`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `add_bind_hooks`, `add_index_to_contract`, `add_spell_to_contract`, `add_spell_to_contract_with_dependencies`, `add_spells_to_contract`, `add_to_spell_index`, `begin_transaction`, `bind`, `bind_inactive`, `check_if_bound`, `check_spell_id`, `cleanup` (+69 more)
@@ -5684,7 +5687,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/creations/managed_spell_quantity.py
 
-- source_sha256: `53b1533a6472260e436e2c74faf1b69f6159882f9bc2bb000bb3400529ca9af6`
+- source_sha256: `6ced16d25d43f27b4d5d67db4d07109efd841f3873395e7170338d69f1cd0ba5`
 - nodes: 2
 
 ### Nodes
@@ -5711,7 +5714,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - is sized by mode through _retention_for, the one sizing __init__ and the rebind share: elastic takes each of its Spell's five retention settings the binding set (managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds, managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds; 0.2.8322, #351) and the default for each one left unset - baseline min(20, limit), and the base pool's no headroom, settle 1800 s and decay 10% per 600 s - with at most limit idle; limited_quantity and queue are fixed at their limit, so count never exceeds it and nothing is evicted while that limit stands - after a rebind to a lower limit (r9) the objects alive stay counted above it, and each release that leaves more idle objects than the new limit evicts the oldest one
   - keeps no reference to an object that is out (identity is not tracked): only id(obj) keys the record of the disposal-bearing many children adopt() records for it, and a record whose id was reused moves to the orphaned records
   - abandon(children, error): a failed build gives its place back, wakes one waiter and disposes the children it built, each failure added as a note on the build's error
-  - destroy_object: the Spell's disposal methods, then the object's recorded children newest first, count down by one and one waiter woken; disposal never runs on a plain release
+  - destroy_object: the Spell's disposal methods, then the object's recorded children newest first, count down by one, never below the number of idle objects (D75, 0.2.8363), and one waiter woken; disposal never runs on a plain release
   - cleanup(): under the lock drains the idle objects, swaps the children maps for empty ones, deletes the borrowed Spell and the managed class, copies the disposal names and wakes every waiter; outside it disposes the idle objects with their children, then the children of objects still out, then the orphans, failures as one ExceptionGroup; the fields that hold plain values stay as tombstones, and managed_class raises afterwards (0.2.8355, GitHub #491)
   - describe(): the base retention keys - the effective baseline, ceiling, target, stretch, settle and decay values - without in_use_count, plus identity, policy, count, out_count and children_recorded
   - _rebind_spell(spell): a definition bound again under the same spell_id (cleanup_spell, then bind) meets this pool through Creations.ensure_managed_quantity after the store lock is released; under the pool lock it re-points the Spell, the class key and the disposal list and, when a setting differs - the mode, limit, queue timeout, reset names or the effective retention _retention_for gives (0.2.8322) - takes the new values and writes the baseline, stretch, settle, decay percent and decay interval exactly as a fresh pool of those settings is sized (the ceiling the limit, the target back at the baseline, the decay step recomputed), then wakes every waiter to re-check; equal settings (an ownership transfer's restamp) only re-point; nothing is destroyed - the count stays the objects alive (0.2.8254)
@@ -5812,7 +5815,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/meld/conduit_meld.py
 
-- source_sha256: `30ec019bf21256b923379a0125bff79e180b6e879ece13833c11105fe1e6b7ca`
+- source_sha256: `5f23d8b417c413bb59674c7e760438b56e2eb8b65c8ab7e3f49512a23cbe234a`
 - nodes: 2
 
 ### Nodes
@@ -5847,6 +5850,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - routes a managed spell's purge to the caller's own store, where Creations.purge returns 0, and answers its live-creation probe from the owner store's pool (0.2.8243)
   - probes and purges the exact version a spell_id names, a parked version or a borrowed copy included, through Meld._resolve_probe_target, in the store and under the authority that version's existence selects (0.2.8269)
   - refuses purge of a unique version with no owner store - its owner stamp failed at conjure - with a RuntimeError naming it and the remedy, before reading the store's owner id (0.2.8269)
+  - refuses a spell that must be built from a spellspace after the checks that are owed; the calls that only look go by the mark only while no check is owed (_refuse_spellspace_request, 0.2.8363, GitHub #471)
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `cleanup`, `describe_live_creation_status`, `meld`, `meld_existing_spell`, `purge`
 
@@ -6158,7 +6162,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/meld/meld.py
 
-- source_sha256: `a1c2cef05196af5b762a090276b5a5905095fbde507e87af2c082ecc8971bc56`
+- source_sha256: `321a8367220b90dad04c2221bf3e2d454400362bdac42c23a87531b915c2bec9`
 - nodes: 2
 
 ### Nodes
@@ -6501,7 +6505,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/bind/bind.py
 
-- source_sha256: `608777d73d4f746db3400b889fa438aae3162460132d9614d4d64c06a5fc5d12`
+- source_sha256: `58a761b8267400b3a9cc12afd61cfd81855a7e267d9c552d27d38ea90f1c20b8`
 - nodes: 2
 
 ### Nodes
@@ -6515,7 +6519,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `Bind` (class)
 
 - id: `melder.aether.spellbook.bind.bind.Bind`
-- defined at: `src/melder/aether/spellbook/bind/bind.py:129`
+- defined at: `src/melder/aether/spellbook/bind/bind.py:130`
 - extends: `Cleanable`
 - role: Spell registration gateway for one Spellbook.
 - responsibilities:
@@ -6525,14 +6529,14 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - admits Protocol definitions only with resolvable=False without relaxing other binding rules
   - resolves ordered disposal once at bind; book names own overlaps and priority selects front or back placement
   - matches requested inherited disposal through first-definition MRO namespaces without invoking descriptors or expanding the shallow profile
-  - checks direct public Protocol members on classes and actual supplied objects before Spell creation
+  - checks the public members of a Protocol and its parents (0.2.8363, GitHub #461) on classes and actual supplied objects before Spell creation
   - creates canonical Spell records for Spellbook registration
   - captures immutable configuration seeds once and owns subsequent Book-local registration hook changes
   - retains one callback tuple per bind and dispatches original-reference pre checks, actual-Spell activation and captured post notifications
   - runs application callbacks outside the construction lock and preserves phase, callback identity and cause on failure
   - retires unpublished failed Spell and index allocations locally without disposing supplied application objects
   - classifies the spellframe before the structural check (_classify_spellframe): None -> SpellframeKind.none, str -> category, a typing.Protocol -> contract with the Protocol recorded; any other class or object is refused with a TypeError naming the two valid forms (0.2.8222, Breaking)
-  - validates binding policy and spellframe semantics, running the direct-public-member Protocol check only for a contract frame
+  - validates binding policy and spellframe semantics, running the public-member Protocol check only for a contract frame
   - hands the Spell its spellframe_kind and implemented_protocols; the spell_id does not read the kind, a binding-manifest field
   - validates and normalizes a managed binding's nine options once (_normalize_managed_options: classes only, the mode defaulting to elastic, the limit, the queue-only timeout, callable reset names and - since 0.2.8322 (#351), through _normalize_elastic_retention after the limit - the elastic pool's five retention settings: elastic only, ints within their ranges (the baseline 0 to the limit, the stretch >= 0, the decay percent 0 to 100), the settle time finite and >= 0 and the decay interval finite and > 0, both stored as floats, a bool refused; every refusal before a Spell or index exists) and hands the normalized values to the Spell as its settings, binding-manifest fields (0.2.8242, 0.2.8258); the spell_id never reads them (0.2.8254, and since 0.2.8257 nothing from the bind call does)
   - mints every SpellIndex with SpellIndex.for_binding from the new spell's spellframe, name and binding name, so the index keeps that binding and admits only versions bound the same way (2026-10-25)
@@ -6614,6 +6618,61 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 <!-- END FILE: src/melder/aether/spellbook/bind/binding_manifest.py -->
 
+<!-- BEGIN FILE: src/melder/aether/spellbook/bind/installed_packages.py -->
+
+## src/melder/aether/spellbook/bind/installed_packages.py
+
+- source_sha256: `817d153dbe2272c0a51eb7a4571db74a24be60afad6db9e4b087c3faf90e41b1`
+- nodes: 3
+
+### Nodes
+
+#### `installed_packages` (module)
+
+- id: `melder.aether.spellbook.bind.installed_packages`
+- defined at: `src/melder/aether/spellbook/bind/installed_packages.py:1`
+- role: Holds what Melder knows about the installed packages.
+- responsibilities:
+  - defines InstalledPackages and InstalledPackage
+
+#### `InstalledPackage` (record)
+
+- id: `melder.aether.spellbook.bind.installed_packages.InstalledPackage`
+- defined at: `src/melder/aether/spellbook/bind/installed_packages.py:12`
+- markers: `NamedTuple`
+- role: What is known about one installed package.
+- responsibilities:
+  - holds the facts of one package for InstalledPackages
+
+#### `InstalledPackages` (class)
+
+- id: `melder.aether.spellbook.bind.installed_packages.InstalledPackages`
+- defined at: `src/melder/aether/spellbook/bind/installed_packages.py:39`
+- extends: `Cleanable`
+- role: Which installed package holds each module; one for the whole program, owned by the Aether.
+- responsibilities:
+  - package_of(module): the package whose files hold it, the one with the import's own name asked first, else the old answer; kept for each module (0.2.8363, GitHub #463, #486)
+  - searches the installed packages once and looks an unknown module up anew; two threads may ask at once
+  - does not digest or name anything (SpellCodeDigest)
+- owns_state: `_answers`, `_packages`, `_names`, `_lock`
+- public methods: `cleanup`, `package_of`
+
+### Edges out
+
+| from | relation | to | cardinality | phase | origin |
+| --- | --- | --- | --- | --- | --- |
+| `melder.aether.spellbook.bind.installed_packages.InstalledPackages` | specializes | `melder.utilities.general_base.cleanable.Cleanable` | - | - | derived |
+
+### Edge candidates (3, unconfirmed)
+
+Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
+
+- `melder.aether.spellbook.bind.installed_packages.InstalledPackages` creates `Lock`
+- `melder.aether.spellbook.bind.installed_packages.InstalledPackages` creates `InstalledPackage`
+- `melder.aether.spellbook.bind.installed_packages.InstalledPackages` creates `Path`
+
+<!-- END FILE: src/melder/aether/spellbook/bind/installed_packages.py -->
+
 <!-- BEGIN FILE: src/melder/aether/spellbook/bind/scan.py -->
 
 ## src/melder/aether/spellbook/bind/scan.py
@@ -6683,7 +6742,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/bind/spell_code_digest.py
 
-- source_sha256: `5175774c60332bddf5eab6417553464f8e7091db6c099fdadc77499316ecd8b6`
+- source_sha256: `1840b5e9df38dcb93a6f362b8c0ed83ee18e56745dd96f3f9637d5d315102e4d`
 - nodes: 2
 
 ### Nodes
@@ -6712,7 +6771,8 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - takes nothing from the bind call: spellframe, binding name, existence, disposal names, resolvable and the managed settings belong to the binding manifest
   - runs no target code but repr() of a target with no readable state, of a value type's object and of an installed third-party object, reading through type and object __getattribute__ and builtin container bases; never raises for a target (opaque:<type>, a repr placeholder, a type-and-repr fallback for data nested past the recursion limit)
   - holds no lock: its memos serve one caller at a time (Bind calls it under its lock; spell_id_inspector builds a fresh one), and cleanup clears and deletes them
-- owns_state: `_code_memo`, `_third_party_memo`, `_version_memo`, `_distributions`, `_site_roots`
+  - takes an installed class's package name and version from InstalledPackages, borrowed or made for itself (0.2.8363, GitHub #463, #486)
+- owns_state: `_code_memo`, `_third_party_memo`, `_site_roots`, `_installed_packages`, `_owns_installed_packages`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `cleanup`, `spell_id`, `target_encoding`
 
@@ -6725,11 +6785,12 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 - `melder.aether.spellbook.bind.spell_code_digest.SpellCodeDigest` -> `melder.aether.spellbook.spell_compiler.spell_examiner.inspectors.inspector_utility.InspectorUtility`: SpellCodeDigest encodes a target with no readable state, a value type's object, an installed third-party object, a typing object and an otherwise unnamed constant through InspectorUtility.stable_repr, the address-free full repr.
 
-### Edge candidates (2, unconfirmed)
+### Edge candidates (3, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
 - `melder.aether.spellbook.bind.spell_code_digest.SpellCodeDigest` creates `WeakKeyDictionary`
+- `melder.aether.spellbook.bind.spell_code_digest.SpellCodeDigest` creates `InstalledPackages`
 - `melder.aether.spellbook.bind.spell_code_digest.SpellCodeDigest` creates `Path`
 
 <!-- END FILE: src/melder/aether/spellbook/bind/spell_code_digest.py -->
@@ -12017,7 +12078,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_5.py
 
-- source_sha256: `2f6e7c62b3b438e7e21676801c0717f62b6cf7cd2c3a5fd96975d3ea8b634abe`
+- source_sha256: `2956d0c71e8568d07114c5ed4a2d4f3ffd0ae03dccf8df5db98b25498ad4033f`
 - nodes: 2
 
 ### Nodes
@@ -16434,7 +16495,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook.py
 
-- source_sha256: `7946895d5b214ddabce1703b51f0fe83c68098f4d94c4420f4418563e1ef1539`
+- source_sha256: `36823ea5562906854da6a937422be03bfe61926b297e3bf96301d5a563994764`
 - nodes: 2
 
 ### Nodes
@@ -18526,7 +18587,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/load_collisions.py
 
-- source_sha256: `8c53b5a435777f5d44d35e4a131dbc2e510c73c5d294d757b9a29e32cabe6185`
+- source_sha256: `56129f1a7917dea8e25f14eb2f10a915cd6dbe03331a7605dadd0f9350df81fa`
 - nodes: 2
 
 ### Nodes
@@ -27312,7 +27373,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/caching_system/caching_system.py
 
-- source_sha256: `33dd9f6cf240bc65fa196212ad26761aa164038487162091b585db92d5bbcea3`
+- source_sha256: `c4f99511d7ce9ecf572d7d66a8c15221becba1809a910e2c300c91d7b5cdec13`
 - nodes: 2
 
 ### Nodes
@@ -27329,7 +27390,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `CachingSystem` (class)
 
 - id: `melder.utilities.caching_system.caching_system.CachingSystem`
-- defined at: `src/melder/utilities/caching_system/caching_system.py:18`
+- defined at: `src/melder/utilities/caching_system/caching_system.py:19`
 - extends: `Cleanable`
 - role: Conduit-scoped cache persistence utility.
 - responsibilities:
@@ -27353,6 +27414,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - cache generation 27 retires bundles captured before HIDDEN_PROVIDER: their structural rows could replay a valid verdict for a consumer Phase 4 now refuses, and their socket rows lack the hidden-candidate fields of payload format 3 (class_lookup_hidden_providers, 2026-11-07, 0.2.8281)
   - keeps the plans of all frame and conduit pairs in one folder as <frame>__<conduit>.meldercache, at most MAX_SAVED_PLANS (100): a save that adds a file to a full folder deletes the one saved longest ago; a loaded bundle must name its frame too (0.2.8354, GitHub #488, #509)
   - only lets go of a SafeLogger that is handed to it, and ends one that it made itself (0.2.8355, GitHub #493)
+  - cache generation 29 ends the file with a SHA-256 checksum of the rest, compared before anything is decoded; a file that doesn't match counts as unreadable (0.2.8363, GitHub #484)
 - owns_state: `_id`, `_lock`, `_frame_name`, `_conduit_name`, `_cache_root_path`, `_bundle_path`, `_cache_data`, `_refused_save_logged`, `_logger`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `bundle_path`, `cached_spell_ids`, `cached_structural_spell_ids`, `cleanup`, `conduit_name`, `emit`, `get_spell_payload`, `get_structural_payload`, `has_spell_payload`, `has_structural_payload`, `remove_spell_payload`, `remove_structural_payload` (+7 more)

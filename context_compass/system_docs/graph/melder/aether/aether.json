@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aether.py",
- "source_sha256": "0f6d758a0f5b8f069cfca0c6d8bfa831e7fc343216bb519df3e7f5b5c2bd20a6",
+ "source_sha256": "8c5bb8449c3dc4b9c1d107837344c18d86825bddd78eb904299f4200070e9b06",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aether": {
@@ -29,7 +29,7 @@
    "label": "Aether",
    "kind": "class",
    "file": "src/melder/aether/aether.py",
-   "lineno": 51,
+   "lineno": 52,
    "bases": [
     "Cleanable"
    ],
@@ -78,7 +78,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "9a0da7d8d7733509b047a2894a82c2b9aaecce47cc26fcd0f506b718537ad385",
+   "span_sha256": "f6598a0ab7c07c2894f0054952537a859f74933d976c61d00b35236ba335b153",
    "role": "Global Melder substrate root.",
    "responsibilities": [
     "owns frames and frame registries",
@@ -97,7 +97,8 @@
     "holds load authority over frame transactions: acquire_load_authority takes the LoadGate and waits until no frame's change-control mediator reports an active session (RuntimeError after drain_timeout); release_load_authority returns it, enroll/withdraw_load_worker forward to the gate",
     "activate() validates the configuration and applies its logger settings to AetherUtilitySystem",
     "detaches a frame that cleaned itself (_detach_cleaned_frame) and tells Nexus through check_for_aetheric_frame",
-    "owns the one StorageFolders, built before everything else and lent to the Crystallizer and every Spellbook (storage_folders); configure and activate take over the configuration's melder_home and refuse another home while a frame exists; creating a frame raises ValueError when MELDER_HOME holds a relative path (0.2.8354, GitHub #488)"
+    "owns the one StorageFolders, built before everything else and lent to the Crystallizer and every Spellbook (storage_folders); configure and activate take over the configuration's melder_home and refuse another home while a frame exists; creating a frame raises ValueError when MELDER_HOME holds a relative path (0.2.8354, GitHub #488)",
+    "owns the InstalledPackages that every Spellbook and load borrows, made right after the spell-id registry and cleaned right after it (0.2.8363, GitHub #486)"
    ],
    "owns_state": [
     "_aetheric_frames",
@@ -118,7 +119,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "9a0da7d8d7733509b047a2894a82c2b9aaecce47cc26fcd0f506b718537ad385"
+   "semantics_authored_against": "f6598a0ab7c07c2894f0054952537a859f74933d976c61d00b35236ba335b153"
   }
  },
  "edges_out": [
@@ -198,6 +199,12 @@
   },
   {
    "from": "melder.aether.aether.Aether",
+   "to_label": "InstalledPackages",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.aether.aether.Aether",
    "to_label": "AetherUtilitySystem",
    "relation": "creates",
    "confidence": "candidate"
@@ -256,6 +263,7 @@
   "AethericMediator": "melder.aether.aetheric_mediator.mediator.Mediator",
   "TransactionType": "melder.aether.aetheric_mediator.transaction_type.TransactionType",
   "ReleaseManagedSpell": "melder.aether.conduit.creations.release_managed_spell.ReleaseManagedSpell",
+  "InstalledPackages": "melder.aether.spellbook.bind.installed_packages.InstalledPackages",
   "SpellIndex": "melder.aether.spellbook.bind.spell_index.SpellIndex",
   "Crystallizer": "melder.crystallizer.crystallizer.Crystallizer",
   "MutationResearch": "melder.mutation_research.mutation_research.MutationResearch",

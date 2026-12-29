@@ -1796,6 +1796,27 @@ Protects (the counts are the tests that the runner collects):
 Open (no test):
 - Linux and macOS, and CI (not run).
 
+### Subcomponent: Installed Packages, Parent Protocols And Cache Damage Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover what wave 4 of #497 changed (GitHub #413, #459, #461, #463, #471, #480, #484, #486; 0.2.8363). Read at commit
+  91312668f. Made-up packages live in a site-packages folder of the tests' own (`tests/_made_up_packages_support.py`).
+Protects (the counts are the tests that the runner collects):
+- `tests/unit/melder/spellbook/bind/test_installed_packages.py` (17): which package holds a module, asked by two threads,
+  and the end with the Aether.
+- `tests/component/melder/spellbook/test_spellbook_component_one_package_lookup_for_all_books.py` (4): one search for all
+  Books.
+- `tests/component/melder/spellbook/test_spellbook_component_parent_protocols.py` (10): a parent Protocol's members count.
+- `tests/component/melder/spellbook/test_spellbook_component_damaged_cache_file.py` (7): a damaged cache file builds anew.
+- `tests/component/melder/aether/conduit/test_conduit_component_spells_that_need_a_spell_space.py` (18): every one is
+  refused through a conduit, and the first meld after a change checks again.
+- `tests/component/melder/aether/conduit/test_conduit_component_an_ended_child_opens_nothing.py` (4).
+- `tests/component/melder/aether/conduit/test_conduit_component_a_pools_limit_after_an_override.py` (9): the surplus is
+  closed and the limit holds again (D75).
+- `tests/unit/melder/utilities/test_caching_system.py` writes the checksum in its helper and has one test more.
+Open (no test):
+- Linux and macOS, and CI (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:
@@ -3450,8 +3471,8 @@ Protects:
   for unique, unique_per_conduit, many, managed_spell_quantity, an existing object and a function; before its
   notch neither is meldable by id (KeyError); a staged existing object is not registered in the store; a managed
   version staged before conjure has its pool (count 0) and its registry entry from conjure on and leases from it
-  after the notch, `with` giving the object back. The creation cache's generation history ends at 24
-  (`test_cache_schema_version_integration.py`: generation 24 is admitted, 1-23 load cold; 22 joined at 0.2.8254,
+  after the notch, `with` giving the object back. The creation cache's generation history ends at 29 (0.2.8363, the checksum at the end)
+  (`test_cache_schema_version_integration.py`: the current generation is admitted, older ones load cold; 22 joined at 0.2.8254,
   23 - the binding manifest's keys - at 0.2.8258, 24 - an index keeps its first binding - at 0.2.8273)
 - one spell_id, three binding hashes (0.2.8258; `test_managed_bind_options_integration.py`): one managed
   class bound three ways keeps one spell_id - its code - and each binding has its own binding hash, because
@@ -5401,9 +5422,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/unit/melder/utilities/test_caching_system.py`
   start_line: 1
-  end_line: 767
-  loc: 767
-  verified_at: 2026-12-29T14:13:50Z
+  end_line: 808
+  loc: 808
+  verified_at: 2026-12-29T15:02:36Z
 - path: `tests/unit/melder/utilities/ai_native_support_tools/test_agent_text_reader.py`
   start_line: 1
   end_line: 581
@@ -6816,6 +6837,14 @@ graph TD
 ## Information Sources
 - `tests/_threads_beside_changes_support.py`
 - `tests/_linked_roots_support.py`
+- `tests/_made_up_packages_support.py`
+- `tests/unit/melder/spellbook/bind/test_installed_packages.py`
+- `tests/component/melder/spellbook/test_spellbook_component_one_package_lookup_for_all_books.py`
+- `tests/component/melder/spellbook/test_spellbook_component_parent_protocols.py`
+- `tests/component/melder/spellbook/test_spellbook_component_damaged_cache_file.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_spells_that_need_a_spell_space.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_an_ended_child_opens_nothing.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_a_pools_limit_after_an_override.py`
 - `tests/component/melder/aether/conduit/test_conduit_component_what_the_end_of_a_link_drops.py`
 - `tests/component/melder/aether/conduit/test_conduit_component_a_managed_consumer_keeps_its_pool.py`
 - `tests/component/melder/aether/conduit/test_conduit_component_links_after_a_release_or_a_failed_pull.py`

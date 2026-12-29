@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/caching_system/caching_system.py",
- "source_sha256": "33dd9f6cf240bc65fa196212ad26761aa164038487162091b585db92d5bbcea3",
+ "source_sha256": "c4f99511d7ce9ecf572d7d66a8c15221becba1809a910e2c300c91d7b5cdec13",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.caching_system.caching_system": {
@@ -26,7 +26,7 @@
    "label": "CachingSystem",
    "kind": "class",
    "file": "src/melder/utilities/caching_system/caching_system.py",
-   "lineno": 18,
+   "lineno": 19,
    "bases": [
     "Cleanable"
    ],
@@ -57,7 +57,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "8b86d96028c9282c3e7af35a90902ceedc7fdc19a764e89185cb29136df8187d",
+   "span_sha256": "c25b8fe209a4bd4347c0552e831e732855973050c4ca609fae5a907283c5524e",
    "role": "Conduit-scoped cache persistence utility.",
    "responsibilities": [
     "owns one rooted-conduit cache file and its in-memory spell-payload dictionary",
@@ -79,7 +79,8 @@
     "cache generation 26 retires bundles whose structural rows were resolved while a class lookup reached a spell bound under a spellframe or a binding name: a class annotation, list[Class] and SpellMap(spell=Class) now reach only a spell bound bare, so a replayed phase 3 row could hold a match the rule refuses (class_lookup_bare_spells, 2026-11-07, 0.2.8278; the owner's point 11)",
     "cache generation 27 retires bundles captured before HIDDEN_PROVIDER: their structural rows could replay a valid verdict for a consumer Phase 4 now refuses, and their socket rows lack the hidden-candidate fields of payload format 3 (class_lookup_hidden_providers, 2026-11-07, 0.2.8281)",
     "keeps the plans of all frame and conduit pairs in one folder as <frame>__<conduit>.meldercache, at most MAX_SAVED_PLANS (100): a save that adds a file to a full folder deletes the one saved longest ago; a loaded bundle must name its frame too (0.2.8354, GitHub #488, #509)",
-    "only lets go of a SafeLogger that is handed to it, and ends one that it made itself (0.2.8355, GitHub #493)"
+    "only lets go of a SafeLogger that is handed to it, and ends one that it made itself (0.2.8355, GitHub #493)",
+    "cache generation 29 ends the file with a SHA-256 checksum of the rest, compared before anything is decoded; a file that doesn't match counts as unreadable (0.2.8363, GitHub #484)"
    ],
    "owns_state": [
     "_id",
@@ -97,7 +98,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "8b86d96028c9282c3e7af35a90902ceedc7fdc19a764e89185cb29136df8187d"
+   "semantics_authored_against": "c25b8fe209a4bd4347c0552e831e732855973050c4ca609fae5a907283c5524e"
   }
  },
  "edges_out": [
@@ -130,6 +131,7 @@
  ],
  "published_aliases": [],
  "imports": {
+  "hashlib": "hashlib",
   "logging": "logging",
   "marshal": "marshal",
   "os": "os",

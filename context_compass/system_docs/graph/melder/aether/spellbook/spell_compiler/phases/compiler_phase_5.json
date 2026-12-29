@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_5.py",
- "source_sha256": "2f6e7c62b3b438e7e21676801c0717f62b6cf7cd2c3a5fd96975d3ea8b634abe",
+ "source_sha256": "2956d0c71e8568d07114c5ed4a2d4f3ffd0ae03dccf8df5db98b25498ad4033f",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.phases.compiler_phase_5": {
@@ -31,7 +31,7 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "c5fc0493b3394b5607a8a8072d597fc40b9667d8b8f8b8144e959957bb5298a8",
+   "span_sha256": "f855f27b756e01f0da128df95d4e32ddf4e541333b1359eb88fb2168750dfe0b",
    "role": "Compiler-owned phase-5 rooted-blueprint build surface.",
    "responsibilities": [
     "builds SpellSystemAdjacencySnapshot and SpellSystemIndex from visible spell state",
@@ -46,7 +46,7 @@
     "validation",
     "runtime"
    ],
-   "semantics_authored_against": "c5fc0493b3394b5607a8a8072d597fc40b9667d8b8f8b8144e959957bb5298a8"
+   "semantics_authored_against": "f855f27b756e01f0da128df95d4e32ddf4e541333b1359eb88fb2168750dfe0b"
   }
  },
  "edges_out": [],

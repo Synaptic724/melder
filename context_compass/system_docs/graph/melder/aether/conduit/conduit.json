@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit.py",
- "source_sha256": "0d9e2c57943945eb5fef9e2224ad5a9914bf3318b47b2079e6d0e85c5652f7ac",
+ "source_sha256": "6cac3c5f2983938c2851c7c7045f9fdf02249b4522cd9ed714f48df801a50a6f",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit": {
@@ -122,7 +122,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "a12f5357fddcb6e15f84e897761ac6d32f8313a6de25f4a578c7ba413b01028d",
+   "span_sha256": "ad6efe563ad6a92642191630a18d38fdde323769ff629aeab70f868549395826",
    "role": "Runtime execution scope for spell resolution.",
    "responsibilities": [
     "hosts meld execution",
@@ -173,7 +173,8 @@
     "cleans up the Scan that its scan makes, also when the scan fails (0.2.8355, GitHub #489)",
     "refuses at once a change that would wait for its own meld (notch_spell, upgrade_to_normal, a new Spellbook for it) and ends its transactions after any BaseException (0.2.8357, GitHub #473, #483)",
     "a root's teardown lets earlier checks end within its one second, and a conduit that ends for good ends the spell spaces that other threads hold (0.2.8357, GitHub #415, #474)",
-    "refuses a transfer target that has ended, is a child conduit, is this conduit itself or stands in another frame (_refuse_transfer_target, 0.2.8358, GitHub #478)"
+    "refuses a transfer target that has ended, is a child conduit, is this conduit itself or stands in another frame (_refuse_transfer_target, 0.2.8358, GitHub #478)",
+    "refuses to open a child on a lesser that has ended and is back in its pool (0.2.8363, GitHub #480)"
    ],
    "owns_state": [
     "_meld",
@@ -191,7 +192,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "a12f5357fddcb6e15f84e897761ac6d32f8313a6de25f4a578c7ba413b01028d"
+   "semantics_authored_against": "ad6efe563ad6a92642191630a18d38fdde323769ff629aeab70f868549395826"
   }
  },
  "edges_out": [
