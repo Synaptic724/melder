@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 2764fcdea84e3e47ceb607ca30d5f9395d703dcb9540e3e7fd683939b1bd5ed0
+SOURCE FINGERPRINT: e0c93a21ba18211e35ee2938529d011fdbb132ae3eae8abfb6c6a45028a9253e
 FILE COUNT: 447
 
 ================================================================================
@@ -75035,7 +75035,7 @@ END FILE: docs/intermediate/index.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/intermediate/managed-spells.md
-CONTENT SHA256: e2278c340b6d228860be79c2594c863901f5bc85ced22dd2c127e6d9a1dd3082
+CONTENT SHA256: c42d6925ee843d41d6d849890338d149e62cc9b0558b41f0986958fc50ad916f
 SOURCE ENCODING: utf-8
 ================================================================================
 ---
@@ -75311,7 +75311,19 @@ assert rebound == spell_id  # the same spell and the same pool, now with limit 3
 
 `transfer_spell_ownership` moves the spell to another root, and its pool goes with it,
 idle objects included. The new owner leases from it, releases still find it by class,
-and the old owner can no longer meld the spell. Read
+and the old owner can no longer meld the spell.
+
+What moves is the pool, which is what builds the objects. An object that somebody has
+out is a thing of its own, and goes back into the pool that lent it, wherever that pool
+is by then.
+
+**A pool can be left behind.** A version that isn't the active one keeps its pool at the
+old owner when the spell moves with `move_creations=False`. Nobody can lease from that
+pool any more. If the spell comes back later, it brings a pool with it. Then the one that
+was left behind ends, and its idle objects are disposed. An object that is still out of
+it belongs to whoever has it: leaving its `with` block raises a `RuntimeError` that says
+so. Give it back that way, and not through `ReleaseManagedSpell`, which would put it into
+the new pool. Read
 [Named conduits, transfer, and sever](ownership.md) before moving spells, then run
 [Managed spell settings and transfer](../examples/intermediate/48-managed-spell-settings-and-transfer.md).
 ================================================================================
@@ -75362,7 +75374,7 @@ END FILE: docs/intermediate/overrides.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/intermediate/ownership.md
-CONTENT SHA256: 023295ab0316dc335d92bbc569993bf84aaabdeba173b3fd64599ae4517d0644
+CONTENT SHA256: 57f4c2d5e71e173b24c8385b19612b0363071db0b65d7ab36e103ba7410f70d4
 SOURCE ENCODING: utf-8
 ================================================================================
 # Named conduits, ownership transfer, and severing
@@ -75388,7 +75400,9 @@ served by the new owner and disposed when the new owner is cleaned up. The
 the conduit or spell space that built them and are disposed when it ends. With
 `move_creations=False` those objects leave the old owner's
 creations without being moved or disposed, and the new owner builds its own. A
-transfer disposes nothing. The saved lesson requests `move_creations=True`,
+transfer disposes nothing, with one exception for a
+[managed pool that was left behind](managed-spells.md#change-settings-or-move-a-pool).
+The saved lesson requests `move_creations=True`,
 inspects the report, and resolves from the new home. Read that report when
 diagnosing a transfer; sharing and moving ownership have different lifecycle
 consequences.
@@ -75422,6 +75436,12 @@ after itself.
 the spells that are built on it: at the old owner, at the new one, and at every
 borrower. Otherwise a `unique` can be built a second time, and nobody ever disposes
 that second object. Other melds can fail with an internal error.
+
+The same goes for the dependencies that `include_dependencies=True` takes along. When a
+meld builds the new owner's object of one while it moves, that dependency stays with the
+old owner, and the spell moves without it. The call returns as usual, and its report
+lists the dependency all the same. Only an open `ownership_transfer_failed` incident at
+the old owner tells you.
 
 ## End the relationship
 
@@ -85706,7 +85726,7 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 68ef0ac3079679d96cede2a5d0a2abeb78e3539abcbe58592d6b4fb947550de9
+CONTENT SHA256: 07049265c46bc9d55a42625c673787753bda930ea3ae0713349c6b800e0eeb71
 SOURCE ENCODING: utf-8
 ================================================================================
 # Melder 0.2.8359
@@ -86352,8 +86372,9 @@ page, the operating sheet for agents and three expert lessons follow the rule (G
 
 The docstrings of `Conduit.transfer_spell_ownership`, and of the internal `ConduitWard`, `TransferOfOwnership`,
 `Creations`, `ManagedSpellQuantity` and `AethericFrame`, say what a link's end drops, what a transfer refuses, and in
-which order a frame ends its roots. The guide "Named conduits, ownership transfer, and severing" says it for users
-(GitHub issues #403, #404, #405, #414, #458, #468 and #478).
+which order a frame ends its roots. The guide "Named conduits, ownership transfer, and severing" says it for users,
+and the guide on managed spells says what becomes of a pool that a transfer leaves behind (GitHub issues #403, #404,
+#405, #414, #458, #468 and #478).
 
 The docstrings of the internal `SpellCompilerSystem` and `SpellCompilerArtifact`, and of the compiler's phases 5 to 7,
 say who owns what a check of a whole Spellbook builds: the new internal `ResolutionRunArtifacts` holds the blueprint of
