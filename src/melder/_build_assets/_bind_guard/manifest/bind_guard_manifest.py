@@ -14,9 +14,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8365"
-SOURCE_SHA256 = "82d9f61be467bd676fdb697f6281964cbeded3c86a8c9bdecdef848c467c7eef"
-ENTRY_COUNT = 651
+BUILT_FOR_VERSION = "0.2.8366"
+SOURCE_SHA256 = "34e1bc3db07573448fa591e4f9c46be18635beb1a0c65568a5f668b0c1e5e578"
+ENTRY_COUNT = 652
 
 ENTRIES = (
     ('melder.aether.aether', 'Aether'),
@@ -406,6 +406,7 @@ ENTRIES = (
     ('melder.crystallizer.crystal_analysis.custody.user_source_custody_strategy', 'UserSourceCustodyStrategy'),
     ('melder.crystallizer.crystal_analysis.impact_engine', 'ImpactEngine'),
     ('melder.crystallizer.crystal_analysis.module_answer_cache', 'ModuleAnswerCache'),
+    ('melder.crystallizer.crystal_analysis.module_finder', 'ModuleFinder'),
     ('melder.crystallizer.crystal_analysis.physical_source_cache', 'PhysicalSourceCache'),
     ('melder.crystallizer.crystal_analysis.preflight.cluster_membership_strategy', 'ClusterMembershipStrategy'),
     ('melder.crystallizer.crystal_analysis.preflight.conduit_hierarchy_strategy', 'ConduitHierarchyStrategy'),

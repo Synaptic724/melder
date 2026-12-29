@@ -19,9 +19,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8365"
-SOURCE_SHA256 = "82d9f61be467bd676fdb697f6281964cbeded3c86a8c9bdecdef848c467c7eef"
-MARKED_COUNT = 490
+BUILT_FOR_VERSION = "0.2.8366"
+SOURCE_SHA256 = "34e1bc3db07573448fa591e4f9c46be18635beb1a0c65568a5f668b0c1e5e578"
+MARKED_COUNT = 491
 EXEMPT_COUNT = 142
 PENDING_COUNT = 19
 
@@ -268,6 +268,7 @@ AGENT_METADATA = {
     ('melder.crystallizer.crystal_analysis.custody.user_source_custody_strategy', 'UserSourceCustodyStrategy'): ('internal', 'access: internal. Authority-class custody for policy-rooted user source modules. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.crystallizer.crystal_analysis.impact_engine', 'ImpactEngine'): ('internal', 'access: internal. Index custody manifests and answer blast-radius questions. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.crystallizer.crystal_analysis.module_answer_cache', 'ModuleAnswerCache'): ('internal', 'access: internal. Process-wide guarded answers about modules for crystal analyses. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
+    ('melder.crystallizer.crystal_analysis.module_finder', 'ModuleFinder'): ('internal', 'access: internal. Find a module as an import would, and load nothing. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.crystallizer.crystal_analysis.physical_source_cache', 'PhysicalSourceCache'): ('internal', 'access: internal. Shared stat-guarded fingerprint cache over physical source files. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.crystallizer.crystal_analysis.preflight.cluster_membership_strategy', 'ClusterMembershipStrategy'): ('internal', 'access: internal. Detect cluster members missing from the bundle. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.crystallizer.crystal_analysis.preflight.configuration_loss_strategy', 'ConfigurationLossStrategy'): ('internal', 'access: internal. Surface configuration facts a record can never fully rebuild. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),

@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: d7cee152014ccd0a25fa7bdc762fb106fdda3092800229557d127cf500fc4ae1
-FILE COUNT: 1324
+SOURCE FINGERPRINT: 24a2576d44dcdffac6251d53227972bcc486371e67cb232f67b4401270dba516
+FILE COUNT: 1328
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -1741,6 +1741,120 @@ class MadeUpSite:
         self._modules.clear()
 ================================================================================
 END FILE: tests/_made_up_packages_support.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/_made_up_programs_support.py
+CONTENT SHA256: ff5dcdd29714dd15468c5b352ff1388735de3e273f38a6e9a3f516d9b6cb49bb
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Shared helper for tests about modules that a program imports late, or never (GitHub #537).
+
+The modules are made up. Each one leaves a mark beside its file when its code runs. So a test sees what has run, also
+when the module failed, or isn't in `sys.modules` any more.
+"""
+import importlib
+import sys
+from pathlib import Path
+from types import ModuleType
+from typing import ClassVar, Dict, List, Set
+
+import pytest
+
+
+class MadeUpProgram:
+    """
+    The modules of one program, in a folder of its own.
+
+    Contract:
+        - Python finds its modules, and the folder is the working directory. So the Crystallizer takes them for the
+          user's own.
+        - `ran()` names the modules whose code has run so far.
+        - `forget()` takes them out of `sys.modules`, as in a new process. The fixture calls it at the end, and its
+          `monkeypatch` undoes the rest.
+    """
+
+    MARK: ClassVar[str] = "open(__file__ + '.ran', 'w').close()\n"
+
+    def __init__(self, folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        """
+        Make the folder, and go into it.
+
+        Args:
+            folder: Where to make it.
+            monkeypatch: Undoes the changes to the search path and the working directory.
+        """
+        self.folder: Path = folder / "program"
+        self.folder.mkdir()
+        self._first_names: Set[str] = set()
+        monkeypatch.syspath_prepend(str(self.folder))
+        monkeypatch.chdir(self.folder)
+
+    def write(self, files: Dict[str, str]) -> None:
+        """
+        Add modules, or write them anew.
+
+        Args:
+            files: The path of each file in the folder, and its text.
+        """
+        for path, text in files.items():
+            file = self.folder / path
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(self.MARK + text, encoding="utf-8")
+            self._first_names.add(path.split("/")[0].removesuffix(".py"))
+        importlib.invalidate_caches()
+
+    def load(self, module: str) -> ModuleType:
+        """
+        Import a module, as the program would.
+
+        Args:
+            module: Its name.
+
+        Returns:
+            ModuleType: The module.
+        """
+        return importlib.import_module(module)
+
+    def modules(self) -> List[str]:
+        """
+        Name every module that was written.
+
+        Returns:
+            List[str]: The names, in alphabetical order.
+        """
+        return sorted(self._name_of(file) for file in self.folder.rglob("*.py"))
+
+    def ran(self) -> List[str]:
+        """
+        Name the modules whose code has run.
+
+        Returns:
+            List[str]: The names, in alphabetical order.
+        """
+        return sorted(self._name_of(mark.with_suffix("")) for mark in self.folder.rglob("*.ran"))
+
+    def forget(self) -> None:
+        """Take its modules out of `sys.modules`, and take their marks away."""
+        for name in [name for name in sys.modules if name.partition(".")[0] in self._first_names]:
+            del sys.modules[name]
+        for mark in list(self.folder.rglob("*.ran")):
+            mark.unlink()
+
+    def _name_of(self, file: Path) -> str:
+        """
+        Return the name of the module in a file.
+
+        Args:
+            file: The file, in this folder.
+
+        Returns:
+            str: Such as `shop.heavy`, and `shop` for `shop/__init__.py`.
+        """
+        parts = file.relative_to(self.folder).with_suffix("").parts
+        return ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
+================================================================================
+END FILE: tests/_made_up_programs_support.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/_nexus_viewer_matrix_support.py
@@ -54014,6 +54128,95 @@ def test_disposal_configuration_survives_checkpoint_reload(
         restored.cleanup()
 ================================================================================
 END FILE: tests/component/melder/crystallizer/test_disposal_configuration_transport.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/crystallizer/test_module_finder_component.py
+CONTENT SHA256: 8d64c2517fa8f606e67f897c1ba0657dff679658103c2d23677ff7c9c8e1ae9d
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: `ModuleFinder` finds what Python finds, and loads nothing on the way (GitHub #537).
+
+Python's own search loads every package that it goes through. So both searches run in a process of their own, over the
+standard library: first the one that loads nothing, and then Python's.
+"""
+import json
+import subprocess
+import sys
+import textwrap
+from pathlib import Path
+from typing import Dict, List
+
+from melder.crystallizer.crystal_analysis import module_finder
+
+
+def _compare(tmp_path: Path) -> Dict[str, List[str]]:
+    """
+    Look up every module in a package of the standard library, in a new process, without Melder and then with Python.
+
+    Args:
+        tmp_path: Where to put the program.
+
+    Returns:
+        Dict[str, List[str]]: `asked`, the names of the modules, `loaded`, what the first search has loaded, and
+            `different`, the modules that Python found in another place, or that only Python found.
+    """
+    program = tmp_path / "compare.py"
+    program.write_text(textwrap.dedent("""
+        import importlib.util, json, os, pkgutil, sys, warnings
+
+        warnings.simplefilter("ignore")
+        alone = importlib.util.spec_from_file_location("module_finder", sys.argv[1])
+        module_finder = importlib.util.module_from_spec(alone)
+        alone.loader.exec_module(module_finder)
+        library = os.path.dirname(os.__file__)
+        left_out = {"test", "idlelib", "turtledemo", "site-packages", "ensurepip"}
+
+        def below(folder, prefix):
+            for found in pkgutil.iter_modules([folder], prefix):
+                if found.name in left_out:
+                    continue
+                if prefix:
+                    names.append(found.name)
+                if found.ispkg:
+                    below(os.path.join(folder, found.name.rpartition(".")[2]), found.name + ".")
+
+        def place(spec):
+            return None if spec is None else [spec.origin, list(spec.submodule_search_locations or ())]
+
+        names = []
+        below(library, "")
+        before = set(sys.modules)
+        here = {name: place(module_finder.ModuleFinder.find(name)) for name in names}
+        loaded = sorted(set(sys.modules) - before)
+        different = []
+        for name in names:
+            try:
+                python = place(importlib.util.find_spec(name))
+            except ImportError:
+                continue  # Its package can't be loaded on this system, such as `curses` on Windows.
+            if python != here[name]:
+                different.append(f"{name}: {here[name]}, and Python: {python}")
+        print(json.dumps({"asked": names, "loaded": loaded, "different": different}))
+    """), encoding="utf-8")
+    ran = subprocess.run(
+        [sys.executable, "-S", "-E", str(program), str(module_finder.__file__)],
+        capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60, check=False,
+    )
+    assert ran.returncode == 0, ran.stderr
+    told: Dict[str, List[str]] = json.loads(ran.stdout)
+    return told
+
+
+def test_it_finds_every_module_of_the_standard_library_where_python_finds_it(tmp_path: Path) -> None:
+    """Several hundred modules, down to four levels deep. Nothing is loaded until Python looks for them itself."""
+    told = _compare(tmp_path)
+
+    assert len(told["asked"]) > 200 and "xml.dom.minidom" in told["asked"]
+    assert told["loaded"] == []
+    assert told["different"] == []
+================================================================================
+END FILE: tests/component/melder/crystallizer/test_module_finder_component.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/crystallizer/test_persistence_system_component.py
@@ -168473,6 +168676,297 @@ def test_an_installed_leaf_edited_after_recording_reads_back_without_a_drift_ver
         conduit.cleanup()
 ================================================================================
 END FILE: tests/integration/melder/crystallizer/test_recorded_leaf_source_read_integration.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/integration/melder/crystallizer/test_recording_loads_no_module_integration.py
+CONTENT SHA256: 8279d84fba112f2605dc42cbf42d8e4e1edf6353fea0cacc40cf17add9435918
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Integration: recording a class loads none of the program's modules (GitHub #537).
+
+To save what a class needs, the Crystallizer reads the import lines of its module, and of the program's modules that
+this one needs. Until 0.2.8365, it asked Python about each name behind a `from ... import`, and Python loads the module
+in between. So a bind ran code that the program hadn't asked for.
+"""
+import shutil
+import threading
+from pathlib import Path
+from typing import Dict, Iterator, List, Tuple
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.aether_configuration import AetherConfiguration
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.crystallizer.configuration.crystallizer_configuration import CrystallizerConfiguration
+from melder.crystallizer.crystal_analysis.crystal_analyzer import CrystalAnalyzer
+from melder.crystallizer.crystal_analysis.module_answer_cache import ModuleAnswerCache
+from tests._made_up_programs_support import MadeUpProgram
+from tests._threads_beside_changes_support import Threads, new_book, reset_aether
+
+
+def late_imports() -> Dict[str, Tuple[Dict[str, str], Dict[str, List[str]]]]:
+    """
+    Name the ways in which a program imports a module late, or never.
+
+    Returns:
+        Dict[str, Tuple[Dict[str, str], Dict[str, List[str]]]]: For each way, the files, and what the record says that
+            their modules need. The class that gets bound is `shop.main.A`.
+    """
+    return {
+        "from ... import in a method": (
+            {"shop/__init__.py": "", "shop/heavy.py": "def draw(): ...\n",
+             "shop/main.py": "class A:\n    def go(self):\n        from shop.heavy import draw\n"},
+            {"shop.main": ["shop.heavy"], "shop.heavy": []},
+        ),
+        "under TYPE_CHECKING": (
+            {"shop/__init__.py": "", "shop/types.py": "class Big: ...\n",
+             "shop/main.py": "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from shop.types import Big\n"
+                             "class A: ...\n"},
+            {"shop.main": ["typing", "shop.types"], "shop.types": []},
+        ),
+        "in another module that the class needs": (
+            {"shop/__init__.py": "", "shop/far.py": "def x(): ...\n",
+             "shop/near.py": "def y():\n    from shop.far import x\n",
+             "shop/main.py": "import shop.near\nclass A: ...\n"},
+            {"shop.main": ["shop.near"], "shop.near": ["shop.far"], "shop.far": []},
+        ),
+        "a dotted import": (
+            {"shop/__init__.py": "", "shop/tools/__init__.py": "", "shop/tools/deep.py": "",
+             "shop/main.py": "class A:\n    def go(self):\n        import shop.tools.deep\n"},
+            {"shop.main": ["shop.tools.deep"], "shop.tools.deep": []},
+        ),
+        "a module with a relative import": (
+            {"shop/__init__.py": "", "shop/parts.py": "def draw(): ...\n", "shop/heavy.py": "from .parts import draw\n",
+             "shop/main.py": "class A:\n    def go(self):\n        from shop.heavy import draw\n"},
+            {"shop.main": ["shop.heavy"], "shop.heavy": ["shop.parts"], "shop.parts": []},
+        ),
+        "a name and a module of one package": (
+            {"shop/__init__.py": "", "shop/pdf/__init__.py": "from .page import Page\n",
+             "shop/pdf/page.py": "class Page: ...\n",
+             "shop/main.py": "class A:\n    def go(self):\n        from shop.pdf import Page, page\n"},
+            {"shop.main": ["shop.pdf.page", "shop.pdf"], "shop.pdf": ["shop.pdf.page"], "shop.pdf.page": []},
+        ),
+        "folders without __init__.py": (
+            {"shop/a/b/c.py": "thing = 1\n",
+             "shop/main.py": "class A:\n    def go(self):\n        from shop.a.b.c import thing\n"
+                             "        from shop.a.b import c\n"},
+            {"shop.main": ["shop.a.b.c", "shop.a.b"], "shop.a.b.c": [], "shop.a.b": []},
+        ),
+        "a module that can't be loaded here": (
+            {"shop/__init__.py": "", "shop/plot.py": "import not_installed_anywhere\n",
+             "shop/main.py": "class A:\n    def go(self):\n        from shop.plot import draw\n"},
+            {"shop.main": ["shop.plot"], "shop.plot": ["not_installed_anywhere"], "not_installed_anywhere": []},
+        ),
+    }
+
+
+@pytest.fixture
+def program(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[MadeUpProgram]:
+    """
+    A program whose modules leave a mark when they run, and a fresh Aether whose Crystallizer records.
+
+    The Aether comes second. The Crystallizer takes the modules below the working directory for the user's own, and it
+    looks where that is when it's switched on.
+    """
+    made_up = MadeUpProgram(tmp_path, monkeypatch)
+    _new_recording()
+    yield made_up
+    made_up.forget()
+    _forget_modules()
+    reset_aether()
+
+
+def _forget_modules() -> None:
+    """Drop what the Crystallizer remembers about modules between two saves."""
+    ModuleAnswerCache._clear_for_tests()
+    CrystalAnalyzer._clear_memoized_module_facts_for_tests()
+
+
+def _new_recording() -> None:
+    """Begin again with an Aether that records, and with nothing remembered about any module."""
+    _forget_modules()
+    reset_aether()
+    Aether().crystallizer.activate(CrystallizerConfiguration().with_defaults().activate())
+
+
+def _dynamic_book() -> Spellbook:
+    """
+    Make the first Spellbook of a dynamic frame.
+
+    Returns:
+        Spellbook: The Book. Only what a dynamic frame binds is recorded.
+    """
+    book = new_book("saved")
+    book.configure_aether_frame(
+        system_state="dynamic", disposal=None, disposal_method_names=None, rift_enabled=False, ai_native=False,
+    )
+    return book
+
+
+def _module_world(spell_id: str) -> Dict[str, object]:
+    """
+    Read what the record of a class says about modules.
+
+    Args:
+        spell_id: The class's spell_id.
+
+    Returns:
+        Dict[str, object]: Every part of the record that comes from reading modules.
+    """
+    crystal = Aether().crystallizer.get_spell_crystal(spell_id)
+    assert crystal is not None
+    described = crystal.describe()
+    parts = (
+        "module_targets", "module_to_kind", "module_to_path", "module_to_extension", "module_to_direct_dependencies",
+        "module_load_order", "ast_import_targets_by_module", "ast_from_import_targets_by_module", "export_surfaces",
+        "physical_module_fingerprints", "distribution_provenance", "walk_errors",
+    )
+    return {part: described[part] for part in parts}
+
+
+@pytest.mark.parametrize("way", late_imports())
+def test_a_bind_ran_a_module_that_the_program_imports_late(program: MadeUpProgram, way: str) -> None:
+    """The record has the module all the same: it's found, and read from its file."""
+    files, needs = late_imports()[way]
+    program.write(files)
+    shop = program.load("shop.main")
+    before = program.ran()
+
+    spell_id = _dynamic_book().bind(spell=shop.A, existence="unique")
+
+    assert program.ran() == before
+    recorded = _module_world(spell_id)["module_to_direct_dependencies"]
+    assert isinstance(recorded, dict)
+    assert {module: recorded[module] for module in needs} == needs
+
+
+@pytest.mark.parametrize("way", late_imports())
+def test_the_record_is_the_same_whether_the_modules_are_loaded_or_not(program: MadeUpProgram, way: str) -> None:
+    """Where they lie, the fingerprints of their texts, what they need, and the spell_id."""
+    program.write(late_imports()[way][0])
+    unloaded_id = _dynamic_book().bind(spell=program.load("shop.main").A, existence="unique")
+    unloaded = _module_world(unloaded_id)
+
+    program.forget()
+    _new_recording()
+    for module in program.modules():
+        try:
+            program.load(module)
+        except ModuleNotFoundError as error:
+            assert error.name == "not_installed_anywhere"
+    loaded_id = _dynamic_book().bind(spell=program.load("shop.main").A, existence="unique")
+
+    assert unloaded_id == loaded_id
+    assert unloaded == _module_world(loaded_id)
+
+
+def test_a_bind_ended_the_program_when_a_method_imports_a_script(program: MadeUpProgram) -> None:
+    """A script without a guard ends the program when it's loaded, and that's its right. But nobody has loaded it."""
+    program.write({
+        "shop/__init__.py": "", "shop/run.py": "raise SystemExit('the script has ended the program')\n",
+        "shop/main.py": "class A:\n    def go(self):\n        from shop.run import main\n",
+    })
+    shop = program.load("shop.main")
+
+    spell_id = _dynamic_book().bind(spell=shop.A, existence="unique")
+
+    assert "shop.run" not in program.ran()
+    assert "shop.run" in str(_module_world(spell_id)["module_targets"])
+
+
+def test_a_bind_and_an_import_waited_for_each_other(
+        program: MadeUpProgram, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    One thread loads a module that binds a class of its own. Another one binds a class that imports this module late.
+
+    The import waits until the other bind has finished. The bind waited until the import had finished, for 30 seconds.
+    Then the import failed.
+    """
+    program.write({
+        "shop/__init__.py": "", "shop/world.py": "",
+        "shop/plugin.py": "from shop import world\nclass Plugin: ...\ndef draw(): ...\nworld.loading.set()\n"
+                          "assert world.go_on.wait(20)\nworld.book.bind(spell=Plugin, existence='unique')\n",
+        "shop/main.py": "class A:\n    def go(self):\n        from shop.plugin import draw\n",
+    })
+    world, shop = program.load("shop.world"), program.load("shop.main")
+    loading, go_on, book = threading.Event(), threading.Event(), _dynamic_book()
+    monkeypatch.setattr(world, "loading", loading, raising=False)
+    monkeypatch.setattr(world, "go_on", go_on, raising=False)
+    monkeypatch.setattr(world, "book", book, raising=False)
+    book.bind(spell=type("First", (), {"__module__": "shop.world"}), existence="unique")
+    analyze = CrystalAnalyzer._walk_module_dependencies
+
+    def analyze_beside_the_import(analyzer: CrystalAnalyzer, **what: object) -> None:
+        """Let the import go on as soon as the bind reads modules."""
+        go_on.set()
+        analyze(analyzer, **what)
+
+    monkeypatch.setattr(CrystalAnalyzer, "_walk_module_dependencies", analyze_beside_the_import)
+    with Threads() as threads:
+        threads.start(lambda: program.load("shop.plugin"), "the import")
+        assert loading.wait(20)
+        threads.start(lambda: book.bind(spell=shop.A, existence="unique"), "the bind")
+
+    assert book.registered_spell_id(shop.A) is not None
+    assert book.registered_spell_id(program.load("shop.plugin").Plugin) is not None
+
+
+def test_the_record_of_a_package_that_is_not_loaded_named_a_module_that_does_not_exist(
+        program: MadeUpProgram,
+) -> None:
+    """`from .page import Page` in `shop/pdf/__init__.py` means `shop.pdf.page`. The record said `shop.page`."""
+    program.write({
+        "shop/__init__.py": "", "shop/pdf/__init__.py": "from .page import Page\n",
+        "shop/pdf/page.py": "class Page: ...\n",
+        "shop/main.py": "class A:\n    def go(self):\n        import shop.pdf\n",
+    })
+    shop = program.load("shop.main")
+
+    world = _module_world(_dynamic_book().bind(spell=shop.A, existence="unique"))
+
+    needs, kinds = world["module_to_direct_dependencies"], world["module_to_kind"]
+    assert needs == {"shop.main": ["shop.pdf"], "shop.pdf": ["shop.pdf.page"], "shop.pdf.page": []}
+    assert kinds == {"shop.main": "user_source", "shop.pdf": "user_source", "shop.pdf.page": "user_source"}
+
+
+def test_a_load_that_was_refused_had_run_the_packages_of_the_saved_classes(
+        program: MadeUpProgram, tmp_path: Path,
+) -> None:
+    """The check before a load only looks whether each module can be found. Here one is gone, so nothing gets built."""
+    program.write({
+        "shop/__init__.py": "", "shop/main.py": "class A: ...\n",
+        "gone/__init__.py": "", "gone/main.py": "class G: ...\n",
+    })
+
+    def new_process() -> None:
+        """Begin again, with the same folder for what is saved."""
+        Aether().cleanup()
+        Aether().activate(AetherConfiguration().with_defaults().with_melder_home(tmp_path / "home").activate())
+        Aether().crystallizer.activate(CrystallizerConfiguration().with_defaults().activate())
+
+    new_process()
+    book = Spellbook("world")
+    book.configure_aether_frame(system_state="dynamic", disposal=None, disposal_method_names=None)
+    book.bind(spell=program.load("shop.main").A, existence="unique")
+    book.bind(spell=program.load("gone.main").G, existence="unique")
+    book.conjure(name="root")
+    saved = Aether().crystallizer.create_checkpoint()
+    Aether().crystallizer.flush_checkpoint(saved)
+
+    program.forget()
+    shutil.rmtree(program.folder / "gone")
+    new_process()
+    Aether().crystallizer.reload_profile_from_cache("default")
+    with pytest.raises(RuntimeError, match="root module 'gone.main' is not importable"):
+        Aether().crystallizer.load_checkpoint(saved)
+
+    assert program.ran() == []
+    Aether().cleanup()
+================================================================================
+END FILE: tests/integration/melder/crystallizer/test_recording_loads_no_module_integration.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_restart_integration.py
@@ -330496,7 +330990,7 @@ END FILE: tests/unit/melder/crystallizer/asset_management/test_stored_once_and_r
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/crystal_analysis/test_crystal_analyzer.py
-CONTENT SHA256: 541757c20f66c70b7216d5fc3cd07e5a7f132ee8b7b4ee676bcc86872eddee06
+CONTENT SHA256: 50df6071bb237d4b9d66e4209a7459aeb3093a0c1d65c5978eca456e4f454945
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -330508,6 +331002,7 @@ Runs only on 3.14t (melder package root import chain).
 """
 import importlib
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -330516,6 +331011,7 @@ from melder.crystallizer.crystal_analysis.crystal_analyzer import (
     CrystalAnalyzer,
 )
 from melder.crystallizer.crystal_analysis.module_answer_cache import ModuleAnswerCache
+from melder.crystallizer.synthetic_module import SyntheticModule
 
 
 def _build_package(tmp_path, package_name):
@@ -331218,6 +331714,47 @@ def test_descent_on_walks_the_site_package_interior(
     prints = dict(result.physical_module_fingerprints)
     assert "fakedist" not in prints and "fakedist.interior" not in prints
     result.cleanup()
+
+
+def test_a_module_that_calls_something_else_its_file_is_found_by_its_name(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A program can write what it likes into `__file__`. That doesn't end the bind of a class (GitHub #537)."""
+    ModuleAnswerCache._clear_for_tests()
+    file = tmp_path / "t7byname.py"
+    file.write_text("raise AssertionError('it ran')", encoding="utf-8")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    module = types.ModuleType("t7byname")
+    module.__dict__["__file__"] = 42
+
+    assert CrystalAnalyzer.resolve_module_path("t7byname", module) == file.resolve()
+
+
+def test_a_file_that_cannot_be_resolved_does_not_end_the_bind_of_a_class(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The working folder can be deleted while the program runs. Then nobody can say where a relative path leads."""
+    ModuleAnswerCache._clear_for_tests()
+    (tmp_path / "t7gone.py").write_text("", encoding="utf-8")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    module = types.ModuleType("t7gone")
+    module.__file__ = "t7gone.py"
+    generated = SyntheticModule(
+        module_name="t7generated", spell_crystal_id="made up", source_text="X = 1", source_sha256="made up",
+        binding_signature="made up", physical_file_path="copies/t7generated.py",
+    )
+
+    def gone(path: Path, strict: bool = False) -> Path:
+        """Fail as the system does without a working folder."""
+        raise OSError("the working folder is gone")
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(Path, "resolve", gone)
+
+    assert CrystalAnalyzer.resolve_module_path("t7gone", module) is None
+    assert CrystalAnalyzer.resolve_module_path("t7generated", generated) == Path("copies/t7generated.py")
+    generated.cleanup()
+    ModuleAnswerCache._clear_for_tests()
 ================================================================================
 END FILE: tests/unit/melder/crystallizer/crystal_analysis/test_crystal_analyzer.py
 ================================================================================
@@ -332185,7 +332722,7 @@ END FILE: tests/unit/melder/crystallizer/crystal_analysis/test_custody_strategie
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/crystal_analysis/test_distribution_provenance.py
-CONTENT SHA256: ccf05231d927fe543b44d91526b6f3b7d157a158fd3d168eeedacb1d162a19f4
+CONTENT SHA256: e151ab944c8337b8a5cce38ac45f0af3d6210ffe0c284dd9413fdbead25e2c3e
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -332237,6 +332774,19 @@ def test_a_module_names_its_own_package_and_not_the_first_one_under_that_name(
         "distribution_name": package, "distribution_version": version, "all_distributions": [package],
         "top_level": "cloudy",
     }
+    strategy.cleanup()
+
+
+def test_a_module_that_is_not_loaded_names_its_own_package_too(site: MadeUpSite) -> None:
+    """A bind loads no module any more (GitHub #537), so the record hands over the file that it has found."""
+    strategy = SitePackageCustodyStrategy((site.folder.resolve(),))
+
+    payload = strategy.harvest_provenance(
+        module_name="cloudy.storage", module_path=(site.folder / "cloudy" / "storage" / "__init__.py").resolve(),
+    )
+
+    assert payload is not None
+    assert (payload["distribution_name"], payload["distribution_version"]) == ("cloudy-storage", "3.5")
     strategy.cleanup()
 
 
@@ -333327,7 +333877,7 @@ END FILE: tests/unit/melder/crystallizer/crystal_analysis/test_impact_engine.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/crystal_analysis/test_module_answer_cache.py
-CONTENT SHA256: 333fe744b2e292416cb9c979831ec2841bc6c107a55debc50e29557011edf55a
+CONTENT SHA256: d6dff0d6cbb66531d90f3dc41e4b2657d5c64cd8a02777d1e574cf0b078ffbd0
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -333345,7 +333895,6 @@ Runs only on 3.14t (melder package root import chain).
 import gc
 import hashlib
 import importlib
-import importlib.util
 import os
 import pathlib
 import random
@@ -333368,6 +333917,7 @@ from melder.crystallizer.crystal_analysis.custody.synthetic_custody_strategy imp
     SyntheticCustodyStrategy,
 )
 from melder.crystallizer.crystal_analysis.module_answer_cache import ModuleAnswerCache
+from melder.crystallizer.crystal_analysis.module_finder import ModuleFinder
 from melder.crystallizer.crystal_analysis.physical_source_cache import (
     PhysicalSourceCache,
 )
@@ -333574,12 +334124,12 @@ def _watch_analysis_work(monkeypatch: pytest.MonkeyPatch) -> CallCounts:
         monkeypatch: The test's monkeypatch.
 
     Returns:
-        CallCounts: Counting `Path.resolve`, `importlib.util.find_spec` and the synthetic strategy's `matches`
+        CallCounts: Counting `Path.resolve`, `ModuleFinder.find` and the synthetic strategy's `matches`
             (the custody chain's first question).
     """
     calls = CallCounts(monkeypatch)
     calls.watch(pathlib.Path, "resolve")
-    calls.watch(importlib.util, "find_spec")
+    calls.watch(ModuleFinder, "find")
     calls.watch(SyntheticCustodyStrategy, "matches")
     return calls
 
@@ -333595,7 +334145,7 @@ def test_a_second_analysis_of_an_unchanged_world_resolves_matches_and_probes_not
     calls = _watch_analysis_work(monkeypatch)
     _described(answer_world)
     assert calls.counts["resolve"] > 0
-    assert calls.counts["find_spec"] > 0
+    assert calls.counts["find"] > 0
     assert calls.counts["matches"] > 0
     calls.reset()
 
@@ -333988,7 +334538,7 @@ def test_an_analyzer_with_its_own_fact_strategies_derives_every_module_again(
     )
     described = _described(answer_world, custom)
 
-    assert calls.counts["find_spec"] > 0
+    assert calls.counts["find"] > 0
     assert described["module_to_direct_dependencies"][AnswerWorld.CORE] == [
         AnswerWorld.HELPERS, AnswerWorld.PACKAGE, "os", "json",
     ]
@@ -334435,6 +334985,242 @@ def test_the_heap_ordered_load_order_equals_the_sorted_list_order(seed: int, siz
         assert cycle_errors == []
 ================================================================================
 END FILE: tests/unit/melder/crystallizer/crystal_analysis/test_module_answer_cache.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/unit/melder/crystallizer/crystal_analysis/test_module_finder.py
+CONTENT SHA256: df53b3712c491829f3994b61b24e427fb57a75fed135aae2644de6920a2b02b7
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Unit: finding a module without loading it (GitHub #537).
+
+`importlib.util.find_spec("shop.heavy.draw")` loads `shop.heavy`, to learn where its modules lie. `ModuleFinder` gives
+the same answer, and runs nothing.
+"""
+import sys
+import types
+import zipfile
+from importlib.machinery import ModuleSpec
+from pathlib import Path
+from typing import Iterator, List, Optional, Sequence
+
+import pytest
+
+from melder.crystallizer.crystal_analysis.module_finder import ModuleFinder
+from tests._made_up_programs_support import MadeUpProgram
+from tests._threads_beside_changes_support import Threads
+
+
+@pytest.fixture
+def program(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[MadeUpProgram]:
+    """A few modules that leave a mark when they run. None of them is loaded yet."""
+    made_up = MadeUpProgram(tmp_path, monkeypatch)
+    made_up.write({
+        "alone.py": "", "shop/__init__.py": "", "shop/heavy/__init__.py": "", "shop/heavy/draw.py": "",
+        "plain/a/b/c.py": "",
+    })
+    yield made_up
+    made_up.forget()
+
+
+class OtherFinder:
+    """An import hook of somebody else, such as the one of an editable install."""
+
+    def __init__(self, known: Optional[ModuleSpec] = None, error: Optional[Exception] = None) -> None:
+        """
+        Set what it knows.
+
+        Args:
+            known: The one module that it finds.
+            error: What it raises for every module below a package, or None.
+        """
+        self._known = known
+        self._error = error
+        self.asked: List[str] = []
+
+    def find_spec(
+            self, name: str, path: Optional[Sequence[str]] = None, target: Optional[types.ModuleType] = None,
+    ) -> Optional[ModuleSpec]:
+        """
+        Answer as Python's import asks.
+
+        Args:
+            name: The module's name.
+            path: Where the modules of its package lie.
+            target: Not used.
+
+        Returns:
+            Optional[ModuleSpec]: The module that it knows, or None.
+        """
+        self.asked.append(name)
+        if self._error is not None and path is not None:
+            raise self._error
+        return self._known if self._known is not None and self._known.name == name else None
+
+
+def _found(name: str) -> ModuleSpec:
+    """Find a module that is there."""
+    spec = ModuleFinder.find(name)
+    assert spec is not None
+    return spec
+
+
+@pytest.mark.parametrize("name, file", [
+    ("alone", "alone.py"), ("shop", "shop/__init__.py"), ("shop.heavy", "shop/heavy/__init__.py"),
+    ("shop.heavy.draw", "shop/heavy/draw.py"), ("plain.a.b.c", "plain/a/b/c.py"),
+])
+def test_a_module_is_found_and_nothing_runs(program: MadeUpProgram, name: str, file: str) -> None:
+    """However deep it lies, and also below folders without `__init__.py`."""
+    before = set(sys.modules)
+
+    spec = _found(name)
+
+    assert (spec.name, spec.origin) == (name, str(program.folder / file))
+    assert program.ran() == []
+    assert set(sys.modules) == before
+
+
+@pytest.mark.parametrize("name", [
+    "nothing_here", "nothing_here.at.all", "shop.nothing", "shop.nothing.at_all", "alone.thing", "shop.heavy.draw.line",
+])
+def test_what_is_not_there_is_none_and_nothing_runs(program: MadeUpProgram, name: str) -> None:
+    """A name inside a module, such as a function, isn't a module either."""
+    assert ModuleFinder.find(name) is None
+    assert program.ran() == []
+
+
+def test_a_folder_without_init_is_a_package_that_can_lie_in_several_places(
+        program: MadeUpProgram, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Python puts the folders of one name together, and the modules of each are found.
+
+    It names a folder twice when the search path leads there twice, such as by the working directory. So does this.
+    """
+    more = tmp_path / "more"
+    (more / "plain" / "a").mkdir(parents=True)
+    (more / "plain" / "a" / "other.py").write_text("", encoding="utf-8")
+    monkeypatch.syspath_prepend(str(more))
+
+    package = _found("plain.a")
+
+    assert package.loader is None and package.origin is None
+    folders = list(dict.fromkeys(package.submodule_search_locations or ()))
+    assert folders == [str(more / "plain" / "a"), str(program.folder / "plain" / "a")]
+    assert _found("plain.a.other").origin == str(more / "plain" / "a" / "other.py")
+    assert _found("plain.a.b.c").origin == str(program.folder / "plain" / "a" / "b" / "c.py")
+
+
+def test_a_loaded_package_says_itself_where_its_modules_lie(program: MadeUpProgram) -> None:
+    """A package can change its `__path__` when it's loaded. Then the folder that it was found in doesn't count."""
+    program.write({
+        "moved/__init__.py": "import pathlib\n__path__ = [str(pathlib.Path(__file__).parent.parent / 'elsewhere')]\n",
+        "elsewhere/part.py": "",
+    })
+    assert ModuleFinder.find("moved.part") is None
+
+    program.load("moved")
+
+    assert _found("moved.part").origin == str(program.folder / "elsewhere" / "part.py")
+
+
+def test_a_loaded_module_that_answers_to_every_name_is_not_asked(program: MadeUpProgram) -> None:
+    """A module can have a `__getattr__` that loads what somebody asks for. Asking for its `__path__` would run that."""
+    program.write({
+        "eager.py": "asked = []\ndef __getattr__(name):\n    asked.append(name)\n    raise AttributeError(name)\n",
+    })
+    eager = program.load("eager")
+
+    assert ModuleFinder.find("eager.anything") is None
+    assert eager.asked == []
+
+
+def test_a_module_in_a_zip_file_is_found(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Python imports from zip files, too."""
+    archive = tmp_path / "packed.zip"
+    with zipfile.ZipFile(archive, "w") as packed:
+        for name in ("packed/__init__.py", "packed/deep/__init__.py", "packed/deep/end.py"):
+            packed.writestr(name, "raise AssertionError('it ran')\n")
+    monkeypatch.syspath_prepend(str(archive))
+
+    assert _found("packed.deep.end").origin == str(archive / "packed" / "deep" / "end.py")
+    assert ModuleFinder.find("packed.deep.nothing") is None
+
+
+def test_a_module_that_only_another_import_hook_knows_is_found(
+        program: MadeUpProgram, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The hooks are asked in their order, as Python does it."""
+    known = ModuleSpec("shop.generated", None, origin="made by a hook")
+    hook = OtherFinder(known)
+    monkeypatch.setattr(sys, "meta_path", [hook, *sys.meta_path])
+
+    assert ModuleFinder.find("shop.generated") is known
+    assert _found("shop.heavy.draw").origin == str(program.folder / "shop" / "heavy" / "draw.py")
+    assert "shop.heavy.draw" in hook.asked
+
+
+def test_a_hook_that_misses_the_loaded_parent_does_not_end_the_search(
+        program: MadeUpProgram, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Some hooks ask Python's own finder, and that one looks for the parent of a folder in `sys.modules`."""
+    monkeypatch.setattr(sys, "meta_path", [OtherFinder(error=KeyError("plain.a")), *sys.meta_path])
+
+    assert _found("plain.a.b.c").origin == str(program.folder / "plain" / "a" / "b" / "c.py")
+
+
+def test_a_hook_for_old_versions_of_python_is_passed_over(
+        program: MadeUpProgram, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """It has no `find_spec`, and Python's import passes over it, too."""
+    monkeypatch.setattr(sys, "meta_path", [types.SimpleNamespace(find_module=None), *sys.meta_path])
+
+    assert _found("shop.heavy.draw").origin == str(program.folder / "shop" / "heavy" / "draw.py")
+
+
+@pytest.mark.parametrize("error", [
+    ImportError("this module isn't allowed here"), OSError("the network folder is gone"), ValueError("a broken name"),
+])
+def test_what_cannot_be_looked_up_is_none(
+        program: MadeUpProgram, monkeypatch: pytest.MonkeyPatch, error: Exception,
+) -> None:
+    """An import of it would fail, too. The class that needs it can still be saved."""
+    monkeypatch.setattr(sys, "meta_path", [OtherFinder(error=error), *sys.meta_path])
+
+    assert ModuleFinder.find("shop.heavy.draw") is None
+
+
+def test_a_loaded_module_answers_with_what_it_was_loaded_from(
+        program: MadeUpProgram, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Without that, such as for the file that was started, there is no answer."""
+    loaded = program.load("shop.heavy.draw")
+    monkeypatch.setitem(sys.modules, "shop.by_hand", types.ModuleType("shop.by_hand"))
+
+    assert ModuleFinder.find("shop.heavy.draw") is loaded.__spec__
+    assert ModuleFinder.find("shop.by_hand") is None
+
+
+def test_a_module_that_another_thread_is_loading_is_not_waited_for(program: MadeUpProgram) -> None:
+    """Python's `find_spec` waits until that thread has finished, and it may wait for us."""
+    program.write({
+        "slow/__init__.py": "import slow_events\nslow_events.started.set()\nassert slow_events.go_on.wait(20)\n",
+        "slow/part.py": "",
+        "slow_events.py": "import threading\nstarted, go_on = threading.Event(), threading.Event()\n",
+    })
+    events, found = program.load("slow_events"), []
+    with Threads() as threads:
+        threads.start(lambda: program.load("slow"), "the import")
+        assert events.started.wait(20)
+        asking = threads.start(lambda: found.append(ModuleFinder.find("slow.part")), "the search")
+        asking.join(10)
+        waited = asking.is_alive()
+        events.go_on.set()
+
+    assert not waited
+    assert [spec.origin for spec in found] == [str(program.folder / "slow" / "part.py")]
+================================================================================
+END FILE: tests/unit/melder/crystallizer/crystal_analysis/test_module_finder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/crystal_analysis/test_mutation_research_composition_strategy.py
@@ -355413,7 +356199,7 @@ END FILE: tests/unit/melder/spellbook/bind/test_binding_manifest.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/bind/test_installed_packages.py
-CONTENT SHA256: 00b6b79eb4459bdf2a9f51823dd4deb03890396b5fd559570f45899a790f538d
+CONTENT SHA256: 8b36b9495c8e15ace438232de372132f1aedce726fc3654ec536b5e613335cda
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -355660,6 +356446,55 @@ def test_a_module_that_comes_with_an_upgrade_counts_with_the_new_version(
 
     assert packages.package_of("made_up_shared.later") == "shared-b==2.0"
     assert packages.package_of("made_up_shared.b") == "shared-b==1.0"
+
+
+def test_a_module_that_is_not_loaded_is_found_by_its_file(site: MadeUpSite, packages: InstalledPackages) -> None:
+    """Without the file, only the first part of its name says anything, and several packages share it (GitHub #537)."""
+    site.install("google-api-core", "1.0", {"google/api_core/__init__.py": EMPTY})
+    site.install("google-cloud-storage", "2.0", {"google/cloud/storage/__init__.py": EMPTY})
+    file = (site.folder / "google" / "cloud" / "storage" / "__init__.py").resolve()
+
+    assert packages.package_of("google.cloud.storage", file) == "google-cloud-storage==2.0"
+
+
+def test_an_answer_for_a_module_that_is_not_loaded_is_not_kept(site: MadeUpSite, packages: InstalledPackages) -> None:
+    """Its package can be upgraded at any time, and nothing here would notice that."""
+    site.install("made-up-tool", "1.0", {"made_up_tool/__init__.py": EMPTY})
+    file = (site.folder / "made_up_tool" / "__init__.py").resolve()
+    assert packages.package_of("made_up_tool", file) == "made_up_tool==1.0"
+
+    site.install("made-up-tool", "2.0", {"made_up_tool/__init__.py": EMPTY})
+
+    assert packages.package_of("made_up_tool", file) == "made_up_tool==2.0"
+
+
+def test_an_answer_for_a_module_that_is_not_loaded_does_not_stand_for_a_later_load(
+        site: MadeUpSite, packages: InstalledPackages,
+) -> None:
+    """The code of 2.0 runs in the end, so 2.0 counts, also after another upgrade."""
+    site.install("made-up-tool", "1.0", {"made_up_tool/__init__.py": EMPTY})
+    file = (site.folder / "made_up_tool" / "__init__.py").resolve()
+    assert packages.package_of("made_up_tool", file) == "made_up_tool==1.0"
+
+    site.install("made-up-tool", "2.0", {"made_up_tool/__init__.py": EMPTY})
+    site.load("made_up_tool")
+
+    assert packages.package_of("made_up_tool") == "made_up_tool==2.0"
+    site.install("made-up-tool", "3.0", {"made_up_tool/__init__.py": EMPTY})
+    assert packages.package_of("made_up_tool", file) == "made_up_tool==2.0"
+
+
+def test_for_a_loaded_module_the_file_that_it_was_loaded_from_counts(
+        site: MadeUpSite, packages: InstalledPackages,
+) -> None:
+    """The file that somebody hands over is only for a module that isn't loaded."""
+    site.install("shared-a", "1.0", {"made_up_shared/a.py": EMPTY})
+    site.install("shared-b", "2.0", {"made_up_shared/b.py": EMPTY})
+    site.load("made_up_shared.b")
+
+    other = (site.folder / "made_up_shared" / "a.py").resolve()
+
+    assert packages.package_of("made_up_shared.b", other) == "shared-b==2.0"
 
 
 def test_threads_that_ask_at_once_get_one_answer_from_one_search(

@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 558979c4bb5071ed3921f79dcd29f9bea4d590c38fe50ad05d5c16e152cbf055
-FILE COUNT: 602
+SOURCE FINGERPRINT: 7a10da52cf4ecda9da423c5346ea0725a4b4bbf5ba9431d1577cdfb5a2fe38e0
+FILE COUNT: 603
 
 ================================================================================
 BEGIN FILE: src/melder/__architecture__.py
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: b66004ba1d877eaf4ac394f354d0db095b367779505e18efa2beba766afe8dec
+CONTENT SHA256: 707d6ed138a240ad0072bd862d2f448821921659f2700b7f1aa1779f5638f5f2
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8365"
+__version__ = "0.2.8366"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -84613,7 +84613,7 @@ END FILE: src/melder/aether/spellbook/bind/binding_manifest.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/bind/installed_packages.py
-CONTENT SHA256: 89482878ee649e27e0a06c08aa0632f504c31544d95fc8ab8e968a84dd2764fa
+CONTENT SHA256: 797e5f3e35d853c051f9a950ce5cf08da01c6a4d16db130e4b249b556f51b12a
 SOURCE ENCODING: utf-8
 ================================================================================
 import csv
@@ -84677,6 +84677,8 @@ class InstalledPackages(Cleanable):
           is loaded already keeps the old version here, like its code. When it's loaded again, with `importlib.reload`
           or a new import, it's looked up again, so its new classes count with the new version (GitHub #526). What was
           read about a package counts as long as that version is installed.
+        - Whoever asks about a module that isn't loaded can say where its file is. Such an answer isn't kept, because
+          nothing would show that it's out of date (GitHub #537).
         - All installed packages are searched only when the one with the import's own name doesn't hold the module, and
           once for all. A first name that this search didn't find starts one more search, because its package may have
           been installed since. After that, it stays unknown.
@@ -84758,16 +84760,20 @@ class InstalledPackages(Cleanable):
             del self._names
         del self._lock
 
-    def package_of(self, module: str) -> str:
+    def package_of(self, module: str, file: Optional[pathlib.Path] = None) -> str:
         """
         Return the installed package that a module comes from.
 
         Contract:
-            The answer goes with the load of the module that it was made for. A module that was loaded again since then
-            has another `__spec__`, and is looked up again. When a module is no longer loaded, its last answer stays.
+            - The answer goes with the load of the module that it was made for. A module that was loaded again since
+              then has another `__spec__`, and is looked up again. When a module is no longer loaded, its last answer
+              stays.
+            - The answer for a module that hasn't been loaded names the version that is installed now. It isn't kept.
 
         Args:
-            module: The full name of an imported module, such as `google.cloud.storage.client`.
+            module: The full name of a module, such as `google.cloud.storage.client`.
+            file: Where a module lies that isn't loaded, resolved. Without it, only the first part of the name counts
+                for such a module. A loaded one knows its file itself.
 
         Returns:
             str: `<package>==<version>`, or `UNKNOWN` when no package has the first part of that name.
@@ -84787,15 +84793,18 @@ class InstalledPackages(Cleanable):
         if known is None or (spec is not None and known[1] is not spec):
             with self._lock:
                 self.check_cleaned()
-                known = self._answers[module] = (self._look_up(module), spec)
+                known = (self._look_up(module, file), spec)
+                if loaded is not None:
+                    self._answers[module] = known
         return known[0]
 
-    def _look_up(self, module: str) -> str:
+    def _look_up(self, module: str, file: Optional[pathlib.Path]) -> str:
         """
         Find the package of a module that nobody has asked for since it was loaded (the class Contract has the order).
 
         Args:
             module: The module's full name.
+            file: The resolved file of a module that isn't loaded, or None.
 
         Returns:
             str: `<package>==<version>`, or `UNKNOWN`.
@@ -84804,7 +84813,7 @@ class InstalledPackages(Cleanable):
             The caller holds the lock.
         """
         first_name = module.partition(".")[0]
-        file = self._file_of(module)
+        file = self._file_of(module) or file
         answers: List[str] = []
 
         own = self._package(first_name)
@@ -169400,7 +169409,7 @@ END FILE: src/melder/crystallizer/crystal_analysis/crystal_analysis_result.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_analysis/crystal_analyzer.py
-CONTENT SHA256: a3b2b8c9844cdd3f10c992c227e15b3bb09e34220a48a6cf6f3e785b52533dae
+CONTENT SHA256: 5fe43887a414afebf98f10a96c7ece7992c5823e5c99ca53746b68930253eacc
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -169421,7 +169430,6 @@ Lane: EPIC-2026-07-09-crystallizer-subsystem-decomposition, story S1.
 
 import ast
 import hashlib
-import importlib.util
 import os
 import site
 import sys
@@ -169441,6 +169449,7 @@ from melder.crystallizer.crystal_analysis.module_answer_cache import (
     WorldEntry,
     WorldKey,
 )
+from melder.crystallizer.crystal_analysis.module_finder import ModuleFinder
 from melder.crystallizer.crystal_analysis.physical_source_cache import (
     PhysicalSourceCache,
 )
@@ -169560,6 +169569,9 @@ class CrystalAnalyzer(Cleanable):
           preserving historical manifest ordering. Memo hits skip AST work.
         - The analyzer is the only writer of manifest-structural records
           (module targets); strategies write only their own fact channels.
+        - An analysis loads no module (GitHub #537). One that isn't loaded is
+          found by `ModuleFinder` and read from its file, and is recorded as it
+          would be if it were loaded.
         - The default fact-strategy family participates in a shared bounded
           LRU keyed by the analysis-fact schema version and SHA-256 of current
           source text. Explicitly supplied fact strategies bypass that memo
@@ -171184,7 +171196,7 @@ class CrystalAnalyzer(Cleanable):
               freeze only ordered import descriptors and export-name values.
             - Explicit custom fact strategies bypass lookup and publication;
               their behavior is never assumed to be source-pure.
-            - Relative imports and member-submodule find_spec probes remain
+            - Relative imports and the lookup of member submodules remain
               live on memo hits, while plain import names and static exports
               replay from source-derived values.
             - The cache never receives module_obj, module_path, source_text,
@@ -171240,6 +171252,7 @@ class CrystalAnalyzer(Cleanable):
         current_package = self._derive_current_package(
             module_name,
             module_obj,
+            module_path,
         )
         if physical_lane and self._uses_default_fact_strategies:
             cached_sha = PhysicalSourceCache.fingerprint_if_unchanged(
@@ -171384,7 +171397,7 @@ class CrystalAnalyzer(Cleanable):
         Contract:
             Plain imports replay verbatim. From-import bases, relative names,
             and member-submodule probes are resolved again for every analysis,
-            so memoization cannot freeze find_spec or package-context truth.
+            so memoization cannot freeze what is there or the package context.
             A fresh result receives a detached export-surface record.
             Import events retain mixed AST-walk order and have the value-only
             shape (kind, relative level, raw module name, imported-name tuple).
@@ -171392,9 +171405,9 @@ class CrystalAnalyzer(Cleanable):
             Unknown relative bases are skipped exactly as on the cold path.
             Input tuples are never mutated; output lists/dictionaries and the
             export-surface record are newly allocated for the current result.
-            The method never explicitly unloads, destroys, or retains a
-            module. Any import-system side effects come only from the same
-            find_spec probing already used by cold analysis.
+            The method never loads, unloads, destroys, or retains a
+            module: `ModuleFinder` looks the members up, as in a cold
+            analysis.
 
         Args:
             result:
@@ -171456,11 +171469,7 @@ class CrystalAnalyzer(Cleanable):
                     resolved_base,
                     imported_name,
                 )
-                try:
-                    spec = importlib.util.find_spec(candidate_module_name)
-                except Exception:
-                    spec = None
-                if spec is not None:
+                if ModuleFinder.find(candidate_module_name) is not None:
                     flat_import_targets.append(candidate_module_name)
             from_import_targets.setdefault(resolved_base, []).extend(
                 imported_names
@@ -171646,24 +171655,35 @@ class CrystalAnalyzer(Cleanable):
     def _derive_current_package(
             module_name: str,
             module_obj: Optional[Any],
+            module_path: Optional[Path],
     ) -> str:
         """
         Derive the package context for relative import resolution.
 
         Contract:
-            Ports the historical fallback chain: prefer `__package__`;
-            otherwise treat the module as its own package when it has a
-            `__path__` (package modules), else use its parent name.
+            - For a loaded module, the historical fallback chain: prefer
+              `__package__`; otherwise treat the module as its own package
+              when it has a `__path__` (package modules), else use its parent
+              name.
+            - For one that isn't loaded, its file says it: an `__init__.py` is
+              its own package. Until 0.2.8365 the parent's name was taken, so
+              `from .page import Page` in `shop/pdf/__init__.py` meant
+              `shop.page` (GitHub #537).
 
         Args:
             module_name:
                 Canonical module name being parsed.
             module_obj:
                 Live module object when available.
+            module_path:
+                Physical module path when available.
 
         Returns:
             str: Package context (possibly empty for top-level modules).
         """
+        if module_obj is None:
+            is_package = module_path is not None and module_path.name == "__init__.py"
+            return module_name if is_package else module_name.rpartition(".")[0]
         try:
             current_package = module_obj.__package__
         except AttributeError:
@@ -171695,7 +171715,7 @@ class CrystalAnalyzer(Cleanable):
               path when one exists (many have none) and are resolved on
               every call: nothing about them is kept.
             - Non-synthetic modules prefer `__file__` on the live object.
-            - Falls back to `importlib.util.find_spec(...)`.
+            - Falls back to `ModuleFinder.find(...)`, which loads nothing.
             - Returns None for built-in/frozen/pathless modules.
             - A non-synthetic answer is kept in `ModuleAnswerCache` (#331)
               and reused for the same name, the same module object (or none)
@@ -171742,11 +171762,12 @@ class CrystalAnalyzer(Cleanable):
         Compute the physical path backing one module, asking nothing kept.
 
         Contract:
-            The historical resolver, unchanged: a synthetic module's
+            The historical resolver: a synthetic module's
             crystallizer-managed physical path (None when it has no physical
-            copy), else the live object's `__file__` resolved, else the
-            `find_spec(...)` origin resolved, else None for built-in, frozen
-            and pathless modules. Every call resolves (`Path.resolve`).
+            copy), else the live object's `__file__` resolved, else the place
+            where `ModuleFinder` finds it, else None for built-in, frozen
+            and pathless modules. Every call resolves (`Path.resolve`), and none
+            loads a module.
 
         Args:
             module_name:
@@ -171763,7 +171784,7 @@ class CrystalAnalyzer(Cleanable):
                 if isinstance(physical_file_path, str) and physical_file_path:
                     try:
                         return Path(physical_file_path).resolve()
-                    except Exception:
+                    except (OSError, RuntimeError, ValueError):
                         return Path(physical_file_path)
                 return None
             try:
@@ -171778,12 +171799,10 @@ class CrystalAnalyzer(Cleanable):
                         if path.is_absolute() or path.exists()
                         else path
                     )
-                except Exception:
-                    pass
-        try:
-            spec = importlib.util.find_spec(module_name)
-        except Exception:
-            spec = None
+                except (OSError, RuntimeError, TypeError, ValueError):
+                    # Whatever this module calls its file, it isn't one. Its name can still lead to it.
+                    module_file = None
+        spec = ModuleFinder.find(module_name)
         if spec is None:
             return None
         try:
@@ -171794,7 +171813,7 @@ class CrystalAnalyzer(Cleanable):
             return None
         try:
             return Path(origin).resolve()
-        except Exception:
+        except (OSError, RuntimeError, TypeError, ValueError):
             return None
 
     @staticmethod
@@ -172076,7 +172095,7 @@ END FILE: src/melder/crystallizer/crystal_analysis/custody/binary_unknown_custod
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_analysis/custody/site_package_custody_strategy.py
-CONTENT SHA256: ccc7b33253d8e52c22031bc9ddf162a4e04ef42f898c6611ad43fa5a5b22a155
+CONTENT SHA256: 3677e30a2a6626e69ff422cd41e45e25307d80494a6988884d3c4ac137272a24
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -172334,7 +172353,8 @@ class SitePackageCustodyStrategy(SourceCustodyStrategy):
               retention-only by law.
             - The answer is the one of `InstalledPackages.package_of`:
               the package whose files hold the module, in the version
-              of the load that is running. The spell_id of a class
+              of the load that is running, or in the installed one when
+              the module isn't loaded. The spell_id of a class
               counts the same one (GitHub #523). Until 0.2.8364 the
               first package under the module's first name was taken,
               so a class of `google.cloud.storage` named
@@ -172351,9 +172371,10 @@ class SitePackageCustodyStrategy(SourceCustodyStrategy):
             module_name:
                 Canonical module name being walked.
             module_path:
-                Physical module path (unused; `InstalledPackages` knows
-                the file of a loaded module, and the path already
-                classified custody).
+                Physical module path. It says where a module lies that
+                isn't loaded (GitHub #537). For a loaded one,
+                `InstalledPackages` takes the file that it was loaded
+                from.
 
         Returns:
             Optional[Dict[str, object]]:
@@ -172367,7 +172388,7 @@ class SitePackageCustodyStrategy(SourceCustodyStrategy):
         """
         self.check_cleaned()
         try:
-            package, _, version = self._installed_packages.package_of(module_name).partition("==")
+            package, _, version = self._installed_packages.package_of(module_name, module_path).partition("==")
         except (OSError, ValueError):
             # The package's own files: one that can't be opened, or whose bytes aren't text.
             return None
@@ -173682,7 +173703,7 @@ END FILE: src/melder/crystallizer/crystal_analysis/impact_engine.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_analysis/module_answer_cache.py
-CONTENT SHA256: ee9e78fb5fdd2bdd4c21788e903963c13168e66edc76788c95d94cb5cfe3286f
+CONTENT SHA256: 3592cf9a0e33ae90a98cf33d7bbb6774bf231953315ed5fa26c06c9d907c8b9e
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -173693,14 +173714,14 @@ Purpose:
     Crystallizer recording, each bind analyses its spell module's whole world.
     Before this cache every analysis resolved each module's path again (a
     `Path.resolve`, about 0.1-0.2 ms on Windows), matched its custody again (more
-    resolves and `Path.is_relative_to` root walks), re-ran the member-submodule
-    `find_spec` probe of every `from x import name` and resolved the policy roots
+    resolves and `Path.is_relative_to` root walks), looked up again whether the name
+    in every `from x import name` is a submodule and resolved the policy roots
     again, so a configure binding N spells over M modules paid N x M of each.
 
 Contract:
     - An answer is reused only while what it was derived from is unchanged: a
       module's path while the same module object (held weakly) has the same
-      `__file__`, or - for a module not imported, found by `find_spec` - while
+      `__file__`, or - for a module not imported, found by `ModuleFinder` - while
       `sys.path` is the same; a path's custody kind under the same policy roots; a
       loaded module's facts while its module object and import spec (`__spec__`,
       which `importlib.reload` replaces) and resolved path are unchanged, and a
@@ -173753,7 +173774,7 @@ ModuleReference = Optional[weakref.ref[Any]]
 SpecReference = Optional[weakref.ref[Any]]
 # (module reference, the object's `__file__` text or None, resolved path text or None,
 # the `sys.path` the answer was found on - kept only when there was no module object,
-# because then the answer came from `find_spec`, which searches `sys.path`)
+# because then the answer came from `ModuleFinder`, which searches `sys.path`)
 RememberedModulePath = Tuple[ModuleReference, Optional[str], Optional[str], Optional[Tuple[str, ...]]]
 # One physical module's walk facts: dependency candidates (after member probes),
 # from-import diagnostics, source sha256 (None for an empty source) and export
@@ -174053,7 +174074,7 @@ class ModuleAnswerCache:
         Contract:
             A hit requires the same module object (or none) and the same
             `__file__` text as when the path was kept. With no module object
-            the path came from `find_spec`, so a hit also requires the same
+            the path came from `ModuleFinder`, so a hit also requires the same
             `sys.path`.
 
         Args:
@@ -174669,6 +174690,182 @@ class ModuleAnswerCache:
             }
 ================================================================================
 END FILE: src/melder/crystallizer/crystal_analysis/module_answer_cache.py
+================================================================================
+================================================================================
+BEGIN FILE: src/melder/crystallizer/crystal_analysis/module_finder.py
+CONTENT SHA256: e40567ee14f7a77d5f45e61f842c69adacd5b16612072e76af6bd019fb6d782f
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Find a module without loading it (GitHub #537).
+
+Python's `importlib.util.find_spec("shop.heavy.draw")` loads `shop.heavy`, to learn where its modules lie. So whoever
+only wants to know where a module is runs code with it.
+"""
+
+import importlib.util
+import pkgutil
+import sys
+import types
+from importlib.machinery import ModuleSpec, PathFinder
+from typing import Iterable, List, Optional
+
+
+class ModuleFinder:
+    """
+    Say where a module lies, and load nothing.
+
+    Purpose:
+        The Crystallizer records which modules a class needs, also those that its program imports late or never, such as
+        under `if TYPE_CHECKING:`. For `from shop.heavy import draw` it has to know whether `draw` is a module of its
+        own. Until 0.2.8365 it asked Python's `find_spec`, which loaded `shop.heavy`. So a bind ran code that nobody
+        had asked for: a script ended the program, and a module that another thread was loading held up the bind.
+
+    Contract:
+        - `find(name)` gives the spec that an import of that name would use, or None when there is no such module.
+        - Neither the module nor one of its packages is loaded, and `sys.modules` stays as it is. An import hook of
+          somebody else is asked as Python asks it, and can do what it likes.
+        - A package that is loaded says itself where its modules lie, by its `__path__`, because it can have changed
+          that. One that isn't loaded is found first, from the top down, and its modules lie where Python would look
+          when it loads it.
+        - So a module that only comes into being when another one is loaded, such as `six.moves`, isn't found before.
+
+    Threading / Concurrency:
+        No state and no lock. It doesn't wait for a module that another thread is loading.
+
+    Lifecycle / Cleanup:
+        Never made into an object. It holds nothing.
+
+    Registration:
+        MELDER KERNEL - guarded. Static methods that the crystal analysis calls; never bound as a spell.
+
+    Subsystem Context:
+        The one place in the `crystal_analysis` subsystem that asks the import system about a name.
+        `FromImportStatementStrategy` asks whether an imported name is a module, `CrystalAnalyzer` where a module lies
+        that isn't loaded, and `HydrationStrategy` whether the module of a saved class is there.
+
+    System Context:
+        A bind and the check before a load only look at the modules of a program. They load none that the program hasn't
+        loaded.
+
+    AGENT_ACCESS: internal
+
+    AGENT_PURPOSE:
+        access: internal. Find a module as an import would, and load nothing. Melder kernel machinery: read it to
+        understand the runtime, do not drive it directly.
+    """
+
+    __slots__ = ()
+
+    @staticmethod
+    def find(name: str) -> Optional[ModuleSpec]:
+        """
+        Find a module as an import would, and load nothing.
+
+        Contract:
+            For a loaded module, it's the spec that this one was loaded with. Otherwise the answer is worked out anew at
+            each call. Python remembers what is in a folder until the folder changes.
+
+        Args:
+            name: The full name of the module, such as `shop.heavy.draw`.
+
+        Returns:
+            Optional[ModuleSpec]: Where it lies and how it's loaded. None when it isn't there, when a loaded module has
+                no spec, such as the file that was started, or when an import of it would fail: a hook doesn't allow it,
+                or a folder can't be read.
+        """
+        try:
+            package = name.rpartition(".")[0]
+            if not package or name in sys.modules:
+                return importlib.util.find_spec(name)
+            places = ModuleFinder._places_of(package)
+            return None if places is None else ModuleFinder._find_in_package(name, places)
+        except (ImportError, OSError, ValueError):
+            return None
+
+    @staticmethod
+    def _places_of(package: str) -> Optional[Iterable[str]]:
+        """
+        Return the folders that a package looks for its modules in.
+
+        Contract:
+            Reads the `__path__` of a loaded package from its own names, and doesn't call a `__getattr__` that it has.
+
+        Args:
+            package: The package's full name.
+
+        Returns:
+            Optional[Iterable[str]]: Folders and zip files. None when there is no such module, or when it isn't a
+                package.
+        """
+        loaded = sys.modules.get(package)
+        if isinstance(loaded, types.ModuleType):
+            return loaded.__dict__.get("__path__")
+        found = ModuleFinder.find(package)
+        return None if found is None else found.submodule_search_locations
+
+    @staticmethod
+    def _find_in_package(name: str, places: Iterable[str]) -> Optional[ModuleSpec]:
+        """
+        Ask every import hook for a module of a package, in Python's order.
+
+        Contract:
+            Python's own finder for folders isn't asked, but replaced by `_find_in_places`. For a folder without
+            `__init__.py`, it looks for the parent in `sys.modules`, which isn't there. A hook that builds on it fails
+            with a `KeyError` then, and the next one is asked. So is the next one after a hook for old versions of
+            Python, which has no `find_spec`.
+
+        Args:
+            name: The full name of the module.
+            places: Where the modules of its package lie.
+
+        Returns:
+            Optional[ModuleSpec]: The answer of the first hook that knows it, or None.
+        """
+        for hook in sys.meta_path:
+            find_spec = ModuleFinder._find_in_places if hook is PathFinder else getattr(hook, "find_spec", None)
+            if find_spec is None:
+                continue
+            try:
+                found = find_spec(name, places)
+            except KeyError:
+                continue
+            if found is not None:
+                return found
+        return None
+
+    @staticmethod
+    def _find_in_places(name: str, places: Iterable[str]) -> Optional[ModuleSpec]:
+        """
+        Look for a module in folders and zip files, as Python's own finder does.
+
+        Contract:
+            The first place that has it counts. When none has it, but some have a folder of that name without
+            `__init__.py`, all these folders together are the package.
+
+        Args:
+            name: The full name of the module.
+            places: Folders and zip files, in the order in which to look.
+
+        Returns:
+            Optional[ModuleSpec]: The module, or a package without a file of its own, or None.
+        """
+        folders: List[str] = []
+        for place in places:
+            finder = pkgutil.get_importer(place)
+            found = None if finder is None else finder.find_spec(name)
+            if found is None:
+                continue
+            if found.loader is not None:
+                return found
+            folders.extend(found.submodule_search_locations or ())
+        if not folders:
+            return None
+        package = ModuleSpec(name, None, is_package=True)
+        package.submodule_search_locations = folders
+        return package
+================================================================================
+END FILE: src/melder/crystallizer/crystal_analysis/module_finder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_analysis/physical_source_cache.py
@@ -175448,11 +175645,10 @@ END FILE: src/melder/crystallizer/crystal_analysis/preflight/frame_posture_strat
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_analysis/preflight/hydration_strategy.py
-CONTENT SHA256: 0dd3ef9690234e3221211b14eba934c98485663b6079195c03db6db3384c912f
+CONTENT SHA256: 5e15409ea24876306f39bdfb09c56e4882d28964ee36df2384e5d3c13daa386e
 SOURCE ENCODING: utf-8
 ================================================================================
 
-import importlib.util
 import sys
 from pathlib import PureWindowsPath
 from types import ModuleType
@@ -175461,6 +175657,7 @@ from typing import Dict, List, Optional
 from melder.crystallizer.crystal_analysis.crystal_analyzer import (
     CrystalAnalyzer,
 )
+from melder.crystallizer.crystal_analysis.module_finder import ModuleFinder
 from melder.crystallizer.crystal_analysis.preflight.persistence_analysis_strategy import (
     PersistenceAnalysisStrategy,
 )
@@ -175483,8 +175680,10 @@ class HydrationStrategy(PersistenceAnalysisStrategy):
           doesn't have), or another program has saved it.
         - "warning": the restore completes but this custody shortfalls
           (replay_required target kinds).
-        - Module probing uses importlib.util.find_spec (spec lookup
-          only; nothing imports during analysis).
+        - Whether a module is there, `ModuleFinder` says, and it loads
+          nothing. Until 0.2.8365, Python's `find_spec` was asked, which
+          ran the package of each module, also when the load was refused
+          after that (GitHub #537).
         - A class from the file that was started (`__main__`) isn't looked
           up that way, because Python can't (0.2.8362, GitHub #515). It
           rebuilds when a program with that file name runs, and has the
@@ -175525,7 +175724,7 @@ class HydrationStrategy(PersistenceAnalysisStrategy):
         failure mid-replay tears down every unit built so far in reverse
         order. Refusing early is therefore strictly cheaper than
         discovering an unimportable root halfway through.
-        The find_spec probe never imports, honouring the rule that a
+        The probe never imports, honouring the rule that a
         probe must not cause the effect it is checking for.
         The S2 downgrade encodes opt-in physical custody: an absent
         module whose source text was RETAINED drops from blocker to
@@ -175601,11 +175800,7 @@ class HydrationStrategy(PersistenceAnalysisStrategy):
             if module_name == "__main__":
                 started_file_classes[spell_id] = payload
                 continue
-            try:
-                spec = importlib.util.find_spec(module_name)
-            except (ImportError, ValueError):
-                spec = None
-            if spec is None:
+            if ModuleFinder.find(module_name) is None:
                 # S2 physical custody: retained source text downgrades
                 # the absent-module blocker - the engine's rebuild lane
                 # reconstructs it through the synthetic module path with
@@ -177780,7 +177975,7 @@ END FILE: src/melder/crystallizer/crystal_analysis/strategies/export_surface_str
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_analysis/strategies/from_import_statement_strategy.py
-CONTENT SHA256: 447ba6f07d2190477f93467c5ef32743d9c053b891b339a945f454c4c472d23a
+CONTENT SHA256: 8b4ecf3842b019d2123e6e5573e393c98ea421bf888b488d62230fa20b4b32e1
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -177788,8 +177983,9 @@ Fact strategy for `from ... import ...` statements.
 
 Ports the historical extractor's from-import behavior exactly: relative
 bases resolve through `importlib.util.resolve_name` against the module's
-package context; each non-star imported member is probed with `find_spec`
-and contributes a submodule candidate when it IS a submodule; the resolved
+package context; each non-star imported member is looked up with
+`ModuleFinder`, which loads nothing (GitHub #537), and
+contributes a submodule candidate when it IS a submodule; the resolved
 base itself is appended AFTER its members (order matters - manifest and
 walk order are byte-compatible with the pre-decomposition extractor); and
 the member map is retained for diagnostics even when members are plain
@@ -177802,6 +177998,7 @@ import ast
 import importlib.util
 from typing import List, Optional
 
+from melder.crystallizer.crystal_analysis.module_finder import ModuleFinder
 from melder.crystallizer.crystal_analysis.strategies.base_strategy import (
     CrystalFactStrategy,
     FactContext,
@@ -177828,7 +178025,8 @@ class FromImportStatementStrategy(CrystalFactStrategy):
           relative level, unresolved module name, and alias-name tuple.
           Recording occurs even when the live relative base cannot resolve.
         - Memo replay consumes that raw event and repeats relative resolution
-          plus find_spec probing; only source-stable syntax is reused.
+          plus the lookup of the members; only source-stable syntax is reused.
+        - Loads nothing: neither the base nor a member (GitHub #537).
         - Events retain no AST node, alias object, module, or spec reference.
 
     Threading:
@@ -177860,7 +178058,7 @@ class FromImportStatementStrategy(CrystalFactStrategy):
         being invented, matching the historical extractor.
         The memo split is the load-bearing design decision: the raw event
         stores only relative level, unresolved module name, and alias
-        names, so replay repeats resolution and `find_spec` probing
+        names, so replay repeats resolution and the lookup of the members
         instead of trusting cached answers. That is deliberate - only
         SOURCE-STABLE syntax is safe to reuse, while import resolution
         depends on the live environment and can legitimately differ
@@ -177898,7 +178096,7 @@ class FromImportStatementStrategy(CrystalFactStrategy):
             - Non-ImportFrom nodes leave the context unchanged.
             - The raw immutable event is appended before resolution.
             - Relative bases and candidate submodules resolve live.
-            - A failed find_spec probe means only that the member is not
+            - A member that `ModuleFinder` doesn't find is only not
               promoted to a submodule candidate; the base/member map remains.
 
         Args:
@@ -177911,8 +178109,9 @@ class FromImportStatementStrategy(CrystalFactStrategy):
             None.
 
         Threading:
-            Mutates one thread-confined FactContext. find_spec observes the
-            process import environment but no cache lock is held.
+            Mutates one thread-confined FactContext. The lookup observes the
+            process import environment but no cache lock is held, and it doesn't
+            wait for a module that another thread is loading.
 
         Lifecycle / Cleanup:
             The context owns the event until the analyzer freezes its values.
@@ -177948,11 +178147,7 @@ class FromImportStatementStrategy(CrystalFactStrategy):
                     resolved_base,
                     alias.name,
                 )
-                try:
-                    spec = importlib.util.find_spec(candidate_module_name)
-                except Exception:
-                    spec = None
-                if spec is not None:
+                if ModuleFinder.find(candidate_module_name) is not None:
                     context.flat_import_targets.append(candidate_module_name)
         context.from_import_targets.setdefault(resolved_base, []).extend(
             imported_names
