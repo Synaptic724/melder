@@ -15,6 +15,7 @@ New, under "Where Melder stores things", beside the line about a shared profile:
 - A class from the file that was started is built again when a program of that file name runs, and the class is there.
   Where there is no file, as in a notebook, the class name alone counts. Otherwise the load names both programs, says
   to name a profile or to set `MELDER_HOME`, and builds nothing.
+- A worker process counts as the program that started it.
 
 ## Kinds of checks
 
