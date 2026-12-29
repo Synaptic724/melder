@@ -4,7 +4,8 @@
 # Design patch: the whole, what a checkpoint holds
 
 - **Signed off:** By the owner on 2026-12-29, with the plan of #512 (D70).
-- **Worked in:** Nothing yet.
+- **Worked in:** 2026-12-29, the whole page, into `src_architecture_design.md` and
+  `tests_architecture_design.md`, going by commit ea734d3fd (0.2.8356).
 - **Comes from:** #512. It changes what D67 says about a load.
 - **Builds on:** Nothing.
 

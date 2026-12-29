@@ -3,7 +3,8 @@
 
 # tests_architecture_design.md: how the promises get proven
 
-**Signed off:** where Melder stores things, by the owner on 2026-12-28 (#488).
+**Signed off:** where Melder stores things, by the owner on 2026-12-28 (#488), and what a checkpoint holds, on
+2026-12-29 (#512).
 
 ## Kinds of checks
 
@@ -20,6 +21,13 @@ folders, in the suite:
 7. Save build plans for 101 pairs of world and root conduit. There are 100 files.
 8. Turn automatic flushing on, make the data folder read-only, and remove a spell. It goes through, and the
    failure is logged.
+
+**What a checkpoint holds** is proven by tests with real saves and real restarts, in the suite:
+
+1. Save more often than the limit in one run, and start again. The world is built.
+2. Delete any one file but the newest, and start again. The world is built.
+3. Run for more than the automatic interval, save, and start again. The world is built.
+4. Load the files of an older version that two runs saved into one folder. Each load builds its own run's world.
 
 ## What a green run proves, and what it doesn't
 

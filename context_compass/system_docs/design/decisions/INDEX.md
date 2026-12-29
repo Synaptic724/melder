@@ -141,7 +141,7 @@ one in the same format still loads after an upgrade. Built in Melder 0.2.8354.
 2026-12-29, #512. For Crystallizer.
 
 A load needs no other file. Checkpoints of older versions hold only what changed, and load as before, with those
-before them in their line. *Not built yet.* Turned down: parts with a whole checkpoint now and then, merging the
+before them in their line. Built in Melder 0.2.8356. Turned down: parts with a whole checkpoint now and then, merging the
 oldest file into the next one, and writing the missing ones along with the last.
 
 ## Worlds

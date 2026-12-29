@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 26, of 2026-12-29.
+**Signed off:** Not yet. This is a draft. It's draft 27, of 2026-12-29.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 26. Not signed off |
+| Status | Draft 27. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -589,3 +589,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   match (#391, #475, #489, #490, #491), and #502 and #503 are on it.
 - 2026-12-29, draft 26, melder_architect: the owner decided that each checkpoint holds the whole world (D70,
   #512).
+- 2026-12-29, draft 27, melder_architect: whole checkpoints are built (0.2.8356) and worked into the design
+  docs (D70, #512).

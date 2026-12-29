@@ -6,7 +6,8 @@
 It only says what the owner has signed off, and what is built. Worked in so far: where Melder stores things. The
 draft for the rest is `architecture_design_patch.md`, in `system_docs/patches/active/466_sort_the_design_docs/`.
 
-**Signed off:** where Melder stores things, by the owner on 2026-12-28 (#488). Built in Melder 0.2.8354.
+**Signed off:** where Melder stores things, by the owner on 2026-12-28 (#488), and what a checkpoint holds, on
+2026-12-29 (#512). Built in Melder 0.2.8356.
 
 ## Main parts
 
@@ -70,10 +71,10 @@ Every part that saves or loads asks Storage Folders for its folder, for both. No
   it does today.
 - A new version of Melder deletes nothing that was saved.
 - Only a call made for it deletes a checkpoint or a formation, and the limit that checkpoints have already.
-- **A load follows one line of saves** (D67): the checkpoint that's asked for and those that it continues, and
-  nothing that another run saved beside them (#510).
-- *Not kept today:* above the checkpoint limit, a save deletes the first checkpoint of its run, and the next
-  start is refused (#512).
+- **Each checkpoint holds the whole world** (D70), and a load needs no other file. Checkpoints of older versions
+  hold only what changed, and load as before, with those before them in their line.
+- The limit, or a deleted file, takes only that one checkpoint.
+- What two checkpoints share in memory has one owner, and ending one checkpoint leaves it whole for the others.
 
 **When a folder can't be written**
 - The caches are skipped, and Melder runs on (*recovered*).

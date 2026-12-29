@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_architecture_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-28T21:08:09Z |
-| line_count | 250 |
+| generated_at | 2026-12-29T10:32:39Z |
+| line_count | 251 |
 | line_ending | lf |
-| content_sha256 | `17fd458f94671810f36cddc537b9bf020a49636f88488d4bad0bd2d038fb4f8f` |
+| content_sha256 | `77fa0d33686fdcff07a18729e87ed88ea0b564267414f20a792af555388db40a` |
 | sections | 18 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -27,21 +27,21 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 11-16 | 2 | Main parts |
-| 17-20 | 2 | Who may use what |
-| 21-90 | 2 | What holds everywhere |
-| 23-90 | 3 | What holds everywhere > Where Melder stores things |
-| 91-94 | 2 | Methods and structure |
-| 95-250 | 2 | Open questions |
-| 102-117 | 3 | Open questions > Open questions: the whole |
-| 118-125 | 3 | Open questions > Open questions: SpellCompiler |
-| 126-152 | 3 | Open questions > Open questions: Binding Pipeline |
-| 153-170 | 3 | Open questions > Open questions: Spellbook |
-| 171-182 | 3 | Open questions > Open questions: Conduit |
-| 183-191 | 3 | Open questions > Open questions: ConduitWard |
-| 192-206 | 3 | Open questions > Open questions: Meld |
-| 207-227 | 3 | Open questions > Open questions: Creations |
-| 228-232 | 3 | Open questions > Open questions: Nexus |
-| 233-240 | 3 | Open questions > Open questions: Ownership Transfer |
-| 241-245 | 3 | Open questions > Open questions: ConduitCluster Auto-Sharing |
-| 246-250 | 3 | Open questions > Open questions: Crystallizer |
+| 12-17 | 2 | Main parts |
+| 18-21 | 2 | Who may use what |
+| 22-91 | 2 | What holds everywhere |
+| 24-91 | 3 | What holds everywhere > Where Melder stores things |
+| 92-95 | 2 | Methods and structure |
+| 96-251 | 2 | Open questions |
+| 103-118 | 3 | Open questions > Open questions: the whole |
+| 119-126 | 3 | Open questions > Open questions: SpellCompiler |
+| 127-153 | 3 | Open questions > Open questions: Binding Pipeline |
+| 154-171 | 3 | Open questions > Open questions: Spellbook |
+| 172-183 | 3 | Open questions > Open questions: Conduit |
+| 184-192 | 3 | Open questions > Open questions: ConduitWard |
+| 193-207 | 3 | Open questions > Open questions: Meld |
+| 208-228 | 3 | Open questions > Open questions: Creations |
+| 229-233 | 3 | Open questions > Open questions: Nexus |
+| 234-241 | 3 | Open questions > Open questions: Ownership Transfer |
+| 242-246 | 3 | Open questions > Open questions: ConduitCluster Auto-Sharing |
+| 247-251 | 3 | Open questions > Open questions: Crystallizer |
