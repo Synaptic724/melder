@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 34, of 2026-12-29.
+**Signed off:** Not yet. This is a draft. It's draft 35, of 2026-12-29.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 34. Not signed off |
+| Status | Draft 35. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -462,9 +462,9 @@ it has what it knows and what it decides.
     and a notch doesn't wait for a check that runs in a spell space (canvas of Conduit, 3 and 20).
 26. In a cluster, a notch takes the spell away from the other members. Whoever leaves after that keeps a version.
     And deleting the cluster leaves what was lent along with its spells (canvas of Conduit, 13 to 15).
-27. Two different objects of Python's library or of an installed package that look alike count as the same spell. So
-    the second one can't be bound, also under another name (#462). And for packages that share the first part of
-    their name, the version of another one can count (#463).
+27. Two different objects of Python's library or of an installed package that look alike count as the same
+    spell. So the second one can't be bound, also under another name (#462). A package installed while the
+    program runs, sharing its first name with one there before, counts from the next start (#463).
 28. After a change at the lender, a borrowed spell can lose what it builds on, for the lender, too. It happens when
     the borrower melds it first (canvas of Meld, 1).
 29. Beside other threads, a few calls can fail or wait forever: `cleanup_spell` while a linked root ends (#415),
@@ -596,3 +596,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   the component design.
 - 2026-12-29, draft 34, melder_architect: the owner decided how a managed object built with an override counts
   (D75, #459).
+- 2026-12-29, draft 35, melder_architect: wave 4 is built (0.2.8363). The signed Binding Pipeline and Spellbook
+  designs are worked into the component design.

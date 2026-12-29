@@ -79,6 +79,7 @@ in `441_binding_pipeline`. The class `Spell` belongs to the story of the Spellbo
      such as `name: str`, isn't looked at either. On a class, that can't be seen, because it may only come with
      `__init__`. The README says that only the Protocol's own members count. On 2026-12-25, the owner decided that
      those it inherits count, too. It isn't built yet (#461). *From reading.*
+     *Repaired in 0.2.8363 (added 2026-12-29).*
   4. **`bind_inactive` skips the checks that `bind` makes on what is bound.** Without a spell, `Bind.bind` gives
      back a decorator. The public `bind` refuses a missing spell before that, and `bind_inactive` doesn't: it fails
      with an internal `AttributeError`, and leaves nothing behind. It also parks a number or a text as a version,
@@ -133,7 +134,7 @@ in `441_binding_pipeline`. The class `Spell` belongs to the story of the Spellbo
      several packages can share the first part of their name, such as `google`. Then the version is taken from the
      one that comes first in the alphabet. So an upgrade of the package that is really used doesn't change the id,
      and one of the other does. The owner wants exactly the used one to count (2026-12-25). It isn't built yet
-     (#463). *From reading, not run.*
+     (#463). *From reading, not run.* *Repaired in 0.2.8363 (added 2026-12-29).*
   9. **The order in which an object got its attributes counts.** When one gets `x` and then `y`, and the other one
      `y` and then `x`, they have two ids for the same data. For the members of a class, the order doesn't count.
      *From reading.*

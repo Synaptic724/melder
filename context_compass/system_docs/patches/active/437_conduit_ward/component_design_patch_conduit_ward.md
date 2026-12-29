@@ -46,7 +46,8 @@
     ends (*proposed*). *Not kept today* (canvas 8).
   - They drop no other object than those: the end of a link, whether by a sever, by the end of its lender or by
     taking back a version, drops only what was borrowed through that link (the owner, 2026-12-29, #405). A
-    managed spell keeps its pool (#404).
+    managed spell keeps its pool (#404). An object of it that somebody holds while the link ends goes back into
+    the pool, and the next pull lets go of it (the owner, 2026-12-29).
   - A borrower never gets more than the spell's own permission, except under `whitelist_all` (*published*). `block`
     is nothing that somebody can ask for, so a pull that asks for it is refused (*proposed*). *Not kept today:*
     #422, and under `default` too, for a spell whose own permission is `create` or `read` (run, #437). An index link

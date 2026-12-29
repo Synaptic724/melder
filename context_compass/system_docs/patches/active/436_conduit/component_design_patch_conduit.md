@@ -25,10 +25,10 @@
     today* for a spell space that another thread has opened with `with`: it ends only when that thread leaves it,
     and a meld in it meanwhile fails with an internal error (run by melder_design_eng on 2026-12-25, #474). `with`
     does the same as `cleanup()` (*published*).
-  - Ending a root is final. A child goes back to a pool, and is used again (*recovered*). Whoever gets it next gets
-    it empty, without the objects, the name and the hooks of the one before (*recovered*). *Not kept today:* a
-    pooled child can get itself as its own child (#480). *Not kept today* when something still works in it (canvas
-    1, and 4 of the canvas of Creations).
+  - Ending a root is final. A child goes back to a pool, and is used again (*recovered*). Whoever gets it next
+    gets it empty, without the objects, the name and the hooks of the one before (*recovered*). A child that has
+    ended opens no child (#480, built in 0.2.8363). *Not kept today* when something still works in it (canvas 1,
+    and 4 of the canvas of Creations).
   - A child can have a name. It's unique in its world, and gone when the scope ends (*published*).
   - An upgrade makes a root of a child. Its id and its objects stay, and its new Spellbook is empty (*published*).
   - A spell space is a scope for one request. What was resolved for it ends with it (*published*). A spell space

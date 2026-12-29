@@ -131,6 +131,7 @@ What the part has to do stands in its design patch, which is a draft: `component
   13. **A clear error only comes in some cases** (#413). When a spell for a spell space is melded through a conduit,
       the error says so only while nothing else is built on that spell. Otherwise it's an internal one. *Run by
       melder_0 on 2026-12-24.*
+      *Repaired in 0.2.8363 (added 2026-12-29).*
   14. **The same steps stand in four places:** in both of these, in `Conduit.meld` and in `SpellSpace.meld`. Whoever
       changes one has to change all four, and the text of `Meld` says so. What speaks for leaving it: it's fast.
       Measuring other ways is #238, which is parked.

@@ -180,7 +180,7 @@ that nobody repairs them by accident:** 12, and the rest of 5 and 10.
       Decided on 2026-10-16: whoever uses an `override` there does it on purpose. What isn't on record is that the
       limit stays wrong afterwards. When such an object comes back, the pool ends another one that was counted. From
       then on, two objects can be out at a limit of 1. *Run by melder_design_eng on 2026-12-25 (#438).* That has a
-      ticket now, #459. The guide for users says neither.
+      ticket now, #459. The guide for users says neither. *Repaired in 0.2.8363 (added 2026-12-29).*
   11. **`owner_conduit_id` names the root that made the pool.** After a transfer, that isn't the owner any more.
       `describe` shows it next to `holding_conduit_id`, which is right. What speaks for leaving it: its text says
       so.

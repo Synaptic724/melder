@@ -12,11 +12,11 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_components_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-29T14:12:03Z |
-| line_count | 40 |
+| generated_at | 2026-12-29T15:09:21Z |
+| line_count | 267 |
 | line_ending | lf |
-| content_sha256 | `884186e88a14bc0579eddda90225543a4c3e9ef3d715ab41f020f952f398918e` |
-| sections | 3 |
+| content_sha256 | `e5a6e1b584b2d206a3be8afadf07aed6d348e76c85e5798e90bb9cf3d08e1d9d` |
+| sections | 6 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
 before slicing. On any mismatch: STOP, do not slice, do not eyeball an
@@ -27,6 +27,9 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 14-40 | 2 | C3 Components Catalog |
-| 16-27 | 3 | C3 Components Catalog > Component: ConduitWard and Contracts |
-| 28-40 | 3 | C3 Components Catalog > Component: SpellCompiler and Validation Pipeline |
+| 14-267 | 2 | C3 Components Catalog |
+| 16-127 | 3 | C3 Components Catalog > Component: Binding Pipeline (Bind, Spell, SpellIndex) |
+| 128-214 | 3 | C3 Components Catalog > Component: Spellbook Core (Binding and Conjure) |
+| 215-228 | 3 | C3 Components Catalog > Component: SpellCompiler and Validation Pipeline |
+| 229-255 | 3 | C3 Components Catalog > Component: ConduitWard and Contracts |
+| 256-267 | 3 | C3 Components Catalog > Component: Creations and SpellSpace |

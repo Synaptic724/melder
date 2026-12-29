@@ -62,7 +62,7 @@
   - With `limited_quantity` and `queue`, no more objects are alive than the limit allows. An object that was
     built with an `override` doesn't count while it's out. Once it's back, the pool can lend out more than its
     limit one time. When those come back, the surplus is closed, and the limit holds again (the owner,
-    2026-12-29, D75). When somebody lowers the limit, those that are alive stay. *Not kept today:* #459.
+    2026-12-29, D75). When somebody lowers the limit, those that are alive stay. Built in 0.2.8363 (#459).
 - **Used by, and uses:** Meld asks the store for objects through its methods, and purges through it. What
   SpellCompiler generates puts new objects in and reads them directly, because that is the fastest way, and so does
   Conduit when it files one. Conduit has a store for itself and one for each of its spell spaces, AethericFrame has
@@ -82,8 +82,8 @@
   | A pool of managed objects | The store of its root | One for all. Taking one that's ready, and giving one back, need no lock | With the store: its objects end, and the pool lets go of its spell. It lets go of its other references too (#491) |
   | A lease on a managed object | Whoever took it | One thread | When it's given back, it lets go of the object and the pool |
 - **How we'll know:** "Its checks", below
-- **State:** Built. Known differences: #469 (canvas 2), #470 (canvas 3) and #459 (canvas 10). Canvas 4 has no
-  ticket yet. Not built yet: D54 (#460).
+- **State:** Built. Known differences: #469 (canvas 2) and #470 (canvas 3). Canvas 4 has no ticket yet. Not
+  built yet: D54 (#460).
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
   `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
   as the whole system (D59, D61, D63).
@@ -239,12 +239,12 @@ one of those points, as the canvas `canvases/creations.md` numbers them.
   it, and hands it on at a transfer. `ReleaseManagedSpell` puts objects back. People who use Melder read about it in
   `docs/intermediate/managed-spells.md`.
 - **What looks odd:**
-  10. **An object that was built with an `override` goes into the pool when it's given back.** So the next holder
-      gets an object with somebody else's values. It isn't counted either, so a pool can hold more than its limit.
-      Decided on 2026-10-16: whoever uses an `override` there does it on purpose. What isn't on record is that the
-      limit stays wrong afterwards. When such an object comes back, the pool ends another one that was counted. From
-      then on, two objects can be out at a limit of 1. *Run by melder_design_eng on 2026-12-25 (#438).* That has a
-      ticket now, #459. The guide for users says neither.
+  10. **An object that was built with an `override` goes into the pool when it's given back.** So the next
+      holder gets an object with somebody else's values. It isn't counted either, so a pool can hold more than
+      its limit. Decided on 2026-10-16: whoever uses an `override` there does it on purpose. What isn't on
+      record is that the limit stays wrong afterwards. When such an object comes back, the pool ends another one
+      that was counted. From then on, two objects can be out at a limit of 1. *Run by melder_design_eng on
+      2026-12-25 (#438).* That has a ticket now, #459. The guide for users says neither. *Repaired in 0.2.8363.*
   11. **`owner_conduit_id` names the root that made the pool.** After a transfer, that isn't the owner any more.
       `describe` shows it next to `holding_conduit_id`, which is right. What speaks for leaving it: its text says
       so.

@@ -49,7 +49,7 @@
 | Another thread is binding it at this moment | Refused at once. Try again (D19) |
 | It gets a new plan at this moment | The meld waits for that, and goes on |
 | It's being handed over at this moment | Refused, and the error says so (*proposed*). *Today*, it looks like a broken spell (canvas 4) |
-| It's made for a spell space, and is melded through a conduit | Refused, and the error says so. *Not kept today* in every case (canvas 13, #413) |
+| It's made for a spell space, and is melded through a conduit | Refused, and the error says so. Built in every case since 0.2.8363 (#413) |
 | A hook or a constructor fails | The meld raises, and names it. *Not kept today* for a constructor without parameters: its own error comes out, without the name of the spell (run, #439) |
 
 - **Always holds:**
@@ -82,10 +82,11 @@
   | A spell's creation context: how it's built, ready to run | The spell | One for all. Its first build is done by one thread | When the spell is cleaned up, or its plan is made anew |
   | What a door builds to check at a meld | The door | Shared by the door's melds | With the door |
 - **How we'll know:** "Its checks", below
-- **State:** Built. Known differences: #392, #408, #410, #413. Without a ticket yet: canvas 1, 4, 5, 8 and 12, and
-  what melder_design_eng found on 2026-12-25 (#439): a constructor that notches waits 30 seconds for itself (#473,
-  near #295), a spell space without the three doors that look, and a transfer whose errors at both owners don't name
-  it. The first of them matters most, because a borrower can break a spell of its lender without wanting to.
+- **State:** Built. Known differences: #392, #408, #410. Without a ticket yet: canvas 1, 4, 5, 8 and 12, and
+  what melder_design_eng found on 2026-12-25 (#439): a constructor that notches waits 30 seconds for itself
+  (#473, near #295), a spell space without the three doors that look, and a transfer whose errors at both owners
+  don't name it. The first of them matters most, because a borrower can break a spell of its lender without
+  wanting to.
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
   `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
   as the whole system (D59, D61, D63).
@@ -193,9 +194,9 @@ checked it.
   - *Both write out the whole way instead of sharing it.* That is the price for a fast warm meld (D18).
 - **Who relies on them:** `Conduit` and `SpellSpace`, and through them everybody.
 - **What looks odd:**
-  13. **A clear error only comes in some cases** (#413). When a spell for a spell space is melded through a conduit,
-      the error says so only while nothing else is built on that spell. Otherwise it's an internal one. *Run by
-      melder_0 on 2026-12-24.*
+  13. **A clear error only comes in some cases** (#413). When a spell for a spell space is melded through a
+      conduit, the error says so only while nothing else is built on that spell. Otherwise it's an internal one.
+      *Run by melder_0 on 2026-12-24.* *Repaired in 0.2.8363.*
   14. **The same steps stand in four places:** in both of these, in `Conduit.meld` and in `SpellSpace.meld`. Whoever
       changes one has to change all four, and the text of `Meld` says so. What speaks for leaving it: it's fast.
       Measuring other ways is #238, which is parked.
@@ -351,8 +352,8 @@ For **"`purge` ends what the caller's own scope may end"** (*published*):
 
 For **"a conduit refuses a spell that is made for a spell space"** (*published*):
 
-19. Meld it through a conduit, once while nothing is built on it, and once after something is. Both times, the error
-    says that it takes a spell space. *Today*, the second one is an internal error (run on 2026-12-24, #413).
+19. Meld it through a conduit, once while nothing is built on it, and once after something is. Both times, the
+    error says that it takes a spell space. As today since 0.2.8363 (#413).
 
 For **"everything releases its references"** (D64), *proposed*:
 
