@@ -309,6 +309,9 @@ back keeps its place until the root ends.
 
 ## Changing a running world
 
+A note of 2026-12-29 (#476): giving one object back twice is the caller's mistake. Melder doesn't look for it,
+and the guide says to give each object back once.
+
 ### D13. A late bind that fails its check stays bound and broken
 
 2026-12-09, #362. For Spellbook, SpellCompiler, Meld.
@@ -569,6 +572,15 @@ anything changes, and says how many are out. It adds to D16 and D72. Not covered
 object given back by its class after its root ended, or after its spell was cleaned up and bound elsewhere, can
 still go into another pool, and so can one that the caller built. Built in Melder 0.2.8360. Turned down: a pool that
 records what it built, for its cost on each give-back, and refusing every transfer while an object is out.
+
+### D75. A managed object built with an override counts once it's back
+
+2026-12-29, #459 and #497. For Creations.
+
+An object that was built with an `override` doesn't count while it's out. Once it's back, the pool can lend out
+more than its limit one time. When those come back, the surplus is closed, and the limit holds again. *Not built
+yet.* Turned down: a comparison on each give-back, for its cost; it would also have refused some second
+give-backs.
 
 ## Rooms
 

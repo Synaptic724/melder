@@ -40,10 +40,11 @@
     rule, and the store takes a purge from any part of Melder (#438).
   - A scope that is used again starts empty (*proposed*). *Not kept today* when something is still being built in it
     at its end (canvas 4).
-  - A pooled object is lent, and it's the holder who gives it back (D43). Its reset methods run at each return, and
-    its disposal methods only when the pool lets go of it (*published*). `elastic` never refuses, `limited_quantity`
-    does at its limit, and `queue` waits, but never longer than the time that was set (*published*). What a wrong
-    return does isn't said yet. *Not kept today:* the same object given back twice is lent to two holders (#476).
+  - A pooled object is lent, and it's the holder who gives it back (D43). Its reset methods run at each return,
+    and its disposal methods only when the pool lets go of it (*published*). `elastic` never refuses,
+    `limited_quantity` does at its limit, and `queue` waits, but never longer than the time that was set
+    (*published*). An object is given back once: a release is trusted, so one that is given back twice can be
+    lent to two holders (the owner, 2026-12-29, #476).
 - **What people see:** Nothing, when all goes well. Otherwise one ExceptionGroup with every failure, once the scope
   has ended. A purge says how many objects it has ended. When an object is finished after its store has ended for
   good, it's closed, and its meld raises. *Not kept today* for an object without disposal methods: the meld fails
@@ -58,10 +59,10 @@
   - When the scope itself ends, no object leaves the store before its disposal methods have run.
   - A transfer and a contract change treat every object alike, whatever its type is (*proposed*).
   - Building one object, or closing it, holds up no other one (*recovered*).
-  - With `limited_quantity` and `queue`, no more objects are alive than the limit allows. An object that was built
-    with an `override` doesn't count (the owner's decision of 2026-10-16), and when somebody lowers the limit, those
-    that are alive stay. Once such an object has come back, the limit counts again (*proposed*). *Not kept today*
-    (canvas 10).
+  - With `limited_quantity` and `queue`, no more objects are alive than the limit allows. An object that was
+    built with an `override` doesn't count while it's out. Once it's back, the pool can lend out more than its
+    limit one time. When those come back, the surplus is closed, and the limit holds again (the owner,
+    2026-12-29, D75). When somebody lowers the limit, those that are alive stay. *Not kept today:* #459.
 - **Used by, and uses:** Meld asks the store for objects through its methods, and purges through it. What
   SpellCompiler generates puts new objects in and reads them directly, because that is the fastest way, and so does
   Conduit when it files one. Conduit has a store for itself and one for each of its spell spaces, AethericFrame has
@@ -353,8 +354,9 @@ For **the pools** (*published*):
 21. `queue` with 1: one holder never gives back. The other one waits for the time that was set, and not longer, and
     then it's refused.
 22. End the root while one object is lent. The idle ones are closed. The lent one isn't, and giving it back raises.
-23. `limited_quantity` with 1: lease, lease once more with an `override`, and give both back. After that, a second
-    lease at the same time is refused. *Today*, two are out.
+23. `limited_quantity` with 1: lease, lease once more with an `override`, and give both back. After that, a
+    second lease at the same time is refused. *Today*, two are out. With a limit of 2, three can be out one time
+    after the same steps, and two once those are back.
 
 For **"an object ends with the scope that built it"** at a transfer (D11):
 
