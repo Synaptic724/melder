@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 29, of 2026-12-29.
+**Signed off:** Not yet. This is a draft. It's draft 30, of 2026-12-29.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 29. Not signed off |
+| Status | Draft 30. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -334,10 +334,8 @@ it. A meld never joins that line. When it needs a spell that another thread is b
 
 **After a restart.** A new process reads the record, looks for what would stop it, and builds the world through the
 public calls. Spells keep their ids, and everything else gets a new one. The report names what couldn't be built.
-A whole saved world is loaded only where no world of its name exists. Otherwise the load says so and does nothing
-(D65).
-When a step fails, everything is taken down again. *Open:* on 2026-07-29 the owner also wanted a second outcome, a
-half-built world that agents repair. That work was closed unfinished on 2026-10-24. Does it still count?
+A load never builds over something that is there, and one that fails takes back all that it has built (D73). So
+there is no half-built world for agents to repair, which the owner had wanted as a second outcome on 2026-07-29.
 
 **After an error.** What a failed call leaves behind depends on the call. This is how it is today, in a dynamic
 world (melder_0's answer on #398):
@@ -590,3 +588,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   place is taken (D71, #458), which replaces a sentence of D16.
 - 2026-12-29, draft 29, melder_architect: wave 3 is built (0.2.8358). Items 11 and 12 are repaired, and a
   managed pool that is left behind is an exception (D72).
+- 2026-12-29, draft 30, melder_architect: a load never builds over something that is there (D73, #499), and
+  the half-built world is no longer open.

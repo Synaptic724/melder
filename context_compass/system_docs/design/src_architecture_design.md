@@ -7,7 +7,7 @@ It only says what the owner has signed off, and what is built. Worked in so far:
 draft for the rest is `architecture_design_patch.md`, in `system_docs/patches/active/466_sort_the_design_docs/`.
 
 **Signed off:** where Melder stores things, by the owner on 2026-12-28 (#488), and what a checkpoint holds, on
-2026-12-29 (#512). Built in Melder 0.2.8356.
+2026-12-29 (#512), and what a load does over a live world, the same day (#499). Built in Melder 0.2.8359.
 
 ## Main parts
 
@@ -88,6 +88,17 @@ Every part that saves or loads asks Storage Folders for its folder, for both. No
   (#506, part of this refactor by the owner, 2026-12-28).
 - **Cleanup** (D57, D64): on disk, the version folders are removed by the new place, the build plans above the limit
   by Spellbook's cache, and checkpoints and formations by the Crystallizer.
+
+### Loading what was saved
+
+A load never builds over something that is there. When anything that it brings is taken (a frame, conduit or
+cluster of that name, a bound class or address, a module with other code), or it brings a Nexus or a
+MutationResearch and one is active, it refuses, names each of them, and builds nothing. What is free loads, also
+a saved conduit into a live frame. A load that fails takes back all that it has built, and ends nothing else.
+(D73)
+
+*Not kept today:* when a program has given the Aether no settings, the saved ones stay after a failed load
+(#520).
 
 ## Methods and structure
 

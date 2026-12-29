@@ -457,6 +457,8 @@ saved world isn't loaded into one that exists, so the last sentence holds for a 
 
 ## What Melder tells
 
+*Its last sentence is replaced by D73.*
+
 ### D25. Every broken spell has an incident, and the root cause has one that they point to
 
 2026-12-15, #372. For DevOps Control Plane.
@@ -543,6 +545,20 @@ When a world of that name exists already, the load says so and does nothing. Tha
 before the world's first conjure. A single saved conduit is left alone: it loads into a world that exists. The error
 doesn't send anybody to another world, because links, borrowing, lookups by id and the rooms' access rules go by the
 world's name. Turned down: a warning only, and a refusal for automatic worlds only.
+
+*Replaced by D73.*
+
+### D73. A load never builds over something that is there
+
+2026-12-29, #499 and #517. For Crystallizer, AethericFrame, Aether. It takes the place of D65 and of the last
+sentence of D37.
+
+A load never builds over something that is there. When anything that it brings is taken (a frame, conduit or
+cluster of that name, a bound class or address, a module with other code), or it brings a Nexus or a
+MutationResearch and one is active, it refuses, names each of them, and builds nothing. What is free loads, also
+a saved conduit into a live frame. A load that fails takes back all that it has built, and ends nothing else.
+Built in Melder 0.2.8359. Turned down: using an empty frame that has the saved settings, and keeping a live
+Nexus or MutationResearch with a note in the report.
 
 ## Rooms
 

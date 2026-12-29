@@ -3,8 +3,9 @@
 
 # Design patch: the whole, a checkpoint loaded where a world is alive
 
-- **Signed off:** Not yet. This is a draft.
-- **Worked in:** Nothing yet.
+- **Signed off:** By the owner on 2026-12-29, with the plan of #499.
+- **Worked in:** 2026-12-29, into `src_architecture_design.md` and `tests_architecture_design.md`, going by
+  0b896ef26 and 72256d06a (0.2.8359).
 - **Comes from:** #499, and the owner's rule of 2026-12-29: a load collides with nothing that is there.
 - **Builds on:** Nothing.
 

@@ -29,6 +29,12 @@ folders, in the suite:
 3. Run for more than the automatic interval, save, and start again. The world is built.
 4. Load the files of an older version that two runs saved into one folder. Each load builds its own run's world.
 
+**Loading over a live world** is proven by tests with real saves and loads, for a checkpoint and for a saved
+piece, in the suite:
+
+1. Load over each kind of thing that can be taken. It refuses, names it, and the live world is unchanged.
+2. Make a load fail halfway. Nothing that it built is left, and a new world of that name can be made.
+
 ## What a green run proves, and what it doesn't
 
 - It was run on Windows only. The folders of Linux and macOS haven't been run.
