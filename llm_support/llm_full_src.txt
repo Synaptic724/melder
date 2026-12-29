@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 067ba85e022ba2fd550aa9254c724201262b315254532f96760f416d9acbea97
+SOURCE FINGERPRINT: 0e3a56b5194671b4ec62fb0be2acdf591071bcd955011a41208ae366d11b65a1
 FILE COUNT: 601
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 80bc40f9e5a837ec99d5c22ea91607830975f1ccfb125797dafba8c4dc2a9091
+CONTENT SHA256: 88278590b76be3e842ac2e956c6c5a86bf17286c700473364b1aeb70c8f42841
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8359"
+__version__ = "0.2.8360"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -48858,7 +48858,7 @@ END FILE: src/melder/aether/aetheric_mediator/unwind_conflict_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit.py
-CONTENT SHA256: 272dcd4a36f2ba86e235a56b43ffdef9853efe8ef09e0c0a722020abfcfe10ad
+CONTENT SHA256: 0d9e2c57943945eb5fef9e2224ad5a9914bf3318b47b2079e6d0e85c5652f7ac
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -53531,7 +53531,9 @@ class Conduit(Cleanable):
               owner, so a `unique` instance lives in the target's store from
               then on, and this conduit can no longer meld the spell.
             - Existing instances follow `move_creations` (below). A transfer
-              never disposes anything.
+              disposes nothing, with one exception: a managed pool that an
+              earlier transfer left behind ends when its spell comes back, and
+              its idle objects are disposed (the owner's decision, 2026-12-29).
             - A transfer hands over stewardship, not a working setup. The
               spells the transferred spell depends on stay with this conduit
               unless `include_dependencies` moves the direct ones, so the
@@ -53583,7 +53585,10 @@ class Conduit(Cleanable):
                 has finished (for its rollback); they are neither moved nor
                 disposed, Melder stops tracking them, and the target builds its
                 own on its next meld - for a `unique`, a second instance beside
-                any that the application or other objects still hold.
+                any that the application or other objects still hold. A managed
+                spell can't be transferred like this while one of its objects
+                is out, because that one could get into a pool that hasn't
+                built it (the owner's decision, 2026-12-29).
                 Either way, `unique_per_conduit_lineage` instances stay where
                 they were resolved, and spellspace-local and cluster instances
                 are not in this conduit's store, so a transfer never touches
@@ -53606,9 +53611,11 @@ class Conduit(Cleanable):
                 another aetheric frame ("Cannot transfer spell ownership across
                 different AethericFrames: <source> != <target>. ..."); when the
                 target is cleaned, is a child conduit, or is this conduit
-                itself; or when an arriving object needs a place that the
-                target's own object has, which names the ways out. Each is
-                raised before the transaction opens, so nothing has moved.
+                itself; when an arriving object needs a place that the
+                target's own object has, which names the ways out; or, with
+                `move_creations=False`, when an object of a managed spell is
+                still out, which says how many are and names the ways on. Each
+                is raised before the transaction opens, so nothing has moved.
                 Also when a meld on another thread takes such a place while the
                 spell is moving: then the transfer is taken back, and both sides
                 keep their own object.
@@ -53838,7 +53845,9 @@ class Conduit(Cleanable):
               runtime state, and the helper is cleaned up on every exit path.
             - Refuses the transfer here, before its transaction opens, when an arriving
               object needs a place that is taken
-              (`TransferOfOwnership.refuse_taken_places`).
+              (`TransferOfOwnership.refuse_taken_places`), or when a managed pool would
+              stay behind while one of its objects is out
+              (`TransferOfOwnership.refuse_while_objects_are_out`).
 
         Args:
             spell_obj: The resolved live spell being transferred.
@@ -53861,7 +53870,8 @@ class Conduit(Cleanable):
                 spellbook ids, and the preflight borrower/dependency summaries.
 
         Raises:
-            RuntimeError: When a place at the target is taken.
+            RuntimeError: When a place at the target is taken, or when an object of a
+                managed pool that would stay behind is out.
         """
         # Local import: TransferOfOwnership lives under the ward (below this module
         # in the import graph); a local import avoids a module-import cycle.
@@ -53883,6 +53893,7 @@ class Conduit(Cleanable):
         )
         try:
             transfer_helper.refuse_taken_places(spell_obj)
+            transfer_helper.refuse_while_objects_are_out(spell_obj)
             preflight_summary = transfer_helper._build_preflight_summary(spell_obj)
         finally:
             transfer_helper.cleanup()
@@ -59840,7 +59851,7 @@ END FILE: src/melder/aether/conduit/conduit_state/conduit_state.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/conduit_ward.py
-CONTENT SHA256: 03026322ccb907c6e4db37016bd64fdaf0735d5d20260b963237cc5675774a15
+CONTENT SHA256: a77dc22bbb24c671de8482c5df2a0bbeafe1cc4960a080faa90ff9943f016f73
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -63905,7 +63916,8 @@ class ConduitWard(Cleanable):
                 instances of every index member into the target's store with
                 the spell; False takes the active member's instances out of this
                 conduit's store without moving or disposing them. A transfer
-                never disposes anything.
+                disposes nothing, except the idle objects of a managed pool that
+                was left behind, when its spell comes back (D72).
             include_dependencies: If True, transfer owned dependencies as well.
             force_unshare: If True, strip all contracts/shares for this spell during transfer.
             invalidate_after_transfer: If True, mark the moved SpellIndex dirty after transfer.
@@ -65480,7 +65492,7 @@ END FILE: src/melder/aether/conduit/conduit_ward/policies/policies.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py
-CONTENT SHA256: f9da707454da774d73392df56e5929a8a589d3fc6fcd88f4bf26689d673f0833
+CONTENT SHA256: d297cc98ca6663754c9593c0cce17aba8c7a7816733c15dd6c57a70874165928
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -65855,20 +65867,85 @@ class TransferOfOwnership(Cleanable):
         self.check_cleaned()
         if not self.move_creations:
             return
+        arriving = self.source_conduit._creations
+        present = self.target_conduit._creations
+        for spell in self._moving_spells(spell_obj):
+            if spell.existence is Existence.unique_per_conduit_lineage:
+                continue
+            for member_id in spell.spell_index.spells_in_index():
+                if arriving.taken_places(member_id) & present.taken_places(member_id):
+                    raise RuntimeError(self._describe_taken_place(spell, member_id))
+
+    def refuse_while_objects_are_out(self, spell_obj: Spell) -> None:
+        """
+        Raise when a managed spell would leave its pool behind while one of its objects is out.
+
+        Purpose:
+            Without `move_creations`, the new owner starts with an empty pool, and the old one stays behind. An object
+            that is still out could then get into a pool that hasn't built it, and that one would lend out more than
+            its limit. So everything has to be back first (D74, GitHub #519). The transfer is refused before its
+            transaction starts, while nothing has changed yet.
+
+        Contract:
+            - Looks at the pool of every version of the spell, active and parked, and counts what is out of all of
+              them together. With `include_dependencies`, also at each dependency that comes along.
+            - Looks at nothing with `move_creations`: then the pool moves too, and what is out goes back into it.
+            - Goes by two numbers of each pool: how many objects are alive, and how many are idle. So an object that
+              was lost counts as out for good. And an object that a pool took in without having built it hides one that
+              is out of that pool.
+            - Reads only. A meld that is still running can take an object afterwards.
+
+        Args:
+            spell_obj: The active spell of the index that is about to move.
+
+        Raises:
+            RuntimeError: When an object is out. Names the spell, how many are out, and both ways on.
+
+        Returns:
+            None.
+        """
+        self.check_cleaned()
+        if self.move_creations:
+            return
+        creations = self.source_conduit._creations
+        for spell in self._moving_spells(spell_obj):
+            out = 0
+            for member_id in spell.spell_index.spells_in_index():
+                pool = creations.get_managed_quantity(member_id)
+                if pool is not None:
+                    out += max(0, pool.count - pool.idle_count)
+            if out:
+                raise RuntimeError(
+                    f"Cannot transfer ownership of managed spell '{spell.spell_name}' without its objects "
+                    f"(move_creations=False) while any of them is out. Still out: {out}. Nothing has changed. Either "
+                    f"give them back, by leaving their `with` block or with ReleaseManagedSpell().release(obj), and "
+                    f"transfer again; or transfer with move_creations=True. Then the pool moves too, and they can go "
+                    f"back into it later."
+                )
+
+    def _moving_spells(self, spell_obj: Spell) -> List[Spell]:
+        """
+        Return the spells that a transfer moves: the spell itself, and its dependencies that come along.
+
+        Contract:
+            - A direct dependency comes along with `include_dependencies`, when the source conduit owns it. The others
+              stay where they are.
+            - Every version of a spell moves with it, so a caller that asks about objects goes through its index.
+            - Reads only.
+
+        Args:
+            spell_obj: The active spell of the index that is about to move.
+
+        Returns:
+            List[Spell]: The spell first, then the dependencies.
+        """
         moving = [spell_obj]
         if self.include_dependencies:
             for dep_id in self._enumerate_dependencies(spell_obj):
                 dep_spell = self.source_conduit.get_spell_by_spell_id(dep_id, self._frame_name)
                 if dep_spell is not None and dep_spell._owner_conduit_id == self.source_conduit._id:
                     moving.append(dep_spell)
-        arriving = self.source_conduit._creations
-        present = self.target_conduit._creations
-        for spell in moving:
-            if spell.existence is Existence.unique_per_conduit_lineage:
-                continue
-            for member_id in spell.spell_index.spells_in_index():
-                if arriving.taken_places(member_id) & present.taken_places(member_id):
-                    raise RuntimeError(self._describe_taken_place(spell, member_id))
+        return moving
 
     def _describe_taken_place(self, spell: Spell, member_id: str) -> str:
         """
