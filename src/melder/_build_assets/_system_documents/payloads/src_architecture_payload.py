@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_architecture.md'
 LINE_COUNT = 7496
-CONTENT_SHA256 = 'd565a0bf820cdd2e5e3a6916216aeba82a70d1438800aa74951f35343c7c73b2'
+CONTENT_SHA256 = '5ced8dad4af048ac7064b8958f862c5556fa872eb2c53c6ddbe7488389778201'
 
 TEXT = """# Src Architecture (C4)
 
@@ -6093,16 +6093,16 @@ Aether and frames:
     0.2.8214), recording and checkpoint capture.
 - path: `src/melder/crystallizer/crystal_loader_system/restore_engine.py`
   start_line: 1
-  end_line: 3195
-  loc: 3195
-  verified_at: 2026-12-20T08:32:58Z
+  end_line: 3453
+  loc: 3453
+  verified_at: 2026-12-29T12:51:58Z
   note: staged restore driver; reports a recorded frame posture it did not apply (0.2.8340); `_posture_frame` types
-    its posture (0.2.8342; it read 3194).
+    its posture (0.2.8342); remeasured for 0.2.8359 (GitHub #499; it read 3195).
 - path: `src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py`
   start_line: 1
-  end_line: 548
-  loc: 548
-  verified_at: 2026-12-19T22:08:40Z
+  end_line: 552
+  loc: 552
+  verified_at: 2026-12-29T12:51:58Z
   note: the two load verbs; each holds its Aetheric Mediator claim around its LoadGate span (0.2.8340).
 - path: `src/melder/utilities/synchronization/load_gate.py`
   start_line: 1
