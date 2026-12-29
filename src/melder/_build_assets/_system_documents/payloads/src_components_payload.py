@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16566
-CONTENT_SHA256 = '01d3e552310113f2326f27b7208b04274feac968339cbd4d66e13d8ce7df834c'
+LINE_COUNT = 16571
+CONTENT_SHA256 = '4054377b18e737468d4c46bc2e487b5d761b45cdffe63cbd9d2eeb23413d4ab1'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -6959,11 +6959,13 @@ Lifecycle/Cleanup:
   their spell.
 
 Concurrency/Threading:
-- The Meld instance `RLock` does NOT serialise resolution. It guards cleanup, lazy SpellCompilerSystem creation and
-  hook-map changes only; two melds on one conduit run concurrently.
+- The Meld instance `RLock` does NOT serialise resolution. It guards cleanup, lazy SpellCompilerSystem creation,
+  hook-map changes and, since 0.2.8357, writing to the input-resolution cache (`_remember_resolution`, GitHub #477); a
+  lookup that is in the cache takes no lock, and two melds on one conduit run concurrently.
   EVIDENCE: src/melder/aether/conduit/meld/meld.py:299 (the RLock, in `__init__`) and its `with self._lock` sites:
-  400 (`cleanup`), 2366 (`_get_spell_compiler_system`), 2395 (`hooks_modified`), 2450 (`_reset_pooled_meld_hooks`),
-  2511 (`register_meld_hooks`) and 2564 (`set_meld_hooks`); remeasured 2026-12-15 at 0.2.8335.
+  400 (`cleanup`), 914 (`_remember_resolution`), 2404 (`_get_spell_compiler_system`), 2433 (`hooks_modified`), 2488
+  (`_reset_pooled_meld_hooks`), 2549 (`register_meld_hooks`) and 2602 (`set_meld_hooks`); remeasured 2026-12-29 at
+  0.2.8357.
 - Build-once exclusion is per slot: generated doors and plan steps hold the target
   store's `slot_guard(store_key)` (or `Spell._lock` for unique; by spell_id until 0.2.8274) across recheck ->
   construct -> publish, and take the store lock only as a leaf. All locks involved
@@ -8244,9 +8246,12 @@ Concurrency/Threading:
   `deadline = time.monotonic() + timeout`, then
   `while self.has_active_tickets(): ... time.sleep(interval)`. Defaults are
   `timeout=30.0` and `interval=0.1`.
-  A change does not go this way: it closes all gates of its lineages through
+  A change that runs through a transaction strategy, such as a notch or `unelect_leader`, does not go this way: it
+  closes all gates of its lineages through
   `CreationGateController.close_and_drain_conduit_lineages`, with one limit of 30 s for all of them and a look every
-  millisecond, and opens them with `open_conduit_lineage` (0.2.8357).
+  millisecond, and opens them with `open_conduit_lineage` (0.2.8357). `upgrade_to_normal` and a new Spellbook for an
+  existing conduit drain only their conduit's one gate, through `CreationGate.close_and_drain()`: every 100 ms, with no
+  mark.
   So a single conduit with a stuck in-flight ticket STALLS EVERY OTHER DEVOPS
   PLANE OPERATION for up to thirty seconds, because they all need the same
   `_lock` that the waiter is holding. On expiry the gate raises

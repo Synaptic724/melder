@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 7484
-CONTENT_SHA256 = '966dcaa19c7033007f29d6a8b8d69d8bc55eb8ef2fd5180b49e1a47d769717b5'
+LINE_COUNT = 7486
+CONTENT_SHA256 = 'b58d296076f593eaadbdab34d8dc7aad2f02656e1ef95aba645ba394b7d43ed4'
 
 TEXT = """# Src Architecture (C4)
 
@@ -3565,9 +3565,11 @@ each entry in `src_components.md`; this list is the set that crosses components.
 
 ### Changes and running melds: a thread that is inside gets in again
 
-- A change closes the gates of every lineage it touches in one call (`close_and_drain_conduit_lineages`): it marks them
-  all as its own, closes them, and only then waits, with one limit for all and a look every millisecond (0.2.8357,
-  GitHub #473). A thread that holds a ticket at one of them gets into any of them again, so a constructor that melds
+- A change that runs through a transaction strategy (a notch, a transfer, `unelect_leader`) closes the gates of every
+  lineage it touches in one call (`close_and_drain_conduit_lineages`): it marks them all as its own, closes them, and
+  only then waits, with one limit for all and a look every millisecond (0.2.8357, GitHub #473). `upgrade_to_normal` and
+  a new Spellbook for an existing conduit drain only their conduit's one gate (`CreationGate.close_and_drain`, every
+  100 ms, no mark). A thread that holds a ticket at one of them gets into any of them again, so a constructor that melds
   goes on while another thread's notch waits for it. Each door notes its gate in a local variable `entered_gate`, and
   only a thread that would have to wait looks for it; only the thread itself counts. A terminal close refuses it like
   any other.
@@ -3575,8 +3577,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `upgrade_to_normal`, a cluster's `unelect_leader`, and a new Spellbook for an existing conduit.
 - A transaction ends as failed after any BaseException, at its start and its commit too, and the interrupt goes on
   (GitHub #483). A gate that has ended is passed over, so no other gate of the lineage stays closed (#479).
-- Not covered: a constructor that binds or links while another thread's notch waits for its meld still waits the 30 s,
-  and so does one that lets another thread meld and waits for it (GitHub #473).
+- Not covered: a constructor that binds or links while another thread's notch waits for its meld still waits the 30 s
+  (GitHub #516), and so does one that lets another thread meld and waits for it (#473).
   EVIDENCE: `src/melder/utilities/synchronization/creation_gate.py:CreationGate`,
   `src/melder/utilities/synchronization/creation_gate_controller.py:CreationGateController.close_and_drain_conduit_lineages`
   and `src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_mediator.py`.

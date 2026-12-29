@@ -1769,8 +1769,8 @@ Protects (the counts are the tests that the runner collects):
 - `tests/unit/melder/utilities/synchronization/test_creation_gate_threads_inside.py` (15): the gate and the changes of
   several gates.
 Open (no test):
-- a constructor that binds or links while another thread's notch waits for its meld (it still waits 30 s), and Linux
-  and macOS (not run).
+- a constructor that binds or links while another thread's notch waits for its meld (it still waits 30 s, GitHub #516),
+  and Linux and macOS (not run).
 
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
