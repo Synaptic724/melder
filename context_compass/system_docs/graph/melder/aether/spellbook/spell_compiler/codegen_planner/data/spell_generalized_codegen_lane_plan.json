@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/codegen_planner/data/spell_generalized_codegen_lane_plan.py",
- "source_sha256": "884d078523517efdbeb9a75d619f9b34b87fa1e26075d53dc24f4e9e092cbc5e",
+ "source_sha256": "e403093535dcba0512d788220d1a47b529226b796cbbd58c25a452acd54a084b",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.codegen_planner.data.spell_generalized_codegen_lane_plan": {
@@ -154,7 +154,7 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "983910b9ca9feff2609256413d1c35432ecb0886f29cfc483fc2b2035ef5cdbb",
+   "span_sha256": "caeb51b19a67c2a25d59cb8aa5068a3557ed45c545062f0e18c3d2a850583957",
    "role": "Reusable generalized planner step object for one execution occurrence.",
    "responsibilities": [
     "stores generalized spell, occurrence, dependency, override, and contract payload metadata for one step",
@@ -195,7 +195,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "983910b9ca9feff2609256413d1c35432ecb0886f29cfc483fc2b2035ef5cdbb"
+   "semantics_authored_against": "caeb51b19a67c2a25d59cb8aa5068a3557ed45c545062f0e18c3d2a850583957"
   },
   "melder.aether.spellbook.spell_compiler.codegen_planner.data.spell_generalized_codegen_lane_plan.SpellGeneralizedCodegenLanePlan": {
    "id": "melder.aether.spellbook.spell_compiler.codegen_planner.data.spell_generalized_codegen_lane_plan.SpellGeneralizedCodegenLanePlan",

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/caching_system/caching_system.py",
- "source_sha256": "7d835a0050d6896da5bc447d6daf6050512506513de89b6f53f2d32f30f31f29",
+ "source_sha256": "33dd9f6cf240bc65fa196212ad26761aa164038487162091b585db92d5bbcea3",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.caching_system.caching_system": {
@@ -57,7 +57,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "2d30b37b83a684da8f617fc0bb39d8bdd1d9618facd415a1c83ef2febbb17513",
+   "span_sha256": "8b86d96028c9282c3e7af35a90902ceedc7fdc19a764e89185cb29136df8187d",
    "role": "Conduit-scoped cache persistence utility.",
    "responsibilities": [
     "owns one rooted-conduit cache file and its in-memory spell-payload dictionary",
@@ -97,7 +97,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "2d30b37b83a684da8f617fc0bb39d8bdd1d9618facd415a1c83ef2febbb17513"
+   "semantics_authored_against": "8b86d96028c9282c3e7af35a90902ceedc7fdc19a764e89185cb29136df8187d"
   }
  },
  "edges_out": [

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/shared_assets/codegen_signature.py",
- "source_sha256": "30b6be4ab544db3b3b8bea7a126a852a71dff6e7bc879408a938959140b4bfef",
+ "source_sha256": "bc46a6ac282c06c8d70fed909dd30f015ab93cb01d7b89aaf5c8381a5ebb107e",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.shared_assets.codegen_signature": {
@@ -41,20 +41,20 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "dd58269eef7b2a355aefb7c6d24ec94b7b4c90cd20d41093a0a45fdb8e7e3e13",
+   "span_sha256": "c1eed42bae216565d8da930798d66ed435726c1e2d16cd5e6d66d157cb12fd28",
    "role": "Stateless helpers that turn compiler IR parts into deterministic bytes and SHA256 signatures.",
    "responsibilities": [
     "serialize_codegen_signature_part type-tags scalars and pickles containers as given (a top-level set is sorted first); callers freeze nested dicts and sets",
     "hash_codegen_signature is SHA256 over the serialized parts",
     "freeze_phase11_schema_value canonicalizes values: sorted dicts and sets, functions by module and qualified name, default-repr objects by their type",
     "defines the contract-override reference tuple ('__contract_override__', consumer spell id, parameter name, key)",
-    "projects non-scalar contract payload values to their references for cache rows and raises RuntimeError when one has none",
+    "projects every contract payload value to its reference for rows and raises RuntimeError when one has none (0.2.8361, GitHub #464)",
     "SharedCompilerExecutions and CodegenCreationSchemaHelpers delegate to it"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "dd58269eef7b2a355aefb7c6d24ec94b7b4c90cd20d41093a0a45fdb8e7e3e13"
+   "semantics_authored_against": "c1eed42bae216565d8da930798d66ed435726c1e2d16cd5e6d66d157cb12fd28"
   }
  },
  "edges_out": [],

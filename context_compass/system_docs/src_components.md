@@ -1065,6 +1065,23 @@ Release-bound creation cache (2026-09-24):
   EVIDENCE: `src/melder/utilities/caching_system/caching_system.py:CachingSystem.CACHE_VERSION_HISTORY`,
   `src/melder/aether/spellbook/spell_compiler/structural_snapshot/structural_snapshot.py:StructuralSnapshot.build_payload`,
   `StructuralSnapshot._socket_row_well_formed` and `StructuralSnapshot.rebuild_topology`.
+- Generation 28 (2026-12-29, `world_stamp_parameter_meanings`, 0.2.8361, GitHub #464): the world stamp takes in what
+  the parameters of every pool spell and borrowed spell mean, hashing each as
+  `<spell_id>=<binding_hash>=<meaning>` (`StructuralSnapshot._world_entry`). The meaning
+  (`SpellParameterRequirement.meaning`, kept for a spell by `SpellRequirements.meaning`) is the class or Protocol a
+  parameter asks for, one or a list, and whether it may stay empty; what a `SpellMap` or `SpellContract` names; and the
+  plain values of its `override`, any other value counting only as read at each start. So a payload's key is
+  `{format, spell_id, binding_hash}` (`PAYLOAD_FORMAT` 4): its own list of what the parameters meant
+  (`annotation_refs`) is gone, and both halves of the cache are checked by the one stamp. A plan is used again only
+  while the code and binding of every spell, the kind of world and what each parameter means are unchanged; otherwise
+  all plans of the Book are made anew. Another case of letters in a binding name changes nothing, as for Phase 3; an
+  `override` that conjure refuses is noticed on a later start too. Known limits: a later start doesn't notice a
+  `SpellMap` that names another ready object under the old binding name, or two consumers that gave one shared object
+  equal lists and now different ones.
+  EVIDENCE:
+  `src/melder/aether/spellbook/spell_compiler/structural_snapshot/structural_snapshot.py:StructuralSnapshot.world_stamp`,
+  `src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/spell_parameter_requirements.py:SpellParameterRequirement.meaning`
+  and `src/melder/utilities/caching_system/caching_system.py:CachingSystem.CACHE_VERSION_HISTORY`.
 - Best-effort saves (2026-10-24, 0.2.8266): `CachingSystem.emit()` returns True when the bundle was written and False
   when an OSError of the folder, the temp write or the rename refused the save; it never raises one. The write saves
   through `<bundle>.<pid>.<thread id>.tmp` (`_temp_bundle_path`) and renames it in
@@ -2162,7 +2179,7 @@ Live override operands (2026-09-26):
   attribute on both descriptors (`__repr__` renders `override=`); there is no compatibility alias.
 - The payload's values may be any object. Phase 9 records, beside each raw value, a value-only reference
   `("__contract_override__", consumer_spell_id, param_name, key_or_index)` to the consumer's descriptor;
-  persisted phase-11 rows carry the reference for every non-scalar value and the scalar itself otherwise;
+  phase-11 rows, saved or built in this run, hold a reference to each value, plain ones too (0.2.8361);
   the row hydration of the generalized and many_only families (which feeds the site-plan runtime) reads the
   consumer's descriptor again (`inspect.signature` in FORWARDREF) and binds the live object, so the
   provider's constructor receives it by identity in-process and after a cross-process cache full hit.
@@ -7690,7 +7707,7 @@ Codegen IR export seams (2026-09-25):
   implementation, the stdlib-only leaf `shared_assets/codegen_signature.py` (`CodegenSignature`);
   `SharedCompilerExecutions` and `CodegenCreationSchemaHelpers` both delegate under their public names. The row
   builders stay on the phase-11 facade; the phase-side `build_phase11_step_ir_row` twin remains the digest-only
-  input of the artifact's `_codegen_ir`. Step rows do not freeze non-scalar contract payload values (see the next
+  input of the artifact's `_codegen_ir`. Step rows hold no contract payload value, only references (see the next
   block).
 - Phases 9 and 10 gate on `spell.resolvable` and delegate to `process(spell, artifact)` and
   `planner.build(artifact)`; phase 10 defers the planner subtree import to first use because
@@ -7731,10 +7748,10 @@ Deterministic signatures, phase-8 pool digest and live contract operands (2026-0
 - Contract override refs: phase 9 records `("__contract_override__", consumer_spell_id, param_name, key_or_index)`
   beside every raw payload value (`SpellOccurrenceContractAnalysis.contract_override_refs_by_occurrence`); the
   injection spec and both planner step classes carry `contract_payload_refs`.
-  `CodegenSignature.project_contract_payload_entry` writes a `None`/`bool`/`int`/`float`/`str` value (or an exact
-  tuple of those - the freeze fixed points) as itself and any other value as its ref; a positional payload projects
-  element by element. Every family's row builders apply it, so persisted rows never carry a non-scalar payload
-  value: both `build_package` builders always return a package.
+  `CodegenSignature.project_contract_payload_entry` gives the ref for each value, the positional ones element by
+  element, and raises when there is none (0.2.8361; until then a plain value was written as itself). Every
+  family's row builders apply it, so no row, saved or built in this run, holds a value that a user hands over:
+  both `build_package` builders always return a package.
 - Hydration resolves refs to live values through `CodegenCreationSchemaHelpers.resolve_contract_override_ref`
   (consumer from the spell lookup; descriptor from `inspect.signature(..., FORWARDREF)`, memoized per hydration;
   `.override[key]`): the opt-in specializer resolves its ROWS once (`build_specialized_no_overrides_executor`,
@@ -10200,6 +10217,8 @@ Data Structures:
   (name, position, kind, annotation, default, shape, optional flag, list element, SpellMap default). The spell's
   resolution profile owns the bind-time one; a compiler artifact that borrowed it never cleans it
   (`_requirements_borrowed`).
+- `SpellRequirements.meaning` is the text of what its parameters mean, worked out at the first read and kept until
+  cleanup (0.2.8361, GitHub #464).
 Concurrency/Threading:
 - The finder's RLock covers its cleanup only. `build_requirements` takes no lock; each caller builds its own finder.
 Failure Modes:
@@ -13221,9 +13240,9 @@ description of the file; what changed in a file is recorded in git and the relea
 
 - path: `src/melder/utilities/caching_system/caching_system.py`
   start_line: 1
-  end_line: 1157
-  loc: 1157
-  verified_at: 2026-11-07T20:43:01Z
+  end_line: 1268
+  loc: 1268
+  verified_at: 2026-12-29T14:00:46Z
   note: release-bound creation-cache admission, the envelope's world stamp and atomic, best-effort persistence
     (`emit()` returns a bool).
 
@@ -13285,9 +13304,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-12-15T22:47:30Z
 - path: `src/melder/aether/spellbook/spellbook_creation_system.py`
   start_line: 1
-  end_line: 3560
-  loc: 3560
-  verified_at: 2026-12-22T19:06:37Z
+  end_line: 3564
+  loc: 3564
+  verified_at: 2026-12-29T14:00:46Z
 - path: `src/melder/aether/spellbook/spellbinder.py`
   start_line: 1
   end_line: 949
@@ -14479,9 +14498,9 @@ Modules of `src/melder/nexus/acl/`:
   note: `SharedCompilerExecutions`: static execution helpers shared by the phases (SpellCompiler).
 - path: `src/melder/aether/spellbook/spell_compiler/shared_assets/codegen_signature.py`
   start_line: 1
-  end_line: 481
-  loc: 481
-  verified_at: 2026-10-25T01:07:42Z
+  end_line: 453
+  loc: 453
+  verified_at: 2026-12-29T14:00:46Z
   note: `CodegenSignature`: the one codegen signature path (SpellCompiler).
 - path: `src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py`
   start_line: 1

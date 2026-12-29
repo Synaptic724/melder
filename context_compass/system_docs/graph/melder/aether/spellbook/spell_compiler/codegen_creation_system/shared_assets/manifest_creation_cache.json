@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/manifest_creation_cache.py",
- "source_sha256": "462d3afc6b6b8ed45956bb697a313362b5c905fa7fa98048fce86eb335457899",
+ "source_sha256": "03b1f21da1f14f73b912f4ce07e2df7cd7f811f537277f54f2d8889c85b7c48b",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.manifest_creation_cache": {

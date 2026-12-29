@@ -2993,6 +2993,9 @@ Protects:
   cold and hydrated worlds still end alike through a notch, now both recording the first meld's
   UnresolvedInputError after a notch to a class `engine: Engine` does not select, and building with Engine
   after the notch back
+- saved plans follow what the parameters mean (0.2.8361, GitHub #464;
+  `test_spellbook_component_saved_plans_follow_parameters.py`, 104 collected): a later start over a changed annotation,
+  `SpellMap`, `SpellContract` or `override` gets what is asked for now, and an unchanged program uses its saved plans
 - contracted-copy removal by spell_id (0.2.8251; `test_spellbook_component_contracts.py`): the removal test now
   names the active copy by its own spell_id and still finds every member id of the live index dropped; it used to
   name a member with no copy and rely on the membership match the fix removed
@@ -6987,6 +6990,7 @@ graph TD
 - `tests/unit/melder/spellbook/spell_crafter/validation/strategies/test_contract_provider_presence_strategy.py`
 - `tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_phase_4.py`
 - `tests/component/melder/spellbook/test_spellbook_component_structural_snapshot_parity.py`
+- `tests/component/melder/spellbook/test_spellbook_component_saved_plans_follow_parameters.py` (0.2.8361)
 - `tests/integration/melder/aether/conduit/test_spell_index_meld_and_contract_lifecycle.py`
 - `tests/unit/melder/aether/test_command_system_spell_id_lookups.py`
 - `tests/component/melder/spellbook/test_spellbook_component_find_spell_by_spell_id.py`

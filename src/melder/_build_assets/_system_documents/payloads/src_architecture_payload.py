@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 7497
-CONTENT_SHA256 = 'f1ee1ab01c077ba82485b5a3380ac1e6c257df45a5b552cb775069279f159e46'
+LINE_COUNT = 7498
+CONTENT_SHA256 = '9f26b4091ce33e6e08e2ecaf98593429a19ba36b2a8bc1b253b18e2fef941f57'
 
 TEXT = """# Src Architecture (C4)
 
@@ -3110,7 +3110,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   at bind or bind_inactive (the spell-id registry entry above), whose texts name the rule and the remedies (share it;
   `cleanup_spell` and bind again to change its binding; a changed method is a new spell_id to stage and notch). Both
   creation-cache tiers key on the binding hash beside the spell_id (structural key format 2; the world stamp hashes
-  `<spell_id>=<binding_hash>` per pool and borrowed spell; generation 23), so a binding changed under one spell_id
+  `<spell_id>=<binding_hash>` per pool and borrowed spell; generation 23; since generation 28 with what its parameters
+  mean), so a binding changed under one spell_id
   never replays a plan or row built for another; the SpellCrystal records the binding hash (RecordVersion 4.3.0) and a
   restore reports each binding it rebuilt differently (`RestoreReport.describe()["binding_changes"]`), never a
   shortfall. `Bind.spell_id_inspector(spell)` takes the target alone and equals bind's id, so
@@ -3750,7 +3751,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `src/melder/aether/conduit/meld/contracts/spell_contract.py:SpellContract.__init__`,
   `src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_3.py:CompilerPhase3._resolve_spellmap_default`,
   `CompilerPhase3._spellmap_frame_matches` and
-  `src/melder/aether/spellbook/spell_compiler/structural_snapshot/structural_snapshot.py:StructuralSnapshot.annotation_refs`.
+  `src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/spell_parameter_requirements.py:SpellParameterRequirement._descriptor_meaning`.
 
 ### Annotation matching by kind
 
@@ -5850,9 +5851,9 @@ Spellbook and binding:
   note: one record per bind window of a Spellbook, keyed by its request id (0.2.8335).
 - path: `src/melder/aether/spellbook/spellbook_creation_system.py`
   start_line: 1
-  end_line: 3560
-  loc: 3560
-  verified_at: 2026-12-22T19:04:55Z
+  end_line: 3564
+  loc: 3564
+  verified_at: 2026-12-29T14:00:46Z
   note: conjure and target-local resolution orchestration.
 - path: `src/melder/aether/spellbook/spellbinder.py`
   start_line: 1
@@ -6819,9 +6820,9 @@ Utilities:
 
 - path: `src/melder/utilities/caching_system/caching_system.py`
   start_line: 1
-  end_line: 1157
-  loc: 1157
-  verified_at: 2026-11-07T20:43:01Z
+  end_line: 1268
+  loc: 1268
+  verified_at: 2026-12-29T14:00:46Z
   note: release-bound creation-cache admission, the envelope's world stamp and atomic persistence.
 
 - path: `src/melder/utilities/general_base/abstract_elastic_pool.py`

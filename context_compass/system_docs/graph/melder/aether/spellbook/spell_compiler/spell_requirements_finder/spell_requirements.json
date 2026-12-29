@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/spell_requirements.py",
- "source_sha256": "791efbf87f775d70648054ec8bd8d82eb13414671ee9e0997ce7820c42e8337b",
+ "source_sha256": "278d187d1e4006d32943f93bff2ea0a84edc86cebc73207032ec95e8936e0eb1",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.spell_requirements_finder.spell_requirements": {
@@ -32,24 +32,26 @@
     "iter_di_parameters",
     "iter_plain_parameters",
     "iter_required_holes",
+    "meaning",
     "parameters",
     "spell_id",
     "spell_type",
     "spellframe"
    ],
    "shape": {
-    "method_count": 11,
+    "method_count": 12,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "0547ac9b42e9ab274598693da04cbe775a956879db1940e5bbf05aa60fb2ec06",
+   "span_sha256": "c807a4290bc205827eed90cd5505e821b4a052fdbb7fc8de8e3c35374c29c135",
    "role": "Per-spell Phase 1 DI requirements artifact.",
    "responsibilities": [
     "records spell identity, spellframe, existence, and binding metadata",
     "stores ordered parameter requirements for the primary call target",
     "separates DI-resolved sockets from plain caller-supplied holes",
     "feeds later symbolic-graph and validation phases",
-    "cleans its parameter records with itself and swallows a record's cleanup error"
+    "cleans its parameter records with itself and swallows a record's cleanup error",
+    "keeps the text of what its parameters mean from the first read until cleanup (meaning, 0.2.8361)"
    ],
    "owns_state": [
     "_spell_id",
@@ -64,7 +66,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "0547ac9b42e9ab274598693da04cbe775a956879db1940e5bbf05aa60fb2ec06"
+   "semantics_authored_against": "c807a4290bc205827eed90cd5505e821b4a052fdbb7fc8de8e3c35374c29c135"
   }
  },
  "edges_out": [
