@@ -1868,10 +1868,16 @@ Protects:
   profile is active, and raises KeyError for an unknown one; `RecordedUnitState` has exactly enabled, disabled
   and CLEANED, each value its name. Its autouse fixture resets four roots after each test without booting a new
   Aether
+- a program in one file starts again from what it saved (0.2.8362, GitHub #515):
+  `test_one_file_program_restart_integration.py` (19 collected) runs real programs in processes of their own - a script,
+  `-m`, a worker, another program; `test_hydration_strategy.py` (19) pins the preflight row, and lessons 24, 27 and 38
+  run as scripts in `test_expert_examples.py`
 Key Files (C1):
 - `tests/unit/melder/crystallizer/test_crystallizer.py`
 - `tests/unit/melder/crystallizer/test_crystallizer_configuration.py`
 - `tests/unit/melder/crystallizer/test_spell_crystal.py`
+- `tests/integration/melder/crystallizer/test_one_file_program_restart_integration.py`
+- `tests/unit/melder/crystallizer/crystal_analysis/test_hydration_strategy.py`
 - `tests/unit/melder/crystallizer/test_synthetic_module.py`
 - `tests/unit/melder/crystallizer/crystal_loader_system/test_restore_spell_id_regime.py` (2026-09-30)
 - `tests/unit/melder/crystallizer/crystal_analysis/test_custody_boundary_characterization.py` (2026-10-10)
@@ -4786,9 +4792,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/unit/melder/crystallizer/test_spell_crystal.py`
   start_line: 1
-  end_line: 484
-  loc: 484
-  verified_at: 2026-10-15T22:33:31Z
+  end_line: 516
+  loc: 516
+  verified_at: 2026-12-29T14:36:40Z
 - path: `tests/unit/melder/crystallizer/test_synthetic_module.py`
   start_line: 1
   end_line: 428

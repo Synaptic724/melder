@@ -5497,7 +5497,8 @@ A checkpoint of 0.2.8355 or older holds only what had changed since the one befo
 one line of saves (`line_id`, carried by 0.2.8354 and 0.2.8355; earlier ones of a profile count as one line), up to the
 one asked for. `verify_checkpoint_chain` judges their chain; for a whole checkpoint it answers "intact" and names it.
 Programs that share a profile still share its folder and limit, and a start that can't build another program's newest
-world refuses and says to name a profile.
+world refuses and says to name a profile. A program in one file is built again by the program of its file name, a
+worker process of it included (0.2.8362, GitHub #515; the preflight's hydration row).
 EVIDENCE: `src/melder/utilities/storage/storage_folders.py:StorageFolders`,
 `src/melder/crystallizer/persistence/persistence_system.py:PersistenceSystem.verify_checkpoint_chain`,
 `src/melder/crystallizer/asset_management/asset_management_system.py:AssetManagementSystem.reload_newest_checkpoint`
@@ -6063,9 +6064,9 @@ Aether and frames:
     and the loader - see "Persistence Subsystem Topology" below).
 - path: `src/melder/crystallizer/crystals/spell_crystal.py`
   start_line: 1
-  end_line: 1530
-  loc: 1530
-  verified_at: 2026-12-06T10:53:29Z
+  end_line: 1560
+  loc: 1560
+  verified_at: 2026-12-29T14:36:05Z
   note: bind-signature CARRIER for one spell version.
 - path: `src/melder/crystallizer/persistence/persistence_profile.py`
   start_line: 1

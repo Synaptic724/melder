@@ -10902,6 +10902,9 @@ Contract/Interface:
 - Keys its record entry (0.2.8214): `frame_name` (from `spell.aetheric_frame`) and `custody_key` - the spell
   id, or "<spell_id>@<frame>" when built with `per_frame_custody`; statics `compose_custody_key` and
   `spell_id_of_custody_key` (split at the first "@").
+- What a worker process saves is recorded as its program would record it: `multiprocessing` runs the started file
+  again as `__mp_main__`, and the crystal says `__main__`, for the root module and for a Protocol (0.2.8362,
+  GitHub #515). A class has another spell_id in a worker, which a load translates.
 - Records a managed spell's options (record 4.2.0, 0.2.8242) and, since record 5.1.0 (0.2.8322, GitHub #351),
   an elastic binding's five retention settings: `describe()` writes a retention setting only when the binding
   set it, the `managed_spell_options` property returns all nine, and the static `managed_bind_options(payload)`
@@ -14166,9 +14169,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-12-29T13:53:12Z
 - path: `src/melder/crystallizer/crystals/spell_crystal.py`
   start_line: 1
-  end_line: 1530
-  loc: 1530
-  verified_at: 2026-12-06T11:09:51Z
+  end_line: 1560
+  loc: 1560
+  verified_at: 2026-12-29T14:36:05Z
 - path: `src/melder/crystallizer/crystal_analysis/crystal_analyzer.py`
   start_line: 1
   end_line: 2403
@@ -15181,7 +15184,7 @@ verbs submit `CHECKPOINT_LOAD` and `FORMATION_LOAD`; since 0.2.8341 a call
 can nest under an open session on its thread; see
 `src/melder/aether/aether.py:231-244`, `:1356-1388` and `:1507-1569`, and
 `src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:296-366`.
-The citations read `aether.py:227` and `:1225-1249` until 0.2.8340, and `:1283-1312` and `:1428-1477` at 0.2.8340.)
+The citations read `aether.py:234` and `:1225-1249` until 0.2.8340, and `:1356-1388` and `:1507-1569` at 0.2.8340.)
 
 - `src/melder/aether/aetheric_mediator/admission_orchestrator.py`
   The serialized admission decision point for the mediator plane
@@ -15975,7 +15978,8 @@ payloads are byte-compatible supersets (the "admission" key is additive).
   sentinel "user_source_retained"), shortfall
   "user_module_rebuilt_synthetic_from_retained_source", single import
   retry via _import_qualified_target.
-- Preflight: hydration downgrades absent-module blockers to info when text is retained; UserSourceIntegrityStrategy
+- Preflight: hydration downgrades absent-module blockers to info when text is retained (not for a class of the
+  started file, 0.2.8362, because `__main__` is always loaded); UserSourceIntegrityStrategy
   checks record self-consistency only - retained-text sha mismatch = BLOCKER (tamper); live-file drift is the
   dedicated SourceDriftStrategy's (see the three-lane section at the end of this doc); CRLF-safe read_text law.
 
@@ -16068,6 +16072,15 @@ payloads are byte-compatible supersets (the "admission" key is additive).
   PREFLIGHT SET is eleven rows (`PersistenceAnalyzer`): conduit_hierarchy, link_integrity, contract_peer, hydration,
   configuration_loss, cluster_membership, frame_posture, synthetic_source_integrity, user_source_integrity
   (tamper-only), mutation_research_composition, source_drift.
+- The hydration row and a class saved from the started file (0.2.8362, GitHub #515): `__main__` can't be looked up as
+  other modules are, so for such a class the row asks two things and imports nothing
+  (`HydrationStrategy._started_file_findings`): does a program of the same file name run (`_program_name`: `shop` for
+  `shop.py`, the folder's name for a package started with `-m`), and is the class there (`_is_there`)? Where one of the
+  two sides has no file, such as a console, the class alone counts. Each failure is a blocker that names the programs,
+  or says to load after the classes are defined or under a new profile. A worker process counts as the program that
+  started it. Until 0.2.8361 such a class was refused as not importable, also by the program that saved it. One deleted
+  or renamed class refuses the whole load. Known limits: two programs whose files have the same name and classes of the
+  same names; a package started with `-m` whose classes are in `__main__.py` can't load in a worker.
 
 #### Spell-index graft lane (restore grain below the conduit slice)
 - Capture: PersistenceProfile.capture_index_graft(index_id)

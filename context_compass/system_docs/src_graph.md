@@ -208,7 +208,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `7838b1c9ac341a652cb17dcc534e4b4786e67cb91dca586e7bcb8ba0beb6f451`
+- source_sha256: `a7e68df888fd839b9f97ea24fbbe50f80281736b4ba88031812b10b0dd5892fa`
 - nodes: 1
 
 ### Nodes
@@ -297,7 +297,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `5e7153230689e1b9a23274b4882400e0ab6d6aee59bacd69e82b89809ec98de6`
+- source_sha256: `4c87348753a6ba3a828eb947ebad57863e3749bb9a2eda17e2992668fe79ed4e`
 - nodes: 1
 
 ### Nodes
@@ -376,7 +376,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `c87eb6e164616a2c4cced9db1c239d81963e96709d2fb84572cc859ac2ba86ba`
+- source_sha256: `f265c3b617ac97c464a26ded899b72be3f23db19c91e5f4bfd984abe0dbb3631`
 - nodes: 1
 
 ### Nodes
@@ -454,7 +454,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `6c006db7c256c0490269b733dcbdf0c52f945c54b9296620d8532d3e85f7a32a`
+- source_sha256: `c55a4f94274d1e03ab711275ebb1ebb92dee29bd9d6ebab0d6606d306fd10c75`
 - nodes: 1
 
 ### Nodes
@@ -471,7 +471,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `2b735ee5da456528f201c08727a2ca5b2cd77dea0ea9f362a3d1ff9880d364e0`
+- source_sha256: `da5b6c6c81ea1eb0c5628491e18bfbe686faf6068912ab25c181f269786803d8`
 - nodes: 1
 
 ### Nodes
@@ -488,7 +488,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `ca4eaf908fd8129fb761fc9e4c2636d2974b7dea9e4f94f2213955b3f1512e40`
+- source_sha256: `3ab85358d0524773342c081b00c41179c5ad61a8a106c3ab828ff6a0904c36d2`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `6f41a84d995476e04ff81fca3f20a92ccc2cb139db5d19c192396799698c9972`
+- source_sha256: `9cec4eec663f55c0f2e9a1b3a28b11c42c3a30988bdb582d1173a52fb7c4b3b7`
 - nodes: 1
 
 ### Nodes
@@ -525,7 +525,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `85959e2d053b6d27513cbc3345abe8faaf600d2f2ad8ab6d0e2441c0e85bf4bb`
+- source_sha256: `7b96cc816ba68dc1525bc1d7e065341e9a5bed8958f910ba85e6ab5a92978f98`
 - nodes: 1
 
 ### Nodes
@@ -542,7 +542,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `2cc69d20bb3a5aa0fd260c98c7b53c15226bab5ab84a68dec63e2f8519550a75`
+- source_sha256: `259490d661553ce37b917eefca8a4fe931494f711d6ed5c29445a103c292cec1`
 - nodes: 1
 
 ### Nodes
@@ -17743,7 +17743,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_analysis/preflight/hydration_strategy.py
 
-- source_sha256: `59f5d6f7c31f9b0f79dd3e04f683e76ac75beb3c1887fdd67f85b01456b6e789`
+- source_sha256: `0dd3ef9690234e3221211b14eba934c98485663b6079195c03db6db3384c912f`
 - nodes: 2
 
 ### Nodes
@@ -17757,13 +17757,14 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `HydrationStrategy` (class)
 
 - id: `melder.crystallizer.crystal_analysis.preflight.hydration_strategy.HydrationStrategy`
-- defined at: `src/melder/crystallizer/crystal_analysis/preflight/hydration_strategy.py:10`
+- defined at: `src/melder/crystallizer/crystal_analysis/preflight/hydration_strategy.py:16`
 - extends: `PersistenceAnalysisStrategy`
 - role: Preflight over every custody payload for the bootloader's hardest class of failure: hydration.
 - responsibilities:
   - block on custody that will not rebuild - absent owning book, pre-M3 synthetic root, unfindable module
   - warn on replay_required target kinds, where the restore completes but the custody shortfalls
   - probe modules with importlib.util.find_spec only - nothing imports during analysis
+  - checks a class saved from the started file by the program's file name and by whether the class is there, without importing: __main__ can't be looked up as other modules are (_started_file_findings, 0.2.8362, GitHub #515)
 - phases: `restore`
 - public methods: `analyze`, `name`
 
@@ -17772,6 +17773,12 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | from | relation | to | cardinality | phase | origin |
 | --- | --- | --- | --- | --- | --- |
 | `melder.crystallizer.crystal_analysis.preflight.hydration_strategy.HydrationStrategy` | specializes | `melder.crystallizer.crystal_analysis.preflight.persistence_analysis_strategy.PersistenceAnalysisStrategy` | - | - | derived |
+
+### Edge candidates (1, unconfirmed)
+
+Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
+
+- `melder.crystallizer.crystal_analysis.preflight.hydration_strategy.HydrationStrategy` creates `PureWindowsPath`
 
 <!-- END FILE: src/melder/crystallizer/crystal_analysis/preflight/hydration_strategy.py -->
 
@@ -19164,7 +19171,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystals/spell_crystal.py
 
-- source_sha256: `e6629aed09cf294c6ce445dfb8ed611588b69abc4a3d484d2547c54d061fa89c`
+- source_sha256: `7e35ac4c6ea8144d3b941360c942141660253c7778c280c2e1b657fd7971ca77`
 - nodes: 2
 
 ### Nodes
@@ -19195,6 +19202,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - records the frame kind (spellframe_kind) and, for a contract, the Protocol's module and qualname (spellframe_module, spellframe_qualname) so restore and graft rebind the Protocol rather than a same-named category (0.2.8222, record 4.1.0)
   - records a managed spell's options as plain values - the mode by name, the limit, the queue timeout and the reset names - only for managed_spell_quantity, so every other payload is unchanged (record 4.2.0, 0.2.8242); record 5.1.0 (0.2.8322, #351) adds the elastic pool's five retention settings, each written to describe() only when the binding set it, so a payload that sets none is the one 5.0 wrote; managed_spell_options returns all nine (an unset setting None), and the static managed_bind_options(payload) is the one reader the restore and graft lanes replay them through, passing a setting the payload lacks as None, as settings: the replayed bind's spell_id does not depend on them (0.2.8254)
   - records the spell's binding hash (record 4.3.0) - the SHA256 of its binding manifest, written for every spell - which a restore compares with the binding it rebuilds
+  - records what a worker process saves as its program would: __mp_main__ is written down as __main__, for the root module and a Protocol (_recorded_module_name, 0.2.8362, GitHub #515)
 - owns_state: `_analysis (one carried CrystalAnalysisResult)`, `_disposal_method_names (ordered recorded values)`, `_frame_name, _custody_key (the record key)`, `_spellframe_kind, _spellframe_module, _spellframe_qualname (recorded frame kind)`, `_managed_spell_mode_name, _managed_spell_limit, _managed_spell_timeout_seconds, _managed_spell_reset_methods (recorded managed options)`, `_binding_hash (record 4.3.0)`, `_managed_spell_baseline_idle, _managed_spell_stretch_percent, _managed_spell_settle_time_seconds, _managed_spell_decay_percent_per_interval, _managed_spell_decay_interval_seconds (recorded elastic retention settings, record 5.1.0)`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `binding_hash`, `binding_name`, `cleanup`, `compose_custody_key`, `custody_key`, `describe`, `disposal_method_names`, `existence_name`, `frame_name`, `id`, `managed_bind_options`, `managed_spell_options` (+30 more)

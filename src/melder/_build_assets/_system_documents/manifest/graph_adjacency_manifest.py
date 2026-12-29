@@ -791,7 +791,7 @@ NODES = {
     'melder.crystallizer.crystal_analysis.preflight.frame_posture_strategy': ('src/melder/crystallizer/crystal_analysis/preflight/frame_posture_strategy.py', 'frame_posture_strategy', 'module', 1, False),
     'melder.crystallizer.crystal_analysis.preflight.frame_posture_strategy.FramePostureStrategy': ('src/melder/crystallizer/crystal_analysis/preflight/frame_posture_strategy.py', 'FramePostureStrategy', 'class', 9, False),
     'melder.crystallizer.crystal_analysis.preflight.hydration_strategy': ('src/melder/crystallizer/crystal_analysis/preflight/hydration_strategy.py', 'hydration_strategy', 'module', 1, False),
-    'melder.crystallizer.crystal_analysis.preflight.hydration_strategy.HydrationStrategy': ('src/melder/crystallizer/crystal_analysis/preflight/hydration_strategy.py', 'HydrationStrategy', 'class', 10, False),
+    'melder.crystallizer.crystal_analysis.preflight.hydration_strategy.HydrationStrategy': ('src/melder/crystallizer/crystal_analysis/preflight/hydration_strategy.py', 'HydrationStrategy', 'class', 16, False),
     'melder.crystallizer.crystal_analysis.preflight.link_integrity_strategy': ('src/melder/crystallizer/crystal_analysis/preflight/link_integrity_strategy.py', 'link_integrity_strategy', 'module', 1, False),
     'melder.crystallizer.crystal_analysis.preflight.link_integrity_strategy.LinkIntegrityStrategy': ('src/melder/crystallizer/crystal_analysis/preflight/link_integrity_strategy.py', 'LinkIntegrityStrategy', 'class', 9, False),
     'melder.crystallizer.crystal_analysis.preflight.mutation_research_composition_strategy': ('src/melder/crystallizer/crystal_analysis/preflight/mutation_research_composition_strategy.py', 'mutation_research_composition_strategy', 'module', 1, False),

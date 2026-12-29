@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystals/spell_crystal.py",
- "source_sha256": "e6629aed09cf294c6ce445dfb8ed611588b69abc4a3d484d2547c54d061fa89c",
+ "source_sha256": "7e35ac4c6ea8144d3b941360c942141660253c7778c280c2e1b657fd7971ca77",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystals.spell_crystal": {
@@ -76,11 +76,11 @@
     "walk_errors"
    ],
    "shape": {
-    "method_count": 44,
+    "method_count": 45,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "9f2b4cb430ff3f72454947115edf79e118416b6de9d970532c8f0dc7f661bb07",
+   "span_sha256": "7b2e9b3b7f077f5291954adb7c6d7114fa0fe3d2d24fb9c457ba469d6113f9f9",
    "role": "Spell custody twin + module-dependency manifest; carries the full bind signature and, for synthetic roots, the rebuildable module SOURCES (M3); opt-in user-source TEXT rides beside them (S2).",
    "responsibilities": [
     "captures identity and the full bind signature for one live spell target",
@@ -91,7 +91,8 @@
     "keys its record entry: custody_key is the spell id, or \"<spell_id>@<frame>\" when built with per_frame_custody (the frame read from spell.aetheric_frame)",
     "records the frame kind (spellframe_kind) and, for a contract, the Protocol's module and qualname (spellframe_module, spellframe_qualname) so restore and graft rebind the Protocol rather than a same-named category (0.2.8222, record 4.1.0)",
     "records a managed spell's options as plain values - the mode by name, the limit, the queue timeout and the reset names - only for managed_spell_quantity, so every other payload is unchanged (record 4.2.0, 0.2.8242); record 5.1.0 (0.2.8322, #351) adds the elastic pool's five retention settings, each written to describe() only when the binding set it, so a payload that sets none is the one 5.0 wrote; managed_spell_options returns all nine (an unset setting None), and the static managed_bind_options(payload) is the one reader the restore and graft lanes replay them through, passing a setting the payload lacks as None, as settings: the replayed bind's spell_id does not depend on them (0.2.8254)",
-    "records the spell's binding hash (record 4.3.0) - the SHA256 of its binding manifest, written for every spell - which a restore compares with the binding it rebuilds"
+    "records the spell's binding hash (record 4.3.0) - the SHA256 of its binding manifest, written for every spell - which a restore compares with the binding it rebuilds",
+    "records what a worker process saves as its program would: __mp_main__ is written down as __main__, for the root module and a Protocol (_recorded_module_name, 0.2.8362, GitHub #515)"
    ],
    "owns_state": [
     "_analysis (one carried CrystalAnalysisResult)",
@@ -107,7 +108,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "9f2b4cb430ff3f72454947115edf79e118416b6de9d970532c8f0dc7f661bb07"
+   "semantics_authored_against": "7b2e9b3b7f077f5291954adb7c6d7114fa0fe3d2d24fb9c457ba469d6113f9f9"
   }
  },
  "edges_out": [
