@@ -7,7 +7,7 @@ Now the Aether owns the answers, and ends them.
 """
 import importlib.metadata
 from pathlib import Path
-from typing import Callable, Dict, Iterator, List, Tuple
+from typing import Callable, Iterable, Iterator, List, Tuple
 
 import pytest
 
@@ -58,14 +58,15 @@ def two_versions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Tu
 def searches(classes: List[type], monkeypatch: pytest.MonkeyPatch) -> List[int]:
     """One entry for each search of all installed packages."""
     log: List[int] = []
-    search: Callable[[], Dict[str, List[str]]] = importlib.metadata.packages_distributions
+    search: Callable[..., Iterable[importlib.metadata.Distribution]] = importlib.metadata.distributions
 
-    def counted() -> Dict[str, List[str]]:
-        """Search as usual, and write it down."""
-        log.append(1)
-        return search()
+    def counted(**chosen: str) -> Iterable[importlib.metadata.Distribution]:
+        """Search as usual, and write it down when it's for all of them, and not for one by its name."""
+        if not chosen:
+            log.append(1)
+        return search(**chosen)
 
-    monkeypatch.setattr(importlib.metadata, "packages_distributions", counted)
+    monkeypatch.setattr(importlib.metadata, "distributions", counted)
     return log
 
 

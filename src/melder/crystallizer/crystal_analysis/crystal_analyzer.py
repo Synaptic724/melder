@@ -923,18 +923,21 @@ class CrystalAnalyzer(Cleanable):
         Return the site-root signature taken before a walk that may harvest provenance.
 
         Contract:
-            Provenance is harvested only for a walked site-package node: the root
-            when it is a site package, or any site package with descent on. The
-            signature is taken before the walk, so a site root changing mid-walk
-            makes the kept world miss rather than vouch for older metadata.
+            Only for a world that walks a site-package node: the root when it is
+            a site package, or any site package with descent on. The signature is
+            taken before the walk, so a site root changing mid-walk makes the kept
+            world miss rather than vouch for older metadata. A leaf's package goes
+            with the load of its module, which a kept world checks already. So
+            when a package is upgraded whose module isn't loaded, a kept world
+            still names the version from before (GitHub #530).
 
         Args:
             root_custody:
                 The root module's custody.
 
         Returns:
-            Optional[SiteRootSignature]: The signature, or None when no
-            provenance can be harvested.
+            Optional[SiteRootSignature]: The signature, or None when the world
+            doesn't need one.
         """
         if root_custody.kind != "site_package" and not self._site_package_dependency_descent:
             return None
@@ -1268,6 +1271,8 @@ class CrystalAnalyzer(Cleanable):
             - A non-descending target is an honest leaf (historical
               unknown-target law), recorded unless the same edge's leaf record is
               already the last record under that name in this pass.
+            - An installed module's leaf names its package and the version, too
+              (GitHub #530).
             - A descending target not yet walked is queued with the object, path
               and custody its edge found.
 
@@ -1306,6 +1311,10 @@ class CrystalAnalyzer(Cleanable):
                         ast_from_import_targets={},
                     )
                     last_leaf_records[dependency_name] = edge
+                    if leaf[1] == "site_package":
+                        self._record_package(
+                            result=result, custody=edge[3], module_name=dependency_name, module_path=edge[2],
+                        )
                 continue
             if dependency_name not in visited_module_names:
                 pending.append((dependency_name, dependency_obj, edge[2], edge[3]))
@@ -1423,6 +1432,42 @@ class CrystalAnalyzer(Cleanable):
             return None
         return str(module_file) if module_file else None
 
+    @staticmethod
+    def _record_package(
+            *,
+            result: CrystalAnalysisResult,
+            custody: SourceCustodyStrategy,
+            module_name: str,
+            module_path: Optional[Path],
+    ) -> None:
+        """
+        Record which installed package a module comes from, and in which version.
+
+        Purpose:
+            A saved world says which versions of its packages it ran with. Its walk stops at installed packages by
+            default, so this goes for a module that is only named as well as for one that is read. Until 0.2.8367, only
+            a module that was read got it (GitHub #530).
+
+        Contract:
+            Records nothing for a module that no package has.
+
+        Args:
+            result:
+                Result receiving the package.
+            custody:
+                The site-package strategy that claimed the module.
+            module_name:
+                The module's canonical name.
+            module_path:
+                Its physical path, if available.
+
+        Returns:
+            None.
+        """
+        provenance_payload = custody.harvest_provenance(module_name=module_name, module_path=module_path)
+        if provenance_payload is not None:
+            result.record_distribution_provenance(module_name, provenance_payload)
+
     def _harvest_walked_node(
             self,
             *,
@@ -1483,18 +1528,13 @@ class CrystalAnalyzer(Cleanable):
         # never retention, no config knob (a sealed world must know
         # which dependency versions it was built against).
         if custody.kind == "site_package":
-            provenance_payload = custody.harvest_provenance(
-                module_name=module_name,
-                module_path=module_path,
+            self._record_package(
+                result=result, custody=custody, module_name=module_name, module_path=module_path,
             )
-            if provenance_payload is not None:
-                result.record_distribution_provenance(
-                    module_name,
-                    provenance_payload,
-                )
-        # Finishing slice 2 (2026-07-11): compiled-extension leaves
-        # land their FILE identity (path + bytes sha) in the same
-        # provenance channel - consumers distinguish by keys.
+        # Finishing slice 2 (2026-07-11): a compiled module that is
+        # walked, which is the one that the class comes from, lands its
+        # FILE identity (path + bytes sha) in the same provenance
+        # channel - consumers distinguish by keys.
         elif custody.kind == "unknown":
             binary_payload = custody.harvest_binary_identity(
                 module_name=module_name,

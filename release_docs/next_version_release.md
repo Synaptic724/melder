@@ -1,4 +1,4 @@
-# Melder 0.2.8367
+# Melder 0.2.8368
 
 **Unreleased**
 
@@ -400,6 +400,24 @@ alphabet that shares the first part of the name.
 - What you saved before still loads, and keeps what it says.
 
 The first bind of such a class is faster, too: with 66 packages installed, it takes about 220 milliseconds less.
+
+**A saved class names the packages that it uses, too** (GitHub issue #530). Your module says `import requests`, and one
+of its classes is saved. Now the record says which `requests` the program ran with. Until now, it named only the package
+that a class comes from itself, although the text of `site_package_dependency_descent` promised the others. So
+`distribution_provenance` has entries where it was empty.
+
+- It names the packages that your modules import, and not what those need themselves.
+- When a checkpoint is loaded, nothing compares the versions with what is installed.
+- Each imported module adds about 140 bytes to a saved class. The first bind of a program takes about 45 milliseconds
+  longer when one of the packages isn't called like its import.
+
+**A broken package no longer stops the bind of another one** (GitHub issue #538). When the files that describe one
+installed package were damaged, a bind could fail with `UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9`. It
+didn't say which package that was, and the class came from another one. Now Melder leaves the broken package out, and
+writes one warning into the log that you've given it. That names the package's folder and what is wrong with it.
+
+A class from the broken package can be bound, too. It counts with an unknown version until you've installed the package
+again. Then its spell_id changes, as it does after an upgrade.
 
 ## A bind loads none of your modules
 
@@ -999,4 +1017,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `StorageFolders` and its error `StorageFolderError`, the loader's `LoadCollisions`, the binding pipeline's
 `InstalledPackages` with its value `InstalledPackage`, and the Crystallizer's `ModuleFinder` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8367.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8368.

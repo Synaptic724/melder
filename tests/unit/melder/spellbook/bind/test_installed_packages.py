@@ -5,13 +5,16 @@ The version of that package counts for the spell id of a class (D6). Until 0.2.8
 name was looked at. So a class from `google.cloud.storage` counted with the version of `google-api-core`, and one from
 `attrs` with that of a package that is called `attr`. And every Book searched all installed packages again.
 """
+import importlib
 import importlib.metadata
+import logging
 import threading
 from pathlib import Path
-from typing import Callable, Dict, Iterator, List
+from typing import Callable, Dict, Iterable, Iterator, List, Optional
 
 import pytest
 
+from melder.aether.aether import Aether
 from melder.aether.spellbook.bind.installed_packages import InstalledPackages
 from melder.aether.spellbook.bind.spell_code_digest import SpellCodeDigest
 from tests._made_up_packages_support import MadeUpSite
@@ -39,15 +42,56 @@ def packages() -> Iterator[InstalledPackages]:
 def searches(monkeypatch: pytest.MonkeyPatch) -> List[int]:
     """One entry for each search of all installed packages."""
     log: List[int] = []
-    search: Callable[[], Dict[str, List[str]]] = importlib.metadata.packages_distributions
+    search: Callable[..., Iterable[importlib.metadata.Distribution]] = importlib.metadata.distributions
 
-    def counted() -> Dict[str, List[str]]:
-        """Search as usual, and write it down."""
-        log.append(1)
-        return search()
+    def counted(**chosen: str) -> Iterable[importlib.metadata.Distribution]:
+        """Search as usual, and write it down when it's for all of them, and not for one by its name."""
+        if not chosen:
+            log.append(1)
+        return search(**chosen)
 
-    monkeypatch.setattr(importlib.metadata, "packages_distributions", counted)
+    monkeypatch.setattr(importlib.metadata, "distributions", counted)
     return log
+
+
+def damages() -> Dict[str, Dict[str, Optional[bytes]]]:
+    """
+    Name the ways in which the files that describe a package can be broken.
+
+    Returns:
+        Dict[str, Dict[str, Optional[bytes]]]: For each way, what is in a file then. None means that it's gone.
+    """
+    return {
+        "a list that isn't text": {"RECORD": b"broken/__init__.py,,\nbroken/caf\xe9.py,,\n"},
+        "a list with a quote that never ends": {"RECORD": b'"broken/__init__.py,,\n' + b"broken/more.py,,\n" * 9000},
+        "a METADATA that isn't text": {"METADATA": b"Metadata-Version: 2.1\nName: caf\xe9\nVersion: 1.0\n"},
+        "no METADATA": {"METADATA": None},
+        "an empty METADATA": {"METADATA": b""},
+        "nothing at all": {"METADATA": None, "RECORD": None},
+        "no version": {"METADATA": b"Metadata-Version: 2.1\nName: broken\n"},
+        "no name": {"METADATA": b"Metadata-Version: 2.1\nVersion: 1.0\n"},
+    }
+
+
+def install_broken(site: MadeUpSite, way: str) -> Path:
+    """
+    Install a package, and break it.
+
+    Args:
+        site: Where to install it.
+        way: The name of the damage.
+
+    Returns:
+        Path: The folder that describes it.
+    """
+    site.install("broken", "1.0", {"broken/__init__.py": EMPTY})
+    folder = site.folder / "broken-1.0.dist-info"
+    for name, content in damages()[way].items():
+        if content is None:
+            (folder / name).unlink()
+        else:
+            (folder / name).write_bytes(content)
+    return folder
 
 
 # --- which package it is
@@ -325,6 +369,213 @@ def test_after_its_end_it_answers_nothing_and_a_second_end_does_nothing() -> Non
 
     with pytest.raises(RuntimeError, match="cleaned"):
         ended.package_of("pytest")
+
+
+# --- a package that can't be read
+
+
+@pytest.mark.parametrize("way", damages())
+def test_a_broken_package_stopped_the_lookup_of_another_one(
+        site: MadeUpSite, packages: InstalledPackages, way: str,
+) -> None:
+    """The import of `fine-tools` has another name, so all packages are searched, the broken one too (GitHub #538)."""
+    site.install("fine-tools", "2.0", {"finer/__init__.py": EMPTY})
+    install_broken(site, way)
+    site.load("finer")
+
+    assert packages.package_of("finer") == "fine-tools==2.0"
+
+
+@pytest.mark.parametrize("way, answer", [
+    ("a list that isn't text", "?==?"),
+    ("a list with a quote that never ends", "?==?"),
+    ("a METADATA that isn't text", "?==?"),
+    ("no version", "broken==None"),
+])
+def test_a_module_of_a_broken_package_counts_with_an_unknown_version(
+        site: MadeUpSite, packages: InstalledPackages, way: str, answer: str,
+) -> None:
+    """Python loads it all the same. Once the package is installed again, the module counts with it."""
+    install_broken(site, way)
+    site.load("broken")
+    assert packages.package_of("broken") == answer
+
+    site.install("broken", "1.1", {"broken/__init__.py": EMPTY})
+    site.reload("broken")
+
+    assert packages.package_of("broken") == "broken==1.1"
+
+
+@pytest.mark.parametrize("way", ["no METADATA", "an empty METADATA", "nothing at all"])
+def test_a_module_of_a_package_without_metadata_is_answered(
+        site: MadeUpSite, packages: InstalledPackages, way: str,
+) -> None:
+    """The folder's name still names the package on Python 3.14. Python 3.15 refuses to read it."""
+    install_broken(site, way)
+    site.load("broken")
+
+    assert packages.package_of("broken") in ("broken==None", "?==?")
+
+
+def test_a_package_without_a_name_stopped_the_lookup_of_its_neighbors(
+        site: MadeUpSite, packages: InstalledPackages,
+) -> None:
+    """A leftover without its METADATA, whose files share a first name with those of another package."""
+    site.install("shared-a", "1.0", {"made_up_shared/a.py": EMPTY})
+    site.install("shared-b", "1.0", {"made_up_shared/b.py": EMPTY})
+    (site.folder / "shared_b-1.0.dist-info" / "METADATA").unlink()
+    site.load("made_up_shared.a")
+
+    assert packages.package_of("made_up_shared.a") == "shared-a==1.0"
+
+
+class Listener(logging.Handler):
+    """A logger's handler that keeps each message, and asks the lookup something while it's called."""
+
+    def __init__(self, asks: Callable[[], object]) -> None:
+        """
+        Start without a message.
+
+        Args:
+            asks: What to do at each message.
+        """
+        super().__init__()
+        self._asks = asks
+        self.messages: List[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        """
+        Keep a message.
+
+        Args:
+            record: What was logged.
+        """
+        self.messages.append(f"{record.levelname}: {record.getMessage()}")
+        self._asks()
+
+
+@pytest.fixture
+def listener(packages: InstalledPackages) -> Iterator[Listener]:
+    """The log that a program has given to Melder. It asks the same lookup back, as a program's own handler may."""
+    heard = Listener(lambda: packages.package_of("made_up_nothing"))
+    logger = logging.Logger("a program's own")
+    logger.addHandler(heard)
+    Aether._reset_singleton_for_tests()
+    aether = Aether()
+    configuration = aether.create_configuration().with_channel_logger_activation_enabled(True)
+    aether.activate(configuration.with_default_logger(logger).activate())
+    yield heard
+    Aether._reset_singleton_for_tests()
+
+
+@pytest.mark.parametrize("way, error", [
+    ("a list that isn't text", "'utf-8' codec can't decode byte 0xe9"),
+    ("a METADATA that isn't text", "'utf-8' codec can't decode byte 0xe9"),
+    ("no name", "its METADATA has no name"),
+])
+def test_one_warning_names_the_package_that_was_left_out(
+        site: MadeUpSite, packages: InstalledPackages, listener: Listener, way: str, error: str,
+) -> None:
+    """Whoever reads the log can repair it. Later searches meet the same package, and say nothing more."""
+    folder = install_broken(site, way)
+    site.load("broken")
+    packages.package_of("broken")
+    for number in range(3):
+        site.install(f"installed-as-{number}", "1.0", {f"made_up_{number}/__init__.py": EMPTY})
+        site.load(f"made_up_{number}")
+        packages.package_of(f"made_up_{number}")
+
+    assert len(listener.messages) == 1
+    assert listener.messages[0].startswith("WARNING: ")
+    assert str(folder) in listener.messages[0] and error in listener.messages[0]
+    assert "Install the package again" in listener.messages[0]
+
+
+def test_a_package_that_an_upgrade_breaks_is_named_too(
+        site: MadeUpSite, packages: InstalledPackages, listener: Listener,
+) -> None:
+    """All packages have been searched by then, and this one was fine."""
+    site.install("installed-otherwise", "1.0", {"made_up_fine/__init__.py": EMPTY})
+    site.load("made_up_fine")
+    assert packages.package_of("made_up_fine") == "installed-otherwise==1.0"
+
+    site.install("installed-otherwise", "2.0", {"made_up_fine/__init__.py": EMPTY})
+    folder = site.folder / "installed_otherwise-2.0.dist-info"
+    (folder / "RECORD").write_bytes(b"made_up_fine/caf\xe9.py,,\n")
+    site.reload("made_up_fine")
+
+    assert packages.package_of("made_up_fine") == "?==?"
+    assert len(listener.messages) == 1 and str(folder) in listener.messages[0]
+
+
+def test_nothing_is_said_when_every_package_can_be_read(
+        site: MadeUpSite, packages: InstalledPackages, listener: Listener,
+) -> None:
+    """The packages that are installed here are fine, and so is this one."""
+    site.install("installed-otherwise", "1.0", {"made_up_fine/__init__.py": EMPTY})
+    site.load("made_up_fine")
+
+    assert packages.package_of("made_up_fine") == "installed-otherwise==1.0"
+    assert listener.messages == []
+
+
+# --- what it finds
+
+
+def test_the_list_that_older_installers_wrote_counts_too(site: MadeUpSite, packages: InstalledPackages) -> None:
+    """Before there was a RECORD, setuptools wrote `installed-files.txt` into an `.egg-info` folder."""
+    site.install("shared-a", "1.0", {"made_up_shared/a.py": EMPTY})
+    (site.folder / "made_up_shared" / "b.py").write_text(EMPTY, encoding="utf-8")
+    info = site.folder / "shared_b-2.0.egg-info"
+    info.mkdir()
+    (info / "PKG-INFO").write_text("Metadata-Version: 1.0\nName: shared-b\nVersion: 2.0\n", encoding="utf-8")
+    (info / "installed-files.txt").write_text("../made_up_shared/b.py\nPKG-INFO\n", encoding="utf-8")
+    importlib.invalidate_caches()
+    site.load("made_up_shared.b")
+
+    assert packages.package_of("made_up_shared.b") == "shared-b==2.0"
+
+
+def test_it_finds_the_same_packages_as_python(packages: InstalledPackages) -> None:
+    """Held against `packages_distributions`, for every name that something installed here can be imported by."""
+    found = importlib.metadata.packages_distributions()
+    expected = {name: sorted(set(behind)) for name, behind in found.items() if name.isidentifier()}
+
+    assert len(expected) > 20
+    assert {name: packages._names_behind(name) for name in expected} == expected
+
+
+def test_a_package_is_read_once_until_another_version_is_installed(
+        site: MadeUpSite, packages: InstalledPackages, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every save asks again about each module that isn't loaded. Its answer isn't kept, but the package is."""
+    reads: List[str] = []
+    read = importlib.metadata.Distribution.metadata.fget
+
+    def noted(package: importlib.metadata.Distribution) -> importlib.metadata.PackageMetadata:
+        """Read a package's METADATA, and write down whose it was."""
+        told = read(package)
+        reads.append(told["Name"])
+        return told
+
+    files = {"made_up_tool/__init__.py": EMPTY, "made_up_tool/late.py": EMPTY}
+    late = (site.folder / "made_up_tool" / "late.py").resolve()
+    site.install("made-up-tool", "1.0", files)
+    monkeypatch.setattr(importlib.metadata.Distribution, "metadata", property(noted))
+    assert {packages.package_of("made_up_tool.late", late) for _ in range(3)} == {"made_up_tool==1.0"}
+    assert reads == ["made-up-tool"]
+
+    site.install("made-up-tool", "2.0", files)
+    assert {packages.package_of("made_up_tool.late", late) for _ in range(3)} == {"made_up_tool==2.0"}
+    assert reads == ["made-up-tool"] * 2
+
+
+def test_a_module_of_python_itself_is_answered_without_a_search(
+        packages: InstalledPackages, searches: List[int],
+) -> None:
+    """No package has it. Every one that was asked for cost a search of all packages."""
+    assert {packages.package_of(module) for module in ("typing", "collections.abc", "sys")} == {"?==?"}
+    assert searches == []
 
 
 # --- the digest that asks it

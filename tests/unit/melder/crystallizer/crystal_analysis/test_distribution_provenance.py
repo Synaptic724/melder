@@ -6,7 +6,7 @@ Since 0.2.8365 the verb asks `InstalledPackages`, as the spell_id does (GitHub #
 """
 import importlib.metadata
 from pathlib import Path
-from typing import Dict, Iterator, List
+from typing import Callable, Iterable, Iterator, List
 
 import pytest
 
@@ -102,13 +102,15 @@ def test_a_package_named_like_its_import_is_found_without_a_search_of_all_packag
 ) -> None:
     """That search took most of the first save of a class from an installed package."""
     searches: List[int] = []
+    search: Callable[..., Iterable[importlib.metadata.Distribution]] = importlib.metadata.distributions
 
-    def counted() -> Dict[str, List[str]]:
-        """Write down that somebody has searched, and find nothing."""
-        searches.append(1)
-        return {}
+    def counted(**chosen: str) -> Iterable[importlib.metadata.Distribution]:
+        """Search as usual, and write it down when it's for all of them, and not for one by its name."""
+        if not chosen:
+            searches.append(1)
+        return search(**chosen)
 
-    monkeypatch.setattr(importlib.metadata, "packages_distributions", counted)
+    monkeypatch.setattr(importlib.metadata, "distributions", counted)
     strategy = SitePackageCustodyStrategy(tuple())
 
     payload = strategy.harvest_provenance(module_name="pytest", module_path=None)

@@ -20,11 +20,12 @@ Contract:
       not-imported module's facts while its file's (mtime_ns, size) is (owner
       direction 2026-11-17: repeat work works off in-memory data); resolved roots
       for the same raw input and interpreter state; a whole analysed world while
-      every module it touched passes those same checks and, when it names an
-      installed package, while the site roots' directories keep their modification
-      times; an import target's edge answer (path, custody kind, leaf record) under
-      the path's own guard and the same policy roots (0.2.8306). A mismatch is a
-      miss, and the caller's fresh answer replaces the entry.
+      every module it touched passes those same checks and, when its walk went into
+      an installed package and didn't only name it, while the site roots'
+      directories keep their modification times; an import target's edge answer
+      (path, custody kind, leaf record) under the path's own guard and the same
+      policy roots (0.2.8306). A mismatch is a miss, and the caller's fresh answer
+      replaces the entry.
     - Value-only: entries hold strings, ints, tuples and weak references. They
       never hold a module object (a weak reference does not keep a module alive),
       source text, AST nodes, crystals, analysis results or strategy instances.
@@ -92,8 +93,8 @@ WorldKey = Tuple[CustodyPolicyKey, bool, str, Optional[str]]
 # the `sys.path` it was found on - kept only with no module object - and, for a
 # file read with no module object, (path text, mtime_ns, size)).
 WorldEntry = Tuple[str, ModuleReference, SpecReference, Optional[Tuple[str, ...]], Optional[Tuple[str, int, int]]]
-# (root entry, every other touched module, the site-root signature when the world
-# carries distribution provenance, the finished result's describe() payload)
+# (root entry, every other touched module, the site-root signature when the walk
+# went into an installed package, the finished result's describe() payload)
 RememberedWorld = Tuple[WorldEntry, Tuple[WorldEntry, ...], Optional[SiteRootSignature], Dict[str, Any]]
 # A leaf's record values: (path text or None, custody kind, file extension or None).
 EdgeLeafRecord = Tuple[Optional[str], str, Optional[str]]
@@ -636,7 +637,8 @@ class ModuleAnswerCache:
               every other entry against `sys.modules` now, as the walk would.
             - Loaded modules are checked in memory (object and spec identity);
               modules with no object by `sys.path` and, when read, file stat;
-              recorded provenance by the site roots' directory times.
+              a world whose walk went into an installed package also by the site
+              roots' directory times.
             - The returned payload is the kept one, read-only by contract: callers
               copy it (`CrystalAnalysisResult.load_described_payload`) and never
               mutate it.
@@ -685,8 +687,9 @@ class ModuleAnswerCache:
             entries:
                 Every other module the walk touched.
             site_signature:
-                The site-root signature, when the world carries distribution
-                provenance; else None.
+                The site-root signature, when the walk went into an installed
+                package; else None. A package that is only named goes with the
+                load of its module (GitHub #530).
             payload:
                 The finished result's `describe()` payload; the cache owns it from
                 here and never hands it out for mutation.

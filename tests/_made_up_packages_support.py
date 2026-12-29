@@ -7,7 +7,7 @@ import importlib
 import shutil
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, Set
 
 import pytest
 
@@ -21,7 +21,8 @@ class MadeUpSite:
     Contract:
         - Its packages can be imported, and `importlib.metadata` finds them beside the real ones.
         - A `SpellCodeDigest` takes what is in it for installed code.
-        - `end()` forgets every module that was imported from it. The fixture's `monkeypatch` undoes the rest.
+        - `end()` forgets every module of its packages, also one that another module has imported. The fixture's
+          `monkeypatch` undoes the rest.
     """
 
     def __init__(self, folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -34,7 +35,7 @@ class MadeUpSite:
         """
         self.folder: Path = folder / "site-packages"
         self.folder.mkdir()
-        self._modules: List[str] = []
+        self._first_names: Set[str] = set()
         monkeypatch.syspath_prepend(str(self.folder))
         real = SpellCodeDigest._discover_site_roots()
         root = str(self.folder.resolve()) + ("\\" if sys.platform == "win32" else "/")
@@ -58,6 +59,7 @@ class MadeUpSite:
         for path, text in files.items():
             (self.folder / path).parent.mkdir(parents=True, exist_ok=True)
             (self.folder / path).write_text(text, encoding="utf-8")
+            self._first_names.add(path.split("/")[0].removesuffix(".py"))
         if listed:
             rows = [f"{info.name}/METADATA,,", *(f"{path},sha256=made-up,1" for path in files), f"{info.name}/RECORD,,"]
             (info / "RECORD").write_text("\n".join(rows) + "\n", encoding="utf-8")
@@ -66,9 +68,20 @@ class MadeUpSite:
                                                 encoding="utf-8")
         importlib.invalidate_caches()
 
+    def add_loose(self, name: str) -> None:
+        """
+        Put an empty module into the folder that no package lists, like somebody who copies one there by hand.
+
+        Args:
+            name: Its name.
+        """
+        (self.folder / f"{name}.py").write_text("", encoding="utf-8")
+        self._first_names.add(name)
+        importlib.invalidate_caches()
+
     def load(self, module: str) -> Any:
         """
-        Import a module, and remember to forget it.
+        Import a module, as a program would.
 
         Args:
             module: Its name.
@@ -76,17 +89,14 @@ class MadeUpSite:
         Returns:
             Any: The module.
         """
-        loaded = importlib.import_module(module)
-        parts = module.split(".")
-        self._modules += [".".join(parts[:end]) for end in range(1, len(parts) + 1)]
-        return loaded
+        return importlib.import_module(module)
 
     def reload(self, module: str) -> Any:
         """
         Load a module again, as a program does after an upgrade.
 
         Args:
-            module: The name of a module that `load` has imported.
+            module: The name of a module that has been imported.
 
         Returns:
             Any: The same module object, with what is in its file now.
@@ -94,7 +104,7 @@ class MadeUpSite:
         return importlib.reload(sys.modules[module])
 
     def end(self) -> None:
-        """Forget every module that was imported from the folder."""
-        for module in self._modules:
-            sys.modules.pop(module, None)
-        self._modules.clear()
+        """Forget every module that was imported from the folder, whoever has imported it."""
+        for module in [name for name in sys.modules if name.partition(".")[0] in self._first_names]:
+            del sys.modules[module]
+        self._first_names.clear()

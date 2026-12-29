@@ -1,12 +1,14 @@
 import csv
 import importlib.metadata
+import inspect
 import pathlib
 import sys
 import threading
 import types
-from typing import TYPE_CHECKING, ClassVar, Dict, FrozenSet, List, NamedTuple, Optional, Tuple
+from typing import TYPE_CHECKING, ClassVar, Dict, FrozenSet, List, NamedTuple, Optional, Set, Tuple
 
 from melder.utilities.general_base.cleanable import Cleanable
+from melder.utilities.helpers.init_helpers import InitHelpers
 
 if TYPE_CHECKING:
     from importlib.machinery import ModuleSpec
@@ -21,6 +23,8 @@ class InstalledPackage(NamedTuple):
 
     Attributes:
         version: The version that is installed.
+        described_in: The folder that describes the package, such as `PyYAML-6.0.dist-info`. An installer names it after
+            the version, so it shows whether another one has been installed since.
         folder: The folder that the package's files are listed from, resolved. That's its site-packages folder.
         files: The listed files, relative to that folder and with "/" between the parts.
 
@@ -35,6 +39,7 @@ class InstalledPackage(NamedTuple):
     """
 
     version: str
+    described_in: str
     folder: str
     files: FrozenSet[str]
 
@@ -64,11 +69,17 @@ class InstalledPackages(Cleanable):
         - All installed packages are searched only when the one with the import's own name doesn't hold the module, and
           once for all. A first name that this search didn't find starts one more search, because its package may have
           been installed since. After that, it stays unknown.
+        - A module of Python itself comes from no package, so nothing is searched for it.
+        - A package that can't be read is left out: one of the files that describe it can't be opened or isn't text, or
+          the search finds no name in it. It stops no answer about another one, and a module that comes from it is
+          `UNKNOWN`. One warning names it, in the log that the program has given to Melder. Until 0.2.8367, the search
+          was Python's own, which stops at such a package, so the bind of a class from another one failed (GitHub #538).
 
     Threading / Concurrency:
         `package_of` can be called from any thread. An answer that is there is one dictionary read without a lock.
         `_lock` is a leaf that is held for a look-up, so threads that ask at once wait for one search. The look-up reads
-        package files and `sys.modules`, and calls nothing of Melder's.
+        package files and `sys.modules`, and calls nothing of Melder's. A warning is written after it, without the lock,
+        because the program's own log can ask here again.
 
     Lifecycle / Cleanup:
         Made by the `Aether`, which ends it right after its frames, when none of their Books asks any more. Every
@@ -95,7 +106,7 @@ class InstalledPackages(Cleanable):
         Melder kernel machinery: read it to understand the runtime, do not drive it directly.
     """
 
-    __slots__ = Cleanable.__slots__ + ["_lock", "_answers", "_packages", "_names"]
+    __slots__ = Cleanable.__slots__ + ["_lock", "_answers", "_packages", "_names", "_unreadable"]
 
     # The answer for a module of no package.
     UNKNOWN: ClassVar[str] = "?==?"
@@ -105,9 +116,9 @@ class InstalledPackages(Cleanable):
         Start without any answer. Nothing is read before the first question.
 
         Contract:
-            Owns its lock and three dictionaries: the answer for each module with the `__spec__` of the load that it
-            was made for, what was read about each package, and the names of the packages behind the first part of an
-            import name.
+            Owns its lock and four dictionaries: the answer for each module with the `__spec__` of the load that it
+            was made for, what was read about each package, the names of the packages behind the first part of an
+            import name, and what is wrong with each package that can't be read, by the folder that describes it.
 
         Returns:
             None.
@@ -117,6 +128,7 @@ class InstalledPackages(Cleanable):
         self._answers: Dict[str, Tuple[str, Optional[ModuleSpec]]] = {}
         self._packages: Dict[str, InstalledPackage] = {}
         self._names: Dict[str, List[str]] = {}
+        self._unreadable: Dict[str, str] = {}
 
     def cleanup(self) -> None:
         """
@@ -140,6 +152,7 @@ class InstalledPackages(Cleanable):
             del self._answers
             del self._packages
             del self._names
+            del self._unreadable
         del self._lock
 
     def package_of(self, module: str, file: Optional[pathlib.Path] = None) -> str:
@@ -165,7 +178,8 @@ class InstalledPackages(Cleanable):
 
         Threading:
             Without a lock when the answer is there. Otherwise it's looked up under the lock. A thread that waited for
-            the same module finds everything read, and works out the same answer.
+            the same module finds everything read, and works out the same answer. The packages that this look-up had to
+            leave out are taken from the list under the lock, and named in the log after it.
         """
         self.check_cleaned()
         loaded = sys.modules.get(module)
@@ -175,9 +189,13 @@ class InstalledPackages(Cleanable):
         if known is None or (spec is not None and known[1] is not spec):
             with self._lock:
                 self.check_cleaned()
+                reported = len(self._unreadable)
                 known = (self._look_up(module, file), spec)
                 if loaded is not None:
                     self._answers[module] = known
+                left_out = list(self._unreadable.items())[reported:]
+            for folder, problem in left_out:
+                self._warn(folder, problem)
         return known[0]
 
     def _look_up(self, module: str, file: Optional[pathlib.Path]) -> str:
@@ -195,6 +213,8 @@ class InstalledPackages(Cleanable):
             The caller holds the lock.
         """
         first_name = module.partition(".")[0]
+        if first_name in sys.stdlib_module_names:
+            return self.UNKNOWN
         file = self._file_of(module) or file
         answers: List[str] = []
 
@@ -231,47 +251,182 @@ class InstalledPackages(Cleanable):
             The caller holds the lock.
         """
         if first_name not in self._names:
-            for name, packages in importlib.metadata.packages_distributions().items():
-                self._names[name] = packages
+            self._names.update(self._search())
             self._names.setdefault(first_name, [])
         return sorted(set(self._names[first_name]))
+
+    def _search(self) -> Dict[str, List[str]]:
+        """
+        Read from every installed package what it can be imported by.
+
+        Contract:
+            Finds what Python's `packages_distributions` finds, but leaves out a package that it can't read, where that
+            one stops. It takes about a third of the time, because it doesn't look whether each listed file is there.
+
+        Returns:
+            Dict[str, List[str]]: The first parts of import names, each with the names of its packages. A package is
+                there twice when the search path leads to it twice.
+
+        Threading:
+            The caller holds the lock.
+        """
+        found: Dict[str, List[str]] = {}
+        for distribution in importlib.metadata.distributions():
+            try:
+                package = distribution.metadata.get("Name")
+                if not package:
+                    raise ValueError("its METADATA has no name")
+                first_names = self._first_names_of(distribution)
+            except (OSError, ValueError, csv.Error) as error:
+                self._leave_out(distribution, error)
+                continue
+            for first_name in first_names:
+                found.setdefault(first_name, []).append(package)
+        return found
+
+    @classmethod
+    def _first_names_of(cls, distribution: importlib.metadata.Distribution) -> Set[str]:
+        """
+        Return the first parts of the names that a package can be imported by.
+
+        Contract:
+            Some packages say it themselves, in `top_level.txt`. For the others, it's everything at the top of their
+            list of files. That has names that nobody can import, such as `PyYAML-6.0.dist-info`. They do no harm,
+            because nobody asks for them.
+
+        Args:
+            distribution: The package.
+
+        Returns:
+            Set[str]: Such as `yaml` and `_yaml` for PyYAML.
+
+        Raises:
+            OSError: If one of its files can't be opened.
+            ValueError: If one of them isn't text.
+            csv.Error: If its list of files is no table.
+        """
+        declared = (distribution.read_text("top_level.txt") or "").split()
+        if declared:
+            return set(declared)
+        first_names: Set[str] = set()
+        for path in cls._listed(distribution):
+            folder, inside, _ = path.partition("/")
+            first_names.add(folder if inside else inspect.getmodulename(path) or path)
+        return first_names
+
+    @staticmethod
+    def _listed(distribution: importlib.metadata.Distribution) -> List[str]:
+        """
+        Return the files that a package lists as its own.
+
+        Contract:
+            The list is the `RECORD` that installers write. For a package without one, `importlib.metadata` knows the
+            older lists. A package without any list has no files here.
+
+        Args:
+            distribution: The package.
+
+        Returns:
+            List[str]: The files, relative to its site-packages folder, with "/" between the parts.
+
+        Raises:
+            OSError: If the list can't be opened.
+            ValueError: If it isn't text.
+            csv.Error: If it's no table, such as with a quote that never ends.
+        """
+        record = distribution.read_text("RECORD")
+        if record is None:
+            return [str(path) for path in distribution.files or []]
+        return [row[0] for row in csv.reader(record.splitlines()) if row]
+
+    def _leave_out(self, distribution: importlib.metadata.Distribution, error: Exception) -> None:
+        """
+        Remember that a package can't be read, and why.
+
+        Contract:
+            Each package is remembered once, so it's named in the log once.
+
+        Args:
+            distribution: The package.
+            error: What went wrong.
+
+        Threading:
+            The caller holds the lock.
+        """
+        # Its name can be what isn't readable, so the folder that describes it names it.
+        self._unreadable.setdefault(self._described_in(distribution), str(error))
+
+    @staticmethod
+    def _described_in(distribution: importlib.metadata.Distribution) -> str:
+        """
+        Return the folder that describes a package.
+
+        Args:
+            distribution: The package.
+
+        Returns:
+            str: Such as `.../site-packages/PyYAML-6.0.dist-info`. For a distribution that isn't of Python's own kind,
+                it's the site-packages folder.
+        """
+        # Python has no public name for this folder.
+        return str(getattr(distribution, "_path", None) or distribution.locate_file(""))
+
+    def _warn(self, folder: str, problem: str) -> None:
+        """
+        Name a package in the log that was left out.
+
+        Args:
+            folder: The folder that describes the package. Its name and version are in the folder's name.
+            problem: Why it can't be read.
+
+        Threading:
+            The caller doesn't hold the lock, because the program's own log can ask here again.
+        """
+        logger = InitHelpers.resolve_channel_logger(self, groups=["bind"], system_groups=["aether"], channels="system")
+        logger.warning(
+            f"The installed package in {folder} can't be read ({problem}). Melder leaves it out, and a class from it "
+            "counts with an unknown version. Install the package again.",
+            "package_of",
+        )
+        logger.cleanup()
 
     def _package(self, name: str) -> Optional[InstalledPackage]:
         """
         Return the version and the files of an installed package.
 
         Contract:
-            Reads the list of files the first time, and again when another version is installed. The list is the
-            `RECORD` that installers write; for a package without one, `importlib.metadata` knows the older lists. A
-            package without any list has no files here. Compiled files in `__pycache__` are left out, because no module
-            is ever loaded as one of them.
+            Reads the version and the list of files the first time, and again when another version is installed.
+            Compiled files in `__pycache__` are left out, because no module is ever loaded as one of them.
 
         Args:
             name: The package's name, in any spelling that `importlib.metadata` understands.
 
         Returns:
-            Optional[InstalledPackage]: The package, or None when it isn't installed.
+            Optional[InstalledPackage]: The package, or None when it isn't installed, or can't be read.
 
         Threading:
             The caller holds the lock.
         """
-        try:
-            distribution = importlib.metadata.distribution(name)
-        except importlib.metadata.PackageNotFoundError:
+        # Not `importlib.metadata.distribution(name)`: since Python 3.15 it reads the METADATA itself. So it would raise
+        # here, and nobody could say which folder is broken.
+        distribution = next(iter(importlib.metadata.distributions(name=name)), None)
+        if distribution is None:
             return None
-        version = distribution.version
+        described_in = self._described_in(distribution)
         package = self._packages.get(name)
-        if package is None or package.version != version:
-            record = distribution.read_text("RECORD")
-            if record is None:
-                listed = [str(path) for path in distribution.files or []]
-            else:
-                listed = [row[0] for row in csv.reader(record.splitlines()) if row]
+        if package is not None and package.described_in == described_in:
+            return package
+        try:
             package = self._packages[name] = InstalledPackage(
-                version=version,
+                # A package that doesn't say its version counts as `<package>==None`.
+                version=str(distribution.metadata.get("Version")),
+                described_in=described_in,
                 folder=str(pathlib.Path(str(distribution.locate_file(""))).resolve()),
-                files=frozenset(path for path in listed if "__pycache__" not in path),
+                files=frozenset(path for path in self._listed(distribution) if "__pycache__" not in path),
             )
+        except (OSError, ValueError, csv.Error) as error:
+            self._leave_out(distribution, error)
+            return None
         return package
 
     @staticmethod

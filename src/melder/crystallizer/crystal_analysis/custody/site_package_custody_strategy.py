@@ -262,9 +262,8 @@ class SitePackageCustodyStrategy(SourceCustodyStrategy):
             - `all_distributions` has that one name. Until 0.2.8364 it
               listed every package under the first name.
             - Honest None when no package has the module (vendored
-              trees, path-hacked imports), or when the files that
-              describe the package can't be read: a record must never
-              break the bind that makes it.
+              trees, path-hacked imports, Python's own modules), or
+              when the files that describe the package can't be read.
             - Every call returns a new dict.
 
         Args:
@@ -287,11 +286,7 @@ class SitePackageCustodyStrategy(SourceCustodyStrategy):
                 that it borrows the `InstalledPackages` from.
         """
         self.check_cleaned()
-        try:
-            package, _, version = self._installed_packages.package_of(module_name, module_path).partition("==")
-        except (OSError, ValueError):
-            # The package's own files: one that can't be opened, or whose bytes aren't text.
-            return None
+        package, _, version = self._installed_packages.package_of(module_name, module_path).partition("==")
         if package == "?":
             return None
         return {
@@ -310,16 +305,16 @@ class SitePackageCustodyStrategy(SourceCustodyStrategy):
             a root that cannot be stat'ed records -1. Adding, replacing or
             removing a distribution in a site root changes its directory's
             modification time, so the signature names one state of what is
-            installed there. `CrystalAnalyzer` keeps it with a reused world that
-            carries provenance, so that world is walked again when a site root
-            changes (#331).
+            installed there. `CrystalAnalyzer` keeps it with a reused world whose
+            walk went into an installed package, so that world is walked again
+            when a site root changes (#331).
 
         Raises:
             RuntimeError: If the strategy has been cleaned.
 
         Returns:
             SiteRootSignature: The signature `ModuleAnswerCache` keeps
-            with a world that names an installed package.
+            with such a world.
         """
         self.check_cleaned()
         signature: List[Tuple[str, int]] = []
