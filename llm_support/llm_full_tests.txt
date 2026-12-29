@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: a10d90d0fbb8c7452c0cfeb3348169403b735016f0f452cdeff3dd6c22980aa6
-FILE COUNT: 1341
+SOURCE FINGERPRINT: 5f7a8810b13d7c278bcf470d451f15c5db615de93ce1ed8f4874b164343600ab
+FILE COUNT: 1342
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -1636,7 +1636,7 @@ END FILE: tests/_linked_roots_support.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/_made_up_packages_support.py
-CONTENT SHA256: eae4783673f53df76def3d110feee588ed44e926be2514cf89c472d3ba5dc574
+CONTENT SHA256: 300cbfea416e3455b1e187e8ec57f0f63e948a32fce447d1081bdfca0ea624d2
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -1648,7 +1648,7 @@ import importlib
 import shutil
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, Set
 
 import pytest
 
@@ -1662,7 +1662,8 @@ class MadeUpSite:
     Contract:
         - Its packages can be imported, and `importlib.metadata` finds them beside the real ones.
         - A `SpellCodeDigest` takes what is in it for installed code.
-        - `end()` forgets every module that was imported from it. The fixture's `monkeypatch` undoes the rest.
+        - `end()` forgets every module of its packages, also one that another module has imported. The fixture's
+          `monkeypatch` undoes the rest.
     """
 
     def __init__(self, folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1675,7 +1676,7 @@ class MadeUpSite:
         """
         self.folder: Path = folder / "site-packages"
         self.folder.mkdir()
-        self._modules: List[str] = []
+        self._first_names: Set[str] = set()
         monkeypatch.syspath_prepend(str(self.folder))
         real = SpellCodeDigest._discover_site_roots()
         root = str(self.folder.resolve()) + ("\\" if sys.platform == "win32" else "/")
@@ -1699,6 +1700,7 @@ class MadeUpSite:
         for path, text in files.items():
             (self.folder / path).parent.mkdir(parents=True, exist_ok=True)
             (self.folder / path).write_text(text, encoding="utf-8")
+            self._first_names.add(path.split("/")[0].removesuffix(".py"))
         if listed:
             rows = [f"{info.name}/METADATA,,", *(f"{path},sha256=made-up,1" for path in files), f"{info.name}/RECORD,,"]
             (info / "RECORD").write_text("\n".join(rows) + "\n", encoding="utf-8")
@@ -1707,9 +1709,20 @@ class MadeUpSite:
                                                 encoding="utf-8")
         importlib.invalidate_caches()
 
+    def add_loose(self, name: str) -> None:
+        """
+        Put an empty module into the folder that no package lists, like somebody who copies one there by hand.
+
+        Args:
+            name: Its name.
+        """
+        (self.folder / f"{name}.py").write_text("", encoding="utf-8")
+        self._first_names.add(name)
+        importlib.invalidate_caches()
+
     def load(self, module: str) -> Any:
         """
-        Import a module, and remember to forget it.
+        Import a module, as a program would.
 
         Args:
             module: Its name.
@@ -1717,17 +1730,14 @@ class MadeUpSite:
         Returns:
             Any: The module.
         """
-        loaded = importlib.import_module(module)
-        parts = module.split(".")
-        self._modules += [".".join(parts[:end]) for end in range(1, len(parts) + 1)]
-        return loaded
+        return importlib.import_module(module)
 
     def reload(self, module: str) -> Any:
         """
         Load a module again, as a program does after an upgrade.
 
         Args:
-            module: The name of a module that `load` has imported.
+            module: The name of a module that has been imported.
 
         Returns:
             Any: The same module object, with what is in its file now.
@@ -1735,10 +1745,10 @@ class MadeUpSite:
         return importlib.reload(sys.modules[module])
 
     def end(self) -> None:
-        """Forget every module that was imported from the folder."""
-        for module in self._modules:
-            sys.modules.pop(module, None)
-        self._modules.clear()
+        """Forget every module that was imported from the folder, whoever has imported it."""
+        for module in [name for name in sys.modules if name.partition(".")[0] in self._first_names]:
+            del sys.modules[module]
+        self._first_names.clear()
 ================================================================================
 END FILE: tests/_made_up_packages_support.py
 ================================================================================
@@ -84083,7 +84093,7 @@ END FILE: tests/component/melder/spellbook/test_spellbook_component_notch_seam_c
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_one_package_lookup_for_all_books.py
-CONTENT SHA256: 3b6c5b7f4b89b7348237a1bf54c3459af1d4cc4b5b2748fbb3c1616e7963cc43
+CONTENT SHA256: 250cd49651ad5f29f0ed35238236990545b5a9d2bf0efcdfc24a52218feaaa1b
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -84095,7 +84105,7 @@ Now the Aether owns the answers, and ends them.
 """
 import importlib.metadata
 from pathlib import Path
-from typing import Callable, Dict, Iterator, List, Tuple
+from typing import Callable, Iterable, Iterator, List, Tuple
 
 import pytest
 
@@ -84146,14 +84156,15 @@ def two_versions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Tu
 def searches(classes: List[type], monkeypatch: pytest.MonkeyPatch) -> List[int]:
     """One entry for each search of all installed packages."""
     log: List[int] = []
-    search: Callable[[], Dict[str, List[str]]] = importlib.metadata.packages_distributions
+    search: Callable[..., Iterable[importlib.metadata.Distribution]] = importlib.metadata.distributions
 
-    def counted() -> Dict[str, List[str]]:
-        """Search as usual, and write it down."""
-        log.append(1)
-        return search()
+    def counted(**chosen: str) -> Iterable[importlib.metadata.Distribution]:
+        """Search as usual, and write it down when it's for all of them, and not for one by its name."""
+        if not chosen:
+            log.append(1)
+        return search(**chosen)
 
-    monkeypatch.setattr(importlib.metadata, "packages_distributions", counted)
+    monkeypatch.setattr(importlib.metadata, "distributions", counted)
     return log
 
 
@@ -173495,6 +173506,194 @@ def test_a_class_that_moves_to_another_root_keeps_its_package_in_the_record(site
     assert recorded_package(client_id, "cloudy.storage") == ("cloudy-storage", "3.5")
 ================================================================================
 END FILE: tests/integration/melder/crystallizer/test_saved_class_names_its_package_integration.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/integration/melder/crystallizer/test_saved_class_names_the_packages_it_uses_integration.py
+CONTENT SHA256: e2f2aff7cab611fc1fe349756c2fe84cc88332f8fc68bad8314fac412e4c3d1a
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Integration: a saved class names the installed packages that its modules import (GitHub #530).
+
+Since 2026-07-19, the Crystallizer doesn't read into installed packages, to save time. Their names and versions were to
+stay in the record of a class. But only a class that comes from a package itself had them.
+"""
+import site as interpreter_site
+from pathlib import Path
+from typing import Dict, Iterator, Tuple
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.crystallizer.configuration.crystallizer_configuration import CrystallizerConfiguration
+from melder.crystallizer.crystal_analysis.crystal_analyzer import CrystalAnalyzer
+from melder.crystallizer.crystal_analysis.module_answer_cache import ModuleAnswerCache
+from tests._made_up_packages_support import MadeUpSite
+from tests._made_up_programs_support import MadeUpProgram
+from tests._threads_beside_changes_support import new_book, reset_aether
+
+
+def imports() -> Dict[str, Dict[str, str]]:
+    """
+    Name the ways in which a class needs `cloudy.storage`, which comes from `cloudy-storage`.
+
+    Returns:
+        Dict[str, Dict[str, str]]: For each way, the files of the program. The class that gets bound is `shop.main.A`.
+    """
+    return {
+        "at the top": {"shop/main.py": "from cloudy.storage import Client\nclass A: ...\n"},
+        "in a method": {"shop/main.py": "class A:\n    def go(self):\n        import cloudy.storage\n"},
+        "under TYPE_CHECKING": {
+            "shop/main.py": "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n"
+                            "    from cloudy.storage import Client\nclass A: ...\n",
+        },
+        "in another module that the class needs": {
+            "shop/near.py": "import cloudy.storage\n", "shop/main.py": "import shop.near\nclass A: ...\n",
+        },
+    }
+
+
+@pytest.fixture
+def program(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[MadeUpProgram]:
+    """A program of the user's own."""
+    made_up = MadeUpProgram(tmp_path, monkeypatch)
+    yield made_up
+    made_up.forget()
+
+
+@pytest.fixture
+def site(program: MadeUpProgram, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[MadeUpSite]:
+    """
+    Two packages that share the first name `cloudy`, and an Aether whose Crystallizer records with its default settings.
+
+    The Aether comes last, because the Crystallizer looks where the user's modules and the packages are when it's
+    switched on.
+    """
+    made_up = MadeUpSite(tmp_path, monkeypatch)
+    real = interpreter_site.getsitepackages()
+    monkeypatch.setattr(interpreter_site, "getsitepackages", lambda: [str(made_up.folder), *real])
+    made_up.install("cloudy-api-core", "2.0", {"cloudy/api_core/__init__.py": "class Core: ...\n"})
+    made_up.install("cloudy-storage", "3.5", {"cloudy/storage/__init__.py": "class Client: ...\n"})
+    _forget_modules()
+    reset_aether()
+    Aether().crystallizer.activate(CrystallizerConfiguration().with_defaults().activate())
+    yield made_up
+    made_up.end()
+    program.forget()
+    _forget_modules()
+    reset_aether()
+
+
+def _forget_modules() -> None:
+    """Drop what the Crystallizer remembers about modules between two saves."""
+    ModuleAnswerCache._clear_for_tests()
+    CrystalAnalyzer._clear_memoized_module_facts_for_tests()
+
+
+def _dynamic_book() -> Spellbook:
+    """
+    Make the first Spellbook of a dynamic frame.
+
+    Returns:
+        Spellbook: The Book. Only what a dynamic frame binds is recorded.
+    """
+    book = new_book("saved")
+    book.configure_aether_frame(
+        system_state="dynamic", disposal=None, disposal_method_names=None, rift_enabled=False, ai_native=False,
+    )
+    return book
+
+
+def _packages(spell_id: str) -> Dict[str, Tuple[object, object]]:
+    """
+    Read which packages the record of a class names.
+
+    Args:
+        spell_id: The class's spell_id.
+
+    Returns:
+        Dict[str, Tuple[object, object]]: For each module, the name and the version of its package.
+    """
+    crystal = Aether().crystallizer.get_spell_crystal(spell_id)
+    assert crystal is not None
+    named: Dict[str, Dict[str, object]] = crystal.describe()["distribution_provenance"]
+    return {module: (told["distribution_name"], told["distribution_version"]) for module, told in named.items()}
+
+
+@pytest.mark.parametrize("way", imports())
+def test_a_saved_class_did_not_name_the_packages_that_it_uses(
+        program: MadeUpProgram, site: MadeUpSite, way: str,
+) -> None:
+    """However it imports them. Python's own modules come from no package, so they aren't named."""
+    program.write({"shop/__init__.py": "", **imports()[way]})
+    shop = program.load("shop.main")
+
+    spell_id = _dynamic_book().bind(spell=shop.A, existence="unique")
+
+    assert _packages(spell_id) == {"cloudy.storage": ("cloudy-storage", "3.5")}
+
+
+def test_every_package_is_named_and_a_loose_module_is_not(program: MadeUpProgram, site: MadeUpSite) -> None:
+    """Somebody has copied `loose.py` into the folder of the packages. No package has it, so nothing is made up."""
+    site.add_loose("loose")
+    program.write({
+        "shop/__init__.py": "",
+        "shop/main.py": "import json\nimport loose\nimport cloudy.api_core\nimport cloudy.storage\nclass A: ...\n",
+    })
+
+    spell_id = _dynamic_book().bind(spell=program.load("shop.main").A, existence="unique")
+
+    assert _packages(spell_id) == {
+        "cloudy.api_core": ("cloudy-api-core", "2.0"), "cloudy.storage": ("cloudy-storage", "3.5"),
+    }
+
+
+def test_the_next_class_of_the_same_module_names_the_same_packages(program: MadeUpProgram, site: MadeUpSite) -> None:
+    """What was found out about its module is used again."""
+    program.write({
+        "shop/__init__.py": "", "shop/main.py": "import cloudy.storage\nclass A: ...\nclass B:\n    number = 2\n",
+    })
+    shop, book = program.load("shop.main"), _dynamic_book()
+
+    ids = [book.bind(spell=kind, existence="unique") for kind in (shop.A, shop.B)]
+
+    assert _packages(ids[0]) == _packages(ids[1]) == {"cloudy.storage": ("cloudy-storage", "3.5")}
+
+
+def test_after_an_upgrade_the_record_names_the_version_that_the_program_has_loaded(
+        program: MadeUpProgram, site: MadeUpSite,
+) -> None:
+    """The old code goes on running until its module is loaded again."""
+    program.write({
+        "shop/__init__.py": "",
+        "shop/main.py": "import cloudy.storage\nclass A: ...\nclass B:\n    number = 2\nclass C:\n    number = 3\n",
+    })
+    shop, book = program.load("shop.main"), _dynamic_book()
+    before = book.bind(spell=shop.A, existence="unique")
+
+    site.install("cloudy-storage", "4.0", {"cloudy/storage/__init__.py": "class Client:\n    version = 4\n"})
+    still_old = book.bind(spell=shop.B, existence="unique")
+    site.reload("cloudy.storage")
+    loaded_again = book.bind(spell=shop.C, existence="unique")
+
+    versions = [_packages(spell_id)["cloudy.storage"][1] for spell_id in (before, still_old, loaded_again)]
+    assert versions == ["3.5", "3.5", "4.0"]
+
+
+def test_a_broken_package_stopped_the_bind_of_a_class_from_another_one(site: MadeUpSite) -> None:
+    """The class is bound and saved with its own package, and a class of the broken one is bound, too (GitHub #538)."""
+    site.install("broken", "1.0", {"broken/__init__.py": "class Thing: ...\n"})
+    (site.folder / "broken-1.0.dist-info" / "RECORD").write_bytes(b"broken/caf\xe9.py,,\n")
+    book = _dynamic_book()
+
+    client_id = book.bind(spell=site.load("cloudy.storage").Client, existence="unique")
+    thing_id = book.bind(spell=site.load("broken").Thing, existence="unique")
+
+    assert _packages(client_id) == {"cloudy.storage": ("cloudy-storage", "3.5")}
+    assert _packages(thing_id) == {}
+================================================================================
+END FILE: tests/integration/melder/crystallizer/test_saved_class_names_the_packages_it_uses_integration.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_spell_crystal_integration.py
@@ -335993,7 +336192,7 @@ END FILE: tests/unit/melder/crystallizer/crystal_analysis/test_custody_strategie
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/crystal_analysis/test_distribution_provenance.py
-CONTENT SHA256: e151ab944c8337b8a5cce38ac45f0af3d6210ffe0c284dd9413fdbead25e2c3e
+CONTENT SHA256: da3c3a48d75fc7d0220e37a7e98cdc6e7a1c49c0cd274aebde07e3d06fd825f8
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -336004,7 +336203,7 @@ Since 0.2.8365 the verb asks `InstalledPackages`, as the spell_id does (GitHub #
 """
 import importlib.metadata
 from pathlib import Path
-from typing import Dict, Iterator, List
+from typing import Callable, Iterable, Iterator, List
 
 import pytest
 
@@ -336100,13 +336299,15 @@ def test_a_package_named_like_its_import_is_found_without_a_search_of_all_packag
 ) -> None:
     """That search took most of the first save of a class from an installed package."""
     searches: List[int] = []
+    search: Callable[..., Iterable[importlib.metadata.Distribution]] = importlib.metadata.distributions
 
-    def counted() -> Dict[str, List[str]]:
-        """Write down that somebody has searched, and find nothing."""
-        searches.append(1)
-        return {}
+    def counted(**chosen: str) -> Iterable[importlib.metadata.Distribution]:
+        """Search as usual, and write it down when it's for all of them, and not for one by its name."""
+        if not chosen:
+            searches.append(1)
+        return search(**chosen)
 
-    monkeypatch.setattr(importlib.metadata, "packages_distributions", counted)
+    monkeypatch.setattr(importlib.metadata, "distributions", counted)
     strategy = SitePackageCustodyStrategy(tuple())
 
     payload = strategy.harvest_provenance(module_name="pytest", module_path=None)
@@ -359606,7 +359807,7 @@ END FILE: tests/unit/melder/spellbook/bind/test_binding_manifest.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/bind/test_installed_packages.py
-CONTENT SHA256: 8b36b9495c8e15ace438232de372132f1aedce726fc3654ec536b5e613335cda
+CONTENT SHA256: 47cf9468787f2cc78483f2edc67a05442524976c6a213765208f73004111cb13
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -359616,13 +359817,16 @@ The version of that package counts for the spell id of a class (D6). Until 0.2.8
 name was looked at. So a class from `google.cloud.storage` counted with the version of `google-api-core`, and one from
 `attrs` with that of a package that is called `attr`. And every Book searched all installed packages again.
 """
+import importlib
 import importlib.metadata
+import logging
 import threading
 from pathlib import Path
-from typing import Callable, Dict, Iterator, List
+from typing import Callable, Dict, Iterable, Iterator, List, Optional
 
 import pytest
 
+from melder.aether.aether import Aether
 from melder.aether.spellbook.bind.installed_packages import InstalledPackages
 from melder.aether.spellbook.bind.spell_code_digest import SpellCodeDigest
 from tests._made_up_packages_support import MadeUpSite
@@ -359650,15 +359854,56 @@ def packages() -> Iterator[InstalledPackages]:
 def searches(monkeypatch: pytest.MonkeyPatch) -> List[int]:
     """One entry for each search of all installed packages."""
     log: List[int] = []
-    search: Callable[[], Dict[str, List[str]]] = importlib.metadata.packages_distributions
+    search: Callable[..., Iterable[importlib.metadata.Distribution]] = importlib.metadata.distributions
 
-    def counted() -> Dict[str, List[str]]:
-        """Search as usual, and write it down."""
-        log.append(1)
-        return search()
+    def counted(**chosen: str) -> Iterable[importlib.metadata.Distribution]:
+        """Search as usual, and write it down when it's for all of them, and not for one by its name."""
+        if not chosen:
+            log.append(1)
+        return search(**chosen)
 
-    monkeypatch.setattr(importlib.metadata, "packages_distributions", counted)
+    monkeypatch.setattr(importlib.metadata, "distributions", counted)
     return log
+
+
+def damages() -> Dict[str, Dict[str, Optional[bytes]]]:
+    """
+    Name the ways in which the files that describe a package can be broken.
+
+    Returns:
+        Dict[str, Dict[str, Optional[bytes]]]: For each way, what is in a file then. None means that it's gone.
+    """
+    return {
+        "a list that isn't text": {"RECORD": b"broken/__init__.py,,\nbroken/caf\xe9.py,,\n"},
+        "a list with a quote that never ends": {"RECORD": b'"broken/__init__.py,,\n' + b"broken/more.py,,\n" * 9000},
+        "a METADATA that isn't text": {"METADATA": b"Metadata-Version: 2.1\nName: caf\xe9\nVersion: 1.0\n"},
+        "no METADATA": {"METADATA": None},
+        "an empty METADATA": {"METADATA": b""},
+        "nothing at all": {"METADATA": None, "RECORD": None},
+        "no version": {"METADATA": b"Metadata-Version: 2.1\nName: broken\n"},
+        "no name": {"METADATA": b"Metadata-Version: 2.1\nVersion: 1.0\n"},
+    }
+
+
+def install_broken(site: MadeUpSite, way: str) -> Path:
+    """
+    Install a package, and break it.
+
+    Args:
+        site: Where to install it.
+        way: The name of the damage.
+
+    Returns:
+        Path: The folder that describes it.
+    """
+    site.install("broken", "1.0", {"broken/__init__.py": EMPTY})
+    folder = site.folder / "broken-1.0.dist-info"
+    for name, content in damages()[way].items():
+        if content is None:
+            (folder / name).unlink()
+        else:
+            (folder / name).write_bytes(content)
+    return folder
 
 
 # --- which package it is
@@ -359936,6 +360181,213 @@ def test_after_its_end_it_answers_nothing_and_a_second_end_does_nothing() -> Non
 
     with pytest.raises(RuntimeError, match="cleaned"):
         ended.package_of("pytest")
+
+
+# --- a package that can't be read
+
+
+@pytest.mark.parametrize("way", damages())
+def test_a_broken_package_stopped_the_lookup_of_another_one(
+        site: MadeUpSite, packages: InstalledPackages, way: str,
+) -> None:
+    """The import of `fine-tools` has another name, so all packages are searched, the broken one too (GitHub #538)."""
+    site.install("fine-tools", "2.0", {"finer/__init__.py": EMPTY})
+    install_broken(site, way)
+    site.load("finer")
+
+    assert packages.package_of("finer") == "fine-tools==2.0"
+
+
+@pytest.mark.parametrize("way, answer", [
+    ("a list that isn't text", "?==?"),
+    ("a list with a quote that never ends", "?==?"),
+    ("a METADATA that isn't text", "?==?"),
+    ("no version", "broken==None"),
+])
+def test_a_module_of_a_broken_package_counts_with_an_unknown_version(
+        site: MadeUpSite, packages: InstalledPackages, way: str, answer: str,
+) -> None:
+    """Python loads it all the same. Once the package is installed again, the module counts with it."""
+    install_broken(site, way)
+    site.load("broken")
+    assert packages.package_of("broken") == answer
+
+    site.install("broken", "1.1", {"broken/__init__.py": EMPTY})
+    site.reload("broken")
+
+    assert packages.package_of("broken") == "broken==1.1"
+
+
+@pytest.mark.parametrize("way", ["no METADATA", "an empty METADATA", "nothing at all"])
+def test_a_module_of_a_package_without_metadata_is_answered(
+        site: MadeUpSite, packages: InstalledPackages, way: str,
+) -> None:
+    """The folder's name still names the package on Python 3.14. Python 3.15 refuses to read it."""
+    install_broken(site, way)
+    site.load("broken")
+
+    assert packages.package_of("broken") in ("broken==None", "?==?")
+
+
+def test_a_package_without_a_name_stopped_the_lookup_of_its_neighbors(
+        site: MadeUpSite, packages: InstalledPackages,
+) -> None:
+    """A leftover without its METADATA, whose files share a first name with those of another package."""
+    site.install("shared-a", "1.0", {"made_up_shared/a.py": EMPTY})
+    site.install("shared-b", "1.0", {"made_up_shared/b.py": EMPTY})
+    (site.folder / "shared_b-1.0.dist-info" / "METADATA").unlink()
+    site.load("made_up_shared.a")
+
+    assert packages.package_of("made_up_shared.a") == "shared-a==1.0"
+
+
+class Listener(logging.Handler):
+    """A logger's handler that keeps each message, and asks the lookup something while it's called."""
+
+    def __init__(self, asks: Callable[[], object]) -> None:
+        """
+        Start without a message.
+
+        Args:
+            asks: What to do at each message.
+        """
+        super().__init__()
+        self._asks = asks
+        self.messages: List[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        """
+        Keep a message.
+
+        Args:
+            record: What was logged.
+        """
+        self.messages.append(f"{record.levelname}: {record.getMessage()}")
+        self._asks()
+
+
+@pytest.fixture
+def listener(packages: InstalledPackages) -> Iterator[Listener]:
+    """The log that a program has given to Melder. It asks the same lookup back, as a program's own handler may."""
+    heard = Listener(lambda: packages.package_of("made_up_nothing"))
+    logger = logging.Logger("a program's own")
+    logger.addHandler(heard)
+    Aether._reset_singleton_for_tests()
+    aether = Aether()
+    configuration = aether.create_configuration().with_channel_logger_activation_enabled(True)
+    aether.activate(configuration.with_default_logger(logger).activate())
+    yield heard
+    Aether._reset_singleton_for_tests()
+
+
+@pytest.mark.parametrize("way, error", [
+    ("a list that isn't text", "'utf-8' codec can't decode byte 0xe9"),
+    ("a METADATA that isn't text", "'utf-8' codec can't decode byte 0xe9"),
+    ("no name", "its METADATA has no name"),
+])
+def test_one_warning_names_the_package_that_was_left_out(
+        site: MadeUpSite, packages: InstalledPackages, listener: Listener, way: str, error: str,
+) -> None:
+    """Whoever reads the log can repair it. Later searches meet the same package, and say nothing more."""
+    folder = install_broken(site, way)
+    site.load("broken")
+    packages.package_of("broken")
+    for number in range(3):
+        site.install(f"installed-as-{number}", "1.0", {f"made_up_{number}/__init__.py": EMPTY})
+        site.load(f"made_up_{number}")
+        packages.package_of(f"made_up_{number}")
+
+    assert len(listener.messages) == 1
+    assert listener.messages[0].startswith("WARNING: ")
+    assert str(folder) in listener.messages[0] and error in listener.messages[0]
+    assert "Install the package again" in listener.messages[0]
+
+
+def test_a_package_that_an_upgrade_breaks_is_named_too(
+        site: MadeUpSite, packages: InstalledPackages, listener: Listener,
+) -> None:
+    """All packages have been searched by then, and this one was fine."""
+    site.install("installed-otherwise", "1.0", {"made_up_fine/__init__.py": EMPTY})
+    site.load("made_up_fine")
+    assert packages.package_of("made_up_fine") == "installed-otherwise==1.0"
+
+    site.install("installed-otherwise", "2.0", {"made_up_fine/__init__.py": EMPTY})
+    folder = site.folder / "installed_otherwise-2.0.dist-info"
+    (folder / "RECORD").write_bytes(b"made_up_fine/caf\xe9.py,,\n")
+    site.reload("made_up_fine")
+
+    assert packages.package_of("made_up_fine") == "?==?"
+    assert len(listener.messages) == 1 and str(folder) in listener.messages[0]
+
+
+def test_nothing_is_said_when_every_package_can_be_read(
+        site: MadeUpSite, packages: InstalledPackages, listener: Listener,
+) -> None:
+    """The packages that are installed here are fine, and so is this one."""
+    site.install("installed-otherwise", "1.0", {"made_up_fine/__init__.py": EMPTY})
+    site.load("made_up_fine")
+
+    assert packages.package_of("made_up_fine") == "installed-otherwise==1.0"
+    assert listener.messages == []
+
+
+# --- what it finds
+
+
+def test_the_list_that_older_installers_wrote_counts_too(site: MadeUpSite, packages: InstalledPackages) -> None:
+    """Before there was a RECORD, setuptools wrote `installed-files.txt` into an `.egg-info` folder."""
+    site.install("shared-a", "1.0", {"made_up_shared/a.py": EMPTY})
+    (site.folder / "made_up_shared" / "b.py").write_text(EMPTY, encoding="utf-8")
+    info = site.folder / "shared_b-2.0.egg-info"
+    info.mkdir()
+    (info / "PKG-INFO").write_text("Metadata-Version: 1.0\nName: shared-b\nVersion: 2.0\n", encoding="utf-8")
+    (info / "installed-files.txt").write_text("../made_up_shared/b.py\nPKG-INFO\n", encoding="utf-8")
+    importlib.invalidate_caches()
+    site.load("made_up_shared.b")
+
+    assert packages.package_of("made_up_shared.b") == "shared-b==2.0"
+
+
+def test_it_finds_the_same_packages_as_python(packages: InstalledPackages) -> None:
+    """Held against `packages_distributions`, for every name that something installed here can be imported by."""
+    found = importlib.metadata.packages_distributions()
+    expected = {name: sorted(set(behind)) for name, behind in found.items() if name.isidentifier()}
+
+    assert len(expected) > 20
+    assert {name: packages._names_behind(name) for name in expected} == expected
+
+
+def test_a_package_is_read_once_until_another_version_is_installed(
+        site: MadeUpSite, packages: InstalledPackages, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every save asks again about each module that isn't loaded. Its answer isn't kept, but the package is."""
+    reads: List[str] = []
+    read = importlib.metadata.Distribution.metadata.fget
+
+    def noted(package: importlib.metadata.Distribution) -> importlib.metadata.PackageMetadata:
+        """Read a package's METADATA, and write down whose it was."""
+        told = read(package)
+        reads.append(told["Name"])
+        return told
+
+    files = {"made_up_tool/__init__.py": EMPTY, "made_up_tool/late.py": EMPTY}
+    late = (site.folder / "made_up_tool" / "late.py").resolve()
+    site.install("made-up-tool", "1.0", files)
+    monkeypatch.setattr(importlib.metadata.Distribution, "metadata", property(noted))
+    assert {packages.package_of("made_up_tool.late", late) for _ in range(3)} == {"made_up_tool==1.0"}
+    assert reads == ["made-up-tool"]
+
+    site.install("made-up-tool", "2.0", files)
+    assert {packages.package_of("made_up_tool.late", late) for _ in range(3)} == {"made_up_tool==2.0"}
+    assert reads == ["made-up-tool"] * 2
+
+
+def test_a_module_of_python_itself_is_answered_without_a_search(
+        packages: InstalledPackages, searches: List[int],
+) -> None:
+    """No package has it. Every one that was asked for cost a search of all packages."""
+    assert {packages.package_of(module) for module in ("typing", "collections.abc", "sys")} == {"?==?"}
+    assert searches == []
 
 
 # --- the digest that asks it
@@ -360671,7 +361123,7 @@ END FILE: tests/unit/melder/spellbook/bind/test_spell_code_digest.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/bind/test_spell_code_digest_libraries.py
-CONTENT SHA256: a56b24a079e8e0ea596d6d3f3c3e573c65d9cde3dac33d357b9ea3a421b16765
+CONTENT SHA256: 41d59eaafc36b3e74b8327e7f39cf2483d685112bd8a693b56d585bb0a8b2eef
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -360734,9 +361186,16 @@ def test_an_application_class_over_an_installed_base_digests_its_own_code_and_na
     changed = _world(source.replace("return 1", "return 2"), {"Base": Version})["Mine"]
     installed = SpellCodeDigest().spell_id(mine)
     assert installed != SpellCodeDigest().spell_id(changed)
-    real_version = importlib.metadata.Distribution.version.fget
-    monkeypatch.setattr(importlib.metadata.Distribution, "version",
-                        property(lambda self: "99.0" if self.name == "packaging" else real_version(self)))
+    read = importlib.metadata.Distribution.metadata.fget
+
+    def upgraded(package: importlib.metadata.Distribution) -> importlib.metadata.PackageMetadata:
+        """Say that another version of `packaging` is installed."""
+        told = read(package)
+        if told["Name"] == "packaging":
+            told.replace_header("Version", "99.0")
+        return told
+
+    monkeypatch.setattr(importlib.metadata.Distribution, "metadata", property(upgraded))
     assert SpellCodeDigest().spell_id(mine) != installed
 
 

@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 985b7be345f65f7a29da5495117311067faf380a9b2404b28abeae68a7239036
+SOURCE FINGERPRINT: 1c6cfac5276ea58b7d0a88d6445463d924b5ef22bc1e172057380651d8e4c0fa
 FILE COUNT: 603
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 20a32d992c66b22ce0dd7acf7336202ddc52b9e046af90f218a7a1f0d2bab675
+CONTENT SHA256: e8483a28aa8ebf244f5e020a12b06d33d5475f44e69dc02c6fb846349022180c
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8367"
+__version__ = "0.2.8368"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -84845,18 +84845,20 @@ END FILE: src/melder/aether/spellbook/bind/binding_manifest.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/bind/installed_packages.py
-CONTENT SHA256: 797e5f3e35d853c051f9a950ce5cf08da01c6a4d16db130e4b249b556f51b12a
+CONTENT SHA256: b3de1a2a2d63aa252c179fa8d58ca815dbd3913f2b15f937b36d499061a6ab02
 SOURCE ENCODING: utf-8
 ================================================================================
 import csv
 import importlib.metadata
+import inspect
 import pathlib
 import sys
 import threading
 import types
-from typing import TYPE_CHECKING, ClassVar, Dict, FrozenSet, List, NamedTuple, Optional, Tuple
+from typing import TYPE_CHECKING, ClassVar, Dict, FrozenSet, List, NamedTuple, Optional, Set, Tuple
 
 from melder.utilities.general_base.cleanable import Cleanable
+from melder.utilities.helpers.init_helpers import InitHelpers
 
 if TYPE_CHECKING:
     from importlib.machinery import ModuleSpec
@@ -84871,6 +84873,8 @@ class InstalledPackage(NamedTuple):
 
     Attributes:
         version: The version that is installed.
+        described_in: The folder that describes the package, such as `PyYAML-6.0.dist-info`. An installer names it after
+            the version, so it shows whether another one has been installed since.
         folder: The folder that the package's files are listed from, resolved. That's its site-packages folder.
         files: The listed files, relative to that folder and with "/" between the parts.
 
@@ -84885,6 +84889,7 @@ class InstalledPackage(NamedTuple):
     """
 
     version: str
+    described_in: str
     folder: str
     files: FrozenSet[str]
 
@@ -84914,11 +84919,17 @@ class InstalledPackages(Cleanable):
         - All installed packages are searched only when the one with the import's own name doesn't hold the module, and
           once for all. A first name that this search didn't find starts one more search, because its package may have
           been installed since. After that, it stays unknown.
+        - A module of Python itself comes from no package, so nothing is searched for it.
+        - A package that can't be read is left out: one of the files that describe it can't be opened or isn't text, or
+          the search finds no name in it. It stops no answer about another one, and a module that comes from it is
+          `UNKNOWN`. One warning names it, in the log that the program has given to Melder. Until 0.2.8367, the search
+          was Python's own, which stops at such a package, so the bind of a class from another one failed (GitHub #538).
 
     Threading / Concurrency:
         `package_of` can be called from any thread. An answer that is there is one dictionary read without a lock.
         `_lock` is a leaf that is held for a look-up, so threads that ask at once wait for one search. The look-up reads
-        package files and `sys.modules`, and calls nothing of Melder's.
+        package files and `sys.modules`, and calls nothing of Melder's. A warning is written after it, without the lock,
+        because the program's own log can ask here again.
 
     Lifecycle / Cleanup:
         Made by the `Aether`, which ends it right after its frames, when none of their Books asks any more. Every
@@ -84945,7 +84956,7 @@ class InstalledPackages(Cleanable):
         Melder kernel machinery: read it to understand the runtime, do not drive it directly.
     """
 
-    __slots__ = Cleanable.__slots__ + ["_lock", "_answers", "_packages", "_names"]
+    __slots__ = Cleanable.__slots__ + ["_lock", "_answers", "_packages", "_names", "_unreadable"]
 
     # The answer for a module of no package.
     UNKNOWN: ClassVar[str] = "?==?"
@@ -84955,9 +84966,9 @@ class InstalledPackages(Cleanable):
         Start without any answer. Nothing is read before the first question.
 
         Contract:
-            Owns its lock and three dictionaries: the answer for each module with the `__spec__` of the load that it
-            was made for, what was read about each package, and the names of the packages behind the first part of an
-            import name.
+            Owns its lock and four dictionaries: the answer for each module with the `__spec__` of the load that it
+            was made for, what was read about each package, the names of the packages behind the first part of an
+            import name, and what is wrong with each package that can't be read, by the folder that describes it.
 
         Returns:
             None.
@@ -84967,6 +84978,7 @@ class InstalledPackages(Cleanable):
         self._answers: Dict[str, Tuple[str, Optional[ModuleSpec]]] = {}
         self._packages: Dict[str, InstalledPackage] = {}
         self._names: Dict[str, List[str]] = {}
+        self._unreadable: Dict[str, str] = {}
 
     def cleanup(self) -> None:
         """
@@ -84990,6 +85002,7 @@ class InstalledPackages(Cleanable):
             del self._answers
             del self._packages
             del self._names
+            del self._unreadable
         del self._lock
 
     def package_of(self, module: str, file: Optional[pathlib.Path] = None) -> str:
@@ -85015,7 +85028,8 @@ class InstalledPackages(Cleanable):
 
         Threading:
             Without a lock when the answer is there. Otherwise it's looked up under the lock. A thread that waited for
-            the same module finds everything read, and works out the same answer.
+            the same module finds everything read, and works out the same answer. The packages that this look-up had to
+            leave out are taken from the list under the lock, and named in the log after it.
         """
         self.check_cleaned()
         loaded = sys.modules.get(module)
@@ -85025,9 +85039,13 @@ class InstalledPackages(Cleanable):
         if known is None or (spec is not None and known[1] is not spec):
             with self._lock:
                 self.check_cleaned()
+                reported = len(self._unreadable)
                 known = (self._look_up(module, file), spec)
                 if loaded is not None:
                     self._answers[module] = known
+                left_out = list(self._unreadable.items())[reported:]
+            for folder, problem in left_out:
+                self._warn(folder, problem)
         return known[0]
 
     def _look_up(self, module: str, file: Optional[pathlib.Path]) -> str:
@@ -85045,6 +85063,8 @@ class InstalledPackages(Cleanable):
             The caller holds the lock.
         """
         first_name = module.partition(".")[0]
+        if first_name in sys.stdlib_module_names:
+            return self.UNKNOWN
         file = self._file_of(module) or file
         answers: List[str] = []
 
@@ -85081,47 +85101,182 @@ class InstalledPackages(Cleanable):
             The caller holds the lock.
         """
         if first_name not in self._names:
-            for name, packages in importlib.metadata.packages_distributions().items():
-                self._names[name] = packages
+            self._names.update(self._search())
             self._names.setdefault(first_name, [])
         return sorted(set(self._names[first_name]))
+
+    def _search(self) -> Dict[str, List[str]]:
+        """
+        Read from every installed package what it can be imported by.
+
+        Contract:
+            Finds what Python's `packages_distributions` finds, but leaves out a package that it can't read, where that
+            one stops. It takes about a third of the time, because it doesn't look whether each listed file is there.
+
+        Returns:
+            Dict[str, List[str]]: The first parts of import names, each with the names of its packages. A package is
+                there twice when the search path leads to it twice.
+
+        Threading:
+            The caller holds the lock.
+        """
+        found: Dict[str, List[str]] = {}
+        for distribution in importlib.metadata.distributions():
+            try:
+                package = distribution.metadata.get("Name")
+                if not package:
+                    raise ValueError("its METADATA has no name")
+                first_names = self._first_names_of(distribution)
+            except (OSError, ValueError, csv.Error) as error:
+                self._leave_out(distribution, error)
+                continue
+            for first_name in first_names:
+                found.setdefault(first_name, []).append(package)
+        return found
+
+    @classmethod
+    def _first_names_of(cls, distribution: importlib.metadata.Distribution) -> Set[str]:
+        """
+        Return the first parts of the names that a package can be imported by.
+
+        Contract:
+            Some packages say it themselves, in `top_level.txt`. For the others, it's everything at the top of their
+            list of files. That has names that nobody can import, such as `PyYAML-6.0.dist-info`. They do no harm,
+            because nobody asks for them.
+
+        Args:
+            distribution: The package.
+
+        Returns:
+            Set[str]: Such as `yaml` and `_yaml` for PyYAML.
+
+        Raises:
+            OSError: If one of its files can't be opened.
+            ValueError: If one of them isn't text.
+            csv.Error: If its list of files is no table.
+        """
+        declared = (distribution.read_text("top_level.txt") or "").split()
+        if declared:
+            return set(declared)
+        first_names: Set[str] = set()
+        for path in cls._listed(distribution):
+            folder, inside, _ = path.partition("/")
+            first_names.add(folder if inside else inspect.getmodulename(path) or path)
+        return first_names
+
+    @staticmethod
+    def _listed(distribution: importlib.metadata.Distribution) -> List[str]:
+        """
+        Return the files that a package lists as its own.
+
+        Contract:
+            The list is the `RECORD` that installers write. For a package without one, `importlib.metadata` knows the
+            older lists. A package without any list has no files here.
+
+        Args:
+            distribution: The package.
+
+        Returns:
+            List[str]: The files, relative to its site-packages folder, with "/" between the parts.
+
+        Raises:
+            OSError: If the list can't be opened.
+            ValueError: If it isn't text.
+            csv.Error: If it's no table, such as with a quote that never ends.
+        """
+        record = distribution.read_text("RECORD")
+        if record is None:
+            return [str(path) for path in distribution.files or []]
+        return [row[0] for row in csv.reader(record.splitlines()) if row]
+
+    def _leave_out(self, distribution: importlib.metadata.Distribution, error: Exception) -> None:
+        """
+        Remember that a package can't be read, and why.
+
+        Contract:
+            Each package is remembered once, so it's named in the log once.
+
+        Args:
+            distribution: The package.
+            error: What went wrong.
+
+        Threading:
+            The caller holds the lock.
+        """
+        # Its name can be what isn't readable, so the folder that describes it names it.
+        self._unreadable.setdefault(self._described_in(distribution), str(error))
+
+    @staticmethod
+    def _described_in(distribution: importlib.metadata.Distribution) -> str:
+        """
+        Return the folder that describes a package.
+
+        Args:
+            distribution: The package.
+
+        Returns:
+            str: Such as `.../site-packages/PyYAML-6.0.dist-info`. For a distribution that isn't of Python's own kind,
+                it's the site-packages folder.
+        """
+        # Python has no public name for this folder.
+        return str(getattr(distribution, "_path", None) or distribution.locate_file(""))
+
+    def _warn(self, folder: str, problem: str) -> None:
+        """
+        Name a package in the log that was left out.
+
+        Args:
+            folder: The folder that describes the package. Its name and version are in the folder's name.
+            problem: Why it can't be read.
+
+        Threading:
+            The caller doesn't hold the lock, because the program's own log can ask here again.
+        """
+        logger = InitHelpers.resolve_channel_logger(self, groups=["bind"], system_groups=["aether"], channels="system")
+        logger.warning(
+            f"The installed package in {folder} can't be read ({problem}). Melder leaves it out, and a class from it "
+            "counts with an unknown version. Install the package again.",
+            "package_of",
+        )
+        logger.cleanup()
 
     def _package(self, name: str) -> Optional[InstalledPackage]:
         """
         Return the version and the files of an installed package.
 
         Contract:
-            Reads the list of files the first time, and again when another version is installed. The list is the
-            `RECORD` that installers write; for a package without one, `importlib.metadata` knows the older lists. A
-            package without any list has no files here. Compiled files in `__pycache__` are left out, because no module
-            is ever loaded as one of them.
+            Reads the version and the list of files the first time, and again when another version is installed.
+            Compiled files in `__pycache__` are left out, because no module is ever loaded as one of them.
 
         Args:
             name: The package's name, in any spelling that `importlib.metadata` understands.
 
         Returns:
-            Optional[InstalledPackage]: The package, or None when it isn't installed.
+            Optional[InstalledPackage]: The package, or None when it isn't installed, or can't be read.
 
         Threading:
             The caller holds the lock.
         """
-        try:
-            distribution = importlib.metadata.distribution(name)
-        except importlib.metadata.PackageNotFoundError:
+        # Not `importlib.metadata.distribution(name)`: since Python 3.15 it reads the METADATA itself. So it would raise
+        # here, and nobody could say which folder is broken.
+        distribution = next(iter(importlib.metadata.distributions(name=name)), None)
+        if distribution is None:
             return None
-        version = distribution.version
+        described_in = self._described_in(distribution)
         package = self._packages.get(name)
-        if package is None or package.version != version:
-            record = distribution.read_text("RECORD")
-            if record is None:
-                listed = [str(path) for path in distribution.files or []]
-            else:
-                listed = [row[0] for row in csv.reader(record.splitlines()) if row]
+        if package is not None and package.described_in == described_in:
+            return package
+        try:
             package = self._packages[name] = InstalledPackage(
-                version=version,
+                # A package that doesn't say its version counts as `<package>==None`.
+                version=str(distribution.metadata.get("Version")),
+                described_in=described_in,
                 folder=str(pathlib.Path(str(distribution.locate_file(""))).resolve()),
-                files=frozenset(path for path in listed if "__pycache__" not in path),
+                files=frozenset(path for path in self._listed(distribution) if "__pycache__" not in path),
             )
+        except (OSError, ValueError, csv.Error) as error:
+            self._leave_out(distribution, error)
+            return None
         return package
 
     @staticmethod
@@ -167237,7 +167392,7 @@ END FILE: src/melder/crystallizer/asset_management/mesh_interface_contract.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/configuration/crystallizer_configuration.py
-CONTENT SHA256: 770f8a32f137027dfc023b95437fe4863336c2fbdb6f2e71e7f21eb534d8af5b
+CONTENT SHA256: 2d591ffe68e74988c8db5250fe363e3e3a484047a836748402622a602f337ae4
 SOURCE ENCODING: utf-8
 ================================================================================
 from collections.abc import Sequence as SequenceABC
@@ -167629,10 +167784,11 @@ class CrystallizerConfiguration(Cleanable):
         Contract:
             - Defaulted-optional (schema default False): when the key is
               absent, the walk records site-package modules as
-              provenance-carrying LEAVES - distribution name/version and
-              file identity still capture, but their source is never read
-              and their dependencies never enqueue. Bind latency stays
-              proportional to the USER world, not the installed one.
+              provenance-carrying LEAVES - the package, its version and
+              the place of the file are recorded, but their source is
+              never read and their dependencies never enqueue. Bind
+              latency stays proportional to the USER world, not the
+              installed one.
             - True restores the pre-lane interior walk wholesale (module
               inventories of third-party packages re-enter the record).
             - Site packages make no fingerprint claims either way (S1
@@ -168900,7 +169056,7 @@ END FILE: src/melder/crystallizer/crystal_analysis/conduit_hierarchy.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_analysis/crystal_analysis_result.py
-CONTENT SHA256: e59fc076e52b81acb37d4092a521a90d01f7a754270b321ef05b3ef96638fe4e
+CONTENT SHA256: 163de9853ca512390f30dfabb6fe4f6785874ac51dc9e7e60d6fd52d15045ff6
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -169412,9 +169568,10 @@ class CrystalAnalysisResult(Cleanable):
             Dependency-environment provenance (finishing slices 1+2,
             2026-07-11): always-on identity capture so a restored world
             can diff its environment against the sealed one (the
-            third-party sibling of source drift). Site-package modules
-            carry distribution identity; compiled-extension leaves
-            carry file identity.
+            third-party sibling of source drift). Each site-package
+            module that the class's modules import carries its package
+            and the version (GitHub #530). A compiled module carries
+            file identity when the class comes from it.
 
         Args:
             module_name:
@@ -169903,7 +170060,7 @@ END FILE: src/melder/crystallizer/crystal_analysis/crystal_analysis_result.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_analysis/crystal_analyzer.py
-CONTENT SHA256: 5fe43887a414afebf98f10a96c7ece7992c5823e5c99ca53746b68930253eacc
+CONTENT SHA256: 4673eeed59bd53b0282bfd6f73737e86eba24b5a6bb94c2f3533294751f90d88
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -170831,18 +170988,21 @@ class CrystalAnalyzer(Cleanable):
         Return the site-root signature taken before a walk that may harvest provenance.
 
         Contract:
-            Provenance is harvested only for a walked site-package node: the root
-            when it is a site package, or any site package with descent on. The
-            signature is taken before the walk, so a site root changing mid-walk
-            makes the kept world miss rather than vouch for older metadata.
+            Only for a world that walks a site-package node: the root when it is
+            a site package, or any site package with descent on. The signature is
+            taken before the walk, so a site root changing mid-walk makes the kept
+            world miss rather than vouch for older metadata. A leaf's package goes
+            with the load of its module, which a kept world checks already. So
+            when a package is upgraded whose module isn't loaded, a kept world
+            still names the version from before (GitHub #530).
 
         Args:
             root_custody:
                 The root module's custody.
 
         Returns:
-            Optional[SiteRootSignature]: The signature, or None when no
-            provenance can be harvested.
+            Optional[SiteRootSignature]: The signature, or None when the world
+            doesn't need one.
         """
         if root_custody.kind != "site_package" and not self._site_package_dependency_descent:
             return None
@@ -171176,6 +171336,8 @@ class CrystalAnalyzer(Cleanable):
             - A non-descending target is an honest leaf (historical
               unknown-target law), recorded unless the same edge's leaf record is
               already the last record under that name in this pass.
+            - An installed module's leaf names its package and the version, too
+              (GitHub #530).
             - A descending target not yet walked is queued with the object, path
               and custody its edge found.
 
@@ -171214,6 +171376,10 @@ class CrystalAnalyzer(Cleanable):
                         ast_from_import_targets={},
                     )
                     last_leaf_records[dependency_name] = edge
+                    if leaf[1] == "site_package":
+                        self._record_package(
+                            result=result, custody=edge[3], module_name=dependency_name, module_path=edge[2],
+                        )
                 continue
             if dependency_name not in visited_module_names:
                 pending.append((dependency_name, dependency_obj, edge[2], edge[3]))
@@ -171331,6 +171497,42 @@ class CrystalAnalyzer(Cleanable):
             return None
         return str(module_file) if module_file else None
 
+    @staticmethod
+    def _record_package(
+            *,
+            result: CrystalAnalysisResult,
+            custody: SourceCustodyStrategy,
+            module_name: str,
+            module_path: Optional[Path],
+    ) -> None:
+        """
+        Record which installed package a module comes from, and in which version.
+
+        Purpose:
+            A saved world says which versions of its packages it ran with. Its walk stops at installed packages by
+            default, so this goes for a module that is only named as well as for one that is read. Until 0.2.8367, only
+            a module that was read got it (GitHub #530).
+
+        Contract:
+            Records nothing for a module that no package has.
+
+        Args:
+            result:
+                Result receiving the package.
+            custody:
+                The site-package strategy that claimed the module.
+            module_name:
+                The module's canonical name.
+            module_path:
+                Its physical path, if available.
+
+        Returns:
+            None.
+        """
+        provenance_payload = custody.harvest_provenance(module_name=module_name, module_path=module_path)
+        if provenance_payload is not None:
+            result.record_distribution_provenance(module_name, provenance_payload)
+
     def _harvest_walked_node(
             self,
             *,
@@ -171391,18 +171593,13 @@ class CrystalAnalyzer(Cleanable):
         # never retention, no config knob (a sealed world must know
         # which dependency versions it was built against).
         if custody.kind == "site_package":
-            provenance_payload = custody.harvest_provenance(
-                module_name=module_name,
-                module_path=module_path,
+            self._record_package(
+                result=result, custody=custody, module_name=module_name, module_path=module_path,
             )
-            if provenance_payload is not None:
-                result.record_distribution_provenance(
-                    module_name,
-                    provenance_payload,
-                )
-        # Finishing slice 2 (2026-07-11): compiled-extension leaves
-        # land their FILE identity (path + bytes sha) in the same
-        # provenance channel - consumers distinguish by keys.
+        # Finishing slice 2 (2026-07-11): a compiled module that is
+        # walked, which is the one that the class comes from, lands its
+        # FILE identity (path + bytes sha) in the same provenance
+        # channel - consumers distinguish by keys.
         elif custody.kind == "unknown":
             binary_payload = custody.harvest_binary_identity(
                 module_name=module_name,
@@ -172589,7 +172786,7 @@ END FILE: src/melder/crystallizer/crystal_analysis/custody/binary_unknown_custod
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_analysis/custody/site_package_custody_strategy.py
-CONTENT SHA256: 3677e30a2a6626e69ff422cd41e45e25307d80494a6988884d3c4ac137272a24
+CONTENT SHA256: 5682670f89ffa4fa2d35cc8411084810c97b344bc073d1737476cbd516c0bbfb
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -172856,9 +173053,8 @@ class SitePackageCustodyStrategy(SourceCustodyStrategy):
             - `all_distributions` has that one name. Until 0.2.8364 it
               listed every package under the first name.
             - Honest None when no package has the module (vendored
-              trees, path-hacked imports), or when the files that
-              describe the package can't be read: a record must never
-              break the bind that makes it.
+              trees, path-hacked imports, Python's own modules), or
+              when the files that describe the package can't be read.
             - Every call returns a new dict.
 
         Args:
@@ -172881,11 +173077,7 @@ class SitePackageCustodyStrategy(SourceCustodyStrategy):
                 that it borrows the `InstalledPackages` from.
         """
         self.check_cleaned()
-        try:
-            package, _, version = self._installed_packages.package_of(module_name, module_path).partition("==")
-        except (OSError, ValueError):
-            # The package's own files: one that can't be opened, or whose bytes aren't text.
-            return None
+        package, _, version = self._installed_packages.package_of(module_name, module_path).partition("==")
         if package == "?":
             return None
         return {
@@ -172904,16 +173096,16 @@ class SitePackageCustodyStrategy(SourceCustodyStrategy):
             a root that cannot be stat'ed records -1. Adding, replacing or
             removing a distribution in a site root changes its directory's
             modification time, so the signature names one state of what is
-            installed there. `CrystalAnalyzer` keeps it with a reused world that
-            carries provenance, so that world is walked again when a site root
-            changes (#331).
+            installed there. `CrystalAnalyzer` keeps it with a reused world whose
+            walk went into an installed package, so that world is walked again
+            when a site root changes (#331).
 
         Raises:
             RuntimeError: If the strategy has been cleaned.
 
         Returns:
             SiteRootSignature: The signature `ModuleAnswerCache` keeps
-            with a world that names an installed package.
+            with such a world.
         """
         self.check_cleaned()
         signature: List[Tuple[str, int]] = []
@@ -174197,7 +174389,7 @@ END FILE: src/melder/crystallizer/crystal_analysis/impact_engine.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_analysis/module_answer_cache.py
-CONTENT SHA256: 3592cf9a0e33ae90a98cf33d7bbb6774bf231953315ed5fa26c06c9d907c8b9e
+CONTENT SHA256: 0f7d7d2d1e9315895dfed7f1a1ec3739bf1f10db3c845109df34a212cd1d184c
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -174222,11 +174414,12 @@ Contract:
       not-imported module's facts while its file's (mtime_ns, size) is (owner
       direction 2026-11-17: repeat work works off in-memory data); resolved roots
       for the same raw input and interpreter state; a whole analysed world while
-      every module it touched passes those same checks and, when it names an
-      installed package, while the site roots' directories keep their modification
-      times; an import target's edge answer (path, custody kind, leaf record) under
-      the path's own guard and the same policy roots (0.2.8306). A mismatch is a
-      miss, and the caller's fresh answer replaces the entry.
+      every module it touched passes those same checks and, when its walk went into
+      an installed package and didn't only name it, while the site roots'
+      directories keep their modification times; an import target's edge answer
+      (path, custody kind, leaf record) under the path's own guard and the same
+      policy roots (0.2.8306). A mismatch is a miss, and the caller's fresh answer
+      replaces the entry.
     - Value-only: entries hold strings, ints, tuples and weak references. They
       never hold a module object (a weak reference does not keep a module alive),
       source text, AST nodes, crystals, analysis results or strategy instances.
@@ -174294,8 +174487,8 @@ WorldKey = Tuple[CustodyPolicyKey, bool, str, Optional[str]]
 # the `sys.path` it was found on - kept only with no module object - and, for a
 # file read with no module object, (path text, mtime_ns, size)).
 WorldEntry = Tuple[str, ModuleReference, SpecReference, Optional[Tuple[str, ...]], Optional[Tuple[str, int, int]]]
-# (root entry, every other touched module, the site-root signature when the world
-# carries distribution provenance, the finished result's describe() payload)
+# (root entry, every other touched module, the site-root signature when the walk
+# went into an installed package, the finished result's describe() payload)
 RememberedWorld = Tuple[WorldEntry, Tuple[WorldEntry, ...], Optional[SiteRootSignature], Dict[str, Any]]
 # A leaf's record values: (path text or None, custody kind, file extension or None).
 EdgeLeafRecord = Tuple[Optional[str], str, Optional[str]]
@@ -174838,7 +175031,8 @@ class ModuleAnswerCache:
               every other entry against `sys.modules` now, as the walk would.
             - Loaded modules are checked in memory (object and spec identity);
               modules with no object by `sys.path` and, when read, file stat;
-              recorded provenance by the site roots' directory times.
+              a world whose walk went into an installed package also by the site
+              roots' directory times.
             - The returned payload is the kept one, read-only by contract: callers
               copy it (`CrystalAnalysisResult.load_described_payload`) and never
               mutate it.
@@ -174887,8 +175081,9 @@ class ModuleAnswerCache:
             entries:
                 Every other module the walk touched.
             site_signature:
-                The site-root signature, when the world carries distribution
-                provenance; else None.
+                The site-root signature, when the walk went into an installed
+                package; else None. A package that is only named goes with the
+                load of its module (GitHub #530).
             payload:
                 The finished result's `describe()` payload; the cache owns it from
                 here and never hands it out for mutation.

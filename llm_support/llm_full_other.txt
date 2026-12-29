@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: b7049418fdce4731a32451a8d5a11e89f852aab054e6acbc102d3272d067143d
+SOURCE FINGERPRINT: 3523db82ec2852e4aec6e03ea78c163b6a71118a8dea5bddeafd30e257620827
 FILE COUNT: 447
 
 ================================================================================
@@ -85898,10 +85898,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: d1848e068c0a04afbca360371249bb52f8677f76206817c0c2ba95106b1857d9
+CONTENT SHA256: a9341ac4bbba55f9cf0ff910f3d4628e99973930c422b75bb4c7374a0a46dd54
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8367
+# Melder 0.2.8368
 
 **Unreleased**
 
@@ -86303,6 +86303,24 @@ alphabet that shares the first part of the name.
 - What you saved before still loads, and keeps what it says.
 
 The first bind of such a class is faster, too: with 66 packages installed, it takes about 220 milliseconds less.
+
+**A saved class names the packages that it uses, too** (GitHub issue #530). Your module says `import requests`, and one
+of its classes is saved. Now the record says which `requests` the program ran with. Until now, it named only the package
+that a class comes from itself, although the text of `site_package_dependency_descent` promised the others. So
+`distribution_provenance` has entries where it was empty.
+
+- It names the packages that your modules import, and not what those need themselves.
+- When a checkpoint is loaded, nothing compares the versions with what is installed.
+- Each imported module adds about 140 bytes to a saved class. The first bind of a program takes about 45 milliseconds
+  longer when one of the packages isn't called like its import.
+
+**A broken package no longer stops the bind of another one** (GitHub issue #538). When the files that describe one
+installed package were damaged, a bind could fail with `UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9`. It
+didn't say which package that was, and the class came from another one. Now Melder leaves the broken package out, and
+writes one warning into the log that you've given it. That names the package's folder and what is wrong with it.
+
+A class from the broken package can be bound, too. It counts with an unknown version until you've installed the package
+again. Then its spell_id changes, as it does after an upgrade.
 
 ## A bind loads none of your modules
 
@@ -86902,7 +86920,7 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `StorageFolders` and its error `StorageFolderError`, the loader's `LoadCollisions`, the binding pipeline's
 `InstalledPackages` with its value `InstalledPackage`, and the Crystallizer's `ModuleFinder` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8367.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8368.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================
