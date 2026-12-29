@@ -10,12 +10,12 @@
    "kind": "module",
    "file": "src/melder/crystallizer/crystal_loader_system/load_collisions.py",
    "lineno": 1,
+   "include": true,
    "role": "Holds the one look that keeps a load from building over something that is there.",
    "responsibilities": [
     "defines LoadCollisions"
    ],
    "owns_state": [],
-   "include": true,
    "phases": [],
    "semantics_authored_against": ""
   },
@@ -37,6 +37,7 @@
     "trivial": false
    },
    "span_sha256": "cdacaf9d3784de24464234442fc45ad6ceb36b072c3f2877df3ce0785f0506ec",
+   "include": true,
    "role": "Static check of what a load brings against what is alive; holds nothing.",
    "responsibilities": [
     "find(aether, brought, skip_existing): rows for a taken frame name, conduit or cluster name, bound class or address, module with other code, and an active Nexus or MutationResearch",
@@ -45,7 +46,6 @@
     "does not decide when it runs (RestoreEngine) and builds or ends nothing"
    ],
    "owns_state": [],
-   "include": true,
    "phases": [],
    "semantics_authored_against": "cdacaf9d3784de24464234442fc45ad6ceb36b072c3f2877df3ce0785f0506ec"
   }

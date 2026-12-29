@@ -208,7 +208,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `80bc40f9e5a837ec99d5c22ea91607830975f1ccfb125797dafba8c4dc2a9091`
+- source_sha256: `88278590b76be3e842ac2e956c6c5a86bf17286c700473364b1aeb70c8f42841`
 - nodes: 1
 
 ### Nodes
@@ -297,7 +297,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `dbab91bd271f3f1d2164183ff7b7540864515ef660b5595d8188ebc792457425`
+- source_sha256: `e0050d2f6d1335c5f88e9d1697f5211d186ea0045829028874cdcdb51a2cea31`
 - nodes: 1
 
 ### Nodes
@@ -376,7 +376,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `9a206419c0b22fcc650b107194c5e6108b91492ebe340c6ad62f76664f7244ac`
+- source_sha256: `447a413e6ed5b9c222eb27e119bdb6ea0d585edec180814202946a95bccfcf76`
 - nodes: 1
 
 ### Nodes
@@ -454,7 +454,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `bb1bf0214b640bf041246a5cbf87f4796cb75b62d06ac1f25c52b1c6a5a81170`
+- source_sha256: `5d68a221587249a758c835403b8a7d9c9226e0b8f7224cf1e0d956b67c10f7a4`
 - nodes: 1
 
 ### Nodes
@@ -471,7 +471,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `a83149cb535b456e542a2c5fdd5d6196407bcffe5ad90bde25f4572cfb3af7d0`
+- source_sha256: `39b4a4d169237ae491af3c9111d89fa9e6de529e15fa482a310d44180ee67e01`
 - nodes: 1
 
 ### Nodes
@@ -488,7 +488,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `bc9e8ad1793f0bab7cb2c344aec295d23b44bf480376f75ac6ba20557193dd65`
+- source_sha256: `6bb1eb2105300e4827fdf69a0d0b8dde906dc3c2a8799944062a5aa11290a913`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `76b857a4d06b707aa4986547d983cb0465f6d1be8d8796622b90a17d71abee3f`
+- source_sha256: `9219dca5bdfd47fd07f27a508884e3c5e74ed5cedc8bbe83f571c14798cabe62`
 - nodes: 1
 
 ### Nodes
@@ -525,7 +525,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `5a9648689bd84f64e9959aef0087b818bb589ab6936eac2b23e4a25e8754cdb1`
+- source_sha256: `14ff9d351398c339ee87b746ae7893ce357db9b2abd400b2118df35799c54f6c`
 - nodes: 1
 
 ### Nodes
@@ -542,7 +542,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `da14c4fca3ca562ebf3b74141f81ccf818bd0d5752fdda85e99e5bdcda7e7e3f`
+- source_sha256: `64fd324a53e75b67bc24a5148b2662f564895db512817c94f848be68049734b3`
 - nodes: 1
 
 ### Nodes
@@ -4718,7 +4718,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit.py
 
-- source_sha256: `272dcd4a36f2ba86e235a56b43ffdef9853efe8ef09e0c0a722020abfcfe10ad`
+- source_sha256: `0d9e2c57943945eb5fef9e2224ad5a9914bf3318b47b2079e6d0e85c5652f7ac`
 - nodes: 2
 
 ### Nodes
@@ -5014,7 +5014,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/conduit_ward.py
 
-- source_sha256: `03026322ccb907c6e4db37016bd64fdaf0735d5d20260b963237cc5675774a15`
+- source_sha256: `a77dc22bbb24c671de8482c5df2a0bbeafe1cc4960a080faa90ff9943f016f73`
 - nodes: 2
 
 ### Nodes
@@ -5363,7 +5363,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py
 
-- source_sha256: `f9da707454da774d73392df56e5929a8a589d3fc6fcd88f4bf26689d673f0833`
+- source_sha256: `d297cc98ca6663754c9593c0cce17aba8c7a7816733c15dd6c57a70874165928`
 - nodes: 2
 
 ### Nodes
@@ -5402,9 +5402,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - undoes in the order in which things depend on each other (0.2.8355, GitHub #475): the spell to its old owner under its own Book in the spell states, each link from the side that had made it, each share with its own permission and reason (_describe_share, _give_share_back), then the cluster shares; an incomplete undo records its incident with repair_owed
   - is cleaned up by whoever made it before that call returns, the helpers of dependencies included (0.2.8355, GitHub #490)
   - moves no object in place of one of the target's own: refuse_taken_places refuses a taken singleton place before the transaction, an error while the objects move fails the transfer, and the way back takes only what had arrived out of the target (0.2.8358, GitHub #458, D71)
+  - refuses, before the transaction and without move_creations, a managed spell or a dependency coming along while an object of one of its pools is out (refuse_while_objects_are_out; _moving_spells names what a transfer moves for both refusals) (0.2.8360, GitHub #519, D74)
 - owns_state: `source_conduit`, `target_conduit`, `spell`, `_preflight_summary`, `_change_control_manager`, `_incident_manager`, `_rollback_actions`
 - phases: `runtime`
-- public methods: `cleanup`, `execute`, `preflight`, `refuse_taken_places`
+- public methods: `cleanup`, `execute`, `preflight`, `refuse_taken_places`, `refuse_while_objects_are_out`
 
 ### Edges out
 
