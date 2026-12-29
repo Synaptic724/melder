@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 4b703b53ec8dc2308a5085cb291d3129b454ac35b9d295a28bee6b3484a18ebd
+SOURCE FINGERPRINT: 558979c4bb5071ed3921f79dcd29f9bea4d590c38fe50ad05d5c16e152cbf055
 FILE COUNT: 602
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: fa4b59ade49ffaf390650bba31514f465f13014b3ce54282e085c8f4e1765e0e
+CONTENT SHA256: b66004ba1d877eaf4ac394f354d0db095b367779505e18efa2beba766afe8dec
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8364"
+__version__ = "0.2.8365"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -169400,7 +169400,7 @@ END FILE: src/melder/crystallizer/crystal_analysis/crystal_analysis_result.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_analysis/crystal_analyzer.py
-CONTENT SHA256: fb510b4d6a76df3b2b2e67a4f88e9008330b0e966b42ddc36b173057c9fbc034
+CONTENT SHA256: a3b2b8c9844cdd3f10c992c227e15b3bb09e34220a48a6cf6f3e785b52533dae
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -169428,7 +169428,7 @@ import sys
 import threading
 from collections import OrderedDict
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.crystallizer.synthetic_module import SyntheticModule
@@ -169479,6 +169479,9 @@ from melder.crystallizer.crystal_analysis.strategies.export_surface_strategy imp
 from melder.crystallizer.crystal_analysis.strategies.dependency_view_strategy import (
     DependencyViewStrategy,
 )
+
+if TYPE_CHECKING:
+    from melder.aether.spellbook.bind.installed_packages import InstalledPackages
 
 
 MemoizedModuleFactKey = Tuple[int, str]
@@ -169672,6 +169675,7 @@ class CrystalAnalyzer(Cleanable):
             fact_strategies: Optional[Sequence[CrystalFactStrategy]] = None,
             retain_user_sources: bool = False,
             site_package_dependency_descent: bool = True,
+            installed_packages: Optional[InstalledPackages] = None,
     ) -> None:
         """
         Initialize one analyzer with its strategy families.
@@ -169732,6 +169736,12 @@ class CrystalAnalyzer(Cleanable):
                 provenance-carrying leaves with no source read. The
                 shipped default lives on CrystallizerConfiguration
                 (False) and threads through SpellCrystal.
+            installed_packages:
+                The Aether's, which the default custody chain asks for the
+                package of a site-package module (GitHub #523). It's only
+                handed on, never kept or ended here. None lets that
+                strategy make one of its own. A supplied chain doesn't
+                get it.
 
         Returns:
             None.
@@ -169772,7 +169782,7 @@ class CrystalAnalyzer(Cleanable):
                     user_source_root_paths,
                     environment_root_paths=environment_root_paths,
                 ),
-                SitePackageCustodyStrategy(site_package_root_paths),
+                SitePackageCustodyStrategy(site_package_root_paths, installed_packages),
                 BinaryUnknownCustodyStrategy(),
             ]
             if fact_strategies is None:
@@ -172066,7 +172076,7 @@ END FILE: src/melder/crystallizer/crystal_analysis/custody/binary_unknown_custod
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_analysis/custody/site_package_custody_strategy.py
-CONTENT SHA256: 23a7621da6f73b5a169b50e0afa5ee9435be1d20e62e76389aa1e8e93f9d1293
+CONTENT SHA256: ccc7b33253d8e52c22031bc9ddf162a4e04ef42f898c6611ad43fa5a5b22a155
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -172078,8 +172088,9 @@ Source is still read for fact analysis (the walk descends through installed
 packages), but this class makes NO fingerprint custody claim (S1 law).
 Distribution name/version provenance - formerly "the future env-layer
 decision" (gap map section 1.3 / 3) - landed 2026-07-11 as the
-harvest_provenance verb (finishing slice 1): identity capture via
-importlib.metadata, never retention.
+harvest_provenance verb (finishing slice 1): identity capture, never
+retention. Since 0.2.8365 the answer is the one of `InstalledPackages`, which
+the spell_id counts, too (GitHub #523).
 
 Lane: EPIC-2026-07-09-crystallizer-subsystem-decomposition, story S1.
 """
@@ -172087,14 +172098,11 @@ Lane: EPIC-2026-07-09-crystallizer-subsystem-decomposition, story S1.
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, ClassVar
 
+from melder.aether.spellbook.bind.installed_packages import InstalledPackages
 from melder.crystallizer.crystal_analysis.custody.source_custody_strategy import (
     SourceCustodyStrategy,
 )
-from melder.crystallizer.crystal_analysis.module_answer_cache import (
-    ModuleAnswerCache,
-    ProvenanceValues,
-    SiteRootSignature,
-)
+from melder.crystallizer.crystal_analysis.module_answer_cache import SiteRootSignature
 
 
 class SitePackageCustodyStrategy(SourceCustodyStrategy):
@@ -172113,7 +172121,9 @@ class SitePackageCustodyStrategy(SourceCustodyStrategy):
         - `fingerprint` returns None (no custody claim in S1).
 
     Lifecycle / Cleanup:
-        Owns the site-root tuple; cleanup deletes it (del posture).
+        Owns the site-root tuple; cleanup deletes it (del posture). Borrows the
+        Aether's `InstalledPackages` for one analysis, and only lets go of it.
+        One that it had to make for itself is its own, and cleanup ends it.
 
     Registration:
         MELDER KERNEL - guarded. A per-analysis strategy in the analyzer's custody
@@ -172125,8 +172135,9 @@ class SitePackageCustodyStrategy(SourceCustodyStrategy):
         interpreter's site-package roots (or the historical site-/dist-packages
         path-text fallback), reads their source so the walk descends through
         installed packages, but makes NO fingerprint custody claim over
-        third-party code. Its `harvest_provenance` verb captures distribution
-        name/version identity via importlib.metadata.
+        third-party code. Its `harvest_provenance` verb names the package that a
+        module comes from, with its version. The answer is the one of
+        `InstalledPackages`, which the spell_id counts, too.
 
     System Context:
         Third-party code sits at a different trust boundary than a user's own
@@ -172146,16 +172157,27 @@ class SitePackageCustodyStrategy(SourceCustodyStrategy):
     """
 
 
-    __slots__ = ("_site_package_root_paths",)
+    __slots__ = ("_site_package_root_paths", "_installed_packages", "_owns_installed_packages")
 
-    def __init__(self, site_package_root_paths: Tuple[Path, ...]) -> None:
+    def __init__(
+            self,
+            site_package_root_paths: Tuple[Path, ...],
+            installed_packages: Optional[InstalledPackages] = None,
+    ) -> None:
         """
         Initialize the strategy with the resolved site-package roots.
+
+        Contract:
+            Borrows `installed_packages` when it's given, and never ends it.
+            Without it, the strategy makes one of its own, and ends it.
 
         Args:
             site_package_root_paths:
                 Resolved interpreter site-package roots. An empty tuple is
                 legal; the path-text fallback still applies.
+            installed_packages:
+                The Aether's, for an analysis that a save runs. None for a
+                strategy that stands alone.
 
         Returns:
             None.
@@ -172164,10 +172186,18 @@ class SitePackageCustodyStrategy(SourceCustodyStrategy):
         self._site_package_root_paths: Tuple[Path, ...] = tuple(
             site_package_root_paths
         )
+        self._owns_installed_packages: bool = installed_packages is None
+        self._installed_packages: InstalledPackages = (
+            InstalledPackages() if installed_packages is None else installed_packages
+        )
 
     def cleanup(self) -> None:
         """
-        Idempotently release the owned site roots.
+        Idempotently release the owned site roots and the `InstalledPackages`.
+
+        Contract:
+            Ends the `InstalledPackages` only when the strategy made it for
+            itself. A borrowed one goes on serving the Aether.
 
         Returns:
             None.
@@ -172175,6 +172205,10 @@ class SitePackageCustodyStrategy(SourceCustodyStrategy):
         if self._cleaned:
             return
         self._cleaned = True
+        if self._owns_installed_packages:
+            self._installed_packages.cleanup()
+        del self._installed_packages
+        del self._owns_installed_packages
         del self._site_package_root_paths
 
     @property
@@ -172285,7 +172319,7 @@ class SitePackageCustodyStrategy(SourceCustodyStrategy):
             module_path: Optional[Path],
     ) -> Optional[Dict[str, object]]:
         """
-        Resolve which installed distribution provides one module.
+        Name the installed package that one module comes from.
 
         Purpose:
             Distribution provenance (finishing slice 1, 2026-07-11):
@@ -172298,75 +172332,53 @@ class SitePackageCustodyStrategy(SourceCustodyStrategy):
             - Identity capture only, never retention: this is a
               SEPARATE verb from harvest_payload, whose seam stays
               retention-only by law.
-            - Resolution walks importlib.metadata
-              packages_distributions() from the module's TOP-LEVEL
-              name; the version comes from the first mapped
-              distribution. Multi-distribution top-levels (namespace
-              packages) report every mapped name honestly.
-            - Honest None when the top-level maps to no distribution
-              (vendored trees, path-hacked imports) or metadata raises.
-            - Reused across analyses (#331): `packages_distributions()`
-              scans every installed distribution (154 ms a call after the
-              first, measured with 66 installed), so the map and each
-              top-level's answer are kept in `ModuleAnswerCache` under the
-              site roots' (path, directory mtime_ns) signature. Installing,
-              upgrading or removing a package in a site root changes that
-              directory and the next harvest reads the metadata again. A
-              failed read is never kept. Every call returns a new dict.
+            - The answer is the one of `InstalledPackages.package_of`:
+              the package whose files hold the module, in the version
+              of the load that is running. The spell_id of a class
+              counts the same one (GitHub #523). Until 0.2.8364 the
+              first package under the module's first name was taken,
+              so a class of `google.cloud.storage` named
+              `google-api-core`.
+            - `all_distributions` has that one name. Until 0.2.8364 it
+              listed every package under the first name.
+            - Honest None when no package has the module (vendored
+              trees, path-hacked imports), or when the files that
+              describe the package can't be read: a record must never
+              break the bind that makes it.
+            - Every call returns a new dict.
 
         Args:
             module_name:
                 Canonical module name being walked.
             module_path:
-                Physical module path (unused; resolution is
-                metadata-driven, the path already classified custody).
+                Physical module path (unused; `InstalledPackages` knows
+                the file of a loaded module, and the path already
+                classified custody).
 
         Returns:
             Optional[Dict[str, object]]:
-                {"distribution_name": str, "distribution_version":
-                Optional[str], "all_distributions": List[str],
-                "top_level": str} or None when unresolvable.
+                {"distribution_name": str, "distribution_version": str,
+                "all_distributions": List[str], "top_level": str} or
+                None when unresolvable.
 
         Raises:
-            RuntimeError: If the strategy has been cleaned.
+            RuntimeError: If the strategy has been cleaned, or the Aether
+                that it borrows the `InstalledPackages` from.
         """
         self.check_cleaned()
-        top_level = module_name.split(".", 1)[0]
-        signature = self.site_root_signature()
-        found, kept_values = ModuleAnswerCache.lookup_provenance(signature, top_level)
-        if found:
-            return self._provenance_payload(kept_values)
         try:
-            import importlib.metadata as importlib_metadata
-            distribution_map = ModuleAnswerCache.lookup_distribution_map(signature)
-            if distribution_map is None:
-                distribution_map = ModuleAnswerCache.store_distribution_map(
-                    signature,
-                    importlib_metadata.packages_distributions(),
-                )
-            mapped = distribution_map.get(top_level)
-            if not mapped:
-                ModuleAnswerCache.store_provenance(signature, top_level, None)
-                return None
-            distribution_name = str(mapped[0])
-            try:
-                distribution_version: Optional[str] = (
-                    importlib_metadata.version(distribution_name)
-                )
-            except importlib_metadata.PackageNotFoundError:
-                distribution_version = None
-            values: ProvenanceValues = (
-                distribution_name,
-                distribution_version,
-                tuple(str(name) for name in mapped),
-                top_level,
-            )
-        except Exception:
-            # Best-effort by contract: provenance must never break a
-            # bind-time walk - unresolvable metadata is an honest None.
+            package, _, version = self._installed_packages.package_of(module_name).partition("==")
+        except (OSError, ValueError):
+            # The package's own files: one that can't be opened, or whose bytes aren't text.
             return None
-        ModuleAnswerCache.store_provenance(signature, top_level, values)
-        return self._provenance_payload(values)
+        if package == "?":
+            return None
+        return {
+            "distribution_name": package,
+            "distribution_version": version,
+            "all_distributions": [package],
+            "top_level": module_name.partition(".")[0],
+        }
 
     def site_root_signature(self) -> SiteRootSignature:
         """
@@ -172385,8 +172397,8 @@ class SitePackageCustodyStrategy(SourceCustodyStrategy):
             RuntimeError: If the strategy has been cleaned.
 
         Returns:
-            SiteRootSignature: The signature `ModuleAnswerCache` keys
-            provenance by.
+            SiteRootSignature: The signature `ModuleAnswerCache` keeps
+            with a world that names an installed package.
         """
         self.check_cleaned()
         signature: List[Tuple[str, int]] = []
@@ -172397,35 +172409,6 @@ class SitePackageCustodyStrategy(SourceCustodyStrategy):
                 modified_ns = -1
             signature.append((str(root_path), modified_ns))
         return tuple(signature)
-
-    @staticmethod
-    def _provenance_payload(values: Optional[ProvenanceValues]) -> Optional[Dict[str, object]]:
-        """
-        Build the provenance payload the record carries from kept values.
-
-        Contract:
-            Returns a new dict (and a new `all_distributions` list) on every
-            call, so a caller that mutates its payload never changes what a
-            later harvest returns.
-
-        Args:
-            values:
-                (distribution name, version, every mapped distribution,
-                top-level name), or None when no distribution provides the
-                module.
-
-        Returns:
-            Optional[Dict[str, object]]: The payload, or None.
-        """
-        if values is None:
-            return None
-        distribution_name, distribution_version, all_distributions, top_level = values
-        return {
-            "distribution_name": distribution_name,
-            "distribution_version": distribution_version,
-            "all_distributions": list(all_distributions),
-            "top_level": top_level,
-        }
 ================================================================================
 END FILE: src/melder/crystallizer/crystal_analysis/custody/site_package_custody_strategy.py
 ================================================================================
@@ -173699,7 +173682,7 @@ END FILE: src/melder/crystallizer/crystal_analysis/impact_engine.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_analysis/module_answer_cache.py
-CONTENT SHA256: 0151e92b30d387fdbc67d80133d3a5842dbb10ac78b88082eb0ea3f78a08280e
+CONTENT SHA256: ee9e78fb5fdd2bdd4c21788e903963c13168e66edc76788c95d94cb5cfe3286f
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -173711,9 +173694,8 @@ Purpose:
     Before this cache every analysis resolved each module's path again (a
     `Path.resolve`, about 0.1-0.2 ms on Windows), matched its custody again (more
     resolves and `Path.is_relative_to` root walks), re-ran the member-submodule
-    `find_spec` probe of every `from x import name`, resolved the policy roots
-    again, and a site-package root read the installed distributions again, so a
-    configure binding N spells over M modules paid N x M of each.
+    `find_spec` probe of every `from x import name` and resolved the policy roots
+    again, so a configure binding N spells over M modules paid N x M of each.
 
 Contract:
     - An answer is reused only while what it was derived from is unchanged: a
@@ -173724,12 +173706,12 @@ Contract:
       which `importlib.reload` replaces) and resolved path are unchanged, and a
       not-imported module's facts while its file's (mtime_ns, size) is (owner
       direction 2026-11-17: repeat work works off in-memory data); resolved roots
-      for the same raw input and interpreter state; distribution provenance while
-      the site roots' directories keep their modification times; a whole analysed
-      world while every module it touched passes those same checks; an import
-      target's edge answer (path, custody kind, leaf record) under the path's own
-      guard and the same policy roots (0.2.8306). A mismatch is a miss, and the
-      caller's fresh answer replaces the entry.
+      for the same raw input and interpreter state; a whole analysed world while
+      every module it touched passes those same checks and, when it names an
+      installed package, while the site roots' directories keep their modification
+      times; an import target's edge answer (path, custody kind, leaf record) under
+      the path's own guard and the same policy roots (0.2.8306). A mismatch is a
+      miss, and the caller's fresh answer replaces the entry.
     - Value-only: entries hold strings, ints, tuples and weak references. They
       never hold a module object (a weak reference does not keep a module alive),
       source text, AST nodes, crystals, analysis results or strategy instances.
@@ -173757,11 +173739,10 @@ Lane: crystal_analysis_reuse_2026_11_17.
 import os
 import sys
 import threading
-import types
 import weakref
 from collections import OrderedDict
 from pathlib import Path
-from typing import Any, Dict, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, Mapping, Optional, Tuple
 
 
 # Weak reference to the module object an answer was derived from; None means the
@@ -173792,8 +173773,6 @@ CustodyPolicyKey = Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]]
 ResolvedRootsKey = Tuple[str, Tuple[str, ...], Tuple[str, ...]]
 # Each site root's path text with its directory mtime_ns (-1 when it cannot be stat'ed).
 SiteRootSignature = Tuple[Tuple[str, int], ...]
-# (distribution name, version or None, every mapped distribution, top-level name)
-ProvenanceValues = Tuple[str, Optional[str], Tuple[str, ...], str]
 # (policy key, site-package descent, root module name, root module path text)
 WorldKey = Tuple[CustodyPolicyKey, bool, str, Optional[str]]
 # One module an analysed world touched: (name, module reference, spec reference,
@@ -173819,8 +173798,10 @@ class ModuleAnswerCache:
     Purpose:
         One process-wide place where an analysis finds what an earlier analysis
         already derived about a module - its resolved path, its custody kind, its
-        import facts - plus the resolved policy roots and the installed
-        distribution provenance, each reused only while its inputs are unchanged.
+        import facts - plus the resolved policy roots, each reused only while its
+        inputs are unchanged. Which installed package a module comes from isn't
+        kept here since 0.2.8365: the Aether's `InstalledPackages` knows that
+        (GitHub #523).
 
     Contract:
         - Lookups never raise for a missing or stale entry; they report a miss.
@@ -173829,7 +173810,8 @@ class ModuleAnswerCache:
           and weak references.
         - A module object that cannot be weakly referenced is never stored, so
           its answers are always computed fresh.
-        - Returned values are immutable tuples or a read-only mapping view.
+        - Returned values are immutable tuples, or the payload of a kept world,
+          which its reader only copies.
 
     Threading / Concurrency:
         All map access is serialized by one class RLock. Computation happens in
@@ -173884,8 +173866,6 @@ class ModuleAnswerCache:
     _custody_kinds: OrderedDict[Tuple[CustodyPolicyKey, str], str] = OrderedDict()
     _module_facts: OrderedDict[str, RememberedModuleFacts] = OrderedDict()
     _resolved_roots: OrderedDict[ResolvedRootsKey, Tuple[str, ...]] = OrderedDict()
-    _distribution_maps: OrderedDict[SiteRootSignature, Dict[str, Tuple[str, ...]]] = OrderedDict()
-    _provenance: OrderedDict[Tuple[SiteRootSignature, str], Tuple[Optional[ProvenanceValues]]] = OrderedDict()
     _worlds: OrderedDict[WorldKey, RememberedWorld] = OrderedDict()
     _edge_answers: OrderedDict[Tuple[CustodyPolicyKey, str], RememberedEdgeAnswer] = OrderedDict()
     _hits = 0
@@ -174532,115 +174512,6 @@ class ModuleAnswerCache:
             cls._bound(cls._resolved_roots)
 
     # ------------------------------------------------------------------
-    # Installed distributions
-    # ------------------------------------------------------------------
-
-    @classmethod
-    def lookup_distribution_map(cls, signature: SiteRootSignature) -> Optional[Mapping[str, Tuple[str, ...]]]:
-        """
-        Return the top-level-to-distributions map read under one site-root state.
-
-        Args:
-            signature:
-                Each site root's path text and directory mtime_ns.
-
-        Returns:
-            Optional[Mapping[str, Tuple[str, ...]]]: A read-only view of the kept
-            map, or None on a miss.
-        """
-        with cls._lock:
-            mapping = cls._distribution_maps.get(signature)
-            if mapping is None:
-                cls._count(False)
-                return None
-            cls._distribution_maps.move_to_end(signature)
-            cls._count(True)
-            return types.MappingProxyType(mapping)
-
-    @classmethod
-    def store_distribution_map(
-            cls,
-            signature: SiteRootSignature,
-            mapping: Mapping[str, Sequence[str]],
-    ) -> Mapping[str, Tuple[str, ...]]:
-        """
-        Keep a copy of `importlib.metadata.packages_distributions()` for one site-root state.
-
-        Args:
-            signature:
-                Each site root's path text and directory mtime_ns, taken before
-                the map was read.
-            mapping:
-                The map as read: top-level name to distribution names.
-
-        Returns:
-            Mapping[str, Tuple[str, ...]]: A read-only view of the kept copy.
-        """
-        kept = {str(name): tuple(str(item) for item in names) for name, names in mapping.items()}
-        with cls._lock:
-            cls._distribution_maps[signature] = kept
-            cls._distribution_maps.move_to_end(signature)
-            cls._bound(cls._distribution_maps)
-        return types.MappingProxyType(kept)
-
-    @classmethod
-    def lookup_provenance(
-            cls,
-            signature: SiteRootSignature,
-            top_level: str,
-    ) -> Tuple[bool, Optional[ProvenanceValues]]:
-        """
-        Return the provenance kept for one top-level name under one site-root state.
-
-        Args:
-            signature:
-                Each site root's path text and directory mtime_ns.
-            top_level:
-                The module's top-level package name.
-
-        Returns:
-            Tuple[bool, Optional[ProvenanceValues]]: Whether the answer was
-            found, and the kept values (None when no distribution provides the
-            name).
-        """
-        key = (signature, top_level)
-        with cls._lock:
-            entry = cls._provenance.get(key)
-            if entry is None:
-                cls._count(False)
-                return False, None
-            cls._provenance.move_to_end(key)
-            cls._count(True)
-            return True, entry[0]
-
-    @classmethod
-    def store_provenance(
-            cls,
-            signature: SiteRootSignature,
-            top_level: str,
-            values: Optional[ProvenanceValues],
-    ) -> None:
-        """
-        Keep the provenance resolved for one top-level name under one site-root state.
-
-        Args:
-            signature:
-                Each site root's path text and directory mtime_ns.
-            top_level:
-                The module's top-level package name.
-            values:
-                The resolved values, or None when no distribution provides it.
-
-        Returns:
-            None.
-        """
-        key = (signature, top_level)
-        with cls._lock:
-            cls._provenance[key] = (values,)
-            cls._provenance.move_to_end(key)
-            cls._bound(cls._provenance)
-
-    # ------------------------------------------------------------------
     # Import-edge answers
     # ------------------------------------------------------------------
 
@@ -174770,8 +174641,6 @@ class ModuleAnswerCache:
             cls._custody_kinds.clear()
             cls._module_facts.clear()
             cls._resolved_roots.clear()
-            cls._distribution_maps.clear()
-            cls._provenance.clear()
             cls._worlds.clear()
             cls._edge_answers.clear()
             cls._hits = 0
@@ -174791,8 +174660,6 @@ class ModuleAnswerCache:
                 "custody_kinds": len(cls._custody_kinds),
                 "module_facts": len(cls._module_facts),
                 "resolved_roots": len(cls._resolved_roots),
-                "distribution_maps": len(cls._distribution_maps),
-                "provenance": len(cls._provenance),
                 "worlds": len(cls._worlds),
                 "edge_answers": len(cls._edge_answers),
                 "capacity": cls._MAX_ENTRIES,
@@ -185054,7 +184921,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystallizer.py
-CONTENT SHA256: 2abac537d6874783d34a2a3061a127c5b1f7a7b78cb1013fbec1dd717cc5c650
+CONTENT SHA256: 1eb5c8a2580f05192e6ac8d9226e078a2c309b800bd38a9d3faed06b61a8440a
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -186803,7 +186670,9 @@ class Crystallizer(Cleanable):
             when the installed policy enables it; bind-time fingerprints are
             recorded independently of that opt-in. The record key follows the
             regime in force: under per-frame spell ids the crystal is keyed
-            "<spell_id>@<frame>" (0.2.8214).
+            "<spell_id>@<frame>" (0.2.8214). The Aether's `InstalledPackages`
+            is lent to the analysis, so the record of an installed class names
+            the package that its spell_id counts (GitHub #523).
 
         Args:
             spell:
@@ -186830,6 +186699,7 @@ class Crystallizer(Cleanable):
                 self._configuration.site_package_dependency_descent
             ),
             per_frame_custody=not self._aether.process_wide_unique_spell_ids,
+            installed_packages=self._aether._installed_packages,
         )
 
 
@@ -190391,7 +190261,7 @@ END FILE: src/melder/crystallizer/crystals/recorded_unit_state.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystals/spell_crystal.py
-CONTENT SHA256: 7e35ac4c6ea8144d3b941360c942141660253c7778c280c2e1b657fd7971ca77
+CONTENT SHA256: 5876675ea081d064d6e6f2243190c32896eeb760976755767063821bd9e5b77e
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -190401,6 +190271,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 if TYPE_CHECKING:
+    from melder.aether.spellbook.bind.installed_packages import InstalledPackages
     from melder.aether.spellbook.spell import Spell
     from melder.crystallizer.crystal_analysis.crystal_analysis_result import (
         CrystalAnalysisResult,
@@ -190573,6 +190444,7 @@ class SpellCrystal(Cleanable):
             retain_user_sources: bool = False,
             site_package_dependency_descent: bool = True,
             per_frame_custody: bool = False,
+            installed_packages: Optional[InstalledPackages] = None,
     ) -> None:
         """
         Initialize one spell-targeted module dependency manifest.
@@ -190591,7 +190463,8 @@ class SpellCrystal(Cleanable):
               walk, and synthetic harvest to a single-use `CrystalAnalyzer`
               and stores the returned result (V3 carrier law).
             - Does not retain the live `Spell`, the live root target
-              reference, or the analyzer after construction.
+              reference, the analyzer or `installed_packages` after
+              construction.
             - Captures resolved disposal names in execution order. This detached
               persistence value does not sort or reapply book policy.
             - Captures native resolution capability so replay cannot enable a definition.
@@ -190646,6 +190519,12 @@ class SpellCrystal(Cleanable):
                 where one spell id may be bound in several frames); False
                 (default) keys it by the spell id alone, as process-wide
                 worlds always have been.
+            installed_packages:
+                The Aether's, which the analyzer asks for the package that
+                an installed class comes from, so the record names the one
+                that the spell_id counts (GitHub #523). The crystallizer
+                facade passes it. None lets the analysis look it up with
+                one of its own.
 
         Returns:
             None.
@@ -190819,6 +190698,7 @@ class SpellCrystal(Cleanable):
             site_package_root_paths=self._site_package_root_paths,
             retain_user_sources=retain_user_sources,
             site_package_dependency_descent=site_package_dependency_descent,
+            installed_packages=installed_packages,
         )
         try:
             self._analysis: CrystalAnalysisResult = analyzer.analyze_spell_root(
