@@ -1787,8 +1787,9 @@ Protects (the counts are the tests that the runner collects):
   consumer of a SpellContract can be leased after every change of a contract.
 - `tests/component/melder/aether/conduit/test_conduit_component_links_after_a_release_or_a_failed_pull.py` (7): a
   release ends only emptied links; a failed pull leaves earlier links and shares.
-- `tests/component/melder/aether/conduit/test_conduit_component_a_transfer_beside_own_objects.py` (20): the new
-  owner's own objects stay, a taken place refuses, a failed move is taken back, a `dict` moves, and a child, the owner
+- `tests/component/melder/aether/conduit/test_conduit_component_a_transfer_beside_own_objects.py` (21): the new
+  owner's own objects stay, a taken place refuses, a failed move is taken back, a dependency whose own move fails
+  stays, a `dict` moves, and a child, the owner
   itself or an ended root is refused as target.
 - `tests/component/melder/aether/test_component_a_frame_ends_borrowers_first.py` (10): borrowers end before lenders,
   also in a ring.
@@ -3354,6 +3355,10 @@ Protects:
   stages custody in the inactive location and a notch moves it both ways; Nexus and MutationResearch flip the
   recorded state through enabled, disabled and CLEANED with their twins kept; a MutationResearch composition
   survives in the record and rebuilds in a reborn root; a frame's cleanup evicts the frame and its subtree
+- no load builds over something that is there, and a failed load takes back only its own (0.2.8359, GitHub #499 and
+  #517): `test_load_collides_with_nothing_integration.py` (62 collected) and, under the unit tests,
+  `test_load_collisions.py` (19); `test_restore_over_active_nexus_integration.py` (4) now shows that such a load is
+  refused, where it used to show that the live Nexus was replaced
 - A saved frame needs a free name (0.2.8347, GitHub #416; commit bdb9a05f1):
   `test_crystallizer_restore_integration.py` shows that it loads where no frame has its name, is refused over a live
   automatic or dynamic frame and over a live Book that is not conjured yet, leaves the live frame working, goes by
@@ -3367,7 +3372,7 @@ Protects:
   create their frames; a per-frame-id record binding one class in two frames loads complete although another thread
   births a frame during it - the birth waits and the load installs per-frame ids (the regime race of #209); Nexus's
   `create_dynamic_frame` of a recorded frame waits, then raises ValueError ("already exists"), the frame keeping the
-  recorded posture (AI-native, rift and caching off) and only the restored root; a live frame of a recorded name
+  recorded posture (AI-native, rift and caching off) and only the restored root; a saved conduit whose live frame is
   frozen under another posture keeps it and the report carries `live_frame_posture_kept_recorded_posture_skipped`
   (that load unpaused); a load failing at `aether_configuration` (a per-frame record on a process-wide host)
   releases its claim, the waiting birth proceeds and no scope stays held; a formation restored into a target frame
@@ -3391,6 +3396,8 @@ Key Files (C1):
 - `tests/integration/melder/crystallizer/test_crystallizer_lifecycle_integration.py` (catalogued 2026-11-08)
 - `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py` (the loads' plane claims, C17 of #209,
   0.2.8340)
+- `tests/integration/melder/crystallizer/test_load_collides_with_nothing_integration.py` (0.2.8359)
+- `tests/unit/melder/crystallizer/crystal_loader_system/test_load_collisions.py` (0.2.8359)
 
 ### Subcomponent: MutationResearch Integration Cluster
 Parent Component: Integration Runtime Suite
@@ -3646,7 +3653,8 @@ Protects:
   objects and the stamp, releases reach the moved pool and a parked version notched in leases from its moved
   pool; no move gives the target fresh pools and disposes nothing; a failed transfer, with or without a move,
   leaves the pools, the stamps and a `unique` object with the owner; a parked `unique` version moved and
-  notched in stores its object in the target
+  notched in stores its object in the target; a pool that was left behind ends when its spell comes back, and an
+  object that is out of it belongs to whoever has it (2026-12-29)
 - a managed spell's settings outside its spell_id (0.2.8254; `test_conduit_integration_managed_settings_rebind.py`, 3
   tests): staging the class again on its SpellIndex with only another limit is refused as the same spell and
   changes nothing; `cleanup_spell` then `bind` with limit 2 keeps the spell_id and the pool, leases up to 2,

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_loader_system/load_admission.py",
- "source_sha256": "9bcbba1899840ed537e0d545028ceedf656d8127114e15df139e5eca172e11f7",
+ "source_sha256": "36680c97e0afa46baee08c889dc30a18eeb3797e1d95ba14a4c5f3a579f418c0",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_loader_system.load_admission": {
@@ -39,25 +39,25 @@
     "plan_formation_load"
    ],
    "shape": {
-    "method_count": 8,
+    "method_count": 6,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "93b5342195872dd26023c99fa9d5e2b273a250a6e69bc235242869227330a449",
-   "role": "Admission plane for record loads: plan, host preflight, gated RestoreEngine, scope adjudication; no fold of its own.",
+   "span_sha256": "e21d1805abd40141f5309c69a3907a23b3049c2f45fe88fd7f9ea975ced0d654",
+   "role": "Admission plane for record loads: plan, gated RestoreEngine, scope adjudication; no fold of its own and no look at the live world.",
    "responsibilities": [
     "plan_checkpoint_load via the record's detach_profile_chain",
     "plan_formation_load mints one synthetic window in FORMATION_KIND_ORDER (keys sorted within a kind)",
     "execute_plan runs the engine with refuse_on_blockers=True always",
     "adjudicates conduit/frame scopes: frame_posture and mutation_research_composition warnings become expected_for_scope in the additive admission view",
     "retargets a formation to target_frame_name: renames the one frame twin (more than one refuses), rewrites frame_name on book, cluster and spell custody payloads and re-keys frame-scoped custody keys",
-    "refuses a saved frame whose name a live frame has, before anything is built and with or without skip_existing (_refuse_existing_frame, the first step of execute_plan)",
+    "leaves what is there already to the engine, which asks LoadCollisions for every load (0.2.8359, GitHub #499); it holds no Aether",
     "before the engine, checks a conduit or frame scope against the live host: a taken conduit or cluster name refuses the load unless skip_existing (the rows become skipped_existing)"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "93b5342195872dd26023c99fa9d5e2b273a250a6e69bc235242869227330a449"
+   "semantics_authored_against": "e21d1805abd40141f5309c69a3907a23b3049c2f45fe88fd7f9ea975ced0d654"
   }
  },
  "edges_out": [
@@ -92,12 +92,6 @@
    "to_label": "ValueError",
    "relation": "creates",
    "confidence": "candidate"
-  },
-  {
-   "from": "melder.crystallizer.crystal_loader_system.load_admission.LoadAdmission",
-   "to_label": "RuntimeError",
-   "relation": "creates",
-   "confidence": "candidate"
   }
  ],
  "published_aliases": [],
@@ -109,7 +103,6 @@
   "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
   "LoadPlan": "melder.crystallizer.crystal_loader_system.load_plan.LoadPlan",
   "SpellCrystal": "melder.crystallizer.crystals.spell_crystal.SpellCrystal",
-  "Aether": "melder.aether.aether.Aether",
   "PhaseScheduler": "melder.utilities.synchronization.phase_scheduler.PhaseScheduler",
   "PersistenceSystem": "melder.crystallizer.persistence.persistence_system.PersistenceSystem",
   "RestoreEngine": "melder.crystallizer.crystal_loader_system.restore_engine.RestoreEngine"

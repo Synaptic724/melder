@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 29537
-CONTENT_SHA256 = 'bda3fdd7982ac864293f5bef60838ad91234ca4b3b8e2beeef957b3fa8e54ea0'
+LINE_COUNT = 29574
+CONTENT_SHA256 = '675caa0a352f61c61e6b73b32d3d582d824a72ce531103bf08a3250a735cc1af'
 
 TEXT = """# src_graph
 
@@ -227,7 +227,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `b77b8fe19ebf0d69468ef3f58da47fb43ef3fa27afc96895a50e07176e597a63`
+- source_sha256: `80bc40f9e5a837ec99d5c22ea91607830975f1ccfb125797dafba8c4dc2a9091`
 - nodes: 1
 
 ### Nodes
@@ -316,7 +316,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `9c48629e58f50468b2775f33aab88a5f8affee70fa6f46cd277c050ab4d49e28`
+- source_sha256: `dbab91bd271f3f1d2164183ff7b7540864515ef660b5595d8188ebc792457425`
 - nodes: 1
 
 ### Nodes
@@ -395,7 +395,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `d8fa6f50d84a0070d4d29d61ff2e1ba5b5f35542066780dc5387867ffbd0ed54`
+- source_sha256: `9a206419c0b22fcc650b107194c5e6108b91492ebe340c6ad62f76664f7244ac`
 - nodes: 1
 
 ### Nodes
@@ -473,7 +473,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `661de35204e3e874a580cab452e3273c5fc27c91f9b5508b0a0f676979ab05a2`
+- source_sha256: `bb1bf0214b640bf041246a5cbf87f4796cb75b62d06ac1f25c52b1c6a5a81170`
 - nodes: 1
 
 ### Nodes
@@ -490,7 +490,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `6c655eb3dd8a0a7360cdf175706b4d5ac5e77f730ff23253022554b978df8915`
+- source_sha256: `a83149cb535b456e542a2c5fdd5d6196407bcffe5ad90bde25f4572cfb3af7d0`
 - nodes: 1
 
 ### Nodes
@@ -507,7 +507,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `95816e4f4ab4bf15415a86c47cff003414048c5eb82ad7f10ea61774a3ceb70b`
+- source_sha256: `bc9e8ad1793f0bab7cb2c344aec295d23b44bf480376f75ac6ba20557193dd65`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `536bf7ade8767b73f6d7585b33c63be82725d6a08b45e70ee843ea746c5c719c`
+- source_sha256: `76b857a4d06b707aa4986547d983cb0465f6d1be8d8796622b90a17d71abee3f`
 - nodes: 1
 
 ### Nodes
@@ -544,7 +544,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `4836423d3def012f7fd8f9ebdbde951e4c9c6bca8ca78110746abdceecf61752`
+- source_sha256: `5a9648689bd84f64e9959aef0087b818bb589ab6936eac2b23e4a25e8754cdb1`
 - nodes: 1
 
 ### Nodes
@@ -561,7 +561,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `b00212778544d19ed471e1ef45a62a2ecd474b9dc70427a38e214174a7a5895b`
+- source_sha256: `da14c4fca3ca562ebf3b74141f81ccf818bd0d5752fdda85e99e5bdcda7e7e3f`
 - nodes: 1
 
 ### Nodes
@@ -18278,7 +18278,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/bootstrap_loader.py
 
-- source_sha256: `602cd49a168f740087fe5d0b957232545da6e51f17a6350c6d148842728dd5bd`
+- source_sha256: `0591b2589beda2943971d121f9b202932ad6f9ebd50564218144f92ab70120d0`
 - nodes: 2
 
 ### Nodes
@@ -18331,7 +18331,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py
 
-- source_sha256: `06a51eec1b31fe4f5db856981acea7bbd096f5e8c60e9c3f0845a625f9126a1c`
+- source_sha256: `29d4b12eaa1a62b7f01c0e099978e18d71e4a5486baa7bfc8c20c19591fed040`
 - nodes: 2
 
 ### Nodes
@@ -18458,7 +18458,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/load_admission.py
 
-- source_sha256: `9bcbba1899840ed537e0d545028ceedf656d8127114e15df139e5eca172e11f7`
+- source_sha256: `36680c97e0afa46baee08c889dc30a18eeb3797e1d95ba14a4c5f3a579f418c0`
 - nodes: 2
 
 ### Nodes
@@ -18479,14 +18479,14 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - id: `melder.crystallizer.crystal_loader_system.load_admission.LoadAdmission`
 - defined at: `src/melder/crystallizer/crystal_loader_system/load_admission.py:36`
 - extends: `Cleanable`
-- role: Admission plane for record loads: plan, host preflight, gated RestoreEngine, scope adjudication; no fold of its own.
+- role: Admission plane for record loads: plan, gated RestoreEngine, scope adjudication; no fold of its own and no look at the live world.
 - responsibilities:
   - plan_checkpoint_load via the record's detach_profile_chain
   - plan_formation_load mints one synthetic window in FORMATION_KIND_ORDER (keys sorted within a kind)
   - execute_plan runs the engine with refuse_on_blockers=True always
   - adjudicates conduit/frame scopes: frame_posture and mutation_research_composition warnings become expected_for_scope in the additive admission view
   - retargets a formation to target_frame_name: renames the one frame twin (more than one refuses), rewrites frame_name on book, cluster and spell custody payloads and re-keys frame-scoped custody keys
-  - refuses a saved frame whose name a live frame has, before anything is built and with or without skip_existing (_refuse_existing_frame, the first step of execute_plan)
+  - leaves what is there already to the engine, which asks LoadCollisions for every load (0.2.8359, GitHub #499); it holds no Aether
   - before the engine, checks a conduit or frame scope against the live host: a taken conduit or cluster name refuses the load unless skip_existing (the rows become skipped_existing)
 - phases: `runtime`
 - public methods: `cleanup`, `execute_plan`, `plan_checkpoint_load`, `plan_formation_load`
@@ -18502,7 +18502,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.crystallizer.crystal_loader_system.load_admission.LoadAdmission` -> `melder.crystallizer.crystal_loader_system.load_plan.LoadPlan`: Plans are minted per load (checkpoint chains and formation windows).
 - `melder.crystallizer.crystal_loader_system.load_admission.LoadAdmission` -> `melder.crystallizer.crystal_loader_system.restore_engine.RestoreEngine`: LoadAdmission constructs the gated engine (refuse_on_blockers=True) per load.
 
-### Edge candidates (5, unconfirmed)
+### Edge candidates (4, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
@@ -18510,9 +18510,45 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.crystallizer.crystal_loader_system.load_admission.LoadAdmission` creates `RestoreEngine`
 - `melder.crystallizer.crystal_loader_system.load_admission.LoadAdmission` creates `TypeError`
 - `melder.crystallizer.crystal_loader_system.load_admission.LoadAdmission` creates `ValueError`
-- `melder.crystallizer.crystal_loader_system.load_admission.LoadAdmission` creates `RuntimeError`
 
 <!-- END FILE: src/melder/crystallizer/crystal_loader_system/load_admission.py -->
+
+<!-- BEGIN FILE: src/melder/crystallizer/crystal_loader_system/load_collisions.py -->
+
+## src/melder/crystallizer/crystal_loader_system/load_collisions.py
+
+- source_sha256: `8c53b5a435777f5d44d35e4a131dbc2e510c73c5d294d757b9a29e32cabe6185`
+- nodes: 2
+
+### Nodes
+
+#### `load_collisions` (module)
+
+- id: `melder.crystallizer.crystal_loader_system.load_collisions`
+- defined at: `src/melder/crystallizer/crystal_loader_system/load_collisions.py:1`
+- role: Holds the one look that keeps a load from building over something that is there.
+- responsibilities:
+  - defines LoadCollisions
+
+#### `LoadCollisions` (class)
+
+- id: `melder.crystallizer.crystal_loader_system.load_collisions.LoadCollisions`
+- defined at: `src/melder/crystallizer/crystal_loader_system/load_collisions.py:16`
+- role: Static check of what a load brings against what is alive; holds nothing.
+- responsibilities:
+  - find(aether, brought, skip_existing): rows for a taken frame name, conduit or cluster name, bound class or address, module with other code, and an active Nexus or MutationResearch
+  - reads registries only and never makes a frame; taken conduit and cluster names become skipped_existing under skip_existing
+  - refusal(blockers): the text of the error, one line for each thing in the way and how to clear it
+  - does not decide when it runs (RestoreEngine) and builds or ends nothing
+- public methods: `find`, `refusal`
+
+### Edge candidates (1, unconfirmed)
+
+Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
+
+- `melder.crystallizer.crystal_loader_system.load_collisions.LoadCollisions` creates `SpellCodeDigest`
+
+<!-- END FILE: src/melder/crystallizer/crystal_loader_system/load_collisions.py -->
 
 <!-- BEGIN FILE: src/melder/crystallizer/crystal_loader_system/load_plan.py -->
 
@@ -18563,7 +18599,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/restore_engine.py
 
-- source_sha256: `954b60cca5cd3a09cb7e0cad69e2c579e6ad398c30e7bb2251c64c8de1306d46`
+- source_sha256: `66fc0a348d6dd4fdf9c519c90fa8a3569e5a29e7eb0ffc889ee4713f816239fc`
 - nodes: 3
 
 ### Nodes
@@ -18583,7 +18619,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `RestoreReport` (class)
 
 - id: `melder.crystallizer.crystal_loader_system.restore_engine.RestoreReport`
-- defined at: `src/melder/crystallizer/crystal_loader_system/restore_engine.py:30`
+- defined at: `src/melder/crystallizer/crystal_loader_system/restore_engine.py:37`
 - extends: `Cleanable`
 - role: Detached outcome record for one restore run, built to be judged honestly rather than trusted.
 - responsibilities:
@@ -18591,14 +18627,15 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - carry named shortfalls for everything unreplayable
   - carry structural identity translations and changed spell_id translations (a replayed bind whose target's code moved since the record) in one locked report map
   - carry binding changes by custody key - the recorded and live binding hashes of each binding the receiving Book rebuilt differently - as information, never a shortfall (record 4.3.0)
+  - keeps the rows of the look at the live world, which the loader hands on under admission.host (set_host_findings, host_findings, 0.2.8359)
 - owns_state: `_lock`, `_profile_name`, `_checkpoint_ids`, `_built_counts`, `_shortfalls`, `_identity_map`, `_status`, `_failed_stage`, `_preflight`, `_plan_summary`, `_binding_changes`
 - phases: `runtime`
-- public methods: `add_shortfall`, `cleanup`, `describe`, `map_identity`, `mark_complete`, `mark_failed`, `record_binding_change`, `record_built`, `set_plan_summary`, `set_preflight`, `translate`
+- public methods: `add_shortfall`, `cleanup`, `describe`, `host_findings`, `map_identity`, `mark_complete`, `mark_failed`, `record_binding_change`, `record_built`, `set_host_findings`, `set_plan_summary`, `set_preflight` (+1 more)
 
 #### `RestoreEngine` (class)
 
 - id: `melder.crystallizer.crystal_loader_system.restore_engine.RestoreEngine`
-- defined at: `src/melder/crystallizer/crystal_loader_system/restore_engine.py:437`
+- defined at: `src/melder/crystallizer/crystal_loader_system/restore_engine.py:485`
 - extends: `Cleanable`
 - role: Single-use world restorer: folds a checkpoint chain, preflights it and replays it through the runtime's verbs; a failed replay cleans the units it recorded, newest first.
 - responsibilities:
@@ -18607,11 +18644,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - configuration rebuilds go through the recorded-payload reload verbs; rejected, missing or backfilled keys are filed as shortfalls
   - M3: rebuilds recorded synthetic modules (register->publish->execute) before hydration
   - forwards ordered disposal for active/staged binds; translated actual IDs drive anchors, exact selections, and contract grants
-  - reports fresh structural identities, changed spell ids and changed binding hashes; teardown covers spellbooks, conduits, rebuilt synthetic modules, MutationResearch and Nexus - frames, an activated AetherConfiguration and created clusters are left in place
+  - reports fresh structural identities, changed spell ids and changed binding hashes; a failed run takes back what it built, newest first, the frames that it created included, and switches Nexus and MutationResearch off again with the settings and research that they held; the settings given to an Aether without any stay (0.2.8359, GitHub #517)
   - forwards the recorded resolution capability through active and staged binding, True when a payload has none
   - folds surviving named carriers before expanding and validating supporting ancestry
   - selects each Book root explicitly and replays parent-ordered lessers in the shared per-Book unit
-  - deactivates an already-active live Nexus (as it does MutationResearch) before activating the reloaded Nexus configuration
+  - refuses, once the record is folded and before the first stage, a load that brings something that is there already (_refuse_collisions over LoadCollisions; an active Nexus or MutationResearch among it, so no stage changes an active one) (0.2.8359, GitHub #499)
   - stage 1 installs the recorded spell-id regime, files a shortfall when a fixed live regime differs, and refuses a record binding one spell id in two frames under process-wide ids
   - stage 6 keys bind order, member-index lookup and recorded-to-live spell translation per Book
   - hydrates each crystal's spellframe before the active and staged binds (_hydrate_spellframe): imports the recorded Protocol for a contract, passes the recorded name for a category, and on an import failure binds the name as a category and files a spell_crystal shortfall naming the Protocol and the spell (0.2.8222)
@@ -18645,7 +18682,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.crystallizer.crystal_loader_system.restore_engine.RestoreReport` creates `RLock`
 - `melder.crystallizer.crystal_loader_system.restore_engine.RestoreReport` creates `ValueError`
 - `melder.crystallizer.crystal_loader_system.restore_engine.RestoreEngine` creates `RestoreReport`
-- `melder.crystallizer.crystal_loader_system.restore_engine.RestoreEngine` creates `Lock`
+- `melder.crystallizer.crystal_loader_system.restore_engine.RestoreEngine` creates `RLock`
 - `melder.crystallizer.crystal_loader_system.restore_engine.RestoreEngine` creates `DirectedAcyclicWorkGraph`
 - `melder.crystallizer.crystal_loader_system.restore_engine.RestoreEngine` creates `PersistenceAnalyzer`
 - `melder.crystallizer.crystal_loader_system.restore_engine.RestoreEngine` creates `Aether`
@@ -18688,7 +18725,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystallizer.py
 
-- source_sha256: `589c3e59da11df455aca9853279bd54356bd65b4fdaea5c317d1a4355d652225`
+- source_sha256: `2abac537d6874783d34a2a3061a127c5b1f7a7b78cb1013fbec1dd717cc5c650`
 - nodes: 2
 
 ### Nodes

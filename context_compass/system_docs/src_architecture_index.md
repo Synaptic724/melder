@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_architecture.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-29T12:39:25Z |
-| line_count | 7491 |
+| generated_at | 2026-12-29T12:46:56Z |
+| line_count | 7496 |
 | line_ending | lf |
-| content_sha256 | `ce08a0b24263f56451eb62ba93739f7320f1aee93154f69ee1ca6a564fa8f317` |
+| content_sha256 | `2ef54d59bafd2574bb53d555cbc59243779f6018976e883a5eb9d629e7da4ddf` |
 | sections | 167 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -63,7 +63,7 @@ which you did.
 | 1694-1753 | 3 | Data Flows and Sequences > Sequence: Cleanup |
 | 1754-1776 | 2 | Runtime Type Names (Concrete, No Interface Layer) |
 | 1777-1786 | 2 | Extension Points |
-| 1787-4368 | 2 | Operational Invariants |
+| 1787-4369 | 2 | Operational Invariants |
 | 1789-1823 | 3 | Operational Invariants > Late bind: it compiles after its commit and stays bound when it fails |
 | 1824-1843 | 3 | Operational Invariants > Validation-required flag: only the RiskManager writes it |
 | 1844-1868 | 3 | Operational Invariants > Bind window: it owns its record, reason and marks |
@@ -134,63 +134,63 @@ which you did.
 | 3722-3735 | 3 | Operational Invariants > Descriptor binding names |
 | 3736-3757 | 3 | Operational Invariants > Annotation matching by kind |
 | 3758-3780 | 3 | Operational Invariants > Per-conduit verdicts retire with their definition |
-| 3781-3802 | 3 | Operational Invariants > Root configuration guards for hosts |
-| 3803-3821 | 3 | Operational Invariants > Frame lookups never create a frame |
-| 3822-3893 | 3 | Operational Invariants > Plane load claims: a load holds its claim for its whole span |
-| 3894-3935 | 3 | Operational Invariants > Nested transactions |
-| 3936-3943 | 3 | Operational Invariants > Qualified spell identity |
-| 3944-3962 | 3 | Operational Invariants > Scope exits: finish, then raise |
-| 3963-3971 | 3 | Operational Invariants > Disposal failures |
-| 3972-3988 | 3 | Operational Invariants > Shared context rebuild windows |
-| 3989-4000 | 3 | Operational Invariants > Phase 1 decides injection |
-| 4001-4014 | 3 | Operational Invariants > Annotation reflection |
-| 4015-4029 | 3 | Operational Invariants > Creation build locks |
-| 4030-4041 | 3 | Operational Invariants > Named lesser scopes |
-| 4042-4055 | 3 | Operational Invariants > Conduit lookups: what they cover |
-| 4056-4068 | 3 | Operational Invariants > Native registration capability |
-| 4069-4086 | 3 | Operational Invariants > Unresolved inputs |
-| 4087-4094 | 3 | Operational Invariants > Parameter defaults suppress inferred DI |
-| 4095-4114 | 3 | Operational Invariants > Aether is a process singleton |
-| 4115-4126 | 3 | Operational Invariants > One root Conduit per Spellbook |
-| 4127-4133 | 3 | Operational Invariants > SpellbookConfiguration is frozen before a Conduit exists |
-| 4134-4141 | 3 | Operational Invariants > Disposal order is set at bind |
-| 4142-4151 | 3 | Operational Invariants > Supplied objects: unique existence and the Protocol check |
-| 4152-4159 | 3 | Operational Invariants > SpellIndex identity is immutable |
-| 4160-4164 | 3 | Operational Invariants > Automatic conjure allows only Policies.default |
-| 4165-4209 | 3 | Operational Invariants > Settle then inherit: the conduit takes the world's mode |
-| 4210-4217 | 3 | Operational Invariants > SpellSpace: it melds and purges only while leased |
-| 4218-4236 | 3 | Operational Invariants > Dynamic posture gates four operations |
-| 4237-4244 | 3 | Operational Invariants > Method and lambda spells are unique |
-| 4245-4261 | 3 | Operational Invariants > Rift target attachment: what it requires |
-| 4262-4271 | 3 | Operational Invariants > Rift rooms: the capability posture and the event system |
-| 4272-4305 | 3 | Operational Invariants > Rift teardown: it waits for the threads inside its doors |
-| 4306-4353 | 3 | Operational Invariants > Rift rooms: agents share them and teardown does not freeze them |
-| 4354-4368 | 3 | Operational Invariants > Where component mechanics live |
-| 4369-5410 | 2 | Failure Modes and Error Paths |
-| 5411-5645 | 2 | Promoted Patch Decisions (re-absorbed 2026-08-02) |
-| 5417-5502 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Persistence & Restore Architecture (promoted from patch restore_engine_2026_07_07 + successor lanes, 2026-07-07) |
-| 5503-5559 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Persistence Subsystem Topology (promoted from patch crystallizer_decomposition_2026_07_09, 2026-07-10) |
-| 5560-5619 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > V3 Horizon Architecture (promoted 2026-07-12 from six patch dirs; owner-run full-tree green) |
-| 5620-5645 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Three-Lane Tail (promoted 2026-07-11; owner-directed finish of the public_cloud_seams, source_drift_preflight, and spell_index_graft lanes) |
-| 5646-6872 | 2 | C1 Code Map (Core Only) |
-| 6873-7276 | 2 | Diagrams |
-| 6874-6888 | 3 | Diagrams > Creation Cache Compatibility |
-| 6889-6907 | 3 | Diagrams > Named Scope Discovery and Replay |
-| 6908-6924 | 3 | Diagrams > Pooled Hook Lifecycle |
-| 6925-6940 | 3 | Diagrams > Bind Lifecycle |
-| 6941-6979 | 3 | Diagrams > Incident Lifecycle Diagram |
-| 6980-6994 | 3 | Diagrams > Scoped Purge |
-| 6995-7013 | 3 | Diagrams > Registration Capability Foundation |
-| 7014-7042 | 3 | Diagrams > Unresolved Input Resolution |
-| 7043-7060 | 3 | Diagrams > Override Key-Set Plans |
-| 7061-7077 | 3 | Diagrams > Conduit Lookup Coverage |
-| 7078-7114 | 3 | Diagrams > Frame Lookups |
-| 7115-7139 | 3 | Diagrams > Scope Exit and Pool Return |
-| 7140-7168 | 3 | Diagrams > Managed Lease and Release |
-| 7169-7185 | 3 | Diagrams > ASCII Context Diagram (C4) |
-| 7186-7202 | 3 | Diagrams > Mermaid Context Diagram (C4) |
-| 7203-7214 | 3 | Diagrams > ASCII Conjure Pipeline Diagram |
-| 7215-7232 | 3 | Diagrams > Mermaid Meld Flow |
-| 7233-7252 | 3 | Diagrams > Mermaid Conduit Upgrade |
-| 7253-7276 | 3 | Diagrams > Ordered Disposal Data Flow |
-| 7277-7491 | 2 | Information Sources |
+| 3781-3803 | 3 | Operational Invariants > Root configuration guards for hosts |
+| 3804-3822 | 3 | Operational Invariants > Frame lookups never create a frame |
+| 3823-3894 | 3 | Operational Invariants > Plane load claims: a load holds its claim for its whole span |
+| 3895-3936 | 3 | Operational Invariants > Nested transactions |
+| 3937-3944 | 3 | Operational Invariants > Qualified spell identity |
+| 3945-3963 | 3 | Operational Invariants > Scope exits: finish, then raise |
+| 3964-3972 | 3 | Operational Invariants > Disposal failures |
+| 3973-3989 | 3 | Operational Invariants > Shared context rebuild windows |
+| 3990-4001 | 3 | Operational Invariants > Phase 1 decides injection |
+| 4002-4015 | 3 | Operational Invariants > Annotation reflection |
+| 4016-4030 | 3 | Operational Invariants > Creation build locks |
+| 4031-4042 | 3 | Operational Invariants > Named lesser scopes |
+| 4043-4056 | 3 | Operational Invariants > Conduit lookups: what they cover |
+| 4057-4069 | 3 | Operational Invariants > Native registration capability |
+| 4070-4087 | 3 | Operational Invariants > Unresolved inputs |
+| 4088-4095 | 3 | Operational Invariants > Parameter defaults suppress inferred DI |
+| 4096-4115 | 3 | Operational Invariants > Aether is a process singleton |
+| 4116-4127 | 3 | Operational Invariants > One root Conduit per Spellbook |
+| 4128-4134 | 3 | Operational Invariants > SpellbookConfiguration is frozen before a Conduit exists |
+| 4135-4142 | 3 | Operational Invariants > Disposal order is set at bind |
+| 4143-4152 | 3 | Operational Invariants > Supplied objects: unique existence and the Protocol check |
+| 4153-4160 | 3 | Operational Invariants > SpellIndex identity is immutable |
+| 4161-4165 | 3 | Operational Invariants > Automatic conjure allows only Policies.default |
+| 4166-4210 | 3 | Operational Invariants > Settle then inherit: the conduit takes the world's mode |
+| 4211-4218 | 3 | Operational Invariants > SpellSpace: it melds and purges only while leased |
+| 4219-4237 | 3 | Operational Invariants > Dynamic posture gates four operations |
+| 4238-4245 | 3 | Operational Invariants > Method and lambda spells are unique |
+| 4246-4262 | 3 | Operational Invariants > Rift target attachment: what it requires |
+| 4263-4272 | 3 | Operational Invariants > Rift rooms: the capability posture and the event system |
+| 4273-4306 | 3 | Operational Invariants > Rift teardown: it waits for the threads inside its doors |
+| 4307-4354 | 3 | Operational Invariants > Rift rooms: agents share them and teardown does not freeze them |
+| 4355-4369 | 3 | Operational Invariants > Where component mechanics live |
+| 4370-5412 | 2 | Failure Modes and Error Paths |
+| 5413-5649 | 2 | Promoted Patch Decisions (re-absorbed 2026-08-02) |
+| 5419-5504 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Persistence & Restore Architecture (promoted from patch restore_engine_2026_07_07 + successor lanes, 2026-07-07) |
+| 5505-5561 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Persistence Subsystem Topology (promoted from patch crystallizer_decomposition_2026_07_09, 2026-07-10) |
+| 5562-5623 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > V3 Horizon Architecture (promoted 2026-07-12 from six patch dirs; owner-run full-tree green) |
+| 5624-5649 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Three-Lane Tail (promoted 2026-07-11; owner-directed finish of the public_cloud_seams, source_drift_preflight, and spell_index_graft lanes) |
+| 5650-6876 | 2 | C1 Code Map (Core Only) |
+| 6877-7280 | 2 | Diagrams |
+| 6878-6892 | 3 | Diagrams > Creation Cache Compatibility |
+| 6893-6911 | 3 | Diagrams > Named Scope Discovery and Replay |
+| 6912-6928 | 3 | Diagrams > Pooled Hook Lifecycle |
+| 6929-6944 | 3 | Diagrams > Bind Lifecycle |
+| 6945-6983 | 3 | Diagrams > Incident Lifecycle Diagram |
+| 6984-6998 | 3 | Diagrams > Scoped Purge |
+| 6999-7017 | 3 | Diagrams > Registration Capability Foundation |
+| 7018-7046 | 3 | Diagrams > Unresolved Input Resolution |
+| 7047-7064 | 3 | Diagrams > Override Key-Set Plans |
+| 7065-7081 | 3 | Diagrams > Conduit Lookup Coverage |
+| 7082-7118 | 3 | Diagrams > Frame Lookups |
+| 7119-7143 | 3 | Diagrams > Scope Exit and Pool Return |
+| 7144-7172 | 3 | Diagrams > Managed Lease and Release |
+| 7173-7189 | 3 | Diagrams > ASCII Context Diagram (C4) |
+| 7190-7206 | 3 | Diagrams > Mermaid Context Diagram (C4) |
+| 7207-7218 | 3 | Diagrams > ASCII Conjure Pipeline Diagram |
+| 7219-7236 | 3 | Diagrams > Mermaid Meld Flow |
+| 7237-7256 | 3 | Diagrams > Mermaid Conduit Upgrade |
+| 7257-7280 | 3 | Diagrams > Ordered Disposal Data Flow |
+| 7281-7496 | 2 | Information Sources |

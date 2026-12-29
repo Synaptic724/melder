@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_loader_system/bootstrap_loader.py",
- "source_sha256": "602cd49a168f740087fe5d0b957232545da6e51f17a6350c6d148842728dd5bd",
+ "source_sha256": "0591b2589beda2943971d121f9b202932ad6f9ebd50564218144f92ab70120d0",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_loader_system.bootstrap_loader": {
@@ -46,7 +46,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "bde764f5d49b3935af587b898fe5fe47520598af968b8456e9bed30d9728aa64",
+   "span_sha256": "f598d9269266409a8dd9fc789480fc144c210024d6ef06143cb807f62da81c55",
    "role": "Single-use fluent pod-boot lane composing ONLY Crystallizer facades.",
    "responsibilities": [
     "activate -> attach manager -> reload_newest_checkpoint, from the folder or the database (fresh-ever pods legally boot empty; 0.2.8356) -> chain-verify gate (broken refuses; parts of older versions only) -> load_checkpoint of the checkpoint that the chain report names, the one made last (0.2.8354, GitHub #511)",
@@ -59,7 +59,7 @@
    "phases": [
     "init"
    ],
-   "semantics_authored_against": "bde764f5d49b3935af587b898fe5fe47520598af968b8456e9bed30d9728aa64"
+   "semantics_authored_against": "f598d9269266409a8dd9fc789480fc144c210024d6ef06143cb807f62da81c55"
   }
  },
  "edges_out": [

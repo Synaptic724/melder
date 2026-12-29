@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16605
-CONTENT_SHA256 = '87bf823ee66f6b5a1840a1ee95cbb2538511f4f02b6b2e38d52c395aff6644d4'
+LINE_COUNT = 16623
+CONTENT_SHA256 = '824f991778fc07581b52c8b4f7c895edd5cfb27687b23056b1d9707db4bbb46e'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -3012,7 +3012,8 @@ own load: an enrolled restore worker, which the LoadGate admits and which holds 
 and a birth on the loading thread nests under the load's session (since 0.2.8341; until then it took no claim) -
 its `frame:<name>` claimed into the load's identity at once and released with the load's claims (Component: Aether
 Singleton (Global Runtime)); a birth on any other thread waits for the load. `RestoreEngine._posture_frame` checks,
-before its bind, whether the live frame of a recorded name holds a frozen posture that does not match the recorded
+before its bind, whether the live frame of a recorded name (since 0.2.8359 only a saved conduit meets one) holds a
+frozen posture that does not match the recorded
 one, and files the shortfall `live_frame_posture_kept_recorded_posture_skipped` for that frame; the bind keeps the
 live posture, as it always did, now reported.
 EVIDENCE: src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:150-159 and :199-204 (the identity),
@@ -3350,10 +3351,10 @@ Invariants/Guarantees:
   binds that ran while the spellbook configuration was mutable (recorded
   worlds are never born config-incoherent). Since 0.2.8211 it refuses before
   the frame posture is settled, so the refusal changes nothing.
-- Restore stage 4 (`RestoreEngine._replay_nexus`) deactivates an ACTIVE live
-  Nexus before activating the reloaded configuration, because an active Nexus
-  refuses reconfiguration since 0.2.8210 - the same deactivate-first act stage 3
-  performs for MutationResearch. A recorded "disabled" still replays
+- Restore stage 4 (`RestoreEngine._replay_nexus`) never meets an active
+  Nexus (0.2.8359, GitHub #499): a load that brings one while it is active is refused before the first stage, as one
+  that brings an active MutationResearch is. When the run fails, the stage's way back switches Nexus off and gives it
+  its earlier configuration. A recorded "disabled" still replays
   enable-then-disable.
 - Runtime ULIDs are emitted, never rehydrated, and normalized out of seal
   fingerprints (restore mints fresh identities via translation map).
@@ -3393,9 +3394,18 @@ Failure Modes:
   load raises the plane's refusal first - "nested CHECKPOINT_LOAD by crystallizer:<id> (crystallizer:load) inside
   request <id> was refused: refused [scope_contended]: world held ix by crystallizer:<id> (crystallizer:load)
   (requested x)" - with the outer claim unchanged (probed on a bare plane on 2026-12-19; no test pins it).
-- A saved frame whose name a live frame has is refused with a RuntimeError from `restore_formation` before anything
-  is built, with or without skip_existing; the live frame is untouched (0.2.8347, GitHub #416).
-- A recorded frame posture the load cannot apply - the live frame of that name is frozen under another posture -
+- `LoadCollisions` (`src/melder/crystallizer/crystal_loader_system/load_collisions.py`; static, holds nothing; 0.2.8359,
+  GitHub #499): `find(aether, brought, skip_existing)` compares what a run brings with what is alive and returns rows
+  {check, severity, kind, key, detail}; `refusal(blockers)` writes the error. `RestoreEngine._refuse_collisions` asks it
+  once the record is folded, so nobody can load around it, and `LoadAdmission` holds no Aether any more. The report's
+  `admission.host.findings` name the frames that the load creates ("frame_missing") and the names that it skips.
+- A load that brings something that is there already is refused with a RuntimeError that names each thing and how to
+  clear it, and builds nothing (0.2.8359, GitHub #499): a frame of a saved name, empty or not (a saved frame since
+  0.2.8347); a conduit or cluster name in a live frame (skip_existing downgrades these two only); a class, function or
+  object that is bound already, or its address in a live frame; a loaded module of an agent's with other code; an
+  active Nexus or MutationResearch. When a whole frame is in the way, the error names the frame, not each thing in it.
+  A class counts as bound from its bind on, also in a Spellbook that never conjured.
+- A recorded frame posture the load cannot apply - a saved conduit's live frame is frozen under another posture -
   keeps the live posture and adds the shortfall `{"kind": "frame", "key": <frame name>, "reason":
   "live_frame_posture_kept_recorded_posture_skipped"}`; the load completes (0.2.8340).
   EVIDENCE: src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:298-368,
@@ -3427,6 +3437,7 @@ Key Files (C1):
 - `src/melder/crystallizer/asset_management/crystallizer_cache.py`
 - `src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py`
 - `src/melder/crystallizer/crystal_loader_system/load_admission.py`
+- `src/melder/crystallizer/crystal_loader_system/load_collisions.py` (0.2.8359)
 - `src/melder/crystallizer/crystal_loader_system/load_plan.py`
 - `src/melder/crystallizer/crystal_loader_system/restore_engine.py`
 - `src/melder/crystallizer/crystal_loader_system/bootstrap_loader.py`
@@ -3520,8 +3531,9 @@ Owned State:
 - `ResearchSet`: its lanes, `_journal`, `_residence` (spell id -> lane), `_versioner` (the last 64 snapshots of the
   organization) and the lane-type policy.
 - No other part writes these directly (searched). Three write through the public verbs: Spellbook (above), the codegen
-  room's commands, and the Crystallizer's restore (`RestoreEngine._replay_mutation_research`), which deactivates an
-  active root, configures it anew and replaces every set.
+  room's commands, and the Crystallizer's restore (`RestoreEngine._replay_mutation_research`), which runs only where the
+  root is off (a load that brings it while it is active is refused, 0.2.8359), configures it anew and replaces every
+  set; a load that fails puts the earlier settings and sets back, their history included.
 
 Lifecycle/Cleanup:
 - One per process. `Aether` builds it in its own constructor, and `MutationResearch()` returns that one. A first
@@ -12201,8 +12213,8 @@ src/melder/utilities/synchronization/load_gate.py:485-518.
    taken. A nested load on the holding thread joins the open session - since 0.2.8341 claiming its plan into it, so
    one needing an upgrade is refused here at once.
 3. Inside the claim: `Aether.acquire_load_authority(label)` (the LoadGate, then the drain; a nested load is
-   refused here), then in a `try` `_enroll_restore_cohort()`, the plan, `execute_plan` (a saved frame whose name a
-   live frame has is refused first, 0.2.8347) on the restore scheduler (its
+   refused here), then in a `try` `_enroll_restore_cohort()`, the plan, `execute_plan` (the engine refuses what is there
+   already, after the fold and before the first stage, 0.2.8359) on the restore scheduler (its
    frame births run on the loading thread, nested under the session since 0.2.8341, or on the enrolled workers,
    covered by the gate; neither waits on the load), the plan's cleanup and `_last_load`; `release_load_authority()`
    in the `finally`.
@@ -14251,6 +14263,11 @@ Modules of `src/melder/crystallizer/crystal_loader_system/`:
   end_line: 633
   loc: 633
   verified_at: 2026-10-25T01:07:42Z
+- path: `src/melder/crystallizer/crystal_loader_system/load_collisions.py`
+  start_line: 1
+  end_line: 516
+  loc: 516
+  verified_at: 2026-12-29T12:46:20Z
 - path: `src/melder/crystallizer/crystal_loader_system/load_plan.py`
   start_line: 1
   end_line: 307
@@ -15494,6 +15511,7 @@ The citations read `aether.py:227` and `:1225-1249` until 0.2.8340, and `:1283-1
 - `src/melder/crystallizer/crystal_loader_system/graft_runner.py`
   The spell-index graft runner (spell_index_graft 2026-07-12)
 - `src/melder/crystallizer/crystal_loader_system/load_admission.py`
+- `src/melder/crystallizer/crystal_loader_system/load_collisions.py` (0.2.8359)
   The small admission plane for load transactions (owner design, 2026-07-09; renamed BootMediat...
 - `src/melder/crystallizer/crystal_loader_system/load_plan.py`
   Declarative load plan for one mediated boot transaction (V3 unfold identity)
@@ -15741,8 +15759,9 @@ facades only.
   side; details live in the lineage owner's map under both labels).
 - Fresh identities always (old->new in the report's identity map; spell
   SHAs never translate). Failure = reverse-order teardown + chained
-  RuntimeError. Shortfall ledger reports everything unreplayable (hooks,
-  non-hydratable targets, cluster leadership, index subscriptions, MR).
+  RuntimeError: what the run built is ended, its frames included, and Nexus and MutationResearch are only switched
+  off, with what they held before (0.2.8359, #517); the settings given to an Aether without any stay. Shortfall ledger
+  reports everything unreplayable (hooks, non-hydratable targets, cluster leadership, index subscriptions, MR).
 - A receiving policy that changes a spell's binding keeps its spell_id and moves its binding hash, and the restore
   reports it in `binding_changes` (0.2.8258); identity translation is per Book (0.2.8214), and stage 1 installs,
   reports or refuses the recorded spell-id regime (see the Crystallizer component's per-frame block).
@@ -15845,9 +15864,9 @@ facades only.
   serves both legs). Reloads (cache/remote) land in the record's insert sink; formation FILES store/load/list here.
 - `crystallizer/crystal_loader_system/` - the unfold: crystal_loader_system.py (the owner; durable last-load state
   via describe_last_load), load_admission.py (plan_checkpoint_load / plan_formation_load with the
-  canonical-kind-order window minting / execute_plan / scope adjudication), load_plan.py (declarative: scope
-  world|conduit|frame, per-kind key counts, inspectable before activation), restore_engine.py (with
-  refuse_on_blockers), bootstrap_loader.py.
+  canonical-kind-order window minting / execute_plan / scope adjudication), load_collisions.py (what is there already,
+  0.2.8359), load_plan.py (declarative: scope world|conduit|frame, per-kind key counts, inspectable before activation),
+  restore_engine.py (with refuse_on_blockers), bootstrap_loader.py.
 
 #### Admission (the verdict law, S4)
 Every mediated load runs plan -> map -> verdict -> execute -> remember. The gate lives INSIDE the engine at the
@@ -15919,18 +15938,15 @@ payloads are byte-compatible supersets (the "admission" key is additive).
 
 #### S1 load-scope maturity (saved conduits compose into LIVE worlds)
 - LoadPlan: additive target_frame_name/skip_existing slots.
-- LoadAdmission: borrows aether (None = bare-record); plan_formation_load(..., target_frame_name, skip_existing)
-  rewrites frame identity COPY-ON-WRITE in the detached window only (frame twin re-key + journal frame rows +
-  book/cluster frame_name edges; multi-frame windows refuse - formations are single-frame slices); _preflight_host
-  reads the frame REGISTRY (never _ensure_frame - a probe must not birth the frame it checks): frame_missing=info,
-  conduit/cluster name collisions=blockers via the PUBLIC cloud probes has_conduit_name / has_cluster_name.
-  A SAVED FRAME NEEDS A FREE NAME (0.2.8347, GitHub #416; commit bdb9a05f1; the owner's decision of 2026-12-28):
-  `execute_plan` first calls `_refuse_existing_frame`, which for a frame-scope plan raises RuntimeError, before
-  anything is built, when `Aether.find_frame` answers for the saved name (the target's name when retargeted) -
-  whatever the live frame's mode, before its first conjure too, and with skip_existing as well. A conduit scope and
-  `load_checkpoint` do not go through it. The frame-posture warning that the host preflight once meant to raise is
-  gone. execute_plan refuses host blockers PRE-ENGINE or downgrades them to "skipped_existing" under the
-  skip flag; the admission view carries the additive "host" key.
+- LoadAdmission: borrows the record only; plan_formation_load(..., target_frame_name, skip_existing) rewrites frame
+  identity COPY-ON-WRITE in the detached window only (frame twin re-key + journal frame rows + book/cluster frame_name
+  edges; multi-frame windows refuse - formations are single-frame slices). NOTHING IS BUILT OVER SOMETHING THAT IS THERE
+  (0.2.8359, GitHub #499; the owner's decision of 2026-12-29): the engine asks `LoadCollisions.find` after the fold, for
+  a checkpoint and a saved piece alike. It reads registries only (`Aether.find_frame`, never `_ensure_frame` - a probe
+  must not birth the frame it checks) and the public cloud probes has_conduit_name / has_cluster_name; frame_missing is
+  info, everything else blocks, and conduit and cluster names become "skipped_existing" under the skip flag. The
+  admission view carries the additive "host" key. Until 0.2.8358 this was a preflight of LoadAdmission for saved pieces
+  only, and a saved frame's free name its own check (0.2.8347, GitHub #416).
 - Engine skip lanes (skip_existing): taken conduit name -> conjure
   name=None + shortfall "conduit_name_taken_built_unnamed" (safe: names
   are never replay resolution keys); existing cluster -> REUSED, members
@@ -16011,7 +16027,8 @@ payloads are byte-compatible supersets (the "admission" key is additive).
   activation's hard gate).
 - _replay_mutation_research = BUILD stage on the canonical slot: no twin = NO-OP; folded "cleaned" = honest
   shortfall; else reload verb (per-key shortfalls) -> Aether()._get_mutation_research() (hosted accessor; an
-  ALREADY-ACTIVE root deactivates first - live-world loads under the LoadGate; both acts recorded) ->
+  the root is off here, since a load that brings it while it is active was refused, 0.2.8359) -> configure, with the
+  way back recorded ->
   activate(hydrate_from_record=False) (engine owns FOLDED truth) -> load_recorded_composition; pre-Phase-B =
   config-only + "composition_not_recorded_pre_phase_b"; "disabled" later-wins = activate-then-deactivate.
 - MutationResearchCompositionStrategy (a default preflight row; the MR root rides the engine preflight bundle):
@@ -16029,7 +16046,7 @@ payloads are byte-compatible supersets (the "admission" key is additive).
 - `AethericFrame.conduit_cloud` (check_cleaned property, `src/melder/aether/aetheric_frame/aetheric_frame.py:520`) +
   `ConduitCloud.has_cluster_name(name)` (lock-guarded membership read mirroring `has_conduit_name`,
   `src/melder/aether/aetheric_frame/conduit_cloud.py:748`). Every crystallizer reader goes through them: engine
-  cluster-replay + conjure skip lanes, admission _preflight_host conduit and cluster checks; no private cloud read
+  cluster-replay + conjure skip lanes, `LoadCollisions._find_names` (conduit and cluster checks); no private cloud read
   remains crystallizer-side. LAW: cross-package cloud access is public-verb-only.
 
 #### Source drift at load-time preflight (the last default row)
@@ -16473,6 +16490,7 @@ Primary source files (294, all resolved 2026-12-06T11:09:51Z; 293 resolved 2026-
 - `src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py`
 - `src/melder/crystallizer/crystal_loader_system/graft_runner.py`
 - `src/melder/crystallizer/crystal_loader_system/load_admission.py`
+- `src/melder/crystallizer/crystal_loader_system/load_collisions.py` (0.2.8359)
 - `src/melder/crystallizer/crystal_loader_system/load_plan.py`
 - `src/melder/crystallizer/crystal_loader_system/restore_engine.py`
 - `src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py`

@@ -14,7 +14,7 @@ Regenerate with:
 """
 
 BUILT_FOR_VERSION = "0.2.8359"
-NODE_COUNT = 1264
+NODE_COUNT = 1266
 EDGE_COUNT = 1485
 WHY_COUNT = 1015
 RELATIONS = ('binds_into', 'borrows', 'creates', 'delegates_to', 'holds', 'implements', 'owns', 'owns_lifecycle_of', 'specializes', 'used_by', 'uses', 'validates')
@@ -825,11 +825,13 @@ NODES = {
     'melder.crystallizer.crystal_loader_system.graft_runner.GraftRunner': ('src/melder/crystallizer/crystal_loader_system/graft_runner.py', 'GraftRunner', 'class', 32, False),
     'melder.crystallizer.crystal_loader_system.load_admission': ('src/melder/crystallizer/crystal_loader_system/load_admission.py', 'load_admission', 'module', 1, False),
     'melder.crystallizer.crystal_loader_system.load_admission.LoadAdmission': ('src/melder/crystallizer/crystal_loader_system/load_admission.py', 'LoadAdmission', 'class', 36, False),
+    'melder.crystallizer.crystal_loader_system.load_collisions': ('src/melder/crystallizer/crystal_loader_system/load_collisions.py', 'load_collisions', 'module', 1, False),
+    'melder.crystallizer.crystal_loader_system.load_collisions.LoadCollisions': ('src/melder/crystallizer/crystal_loader_system/load_collisions.py', 'LoadCollisions', 'class', 16, False),
     'melder.crystallizer.crystal_loader_system.load_plan': ('src/melder/crystallizer/crystal_loader_system/load_plan.py', 'load_plan', 'module', 1, False),
     'melder.crystallizer.crystal_loader_system.load_plan.LoadPlan': ('src/melder/crystallizer/crystal_loader_system/load_plan.py', 'LoadPlan', 'class', 17, False),
     'melder.crystallizer.crystal_loader_system.restore_engine': ('src/melder/crystallizer/crystal_loader_system/restore_engine.py', 'restore_engine', 'module', 1, False),
-    'melder.crystallizer.crystal_loader_system.restore_engine.RestoreEngine': ('src/melder/crystallizer/crystal_loader_system/restore_engine.py', 'RestoreEngine', 'class', 437, False),
-    'melder.crystallizer.crystal_loader_system.restore_engine.RestoreReport': ('src/melder/crystallizer/crystal_loader_system/restore_engine.py', 'RestoreReport', 'class', 30, False),
+    'melder.crystallizer.crystal_loader_system.restore_engine.RestoreEngine': ('src/melder/crystallizer/crystal_loader_system/restore_engine.py', 'RestoreEngine', 'class', 485, False),
+    'melder.crystallizer.crystal_loader_system.restore_engine.RestoreReport': ('src/melder/crystallizer/crystal_loader_system/restore_engine.py', 'RestoreReport', 'class', 37, False),
     'melder.crystallizer.crystal_loader_system.user_world_rebuild': ('src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py', 'user_world_rebuild', 'module', 1, False),
     'melder.crystallizer.crystallizer': ('src/melder/crystallizer/crystallizer.py', 'crystallizer', 'module', 1, False),
     'melder.crystallizer.crystallizer.Crystallizer': ('src/melder/crystallizer/crystallizer.py', 'Crystallizer', 'class', 47, False),

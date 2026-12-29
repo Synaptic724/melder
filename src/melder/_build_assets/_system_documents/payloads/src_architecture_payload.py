@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 7491
-CONTENT_SHA256 = 'ce08a0b24263f56451eb62ba93739f7320f1aee93154f69ee1ca6a564fa8f317'
+LINE_COUNT = 7496
+CONTENT_SHA256 = '2ef54d59bafd2574bb53d555cbc59243779f6018976e883a5eb9d629e7da4ddf'
 
 TEXT = """# Src Architecture (C4)
 
@@ -3804,8 +3804,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `process_wide_unique_spell_ids` equals the regime sealed at the first frame: `Aether.configure` and
   `Aether.activate` refuse a configuration saying otherwise and install nothing, under the lock frame birth holds. An
   active Nexus keeps its policy object: `configure`, and `activate` handed another object (identity, not values),
-  refuse until `deactivate()` - the rule Crystallizer and MutationResearch follow; restore stage 4 deactivates an
-  active Nexus before activating the reloaded configuration, as stage 3 does for MutationResearch. A dynamic conjure
+  refuse until `deactivate()` - the rule Crystallizer and MutationResearch follow; a load that brings a Nexus or a
+  MutationResearch while it is active is refused before the first stage (0.2.8359, GitHub #499), so no restore stage
+  changes an active one. A dynamic conjure
   refused by the active-Crystallizer configuration discipline is refused on the PREDICTED effective mode before the
   frame posture is settled, and checked again on the settled mode in the transaction window, because another Book can
   settle the shared frame in between. The four root configurations expose `get_configuration_dictionary()`, a
@@ -4540,12 +4541,13 @@ each entry in `src_components.md`; this list is the set that crosses components.
     (`test_a_per_frame_record_loads_complete_although_another_thread_births_a_frame_during_it`,
     `test_nexus_creating_a_recorded_frame_during_a_load_waits_then_finds_it_restored`)
 - A recorded frame posture a load does not apply is reported, and the live one is kept (0.2.8340, GitHub #209; the
-  owner's decision of 2026-12-19): when the live frame of a recorded name already holds a frozen posture that does not
-  match the recorded one (`AethericFrameConfiguration.matches_posture`), `RestoreEngine._posture_frame` files the
-  shortfall `{"kind": "frame", "key": <frame name>, "reason": "live_frame_posture_kept_recorded_posture_skipped"}`
-  before the bind, which keeps the live posture and cleans the attempted one; the load still completes, as the Aether
-  stage reports a configured root whose recorded payload it skipped
-  (`live_aether_already_configured_recorded_payload_skipped`).
+  owner's decision of 2026-12-19; since 0.2.8359 this meets a saved conduit loaded into a live frame only, because the
+  frame of a checkpoint and of a saved frame has to be free): when the live frame of a recorded name already holds a
+  frozen posture that does not match the recorded one (`AethericFrameConfiguration.matches_posture`),
+  `RestoreEngine._posture_frame` files the shortfall `{"kind": "frame", "key": <frame name>, "reason":
+  "live_frame_posture_kept_recorded_posture_skipped"}` before the bind, which keeps the live posture and cleans the
+  attempted one; the load still completes, as the Aether stage reports a configured root whose recorded payload it
+  skipped (`live_aether_already_configured_recorded_payload_skipped`).
   EVIDENCE: src/melder/crystallizer/crystal_loader_system/restore_engine.py:1904-1958 (`RestoreEngine._posture_frame`)
   and :1403-1490 (`RestoreEngine._replay_aether_configuration`),
   src/melder/aether/aetheric_frame/aetheric_frame.py:830-846 (`AethericFrame.bind_frame_configuration`'s conflicting
@@ -5599,13 +5601,15 @@ honesty, R-A covenant) hold.
   0.2.8341 a birth on the load's own thread nests under its plane session
   instead. The gate
   still parks root transactions inside frames, which the plane does not see.
-- LOAD SCOPES MATURE: saved conduits COMPOSE into live worlds, and a saved frame loads only where no frame of
-  its name exists (0.2.8347, GitHub #416; commit bdb9a05f1; the owner's decision of 2026-12-28): detached-
-  window retargeting (copy-on-write; single-frame law), host preflight
-  in LoadAdmission (registry reads only; collisions are blockers that
-  refuse pre-engine or downgrade to "skipped_existing"), engine skip
-  lanes (unnamed conjure fallback; cluster reuse). Restore units:
-  world, frame slice, conduit slice.
+- LOAD SCOPES MATURE: saved conduits COMPOSE into live worlds, and no load builds over something that is there
+  (0.2.8359, GitHub #499; the owner's decision of 2026-12-29, after the rule for saved frames of 0.2.8347, #416):
+  detached-window retargeting (copy-on-write; single-frame law); one look at the live world, `LoadCollisions`, that the
+  restore engine asks for every load once the record is folded and before the first stage (a frame, conduit, cluster,
+  bound class or address, module with other code, or an active Nexus or MutationResearch refuses, naming each; taken
+  conduit and cluster names are "skipped_existing" with skip_existing); engine skip lanes (unnamed conjure fallback;
+  cluster reuse). A load that fails takes back what it built, its frames included, and switches Nexus and
+  MutationResearch off again with what they held before; the settings that it gave an Aether without any stay (#517).
+  Restore units: world, frame slice, conduit slice.
 - PHYSICAL CUSTODY (opt-in): user-source TEXT rides the SpellCrystal
   beside the M3 synthetic sources; absent files rebuild through the
   synthetic module lane (live files always win; drift/tamper are
@@ -7357,6 +7361,7 @@ receiving book's order keeps the spell_id, moves the binding hash and is reporte
 - `src/melder/crystallizer/persistence/record_version.py`
 - `src/melder/utilities/helpers/ulid_factory.py`
 - `src/melder/crystallizer/crystal_loader_system/load_admission.py`
+- `src/melder/crystallizer/crystal_loader_system/load_collisions.py` (0.2.8359)
 - `src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py` (0.2.8340)
 - `src/melder/utilities/synchronization/load_gate.py` (0.2.8340)
 - `src/melder/aether/aether_utility_system.py`
