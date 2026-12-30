@@ -28,6 +28,8 @@ All of these are new statements under "Promises". No line that is there today ch
 | 10 | A spell that is transferred to such a lender is lent like a late bind. One that is transferred away follows D86 and D87, like any loan. | signed |
 | 11 | A lender chooses what it blocks: one version, by its spell id, or a whole index, with every version of it, now and later. `block_all` still blocks a whole conduit. More ways may follow. | the owner (D91), #569 |
 | 12 | A borrowed index hands over no version that the lender blocks. While such a version is active, the borrower has nothing in its place, and the error says why. | the owner (D90), #568 |
+| 13 | Removing one spell by hand while borrow all is on is refused, with an error that says to stop borrowing all first. | the owner, #565 |
+| 14 | Borrow all is saved with the world, and a load switches it on again. | the owner, #565 |
 
 **Stays:** a link by itself lends nothing. Borrowing one spell or a list works as today, and an index too, but for row 12. An address still
 has one active spell in a world (D84), so what arrives can't clash with a name.
