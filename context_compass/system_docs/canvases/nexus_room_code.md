@@ -69,6 +69,7 @@ does, why it was built like that, who relies on it, and what looks odd. It chang
 **New finds:** 1, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 19, 20, 21, 22, 23, 24, 25. No ticket was found for
 them in #274, #311, #323, #337, #338, #339, #344, #345 and #428; other tickets weren't searched for each point.
 **With a ticket:** 2 (#323), 5 (#311), 16 (#338, #344), 18 (#345, in part). **Close to a ticket:** 3 (#344, #345).
+**Decided:** none. **Stays like that:** none. **Known before, without a ticket:** none found.
 
 ## The objects
 
@@ -181,7 +182,8 @@ them in #274, #311, #323, #337, #338, #339, #344, #345 and #428; other tickets w
 - **Why it's like that:** The class's text says that shapes nobody planned for are refused first. Nothing was found on
   why these six.
 - **Who relies on it:** The validator.
-- **How it ends:** Only a lock. Its `cleanup()` runs only when the validator's does (1).
+- **How it ends:** It holds only a lock. The validator's `cleanup()` ends it; nothing calls that today (1), so it goes
+  with the last reference. After its own cleanup, `validate` raises `RuntimeError` through `check_cleaned`.
 - **What looks odd:**
   10. **`global` and `nonlocal` are refused under every profile,** `full_access` included, because the strategy reads
       no setting. A counter in a closure with `nonlocal n` is refused. No reason was found. Run under `full_access`.
@@ -194,7 +196,8 @@ them in #274, #311, #323, #337, #338, #339, #344, #345 and #428; other tickets w
   2026-04-25). The builtins strategy checks the same rule again when the code runs, for calls that
   the source check can't see (0.2.8271, the owner's choice on 2026-10-25).
 - **Who relies on it:** The validator.
-- **How it ends:** Only a lock, see 1.
+- **How it ends:** It holds only a lock. The validator's `cleanup()` ends it; nothing calls that today (1), so it goes
+  with the last reference. After its own cleanup, `validate` raises `RuntimeError` through `check_cleaned`.
 - **What looks odd:** Nothing. The check covers the room code's own imports, not what an allowed module imports.
 
 ### `CodegenBuiltinPolicyStrategy`
@@ -203,7 +206,8 @@ them in #274, #311, #323, #337, #338, #339, #344, #345 and #428; other tickets w
 - **Why it's like that:** It gives a clear message before the run. The name is also left out of the run's builtins,
   which is what holds when the call is written another way.
 - **Who relies on it:** The validator.
-- **How it ends:** Only a lock, see 1.
+- **How it ends:** It holds only a lock. The validator's `cleanup()` ends it; nothing calls that today (1), so it goes
+  with the last reference. After its own cleanup, `validate` raises `RuntimeError` through `check_cleaned`.
 - **What looks odd:**
   11. **It goes by the written name.** Room code that defines its own function `dir` and calls it is refused with
       "Builtin 'dir' is not allowed". The reflection check does the same with its names. What speaks for leaving it:
@@ -216,7 +220,8 @@ them in #274, #311, #323, #337, #338, #339, #344, #345 and #428; other tickets w
 - **Why it's like that:** It checks against the configuration, so no namespace has to exist yet. Every way in which
   Python binds a name counts since 0.2.8311 (#337, 2026-11-21): before, `except ... as error` was refused.
 - **Who relies on it:** The validator.
-- **How it ends:** Only a lock, see 1.
+- **How it ends:** It holds only a lock. The validator's `cleanup()` ends it; nothing calls that today (1), so it goes
+  with the last reference. After its own cleanup, `validate` raises `RuntimeError` through `check_cleaned`.
 - **What looks odd:**
   12. **A module to publish is checked as if it ran in the room.** `materialize_codegen` uses the same checks, so
       `x = workstation` passes. The module runs with the room's builtins only, and fails with `NameError: name
@@ -227,7 +232,8 @@ them in #274, #311, #323, #337, #338, #339, #344, #345 and #428; other tickets w
 - **What it does:** When the profile denies dunder access, it refuses any written attribute that starts with `__`.
 - **Why it's like that:** Such attributes lead from a room object to types and globals.
 - **Who relies on it:** The validator.
-- **How it ends:** Only a lock, see 1.
+- **How it ends:** It holds only a lock. The validator's `cleanup()` ends it; nothing calls that today (1), so it goes
+  with the last reference. After its own cleanup, `validate` raises `RuntimeError` through `check_cleaned`.
 - **What looks odd:**
   13. **It also refuses ordinary class code.** `super().__init__('x')`, `self.__count` and `type(e).__name__` are
       refused under `safe`. The rule reads dotted attribute syntax only; it doesn't look at other ways in which Python
@@ -240,7 +246,8 @@ them in #274, #311, #323, #337, #338, #339, #344, #345 and #428; other tickets w
   `inspect`, `importlib` or `builtins`, and of some helpers imported from them.
 - **Why it's like that:** Reflection turns text into an object, which the checks by name can't see.
 - **Who relies on it:** The validator.
-- **How it ends:** Only a lock, see 1.
+- **How it ends:** It holds only a lock. The validator's `cleanup()` ends it; nothing calls that today (1), so it goes
+  with the last reference. After its own cleanup, `validate` raises `RuntimeError` through `check_cleaned`.
 - **What looks odd:**
   14. **It refuses `type(x)`, and it holds for the listed spellings only.** `result = type(1)` is refused under
       `safe`. The lists of helpers and of followed aliases are short, so the check is a help against plain use, as the
@@ -252,7 +259,8 @@ them in #274, #311, #323, #337, #338, #339, #344, #345 and #428; other tickets w
   `codegen.validate_codegen(...)`.
 - **Why it's like that:** It was added on 2026-04-25 with the control surface, which checks the same at run time.
 - **Who relies on it:** The validator.
-- **How it ends:** Only a lock, see 1.
+- **How it ends:** It holds only a lock. The validator's `cleanup()` ends it; nothing calls that today (1), so it goes
+  with the last reference. After its own cleanup, `validate` raises `RuntimeError` through `check_cleaned`.
 - **What looks odd:**
   15. **The denial holds for the name `codegen` only.** `command` is in the same namespace and has the same two
       methods, and neither this check nor the command system asks whether nested runs are allowed. Under `safe`, the
@@ -293,7 +301,9 @@ them in #274, #311, #323, #337, #338, #339, #344, #345 and #428; other tickets w
 - **Why it's like that:** A name that isn't there can't be called. The import wrapper is what holds at run time
   (0.2.8271). `print` is replaced, and the process's stdout isn't redirected (the owner, 2026-11-21, #337).
 - **Who relies on it:** The builder; the import statements and calls of room code.
-- **How it ends:** Only a lock, see 1. The dictionary it returns belongs to the namespace.
+- **How it ends:** It holds only a lock. The builder's `cleanup()` ends it; nothing calls that today (1), so it goes
+  with the last reference. After its own cleanup, `build_namespace_entries` raises `RuntimeError` through
+  `check_cleaned`. The dictionary it returns belongs to the namespace.
 - **What looks odd:**
   17. **`exit` and `quit` stay in every profile's builtins.** `exit()` under `safe` raises `SystemExit` to the caller
       of `execute_codegen` (23), and Python's `exit` closes the process's standard input first. Run: the caller got
@@ -309,7 +319,9 @@ them in #274, #311, #323, #337, #338, #339, #344, #345 and #428; other tickets w
 - **What it does:** Adds `viewer`, the room's frame viewer.
 - **Why it's like that:** One strategy for each name. Nothing more is on record.
 - **Who relies on it:** The builder; room code.
-- **How it ends:** Only a lock, see 1. The viewer is the room's.
+- **How it ends:** It holds only a lock. The builder's `cleanup()` ends it; nothing calls that today (1), so it goes
+  with the last reference. After its own cleanup, `build_namespace_entries` raises `RuntimeError` through
+  `check_cleaned`. The viewer is the room's.
 - **What looks odd:** Nothing.
 
 ### `CodegenWorkstationStrategy`
@@ -318,7 +330,9 @@ them in #274, #311, #323, #337, #338, #339, #344, #345 and #428; other tickets w
 - **Why it's like that:** It's how a run keeps something for a later one, since each run starts with a new namespace.
   Agents share one workstation and settle its names themselves (the owner, 2026-11-08).
 - **Who relies on it:** The builder; room code.
-- **How it ends:** Only a lock, see 1. The workstation is the room's.
+- **How it ends:** It holds only a lock. The builder's `cleanup()` ends it; nothing calls that today (1), so it goes
+  with the last reference. After its own cleanup, `build_namespace_entries` raises `RuntimeError` through
+  `check_cleaned`. The workstation is the room's.
 - **What looks odd:** Nothing.
 
 ### `CodegenTargetStrategy`
@@ -327,7 +341,9 @@ them in #274, #311, #323, #337, #338, #339, #344, #345 and #428; other tickets w
 - **Why it's like that:** Wired in on 2026-04-26 on the owner's approval (task `wire_codegen_target_into_namespace`).
   A room often has no target, and that mustn't stop a run.
 - **Who relies on it:** The builder; room code.
-- **How it ends:** Only a lock, see 1. It borrows the target.
+- **How it ends:** It holds only a lock. The builder's `cleanup()` ends it; nothing calls that today (1), so it goes
+  with the last reference. After its own cleanup, `build_namespace_entries` raises `RuntimeError` through
+  `check_cleaned`. It borrows the target.
 - **What looks odd:**
   19. **`target` is taken once, before the script starts.** After `workstation.set_target('b')` in a run, `target`
       still names the old object until the next run. And `None` means both "no target" and a target that is `None`.
@@ -339,7 +355,9 @@ them in #274, #311, #323, #337, #338, #339, #344, #345 and #428; other tickets w
 - **Why it's like that:** Room code goes through the same commands, rules and memory records as any caller of the
   room. The DevOps commands reach agents this way (D27).
 - **Who relies on it:** The builder; room code.
-- **How it ends:** Only a lock, see 1. The command system is the room's.
+- **How it ends:** It holds only a lock. The builder's `cleanup()` ends it; nothing calls that today (1), so it goes
+  with the last reference. After its own cleanup, `build_namespace_entries` raises `RuntimeError` through
+  `check_cleaned`. The command system is the room's.
 - **What looks odd:** Nothing of its own. See 15. What `command` returns is a live object, see #338.
 
 ### `CodegenControlStrategy`
@@ -347,7 +365,9 @@ them in #274, #311, #323, #337, #338, #339, #344, #345 and #428; other tickets w
 - **What it does:** Adds `codegen`: a new `CodegenControlSurface` with this request's frame and permission.
 - **Why it's like that:** So room code never holds the engine itself (2026-04-25).
 - **Who relies on it:** The builder; room code.
-- **How it ends:** Only a lock, see 1.
+- **How it ends:** It holds only a lock. The builder's `cleanup()` ends it; nothing calls that today (1), so it goes
+  with the last reference. After its own cleanup, `build_namespace_entries` raises `RuntimeError` through
+  `check_cleaned`.
 - **What looks odd:** Nothing.
 
 ### `CodegenNamespace`
