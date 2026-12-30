@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 803befded580e4e6ac56e76b324fb8cbb45ac8af086c7221b070be20b4bbbf0c
-FILE COUNT: 1361
+SOURCE FINGERPRINT: 6f6fe758ea603bc3c06c833bc155cc254d652b3fd945434087572062d07a2f99
+FILE COUNT: 1362
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -77535,7 +77535,7 @@ END FILE: tests/component/melder/spellbook/test_spell_compiler_component_system.
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spell_id_process_stability.py
-CONTENT SHA256: 9581f45c783a0c7bcdbf0791524c03b8ac6eca96250d60920461cfede7f63ee0
+CONTENT SHA256: 1b0fbc3bc3e8c474c8b5162645f75da5fdfe1ddfb501cf038175c70e47af11fa
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -77557,6 +77557,7 @@ def _shapes_module_source() -> str:
     """Return the source of the module whose objects both interpreters fingerprint."""
     return textwrap.dedent('''
     import functools
+    import types
 
 
     class Engine:
@@ -77601,7 +77602,31 @@ def _shapes_module_source() -> str:
             return Engine()
 
 
+    class Wrapped:
+        def make(self, size: int) -> Engine:
+            return Engine()
+
+        small = functools.partialmethod(make, 1)
+
+        @functools.singledispatchmethod
+        def show(self, value) -> str:
+            return "any"
+
+        @show.register
+        def _(self, value: int) -> str:
+            return "int"
+
+        @show.register
+        def _text(self, value: str) -> str:
+            return "text"
+
+        @types.DynamicClassAttribute
+        def size(self) -> int:
+            return 1
+
+
     CANDIDATES = {
+        "class_with_wrappers": Wrapped,
         "cached_function": cached_engine,
         "class_with_a_cached_method": Depot,
         "function": make_engine,
@@ -79998,7 +80023,7 @@ END FILE: tests/component/melder/spellbook/test_spellbook_component_bind_window_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_cached_binds.py
-CONTENT SHA256: ff2f074da3aa40f6d21e428eed9dad8b7ab129bd199515047041c1a2e8e4cb8c
+CONTENT SHA256: b7fd207f1ccbe30977b16efd50f40abb5e03ced49732cbe5d91cebc54d6139fa
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -80007,7 +80032,7 @@ Component tests - two cached functions are two spells, through a Spellbook (GitH
 A function decorated with `functools.cache` had the id of every other one, so only the first could be bound.
 """
 import functools
-from typing import Dict, Iterator, List
+from typing import Any, Dict, Iterator, List
 
 import pytest
 
@@ -80079,6 +80104,28 @@ def test_the_same_cached_function_is_still_one_spell() -> None:
     assert book.check_if_bound(settings)
     assert not book.check_if_bound(database)
     assert book.ensure_bound(spell=database, existence=Existence.unique, binding_name="database")[1]
+
+
+def _report(size: int) -> type:
+    """A class of its own whose partialmethod asks for `size`, the same in all else."""
+    source = ("class Report:\n    def page(self, size):\n        return size\n"
+              f"    first = functools.partialmethod(page, {size})\n")
+    space: Dict[str, Any] = {"__name__": __name__, "functools": functools}
+    exec(source, space)
+    return space["Report"]
+
+
+def test_classes_that_differ_only_inside_a_wrapper_are_both_bound() -> None:
+    """The edited class was refused as already registered."""
+    book = _book()
+    one, other = _report(1), _report(2)
+    first = book.bind(spell=one, existence=Existence.unique, binding_name="one")
+    second = book.bind(spell=other, existence=Existence.unique, binding_name="other")
+
+    conduit = book.conjure(name="root")
+
+    assert first != second
+    assert (conduit.meld(spell_id=first).first(), conduit.meld(spell_id=second).first()) == (1, 2)
 ================================================================================
 END FILE: tests/component/melder/spellbook/test_spellbook_component_cached_binds.py
 ================================================================================
@@ -367474,6 +367521,150 @@ class TestCirclesThroughUnusualThings:
         assert _id(made(1)) != _id(made(2))
 ================================================================================
 END FILE: tests/unit/melder/spellbook/bind/test_spell_code_digest_reading.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/unit/melder/spellbook/bind/test_spell_code_digest_wrappers.py
+CONTENT SHA256: 54659569e43a13870132273a0777055b5f9478451438cb70fabab5ece9c6fdee
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Unit tests - the functions that wrappers of Python's library keep count in a spell_id (GitHub #561).
+
+`partialmethod`, `singledispatchmethod`, `DynamicClassAttribute` and `enum.property` were read by their type alone,
+so an edit inside one left the class's id, and the edited class was refused as already registered.
+"""
+import abc
+import enum
+import functools
+import types
+from typing import Any, ClassVar, Dict, Tuple
+
+import pytest
+
+from melder.aether.spellbook.bind.spell_code_digest import SpellCodeDigest
+
+
+def _made(source: str) -> Any:
+    """Run source as a module of the program would, and return its `T`."""
+    space: Dict[str, Any] = {"__name__": "userworld", "abc": abc, "enum": enum, "functools": functools, "types": types}
+    exec(source, space)
+    return space["T"]
+
+
+def _id(target: Any) -> str:
+    """Return a target's spell_id from a fresh digest."""
+    return SpellCodeDigest().spell_id(target)
+
+
+class TestTheKeptFunctionsCount:
+    """An edit inside a wrapper moves the id of the class that holds it."""
+
+    CHANGES: ClassVar[Dict[str, Tuple[str, str, str]]] = {
+        "a_partialmethods_function": (
+            "def go(self, x, y=0):\n    return 1\nclass T:\n    one = functools.partialmethod(go, 1)\n",
+            "return 1", "return 2"),
+        "a_partialmethods_argument": (
+            "def go(self, x, y=0):\n    return x\nclass T:\n    one = functools.partialmethod(go, 1)\n",
+            "go, 1)", "go, 2)"),
+        "a_partialmethods_keyword": (
+            "def go(self, x, y=0):\n    return x\nclass T:\n    one = functools.partialmethod(go, 1, y=2)\n",
+            "y=2)", "y=3)"),
+        "a_dispatch_methods_default": (
+            "class T:\n    @functools.singledispatchmethod\n    def show(self, x):\n        return 1\n",
+            "return 1", "return 2"),
+        "a_dispatch_methods_registered_function": (
+            "def number(self, x):\n    return 1\nclass T:\n    @functools.singledispatchmethod\n"
+            "    def show(self, x):\n        return 0\n    show.register(int, number)\n",
+            "return 1", "return 2"),
+        "a_dispatch_methods_registered_class": (
+            "def number(self, x):\n    return 1\nclass T:\n    @functools.singledispatchmethod\n"
+            "    def show(self, x):\n        return 0\n    show.register(int, number)\n",
+            "register(int", "register(float"),
+        "a_dynamic_attributes_getter": (
+            "class T:\n    @types.DynamicClassAttribute\n    def size(self):\n        return 1\n",
+            "return 1", "return 2"),
+        "a_dynamic_attributes_setter": (
+            "def put(self, value):\n    self.held = 1\n"
+            "class T:\n    size = types.DynamicClassAttribute(None, put)\n",
+            "held = 1", "held = 2"),
+        "a_dynamic_attributes_deleter": (
+            "def drop(self):\n    self.held = 1\n"
+            "class T:\n    size = types.DynamicClassAttribute(None, None, drop)\n",
+            "held = 1", "held = 2"),
+        "an_enum_propertys_getter": (
+            "class T(enum.Enum):\n    A = 1\n    @enum.property\n    def twice(self):\n        return 2\n",
+            "return 2", "return 3"),
+    }
+
+    @pytest.mark.parametrize("change", sorted(CHANGES))
+    def test_an_edit_inside_it_moves_the_id(self, change: str) -> None:
+        """Two sources, two ids; one source built again gives the same one."""
+        source, old, new = self.CHANGES[change]
+        assert old in source
+
+        assert _id(_made(source)) != _id(_made(source.replace(old, new)))
+        assert _id(_made(source)) == _id(_made(source))
+
+
+class TestWhatDoesNotCount:
+    """The order of registrations, the registry's caches, and nothing of a program's own wrappers changes."""
+
+    def test_the_order_of_registrations_leaves_the_id(self) -> None:
+        """Modules can be imported in another order."""
+        source = ("def number(self, x):\n    return 1\ndef text(self, x):\n    return 2\n"
+                  "class T:\n    @functools.singledispatchmethod\n    def show(self, x):\n        return 0\n"
+                  "    FIRST\n    SECOND\n")
+        one = source.replace("FIRST", "show.register(int, number)").replace("SECOND", "show.register(str, text)")
+        other = source.replace("FIRST", "show.register(str, text)").replace("SECOND", "show.register(int, number)")
+
+        assert _id(_made(one)) == _id(_made(other))
+
+    def test_a_registration_on_an_abstract_class_elsewhere_leaves_the_id(self) -> None:
+        """The dispatcher keeps a counter of those; it is not part of the class."""
+        made = _made("class Sized(abc.ABC):\n    pass\n"
+                     "class T:\n    @functools.singledispatchmethod\n    def show(self, x):\n        return 0\n"
+                     "    show.register(Sized, lambda self, x: 1)\n")
+        before = _id(made)
+
+        class Elsewhere(abc.ABC):
+            """An abstract class that has nothing to do with T."""
+
+        Elsewhere.register(int)
+        made().show(3)
+
+        assert _id(made) == before
+
+    def test_a_programs_own_subclass_counts_with_its_data(self) -> None:
+        """A subclass of one of these is an object of the program, read with what it holds."""
+        source = ("class Labelled(functools.partialmethod):\n    pass\n"
+                  "def go(self):\n    return 1\nclass T:\n    one = Labelled(go)\n    one.label = 'a'\n")
+
+        assert _id(_made(source)) != _id(_made(source.replace("label = 'a'", "label = 'b'")))
+
+    def test_the_property_enum_makes_for_a_member_called_name_reads_as_before(self) -> None:
+        """`enum` puts one into the class for such a member; the member itself already counts."""
+        made = _made("class T(str, enum.Enum):\n    name = 'n'\n    value = 'v'\n")
+
+        redirect = made.__dict__["name"]
+
+        assert SpellCodeDigest().target_encoding([redirect]) == "value builtins.list[ref:enum.property]"
+        assert _id(made) != _id(_made("class T(str, enum.Enum):\n    name = 'other'\n    value = 'v'\n"))
+
+    @pytest.mark.parametrize(
+        "kept, part",
+        [
+            pytest.param("functools.partialmethod(go)", "func", id="a_partialmethod_without_its_function"),
+            pytest.param("functools.singledispatchmethod(go)", "dispatcher", id="a_dispatch_method_without_registry"),
+        ],
+    )
+    def test_a_wrapper_without_its_parts_still_gets_an_id(self, kept: str, part: str) -> None:
+        """Somebody deleted an attribute; an id is made and nothing raises."""
+        made = _made(f"def go(self):\n    return 1\nclass T:\n    one = {kept}\n")
+        delattr(made.__dict__["one"], part)
+
+        assert len(_id(made)) == 64
+================================================================================
+END FILE: tests/unit/melder/spellbook/bind/test_spell_code_digest_wrappers.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/bind/test_spell_index.py

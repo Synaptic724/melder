@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 3151912205fdc2cd721d287fdf37da3f4b2c1c3b1be2a28f23e815ebd7ecc9a2
+SOURCE FINGERPRINT: 1ee1f672da9bd2e54ff5c09a86681acba187d0c8809c7e22961bbfc2975eb41f
 FILE COUNT: 447
 
 ================================================================================
@@ -85964,10 +85964,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 21538479f0cd271fa6f394f54f0c98f4a01e4fbba8c1842f146bb205ff7e475b
+CONTENT SHA256: 3efe98fdadb3ac762ebb53db2f4afb2e152f6d0f02f714bfed12b8930555c776
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8378
+# Melder 0.2.8379
 
 **Unreleased**
 
@@ -87004,8 +87004,13 @@ book.bind(spell=get_database, existence=Existence.unique)   # was refused as alr
 Its id is now made from the function it wraps and the cache's `maxsize` and `typed`, and an edit inside a cached method
 moves its class's id.
 
-**Breaking change:** cached functions, and classes and objects that hold one, get another spell id once. Every other id
-stays. A saved world with such a class loads as before, because the loader translates its id.
+The same goes for the functions that `functools.partialmethod`, `functools.singledispatchmethod`,
+`types.DynamicClassAttribute` and `enum.property` keep: an edit inside one didn't move the class's id, so the edited
+class was refused as already registered. Now it does.
+
+**Breaking change:** cached functions, and classes and objects that hold a cached function or one of these four, get
+another spell id once. So do the classes of Python's `enum` module, if you bind them themselves. Every other id stays. A
+saved world with such a class loads as before, because the loader translates its id.
 
 ## Packaging and documentation
 
@@ -87130,7 +87135,7 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, and the Crystallizer's
 `ModuleFinder` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8378.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8379.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================
