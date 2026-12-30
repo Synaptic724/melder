@@ -28,7 +28,7 @@ between members that were linked by hand.
 | 7 | A request that names no binding, with two to choose from, is a validation error, as today (D9). Whoever wants one names it, with a `SpellMap`. | the owner |
 | 8 | Meld catches it: when sharing leaves a member's class with two to choose from, the next meld of that class raises and names both (D9, D13). Conjure needn't. | the owner |
 | 9 | A `block_all` conduit may join, and gives only what it whitelisted. Today it can't join. | the owner |
-| 10 | Joining is a member's consent to be linked: `inbound_only` and `outbound_only` don't stop the cluster's links. | *proposed* |
+| 10 | A join honours each member's link policy and leaves it as it is: a pair is linked only in a direction that both allow. So two `inbound_only` members, or two `outbound_only` ones, get nothing from each other. | the owner |
 | 11 | In this design a conduit is in one cluster at most, as today. More than one is wanted, and is designed after this has landed. | the owner |
 | 12 | A saved world keeps the kind of the cluster and its members, and a load shares again (D30). | the owner |
 
@@ -54,6 +54,7 @@ need nothing new.
 | 5 | A member leaves. It can't meld what it got, the others can't meld what it gave, and all their own still work. | New |
 | 8 | A member's class that asks without a name was melded before the share brought a second provider. Its next meld raises. With a `SpellMap` that names one, it melds. | New |
 | 9 | A `block_all` member with one whitelisted spell joins. The others can meld that one only, and it melds theirs. | New |
+| 10 | Two `inbound_only` members and a default one join. The two get the default one's spells and not each other's, and the join names them. | New |
 | 12 | The world is saved and loaded. Every member melds what it could before. | New |
 
 ## What was run
@@ -67,7 +68,9 @@ At 0.2.8386, by hand, with links and borrow all by index in place of a cluster:
 - **Two providers (rows 7 and 8).** A member had a consumer of a Protocol that one spell of its own answered. Another
   member shared a second one. The consumer went on working until the next recheck, and from then on it was broken. A
   consumer bound afterwards was broken at once.
-- Two `inbound_only` conduits, or two `outbound_only` ones, can't be linked (row 10).
+- **Link policies (row 10),** every pair of the five, at 0.2.8387: only two `inbound_only`, two `outbound_only`, and
+  any pair with `block_all` can't be linked. Once linked, both sides can borrow. A policy set after the link leaves
+  the link, and late binds still flow over it.
 
 ## Why
 
