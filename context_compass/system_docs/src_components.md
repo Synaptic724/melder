@@ -10889,7 +10889,7 @@ Key Files (C1):
   the new owner with its permission, over a link in the same direction; a borrower that the new owner can't lend to
   refuses the transfer before anything changes, naming it. The target's own earlier loan ends, and a refused removal of
   it fails the transfer. A cluster's loans are taken back, the links kept, and when the new owner is a member the
-  cluster lends from it inside the transfer (`_move_cluster_loans`, `_lend_from_new_owner`); a link made for a cluster
+  cluster lends from it inside the transfer (`_take_back_cluster_shares`, `_lend_cluster_shares`); a link made for a cluster
   loan that then fails is cut again, and the report names members without the spell (`cluster_members_without_it`). The
   default `force_unshare=True` ends borrowers, index and parked ones too; the cluster's loans follow the spell in both
   modes (0.2.8375, GitHub #559).
@@ -10951,7 +10951,8 @@ internal call and gives back through the ward, neither of which the contract swi
   and lends from the new owner when that one is a member; otherwise the members no longer have it. In both modes since
   0.2.8375 (GitHub #559): the cluster's loans are taken back before the default ends the loans made by hand, and lent
   from the new owner after that; its list names the new owner when that one is a member, and the old owner comes off. A
-  member the new owner can't lend to loses the spell and the report names it, without refusing the transfer; one that
+  member the new owner can't lend to loses the spell and the report names it, without refusing the transfer, under the
+  default; with `force_unshare=False` a member that the policies keep the new owner from refuses the transfer; one that
   borrowed it by hand as well keeps only the cluster's loan under the default; when the new owner leaves the cluster, it
   comes off the list.
 

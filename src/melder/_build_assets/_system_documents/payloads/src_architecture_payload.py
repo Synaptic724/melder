@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_architecture.md'
 LINE_COUNT = 7554
-CONTENT_SHA256 = 'fa6a0cd9dd1e9f353668ae705af7b1156d6176f524eb84ac24a477227ec141f5'
+CONTENT_SHA256 = '210e679084ac1c830acf5105a750f991621c556a5f1577158dd7b05800cecd65'
 
 TEXT = """# Src Architecture (C4)
 
@@ -1373,7 +1373,7 @@ changes after conjure, and before conjure no consumer is marked, because conjure
      moves to the new owner with its permission, over a link in the same direction; a borrower that the new owner can't
      lend to refuses the transfer before anything changes, naming it. The target's own earlier loan ends, and a refused
      removal of it fails the transfer. A cluster's loans are taken back, the links kept, and when the new owner is a
-     member the cluster lends from it inside the transfer (`_move_cluster_loans`, `_lend_from_new_owner`); a link made
+     member the cluster lends from it inside the transfer (`_take_back_cluster_shares`, `_lend_cluster_shares`); a link made
      for a cluster loan that then fails is cut again, and the report names members without the spell
      (`cluster_members_without_it`). The default `force_unshare=True` ends borrowers, index and parked ones too; the
      cluster's loans follow the spell in both modes (0.2.8375, GitHub #559), so `cluster_members_without_it` is filled
