@@ -31,7 +31,8 @@ All of these are new statements under "Promises". No line that is there today ch
 | 13 | Removing one spell by hand while borrow all is on is refused, with an error that says to stop borrowing all first. | the owner, #565 |
 | 14 | Borrow all is saved with the world, and a load switches it on again. | the owner, #565 |
 
-**Stays:** a link by itself lends nothing. Borrowing one spell or a list works as today, and an index too, but for row 12. An address still
+**Stays:** the lender cleans up its spells as today, and each one leaves every borrower, without an error for it
+(row 13 is about the borrower's own removal). A link by itself lends nothing. Borrowing one spell or a list works as today, and an index too, but for row 12. An address still
 has one active spell in a world (D84), so what arrives can't clash with a name.
 
 ## Its checks
