@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit.py",
- "source_sha256": "bdec10db66e4c1d3ced5fbff9e69dd0c4b51f200f3c0767d481ba73a330a1454",
+ "source_sha256": "04ca981f597fddc6b58074abac511cf9628da005f011dee834da002828c9319e",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit": {
@@ -122,7 +122,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "10e02173541d7099f188e1f2c1181f07d35ee68058508e4950828777190c58ac",
+   "span_sha256": "27d84c353e3289686f724e9b6647463ea3704b4b94787a4f70fe76affd70b7ad",
    "role": "Runtime execution scope for spell resolution.",
    "responsibilities": [
     "hosts meld execution",
@@ -194,7 +194,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "10e02173541d7099f188e1f2c1181f07d35ee68058508e4950828777190c58ac"
+   "semantics_authored_against": "27d84c353e3289686f724e9b6647463ea3704b4b94787a4f70fe76affd70b7ad"
   }
  },
  "edges_out": [

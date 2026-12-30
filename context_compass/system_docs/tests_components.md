@@ -1917,7 +1917,7 @@ Purpose:
 - cover what a transfer does with every loan of the spell (GitHub #552, #557; 0.2.8373).
 Protects (the counts are the tests that the runner collects):
 - `tests/component/melder/aether/conduit/test_conduit_component_a_transfer_moves_every_loan.py`
-  (40).
+  (56).
 Key Files (C1):
 - `tests/component/melder/aether/conduit/test_conduit_component_a_transfer_moves_every_loan.py`
 Open (no test):

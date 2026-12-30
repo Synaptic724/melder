@@ -880,7 +880,7 @@ EVIDENCE: src/melder/aether/spellbook/spellbook.py:1964-2075 (`Spellbook._reacti
 `tests/unit/melder/spellbook/test_spellbook.py` (`test_reactivating_a_parked_copy_announces_the_keys_its_add_announced`,
 `test_reactivating_a_parked_copy_announces_nothing_before_conjure`) and
 `tests/component/melder/aether/conduit/test_conduit_component_reactivated_grant_wakes_refused_consumer.py`; the
-park's reach: src/melder/aether/conduit/conduit.py:6325-6581 (`Conduit.notch_spell`) and :7280-7308
+park's reach: src/melder/aether/conduit/conduit.py:6327-6583 (`Conduit.notch_spell`) and :7282-7310
 (`Conduit._undo_borrower_fan_out`), src/melder/aether/spellbook/spellbook.py:4627-4875 (`Spellbook._apply_notch`,
 the D2 seed at :4805), src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_3.py:1670-1705 and
 src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:963-1043
@@ -1182,7 +1182,7 @@ Native registration capability foundation (2026-09-19):
   - src/melder/aether/spellbook/spellbook.py:5772, 5806 (`_remove_from_spell_index` -> `_apply_remove_from_index`)
   - src/melder/aether/spellbook/spellbook.py:4532-4534 (states the Conduit admits it; these four lines corrected
     2026-12-14 at 0.2.8334: they cited about ten lines into each method's docstring, and this one the no-op return)
-  - src/melder/aether/conduit/conduit.py:6484, 6881, 6989 (notch/add/remove
+  - src/melder/aether/conduit/conduit.py:6486, 6883, 6991 (notch/add/remove
     acquire `_get_required_transaction_mediator()`; remeasured 2026-12-15 at 0.2.8335)
 - Run phase pipelines before conjure.
 - Conjure exactly one Conduit per Spellbook instance.
@@ -2902,9 +2902,9 @@ Concurrency/Threading:
   two call sites passing the same pair in opposite argument order still acquire
   them in the same real order, so they cannot deadlock against each other.
   THE CODEBASE CONTAINS EXACTLY THAT CASE TODAY:
-  `src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:1553` passes
+  `src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:1557` passes
   `SafeGuard(tgt_book._lock, src_book._lock)`
-  and `:2160` passes `SafeGuard(src_book._lock, tgt_book._lock)`. Do NOT "tidy"
+  and `:2164` passes `SafeGuard(src_book._lock, tgt_book._lock)`. Do NOT "tidy"
   those into agreement - argument order is deliberately irrelevant, and treating
   the inconsistency as a bug is how someone talks themselves into replacing
   `SafeGuard` with hand-ordered acquisition.
@@ -2922,7 +2922,7 @@ Concurrency/Threading:
   itself.
   EVIDENCE:
   - src/melder/utilities/synchronization/safeguard.py:8-80
-  - src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:1553, 2160
+  - src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:1557, 2164
   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:979, 1168 (remeasured 2026-12-06 at 0.2.8322)
 - Teardown holds the frame lock throughout: `cleanup` takes it, sets `_cleaned` and runs
   `_cleanup_data_structures`, which cleans each conduit (`permanent_cleanup`, reaching its ward), a borrower before
@@ -5157,13 +5157,13 @@ request id to `Spellbook._notch_spell` as `change_id`, and puts the caller's `ch
 metadata as its str value, the `why` of the notch's change record. `cleanup_spell` writes its own change record
 (`op-` id, type `cleanup_spell`, `committed` or `failed`) once its target resolved, through the frame
 ChangeControlManager's `record_change` read before the disposal.
-EVIDENCE: src/melder/aether/conduit/conduit.py:7817-7864 (`_list_incidents`),
-src/melder/aether/conduit/conduit.py:7866-8012 (`_validate_pending`, `_pending_validation_targets`),
+EVIDENCE: src/melder/aether/conduit/conduit.py:7819-7866 (`_list_incidents`),
+src/melder/aether/conduit/conduit.py:7868-8014 (`_validate_pending`, `_pending_validation_targets`),
 src/melder/aether/conduit/conduit.py:171-176 (the class's agent note naming the room commands),
-src/melder/aether/conduit/conduit.py:7642-7732 (`validate_resolution`'s P7,
+src/melder/aether/conduit/conduit.py:7644-7734 (`validate_resolution`'s P7,
 `_record_broken_spells`), src/melder/aether/conduit/conduit.py:3934-3951 (the untyped end),
-src/melder/aether/conduit/conduit.py:6493, 6525, 6565 (the notch's metadata, session and change id) and
-src/melder/aether/conduit/conduit.py:7016-7212 (`cleanup_spell`'s record, `_record_cleanup_change`).
+src/melder/aether/conduit/conduit.py:6495, 6527, 6567 (the notch's metadata, session and change id) and
+src/melder/aether/conduit/conduit.py:7018-7214 (`cleanup_spell`'s record, `_record_cleanup_change`).
 
 The agents' way into the spell-cleanup route (2026-11-30, 0.2.8318; TASK-2026-11-23-frame_link_and_staged_gate,
 GitHub #343, items C1-C3 of #209; the owner's decisions of 2026-11-30; patch spell_cleanup_route_2026_11_30):
@@ -5273,7 +5273,7 @@ version stays active and broken, that its melds raise the error too, that a notc
 replaced and what `validate` does; its note that the borrowers move after the window is corrected (inside it since
 design 2, 0.2.8275).
 EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.notch_spell`
-(src/melder/aether/conduit/conduit.py:6475-6479, 6549-6581),
+(src/melder/aether/conduit/conduit.py:6477-6481, 6551-6583),
 `src/melder/aether/spellbook/spellbook.py:Spellbook._notch_spell` and
 `tests/unit/melder/aether/conduit/test_conduit_notch_target.py` (`test_notch_passes_validate_through`,
 `test_notch_refuses_a_validate_that_is_not_a_bool`,
@@ -5647,7 +5647,7 @@ Failure Modes:
 - TypeError if `link` target is not a `Conduit`. This is a CONCRETE isinstance
   check, not a structural one: a conduit-shaped object that is not a `Conduit`
   subclass is rejected with "Expected Conduit-compatible object, got {type}".
-  EVIDENCE: src/melder/aether/conduit/conduit.py:6274-6276 (remeasured 2026-12-15 at 0.2.8335).
+  EVIDENCE: src/melder/aether/conduit/conduit.py:6276-6278 (remeasured 2026-12-15 at 0.2.8335).
 - RuntimeError if `link` target lacks a valid creation context.
 - RuntimeError if `transfer_spell_ownership` is called in non-dynamic mode.
 - RuntimeError "Cannot transfer spell ownership across different AethericFrames: <source> != <target>. ..." from
@@ -10094,16 +10094,16 @@ Contract/Interface:
 - `Conduit.notch_spell(spell_index=, spell_id= | spell=, validate=True)` refuses a `validate` that is not a bool
   (TypeError, 0.2.8334), resolves and checks its target
   (`_resolve_notch_target`, `_owned_notch_target`: owned by the Book, a member of the index passed; 0.2.8249),
-  opens the `notch` transaction at `src/melder/aether/conduit/conduit.py:6525`, checks the target again inside
+  opens the `notch` transaction at `src/melder/aether/conduit/conduit.py:6527`, checks the target again inside
   the window, then calls `Spellbook._notch_spell(..., validate=validate)`, which delegates the member-store switch
   to the seam `_apply_notch(...)` and then checks the version (when `validate` is True); after the commit it raises
   the report of a failed check (0.2.8334, C15 of GitHub #209).
 - `Conduit.add_to_spell_index(spell_id= | spell=, target_index=)` resolves a spell_id to the spell the Book owns
   (`_resolve_spell_to_move`; 0.2.8249), opens `add_to_index` at
-  `src/melder/aether/conduit/conduit.py:6901`, then calls `Spellbook._add_to_spell_index(...)`, which
+  `src/melder/aether/conduit/conduit.py:6903`, then calls `Spellbook._add_to_spell_index(...)`, which
   delegates the move-in to `_apply_add_to_index(...)`.
 - `Conduit.remove_from_spell_index(spell_id= | spell=, source_index=)` resolves it the same way, opens
-  `remove_from_index` at `src/melder/aether/conduit/conduit.py:7000`, then calls
+  `remove_from_index` at `src/melder/aether/conduit/conduit.py:7002`, then calls
   `Spellbook._remove_from_spell_index(...)`, which delegates the split to
   `_apply_remove_from_index(...)`.
   THE SPLIT OF OWNERSHIP IS THE POINT: the Conduit admits the transaction
@@ -10118,9 +10118,9 @@ Contract/Interface:
   `notch_spell`'s docstring said the same. Since 0.2.8249 all three say the conduit
   admits the transaction (raised on TASK-2026-08-02-stale-source-docstrings).
   EVIDENCE:
-  - src/melder/aether/conduit/conduit.py:6325, 6803, 6925 (public verbs; the conduit.py numbers in this
+  - src/melder/aether/conduit/conduit.py:6327, 6805, 6927 (public verbs; the conduit.py numbers in this
     entry remeasured 2026-12-15 at 0.2.8335)
-  - src/melder/aether/conduit/conduit.py:6583, 6622, 6677, 6728, 6764 (`_resolve_notch_target`,
+  - src/melder/aether/conduit/conduit.py:6585, 6624, 6679, 6730, 6766 (`_resolve_notch_target`,
     `_owned_notch_target`, `_check_spell_argument`, `_owned_spell_by_id`, `_resolve_spell_to_move`)
   - src/melder/aether/spellbook/spellbook.py:4627, 5491, 5806 (applied seams; corrected 2026-12-14 at 0.2.8334:
     these cited about ten lines into each seam's docstring; remeasured 2026-12-16 at 0.2.8336)
@@ -10852,7 +10852,7 @@ Contract/Interface:
   resolves when its Book announces the lineage settled or gone - except `ownership_transfer_failed` after an
   incomplete undo, recorded with `repair_owed`, which only "gone" closes (0.2.8355, GitHub #475). A failure to read the
   pin, to record the reminder or to run the check is one more note on the original error; until 0.2.8335 the reminder's
-  failure was swallowed. EVIDENCE: src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:3517-3773.
+  failure was swallowed. EVIDENCE: src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:3555-3811.
 Data Structures:
 - Preflight summaries (borrowers, dependencies, creations) and rollback snapshots.
 - The rollback report (0.2.8332): `_rollback`'s list of failure lines and `_versions_left_in_target`'s list of
@@ -10891,7 +10891,8 @@ Key Files (C1):
   it fails the transfer. A cluster's loans are taken back, the links kept, and when the new owner is a member the
   cluster lends from it inside the transfer (`_move_cluster_loans`, `_lend_from_new_owner`); a link made for a cluster
   loan that then fails is cut again, and the report names members without the spell (`cluster_members_without_it`). The
-  default `force_unshare=True` ends borrowers, index and parked ones too.
+  default `force_unshare=True` ends borrowers, index and parked ones too; the cluster's loans follow the spell in both
+  modes (0.2.8375, GitHub #559).
 
 ### Subcomponent: ConduitCluster Auto-Sharing
 Parent Component: AethericFrame Services
@@ -13068,9 +13069,9 @@ are new; steps 3-7 were 1-5.)
 EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.notch_spell`, `Conduit._undo_borrower_fan_out`,
 `src/melder/aether/spellbook/spellbook.py:Spellbook._notch_spell`, `Spellbook._notch_broken_line` and
 `Spellbook._reactivate_contracted_spell`; src/melder/aether/spellbook/spellbook.py:4569-4625 and
-src/melder/aether/conduit/conduit.py:6549-6581 (0.2.8334; remeasured 2026-12-16 at 0.2.8336);
+src/melder/aether/conduit/conduit.py:6551-6583 (0.2.8334; remeasured 2026-12-16 at 0.2.8336);
 src/melder/aether/spellbook/spellbook.py:5191-5249 (`_record_notch_incident`) and
-src/melder/aether/conduit/conduit.py:6493, 6525, 6565 (0.2.8335).
+src/melder/aether/conduit/conduit.py:6495, 6527, 6567 (0.2.8335).
 
 ### Flow: Conduit Index Moves by spell_id -> Spellbook Seams
 1. `Conduit.add_to_spell_index(spell_id=..., target_index=...)` or `Conduit.remove_from_spell_index(spell_id=...,
@@ -13129,7 +13130,7 @@ src/melder/aether/conduit/conduit.py:6493, 6525, 6565 (0.2.8335).
    Spell's cleanup), the destroyed index id or None, no why, the outcome, `time.time()` - whatever the disposal
    raised; a record-write failure propagates after the disposal.
 EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.cleanup_spell`, `Conduit._resolve_spell_to_move`,
-`Conduit._record_cleanup_change` (src/melder/aether/conduit/conduit.py:7171-7278, 0.2.8335),
+`Conduit._record_cleanup_change` (src/melder/aether/conduit/conduit.py:7173-7280, 0.2.8335),
 `src/melder/aether/spellbook/spellbook.py:Spellbook._dispose_spell`, `Spellbook._destroy_spell_index`,
 `Spellbook._refuse_spell_cleanup_where_bind_is_refused` and
 `src/melder/aether/conduit/conduit_ward/conduit_ward.py:ConduitWard._emit_spell_disposed`.
@@ -13179,7 +13180,7 @@ src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:520-635,
 src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:1156-1263,
 src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:1380-1424,
 src/melder/aether/spellbook/spellbook.py:7070-7340, src/melder/aether/conduit/meld/meld.py:2020-2198,
-src/melder/aether/conduit/conduit.py:7734-7864,
+src/melder/aether/conduit/conduit.py:7736-7866,
 src/melder/nexus/rift/command_system/command_system.py:1289-1349 (`devops_list_incidents`) and
 src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:174-212 (`list_incidents`).
 
@@ -13213,7 +13214,7 @@ and a capability and codegen room command since 0.2.8339 (GitHub #380, the owner
    settle the lineage (the Incident flow, steps 6-7).
 EVIDENCE: src/melder/nexus/rift/command_system/command_system.py:1351-1417 (`devops_validate_pending`),
 src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:214-257 (`validate_pending`),
-src/melder/aether/conduit/conduit.py:7866-8012 and src/melder/aether/conduit/meld/meld.py:1922-2018.
+src/melder/aether/conduit/conduit.py:7868-8014 and src/melder/aether/conduit/meld/meld.py:1922-2018.
 
 ### Flow: Root Transaction End -> ChangeRecord
 0.2.8335 (GitHub #372).
@@ -13839,9 +13840,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-11-01T23:32:00Z
 - path: `src/melder/aether/conduit/conduit.py`
   start_line: 1
-  end_line: 9306
-  loc: 9306
-  verified_at: 2026-12-30T10:12:10Z
+  end_line: 9308
+  loc: 9308
+  verified_at: 2026-12-30T10:43:04Z
   note: remeasured for 0.2.8344, which defined `end_transaction`'s `success`; it read 8968.
 - path: `src/melder/utilities/synchronization/creation_gate.py`
   start_line: 1
@@ -14311,9 +14312,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py`
   start_line: 1
-  end_line: 3773
-  loc: 3773
-  verified_at: 2026-12-30T10:12:10Z
+  end_line: 3811
+  loc: 3811
+  verified_at: 2026-12-30T10:43:04Z
 - path: `src/melder/crystallizer/crystals/spell_crystal.py`
   start_line: 1
   end_line: 1570

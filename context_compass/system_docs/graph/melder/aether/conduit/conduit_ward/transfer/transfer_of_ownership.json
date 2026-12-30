@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py",
- "source_sha256": "e8f477aac83487b72dc3d8c1b9799c7ada63e9f2af07d5c402ceff7335011e1b",
+ "source_sha256": "5df29a431d88d651c84d590eaf917c52341e9a13f53d4c281e34b137229f8e77",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership": {
@@ -40,11 +40,11 @@
     "refuse_while_objects_are_out"
    ],
    "shape": {
-    "method_count": 84,
+    "method_count": 85,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "0ec28411fd9e845557e47cdeee3c71e8e7d20e4cb6d5e84995bfa3e3c7bcb94b",
+   "span_sha256": "1170428a326ed5175b18156b2fbc9823c1b1dc375b3eaf9a338c682240b18ceb",
    "role": "Control-plane helper that migrates a spell lineage between conduit owners.",
    "responsibilities": [
     "preflights and executes dynamic spell ownership transfer between conduits",
@@ -66,7 +66,8 @@
     "moves no object in place of one of the target's own: refuse_taken_places refuses a taken singleton place before the transaction, an error while the objects move fails the transfer, and the way back takes only what had arrived out of the target (0.2.8358, GitHub #458, D71)",
     "refuses, before the transaction and without move_creations, a managed spell or a dependency coming along while an object of one of its pools is out (refuse_while_objects_are_out; _moving_spells names what a transfer moves for both refusals) (0.2.8360, GitHub #519, D74)",
     "looks up who is concerned before the dependencies move (_find_concerned_conduits) and passes over roots that end meanwhile (0.2.8369, GitHub #545, #546)",
-    "moves or ends every loan of the spell, index and parked ones included, refusing a borrower the new owner can't lend to, and lends a cluster's loans from the new owner (0.2.8373, GitHub #552, #557)"
+    "moves or ends every loan of the spell, index and parked ones included, refusing a borrower the new owner can't lend to, and lends a cluster's loans from the new owner (0.2.8373, GitHub #552, #557)",
+    "moves a cluster's loans to a member new owner in both modes, after the default has ended the loans made by hand (0.2.8375, GitHub #559)"
    ],
    "owns_state": [
     "source_conduit",
@@ -80,7 +81,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "0ec28411fd9e845557e47cdeee3c71e8e7d20e4cb6d5e84995bfa3e3c7bcb94b"
+   "semantics_authored_against": "1170428a326ed5175b18156b2fbc9823c1b1dc375b3eaf9a338c682240b18ceb"
   }
  },
  "edges_out": [

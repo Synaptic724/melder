@@ -10,12 +10,12 @@
    "kind": "module",
    "file": "src/melder/aether/spellbook/bind/code_walk.py",
    "lineno": 1,
+   "include": true,
    "role": "Holds how the code digest reads things: once each, and circles by their wiring.",
    "responsibilities": [
     "defines CodeWalk and CircleShape"
    ],
    "owns_state": [],
-   "include": true,
    "phases": [],
    "semantics_authored_against": ""
   },
@@ -39,12 +39,12 @@
     "trivial": false
    },
    "span_sha256": "4057d4d0f1c3af8ca8e23ec2d5dbec7858e149b14dfa99ab85673a88347c9fd4",
+   "include": true,
    "role": "Writes a circle of things by what each holds, how many there are and how they hang together.",
    "responsibilities": [
     "tells look-alikes apart and takes those that can swap places together, whatever the start or a set's order (0.2.8374, GitHub #554)"
    ],
    "owns_state": [],
-   "include": true,
    "phases": [],
    "semantics_authored_against": "4057d4d0f1c3af8ca8e23ec2d5dbec7858e149b14dfa99ab85673a88347c9fd4"
   },
@@ -71,12 +71,12 @@
     "trivial": false
    },
    "span_sha256": "04cf6671f626cd1f0697f2555e7bf65913c0551186ca7d52368a99f7a38b8312",
+   "include": true,
    "role": "Reads each thing of one spell_id once, one after the other, so there is no depth limit for data.",
    "responsibilities": [
     "gives each thing a text of its own that whatever leads to it uses; hands a circle to CircleShape; lets go of what it read when the id is there (0.2.8374, GitHub #409, #411)"
    ],
    "owns_state": [],
-   "include": true,
    "phases": [],
    "semantics_authored_against": "04cf6671f626cd1f0697f2555e7bf65913c0551186ca7d52368a99f7a38b8312"
   }
