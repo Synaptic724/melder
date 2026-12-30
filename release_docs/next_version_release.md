@@ -1260,6 +1260,13 @@ them one meld after the other. Now the first refusal names both, in the order of
 a class with dependencies. The same holds for an open `SpellContract` or a `SpellMap` beside a definition asked by
 annotation. Only the error changes: a meld that builds runs nothing more (GitHub issue #578).
 
+## Code in a room imports only what the rules name
+
+A `precision` layer over `safe` turned imports on, and allowing one root that a profile didn't list, such as `os` on
+`hybrid`, opened every root that wasn't refused. Now a layer only narrows the profile under it, and the roots that you
+allow are exactly what code may import: an empty result means nothing. **Breaking change:** once you allow a root, the
+profile's own list no longer applies, so name every root the code needs, such as `math` and `json`.
+
 ## Packaging and documentation
 
 The guides "Link, pull, and choose permissions", "Registration" and "Overrides" say all of the above.

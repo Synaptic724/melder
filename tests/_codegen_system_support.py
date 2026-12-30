@@ -1,5 +1,5 @@
 from types import SimpleNamespace
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
 
 from melder.aether.aether import Aether
 from melder.aether.aether_utility_system import AetherUtilitySystem
@@ -199,7 +199,7 @@ def build_namespace_configuration(
         frame_name: str = "ops",
         include_target: bool = True,
         imports_enabled: bool = False,
-        allowed_import_module_roots: Tuple[str, ...] = tuple(),
+        allowed_import_module_roots: Optional[Tuple[str, ...]] = None,
         denied_import_module_roots: Tuple[str, ...] = tuple(),
         denied_builtin_names: Tuple[str, ...] = tuple(),
         allow_unsafe_reflection: bool = False,

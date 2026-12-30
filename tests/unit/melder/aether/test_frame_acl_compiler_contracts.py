@@ -587,8 +587,8 @@ def test_frame_acl_compiler_metadata_counts_follow_visible_entities() -> None:
 def test_frame_acl_compiler_static_import_name_helper_matrix() -> None:
     """
     Verify the compiler's static-only import-name helper denies the `__import__` name exactly when imports are
-    enabled and an allow or deny import list applies, and returns an empty set otherwise (imports off, or
-    imports on with no list - full_access).
+    enabled and an allow or deny import list applies, also an allow list with nothing left in it, and returns an
+    empty set otherwise (imports off, or imports on with no list - full_access).
 
     Returns:
         None.
@@ -597,7 +597,8 @@ def test_frame_acl_compiler_static_import_name_helper_matrix() -> None:
     assert deny(True, {"json"}, {"subprocess"}) == {"__import__"}
     assert deny(True, {"json"}, set()) == {"__import__"}
     assert deny(True, set(), {"subprocess"}) == {"__import__"}
-    assert deny(True, set(), set()) == set()
+    assert deny(True, set(), set()) == {"__import__"}
+    assert deny(True, None, set()) == set()
     assert deny(False, set(), set()) == set()
     assert deny(False, {"json"}, {"subprocess"}) == set()
 
