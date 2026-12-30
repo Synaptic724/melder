@@ -23,9 +23,13 @@
   melds the one active at the lender.
 - Stopping, or the link's end, takes back exactly what borrow all marked; what was borrowed by hand stays. A spell
   transferred away with its loans kept is an ordinary loan afterwards.
-- Saved with the world, on the link; a load switches it on again and translates the ids inside its marks.
+- Saved with the world: the link keeps which ways are on and their permission, and so does the saved record of the
+  contract; a load switches it on again. A loan's reasons gain `borrow_all:indexes` or `borrow_all:spell_ids`, which
+  hold no ids, so a load translates nothing in them; an index borrowed by hand now carries its own id as its reason, to
+  tell it apart.
 
 ## Interface and failure modes
-new: the three calls; removing one spell by hand while borrow all is on is refused with an error that says to stop
-borrowing all first. Only a late bind of a conduit that somebody borrows all from does extra work; no warm meld.
-Not here: blocking a whole index (#569) and clusters (#518).
+new: the three calls; `on_contract_added` / `on_contract_removed` fire at switch-on and at stop, not for each later
+loan; `remove_all_spells_from_contract` ends borrow all; removing one spell by hand while borrow all is on is refused
+with an error that says to stop borrowing all first. Only a late bind of a conduit that somebody borrows all from does
+extra work; no warm meld. Not here: blocking a whole index (#569) and clusters (#518).
