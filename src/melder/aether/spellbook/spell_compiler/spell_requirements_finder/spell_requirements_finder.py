@@ -440,6 +440,8 @@ class SpellRequirementsFinder(Cleanable):
             * For class targets, inspect the annotations of the constructor the signature comes from
               (`_constructor_of`), and resolve its names where it is written: its module and the body of the class that
               holds it, not those of the class that inherits it (GitHub #390).
+            * A dataclass's generated "__init__" gets each field's annotation resolved where the field is declared
+              (GitHub #573).
             * Acquire raw annotations with Python 3.14 FORWARDREF format so
               unavailable TYPE_CHECKING-only imports remain reference values.
             * Prefer "inspect.get_annotations(..., eval_str=True)" so string
@@ -506,16 +508,49 @@ class SpellRequirementsFinder(Cleanable):
             if not needs_resolution and not use_custom_get_annotations:
                 return raw_annotations
 
-        if is_class_target:
-            # The class that holds the constructor gives the names; the function's own globals count first, and
-            # what a generated constructor (a NamedTuple's) lacks comes from the class's module.
-            module = inspect.getmodule(owner)
+        if owner is not None and self._is_generated_dataclass_init(annotation_target, owner):
+            return self._resolve_field_annotations(owner, raw_annotations or {})
+
+        globalns, localns = self._namespaces(annotation_target, owner)
+        annotations = self._evaluated_annotations(annotation_target, globalns, localns)
+
+        normalized: Dict[str, Any] = {}
+        for name, annotation in annotations.items():
+            normalized[name] = self._normalize_annotation(
+                annotation=annotation,
+                globalns=globalns,
+                localns=localns,
+            )
+
+        return normalized
+
+    def _namespaces(self, written_in: Any, holder: Optional[type]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+        """
+        Return the global and local names an annotation is resolved in: those of the place it is written.
+
+        Contract:
+            - For a constructor or a field, the module and the body of the class that holds it; the function's own
+              globals count first, and what a generated function (a NamedTuple's) lacks comes from the class's module.
+            - For a plain function, its globals.
+            - Builtins, "typing" and the typing aliases are added where the names lack them.
+
+        Args:
+            written_in:
+                The function the annotations belong to, or None for a field.
+            holder:
+                The class that holds it, or None for a plain function.
+
+        Returns:
+            Tuple[Dict[str, Any], Dict[str, Any]]: Fresh global and local namespaces.
+        """
+        function_globals: Dict[str, Any] = getattr(written_in, "__globals__", None) or {}
+        if holder is not None:
+            module = inspect.getmodule(holder)
             globalns = dict(getattr(module, "__dict__", {}) if module else {})
-            globalns.update((name, value) for name, value in getattr(annotation_target, "__globals__", {}).items()
-                            if name != "__builtins__")
-            localns: Dict[str, Any] = dict(vars(owner))
+            globalns.update((name, value) for name, value in function_globals.items() if name != "__builtins__")
+            localns: Dict[str, Any] = dict(vars(holder))
         else:
-            globalns = dict(getattr(call_target, "__globals__", {}) or {})
+            globalns = dict(function_globals)
             localns = {}
 
         if "__builtins__" not in globalns:
@@ -527,35 +562,103 @@ class SpellRequirementsFinder(Cleanable):
         for name, value in self._TYPING_ALIASES.items():
             if name not in globalns:
                 globalns[name] = value
+        return globalns, localns
 
+    def _evaluated_annotations(
+            self,
+            target: Any,
+            globalns: Dict[str, Any],
+            localns: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """
+        Return a function's or a class's own annotations, evaluated where possible.
+
+        Contract:
+            - Best-effort: text is evaluated; when that fails, unresolved names stay as references; when that fails
+              too, the mapping is empty. Nothing is raised.
+
+        Args:
+            target:
+                The function or class whose annotations are read.
+            globalns:
+                Global names to evaluate in.
+            localns:
+                Local names to evaluate in.
+
+        Returns:
+            Dict[str, Any]: The annotations by name.
+        """
         try:
-            annotations = inspect.get_annotations(
-                annotation_target,
-                eval_str=True,
-                globals=globalns,
-                locals=localns,
-            )
+            return inspect.get_annotations(target, eval_str=True, globals=globalns, locals=localns)
         except Exception:
             try:
-                annotations = inspect.get_annotations(
-                    annotation_target,
+                return inspect.get_annotations(
+                    target,
                     eval_str=False,
                     globals=globalns,
                     locals=localns,
                     format=Format.FORWARDREF,
                 )
             except Exception:
-                annotations = {}
+                return {}
 
-        normalized: Dict[str, Any] = {}
-        for name, annotation in annotations.items():
-            normalized[name] = self._normalize_annotation(
-                annotation=annotation,
+    def _is_generated_dataclass_init(self, function: Any, owner: Optional[type]) -> bool:
+        """
+        Return whether a constructor is the "__init__" that "dataclasses" wrote for the class that holds it.
+
+        Contract:
+            - "dataclasses" compiles it inside its own "__create_fn__", which its code object still names; a filename
+              can't tell, because a module made from source has the same one.
+
+        Args:
+            function:
+                The constructor, from "_constructor_of".
+            owner:
+                The class that holds it.
+
+        Returns:
+            bool: True for a generated dataclass "__init__"; False for one written by hand.
+        """
+        return (
+            owner is not None
+            and "__dataclass_fields__" in vars(owner)
+            and isinstance(function, types.FunctionType)
+            and function.__code__.co_qualname.startswith("__create_fn__.")
+        )
+
+    def _resolve_field_annotations(self, owner: type, raw_annotations: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Resolve a generated dataclass "__init__"'s annotations where each field is declared (GitHub #573).
+
+        Contract:
+            - A parameter's annotation is read from the first class along the MRO whose own annotations name it, in
+              that class's module and body; a name no class annotates stays with the dataclass that holds the
+              constructor.
+
+        Args:
+            owner:
+                The dataclass that holds the generated "__init__".
+            raw_annotations:
+                The constructor's annotations.
+
+        Returns:
+            Dict[str, Any]: The normalized annotation by parameter name.
+        """
+        read: Dict[type, Tuple[Dict[str, Any], Dict[str, Any], Dict[str, Any]]] = {}
+        resolved: Dict[str, Any] = {}
+        for name, annotation in raw_annotations.items():
+            declaring = next((base for base in inspect.getmro(owner)
+                              if name in get_annotations(base, format=Format.FORWARDREF)), owner)
+            if declaring not in read:
+                globalns, localns = self._namespaces(None, declaring)
+                read[declaring] = (self._evaluated_annotations(declaring, globalns, localns), globalns, localns)
+            annotations, globalns, localns = read[declaring]
+            resolved[name] = self._normalize_annotation(
+                annotation=annotations.get(name, annotation),
                 globalns=globalns,
                 localns=localns,
             )
-
-        return normalized
+        return resolved
 
     def _constructor_of(self, call_target: type) -> Tuple[Any, type]:
         """

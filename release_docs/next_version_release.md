@@ -1088,7 +1088,8 @@ class FromText(TextBase): ...   # conjure refused this class
 
 The names are now looked up in the module and the body of the class that holds the constructor, also for `__new__` and
 for a metaclass's `__call__`, which weren't looked up before. A subclass that gave such a name another meaning, with
-`from engines import Motor as Engine` for one, now gets the base's `Engine`. Spell ids don't change.
+`from engines import Motor as Engine` for one, now gets the base's `Engine`. A dataclass's inherited fields are read
+the same way, where each field is declared (GitHub issue #573). Spell ids don't change.
 
 ## Packaging and documentation
 
