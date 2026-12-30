@@ -26,7 +26,7 @@ finer tools on top, and joining one gives all of its tools at once.
 | 4 | Joining an overlay that shares everything gives its spells, and leaving takes them back. | the owner |
 | 5 | Joining a cluster with a leader is refused to a conduit that is in another one with a leader, and says which to leave first. | the owner |
 | 6 | Electing a leader is refused while a member is in another cluster with a leader, and names the member. | the owner |
-| 7 | An overlay doesn't lend a spell that is unique per cluster: it belongs to a cluster with a leader. | *proposed* |
+| 7 | Withdrawn (2026-12-30, waiting for the owner on #598): an overlay lends a unique-per-cluster spell as any cluster does today. It's built in the borrower's own cluster with a leader, and refused without one. | *proposed* |
 | 8 | Leaving a cluster takes back only what that cluster brought, and leaves the shared objects of the cluster with the leader alone. | *proposed* |
 | 9 | Two overlays that offer one interface raise at the next meld of a class that names none (D96). No overlay wins over another. | *proposed* |
 
