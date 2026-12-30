@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: efde382913332d2776d1fab469e7dc6673f1970a36866c2999a5503862e3929a
+SOURCE FINGERPRINT: a06481f60c76b61d5ccc542593ea8c7c0cf3aee8736b69abcc91882153aac329
 FILE COUNT: 604
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 08081b8bfeeac1ddc627c9fa26309eb4495bd8a5b351cf43ff0322428267af39
+CONTENT SHA256: 2a1a7aef5dec8f48caf9a810e43af27b2d4e60b602ef1661547d4b0455ff7ef9
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8382"
+__version__ = "0.2.8383"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -88564,7 +88564,7 @@ END FILE: src/melder/aether/spellbook/bind/scan.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/bind/spell_code_digest.py
-CONTENT SHA256: b38d7648972105ed928136965d7d2c9594d5ad15436671c030cdb491bc374cb6
+CONTENT SHA256: 7eb1d0ec14bd584dbaaadea4b3c712b3a5ee5d5187c360a74e03232a4832c19a
 SOURCE ENCODING: utf-8
 ================================================================================
 import annotationlib
@@ -89643,7 +89643,7 @@ class SpellCodeDigest(Cleanable):
             self._encode(piece, walk, owner, parts)
         parts.append(")")
 
-    def _registrations(self, method: functools.singledispatchmethod[object]) -> Tuple[Tuple[type, object], ...]:
+    def _registrations(self, method: object) -> Tuple[Tuple[type, object], ...]:
         """
         Return what a `singledispatchmethod` has registered, as pairs of class and function sorted by class name.
 
@@ -89652,7 +89652,8 @@ class SpellCodeDigest(Cleanable):
               elsewhere don't move the id. Sorted, so the order of imports doesn't count.
 
         Args:
-            method: The wrapper.
+            method: The `singledispatchmethod`; only its dispatcher is read. Hinted `object` because the class takes
+                no type argument at run time, and mypy asks for one.
 
         Returns:
             Tuple[Tuple[type, object], ...]: The pairs; empty when there is no registry to read.
