@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16858
-CONTENT_SHA256 = '297ad8b7ea3b4c1179ecb41dfc86a60f614ff06965189befb27d562866e5f753'
+LINE_COUNT = 16859
+CONTENT_SHA256 = 'd260f3aa504cd87841a79905fc5be04ffd6f4e7744c3432dde2473d2636d27ea'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -10973,9 +10973,10 @@ Cleanup:
   - Since 0.2.8380: each cluster change counts itself in; a deletion closes the cluster to new changes, waits for those
     under way, refuses later ones with a clear error and only then takes claims (GitHub #549). A root that ends
     meanwhile waits for the deletion (`_release_ending_root`, at most the frame's claim limit); an election that started
-    before still finishes; `delete_cluster` from inside a change or a meld of the same cluster is refused; at the end of
-    a frame nothing waits. A load asks for each loan again with every recorded reason, the ids inside translated (#548).
-    Key Files (C1):
+    before still finishes; `delete_cluster` from inside a change of the same cluster is refused, and from inside a meld
+    only while another change is under way or, as before (GitHub #473), when a leader is elected; at the end of a frame
+    nothing waits. A load asks for each loan again with every recorded reason, the ids inside translated (#548).
+Key Files (C1):
 - `src/melder/aether/conduit/conduit_cluster.py`
 
 Since 0.2.8371 a `block_all` conduit joins no cluster (GitHub #422), and the cluster shares through the conduit's
