@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/conduit_ward.py",
- "source_sha256": "ea1e4da12938fa0d6887a341ae76568d97af70dabfb39c4c9ccd3a9df2a161e5",
+ "source_sha256": "aade7a5092ed7d37c1a4af664c25992bd50a7ada93ee3b863fef47c25f7fcb36",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.conduit_ward": {
@@ -39,11 +39,11 @@
     "root_conduit"
    ],
    "shape": {
-    "method_count": 84,
+    "method_count": 86,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "0e82381a7e5e146c1245403db50049d635a62a9d74ac12dd366e986c58a3e791",
+   "span_sha256": "71dcdd6242da27577cb95761f905ac3659d901cf5e391c1ba426babdda07ab7d",
    "role": "Contract and lineage graph manager for a conduit.",
    "responsibilities": [
     "manages peer contracts: links two normal root conduits of one frame in dynamic mode, with one Contract held by both wards and a link bucket in each Book",
@@ -70,7 +70,8 @@
     "gives back by a cluster's mark and ends only a link that a pull made, once empty (_give_back_shares, _give_back_over_link, 0.2.8370, GitHub #527)",
     "a block_all conduit takes part in no contract; whitelist_all lends every spell, asking create for a block one (0.2.8371, GitHub #422)",
     "answers borrowed lookups and lists by the exact version, active or inactive (0.2.8380, GitHub #558)",
-    "lends all to a borrower that asked, also what comes later, and hands over no blocked version (0.2.8385, GitHub #565, #568)"
+    "lends all to a borrower that asked, also what comes later, and hands over no blocked version (0.2.8385, GitHub #565, #568)",
+    "records the links and loans of a pull (_record_a_pull, 0.2.8388, GitHub #579)"
    ],
    "owns_state": [
     "_lock",
@@ -88,7 +89,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "0e82381a7e5e146c1245403db50049d635a62a9d74ac12dd366e986c58a3e791"
+   "semantics_authored_against": "71dcdd6242da27577cb95761f905ac3659d901cf5e391c1ba426babdda07ab7d"
   }
  },
  "edges_out": [

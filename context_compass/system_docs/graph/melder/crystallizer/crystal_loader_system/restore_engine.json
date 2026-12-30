@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_loader_system/restore_engine.py",
- "source_sha256": "9b46cc9b00d2773b024ce2676310689a911a4221959919aa42d956a12a48019a",
+ "source_sha256": "0748de965d7170569a0108dee39c59b84695bc73778a58d07ddc20dbb55583fe",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_loader_system.restore_engine": {
@@ -97,11 +97,11 @@
     "restore"
    ],
    "shape": {
-    "method_count": 62,
+    "method_count": 63,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "e30102b0ba68f776bc511266f0fd49618a769acde19e12d03525331297aeccfd",
+   "span_sha256": "27e24678cf92be37cac37a561358c1de6397b05d37134f889472806b06a797f3",
    "role": "Single-use world restorer: folds a checkpoint chain, preflights it and replays it through the runtime's verbs; a failed replay cleans the units it recorded, newest first.",
    "responsibilities": [
     "fold: oldest-first later-wins with tombstones and custody routing; a whole checkpoint is one window without tombstones; journal-without-payload, possible only in parts of older versions, is an honesty shortfall (0.2.8356)",
@@ -120,7 +120,8 @@
     "replays a managed spell's recorded options through the active and staged binds (SpellCrystal.managed_bind_options), so it rebinds with its own options and spell id (0.2.8242)",
     "a recorded Nexus or MutationResearch state of CLEANED (or legacy cleaned) skips that rebuild with a shortfall; disabled rebuilds it and then deactivates it",
     "reports rather than replays: spellbook hooks, non-hydratable targets, cluster leader election and shared entries, contract index subscriptions",
-    "sets the one-way link policies as the last step of a load (_apply_held_policies, 0.2.8387, GitHub #575)"
+    "sets the one-way link policies as the last step of a load (_apply_held_policies, 0.2.8387, GitHub #575)",
+    "links two conduits that have a saved loan and no link (_link_for_saved_loans, 0.2.8388, GitHub #579)"
    ],
    "owns_state": [
     "_report",
@@ -143,7 +144,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "e30102b0ba68f776bc511266f0fd49618a769acde19e12d03525331297aeccfd"
+   "semantics_authored_against": "27e24678cf92be37cac37a561358c1de6397b05d37134f889472806b06a797f3"
   }
  },
  "edges_out": [

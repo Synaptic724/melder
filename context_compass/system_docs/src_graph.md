@@ -208,7 +208,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `40b064a2240d1f8d8f1b494dd38b941e3d84706db06ac9f1742b6137cfc15d62`
+- source_sha256: `744bcc8ebb843f0f28711f0c526a69bd745a450918b4f26c0efee70fbda09c0e`
 - nodes: 1
 
 ### Nodes
@@ -297,7 +297,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `6b651924eda1ffbb0e32340739a991af3ca74de90f6637c3a415c0554a9fb5fe`
+- source_sha256: `f21ebbc53df1c913434f0123872785f6a93b727bb7ffca70253470ebb910c37d`
 - nodes: 1
 
 ### Nodes
@@ -376,7 +376,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `e28a59e6a1fff0b67d12c562b75913ce6883a13a0a369ebc7e3f809eb7ceb1d5`
+- source_sha256: `edf5e7e4837b215b2f8667333ad4c50107bed241ad3b4b32dcde2973d532ba93`
 - nodes: 1
 
 ### Nodes
@@ -454,7 +454,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `f600276f7b548e47f6295c04752f1d17117689cdccfc3c42fb8bc0338b96bf23`
+- source_sha256: `43b001d282e292d661f9025be4f6d9de8a49022d636efff6d9cfdeef226fb92c`
 - nodes: 1
 
 ### Nodes
@@ -471,7 +471,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `6c7748bc88a25198b0ddabc718f64215458e2bb2d9c628f61cb5656a9f7d8829`
+- source_sha256: `4ccaf93f733db8cda95e84669d9ade3e6163c1a132ff507b0de5aef6782420a1`
 - nodes: 1
 
 ### Nodes
@@ -488,7 +488,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `38865f680facf066585ea920f429dd84173a77ae7b7578d7fae38e6f7b9ce8ca`
+- source_sha256: `dd166f9d082cd55843223ad77bcd0211a0c5ed5798b4502cb7feac8b39285c80`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `05fc1ca6273157101fac15e371f682f18b366612cee586fcc4b65bc3ee55dbbe`
+- source_sha256: `2f1b42afdefb34cfebcf4cd45bb766e2ebee9d46f70ca48392d16e1b07faf1f4`
 - nodes: 1
 
 ### Nodes
@@ -525,7 +525,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `3ef6e7430fbb9dbaba3982ce12ff484cd54b80361bb071fe7ce8bcdc82816c0e`
+- source_sha256: `19a6626913a15969cbce69390d020faacaf9348819ad6d97515a1d4023fd89c1`
 - nodes: 1
 
 ### Nodes
@@ -542,7 +542,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `9b827a15c466195fabe4ec25211aeef0083d5523385814a9c57088768534b1a8`
+- source_sha256: `da4f3045c2dfddf6dcf5d17086c29ecff52de73dbc8a63cbb41b6808c84dfa6f`
 - nodes: 1
 
 ### Nodes
@@ -5028,7 +5028,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/conduit_ward.py
 
-- source_sha256: `ea1e4da12938fa0d6887a341ae76568d97af70dabfb39c4c9ccd3a9df2a161e5`
+- source_sha256: `aade7a5092ed7d37c1a4af664c25992bd50a7ada93ee3b863fef47c25f7fcb36`
 - nodes: 2
 
 ### Nodes
@@ -5076,6 +5076,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - a block_all conduit takes part in no contract; whitelist_all lends every spell, asking create for a block one (0.2.8371, GitHub #422)
   - answers borrowed lookups and lists by the exact version, active or inactive (0.2.8380, GitHub #558)
   - lends all to a borrower that asked, also what comes later, and hands over no blocked version (0.2.8385, GitHub #565, #568)
+  - records the links and loans of a pull (_record_a_pull, 0.2.8388, GitHub #579)
 - owns_state: `_lock`, `_contracts`, `_initiated_index`, `_received_index`, `_lesser_conduits`, `_parent_conduit`, `_root_conduit`, `_policy`, `_devops_identity`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `cleanup`, `cleanup_all_lesser_conduits`, `root_conduit`
@@ -18843,7 +18844,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/restore_engine.py
 
-- source_sha256: `9b46cc9b00d2773b024ce2676310689a911a4221959919aa42d956a12a48019a`
+- source_sha256: `0748de965d7170569a0108dee39c59b84695bc73778a58d07ddc20dbb55583fe`
 - nodes: 3
 
 ### Nodes
@@ -18900,6 +18901,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - a recorded Nexus or MutationResearch state of CLEANED (or legacy cleaned) skips that rebuild with a shortfall; disabled rebuilds it and then deactivates it
   - reports rather than replays: spellbook hooks, non-hydratable targets, cluster leader election and shared entries, contract index subscriptions
   - sets the one-way link policies as the last step of a load (_apply_held_policies, 0.2.8387, GitHub #575)
+  - links two conduits that have a saved loan and no link (_link_for_saved_loans, 0.2.8388, GitHub #579)
 - owns_state: `_report`, `_built_stack`, `_chain`, `_frames`, `_books`, `_conduits`, `_indexes`, `_contracts`, `_clusters`, `_custody_active`, `_custody_inactive`, `_spell_translation`, `_live_books`, `_live_conduits`, `_build_lock`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`, `restore`
@@ -18972,7 +18974,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystallizer.py
 
-- source_sha256: `f6bf0364eaad774da7b5984a0400795db67a5f1f4b6cc2999822757435ee7e28`
+- source_sha256: `de89a5b475c091b71cf47ccd5a5d9eb19d30415a4adce79bd8a156c2df80fccc`
 - nodes: 2
 
 ### Nodes
@@ -19226,7 +19228,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystals/contract_crystal.py
 
-- source_sha256: `5f9405d17284e354bf5e6d1c931cd40ab75a565320e1535f29f912d7eb618f6b`
+- source_sha256: `f3fa0831678db7ad4bf5e6ed00d2127f8a8b1e51b9f41776102db61ab508462c`
 - nodes: 2
 
 ### Nodes
@@ -19749,7 +19751,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/persistence/record_version.py
 
-- source_sha256: `af3a404ef785b5468c623a0514689b96f9e4e9236e893b1da116904616408e76`
+- source_sha256: `e52d12cad3c6e70db80f0de36d345b8df3d3cd7a15b4597e3a2ee597bde95879`
 - nodes: 2
 
 ### Nodes
