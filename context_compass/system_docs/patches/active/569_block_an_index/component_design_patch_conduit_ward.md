@@ -50,10 +50,11 @@ New statements under "Promises".
 | 1 | A lender can block a whole index: no member of it is lent, by its id or by the index, also one added later. | the owner (D91) |
 | 2 | It can be said where a version is registered, and by a call on the conduit at any time. | the owner |
 | 3 | Blocking takes the access away at once from every borrower that holds it, also one that borrows all, and a meld there says that the lender blocks it. | the owner |
-| 4 | When the block is taken off, what was lent is there again. | *proposed* |
+| 4 | When the block is taken off, every borrower that had it has it again by itself, with no new borrow. | the owner |
 | 5 | A blocked index stays blocked after a transfer, and in a saved world. | *proposed* |
 | 6 | Only the conduit that owns the spell can block its index. | *proposed* |
 | 7 | A lender can also block one spell id, or several, by a call at any time. The rest of the index is still lent. | the owner |
+| 14 | What a borrower gave up while it was blocked, by removing it or ending the link, doesn't come back. | *proposed* |
 
 **Stays:** blocking one version works as today. A lender's own melds are never touched by a block. Taking an index
 by hand while the lender's active version is blocked is refused, and borrow all takes it and waits (run on
@@ -68,6 +69,7 @@ by hand while the lender's active version is blocked is refused, and borrow all 
 | 4 | The block is taken off. The borrower's next meld works, with no new borrow. | New |
 | 7 | The lender blocks two spells of an index. A borrower of the index gets the others, and those two not. | New |
 | 5 | The spell is transferred, and the world is saved and loaded. The index is still blocked. | New |
+| 14 | A borrower has it, the lender blocks it, the borrower ends the link, and the block is taken off. The borrower has nothing. | New |
 
 ## Whitelisting single spells
 
