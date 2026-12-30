@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spellbook.py",
- "source_sha256": "d89b79a742c26c76d0f482f3ba215e89b10524eda35ec5f46086e901fe232cbf",
+ "source_sha256": "43bc5ef2af04b0b9fcd932aafd851cbc12077d56b24ae074023afa5959902f3b",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spellbook": {
@@ -63,7 +63,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "d14862bc8676fed2baafc38e72217a01f0c146d68eb2ed4b6cf63eed25c0c9c7",
+   "span_sha256": "544fda35f75a3b542f224c03070dab6d097bdf9a91c2725bea30fa6014c5d843",
    "role": "Public binding, validation, and conjure surface.",
    "responsibilities": [
     "binds and scans spells into local and contracted lookup surfaces",
@@ -124,7 +124,8 @@
     "refuses in bind_inactive what bind refuses (_refuse_unbindable_target) and a world that isn't dynamic, before a transaction opens or a hook runs (0.2.8355, GitHub #472), and cleans a scan's helper up when the scan ends (#489)",
     "ends a bind window after any BaseException, so an interrupt leaves none open (0.2.8357, GitHub #483)",
     "names the addresses that it borrows from one lender, active and parked (_keys_borrowed_from), which the ward reads when a link ends (0.2.8358, GitHub #405)",
-    "on a provider change marks its own consumers and what it builds on borrowed ones (0.2.8367, GitHub #532)"
+    "on a provider change marks its own consumers and what it builds on borrowed ones (0.2.8367, GitHub #532)",
+    "clears the Book's code memory at the end of each bind window (_finish_bind_window, 0.2.8374)"
    ],
    "owns_state": [
     "_bind",
@@ -144,7 +145,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "d14862bc8676fed2baafc38e72217a01f0c146d68eb2ed4b6cf63eed25c0c9c7"
+   "semantics_authored_against": "544fda35f75a3b542f224c03070dab6d097bdf9a91c2725bea30fa6014c5d843"
   }
  },
  "edges_out": [

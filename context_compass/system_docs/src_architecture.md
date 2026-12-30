@@ -984,14 +984,14 @@ src/melder/aether/spellbook/spellbook.py:4569-4625 (the notch entry's check, its
    EVIDENCE:
    - src/melder/aether/spellbook/spellbook.py:6389-6408 (`begin_transaction`: one `BindWindow` per root bind
      session, filed under its request id)
-   - src/melder/aether/spellbook/spellbook.py:8424-8439 (the late bind: the window record, `open_window_reason`,
+   - src/melder/aether/spellbook/spellbook.py:8428-8443 (the late bind: the window record, `open_window_reason`,
      then `register_index` with the mark)
    - src/melder/aether/spellbook/spellbook.py:6512-6558 (`end_transaction`: the typed and untyped routing, the
      window id read before the end, `_finish_bind_window` at the outermost end)
-   - src/melder/aether/spellbook/spellbook.py:6777-6907 (`_end_bind_window`, `_finish_bind_window`)
-   - src/melder/aether/spellbook/spellbook.py:6908-6982 (`_compile_committed_late_binds`) and
-     src/melder/aether/spellbook/spellbook.py:7066-7126 (`_record_late_bind_incidents`)
-   - src/melder/aether/spellbook/spellbook.py:9128-9159 (`_set_spellbook_validation_required`, a plain store)
+   - src/melder/aether/spellbook/spellbook.py:6777-6911 (`_end_bind_window`, `_finish_bind_window`)
+   - src/melder/aether/spellbook/spellbook.py:6912-6986 (`_compile_committed_late_binds`) and
+     src/melder/aether/spellbook/spellbook.py:7070-7130 (`_record_late_bind_incidents`)
+   - src/melder/aether/spellbook/spellbook.py:9132-9163 (`_set_spellbook_validation_required`, a plain store)
    - src/melder/aether/conduit/conduit.py:3934-3951 (`Conduit.end_transaction`: an untyped end of the Book's bind
      session goes to the Book's bind end)
    - src/melder/aether/spellbook/bind_window.py:8-242 (`BindWindow`)
@@ -1618,7 +1618,7 @@ records none, and conjure opens none in either mode: it still raises for a broke
      (`owner_spellbook_id`) and
      src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1237-1346
      (`dependents_of`, `_walk_dependents_locked`)
-   - src/melder/aether/spellbook/spellbook.py:7127-7336 (the Spellbook's producers' protocol),
+   - src/melder/aether/spellbook/spellbook.py:7131-7340 (the Spellbook's producers' protocol),
      src/melder/aether/conduit/conduit.py:7720-7815 (P7) and src/melder/aether/conduit/conduit.py:7817-7864
      (`_list_incidents`)
    - src/melder/nexus/rift/command_system/command_system.py:1289-1349 (`devops_list_incidents`),
@@ -1867,7 +1867,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   EVIDENCE: src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:1214-1263
   (`_validation_required_locked`, `_write_flag_locked`),
   src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:374-456 (`register_conduit`: the seeding
-  fail-safe) and src/melder/aether/spellbook/spellbook.py:9128-9159
+  fail-safe) and src/melder/aether/spellbook/spellbook.py:9132-9163
   (`_set_spellbook_validation_required`).
 
 ### Bind window: it owns its record, reason and marks
@@ -1889,8 +1889,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   after conjure a commit announces the window's bound keys to the Book's waiting consumers and compiles its late
   binds, and an abort does neither, so an agent that fixes and rebinds after a failed window runs
   `validate_resolution()` (the owner's ruling of 2026-12-20).
-  EVIDENCE: src/melder/aether/spellbook/spellbook.py:6389-6408, src/melder/aether/spellbook/spellbook.py:6777-6907,
-  src/melder/aether/spellbook/spellbook.py:8424-8439,
+  EVIDENCE: src/melder/aether/spellbook/spellbook.py:6389-6408, src/melder/aether/spellbook/spellbook.py:6777-6911,
+  src/melder/aether/spellbook/spellbook.py:8428-8443,
   `tests/component/melder/spellbook/test_spellbook_component_bind_window_per_request.py` (the C16 interleaving) and
   `tests/component/melder/aether/conduit/test_conduit_component_untyped_bind_end.py`; `success`:
   src/melder/aether/spellbook/spellbook.py:6450-6578 and src/melder/aether/conduit/conduit.py:3876-3951.
@@ -1912,7 +1912,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   change record. The IncidentManager's lock is a leaf: it calls nothing outside itself and its incidents, so a
   producer may call it under a spell's window and lock and the RiskManager's announcement can never deadlock.
   EVIDENCE: src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_manager.py:24-129 (the contract and
-  threading), src/melder/aether/spellbook/spellbook.py:7266-7298 (`_settle_incident_if_nothing_left_to_check`) and
+  threading), src/melder/aether/spellbook/spellbook.py:7270-7302 (`_settle_incident_if_nothing_left_to_check`) and
   src/melder/aether/conduit/meld/meld.py:2162-2198 (the meld's pin, dependents filter and post-open check).
 
 ### Change records: one per root transaction
@@ -3104,40 +3104,43 @@ each entry in `src_components.md`; this list is the set that crosses components.
 
 ### The spell_id is the code; the binding is a manifest
 
-- A spell_id is the object's code; its binding is a manifest (0.2.8257-0.2.8258; the owner's rule that any change to
-  the code is a change of identity): `Bind._bind_logic` takes the spell_id from `SpellCodeDigest.spell_id(target)`,
-  the SHA256 of `v5-code`, the interpreter's cache tag and the target's encoding. A class encodes as its module,
-  qualname, metaclass and bases and, for itself and every class of its MRO outside the standard library, its
-  namespace: each function by its code - the instruction stream with the constants it loads, argument counts, flags,
-  name tables (so a renamed local counts) and exception table, never line numbers, a docstring or a comment - its
-  defaults, annotations, closure values and type parameters, and every class-level value. An existing object is its
-  class's code plus its slots and `__dict__` by value. Installed third-party code is named by qualified name and
-  distribution version, never digested (decision B). Nothing from the bind call enters it: spellframe, binding name,
-  existence, disposal names, resolvable and the managed settings are the binding manifest (`BindingManifest`, built
-  last in `Spell.__init__`), whose SHA256 is `Spell.binding_hash`. Code-object digests are memoized per Bind (weakly
-  keyed by code object); classes and objects are encoded at each bind, as they are then; no target code runs but
-  `repr()` of a target with no Python-visible state, of a value type's object or of an installed third-party object.
-  The same code is the same spell_id in every process, hash seed and GIL mode; and the duplicate-id refusals are the
-  one-object rule - an object bound again under any binding, or in another Book where spell_ids are unique, is refused
-  at bind or bind_inactive (the spell-id registry entry above), whose texts name the rule and the remedies (share it;
-  `cleanup_spell` and bind again to change its binding; a changed method is a new spell_id to stage and notch). Both
-  creation-cache tiers key on the binding hash beside the spell_id (structural key format 2; the world stamp hashes
-  `<spell_id>=<binding_hash>` per pool and borrowed spell; generation 23; since generation 28 with what its parameters
-  mean), so a binding changed under one spell_id
-  never replays a plan or row built for another (an installed class's package name and version come from
-  `InstalledPackages`, 0.2.8363); the SpellCrystal records the binding hash (RecordVersion 4.3.0) and a
-  restore reports each binding it rebuilt differently (`RestoreReport.describe()["binding_changes"]`), never a
-  shortfall. `Bind.spell_id_inspector(spell)` takes the target alone and equals bind's id, so
-  `Spellbook.inspect_spell`'s stage 3 finds any registered object by its code. Locks: the digest takes none; Bind
-  calls it under its own lock, `spell_id_inspector` builds a fresh one per call, and it keeps no strong reference to a
-  target. Cost: 37 to 55 us a bind on the gauntlet and on 200 generated classes; conjure and melds pay nothing.
-  Parity: one release's builds and GIL modes give one spell_id (3.14.7's free-threaded build with the GIL off and on
-  and its GIL build: 788 targets byte-identical); -O is an input wherever the code the digest reads holds an `assert` -
-  `Nexus.__new__`, and the standard library's `typing._namedtuple_mro_entries`, which every `typing.NamedTuple`
-  class holds through `__orig_bases__` - and two patch releases are UNKNOWN (see Unknowns). Open: S3's binding-change
-  verb and revalidation marks are parked (STORY-2026-10-18-revalidate_on_binding_change).
-  EVIDENCE: `src/melder/aether/spellbook/bind/spell_code_digest.py:SpellCodeDigest.spell_id`,
-  `SpellCodeDigest._target_encoding`, `SpellCodeDigest._class_digest`, `SpellCodeDigest._code_digest`,
+- A spell_id is the object's code; its binding is a manifest (0.2.8257-0.2.8258; the owner's rule that any change to the
+  code is a change of identity): `Bind._bind_logic` takes the spell_id from `SpellCodeDigest.spell_id(target)`, the
+  SHA256 of `v5-code`, the interpreter's cache tag and the target's encoding. A class encodes as its module, qualname,
+  metaclass and bases and, for itself and every class of its MRO outside the standard library, its namespace: each
+  function by its code - the instruction stream with the constants it loads, argument counts, flags, name tables (so a
+  renamed local counts) and exception table, never line numbers, a docstring or a comment - its defaults, annotations,
+  closure values and type parameters, and every class-level value. An existing object is its class's code plus its slots
+  and `__dict__` by value. Installed third-party code is named by qualified name and distribution version, never
+  digested (decision B). Nothing from the bind call enters it: spellframe, binding name, existence, disposal names,
+  resolvable and the managed settings are the binding manifest (`BindingManifest`, built last in `Spell.__init__`),
+  whose SHA256 is `Spell.binding_hash`. Code-object digests are memoized per Bind (weakly keyed by code object) and
+  cleared at the end of the conjure and of each later bind window (`Bind.forget_code_memory`, 0.2.8374); Since 0.2.8374
+  (GitHub #409, #411, #554, #555) each thing is read once (`bind/code_walk.py:CodeWalk`), one after the other, so there
+  is no limit to the depth for data, enum members, descriptors, partials and type parameters; a circle is written
+  `circle:` by its wiring (`CircleShape`), not `cycle:`, so two different circles get two ids; `__slotnames__` doesn't
+  count; and at Python's recursion limit an id still falls back to the type and repr. classes and objects are encoded at
+  each bind, as they are then; no target code runs but `repr()` of a target with no Python-visible state, of a value
+  type's object or of an installed third-party object. The same code is the same spell_id in every process, hash seed
+  and GIL mode; and the duplicate-id refusals are the one-object rule - an object bound again under any binding, or in
+  another Book where spell_ids are unique, is refused at bind or bind_inactive (the spell-id registry entry above),
+  whose texts name the rule and the remedies (share it; `cleanup_spell` and bind again to change its binding; a changed
+  method is a new spell_id to stage and notch). Both creation-cache tiers key on the binding hash beside the spell_id
+  (structural key format 2; the world stamp hashes `<spell_id>=<binding_hash>` per pool and borrowed spell; generation
+  23; since generation 28 with what its parameters mean), so a binding changed under one spell_id never replays a plan
+  or row built for another (an installed class's package name and version come from `InstalledPackages`, 0.2.8363); the
+  SpellCrystal records the binding hash (RecordVersion 4.3.0) and a restore reports each binding it rebuilt differently
+  (`RestoreReport.describe()["binding_changes"]`), never a shortfall. `Bind.spell_id_inspector(spell)` takes the target
+  alone and equals bind's id, so `Spellbook.inspect_spell`'s stage 3 finds any registered object by its code. Locks: the
+  digest takes none; Bind calls it under its own lock, `spell_id_inspector` builds a fresh one per call, and it keeps no
+  strong reference to a target. Cost: 37 to 55 us a bind on the gauntlet and on 200 generated classes; conjure and melds
+  pay nothing. Parity: one release's builds and GIL modes give one spell_id (3.14.7's free-threaded build with the GIL
+  off and on and its GIL build: 788 targets byte-identical); -O is an input wherever the code the digest reads holds an
+  `assert` - `Nexus.__new__`, and the standard library's `typing._namedtuple_mro_entries`, which every
+  `typing.NamedTuple` class holds through `__orig_bases__` - and two patch releases are UNKNOWN (see Unknowns). Open:
+  S3's binding-change verb and revalidation marks are parked (STORY-2026-10-18-revalidate_on_binding_change). EVIDENCE:
+  `src/melder/aether/spellbook/bind/spell_code_digest.py:SpellCodeDigest.spell_id`, `SpellCodeDigest._target_encoding`,
+  `SpellCodeDigest._class_digest`, `SpellCodeDigest._code_digest`,
   `src/melder/aether/spellbook/bind/binding_manifest.py:BindingManifest.build`,
   `src/melder/aether/spellbook/bind/bind.py:Bind._bind_logic`, `Bind.spell_id_inspector`,
   `src/melder/aether/spellbook/spell.py:Spell.binding_hash`,
@@ -4240,17 +4243,17 @@ each entry in `src_components.md`; this list is the set that crosses components.
     gone, because the `dynamic` argument reaching it is now the EFFECTIVE mode
     resolved from the posture, which makes a mismatch structurally impossible.
   EVIDENCE:
-  - src/melder/aether/spellbook/spellbook.py:10017-10060
-    (`Spellbook._settle_or_inherit_conjure_mode`; in-place settle :10047-10059,
-    effective-mode return :10060; remeasured 2026-12-16 at 0.2.8336)
-  - src/melder/aether/spellbook/spellbook.py:10279
+  - src/melder/aether/spellbook/spellbook.py:10021-10064
+    (`Spellbook._settle_or_inherit_conjure_mode`; in-place settle :10051-10063,
+    effective-mode return :10064; remeasured 2026-12-16 at 0.2.8336)
+  - src/melder/aether/spellbook/spellbook.py:10283
     (`conjure` resolves the effective mode as it enters the transaction window,
     passing `dynamic=self._settle_or_inherit_conjure_mode(dynamic)`)
   - src/melder/aether/aetheric_frame/aetheric_frame.py:829-890
     (`bind_frame_configuration` unfrozen branch: the fourteen-value copy plus
     `frame_configuration.cleanup()` on the donor, then freeze with
     `origin_frame_name`)
-  - src/melder/aether/spellbook/spellbook_creation_system.py:1298-1345
+  - src/melder/aether/spellbook/spellbook_creation_system.py:1300-1347
     (`SpellbookCreationSystem.check_system_state`: missing-posture refusal and
     the non-dynamic default-policy-only rule)
 
@@ -4279,7 +4282,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   ask.
   EVIDENCE:
   - src/melder/aether/spellbook/configuration/system_state.py:SystemState
-  - src/melder/aether/spellbook/spellbook_creation_system.py:1298-1345
+  - src/melder/aether/spellbook/spellbook_creation_system.py:1300-1347
 
 ### Method and lambda spells are unique
 
@@ -4446,7 +4449,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   the reminder and the post-open check). A lineage-settled listener that raises is logged by the RiskManager at ERROR -
   "Lineage-settled listener <listener> failed for lineage <id> in Book <id> (<outcome>); the Book's validation flag is
   unaffected." - and the next listener runs.
-  EVIDENCE: src/melder/aether/spellbook/spellbook.py:7300-7336 (`_report_incident_failure`),
+  EVIDENCE: src/melder/aether/spellbook/spellbook.py:7304-7340 (`_report_incident_failure`),
   src/melder/aether/conduit/meld/meld.py:2079-2094, src/melder/aether/conduit/conduit.py:7811-7815 and
   src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:1393-1424 (`_announce`).
 - Verdict-recording and seeding errors propagate (0.2.8335, GitHub #372): an error a verdict publisher's RiskManager
@@ -4465,7 +4468,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   old spell id of a removed lineage, which would now raise AttributeError, is UNKNOWN (Unknowns).
   EVIDENCE: src/melder/aether/spellbook/spell_compiler/system/spell_system_validation_system.py:229-303,
   src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:438-449 and
-  src/melder/aether/spellbook/spellbook.py:9160-9280 (the four RiskManager helpers).
+  src/melder/aether/spellbook/spellbook.py:9164-9284 (the four RiskManager helpers).
 - A change record that cannot be written propagates (0.2.8335, GitHub #372): from the TransactionMediator after the
   strategy's `on_end` ran, chained over an error already in flight, the transaction's own outcome standing; from
   `cleanup_spell` after the disposal, as RuntimeError when the frame's ChangeControlManager was cleaned.
@@ -5810,9 +5813,9 @@ Package root:
     committed manifest via an accelerator cache.
 - path: `src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py`
   start_line: 1
-  end_line: 674
-  loc: 674
-  verified_at: 2026-12-29T18:35:26Z
+  end_line: 676
+  loc: 676
+  verified_at: 2026-12-30T10:31:51Z
   note: GENERATED DURABLE BUILD ASSET holding `ENTRIES`; committed, do not
     edit by hand; 652 entries.
 - path: `src/melder/_build_assets/_bind_guard/_builder.py`
@@ -5864,9 +5867,9 @@ Spellbook and binding:
 
 - path: `src/melder/aether/spellbook/spellbook.py`
   start_line: 1
-  end_line: 10860
-  loc: 10860
-  verified_at: 2026-12-29T23:03:33Z
+  end_line: 10864
+  loc: 10864
+  verified_at: 2026-12-30T10:31:51Z
   note: Spellbook core and conjure pipeline; remeasured for 0.2.8344 (it read 10511).
 - path: `src/melder/aether/spellbook/bind_window.py`
   start_line: 1
@@ -5876,9 +5879,9 @@ Spellbook and binding:
   note: one record per bind window of a Spellbook, keyed by its request id (0.2.8335).
 - path: `src/melder/aether/spellbook/spellbook_creation_system.py`
   start_line: 1
-  end_line: 3605
-  loc: 3605
-  verified_at: 2026-12-29T19:41:11Z
+  end_line: 3607
+  loc: 3607
+  verified_at: 2026-12-30T10:31:51Z
   note: conjure and target-local resolution orchestration.
 - path: `src/melder/aether/spellbook/spellbinder.py`
   start_line: 1
@@ -5888,9 +5891,9 @@ Spellbook and binding:
   note: fluent binding adapter.
 - path: `src/melder/aether/spellbook/bind/bind.py`
   start_line: 1
-  end_line: 1820
-  loc: 1820
-  verified_at: 2026-12-29T23:03:33Z
+  end_line: 1847
+  loc: 1847
+  verified_at: 2026-12-30T10:31:51Z
   note: binding pipeline.
 - path: `src/melder/aether/spellbook/bind/installed_packages.py`
   start_line: 1
@@ -5899,9 +5902,9 @@ Spellbook and binding:
   verified_at: 2026-12-29T19:45:30Z
 - path: `src/melder/aether/spellbook/bind/spell_code_digest.py`
   start_line: 1
-  end_line: 1293
-  loc: 1293
-  verified_at: 2026-12-29T15:02:36Z
+  end_line: 1522
+  loc: 1522
+  verified_at: 2026-12-30T10:31:51Z
   note: `SpellCodeDigest`: the spell_id, the SHA256 of a registration target's code and data (0.2.8257).
 - path: `src/melder/aether/spellbook/bind/binding_manifest.py`
   start_line: 1

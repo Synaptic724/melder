@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 29737
-CONTENT_SHA256 = '1c26c9cad6ac5bc9ee890c2c3ff9e4265a855d5f535e9f613d4d43f82f8c1aec'
+LINE_COUNT = 29796
+CONTENT_SHA256 = '82a291075d8f378babcade589479d54aab2bf2b1857446cae6510c76f8d47500'
 
 TEXT = """# src_graph
 
@@ -227,7 +227,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `b7c21c15a642a525dcc37bd0d7153633054830d628f5cb2298a9c478f002b943`
+- source_sha256: `3008929d78523fd4baa6ad755fda33e9e73d40662d9ebe70eefe0103385c37de`
 - nodes: 1
 
 ### Nodes
@@ -316,7 +316,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `3e6ea79bbb73959f8d2479421a7809519abc5af42cc5740cb7a3fa1d097a556b`
+- source_sha256: `8c90a396459e089215c951a60809e18aa23c758f9fef5c69a04c38ff094f0ed0`
 - nodes: 1
 
 ### Nodes
@@ -395,7 +395,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `ff4a0956f0053d64465b3c9d52fb86f9f9d0b7145c63510d48c98f6ef7445705`
+- source_sha256: `ab5f11b49b3b13571fda5c86b822bc439c64945daa079462dba41118641d7597`
 - nodes: 1
 
 ### Nodes
@@ -473,7 +473,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `7f781163674968a6536879a7cbf4b033e9b56373907d3f99fa3c62616fd39678`
+- source_sha256: `870672dc26b9666aa9ed2a0438f06b64ff6c7553b1df82f5b06a9fbf184b99d3`
 - nodes: 1
 
 ### Nodes
@@ -490,7 +490,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `28f53e1530ab51324cd43cad81f0fc7dbf456764c4b24106d53885db4ef4062a`
+- source_sha256: `07c163a2e8f1899dbfced37cba719676d6beeb65b30a1a716a7f5f3085ba6620`
 - nodes: 1
 
 ### Nodes
@@ -507,7 +507,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `7ef4da2b21ba5235280c1b18802d3352219edd3dd59777b9a5792962333a2f2c`
+- source_sha256: `3d9d374d3cad863f37b1249b76c4faffeceed76a6818e151a5219cad69a719cf`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `8adacaefca1367ab8bc99dde2f3b68a8bd83f7e3f3174df0dc8cf46aecb066aa`
+- source_sha256: `1d9a9f7cf5a8eb0361ea2b08ec638d0846a4b5ca69b1390b2234eaae5f78c099`
 - nodes: 1
 
 ### Nodes
@@ -544,7 +544,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `a82c42cbecbe8cf969ee0b0cdc3fe2df0167f58f2daaf17146e90b1d54a7aa38`
+- source_sha256: `71ddb124949a1121a1c1ea2d0d329704fa81ef3e543a37117d763c093036da65`
 - nodes: 1
 
 ### Nodes
@@ -561,7 +561,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `f7526c8db49ea61bf85ff20e86b65239ec9580d399480612810402849277fc26`
+- source_sha256: `c17ae81910e1240acb5318c0bfb15c206b356a0623e79159c4aea8336ecd13b1`
 - nodes: 1
 
 ### Nodes
@@ -6525,7 +6525,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/bind/bind.py
 
-- source_sha256: `d46499329766737f5decea0676815d9ce76dbf2f6db1c1a6e9db54c9053a0275`
+- source_sha256: `9f282cf13eb0a416fc33ea6c9092b48fe8ce65c1c8a4a0a4096f58e32ca23564`
 - nodes: 2
 
 ### Nodes
@@ -6561,9 +6561,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - validates and normalizes a managed binding's nine options once (_normalize_managed_options: classes only, the mode defaulting to elastic, the limit, the queue-only timeout, callable reset names and - since 0.2.8322 (#351), through _normalize_elastic_retention after the limit - the elastic pool's five retention settings: elastic only, ints within their ranges (the baseline 0 to the limit, the stretch >= 0, the decay percent 0 to 100), the settle time finite and >= 0 and the decay interval finite and > 0, both stored as floats, a bool refused; every refusal before a Spell or index exists) and hands the normalized values to the Spell as its settings, binding-manifest fields (0.2.8242, 0.2.8258); the spell_id never reads them (0.2.8254, and since 0.2.8257 nothing from the bind call does)
   - mints every SpellIndex with SpellIndex.for_binding from the new spell's spellframe, name and binding name, so the index keeps that binding and admits only versions bound the same way (2026-10-25)
   - gives a target's spell_id from its own memoized SpellCodeDigest under its lock (spell_id_for) - the id spell_id_inspector and _bind_logic give - so Spellbook.ensure_bound's check leaves the code digests in the memo for the bind that may follow (#358, 0.2.8325)
+  - clears the code memory of its digest (forget_code_memory, 0.2.8374, GitHub #409)
 - owns_state: `_spellbook`, `_spell_examiner`, `_lifecycle_hooks`, `_spell_code_digest`
 - phases: `init`, `runtime`, `cleanup`
-- public methods: `add_hooks`, `bind`, `capture_hooks`, `cleanup`, `clear_hooks`, `execute_post_hooks`, `get_hook_names`, `spell_id_for`, `spell_id_inspector`
+- public methods: `add_hooks`, `bind`, `capture_hooks`, `cleanup`, `clear_hooks`, `execute_post_hooks`, `forget_code_memory`, `get_hook_names`, `spell_id_for`, `spell_id_inspector`
 
 ### Edges out
 
@@ -6637,6 +6638,60 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - public methods: `binding_hash`, `binding_key`, `binding_name`, `build`, `describe`, `disposal_method_names`, `existence`, `fields`, `frame_key`, `managed_spell_baseline_idle`, `managed_spell_decay_interval_seconds`, `managed_spell_decay_percent_per_interval` (+10 more)
 
 <!-- END FILE: src/melder/aether/spellbook/bind/binding_manifest.py -->
+
+<!-- BEGIN FILE: src/melder/aether/spellbook/bind/code_walk.py -->
+
+## src/melder/aether/spellbook/bind/code_walk.py
+
+- source_sha256: `cfab71a1cde96fe9ba61839016bb13725976cc5ed159239def59ba4041aa4ef9`
+- nodes: 3
+
+### Nodes
+
+#### `code_walk` (module)
+
+- id: `melder.aether.spellbook.bind.code_walk`
+- defined at: `src/melder/aether/spellbook/bind/code_walk.py:1`
+- role: Holds how the code digest reads things: once each, and circles by their wiring.
+- responsibilities:
+  - defines CodeWalk and CircleShape
+
+#### `CircleShape` (class)
+
+- id: `melder.aether.spellbook.bind.code_walk.CircleShape`
+- defined at: `src/melder/aether/spellbook/bind/code_walk.py:19`
+- extends: `Cleanable`
+- role: Writes a circle of things by what each holds, how many there are and how they hang together.
+- responsibilities:
+  - tells look-alikes apart and takes those that can swap places together, whatever the start or a set's order (0.2.8374, GitHub #554)
+- public methods: `cleanup`, `text`
+
+#### `CodeWalk` (class)
+
+- id: `melder.aether.spellbook.bind.code_walk.CodeWalk`
+- defined at: `src/melder/aether/spellbook/bind/code_walk.py:398`
+- extends: `Cleanable`
+- role: Reads each thing of one spell_id once, one after the other, so there is no depth limit for data.
+- responsibilities:
+  - gives each thing a text of its own that whatever leads to it uses; hands a circle to CircleShape; lets go of what it read when the id is there (0.2.8374, GitHub #409, #411)
+- public methods: `ask`, `cleanup`, `sha_of`, `text_of`, `wrap`
+
+### Edges out
+
+| from | relation | to | cardinality | phase | origin |
+| --- | --- | --- | --- | --- | --- |
+| `melder.aether.spellbook.bind.code_walk.CircleShape` | specializes | `melder.utilities.general_base.cleanable.Cleanable` | - | - | derived |
+| `melder.aether.spellbook.bind.code_walk.CodeWalk` | specializes | `melder.utilities.general_base.cleanable.Cleanable` | - | - | derived |
+
+### Edge candidates (3, unconfirmed)
+
+Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
+
+- `melder.aether.spellbook.bind.code_walk.CircleShape` creates `Counter`
+- `melder.aether.spellbook.bind.code_walk.CircleShape` creates `RuntimeError`
+- `melder.aether.spellbook.bind.code_walk.CodeWalk` creates `CircleShape`
+
+<!-- END FILE: src/melder/aether/spellbook/bind/code_walk.py -->
 
 <!-- BEGIN FILE: src/melder/aether/spellbook/bind/installed_packages.py -->
 
@@ -6768,7 +6823,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/bind/spell_code_digest.py
 
-- source_sha256: `1840b5e9df38dcb93a6f362b8c0ed83ee18e56745dd96f3f9637d5d315102e4d`
+- source_sha256: `db9350920b22d9bec3259934d3fd19f3b9ce196f0af8d25355e318de2877e67e`
 - nodes: 2
 
 ### Nodes
@@ -6785,7 +6840,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `SpellCodeDigest` (class)
 
 - id: `melder.aether.spellbook.bind.spell_code_digest.SpellCodeDigest`
-- defined at: `src/melder/aether/spellbook/bind/spell_code_digest.py:33`
+- defined at: `src/melder/aether/spellbook/bind/spell_code_digest.py:35`
 - extends: `Cleanable`
 - role: Encodes a registration target's code and data into the text whose SHA256 is its spell_id.
 - responsibilities:
@@ -6798,9 +6853,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - runs no target code but repr() of a target with no readable state, of a value type's object and of an installed third-party object, reading through type and object __getattribute__ and builtin container bases; never raises for a target (opaque:<type>, a repr placeholder, a type-and-repr fallback for data nested past the recursion limit)
   - holds no lock: its memos serve one caller at a time (Bind calls it under its lock; spell_id_inspector builds a fresh one), and cleanup clears and deletes them
   - takes an installed class's package name and version from InstalledPackages, borrowed or made for itself (0.2.8363, GitHub #463, #486)
+  - reads things through CodeWalk, leaves __slotnames__ out, and clears its code memory on forget_code_memory (0.2.8374, GitHub #409, #555)
 - owns_state: `_code_memo`, `_third_party_memo`, `_site_roots`, `_installed_packages`, `_owns_installed_packages`
 - phases: `init`, `runtime`, `cleanup`
-- public methods: `cleanup`, `spell_id`, `target_encoding`
+- public methods: `cleanup`, `forget_code_memory`, `spell_id`, `target_encoding`
 
 ### Edges out
 
@@ -6813,11 +6869,12 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.aether.spellbook.bind.spell_code_digest.SpellCodeDigest` -> `melder.aether.spellbook.spell_compiler.spell_examiner.inspectors.inspector_utility.InspectorUtility`: SpellCodeDigest encodes a target with no readable state, a value type's object, an installed third-party object, a typing object and an otherwise unnamed constant through InspectorUtility.stable_repr, the address-free full repr.
 - `melder.aether.spellbook.bind.spell_code_digest.SpellCodeDigest` -> `melder.aether.spellbook.bind.installed_packages.InstalledPackages`: A digest given the Aether's InstalledPackages borrows it; one that stands alone makes and ends its own (0.2.8363).
 
-### Edge candidates (3, unconfirmed)
+### Edge candidates (4, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
 - `melder.aether.spellbook.bind.spell_code_digest.SpellCodeDigest` creates `WeakKeyDictionary`
+- `melder.aether.spellbook.bind.spell_code_digest.SpellCodeDigest` creates `CodeWalk`
 - `melder.aether.spellbook.bind.spell_code_digest.SpellCodeDigest` creates `InstalledPackages`
 - `melder.aether.spellbook.bind.spell_code_digest.SpellCodeDigest` creates `Path`
 
@@ -16526,7 +16583,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook.py
 
-- source_sha256: `d89b79a742c26c76d0f482f3ba215e89b10524eda35ec5f46086e901fe232cbf`
+- source_sha256: `43bc5ef2af04b0b9fcd932aafd851cbc12077d56b24ae074023afa5959902f3b`
 - nodes: 2
 
 ### Nodes
@@ -16603,6 +16660,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - ends a bind window after any BaseException, so an interrupt leaves none open (0.2.8357, GitHub #483)
   - names the addresses that it borrows from one lender, active and parked (_keys_borrowed_from), which the ward reads when a link ends (0.2.8358, GitHub #405)
   - on a provider change marks its own consumers and what it builds on borrowed ones (0.2.8367, GitHub #532)
+  - clears the Book's code memory at the end of each bind window (_finish_bind_window, 0.2.8374)
 - owns_state: `_bind`, `_spells`, `_spells_by_id`, `_lookup_spells`, `_contracted_spells`, `_configuration`, `_conduit`, `_spell_indexes_by_id`, `_spell_id_registry`, `_bind_windows`
 - phases: `init`, `validation`, `runtime`, `cleanup`
 - public methods: `add_bind_hooks`, `begin_transaction`, `bind`, `bind_inactive`, `check_if_bound`, `cleanup`, `cleanup_spell`, `clear_bind_hooks`, `conduit`, `configure_aether_frame`, `conjure`, `contracted_spells` (+20 more)
@@ -16680,7 +16738,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook_creation_system.py
 
-- source_sha256: `0d46dd40cd0faf3bff3effc7369cb6aa27fc85b0099ae068db42b27cb6102245`
+- source_sha256: `e720069643d3d39169a83679dbce22571bd0ed34d28e16d63d5b4f9050da0e17`
 - nodes: 2
 
 ### Nodes
@@ -16713,6 +16771,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - admits an executor-cache full hit only when the bundle's recorded world stamp equals the live structural world stamp (generation 19); a world that differs by an existing creation or a non-resolvable definition recompiles phases 8-11 and re-stages the bundle under the new stamp; since generation 23 the stamp carries each pool and borrowed spell's binding hash beside its spell_id, so a binding changed under one spell_id is another world (0.2.8258)
   - walks the Book's spells in its book-wide phase factories and resolution cleanup pass through one-call snapshots, because Conduit.validate_resolution reaches them without the Book lock
   - a whole structural run marks what stands on broken spells, before the phases and before raising (run_structural_phases, 0.2.8367, GitHub #535)
+  - clears the Book's code memory at the end of the conjure (_activate_conjured_conduit, 0.2.8374)
 - owns_state: `_spellbook`, `_policy`, `_dynamic`, `_name`, `_conduit_logger`, `_phase_scheduler_cls`, `_validation_warnings`, `_lock`
 - phases: `runtime`, `cleanup`
 - public methods: `check_system_state`, `cleanup`, `cleanup_phase_artifacts_after_resolution`, `conjure`, `define_conduit_into_spells`, `fire_conjure_hooks`, `flag_dependencies_without_own_plan`, `get_conjure_hook_map`, `phase_change_control_factory`, `phase_execution_plan_factory`, `phase_injection_plan_factory`, `phase_local_frame_factory` (+16 more)

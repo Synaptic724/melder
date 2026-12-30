@@ -1924,6 +1924,21 @@ Open (no test):
 - Linux and macOS (not run). `get_spells_in_contract_by_conduit` leaves a parked loan out, before and after a
   transfer (seen by melder_1, not changed).
 
+### Subcomponent: Code Digest Reading And Code Memory Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover how a spell_id is read and what a Book remembers of code (GitHub #409, #411, #554, #555; 0.2.8374).
+Protects (the counts are the tests that the runner collects):
+- `tests/unit/melder/spellbook/bind/test_spell_code_digest_reading.py`
+  (50): depth, circles by their wiring, look-alikes.
+- `tests/component/melder/spellbook/test_spellbook_component_code_memory.py`
+  (6): the memory is cleared at the conjure's end and each later bind window's.
+Key Files (C1):
+- `tests/unit/melder/spellbook/bind/test_spell_code_digest_reading.py`
+- `tests/component/melder/spellbook/test_spellbook_component_code_memory.py`
+Open (no test):
+- Linux and macOS (not run). A class holding `weakref.proxy(SomeClass)` can't get an id (#560).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:
