@@ -962,6 +962,7 @@ class Bind(Cleanable):
                     # key fails loudly from Spell's signature.
                     **kwargs,
                 )
+                spell_index.remember_classes_of(spell, implemented_protocols)
                 constructed = True
             finally:
                 if not constructed:

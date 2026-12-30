@@ -83,9 +83,12 @@ class CompilerPhase3:
           `_spell_keys_for` decides which spell keys that key is compared
           against - a class with type keys, a Protocol with the contracts bind
           recorded, a name with type and contract keys on a single socket and
-          with address labels on a collection. No identity comparison: a
-          `TYPE_CHECKING`-only annotation (a string at runtime) resolves
-          exactly as the class object does.
+          with address labels on a collection. The name finds the candidates
+          and the index answers only for its own (GitHub #408, D53): a class or
+          a Protocol annotation keeps a candidate whose index has served that
+          class or Protocol (`_of_the_asked_class`), so another class of the
+          same name is never taken; a `TYPE_CHECKING`-only annotation (a string
+          at runtime) has no class to compare and goes by the name.
         - A class lookup reaches only a spell bound bare - no spellframe and
           the default binding (`_answers_class_lookup`; 2026-11-07, the owner's
           rulings E1-E3: Autofac's rule that a declared service hides the
@@ -784,6 +787,29 @@ class CompilerPhase3:
         ordered = sorted(collected.values(), key=lambda record: record[0])
         return {record[2]: record[3] for record in ordered}
 
+    def _of_the_asked_class(self, annotation: Any, candidates: Dict[Any, Spell]) -> Dict[Any, Spell]:
+        """
+        Keep the candidates whose index has served the class or Protocol the annotation is.
+
+        Contract (GitHub #408, D53):
+            - The annotation's name finds the candidates (`_spell_keys_for`); the index answers only for its own: a
+              class or a Protocol annotation keeps an index that has had that class, or that Protocol, as a version's
+              class or frame (`SpellIndex._has_served_unless_cleaned`), so a new version keeps the consumers of the
+              old one and another class of the same name is left out.
+            - A name annotation keeps every candidate: there is no class to compare.
+            - Keeps the candidates' order.
+
+        Args:
+            annotation: The normalized annotation.
+            candidates: `spell_index` to spell, as the key lookup returned them.
+
+        Returns:
+            Dict[Any, Spell]: The candidates kept.
+        """
+        if self._annotation_kind(annotation) == self._KIND_NAME:
+            return candidates
+        return {index: spell for index, spell in candidates.items() if index._has_served_unless_cleaned(annotation)}
+
     def _resolve_single_by_annotation(
             self,
             spell: Spell,
@@ -849,6 +875,7 @@ class CompilerPhase3:
                         require_class_spell=True,
                 ):
                     candidates[index] = spell_obj
+        candidates = self._of_the_asked_class(annotation, candidates)
 
         resolvable_candidates = {
             index: candidate for index, candidate in candidates.items() if candidate.resolvable
@@ -915,6 +942,7 @@ class CompilerPhase3:
                 ):
                     candidates[index] = spell_obj
 
+        candidates = self._of_the_asked_class(annotation, candidates)
         return {index: candidate for index, candidate in candidates.items() if candidate.resolvable}
 
     def _hidden_class_candidates(
@@ -945,7 +973,9 @@ class CompilerPhase3:
             - Otherwise the spells whose `_hidden_type_key` equals the
               annotation's key: from the `by_hidden_type` bucket on the index
               path, from a scan of `_iter_all_spells` on the scan path - one
-              predicate, so both paths return the same candidates.
+              predicate, so both paths return the same candidates. For a class
+              annotation, only those whose index has served that class
+              (GitHub #408), which leaves a function of the class's name out.
             - Single socket (`collection=False`): method and lambda spells are
               dropped, as the resolver drops them; non-resolvable framed
               definitions count (the owner's D5). Collection: only resolvable
@@ -974,6 +1004,9 @@ class CompilerPhase3:
                 (index, spell_obj) for index, spell_obj in self._iter_all_spells(spellbook)
                 if self._hidden_type_key(spell_obj) == key
             ]
+        if kind == self._KIND_TYPE:
+            # Only the class that was asked for is hidden: another class of its name is no candidate (#408).
+            pairs = [(index, spell_obj) for index, spell_obj in pairs if index._has_served_unless_cleaned(annotation)]
         kept: List[Tuple[SpellIndex, Spell]] = []
         for index, spell_obj in pairs:
             if collection:

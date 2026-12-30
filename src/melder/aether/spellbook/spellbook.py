@@ -5560,6 +5560,7 @@ class Spellbook(Cleanable):
         with self._lock:
             source_index.remove_member(spell_id)
             target_index.add_member(spell_id)
+            target_index.remember_classes_of(spell.spell, spell.implemented_protocols)
             spell.spell_index = target_index
             source_emptied = source_index.is_empty()
         # The gate follows the index (spell_cleanup_route_2026_11_30): re-pointed after the Book-locked move and
@@ -5886,6 +5887,7 @@ class Spellbook(Cleanable):
                 spell_name=spell.spell_name,
                 binding_name=spell.binding_name,
             )
+            new_index.remember_classes_of(spell.spell, spell.implemented_protocols)
             source_index.remove_member(spell_id)
             spell.spell_index = new_index
         # The gate follows the index (spell_cleanup_route_2026_11_30): after the Book-locked move, the version is

@@ -40,6 +40,7 @@ EXPECTED_CACHE_VERSION_HISTORY = {
     27: "class_lookup_hidden_providers",
     28: "world_stamp_parameter_meanings",
     29: "checksum_at_the_end",
+    30: "class_lookup_by_identity",
 }
 
 

@@ -195,7 +195,9 @@ class BindingResolutionCycleStrategy(SpellValidationStrategy):
             - The result is treated as immutable by all consumers; pass-cache
               reuse depends on that.
             - Consults durable Phase-3 topology when present to exclude required
-              supplied and unresolved inputs. Before topology exists, declaration-only analysis
+              supplied and unresolved inputs, and lists that gathered nothing: the edges go by
+              name, and an empty list may name a class that Phase 3 left out as another one of
+              the same name (GitHub #408). Before topology exists, declaration-only analysis
               remains available; non-resolvable constructors never contribute edges.
         Args:
             spellbook: Owning Spellbook whose local pool should be modeled.
@@ -235,6 +237,8 @@ class BindingResolutionCycleStrategy(SpellValidationStrategy):
                         socket.socket_kind is SocketKind.OVERRIDE_REQUIRED
                         or socket.socket_kind is SocketKind.UNRESOLVED_INPUT
                         or socket.socket_kind is SocketKind.AMBIGUOUS_INPUT
+                        or (socket.socket_kind is SocketKind.NORMAL and socket.is_collection
+                            and not socket.target_spell_ids)
                         for socket in topology.get_sockets_for_param(param.name)
                 ):
                     continue

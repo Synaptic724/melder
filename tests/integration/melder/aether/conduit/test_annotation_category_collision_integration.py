@@ -689,7 +689,7 @@ class MCPScannerByAddress:
         self.profile = profile
 
 
-def test_two_same_named_classes_in_two_categories_refuse_the_class_consumer_at_conjure_naming_both() -> None:
+def test_two_same_named_classes_in_two_categories_refuse_the_class_consumer_naming_the_one_it_asks_for() -> None:
     """
     The MelderOps composition: Agents' ScanProfile under "agents" and Utilities' ScanProfile under
     "artificial_intelligence_tools", and `MCPScanner.profile: ScanProfile`. A class annotation keys by the class NAME
@@ -698,7 +698,8 @@ def test_two_same_named_classes_in_two_categories_refuse_the_class_consumer_at_c
     unresolved input that an override supplied.
 
     Since patch hidden_provider_2026_11_07 (TASK-2026-11-07-spellframe_ambiguity_validation_check part (a)) conjure
-    refuses MCPScanner again, with HIDDEN_PROVIDER naming both addresses and the SpellMap of the one it needs. The
+    refuses MCPScanner again, with HIDDEN_PROVIDER. Since GitHub #408 it names only the address of the class that is
+    asked for, with its SpellMap: the other ScanProfile is another class. The
     expected type renders by qualname, as UNRESOLVED_INPUT always named it: ScanProfileFromTools here, where the
     stand-ins rename only `__name__`; the MelderOps classes are named ScanProfile in both modules. Migrated as D2
     directs - a frame-addressed SpellMap default - the scanner conjures and is built with the profile it names.
@@ -712,14 +713,13 @@ def test_two_same_named_classes_in_two_categories_refuse_the_class_consumer_at_c
     book.bind(spell=MCPScanner, existence="many")
     expected = _report("MCPScanner", "MCPScanner", _hidden_provider_line(
         "MCPScanner", "profile", "ScanProfileFromTools",
-        "under a spellframe: ScanProfile at (spellframe='agents', binding_name='ScanProfile') - use "
-        "SpellMap(spellframe='agents', binding_name='ScanProfile'); ScanProfile at "
-        "(spellframe='artificial_intelligence_tools', binding_name='ScanProfile') - use "
+        "under a spellframe: ScanProfile at (spellframe='artificial_intelligence_tools', "
+        "binding_name='ScanProfile') - use "
         "SpellMap(spellframe='artificial_intelligence_tools', binding_name='ScanProfile'). Ask for it where it is "
-        "bound - the SpellMap of the one it needs, as the parameter's default - or bind ScanProfileFromTools bare."))
+        "bound - the SpellMap shown, as the parameter's default - or bind ScanProfileFromTools bare."))
     try:
         refused = _refusal(lambda: book.conjure(name="root"))
-        assert refused == expected, "conjure is not refused naming both ScanProfile addresses"
+        assert refused == expected, "conjure is not refused naming the address of the ScanProfile asked for"
     finally:
         book.cleanup()
     migrated = Spellbook(aetheric_frame="annotation-category-same-named-classes-by-address")

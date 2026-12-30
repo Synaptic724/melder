@@ -2820,13 +2820,19 @@ class Meld(Cleanable, ABC):
                 Optional binding name to discriminate multiple spells
                 registered under the same spellframe.
 
+        Contract (GitHub #408):
+            - A class passed as `spell`, or as `spellframe`, is answered only by itself, a version of it or what is
+              bound under it: the address finds the spell, and another class of the same name is not taken
+              (`_is_another_class`).
+
         Returns:
             Spell:
                 The resolved spell configuration object.
 
         Raises:
             KeyError:
-                If no spell can be resolved for the provided inputs.
+                If no spell can be resolved for the provided inputs, or only another class of the asked class's
+                name is bound there.
             ValueError:
                 If resolution key normalization receives no spell identity source.
             RuntimeError:
@@ -2864,7 +2870,41 @@ class Meld(Cleanable, ABC):
 
         lookup_key = (frame_key, bind_key)
         resolved = self._resolve_spell_by_lookup_key(lookup_key)
+        asked = spellframe if spellframe is not None else spell
+        if isinstance(asked, type) and self._is_another_class(resolved, asked):
+            raise KeyError(
+                f"[MELD] No spell found for {asked.__module__}.{asked.__qualname__}: what is bound at "
+                f"frame='{frame_key}', binding='{bind_key}' is not that class. A lookup by class takes only the "
+                "class it passes, or a version of it."
+            )
         return resolved
+
+    @staticmethod
+    def _is_another_class(resolved: Spell, asked: type) -> bool:
+        """
+        Return whether the spell found at a class's name is not that class (GitHub #408).
+
+        Contract:
+            - False when the spell's index has served `asked`: the class itself, a version of it, or a Protocol
+              it is bound under.
+            - Otherwise a spell bound bare is another class, or a function called like it.
+            - A spell bound under a frame is another class only when its index has served a class of the same
+              name, so a string frame spelled like the asked class still reaches its differently named class.
+
+        Args:
+            resolved: The spell the address holds.
+            asked: The class the lookup passed.
+
+        Returns:
+            bool: True when the lookup must find nothing.
+
+        Raises:
+            None.
+        """
+        index = resolved.spell_index
+        if index._has_served_unless_cleaned(asked):
+            return False
+        return resolved.spellframe is None or bool(index._namesakes_unless_cleaned(asked.__name__))
 
     def _resolve_spell_by_id(self, spell_id: str) -> Spell:
         """

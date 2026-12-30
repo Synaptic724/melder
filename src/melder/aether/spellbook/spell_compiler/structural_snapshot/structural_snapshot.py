@@ -213,6 +213,90 @@ class StructuralSnapshot:
         }
 
     @staticmethod
+    def _made_classes_asked_for(requirements: "SpellRequirements") -> List[type]:
+        """
+        Internal
+
+        Return the classes a spell's annotations name that were made inside a function, in parameter order.
+
+        Args:
+            requirements:
+                The spell's bind-time requirements.
+
+        Returns:
+            List[type]:
+                Each such class, a list's element included.
+        """
+        asked: List[type] = []
+        matching = CompilerPhase3()
+        for parameter in requirements.parameters:
+            for written in (parameter.annotation, parameter.collection_element_annotation):
+                annotation = matching._normalize_annotation_for_matching(written)
+                if isinstance(annotation, type) and "<locals>" in annotation.__qualname__:
+                    asked.append(annotation)
+        return asked
+
+    @staticmethod
+    def _providers_of_made_classes(spells: List["Spell"]) -> Dict[type, str]:
+        """
+        Internal
+
+        Say which spells are, or are bound under, each class that was made inside a function.
+
+        Contract:
+            - A spell answers with its bound class, a supplied object's class and the Protocols it is bound under;
+              the ids are joined in order, so the answer is the same in every process.
+
+        Args:
+            spells:
+                The owned and borrowed spells of one Book.
+
+        Returns:
+            Dict[type, str]:
+                The spell ids by class.
+        """
+        providers: Dict[type, List[str]] = {}
+        for spell in spells:
+            bound = spell.spell
+            for served in (bound if isinstance(bound, type) else type(bound), *spell.implemented_protocols):
+                if "<locals>" in served.__qualname__:
+                    providers.setdefault(served, []).append(spell.spell_id)
+        return {served: "+".join(sorted(ids)) for served, ids in providers.items()}
+
+    @staticmethod
+    def _made_class_line(spells: List["Spell"]) -> str:
+        """
+        Internal
+
+        Say which spells each class made inside a function is, for every parameter that names one (GitHub #408).
+
+        Purpose:
+            Two classes of one function share module and qualified name, so a parameter's meaning can't tell which of
+            them a spell is, and a plan saved for one could be replayed for the other.
+
+        Args:
+            spells:
+                The owned and borrowed spells of one Book.
+
+        Returns:
+            str:
+                One part per such parameter, in order; "" when no parameter names a made class.
+        """
+        asked: List[Tuple[str, int, type]] = []
+        for spell in spells:
+            requirements = StructuralSnapshot.bind_time_requirements(spell)
+            # The meaning spells each asked class with its qualified name, so only a made class has "<locals>" in it.
+            if requirements is None or "<locals>" not in requirements.meaning:
+                continue
+            made = StructuralSnapshot._made_classes_asked_for(requirements)
+            asked.extend((spell.spell_id, position, served) for position, served in enumerate(made))
+        if not asked:
+            return ""
+        providers = StructuralSnapshot._providers_of_made_classes(spells)
+        return ",".join(sorted(f"{spell_id}:{position}={providers.get(served, '-')}"
+                               for spell_id, position, served in asked))
+
+    @staticmethod
     def _world_entry(spell: Spell) -> str:
         """
         Internal
@@ -245,7 +329,9 @@ class StructuralSnapshot:
         Digest the world inputs that a plan of this Book is made from.
 
         Contract:
-            - SHA-256 hex over three lines: `pool:` and the sorted entries
+            - SHA-256 hex over three lines, and a fourth, `made:`, when a
+              parameter names a class made inside a function
+              (`_made_class_line`, GitHub #408): `pool:` and the sorted entries
               (`_world_entry`) of `spellbook._spell_id_pool`,
               `posture:` and the frame posture name (`system_state`, empty when
               no frame configuration is bound), and `borrowed:` and the sorted
@@ -267,17 +353,18 @@ class StructuralSnapshot:
             str:
                 Hex digest.
         """
-        pool_entries = sorted(StructuralSnapshot._world_entry(spell) for spell in spellbook._spell_id_pool.values())
+        pool = list(spellbook._spell_id_pool.values())
+        lent = [borrowed for by_index in spellbook._contracted_spells.values() for borrowed in by_index.values()]
+        pool_entries = sorted(StructuralSnapshot._world_entry(spell) for spell in pool)
         frame_configuration = spellbook._aetheric_frame_configuration
         posture = "" if frame_configuration is None else frame_configuration.system_state.name
-        borrowed_entries: set[str] = set()
-        for by_index in spellbook._contracted_spells.values():
-            for borrowed in by_index.values():
-                borrowed_entries.add(StructuralSnapshot._world_entry(borrowed))
+        borrowed_entries: set[str] = {StructuralSnapshot._world_entry(borrowed) for borrowed in lent}
+        made = StructuralSnapshot._made_class_line(pool + lent)
         text = "\n".join((
             "pool:" + ",".join(pool_entries),
             "posture:" + posture,
             "borrowed:" + ",".join(sorted(borrowed_entries)),
+            *(("made:" + made,) if made else ()),
         ))
         return hashlib.sha256(text.encode("utf-8")).hexdigest()
 

@@ -288,6 +288,10 @@ class CachingSystem(Cleanable):
     # GitHub #484). A file that was damaged inside could still be decoded, and
     # then `conjure` or the first meld raised. A release change already
     # cold-starts every bundle (version 9); the bump records why.
+    # Version 30 retires bundles compiled while a class annotation went by the
+    # class's name alone (GitHub #408): their structural rows replay a provider
+    # of another class of the same name. A release change already cold-starts
+    # every bundle (version 9); the bump records why.
     CACHE_VERSION_HISTORY: ClassVar[Mapping[int, str]] = MappingProxyType({
         1: "legacy_executor_payloads",
         2: "decoded_manifest_package_payloads",
@@ -318,6 +322,7 @@ class CachingSystem(Cleanable):
         27: "class_lookup_hidden_providers",
         28: "world_stamp_parameter_meanings",
         29: "checksum_at_the_end",
+        30: "class_lookup_by_identity",
     })
     CURRENT_VERSION: ClassVar[int] = max(CACHE_VERSION_HISTORY)
     # The bytes that a SHA-256 digest takes at the end of the file.

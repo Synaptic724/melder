@@ -2,12 +2,13 @@ import annotationlib
 import inspect
 import types
 import typing
-from typing import TYPE_CHECKING, Any, Collection, Dict, List, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Any, Collection, Dict, List, Optional, Set, Tuple, Union
 
 from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
 from melder.aether.conduit.meld.contracts.spell_map import SpellMap
 from melder.aether.spellbook.spell_compiler.dag.socket_kind import SocketKind
 from melder.aether.spellbook.spell_compiler.phases.compiler_phase_3 import CompilerPhase3
+from melder.aether.spellbook.spell_compiler.structural_snapshot.structural_snapshot import StructuralSnapshot
 from melder.aether.spellbook.spell_compiler.validation.hidden_provider_report import HiddenProviderReport
 from melder.aether.spellbook.spell_types.spell_types import SpellType
 from melder.utilities.custom_exceptions.meld_execution_error import MeldExecutionError
@@ -77,6 +78,8 @@ class UnresolvedInputError(MeldExecutionError):
           A socket whose Phase 3 recorded such candidates refuses its spell in
           Phase 4 (HIDDEN_PROVIDER), so this arises with candidates only where
           they appeared after the consumer compiled and nothing re-gated it.
+          When the class asked for is not bound but another class of its name is,
+          the text names both with their modules (GitHub #408).
 
     Owned State:
         - Inherited `spell_id`, `spell_name`, `node_id`, `param_name`, `inner`.
@@ -378,8 +381,14 @@ class UnresolvedInputError(MeldExecutionError):
             )
         else:
             expected_type = cls._constructor_expected_type(spell, first)
-            candidates = cls._hidden_candidates(spell, cls._constructor_annotation(spell, first))
+            annotation = cls._constructor_annotation(spell, first)
+            asked = cls._asked_class(spell, first, annotation)
+            candidates = cls._hidden_candidates(spell, annotation, asked)
             message = cls._class_lookup_message(consumer, param_name, expected_type, candidates)
+            if not candidates and asked is not None:
+                namesakes = cls._namesakes(spell, asked)
+                if namesakes:
+                    message = cls._another_class_message(consumer, param_name, asked, namesakes)
         if len(missing) > 1:
             others = ", ".join(repr(socket.param_name) for socket in missing[1:])
             message += f" Also not supplied: {others}."
@@ -566,7 +575,93 @@ class UnresolvedInputError(MeldExecutionError):
         return "an unregistered type"
 
     @staticmethod
-    def _hidden_candidates(spell: Spell, annotation: object) -> List[Dict[str, Optional[str]]]:
+    def _asked_class(spell: Spell, socket: SpellSocketDescriptor, annotation: object) -> Optional[type]:
+        """
+        Return the class a parameter's annotation is, or None when only a name is known.
+
+        Contract:
+            - The signature's own annotation when it is a class; for text, what Phase 1 read it as.
+
+        Args:
+            spell: The consumer whose construction failed.
+            socket: The first missing socket.
+            annotation: Its annotation in the signature (`_constructor_annotation`).
+
+        Returns:
+            Optional[type]: The class, without "Optional"; None for a name, or when Phase 1's reading is gone.
+        """
+        if annotation is inspect.Parameter.empty:
+            return None
+        written = CompilerPhase3()._normalize_annotation_for_matching(annotation)
+        if isinstance(written, type):
+            return written
+        with spell._spellbook._aetheric_frame._running_checks.registered():
+            requirements = StructuralSnapshot.bind_time_requirements(spell)
+            if requirements is None:
+                return None
+            for parameter in requirements.parameters:
+                if parameter.name == socket.param_name:
+                    annotation = CompilerPhase3()._normalize_annotation_for_matching(parameter.annotation)
+                    return annotation if isinstance(annotation, type) else None
+        return None
+
+    @staticmethod
+    def _namesakes(spell: Spell, asked: type) -> Tuple[str, ...]:
+        """
+        Find, live, the classes bound under the asked class's name that are not that class (GitHub #408).
+
+        Contract:
+            - Looks in the consumer's Spellbook pool, under the class name or, for a Protocol, under the Protocols the
+              spells are bound under; a spell whose index has served `asked` doesn't count.
+            - Failure path only; walks a copy of the pool as a running check of the frame, like `_hidden_candidates`.
+
+        Args:
+            spell: The consumer whose construction failed.
+            asked: The class its parameter names.
+
+        Returns:
+            Tuple[str, ...]: "module.qualname" of each, in order; empty when nothing shares the name.
+        """
+        key = CompilerPhase3._annotation_key(asked)
+        contract = CompilerPhase3._annotation_kind(asked) == CompilerPhase3._KIND_CONTRACT
+        found: Set[str] = set()
+        with spell._spellbook._aetheric_frame._running_checks.registered():
+            for pooled in spell._spellbook._spell_id_pool.copy().values():
+                keys = (CompilerPhase3._spell_contract_keys(pooled) if contract
+                        else (CompilerPhase3._spell_type_key(pooled),))
+                if key in keys and not pooled.spell_index._has_served_unless_cleaned(asked):
+                    found.update(pooled.spell_index._namesakes_unless_cleaned(asked.__name__))
+        return tuple(sorted(found))
+
+    @staticmethod
+    def _another_class_message(consumer: str, param_name: str, asked: type, namesakes: Tuple[str, ...]) -> str:
+        """
+        Word the error for a parameter whose class is not bound while another class of its name is.
+
+        Args:
+            consumer: The consumer's spell name.
+            param_name: The first missing parameter.
+            asked: The class its annotation names.
+            namesakes: The other classes of that name, as "module.qualname".
+
+        Returns:
+            str: The message, without the "Also not supplied" tail.
+        """
+        return (
+            f"{consumer}.{param_name} expects {asked.__module__}.{asked.__qualname__}, but what is bound under that "
+            f"name is another class ({', '.join(namesakes)}). A class annotation takes the class it names, or a "
+            f"version of it. Supply it with override={{{param_name!r}: ...}} when melding {consumer}, a path key "
+            f"ending in '>{param_name}' (or '**{param_name}') when {consumer} is built as a dependency, or bind "
+            f"{asked.__qualname__} from {asked.__module__} (under a binding name, asked for with SpellMap, while the "
+            "other one keeps the plain name)."
+        )
+
+    @staticmethod
+    def _hidden_candidates(
+            spell: Spell,
+            annotation: object,
+            asked: Optional[type],
+    ) -> List[Dict[str, Optional[str]]]:
         """
         Find, live, the spells of a class lookup's class that the lookup cannot reach.
 
@@ -585,7 +680,8 @@ class UnresolvedInputError(MeldExecutionError):
               `CompilerPhase3._hidden_type_key` equals the annotation's key (the
               single-socket rule: method and lambda spells excluded), one per
               SpellIndex under its selected id, described by
-              `HiddenProviderReport.describe` in id order.
+              `HiddenProviderReport.describe` in id order. When the class is
+              known, only spells whose index has served it (GitHub #408).
             - Iterates a copy of the pool: a concurrent bind may change the live
               dict, which this failure path does not lock. The walk is registered
               as a running check of the frame, so no spell in the copy is taken
@@ -596,6 +692,7 @@ class UnresolvedInputError(MeldExecutionError):
         Args:
             spell: The consumer whose construction failed.
             annotation: The first missing parameter's annotation (`_constructor_annotation`).
+            asked: The class that annotation is (`_asked_class`), or None.
 
         Returns:
             List[Dict[str, Optional[str]]]: The described candidates, possibly empty.
@@ -615,6 +712,8 @@ class UnresolvedInputError(MeldExecutionError):
                         SpellType.LAMBDA_METHOD_WITH_BINDING_NAME,
                 ):
                     continue
-                if CompilerPhase3._hidden_type_key(pooled) == key:
+                if CompilerPhase3._hidden_type_key(pooled) != key:
+                    continue
+                if asked is None or pooled.spell_index._has_served_unless_cleaned(asked):
                     found[pooled.spell_index.selected_spell_id] = pooled
             return [HiddenProviderReport.describe(spell_id, found[spell_id]) for spell_id in sorted(found)]

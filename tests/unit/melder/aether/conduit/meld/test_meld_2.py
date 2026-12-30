@@ -36,6 +36,21 @@ class _SpellIndexStub:
         self.selected_spell_id = current
         self.id = f"lineage-{current}"
 
+    def _has_served_unless_cleaned(self, asked: type) -> bool:
+        """
+        Answer that this index has served whatever class is asked for.
+
+        Contract:
+            These cases check how a lookup's key is built, so the class the lookup passes is the one bound there.
+
+        Args:
+            asked: The class the lookup passed.
+
+        Returns:
+            bool: Always True.
+        """
+        return True
+
 
 class _SpellStub:
     """

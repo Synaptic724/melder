@@ -76,9 +76,16 @@ def _pooled(spell_id: str, spellframe: Any, binding_name: Optional[str], *, spel
         kind = SpellframeKind.category
     else:
         kind = SpellframeKind.contract
+    protocols = (spellframe,) if kind is SpellframeKind.contract else ()
+    served = (English, *protocols)
     return SimpleNamespace(spell=English, spell_name=spell_name, spellframe=spellframe, spellframe_kind=kind,
-                           binding_name=binding_name, spell_type=spell_type,
-                           spell_index=SimpleNamespace(selected_spell_id=spell_id))
+                           binding_name=binding_name, spell_type=spell_type, implemented_protocols=protocols,
+                           spell_index=SimpleNamespace(
+                               selected_spell_id=spell_id,
+                               _has_served_unless_cleaned=lambda asked: asked in served,
+                               _namesakes_unless_cleaned=lambda name: tuple(
+                                   f"{cls.__module__}.{cls.__qualname__}" for cls in served
+                                   if cls.__name__.lower() == name.lower())))
 
 
 def _consumer(consumer: type, pool: Dict[str, Any], *params: str) -> SimpleNamespace:

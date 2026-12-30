@@ -1091,6 +1091,40 @@ for a metaclass's `__call__`, which weren't looked up before. A subclass that ga
 `from engines import Motor as Engine` for one, now gets the base's `Engine`. A dataclass's inherited fields are read
 the same way, where each field is declared (GitHub issue #573). Spell ids don't change.
 
+## A class annotation takes the class it names (GitHub issue #408)
+
+**Breaking change:** a class of the same name no longer stands in for the class that a parameter names.
+
+```python
+class Work:
+    class Pool: ...
+
+class Garden:
+    class Pool: ...
+
+class Store:
+    def __init__(self, *, pool: Work.Pool): ...
+```
+
+With only `Garden.Pool` bound, `Store` used to be given a `Garden.Pool`, without an error. Now the meld raises
+`UnresolvedInputError`, which names both classes. `meld(Work.Pool)`, `purge` and `has_live_creation` find nothing
+for it, and a `list[Work.Pool]` holds only `Work.Pool`s. A function that has a class's name no longer counts as that
+class. Two Protocols of one name are told apart the same way, so `meld(spellframe=...)` with one of them finds only
+what is bound under that one; the name as text, `meld(spellframe="Greeter")`, finds what is there as before.
+
+What still counts as the class that a parameter names:
+
+- every version of it in the same index, so a notch keeps the consumers of the version before;
+- a class with the same module and qualified name, so an edited class that is bound again serves them too. A class
+  made inside a function counts only as itself.
+
+A type that is imported only for the type checker goes by its name, as before. Spell ids don't change.
+
+**To upgrade:** bind the class that the annotation names, or supply it with `override`. When another class already
+holds the plain name, bind yours under a binding name and give the parameter a
+`SpellMap(Work.Pool, binding_name=...)` default. A module that runs as a script and is also imported has two copies
+of each of its classes, and they are two classes now.
+
 ## Packaging and documentation
 
 The guide "Named conduits, ownership transfer, and severing" and the docstring of
