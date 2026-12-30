@@ -11,16 +11,18 @@
 
 ## Where a block is said
 
-A block is the lender's. Today it covers one version, and it's said once, when the version is registered.
+A block is the lender's, and the lender chooses how much it covers: one spell id, several, or a whole index (the
+owner). An index is a group of spells under one address, of which one is active: versions of one class, or
+different classes to choose from. Today a block covers one spell, and it's said once, when it's registered.
 
-| Where it's said | One version, today | A whole index, new |
+| Where it's said | One spell, today | A whole index, new |
 | --- | --- | --- |
 | `bind`, on a Spellbook or a conduit | `permissions="block"` | an option beside it (the owner) |
 | `ensure_bound`, on a Spellbook or a conduit | `permissions="block"` | the same (the owner) |
 | `bind_inactive`, on a Spellbook or a conduit | `permissions="block"` | the same (the owner); it stops the older versions being lent, too |
 | `SpellBinder.with_permissions` | `"block"` | the same (the owner) |
 | `scan_bind`, for a scan | `permissions="block"` | the same (the owner) |
-| A call on the conduit, with the id of any version, at any time | no such call | block that version's whole index, and take the block off again (the owner; taking it off is *proposed*) |
+| A call on the conduit, at any time | new: block one spell id or several, and nothing else (the owner) | block the whole index of any of its ids (the owner) |
 
 The names of the option and of the calls aren't chosen yet.
 
@@ -38,12 +40,13 @@ New statements under "Promises".
 
 | # | It will say | Whose |
 | --- | --- | --- |
-| 1 | A lender can block a whole index: no version of it is lent, by its id or by the index, also one added later. | the owner (D91) |
+| 1 | A lender can block a whole index: no member of it is lent, by its id or by the index, also one added later. | the owner (D91) |
 | 2 | It can be said where a version is registered, and by a call on the conduit at any time. | the owner |
 | 3 | Blocking takes the access away at once from every borrower that holds it, and a meld there says that the lender blocks it. | the owner |
 | 4 | When the block is taken off, what was lent is there again. | *proposed* |
 | 5 | A blocked index stays blocked after a transfer, and in a saved world. | *proposed* |
 | 6 | Only the conduit that owns the spell can block its index. | *proposed* |
+| 7 | A lender can also block one spell id, or several, by a call at any time. The rest of the index is still lent. | the owner |
 
 **Stays:** blocking one version works as today. A lender's own melds are never touched by a block.
 
@@ -54,6 +57,7 @@ New statements under "Promises".
 | 1 | The lender blocks an index. A borrow of any version of it, by id or by index, is refused; borrow all leaves it out; a version bound later isn't lent. | New |
 | 3 | A borrower holds it, and the lender blocks the index. The borrower's meld is refused and says why. The lender's works. | New |
 | 4 | The block is taken off. The borrower's next meld works, with no new borrow. | New |
+| 7 | The lender blocks two spells of an index. A borrower of the index gets the others, and those two not. | New |
 | 5 | The spell is transferred, and the world is saved and loaded. The index is still blocked. | New |
 
 ## Not in this design
