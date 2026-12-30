@@ -89,7 +89,10 @@ reader to apply.
 - **A held object.** The rule above covers calls made through the room. What was handed out is the real object, and
   a direct call on it meets no rule. (Run on 2026-12-30: with `fry` denied in a static room, both
   `execute_target_method("fry")` and `potato.fry()` ran.) So where a member is denied, the room hands out a stand-in
-  that gives only what's allowed. (Decision 3.)
+  that gives only what's allowed. (Decision 3.) Every call that hands out an object gives the stand-in, so the
+  workstation holds it too. The view makes one for each object, keeps it, and holds the object itself weakly: a
+  static room's workstation holds weakly, so a stand-in that nobody kept would be gone at once. A method that
+  returns the real object still gives it away.
 - **Staying current (proposed).** The view remembers one answer for each record, made when the record is first read.
   A record is replaced and never edited, and a rule about a spell reads only its name, id, index, spellframe and
   binding name. So an answer holds until the rules change or the record is replaced. Today the answers are lists of
