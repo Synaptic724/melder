@@ -27,7 +27,7 @@ between members that were linked by hand.
 | 6 | What two members had shared by hand stays. What was built with a spell that is gone isn't handed out again, and Melder doesn't close it (D48, D85). | *proposed*, as clusters do today |
 | 7 | A request that names no binding, with two to choose from, is a validation error, as today (D9). Whoever wants one names it, with a `SpellMap`. | the owner |
 | 8 | Meld catches it: when sharing leaves a member's class with two to choose from, the next meld of that class raises and names both (D9, D13). Conjure needn't. | the owner |
-| 9 | A `block_all` conduit may join, and gives only what it whitelisted. Today it can't join. | *proposed* |
+| 9 | A `block_all` conduit may join, and gives only what it whitelisted. Today it can't join. | the owner |
 | 10 | Joining is a member's consent to be linked: `inbound_only` and `outbound_only` don't stop the cluster's links. | *proposed* |
 | 11 | A conduit is in one cluster at most, as today. | *proposed* |
 | 12 | A saved world keeps the kind of the cluster and its members, and a load shares again (D30). | the owner |
