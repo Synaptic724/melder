@@ -246,11 +246,9 @@ They stand on #398 in full, under "Next questions".
 
 ### Open questions: Ownership Transfer
 
-1. Canvas 16: what do the borrowers get after a transfer? It was asked on 2026-10-16. *Proposed:* by default, every
-   borrower loses the spell, whichever way it borrows, because a transfer is no working setup (D16). With
-   `force_unshare=False`, each one borrows from the new owner afterward, in the same way and with the same
-   permission, and a cluster that both owners are in shares it from the new one. Whoever can't follow, because a
-   policy forbids it, loses it. In both cases, the call names who has lost it.
+1. Canvas 16: what do the borrowers get after a transfer? With `force_unshare=False`, it's decided (D86, #552). By
+   default, every borrower loses the spell, whichever way it borrows (#557, planned with #552, not built).
+   *Proposed:* the call names who has lost it.
 
 ### Open questions: ConduitCluster Auto-Sharing
 

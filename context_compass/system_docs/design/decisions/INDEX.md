@@ -430,6 +430,16 @@ lent out then belongs to whoever has it, and giving it back at the end of its `w
 says so. The reason: a transfer moves the pool, which builds the objects, and an object that somebody has out is
 a thing of its own. Built in Melder 0.2.8358.
 
+### D86. A transfer that keeps the shares moves them to the new owner, or is refused
+
+2026-12-30, #552. For ConduitWard, ConduitCluster Auto-Sharing.
+
+With `force_unshare=False`, whoever borrowed the spell, or its index, holds it from the new owner afterward,
+with the same permission. When the new owner can't lend to one of them, the transfer is refused before anything
+changes. A cluster lends it from the new owner when the new owner is a member, and otherwise its members no
+longer have it. Turned down: ending one borrower's loan and going on. The price: a transfer that went through
+before can be refused now. *Not built yet.*
+
 ## Marks and checks
 
 ### D34. A Book has one flag for "a check is owed"

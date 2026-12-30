@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 46, of 2026-12-30.
+**Signed off:** Not yet. This is a draft. It's draft 47, of 2026-12-30.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 46. Not signed off |
+| Status | Draft 47. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -457,7 +457,8 @@ it has what it knows and what it decides.
     lender, the calls that look at contracts answer wrongly about a version that was pulled before.
 23. The README and the API reference say that a transfer can lead borrowers and clusters over to the new owner. It
     never does. Whoever borrows by an index link stays with the old owner, who doesn't own the spell any more, and
-    what the call gives back doesn't say so (canvas of ConduitWard, 16 and 18).
+    what the call gives back doesn't say so (canvas of ConduitWard, 16 and 18). Decided on 2026-12-30 (D86,
+    #552), not built.
 24. `disable_all_transactions_after_conjure` says that it refuses every new change once a world is live. A notch and
     the two index moves go through all the same (canvas of Conduit, 2).
 25. A pause doesn't hold everything. `disable_meld()` doesn't stop the children and the spell spaces of a conduit,
@@ -617,3 +618,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   their binding signature, and that the address stays as it is (D84, #550).
 - 2026-12-30, draft 46, melder_architect: what a cluster has lent goes back on a leave and a deletion (D85,
   0.2.8372, #527), and item 26 is corrected.
+- 2026-12-30, draft 47, melder_architect: the owner decided what borrowers get after a transfer that keeps the
+  shares (D86, #552).
