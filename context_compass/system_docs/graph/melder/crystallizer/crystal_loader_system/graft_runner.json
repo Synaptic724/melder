@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_loader_system/graft_runner.py",
- "source_sha256": "1d073f4232ef1ec9db9e9b174d8e2e5dbd425bd8544e97a4ec641c0c476c1fd8",
+ "source_sha256": "7336815fe363cb6dd169f6191059e69eda75ce3826c121ee2ffc4356329f8982",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_loader_system.graft_runner": {
@@ -27,7 +27,7 @@
    "label": "GraftRunner",
    "kind": "class",
    "file": "src/melder/crystallizer/crystal_loader_system/graft_runner.py",
-   "lineno": 32,
+   "lineno": 33,
    "bases": [
     "Cleanable"
    ],
@@ -37,11 +37,11 @@
     "run"
    ],
    "shape": {
-    "method_count": 9,
+    "method_count": 10,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "7df8a1e965c3a9ede62031dbd0ecbd45ff23a3609a3210b76654612bc633344a",
+   "span_sha256": "904c761c7b082be3851c1416630c8ba8a93115f203dbe48f073cd0f25dbfaf5d",
    "role": "Single-use spell-index graft executor: re-integrates one captured index (members, custody, selection) into a live conjured host book through normal verbs only.",
    "responsibilities": [
     "gates the versioned graft record (RecordVersion MAJOR + graft_kind)",
@@ -70,7 +70,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "7df8a1e965c3a9ede62031dbd0ecbd45ff23a3609a3210b76654612bc633344a"
+   "semantics_authored_against": "904c761c7b082be3851c1416630c8ba8a93115f203dbe48f073cd0f25dbfaf5d"
   }
  },
  "edges_out": [
@@ -82,6 +82,12 @@
   }
  ],
  "edge_candidates": [
+  {
+   "from": "melder.crystallizer.crystal_loader_system.graft_runner.GraftRunner",
+   "to_label": "LendingRule",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
   {
    "from": "melder.crystallizer.crystal_loader_system.graft_runner.GraftRunner",
    "to_label": "TypeError",
@@ -110,6 +116,7 @@
   "List": "typing.List",
   "Optional": "typing.Optional",
   "Tuple": "typing.Tuple",
+  "LendingRule": "melder.aether.conduit.conduit_ward.permissions.lending_rule.LendingRule",
   "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
   "SpellCrystal": "melder.crystallizer.crystals.spell_crystal.SpellCrystal",
   "RecordVersion": "melder.crystallizer.persistence.record_version.RecordVersion",

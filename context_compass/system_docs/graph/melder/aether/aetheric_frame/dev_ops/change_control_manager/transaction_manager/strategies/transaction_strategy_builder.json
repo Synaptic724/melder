@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/transaction_strategy_builder.py",
- "source_sha256": "0d7614eba9bd544f4d42f7f031e85208706690d2f4468c2f490a9e8e59dcb498",
+ "source_sha256": "fb8ff988f1d67502ab58420a7820abe7b42baba3c7f7cb98fd669aea06f9febf",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.transaction_strategy_builder": {
@@ -19,7 +19,7 @@
    "label": "TransactionStrategyBuilder",
    "kind": "class",
    "file": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/transaction_strategy_builder.py",
-   "lineno": 103,
+   "lineno": 106,
    "bases": [],
    "markers": [],
    "public_methods": [
@@ -35,7 +35,7 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "05173409d75252846d8e92f8bb622df745aff4b9ecda52948b002cb76d8df26b",
+   "span_sha256": "2bfc79d9f9c4e606775aa0a0ac1851e08549089904e77f38c342a52c9f7267fb",
    "role": "Registry-backed resolver for change-control transaction strategy classes.",
    "responsibilities": [
     "registers built-in transaction strategies by normalized transaction kind",
@@ -52,7 +52,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "05173409d75252846d8e92f8bb622df745aff4b9ecda52948b002cb76d8df26b"
+   "semantics_authored_against": "2bfc79d9f9c4e606775aa0a0ac1851e08549089904e77f38c342a52c9f7267fb"
   }
  },
  "edges_out": [],
@@ -86,6 +86,7 @@
   "ConjureTransactionStrategy": "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.conjure_transaction_strategy.ConjureTransactionStrategy",
   "AddSpellOrIndexToContractTransactionStrategy": "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.add_spell_or_index_to_contract_transaction_strategy.AddSpellOrIndexToContractTransactionStrategy",
   "RemoveSpellOrIndexFromContractTransactionStrategy": "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.remove_spell_or_index_from_contract_transaction_strategy.RemoveSpellOrIndexFromContractTransactionStrategy",
+  "ChangeLendingTransactionStrategy": "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.change_lending_transaction_strategy.ChangeLendingTransactionStrategy",
   "ClusterLinkTransactionStrategy": "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.cluster_link_transaction_strategy.ClusterLinkTransactionStrategy",
   "LinkTransactionStrategy": "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.link_transaction_strategy.LinkTransactionStrategy",
   "TransferOwnershipTransactionStrategy": "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.transfer_ownership_transaction_strategy.TransferOwnershipTransactionStrategy",

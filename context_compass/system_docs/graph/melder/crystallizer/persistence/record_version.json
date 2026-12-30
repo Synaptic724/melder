@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/persistence/record_version.py",
- "source_sha256": "e52d12cad3c6e70db80f0de36d345b8df3d3cd7a15b4597e3a2ee597bde95879",
+ "source_sha256": "89b02d29b7736e14228cdebb66c10198ddd32ab4b6364b9a803eda632db29b29",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.persistence.record_version": {
@@ -42,7 +42,7 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "4d900cbfe9c2846eaaf8792c16ef1882664bafb5a85d7edfed55706ab34561e5",
+   "span_sha256": "58069bd1a97573b2812c8f97f40cd05daecd1e84274526741962a35aa06fcb49",
    "role": "Static record-schema version authority (stamp 6.0.0; readers gate on MAJOR, from OLDEST_READABLE_MAJOR 5 to the current; absent stamps read 0.0.0).",
    "responsibilities": [
     "stamps cached items, formation records, and emission-tap envelopes",
@@ -62,7 +62,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "4d900cbfe9c2846eaaf8792c16ef1882664bafb5a85d7edfed55706ab34561e5"
+   "semantics_authored_against": "58069bd1a97573b2812c8f97f40cd05daecd1e84274526741962a35aa06fcb49"
   }
  },
  "edges_out": [],

@@ -2040,6 +2040,21 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: Blocks And Whitelists Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #569 (0.2.8389).
+Protects (the counts are the tests that the runner collects):
+- `tests/component/melder/aether/conduit/test_conduit_component_a_lender_blocks_and_whitelists.py`
+  (61): blocks and whitelists over links.
+- `tests/integration/melder/crystallizer/test_restore_keeps_blocks_and_whitelists_integration.py`
+  (20): a load keeps them.
+Key Files (C1):
+- `tests/component/melder/aether/conduit/test_conduit_component_a_lender_blocks_and_whitelists.py`
+- `tests/integration/melder/crystallizer/test_restore_keeps_blocks_and_whitelists_integration.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:
@@ -4926,9 +4941,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/mocks/crystallizer/spell_crystal_harness.py`
   start_line: 1
-  end_line: 779
-  loc: 779
-  verified_at: 2026-10-18T23:13:06Z
+  end_line: 781
+  loc: 781
+  verified_at: 2026-12-30T16:02:13Z
   note: Rewritten for S1 and S2 (0.2.8257-0.2.8258).
 - path: `tests/mocks/crystallizer/synthetic_module_harness.py`
   start_line: 1
@@ -5042,9 +5057,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-10-15T22:33:31Z
 - path: `tests/unit/melder/crystallizer/test_crystallizer.py`
   start_line: 1
-  end_line: 206
-  loc: 206
-  verified_at: 2026-10-18T23:13:06Z
+  end_line: 207
+  loc: 207
+  verified_at: 2026-12-30T16:02:13Z
   note: Rewritten for S1 and S2 (0.2.8257-0.2.8258).
 - path: `tests/unit/melder/crystallizer/test_crystallizer_configuration.py`
   start_line: 1
@@ -5476,9 +5491,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
 
 - path: `tests/unit/melder/spellbook/spell_compiler/shared_assets/test_site_plan_lowering.py`
   start_line: 1
-  end_line: 1543
-  loc: 1543
-  verified_at: 2026-12-29T19:41:11Z
+  end_line: 1546
+  loc: 1546
+  verified_at: 2026-12-30T16:02:13Z
 - path: `tests/component/melder/spellbook/test_spellbook_component_override_key_set_plans.py`
   start_line: 1
   end_line: 476
@@ -6049,9 +6064,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   note: SpellIndex's cleanup-safe selected-version probe (0.2.8244).
 - path: `tests/unit/melder/spellbook/spell_compiler/shared_assets/test_site_plan_lowering_managed.py`
   start_line: 1
-  end_line: 888
-  loc: 888
-  verified_at: 2026-12-06T11:17:47Z
+  end_line: 890
+  loc: 890
+  verified_at: 2026-12-30T16:02:13Z
   note: the plans' managed site: lease, miss, returns, recorded children, overrides (0.2.8245); the missing-pool
     text (0.2.8248).
 - path: `tests/unit/melder/spellbook/spell_compiler/test_managed_dispense_seams.py`
@@ -6441,9 +6456,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     kept byte for byte when nothing is (0.2.8281).
 - path: `tests/unit/melder/utilities/custom_exceptions/test_unresolved_input_error.py`
   start_line: 1
-  end_line: 254
-  loc: 254
-  verified_at: 2026-12-30T14:18:53Z
+  end_line: 256
+  loc: 256
+  verified_at: 2026-12-30T16:02:13Z
   note: UnresolvedInputError names where a class bound only under a frame or a name is, found live in the pool;
     "nothing registered provides it" only when nothing does (0.2.8281); a SpellMap parameter is named by its
     SpellMap (0.2.8303).

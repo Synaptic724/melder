@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/custom_exceptions/unresolved_input_error.py",
- "source_sha256": "793a43bb1fcdbc5aaf94b3144fbfe3e911dd15aa0fb6797316eb478f1c084b6b",
+ "source_sha256": "bdf0bb5c56ac0d6f82aaaff2b0b0d96613e21c02bf3d7a8d493248db0db7112b",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.custom_exceptions.unresolved_input_error": {
@@ -36,11 +36,11 @@
     "for_unsupplied"
    ],
    "shape": {
-    "method_count": 13,
+    "method_count": 14,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "a587b7c84101818e21d4599374c988ec582f2a1e8df26a9b7e70a01ed9b94206",
+   "span_sha256": "e284fe6a34d92cb5b691a7e00e2d450fb66d766d513c20fde9e7f2ad833c72d8",
    "include": true,
    "role": "MeldExecutionError subclass for an UNRESOLVED_INPUT socket the constructing call did not supply.",
    "responsibilities": [
@@ -60,7 +60,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "a587b7c84101818e21d4599374c988ec582f2a1e8df26a9b7e70a01ed9b94206"
+   "semantics_authored_against": "e284fe6a34d92cb5b691a7e00e2d450fb66d766d513c20fde9e7f2ad833c72d8"
   }
  },
  "edges_out": [

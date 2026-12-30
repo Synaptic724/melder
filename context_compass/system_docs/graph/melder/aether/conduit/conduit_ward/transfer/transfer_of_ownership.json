@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py",
- "source_sha256": "73edbb7197cd97c7b62dcfb4cb9f21765c9ed24446457eb469b4183f1061bb96",
+ "source_sha256": "1e8ed964c01ca8d2191611bb9afcf53bb6080ab3055e56733f48d5213d85fa75",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership": {
@@ -44,7 +44,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "24b7266a3ed51ef756e97b9a3491466fc76d18b9899f57d33f740701ecacfaa3",
+   "span_sha256": "107e9447c5faf1ea7e688ab1d7a7e67aebe60ca3ab26e3da01a9378e0d23635c",
    "role": "Control-plane helper that migrates a spell lineage between conduit owners.",
    "responsibilities": [
     "preflights and executes dynamic spell ownership transfer between conduits",
@@ -81,7 +81,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "24b7266a3ed51ef756e97b9a3491466fc76d18b9899f57d33f740701ecacfaa3"
+   "semantics_authored_against": "107e9447c5faf1ea7e688ab1d7a7e67aebe60ca3ab26e3da01a9378e0d23635c"
   }
  },
  "edges_out": [

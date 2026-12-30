@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/policies/policies.py",
- "source_sha256": "bf0a4227ac96d9767b9aa5cde77151bc37f81971e57c3fa59d1d75852b8f79e9",
+ "source_sha256": "0a0e1859d21387bfceda287f5d1313266c7acbd3616f7d54a6374479afbfdc8a",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.policies.policies": {
@@ -36,7 +36,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "77fc1ee7255f90cf013d4f041177c88b871dbb68b56c6a4e64e6f6ec6ec59f68",
+   "span_sha256": "1dfdee9578caff2363b2e7d9bcd87e1eab172b1022a0991554c1e7edf08caa0f",
    "role": "Runtime policy mode enum for conduit-to-conduit contracting.",
    "responsibilities": [
     "labels default, whitelist-all, block-all, inbound-only, and outbound-only contracting modes",
@@ -53,7 +53,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "77fc1ee7255f90cf013d4f041177c88b871dbb68b56c6a4e64e6f6ec6ec59f68"
+   "semantics_authored_against": "1dfdee9578caff2363b2e7d9bcd87e1eab172b1022a0991554c1e7edf08caa0f"
   }
  },
  "edges_out": [],

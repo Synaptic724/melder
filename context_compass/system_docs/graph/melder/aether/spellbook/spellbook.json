@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spellbook.py",
- "source_sha256": "ab102c7bf45c83e284cf5f073b4237e36a43429b8fd6d6efd3972e1bd45e94f8",
+ "source_sha256": "c12f029a1a1005ea82b5be0409dfc2322b3f392452e8145cf2861dec344c6db5",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spellbook": {
@@ -19,7 +19,7 @@
    "label": "Spellbook",
    "kind": "class",
    "file": "src/melder/aether/spellbook/spellbook.py",
-   "lineno": 86,
+   "lineno": 88,
    "bases": [
     "Cleanable"
    ],
@@ -59,11 +59,11 @@
     "transaction"
    ],
    "shape": {
-    "method_count": 185,
+    "method_count": 189,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "a01efe40368deed4588948d3986a487091508da7b63733b3a2184bde3ca1bc32",
+   "span_sha256": "f31c41379f40e5be78f87b816dc2eb72345d77a71c17bd7e373e3dc3ff5e309f",
    "role": "Public binding, validation, and conjure surface.",
    "responsibilities": [
     "binds and scans spells into local and contracted lookup surfaces",
@@ -146,7 +146,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "a01efe40368deed4588948d3986a487091508da7b63733b3a2184bde3ca1bc32"
+   "semantics_authored_against": "f31c41379f40e5be78f87b816dc2eb72345d77a71c17bd7e373e3dc3ff5e309f"
   }
  },
  "edges_out": [
@@ -277,6 +277,7 @@
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "Any": "typing.Any",
   "Callable": "typing.Callable",
+  "Collection": "typing.Collection",
   "Optional": "typing.Optional",
   "Tuple": "typing.Tuple",
   "Union": "typing.Union",
@@ -287,6 +288,7 @@
   "DevopsIdentity": "melder.aether.aetheric_frame.dev_ops.devops_identity.DevopsIdentity",
   "SpellStateChangeReason": "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason.SpellStateChangeReason",
   "SpellValidity": "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity.SpellValidity",
+  "LendingRule": "melder.aether.conduit.conduit_ward.permissions.lending_rule.LendingRule",
   "Permissions": "melder.aether.conduit.conduit_ward.permissions.permissions.Permissions",
   "Policies": "melder.aether.conduit.conduit_ward.policies.policies.Policies",
   "ConduitState": "melder.aether.conduit.conduit_state.conduit_state.ConduitState",

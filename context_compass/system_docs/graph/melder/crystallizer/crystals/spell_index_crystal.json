@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystals/spell_index_crystal.py",
- "source_sha256": "895722b05e7737f13d8a837281e514b01e9c6163b344dc11eae8885726bee00f",
+ "source_sha256": "f506a744ead8d113b021a0913f75d64d918536a2b1c42cec2b4a8c76a459f950",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystals.spell_index_crystal": {
@@ -41,7 +41,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "09491a7e10f0b4cc3a1b573395354b57bf4d38a565d0181c0a7aa8f2b6699dd4",
+   "span_sha256": "ae972c3d68f264159f3e0688081fb1c6a80ee882a688804c94db7f97566a5369",
    "include": true,
    "role": "Digital twin of one live SpellIndex: owner edge, selection and member set.",
    "responsibilities": [
@@ -59,7 +59,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "09491a7e10f0b4cc3a1b573395354b57bf4d38a565d0181c0a7aa8f2b6699dd4"
+   "semantics_authored_against": "ae972c3d68f264159f3e0688081fb1c6a80ee882a688804c94db7f97566a5369"
   }
  },
  "edges_out": [

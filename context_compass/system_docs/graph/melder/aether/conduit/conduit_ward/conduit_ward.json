@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/conduit_ward.py",
- "source_sha256": "aade7a5092ed7d37c1a4af664c25992bd50a7ada93ee3b863fef47c25f7fcb36",
+ "source_sha256": "6b7cbbb1d5b12fb11b2e95f51e1bdbc99e3bc6eba7bd3fcfcf4211d0800c52a2",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.conduit_ward": {
@@ -28,7 +28,7 @@
    "label": "ConduitWard",
    "kind": "class",
    "file": "src/melder/aether/conduit/conduit_ward/conduit_ward.py",
-   "lineno": 61,
+   "lineno": 63,
    "bases": [
     "Cleanable"
    ],
@@ -39,11 +39,11 @@
     "root_conduit"
    ],
    "shape": {
-    "method_count": 86,
+    "method_count": 96,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "71dcdd6242da27577cb95761f905ac3659d901cf5e391c1ba426babdda07ab7d",
+   "span_sha256": "126c6f41972dc0d3b9defd51325cdc5805981ee44049633abe6cb32f6195d03a",
    "role": "Contract and lineage graph manager for a conduit.",
    "responsibilities": [
     "manages peer contracts: links two normal root conduits of one frame in dynamic mode, with one Contract held by both wards and a link bucket in each Book",
@@ -71,7 +71,8 @@
     "a block_all conduit takes part in no contract; whitelist_all lends every spell, asking create for a block one (0.2.8371, GitHub #422)",
     "answers borrowed lookups and lists by the exact version, active or inactive (0.2.8380, GitHub #558)",
     "lends all to a borrower that asked, also what comes later, and hands over no blocked version (0.2.8385, GitHub #565, #568)",
-    "records the links and loans of a pull (_record_a_pull, 0.2.8388, GitHub #579)"
+    "records the links and loans of a pull (_record_a_pull, 0.2.8388, GitHub #579)",
+    "places every borrowed copy under its lending lock, held back when blocked (_give_copy, 0.2.8389, GitHub #569)"
    ],
    "owns_state": [
     "_lock",
@@ -89,7 +90,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "71dcdd6242da27577cb95761f905ac3659d901cf5e391c1ba426babdda07ab7d"
+   "semantics_authored_against": "126c6f41972dc0d3b9defd51325cdc5805981ee44049633abe6cb32f6195d03a"
   }
  },
  "edges_out": [
@@ -191,6 +192,7 @@
   "SafeGuard": "melder.utilities.synchronization.safeguard.SafeGuard",
   "ContractTypes": "melder.aether.conduit.conduit_ward.contract.contract_types.contract_types.ContractTypes",
   "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
+  "LendingRule": "melder.aether.conduit.conduit_ward.permissions.lending_rule.LendingRule",
   "Permissions": "melder.aether.conduit.conduit_ward.permissions.permissions.Permissions",
   "Policies": "melder.aether.conduit.conduit_ward.policies.policies.Policies",
   "EnumHelpers": "melder.utilities.helpers.general_helpers.EnumHelpers",
@@ -208,7 +210,8 @@
   "Conduit": "melder.aether.conduit.conduit.Conduit",
   "AethericFrame": "melder.aether.aetheric_frame.aetheric_frame.AethericFrame",
   "ConduitCloud": "melder.aether.aetheric_frame.conduit_cloud.ConduitCloud",
-  "SafeLogger": "melder.utilities.logger.safe_logger.SafeLogger"
+  "SafeLogger": "melder.utilities.logger.safe_logger.SafeLogger",
+  "Spellbook": "melder.aether.spellbook.spellbook.Spellbook"
  },
  "collapse_candidate": {
   "module": "melder.aether.conduit.conduit_ward.conduit_ward",

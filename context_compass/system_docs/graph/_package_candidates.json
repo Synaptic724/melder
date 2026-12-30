@@ -29,7 +29,7 @@
    "id": "src.melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies",
    "kind": "package",
    "file": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/",
-   "member_count": 17,
+   "member_count": 18,
    "shared_suffix": "strategy",
    "cohesion": 0.94
   },
