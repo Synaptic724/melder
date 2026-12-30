@@ -437,8 +437,9 @@ class SpellRequirementsFinder(Cleanable):
         objects when possible so the classifier can make truthful DI decisions.
 
         Resolution strategy:
-            * For class targets, inspect "__init__" annotations because that
-              is the callable surface DI will satisfy.
+            * For class targets, inspect the annotations of the constructor the signature comes from
+              (`_constructor_of`), and resolve its names where it is written: its module and the body of the class that
+              holds it, not those of the class that inherits it (GitHub #390).
             * Acquire raw annotations with Python 3.14 FORWARDREF format so
               unavailable TYPE_CHECKING-only imports remain reference values.
             * Prefer "inspect.get_annotations(..., eval_str=True)" so string
@@ -470,8 +471,9 @@ class SpellRequirementsFinder(Cleanable):
             return {}
 
         is_class_target = inspect.isclass(call_target)
+        owner: Optional[type] = None
         if is_class_target:
-            annotation_target = getattr(call_target, "__init__", call_target)
+            annotation_target, owner = self._constructor_of(call_target)
         else:
             annotation_target = call_target
 
@@ -505,9 +507,13 @@ class SpellRequirementsFinder(Cleanable):
                 return raw_annotations
 
         if is_class_target:
-            module = inspect.getmodule(call_target)
+            # The class that holds the constructor gives the names; the function's own globals count first, and
+            # what a generated constructor (a NamedTuple's) lacks comes from the class's module.
+            module = inspect.getmodule(owner)
             globalns = dict(getattr(module, "__dict__", {}) if module else {})
-            localns: Dict[str, Any] = dict(vars(call_target))
+            globalns.update((name, value) for name, value in getattr(annotation_target, "__globals__", {}).items()
+                            if name != "__builtins__")
+            localns: Dict[str, Any] = dict(vars(owner))
         else:
             globalns = dict(getattr(call_target, "__globals__", {}) or {})
             localns = {}
@@ -550,6 +556,32 @@ class SpellRequirementsFinder(Cleanable):
             )
 
         return normalized
+
+    def _constructor_of(self, call_target: type) -> Tuple[Any, type]:
+        """
+        Return the function `inspect.signature` reads a class's signature from, and the class that holds it.
+
+        Contract:
+            - A `__call__` of Python code on a metaclass; else the first class along the MRO with a `__new__` or an
+              `__init__` of Python code, `__new__` first in one class, as `inspect` chooses.
+            - The function is unwrapped (`functools.wraps`), as the signature is.
+            - Without one, the class's `__init__` as Python gives it, held by the class itself.
+
+        Args:
+            call_target:
+                The class being analyzed.
+
+        Returns:
+            Tuple[Any, type]: The constructor and the class whose namespace holds it.
+        """
+        holders = [(meta, "__call__") for meta in inspect.getmro(type(call_target))]
+        holders += [(base, name) for base in inspect.getmro(call_target) for name in ("__new__", "__init__")]
+        for holder, name in holders:
+            method = vars(holder).get(name)
+            written = None if method is None else inspect.unwrap(method)
+            if isinstance(written, types.FunctionType):
+                return written, holder
+        return getattr(call_target, "__init__", call_target), call_target
 
     def _is_simple_annotation_name(self, text: str) -> bool:
         """

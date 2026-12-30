@@ -1066,6 +1066,30 @@ class was refused as already registered. Now it does.
 another spell id once. So do the classes of Python's `enum` module, if you bind them themselves. Every other id stays. A
 saved world with such a class loads as before, because the loader translates its id.
 
+## An inherited constructor's annotations are read where it is written
+
+A class that inherited its constructor had the names in that constructor's annotations looked up in its own module and
+body (GitHub issue #390). With `from __future__ import annotations` in the base's module, `conjure` could refuse the
+class, or another object arrived without an error:
+
+```python
+# base_strings.py
+from __future__ import annotations
+from typing import Any
+
+class TextBase:
+    def __init__(self, **kwargs: Any) -> None: ...
+
+# user_module.py, which doesn't import Any
+from base_strings import TextBase
+
+class FromText(TextBase): ...   # conjure refused this class
+```
+
+The names are now looked up in the module and the body of the class that holds the constructor, also for `__new__` and
+for a metaclass's `__call__`, which weren't looked up before. A subclass that gave such a name another meaning, with
+`from engines import Motor as Engine` for one, now gets the base's `Engine`. Spell ids don't change.
+
 ## Packaging and documentation
 
 The guide "Named conduits, ownership transfer, and severing" and the docstring of
