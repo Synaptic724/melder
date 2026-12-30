@@ -83,6 +83,10 @@ One view for each linked world, built from that world's records and compiled ans
 - **One view serves looking and acting.** What is hidden is out of reach, also for commands (signed, D51).
 - **Members.** A member is asked about before it is read, because reading can run code, and again before it is
   called. A member denied in one linked world is denied for every object in the room (signed).
+- **Staying current (proposed).** The view remembers one answer for each record, made when the record is first read.
+  A record is replaced and never edited, and a rule about a spell reads only its name, id, index, spellframe and
+  binding name. So an answer holds until the rules change or the record is replaced. Today the answers are lists of
+  ids made at the link, so what comes later isn't seen until a refresh (`canvases/nexus_views.md`, 9 and 10).
 - **Cost.** A check is a set lookup. A world that restricts nothing passes records through unchanged.
 - **One refusal.** It names the world, what was asked and which kind of rule stops it, and never what is hidden.
 
@@ -217,7 +221,8 @@ Already signed, and so not asked again: what is hidden is out of reach, for comm
 
 - What a live conduit from a capability room may do: agreed today as unbound.
 - Whether commands become classes of their own or stay small functions in one module for each set.
-- A world that changes after a room has linked it: today a later spell or lesser conduit doesn't show, and views
-  can stop working when a conduit ends (`canvases/nexus_views.md`, 9 to 11). The view has to say which it is: live,
-  or a picture that's refreshed.
+- Whether something new shows in a room without a refresh. The work of 2026-09-06 on named lesser conduits wrote
+  down that new and deleted ids need one; answering on read would change that.
+- Not checked: that every change of those five fields publishes a new record. And where the check goes that a rule
+  naming one spell matches exactly one, which today runs when the lists are made.
 - The sheets on views and room code are in; their other finds aren't worked into this design yet.
