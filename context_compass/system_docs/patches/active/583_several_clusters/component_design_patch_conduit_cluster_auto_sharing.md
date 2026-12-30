@@ -60,6 +60,8 @@ in an overlay.
   conduit: it can't be in two clusters that have leaders. So rows 5 and 6 hold at both doors, joining and electing,
   and each check and its change are under one lock (two joins at once got past separate checks in 192 of 200 rounds,
   melder_1 on #583).
+- **A lent spell that needs a unique-per-cluster one** (the owner, 2026-12-30): lent as today. It builds that one in
+  the borrower's own cluster with a leader, and is refused when the borrower has none.
 - **A cluster that gets its leader after its members joined** gives them its unique-per-cluster spells then, as today
   (*proposed*, the architect).
 
