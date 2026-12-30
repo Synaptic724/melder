@@ -214,21 +214,31 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
 
 ### Component: SpellCompiler and Validation Pipeline
 
-- **Signed off:** 2026-12-29, #464, the lines below. The rest of the entry is a draft in
+- **Signed off:** 2026-12-29, #464, and 2026-12-30, #408, the lines below. The rest of the entry is a draft in
   `system_docs/patches/active/466_sort_the_design_docs/`, and isn't signed off yet.
 - **Promises:** a plan from an earlier run is used only while the code and the binding of every spell in the Book, the
   kind of world, and what each constructor parameter means are unchanged: what it asks for, what a `SpellMap` or a
   `SpellContract` names, and the plain values that its `override` hands over. Otherwise all plans of the Book are made
   anew. In doubt, plans are made anew.
+  A class annotation takes the class that it names, or another version of the same index (D53). A `list[...]`, a
+  Protocol, `meld(TheClass)`, `purge` and `has_live_creation` go by the same rule. An index remembers the classes
+  that it has served, also after a version is cleaned up, and a saved world keeps them. A class is known by its
+  module and qualified name, and one made inside a function by the class itself. A type that is imported only for
+  the type checker goes by its name. Built in Melder 0.2.8384.
 - **Contracts:** a `SpellContract` without a provider is a missing input like any other: the `override` of a
   meld can hand its value over, also on the class itself. The contract is answered by the Spellbook of the class
   that is melded. While nothing fills it, a meld that needs it raises before anything is built, and names the
   class, the parameter and the contract (D83). Built in Melder 0.2.8367.
 - **What people see:** nothing is said when plans are made anew. Two mistakes that a first start refuses can go
   unnoticed on a later one: a `SpellMap` that names another ready object under the old binding name, and two consumers
-  that give one shared object equal lists, and later different ones.
-- **Known differences:** none for these lines.
-- **Why:** the owner, 2026-12-25 (in doubt, plans are made anew), and #464. Built in Melder 0.2.8361.
+  that give one shared object equal lists, and later different ones. Another class of the same name isn't injected:
+  where the class itself isn't bound, the parameter waits or is refused as for any class (D8, D9), and the error says
+  that another one of that name is bound.
+- **Known differences:** a lookup through a text spellframe, and `SpellContract(spellframe=...)`, still go by the
+  name (#577).
+- **Why:** the owner, 2026-12-25 (in doubt, plans are made anew), and #464. Built in Melder 0.2.8361. For the
+  class rule: two classes of one name have nothing to do with each other, and the class object alone wouldn't do,
+  because a new version is another one (D10, D14). #408.
 
 ### Component: ConduitWard and Contracts
 

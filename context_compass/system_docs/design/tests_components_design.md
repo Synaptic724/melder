@@ -195,6 +195,21 @@ For **"everything releases its references"** (D64):
 2. Meld a class that takes a `SpellContract` with no provider, and one built on it: both raise
    `UnresolvedInputError`, naming the class, the parameter and the contract. With the value in the `override`,
    both are built.
+
+**Signed off:** by the owner on 2026-12-30 (#408). `Work.Pool` and `Garden.Pool` are two classes, and `Store` asks
+for `pool: Work.Pool`.
+
+3. Only `Garden.Pool` is bound. The meld of `Store` raises `UnresolvedInputError`.
+4. `Garden.Pool` is bound plainly, and `Work.Pool` under a binding name. Conjure refuses `Store`, and names the
+   place.
+5. `Work.Pool` is bound. A new version of it from another module is staged and notched. `Store` gets the new one.
+6. As in 5, and then the old version is cleaned up. `Store` still gets the new one.
+7. `Store` asks for `list[Work.Pool]`. Neither a `Garden.Pool` nor a function called `Pool` is in the list.
+8. Two Protocols of one name. A consumer of one doesn't get what is bound under the other.
+9. `Work.Pool` is imported only for the type checker. The name decides.
+10. A borrower has pulled the lender's `Garden.Pool`. Its `Store` doesn't get it.
+11. Only `Garden.Pool` is bound. `meld(Work.Pool)` and `purge(Work.Pool)` find nothing.
+12. A warm meld takes as long as in the version before.
 ### Component: ConduitWard and Contracts
 
 **Signed off:** by the owner on 2026-12-29 (#519) and 2026-12-30 (#552, #558).

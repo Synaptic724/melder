@@ -3,7 +3,8 @@
 
 # What a constructor's parameter becomes
 
-**Signed off:** the section "What counts as that class", with its ten cases, 2026-12-30, on #408. The rest is a
+**Signed off:** the section "What counts as that class", with its ten cases, 2026-12-30, on #408 (built in
+0.2.8384, and worked into the design docs that day). The rest is a
 draft. It goes with the entry "SpellCompiler".
 
 This is the detail behind the entry "SpellCompiler", which is a draft in `component_design_patch_spell_compiler.md`,
@@ -19,8 +20,8 @@ already.
 ## What Melder fills in
 
 - **A class:** the spell of that class, or of another version of it, that was bound without a spellframe and without
-  a name (*published*, D8, D53). *Not kept today:* the name of the class decides alone, so another class of that
-  name is taken for it (#408).
+  a name (*published*, D8, D53). Kept since 0.2.8384 (#408); before, the name of
+  the class decided alone.
   - Nothing is bound: conjure goes through, and the meld raises UnresolvedInputError. It names the parameter and the
     ways out (*published*).
   - It's bound only under a frame or a name: conjure refuses, and says where (D8).
@@ -88,7 +89,7 @@ and stands in another module.
 ## What counts as "that class" (#408)
 
 The owner decided it on 2026-12-24 (D53): a class annotation takes the class that it names, or another version of
-the same index. When only a different class of that name is bound, an error says so. *Not built yet.*
+the same index. When only a different class of that name is bound, an error says so. *Built in 0.2.8384.*
 
 How that is kept: the address finds the index, and the index answers only for its own. A Protocol goes the same way.
 

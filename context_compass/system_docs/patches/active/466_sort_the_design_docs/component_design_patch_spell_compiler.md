@@ -18,9 +18,9 @@
 - **Promises:**
   - A constructor gets what its annotations ask for, as `constructor_parameters.md` says (*recovered*).
   - A class annotation gets the class that it names, or another version of the same index. When only a different
-    class of that name is bound, the meld raises, and says so (D53). *Not built yet:* #408.
+    class of that name is bound, the meld raises, and says so (D53). *Built in 0.2.8384 (#408) and worked in.*
   - An annotation means what it means where the constructor is written: in its class, and in that class's module.
-    That holds for an inherited constructor and for `__new__`, too (*proposed*). *Not built yet:* #390.
+    That holds for an inherited constructor and for `__new__`, too (*proposed*; built in 0.2.8381, #390).
   - What is unclear is refused, and the report names every candidate and the way out (D8, D9).
   - What is missing waits as an input, and the meld names it (D9).
   - A `SpellContract` without a provider is a missing input like any other: the `override` of a meld can hand
@@ -62,10 +62,6 @@
 - **How we'll know:** "Its checks", below, once it's written. Until then, the cases stand in
   `constructor_parameters.md`.
 - **State:** Built. Known differences:
-  - #390: an inherited constructor's names are looked up in the subclass. A class then can't be bound, or gets
-    another object than it asked for.
-  - #408: a class annotation is matched by the class's name alone. Another class of that name can arrive, and
-    nothing raises.
   - #392: the check of a whole Book replaces every plan, also beside melds, and can freeze a spell.
   - It writes the finished plan into the creation context, which belongs to Meld.
   - By reading, two caches of compiled plans have no owner (the table under "Cleanup").

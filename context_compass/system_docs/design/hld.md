@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 52, of 2026-12-30.
+**Signed off:** Not yet. This is a draft. It's draft 53, of 2026-12-30.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 52. Not signed off |
+| Status | Draft 53. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -271,8 +271,8 @@ are the ones that shape the whole. What would open one of them again is *propose
 - **Where does a spell's identity come from?** From its code (D6). Turned down: the settings of the bind call. The
   price: the same class can't be bound twice under one regime of ids.
 - **What tells two classes of one name apart?** Their binding signature: the module isn't part of the address
-  (D84). The price: a second class of a name says a binding name or a spellframe, and until #408 is built a
-  lookup by the class alone goes by the name.
+  (D84). The price: a second class of a name says a binding name or a spellframe, and since 0.2.8384 a
+  lookup by the class takes only that class or a version of it (D53, #408).
 - **How is a world built again?** Through the normal public calls (D29). Turned down: special loaders. The price:
   what can't be called again is missing afterward, and the report names it.
 - **One check for everything, or one for each spell?** Both, kept apart (D36). How far the small one reaches from a
@@ -427,8 +427,7 @@ it has what it knows and what it decides.
 10. `unrestricted_module_mutations`, a setting of MutationResearch, is required, and nothing reads it.
 11. Repaired in 0.2.8358 (#403, #405).
 12. Repaired in 0.2.8358 (#404).
-13. A class annotation is matched by the class's name alone. So an object of another class can arrive, and nothing
-    raises (#408). By D53, it has to raise. The README promises "only the spell of that class".
+13. Repaired in 0.2.8384 (#408).
 14. When a `unique` is transferred while somebody melds it, a second object can appear, and nobody ever closes it.
     Its melds can also freeze for good, as in #392 (#410). The docs promise that it stays one object.
 15. Repaired in 0.2.8374 (#409, #411).
@@ -625,3 +624,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   index hands over no blocked version (D90) and that a lender can block a whole index (D91).
 - 2026-12-30, draft 52, melder_architect: D88, D89 and the load of loans are built (0.2.8380) and worked in; the
   owner decided that a definition-only class that isn't supplied is a missing input (D93, #551).
+- 2026-12-30, draft 53, melder_architect: a class annotation takes the class it names (0.2.8384, D53, #408); the
+  owner signed off what a lender blocks and whitelists, the narrower setting winning (D94, #569).

@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_components_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-30T13:31:32Z |
-| line_count | 352 |
+| generated_at | 2026-12-30T14:56:22Z |
+| line_count | 362 |
 | line_ending | lf |
-| content_sha256 | `e7dfa4f96023bc4cf6d0da3bd08b9dba4b62a6fa5fc95702ee8a0eb60997805a` |
+| content_sha256 | `e80f99bb8a5cbc81f8effaea5e05735fa59d36a93bbfad715f77052802ebbc66` |
 | sections | 11 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -27,14 +27,14 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 14-352 | 2 | C3 Components Catalog |
+| 14-362 | 2 | C3 Components Catalog |
 | 16-127 | 3 | C3 Components Catalog > Component: Binding Pipeline (Bind, Spell, SpellIndex) |
 | 128-214 | 3 | C3 Components Catalog > Component: Spellbook Core (Binding and Conjure) |
-| 215-232 | 3 | C3 Components Catalog > Component: SpellCompiler and Validation Pipeline |
-| 233-267 | 3 | C3 Components Catalog > Component: ConduitWard and Contracts |
-| 268-280 | 3 | C3 Components Catalog > Component: Creations and SpellSpace |
-| 281-295 | 3 | C3 Components Catalog > Component: MutationResearch |
-| 296-306 | 3 | C3 Components Catalog > Component: AR Runtime Surface (Nexus, Rift, RiftSpace) |
-| 307-318 | 3 | C3 Components Catalog > Component: Nexus Descriptor And ACL Managers |
-| 319-343 | 3 | C3 Components Catalog > Component: ConduitCluster Auto-Sharing |
-| 344-352 | 3 | C3 Components Catalog > Component: Aether Singleton (Global Runtime) |
+| 215-242 | 3 | C3 Components Catalog > Component: SpellCompiler and Validation Pipeline |
+| 243-277 | 3 | C3 Components Catalog > Component: ConduitWard and Contracts |
+| 278-290 | 3 | C3 Components Catalog > Component: Creations and SpellSpace |
+| 291-305 | 3 | C3 Components Catalog > Component: MutationResearch |
+| 306-316 | 3 | C3 Components Catalog > Component: AR Runtime Surface (Nexus, Rift, RiftSpace) |
+| 317-328 | 3 | C3 Components Catalog > Component: Nexus Descriptor And ACL Managers |
+| 329-353 | 3 | C3 Components Catalog > Component: ConduitCluster Auto-Sharing |
+| 354-362 | 3 | C3 Components Catalog > Component: Aether Singleton (Global Runtime) |
