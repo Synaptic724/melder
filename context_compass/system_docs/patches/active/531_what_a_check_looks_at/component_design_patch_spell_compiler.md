@@ -22,6 +22,9 @@ It covers the check of a whole Book, which `validate_resolution()` runs.
 | What people see (A) | nothing | A refused class raises its reasons at every meld, until it's checked again (#522). |
 | Promises (A) | nothing | A class that a cleanup takes away while the check runs is passed over. |
 | What people see (A) | nothing | A class that is refused for what it's built on gets a reason of its own, which names the cause. |
+| What people see (A) | nothing | The check raises for everything it finds, a missing or contract dependency too, and an internal error reaches the caller. Its warnings say what they say today. |
+| Promises (A) | nothing | A cleanup beside the check waits for the class that's being checked and for what's built on it, so no healthy class is left refused. |
+| Always holds (A) | nothing | Only a class that nothing is built on gets a verdict as a root. An incident keeps one cause, with the classes that fail because of it. |
 | Always holds (A) | nothing | Every class that the check refuses has its broken-spell incident (#528). A class that passes a check isn't refused any more, and its incident is resolved (#544). |
 | Promises (B) | nothing | A change marks every class that it can break or free: those that use what arrived or left, those that wait for or collect its address, and everything built on them, in every Book that sees it. One place works this out from what arrived and what left. A call that changes something doesn't pick its own marks. |
 | Promises (B) | nothing | The check looks at the marked classes and the broken ones, and at no others. A healthy class keeps its ready plan. Its answer is the same as that of a world built fresh. |
@@ -40,6 +43,7 @@ It covers the check of a whole Book, which `validate_resolution()` runs.
 | Incident and recovery | A class that the check refused has its incident. After the repair and another check it melds, and the incident is resolved (#528, #544). | New |
 | Warm melds | Timed before and after on a warm Book: no slower. | New |
 | A meld that stays inside | A constructor that waits: the check raises after one second and names the class. | New |
+| Old behaviour that goes (A) | A meld beside a check isn't refused any more, and in an automatic world a second check returns what conjure recorded. | Changed |
 | Marks are complete (B) | For each kind of change, the check of the marked classes gives the same verdicts as a world built fresh in the same end state (#385, #386, #387, #210, #541). | New |
 
 ## From which day it counts
@@ -49,6 +53,12 @@ over the whole Book. Tried by melder_0 on 0.2.8393, on a throwaway copy (#531): 
 26 ms today; at 1,000 classes 12.9 s against 0.3 s, and 6.6 s with the pictures of the Book shared within a run;
 at 2,000 classes 50 s against 0.8 s. About 3 ms a class stays whatever is shared, so only B makes it small. Warm
 melds don't change. Only the call to the check is affected, in dynamic worlds.
+
+## Open, the owner's
+
+After B, the check no longer covers a mark that was missed. A full check could stay as an option, which is A's way of
+checking over every class: slow, and safe. Without it, B's comparison with a fresh world has to cover every kind of
+change. Proposed: keep the option.
 
 ## Why
 
