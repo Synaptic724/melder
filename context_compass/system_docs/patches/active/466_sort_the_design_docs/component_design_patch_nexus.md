@@ -75,8 +75,9 @@
   | The record of the worlds that Nexus made | Nexus | One for all, with its own lock | With Nexus, which only lets go of them |
 - **How we'll know:** "Its checks", below
 - **State:** Built. Known differences: #419, #421, #425 and #427. #428 collects them, with four more
-  that have no ticket of their own. In a codegen room, the rules about conduits and spells don't hold for room
-  code yet (D31, #338).
+  that have no ticket of their own. A room isn't ended when its world ends, and a conduit that a room handed out
+  still works after the room is ended (no ticket yet; `canvases/nexus_rooms_and_commands.md`, seen 2026-12-30).
+  In a codegen room, the rules about conduits and spells don't hold for room code yet (D31, #338).
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
   `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
   as the whole system (D59, D61, D63).
