@@ -142,11 +142,11 @@ in `436_conduit`.
       version that is active now, so it doesn't find the older one. That stays lent. When the owner notches back,
       its contract for the spell comes back, although it can't meld the spell itself. What was lent along with it,
       such as a dependency, it can still meld. *Run by melder_design_eng on 2026-12-25 (#436).* Corrected on that
-      day: it said that the conduit can meld the spell again.
+      day: it said that the conduit can meld the spell again. *Repaired in 0.2.8372 (added 2026-12-30, #527).*
   15. **Deleting a cluster leaves what it has lent.** `delete_cluster` closes the objects and forgets the members,
       and takes nothing back. A member that leaves by itself gives everything back. The spells themselves can't be
       melded without the cluster. What was lent along with them, because they need it, still can. *From reading, not
-      run.*
+      run.* *Repaired in 0.2.8372 (added 2026-12-30, #527).*
   16. **A spell that is bound later isn't shared.** Only a join and `refresh_cluster_shares_for_conduit` share
       something, and no text for users says so. The cluster has two methods for adding and taking away a single
       spell, and nobody calls them. The first one would share nothing when dependencies aren't linked along. *From

@@ -251,10 +251,16 @@ For wave 3 of #497, with D71 and D72:
 
 ### Component: ConduitCluster Auto-Sharing
 
-**Signed off:** by the owner on 2026-12-29 (#494).
+**Signed off:** by the owner on 2026-12-29 (#494) and 2026-12-30 (#527).
 
 1. End a cluster with `cluster.cleanup()`. Its members meld, its name is free, and nothing is left listed.
 2. Call `delete_cluster` from inside a meld. It's refused, and the cluster is as before.
+3. Lend through a cluster, and have two members share one spell by hand. A member leaves, or the cluster is
+   deleted. A meld of a shared spell, or of what it needs, raises `KeyError`. What was shared by hand still melds.
+4. Link two members by hand, so that only the cluster's loan is on the link. A leave ends the link. A deletion
+   leaves it. With something lent by hand over it, it stays in both.
+5. A member is linked by hand to a conduit outside the cluster. That link stays after a leave and a deletion. A
+   link that the cluster made itself is gone once it's empty, after either.
 
 ### Component: Aether Singleton (Global Runtime)
 

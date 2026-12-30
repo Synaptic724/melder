@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 45, of 2026-12-29.
+**Signed off:** Not yet. This is a draft. It's draft 46, of 2026-12-30.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 45. Not signed off |
+| Status | Draft 46. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -462,8 +462,8 @@ it has what it knows and what it decides.
     the two index moves go through all the same (canvas of Conduit, 2).
 25. A pause doesn't hold everything. `disable_meld()` doesn't stop the children and the spell spaces of a conduit,
     and a notch doesn't wait for a check that runs in a spell space (canvas of Conduit, 3 and 20).
-26. In a cluster, a notch takes the spell away from the other members. Whoever leaves after that keeps a version.
-    And deleting the cluster leaves what was lent along with its spells (canvas of Conduit, 13 to 15).
+26. In a cluster, a notch takes the spell away from the other members (canvas of Conduit, 13). What a cluster
+    has lent goes back on a leave and a deletion since 0.2.8372 (#527), except after a load (#548).
 27. Two different objects of Python's library or of an installed package that look alike count as the same
     spell. So the second one can't be bound, also under another name (#462). A package installed while the
     program runs, sharing its first name with one there before, counts from the next start (#525).
@@ -615,3 +615,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   component design.
 - 2026-12-29, draft 45, melder_architect: the owner decided that two classes of one name are told apart by
   their binding signature, and that the address stays as it is (D84, #550).
+- 2026-12-30, draft 46, melder_architect: what a cluster has lent goes back on a leave and a deletion (D85,
+  0.2.8372, #527), and item 26 is corrected.

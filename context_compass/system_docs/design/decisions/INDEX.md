@@ -321,6 +321,17 @@ borrower's own end: there, D11 counts. It says nothing either about objects that
 Melder trusts that. It doesn't track who holds one, and never takes one back by itself. An object that nobody gives
 back keeps its place until the root ends.
 
+### D85. What a cluster has lent goes back, and a leave ends the links that it empties
+
+2026-12-30, #527. For ConduitCluster Auto-Sharing, ConduitWard.
+
+Whoever leaves a cluster gives back everything that the cluster has lent it, and everybody does when it's
+deleted. What two conduits have shared by themselves stays. A leave ends every link to another member that it
+has emptied, also one made by hand. A link that the cluster made itself ends once it's empty, by either. A
+deletion ends no other link. Turned down: a leave that keeps the links, so that a conduit can come back without
+linking again, which 0.2.8370 did. The price: whoever comes back links the two again first. Built in Melder
+0.2.8372.
+
 ## Changing a running world
 
 A note of 2026-12-29 (#476): giving one object back twice is the caller's mistake. Melder doesn't look for it,

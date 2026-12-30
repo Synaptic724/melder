@@ -4,7 +4,8 @@
 # Design patch: ConduitCluster Auto-Sharing
 
 - **Signed off:** Not yet. This is a draft.
-- **Worked in:** Nothing yet.
+- **Worked in:** 2026-12-30, at 0.2.8372 (a7e36bde9): what goes back on a leave and a deletion (D85, #527),
+  signed on 2026-12-30. It stands in the design docs. The rest of this file is still a draft.
 - **Comes from:** It's a part of AethericFrame, and stands on the canvas of Conduit, `canvases/conduit.md`.
 - **Builds on:** Nothing.
 - **What is built:** Most of it is there already. A line that the code doesn't keep today says so, with its ticket.
@@ -20,9 +21,6 @@
     notch, they have nothing (canvas 13).
   - A cluster spell that is bound later is shared as well (*proposed*). *Not kept today* until somebody refreshes
     the shares (canvas 16).
-  - Whoever leaves gives back everything that the cluster has lent it, and what the two have shared by themselves
-    stays (*recovered*). *Not kept today* after a notch (canvas 14). The same goes for everybody when the cluster is
-    deleted (*proposed*). *Not kept today* (canvas 15).
   - Another leader keeps the object. Deleting the cluster closes it (*published*).
 - **What people see:** Without a leader, a meld is refused, and the error says so. When something can't be shared,
   also because two members aren't linked, the join raises at its end, and names who is missing what. The conduit is
@@ -38,7 +36,7 @@
 - **Cleanup, one of its responsibilities** (required in everything, D57 and D64): to release every reference that it
   holds, and to end what it owns. **Used:** whoever deletes the cluster calls it then, and its world calls it when
   the world ends. A second cleanup does nothing. A cluster holds its store and its list of members. When it's
-  deleted, its objects end, and what it has lent goes back (*proposed*). *Not kept today* (canvas 15).
+  deleted, its objects end, and what it has lent goes back (D85).
 
   | What | Who owns it and calls its cleanup | Threads | When it's released, and what it lets go of |
   | --- | --- | --- | --- |
@@ -46,7 +44,7 @@
   | The team's store | The cluster | One for all. It's a store like any other (see Creations) | With the cluster. Its objects get their disposal methods |
   | Each member's way to that store | The member conduit | No lock. It changes only while no meld runs | With the member |
 - **How we'll know:** `component_design_patch_conduit.md`, cases 13 to 17. And by the case under "Its checks".
-- **State:** Built. Known differences, without a ticket yet: canvas 13 to 17.
+- **State:** Built. Known differences, without a ticket yet: canvas 13, 16 and 17.
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
   `deployment/modular_monolith`, `concurrency/structured_concurrency` and the free-threading page of `concurrency`,
   as the whole system (D59, D61, D63).
@@ -93,11 +91,11 @@ one of those points, as the canvas `canvases/conduit.md` numbers them.
       version that is active now, so it doesn't find the older one. That stays lent. When the owner notches back,
       its contract for the spell comes back, although it can't meld the spell itself. What was lent along with it,
       such as a dependency, it can still meld. *Run by melder_design_eng on 2026-12-25 (#436).* Corrected on that
-      day: it said that the conduit can meld the spell again.
+      day: it said that the conduit can meld the spell again. *Repaired in 0.2.8372 (added 2026-12-30, #527).*
   15. **Deleting a cluster leaves what it has lent.** `delete_cluster` closes the objects and forgets the members,
       and takes nothing back. A member that leaves by itself gives everything back. The spells themselves can't be
       melded without the cluster. What was lent along with them, because they need it, still can. *From reading, not
-      run.*
+      run.* *Repaired in 0.2.8372 (added 2026-12-30, #527).*
   16. **A spell that is bound later isn't shared.** Only a join and `refresh_cluster_shares_for_conduit` share
       something, and no text for users says so. The cluster has two methods for adding and taking away a single
       spell, and nobody calls them. The first one would share nothing when dependencies aren't linked along. *From

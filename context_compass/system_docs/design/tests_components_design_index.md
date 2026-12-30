@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `tests_components_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-29T19:45:08Z |
-| line_count | 265 |
+| generated_at | 2026-12-30T09:21:30Z |
+| line_count | 271 |
 | line_ending | lf |
-| content_sha256 | `75c5d7413808af705273fa8c72d404d57c42cb0cb72b930d69868bab884d00d1` |
+| content_sha256 | `adb32cf123dd9c0181e677cfdf78938a2f304414c5b9fa9b6f8bf08b1a8a6544` |
 | sections | 11 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -27,7 +27,7 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 9-265 | 2 | C3 Components Catalog |
+| 9-271 | 2 | C3 Components Catalog |
 | 11-125 | 3 | C3 Components Catalog > Component: Binding Pipeline (Bind, Spell, SpellIndex) |
 | 126-189 | 3 | C3 Components Catalog > Component: Spellbook Core (Binding and Conjure) |
 | 190-198 | 3 | C3 Components Catalog > Component: SpellCompiler and Validation Pipeline |
@@ -36,5 +36,5 @@ which you did.
 | 229-236 | 3 | C3 Components Catalog > Component: MutationResearch |
 | 237-244 | 3 | C3 Components Catalog > Component: AR Runtime Surface (Nexus, Rift, RiftSpace) |
 | 245-251 | 3 | C3 Components Catalog > Component: Nexus Descriptor And ACL Managers |
-| 252-258 | 3 | C3 Components Catalog > Component: ConduitCluster Auto-Sharing |
-| 259-265 | 3 | C3 Components Catalog > Component: Aether Singleton (Global Runtime) |
+| 252-264 | 3 | C3 Components Catalog > Component: ConduitCluster Auto-Sharing |
+| 265-271 | 3 | C3 Components Catalog > Component: Aether Singleton (Global Runtime) |

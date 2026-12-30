@@ -310,13 +310,20 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
 
 ### Component: ConduitCluster Auto-Sharing
 
-- **Signed off:** 2026-12-29, #494 (D79), the lines below, approved with the plan of wave 5 of #497. The rest is
-  a draft in `system_docs/patches/active/436_conduit/`, and isn't signed off yet.
+- **Signed off:** 2026-12-29, #494 (D79), the lines on ending a cluster, approved with the plan of wave 5 of
+  #497. 2026-12-30, #527 (D85), the line on what goes back. The rest is a draft in
+  `system_docs/patches/active/436_conduit/`, and isn't signed off yet.
 - **Promises:**
+  - Whoever leaves a cluster gives back everything that the cluster has lent it, and everybody does when it's
+    deleted. What two conduits have shared by themselves stays. A leave ends every link to another member that
+    it has emptied, also one that you made yourself. A link that the cluster made itself ends once it's empty,
+    by a leave or a deletion. A deletion ends no other link.
   - `cluster.cleanup()` does all that `delete_cluster` does. A call that is refused changes nothing.
   - Only one thread ends a cluster: another cleanup or delete returns meanwhile.
-- **Known differences:** none for these lines.
-- **Why:** `decisions/INDEX.md`, D79. Built in Melder 0.2.8367.
+- **Known differences:** after a load from a checkpoint, what a cluster had lent counts as lent by hand, so a
+  leave and a deletion don't take it back (#548).
+- **Why:** `decisions/INDEX.md`, D79 and D85. After a leave, an object that was built with a shared spell isn't
+  handed out again, and Melder doesn't close it (D48, accepted on #527). Built in Melder 0.2.8367 and 0.2.8372.
 
 ### Component: Aether Singleton (Global Runtime)
 

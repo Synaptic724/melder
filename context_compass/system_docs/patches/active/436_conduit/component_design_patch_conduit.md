@@ -295,14 +295,12 @@ For **ConduitCluster Auto-Sharing.** Three linked roots are in a cluster with a 
 cluster spell that takes a `Config`:
 
 13. All three meld the same `Bus`. With another leader, it's still the same one. Delete the cluster. Its `close` has
-    run once, and neither `Bus` nor `Config` can be melded through what the cluster had lent. *Today*, `Config`
-    still can.
+    run once, and neither `Bus` nor `Config` can be melded through what the cluster had lent (built, #527).
 14. A member leaves the cluster. It can't meld `Bus` any more, and what it had pulled by itself is still lent. As
     today.
 15. The owner notches `Bus` to another version. The next meld of each member gives the new version. *Today*, it's
     refused. Then a member leaves, and the owner notches back. The one that has left can't meld `Bus`, as today, and
-    nothing is lent to it any more. *Today*, it can still meld `Config`, which was lent along with `Bus`, and its
-    contract for `Bus` comes back at the notch (run, #436).
+    nothing is lent to it any more (built, #527).
 16. A second cluster spell is bound when the cluster is already there. Every member can meld it. *Today*, only its
     owner can, until somebody refreshes the shares.
 17. A fourth root joins, and is linked to one member only. The join raises at its end, and names the two that it
