@@ -4718,9 +4718,20 @@ class Conduit(Cleanable):
               needs (a meld that must build the spell without them raises
               `UnresolvedInputError` naming each missing input) and melds its
               own version, while this conduit cleans up its own scope.
-            - Borrowers are unshared (`force_unshare`) or repointed at the
-              target; with `include_dependencies`, each direct dependency this
-              conduit owns is transferred with the same options.
+            - What borrowers get (#552, #557). With `force_unshare=True` every
+              loan of the spell ends: a version's, a parked version's and a loan
+              of the whole index. With `force_unshare=False` each borrower holds
+              it from the target afterward, with the same permission, over a
+              link in the same direction; a borrower that the target couldn't
+              lend to (a `block_all` target, or a link that the policies refuse)
+              refuses the transfer before anything changes. A cluster lends it
+              from the target when the target is a member, and otherwise its
+              members no longer have it; the report's
+              `cluster_members_without_it` names those that don't have it. The
+              objects that borrowers built stay. In both modes the target keeps
+              no loan of its own spell.
+            - With `include_dependencies`, each direct dependency this conduit
+              owns is transferred with the same options.
             - Source and target live in one aetheric frame. A transfer to a
               conduit of another frame is refused before anything starts, as a
               link across frames is (the owner's ruling, 2026-11-07: a frame is
@@ -4770,12 +4781,15 @@ class Conduit(Cleanable):
                 this conduit owns, with the same options, so the target
                 receives those spells (and, with `move_creations`, their
                 instances) instead of depending on this conduit for them.
-            force_unshare: If True, strip all contracts/shares for this spell during transfer.
+            force_unshare: True (the default) ends every borrower's loan of the spell; False moves each loan to the
+                target (see above).
             invalidate_after_transfer: If True, mark the moved SpellIndex dirty after transfer.
             mark_dependencies_dirty: If True, mark the dependencies' indexes dirty (even if not moved).
 
         Returns:
-            dict: Preflight summary of the transfer plan.
+            dict: Preflight summary of the transfer plan, with `cluster_members_without_it`: the conduit ids of the
+            cluster members that don't have the spell from the new owner (empty with `force_unshare=True`, whose loans
+            all end).
 
         Raises:
             RuntimeError: When this conduit is cleaned or not a normal root,
@@ -4785,10 +4799,12 @@ class Conduit(Cleanable):
                 different AethericFrames: <source> != <target>. ..."); when the
                 target is cleaned, is a child conduit, or is this conduit
                 itself; when an arriving object needs a place that the
-                target's own object has, which names the ways out; or, with
+                target's own object has, which names the ways out; with
                 `move_creations=False`, when an object of a managed spell is
-                still out, which says how many are and names the ways on. Each
-                is raised before the transaction opens, so nothing has moved.
+                still out, which says how many are and names the ways on; or,
+                with `force_unshare=False`, when the target couldn't lend to a
+                borrower, which names each and why. Each is raised before the
+                transaction opens, so nothing has moved.
                 Also when a meld on another thread takes such a place while the
                 spell is moving: then the transfer is taken back, and both sides
                 keep their own object.
@@ -5018,9 +5034,11 @@ class Conduit(Cleanable):
               runtime state, and the helper is cleaned up on every exit path.
             - Refuses the transfer here, before its transaction opens, when an arriving
               object needs a place that is taken
-              (`TransferOfOwnership.refuse_taken_places`), or when a managed pool would
+              (`TransferOfOwnership.refuse_taken_places`), when a managed pool would
               stay behind while one of its objects is out
-              (`TransferOfOwnership.refuse_while_objects_are_out`).
+              (`TransferOfOwnership.refuse_while_objects_are_out`), or when the loans are
+              kept and the target couldn't lend to a borrower
+              (`TransferOfOwnership.refuse_unreachable_borrowers`).
 
         Args:
             spell_obj: The resolved live spell being transferred.
@@ -5067,6 +5085,7 @@ class Conduit(Cleanable):
         try:
             transfer_helper.refuse_taken_places(spell_obj)
             transfer_helper.refuse_while_objects_are_out(spell_obj)
+            transfer_helper.refuse_unreachable_borrowers(spell_obj)
             preflight_summary = transfer_helper._build_preflight_summary(spell_obj)
         finally:
             transfer_helper.cleanup()

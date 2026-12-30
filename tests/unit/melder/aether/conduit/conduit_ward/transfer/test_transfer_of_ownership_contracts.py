@@ -992,12 +992,26 @@ class FakeConduitWard:
             }
         )
 
+    def _find_contract(self, conduit: Any) -> Optional[Any]:
+        """
+        Answer that the two aren't linked, as for a pair that nobody linked.
+
+        Args:
+            conduit: Peer conduit.
+
+        Returns:
+            None; a test that needs a link replaces the method.
+        """
+        return None
+
     def _remove_spell_from_contract(
         self,
         *,
         spell_id: str,
         conduit: Any,
         conduit_id: str,
+        root_spell_id: Optional[str] = None,
+        aetheric_frame: str = "default",
     ) -> None:
         """
         Record a contract remove operation.
@@ -1067,6 +1081,16 @@ class FakeConduit:
 
     _aether: Optional[FakeAether] = None
 
+    @property
+    def name(self) -> Optional[str]:
+        """
+        Return the conduit's name, as `Conduit.name` does.
+
+        Returns:
+            Optional[str]: The name, or None.
+        """
+        return self._name
+
     def __init__(
         self,
         conduit_id: str,
@@ -1097,6 +1121,7 @@ class FakeConduit:
         self._spellbook = spellbook
         self._creations = creations
         self._conduit_ward = ward
+        ward._conduit = self
         self._creation_gate_controller = CreationGateController()
         self._conduit_cloud = FakeConduitCloud(
             self._aether._get_frame(frame_name),
@@ -1198,6 +1223,18 @@ class FakeContract:
         if ward is self._ward_b:
             return spell_id in self._details_b
         return False
+
+    def _get_index_detail_map(self, ward: FakeConduitWard) -> Dict[str, Any]:
+        """
+        Return the index loans kept under a ward, as the real contract does; the fake lends no whole index.
+
+        Args:
+            ward: The lender's ward.
+
+        Returns:
+            Dict[str, Any]: Always empty.
+        """
+        return {}
 
     def _shares_unless_cleaned(self, spell_id: str) -> bool:
         """
@@ -1683,13 +1720,17 @@ def test_execute_force_unshare_removes_contract_entries() -> None:
 
 def test_execute_repoint_borrowers_moves_contract_to_target() -> None:
     """
-    Verify repointing adds a contract to the target and removes the source entry.
+    Verify keeping the loans moves the borrower's contract entry from the source to the target.
 
     Contract:
-    - Target ward links and adds the spell to the contract.
-    - Source ward removes its contract entry.
+    - The borrower's ward removes its entry from the source, links the target and borrows from it.
     """
-    env = build_environment(include_contract=True, contract_details_in_a=True, contract_details_in_b=False)
+    env = build_environment()
+    contract = FakeContract(
+        "lent", env.source_ward, env.peer_ward, env.source, env.peer,
+        spell_id=env.spell.spell_id, details_in_a=True, details_in_b=False,
+    )
+    env.source_ward._contracts = {contract._id: contract}
     transfer = TransferOfOwnership(
         source_conduit=env.source,
         target_conduit=env.target,
@@ -1697,11 +1738,13 @@ def test_execute_repoint_borrowers_moves_contract_to_target() -> None:
         force_unshare=False,
         invalidate_after_transfer=False,
     )
+
     transfer.preflight()
     transfer.execute()
-    assert len(env.target_ward.link_calls) == 1
-    assert len(env.target_ward.add_calls) == 1
-    assert len(env.source_ward.remove_calls) == 1
+
+    assert [call["conduit_id"] for call in env.peer_ward.remove_calls] == [env.source._id]
+    assert [call["conduit_id"] for call in env.peer_ward.add_calls] == [env.target._id]
+    assert env.peer_ward.link_calls == [env.target]
 
 
 def test_execute_marks_dependencies_dirty_when_requested() -> None:

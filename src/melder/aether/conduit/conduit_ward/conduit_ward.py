@@ -4257,7 +4257,7 @@ class ConduitWard(Cleanable):
               GitHub #490). It empties its own summary with that, so the caller gets a copy.
 
         Returns:
-            dict: Preflight summary of the transfer plan.
+            dict: Preflight summary of the transfer plan; `execute` fills its `cluster_members_without_it`.
         """
         if not self._dynamic:
             raise RuntimeError("Ownership transfer requires dynamic mode.")

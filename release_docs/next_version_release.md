@@ -1,4 +1,4 @@
-# Melder 0.2.8372
+# Melder 0.2.8373
 
 **Unreleased**
 
@@ -972,7 +972,27 @@ A conduit and a Spellbook each lend their logger to a helper. Both helpers ended
 whatever failed after that in the same teardown was logged nowhere. Now the conduit and the Spellbook end their logger
 themselves, as the last step (GitHub issue #493).
 
+## A transfer moves or ends every borrower's loan
+
+`transfer_spell_ownership(force_unshare=False)` promised to keep the borrowers, and didn't: each of them went on
+holding the spell from the old owner, which no longer owned it. They lost it when that conduit ended, and their melds
+raised internal errors once the new owner changed or disposed the spell. Now each borrower holds it from the new owner,
+with the same permission, whether it had borrowed a version, a parked version or the whole index, and what it has built
+stays (GitHub issues #552 and #557).
+
+- A transfer that keeps the loans is now **refused** when the new owner couldn't lend to a borrower (the new owner is
+  `block_all`, or the policies refuse the link). The error names each such borrower, and nothing has changed. Transfer
+  with `force_unshare=True` to end the loans instead.
+- A cluster lends the spell again from the new owner when that one is a member; otherwise its members no longer have
+  it. The report's new `cluster_members_without_it` names those that don't.
+- The default, `force_unshare=True`, now also ends loans of a whole index and of a parked version. Their borrowers
+  kept them until now, and their melds raised an `AttributeError` once the new owner had disposed the spell.
+- In both modes the new owner keeps no loan of its own spell.
+
 ## Packaging and documentation
+
+The guide "Named conduits, ownership transfer, and severing" and the docstring of
+`Conduit.transfer_spell_ownership` say what borrowers get (GitHub issues #552 and #557).
 
 The docstrings of the internal `TransferOfOwnership`, `Incident`, `ConduitWard`, `CachingSystem` and
 `ManagedSpellQuantity`, and of `Conduit.scan`, say who ends what: the helpers of a transfer and of a scan end with the
