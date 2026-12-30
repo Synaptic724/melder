@@ -3,7 +3,8 @@
 
 # Design patch: Nexus
 
-- **Signed off:** Not yet. This is a draft.
+- **Signed off:** 2026-12-30, #419, #421, #425 and #428 (points 1 to 4), by the owner to melder_1: the access rules,
+  which are everything here but the lines on threads and cleanup, and check 17. Those are still a draft.
 - **Worked in:** Nothing yet.
 - **Comes from:** Only the access rules are worked out here, for #419, #421, #423 and #425. The rest of this entry
   comes with the talk about rooms, question 6 on #398. The README, the docs, the owner's decisions, and what was run
@@ -20,36 +21,36 @@
   - The kind of room says how much an agent may change (D52). A static room uses the objects that exist already, and
     creates none. A capability room also creates objects and links. A codegen room runs code as well.
   - A policy does what its name says, in every call of the room: in the views, also over several worlds, in the
-    commands, and in what gives out code. Otherwise, it isn't the user who decides (*proposed*, from D51). *Not kept
+    commands, and in what gives out code. Otherwise, it isn't the user who decides (signed, from D51). *Not kept
     today:* #419, #421, #425 and #428.
   - A rule that names one spell hides or closes that spell, and no other. A rule that allows by name opens only
-    what it names (*proposed*, #428).
+    what it names (signed, #428).
   - What is hidden is out of reach. A hidden spell gives no description, no permissions, no members, no code and no
     live object.
   - A conduit that a capability room hands out is a live door: what's melded through it isn't bound by the
-    room's rules (*proposed*; the owner's choice with the plan of #419).
+    room's rules (signed; the owner's choice with the plan of #419).
   - A room reaches only the worlds that it's linked to, through every call (*published*). *Not kept today* by the
     research commands: #428.
-  - A room reads a version of a spell only while a world that it's linked to holds it (*proposed*, #428).
+  - A room reads a version of a spell only while a world that it's linked to holds it (signed, #428).
   - A room can ask what is withheld from it. It learns that something is there, by its name or its id, and never
     what's inside: no description, no permissions, no members (*published*).
-  - Source code has a policy of its own, and a room gets it until the user turns it off (*proposed*, #419). So
+  - Source code has a policy of its own, and a room gets it until the user turns it off (signed, #419). So
     hiding the class of a spell, or one of its members, doesn't touch the code, and the texts of these policies say
     so. The first lines of a class and the path of its file count as code, and so does the text of its methods.
   - A room gets the code of the spell that it asked for. The whole file is only for a room from which nothing is
     hidden, because a hidden spell can stand in the same file. A spell of a world that the room isn't linked to
-    counts as hidden from it (*proposed*, #419).
+    counts as hidden from it (signed, #419).
   - A room reads one set of rules for each world: the one that its Rift has chosen, or "default" (D45). A change
     takes hold at once in every room that reads that set. When it names none, it changes "default". *Not kept
     today:* #427. Built in 0.2.8367 (#423).
   - A rule above closes everything below it (D50). So a hidden world hides its conduits and its spells, and a denied
     member stands in no list, and no command reaches it. *Not kept today:* #425.
-  - A member that's denied for commands in one linked world is denied for every object in the room (*proposed*;
+  - A member that's denied for commands in one linked world is denied for every object in the room (signed;
     the owner's choice with the plan of #419).
 - **What people see:** A read leaves out what is hidden, and doesn't say so. Whoever wants to know asks what is
   missing (*published*). A call for code that is withheld says that it's withheld. Setting a policy takes one call.
   When it can't take hold, the call raises, and says what to do.
-- **Always holds:** One place decides what a room may see, and every call goes through it (*proposed*).
+- **Always holds:** One place decides what a room may see, and every call goes through it (signed).
 - **Used by, and uses:** Used by agents and tools. Spellbook tells it what has changed. Uses Aether, Conduit,
   Spellbook, DevOps Control Plane, MutationResearch and Crystallizer.
 - **Threads** (D62, D63): any thread may use Nexus and a room. Agents in one room share its workstation, so one can
@@ -82,7 +83,7 @@
 
 ## Its checks
 
-For **"a room learns what is withheld, and never what's inside"** (*published* for one world, *proposed* for every
+For **"a room learns what is withheld, and never what's inside"** (*published* for one world, signed for every
 call). `Store` and `Vault` stand in one file. The room may see `Store` with its class, and `Vault` is hidden:
 
 1. Ask for what the room may see. `Store` is there, `Vault` isn't, and nothing says that something is missing.
@@ -105,7 +106,7 @@ For **"a room reads one set of rules"** (D45) and **"a rule above closes everyth
 9. Deny one method of `Store`. It stands in no list of members, neither for the class nor for its binding. The code
    of `Store` still comes, as long as nobody turns it off. *Today*, the method stands in all the lists (#425).
 
-For **"what a rule hides from a room is out of reach for every call in that room"** (*proposed*), and **"a room
+For **"what a rule hides from a room is out of reach for every call in that room"** (signed), and **"a room
 reaches only the worlds that it's linked to"** (*published*). The answers of *today* stand on #428:
 
 10. `Vault` is hidden. Ask a command for its live object by its id. It's refused. *Today*, the room gets it.
