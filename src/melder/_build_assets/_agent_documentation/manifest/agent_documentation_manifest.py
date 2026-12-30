@@ -19,11 +19,11 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8384"
-SOURCE_SHA256 = "75467caefa6f8b43fa9df12af09534cdd5d2550e9d5ee050ac7a5cf159d7af34"
+BUILT_FOR_VERSION = "0.2.8386"
+SOURCE_SHA256 = "945dfc22fa6510dd22b4c11f28b82c6b48851f260777841c33b5fc272c8afd68"
 MARKED_COUNT = 493
 EXEMPT_COUNT = 142
-PENDING_COUNT = 19
+PENDING_COUNT = 20
 
 AGENT_METADATA = {
     ('melder.aether.aether', 'Aether'): ('public', 'access: public. The global singleton root. `Aether()` returns the process-wide instance and boots the hidden substrate (utility system, Crystallizer, Nexus, LoadGate). Creates ZERO frames - the first Spellbook births the frame it names. Use create_configuration()/configure()/activate() for root logger policy, attach_logger(...) to install one directly.'),
@@ -667,6 +667,7 @@ EXEMPT = (
 )
 
 PENDING = (
+    ('melder.aether.conduit.conduit_ward.contract.borrow_all_way', 'BorrowAllWay'),
     ('melder.aether.conduit.meld.creation_context.creation_context_rebuild', 'CreationContextRebuild'),
     ('melder.aether.spellbook.spellframe_kind.spellframe_kind', 'SpellframeKind'),
     ('melder.crystallizer.crystal_analysis.conduit_hierarchy', 'ConduitHierarchy'),
@@ -779,6 +780,7 @@ CLASS_BASES = {
     ('melder.aether.conduit.conduit_cluster', 'ConduitCluster'): ('Cleanable',),
     ('melder.aether.conduit.conduit_state.conduit_state', 'ConduitState'): ('StrEnum',),
     ('melder.aether.conduit.conduit_ward.conduit_ward', 'ConduitWard'): ('Cleanable',),
+    ('melder.aether.conduit.conduit_ward.contract.borrow_all_way', 'BorrowAllWay'): ('StrEnum',),
     ('melder.aether.conduit.conduit_ward.contract.contract', 'Contract'): ('Cleanable',),
     ('melder.aether.conduit.conduit_ward.contract.contract_types.contract_types', 'ContractTypes'): ('StrEnum',),
     ('melder.aether.conduit.conduit_ward.contract.detail_reason', 'DetailReason'): ('StrEnum',),

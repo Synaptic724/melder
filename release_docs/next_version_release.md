@@ -1278,11 +1278,11 @@ The guide on clusters says what goes back when a conduit leaves, or when the clu
 The README has a section on `purge`: it disposes what Melder holds for one target, it doesn't cascade, and what it leaves
 alone (GitHub issue #543).
 
-The internal-bind guard manifest holds 654 entries (639 at 0.2.8330): the new value records `ChangeRecord`
+The internal-bind guard manifest holds 655 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts`, the frame's `RunningChecks`, the Aether's
 `StorageFolders` and its error `StorageFolderError`, the loader's `LoadCollisions`, the binding pipeline's
-`InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, and the Crystallizer's
-`ModuleFinder` joined it.
+`InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, the Crystallizer's
+`ModuleFinder` and `BorrowAllWay` joined it.
 
 Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8386.

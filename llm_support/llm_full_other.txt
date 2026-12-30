@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 49850b8f2e94c0b6f201e31c6c0806db7e4fa1a5f8c939c4bc557e5c79786688
+SOURCE FINGERPRINT: 00880582f8090407e4b71e59d66819d31a9a0b5d9ed804e890214c54348982e1
 FILE COUNT: 447
 
 ================================================================================
@@ -75558,7 +75558,7 @@ END FILE: docs/intermediate/managed-spells.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/intermediate/overrides.md
-CONTENT SHA256: 6d1b1d250fa49da19c8948c39252a8e221abb79ee531ece4ec4eb9ec543d7131
+CONTENT SHA256: 0bf5d22456092103c573cf606e469e7b5bdf17876702fc9acda25ddd9cb7491a
 SOURCE ENCODING: utf-8
 ================================================================================
 # Flat overrides and live creation probes
@@ -75592,10 +75592,10 @@ Continue to [deep overrides](../advanced/overrides.md) when the target is inside
 a dependency graph rather than a parameter of the object you are resolving.
 
 For a registered `resolvable=False` definition, supply its consumer's value through the same override
-API. The supplied object remains your reference; this does not transfer lifecycle ownership. Missing
-ordinary required arguments use Python's normal constructor error, including in cached execution.
-Existing whole-child overrides still eagerly construct registered children before replacement;
-they do not prune the child's constructor inputs. Plan for that existing behavior when replacing a branch.
+API. The supplied object remains your reference; this does not transfer lifecycle ownership. Left out,
+it raises `UnresolvedInputError`, which names the parameter and the class. Other missing required
+arguments use Python's normal constructor error, including in cached execution. A whole child given
+with `override=` is used as given: it is not built, so its own inputs are never asked for.
 ================================================================================
 END FILE: docs/intermediate/overrides.md
 ================================================================================
@@ -75704,7 +75704,7 @@ END FILE: docs/intermediate/ownership.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/intermediate/permissions.md
-CONTENT SHA256: d6474f9c89da214decbc3776d9ff4323d2000b72569ad367c9b0a68029d4668a
+CONTENT SHA256: 5a28d6552a9c2aa204d9da145b2affddf5f73b1763c064bc9774a9d4fa84938d
 SOURCE ENCODING: utf-8
 ================================================================================
 # Link, pull, and choose permissions
@@ -75736,12 +75736,44 @@ and refusal path rather than assuming every permission produces the same result.
 
 Use [SpellContract](late-binding.md) when the object you are constructing declares
 a dependency that will arrive over this relationship.
+
+## Borrow a whole index
+
+`add_index_to_contract(index=..., conduit=owner)` borrows every version of one spell,
+and the borrower follows the owner's notches. The owner checks each version before it
+goes over the link: one bound with `block`, or with less than the link asks, is not
+handed over. While such a version is the active one, the borrower has nothing in its
+place, and the meld says so. A notch back gives the earlier version again.
+
+## Borrow all
+
+A borrower can take everything a linked conduit owns, and everything it binds later:
+
+```python
+borrower.borrow_all_indexes(conduit=owner)      # the one for general use
+borrower.borrow_all_spell_ids(conduit=owner)    # every version, each by its spell_id
+borrower.stop_borrowing_all(conduit=owner)      # gives back what borrow all brought
+```
+
+- It takes what the owner has at that moment, every version, and what it gets later: a
+  bind after conjure, `bind_inactive`, or a transfer in. Only what the owner owns is
+  lent, never what it borrowed itself.
+- Each spell comes with the permission asked for, or with its own when that is lower. A
+  blocked spell never comes, unless the owner is `whitelist_all`.
+- By index the borrower follows the owner's notches and index moves. By spell ID it
+  holds every version and melds the one that is active at the owner.
+- While it is on, single loans from that owner can't be given back. Stopping, or the
+  end of the link, takes back exactly what borrow all brought; what you borrowed by
+  hand stays.
+- It is saved with the world, and a load switches it on again.
+- A later bind that a borrower can't be given still binds, and raises an error that
+  names each borrower and why.
 ================================================================================
 END FILE: docs/intermediate/permissions.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/intermediate/registration.md
-CONTENT SHA256: 4f94ddeb7320af564ae3a65de9add910248a4898adf309850ba72c5cdcd7d976
+CONTENT SHA256: cdcf7c287459f8023325b6af9e9271e7fd1de2416b80241acbcc9a6a3737a89f
 SOURCE ENCODING: utf-8
 ================================================================================
 # Fluent registration and module scanning
@@ -75801,9 +75833,9 @@ finally:
 
 Directly melding `definition_id` raises `MeldExecutionError`. Its metadata remains inspectable.
 Required constructor annotations retain the registered reference without an executable dependency.
-Python reports omitted required arguments; Melder adds no separate argument preflight. Keep a
-parameter genuinely required when you want Python to enforce supply, and use ordinary defaults only
-for valid application fallbacks. An explicit DI descriptor default is not a required Python argument.
+Leave the value out and the meld raises `UnresolvedInputError`, which names the parameter and the
+class and asks for it with `override=`; a `SpellMap` to a definition raises the same error rather than
+handing the constructor the `SpellMap`. Use ordinary defaults only for valid application fallbacks.
 
 On a Rift-enabled frame, refresh the Rift's projections after external changes and use
 `frame_viewer.describe_spell_relationships(source_id, frame_name=...)` to navigate visible dependencies,
@@ -85971,10 +86003,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 67561143a8f0c5da1916f2ac1958e9d0c41aad7dd782244b9f8c1a9c29f529bd
+CONTENT SHA256: 4c595797e8f9ea702337627742cb1664fab9c1768763ec8fa8c1a5a94042586d
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8384
+# Melder 0.2.8386
 
 **Unreleased**
 
@@ -87104,7 +87136,41 @@ holds the plain name, bind yours under a binding name and give the parameter a
 `SpellMap(Work.Pool, binding_name=...)` default. A module that runs as a script and is also imported has two copies
 of each of its classes, and they are two classes now.
 
+## Borrow all
+
+A borrower can now take everything that a linked conduit owns, and everything it binds later, with one call:
+`borrow_all_indexes(conduit=lender)`, the one for general use, or `borrow_all_spell_ids(conduit=lender)`, and
+`stop_borrowing_all(conduit=lender)` gives it back. It takes every version, active or not, and what comes later: a bind
+after conjure, `bind_inactive`, a transfer in. Each spell comes with the permission asked for, or its own when that is
+lower, and a blocked spell never comes unless the lender is `whitelist_all`. While it is on, single loans from that
+lender can't be given back; stopping, or the end of the link, takes back exactly what it brought, and what was borrowed
+by hand stays. It is saved with the world. A later bind that a borrower can't be given still binds, and raises an error
+naming each borrower and why (GitHub issue #565).
+
+## A borrowed index hands over no version that the lender blocks
+
+- A lender checks each version before it goes over an index link: at the borrow, when a version is added later and at a
+  notch. A version bound with `block`, or with less than the link asks, isn't handed over; while it is active, the
+  borrower has nothing in its place and the meld says why. Until now only the active version was checked at the borrow,
+  so a blocked version could be melded after a notch (GitHub issue #568).
+- A transfer that keeps loans goes through while such a version is active, where it was refused. A load leaves out a
+  loan that may no longer go and names it, where it now would fail.
+- The Book's own `bind_inactive` tells the borrowers of the index, as the Conduit's does; until now they didn't list the
+  version (GitHub issue #572).
+- Severing a link also stops the borrower's Book tracking the indexes it borrowed over it.
+
+## A constructor that needs a definition-only class is refused clearly
+
+**Breaking change:** a constructor that asks for a class bound with `resolvable=False`, by annotation or `SpellMap`,
+and gets no value raises `UnresolvedInputError`, naming the parameter and the class and asking for it with
+`override=`. Until now a class without other dependencies raised Python's `TypeError`, one with them a
+`MeldExecutionError` caused by it, and the `SpellMap` form built the object with the `SpellMap` itself. Code that
+catches `TypeError` there misses the new error, which is a `RuntimeError` like other meld errors. A plain default, a
+supplied value and a constructor's own errors are as before (GitHub issue #551).
+
 ## Packaging and documentation
+
+The guides "Link, pull, and choose permissions", "Registration" and "Overrides" say all of the above.
 
 The guide "Named conduits, ownership transfer, and severing" and the docstring of
 `Conduit.transfer_spell_ownership` say what borrowers get (GitHub issues #552, #557 and #559).
@@ -87227,7 +87293,7 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, and the Crystallizer's
 `ModuleFinder` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8384.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8386.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

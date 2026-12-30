@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 9a63aba9a91810b9e5650552ec20d8b2cd394467d580b11f4ee329ac4cb54323
-FILE COUNT: 604
+SOURCE FINGERPRINT: af702a0d167a703b290d44a8541803c9549d2817d91ae592c746bf4e7d727259
+FILE COUNT: 605
 
 ================================================================================
 BEGIN FILE: src/melder/__architecture__.py
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: a149f79dc43b2d010345a1e177f5a3b9b0f2f04124861353bf59f2e990642163
+CONTENT SHA256: 774e694f7c4986af8fd4c1854303e38bfc40e3ff1d46156ac1e76c6853077fc6
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8384"
+__version__ = "0.2.8386"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -49077,7 +49077,7 @@ END FILE: src/melder/aether/aetheric_mediator/unwind_conflict_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit.py
-CONTENT SHA256: 2e66bf27d58f7ed76da618a116bde1cb43168b1ce04bdc4ab10e361c07b34387
+CONTENT SHA256: 3dea6112a82f7da2d4b838849f53fd2285edf9f5f0b0e1a65c6f7f266914978a
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -49106,6 +49106,7 @@ from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_req
     ChangeTransactionType,
 )
 from melder.aether.conduit.conduit_ward.policies.policies import Policies
+from melder.aether.conduit.conduit_ward.contract.borrow_all_way import BorrowAllWay
 from melder.aether.conduit.conduit_ward.contract.detail_reason import DetailReason
 from melder.aether.spellbook.configuration.system_state import SystemState
 from melder.aether.spellbook.existence.existence import Existence
@@ -53306,6 +53307,9 @@ class Conduit(Cleanable):
 
         Raises:
             RuntimeError:
+                After the bind, when a conduit that borrows all from this one
+                couldn't be given the spell; it stays bound.
+            RuntimeError:
                 If the conduit is cleaned, is not normal, no binding transaction is
                 active, or the spell collides with an existing registry entry.
             TypeError:
@@ -53412,6 +53416,8 @@ class Conduit(Cleanable):
             when it was already registered.
 
         Raises:
+            RuntimeError: After a bind, when a conduit that borrows all from this one couldn't
+                be given the spell; it stays bound.
             RuntimeError: The conduit is cleaned or not normal, or the frame posture refuses binding; or as
                 `Spellbook.ensure_bound` raises it.
             ValueError, TypeError, HookExecutionError, SpellbookValidationError: As `Spellbook.ensure_bound` raises
@@ -53578,6 +53584,9 @@ class Conduit(Cleanable):
 
         Raises:
             RuntimeError:
+                A conduit that borrows all from this one couldn't be given the
+                new version; it stays bound.
+            RuntimeError:
                 If the conduit is cleaned, is not normal, the dynamic environment
                 is not enabled, or there is no owning Spellbook; from the Spellbook,
                 if `spell_index` is another Spellbook's (nothing is registered).
@@ -53621,10 +53630,7 @@ class Conduit(Cleanable):
             managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
             **kwargs,
         )
-        # The new inactive member joined `spell_index`; if that index is shared
-        # through an index-link, propagate the member to borrowers (parked copy +
-        # per-member Detail), exactly like `add_to_spell_index` does after a move.
-        self._conduit_ward._emit_index_member_added(spell_index, new_spell_id)
+        # The Book tells the borrowers of the index of the new member (#572).
         return new_spell_id
 
     def scan(self, module: ModuleType) -> list[str]:
@@ -53659,6 +53665,8 @@ class Conduit(Cleanable):
         Returns:
             list[str]: Spell IDs bound during the scan, in module dict order.
         Raises:
+            RuntimeError: After the scan's binds, when a conduit that borrows all from this one
+                couldn't be given one of them; they stay bound.
             RuntimeError: If the Conduit is cleaned or not normal.
             RuntimeError: If an incompatible change transaction is already active.
             TypeError: If `module` is not a module or metadata is invalid.
@@ -53884,6 +53892,8 @@ class Conduit(Cleanable):
             cluster members that don't have the spell from the new owner.
 
         Raises:
+            RuntimeError: After a transfer to a conduit that others borrow all from, when
+                one of them couldn't be given what moved; the transfer stands.
             RuntimeError: When this conduit is cleaned or not a normal root,
                 when the frame posture disables ownership transfer, when the
                 world is not dynamic, or when `target_conduit` belongs to
@@ -55941,6 +55951,8 @@ class Conduit(Cleanable):
             Any: The moved Spell (the owning Spellbook's result).
 
         Raises:
+            RuntimeError: After the move, when a conduit that borrows all from this one
+                couldn't be given the version; the move stands.
             ValueError: When both or neither of `spell` and `spell_id` are given, or when
                 this conduit's Spellbook owns no spell under `spell_id`; nothing is started.
             TypeError: When `spell_id` is not a string, or a string is given as `spell`.
@@ -56002,16 +56014,17 @@ class Conduit(Cleanable):
             mediator.end_transaction(expected_type="add_to_index", success=False)
             raise
         mediator.end_transaction(expected_type="add_to_index", success=True)
-        # Eager index-link maintenance on BOTH sides. Target gains the member -> issue
-        # its per-member contract on every target index-link. Source loses it -> drop
+        # Eager index-link maintenance on BOTH sides. Source loses the member -> drop
         # its per-member contract, or destroy the source's whole index-link if the move
-        # emptied it.
-        self._conduit_ward._emit_index_member_added(target_index, moved_spell_id)
+        # emptied it. Then the target gains it -> issue its per-member contract on every
+        # target index-link. The source goes first: a borrower of both, as borrow all
+        # is (#565), holds one loan per version, which the removal would take back.
         if source_id != target_index.id:
             if source_will_empty:
                 self._conduit_ward._emit_index_destroy(source_id, source_members)
             else:
                 self._conduit_ward._emit_index_member_removed(source_id, moved_spell_id)
+        self._conduit_ward._emit_index_member_added(target_index, moved_spell_id)
         return result
 
     def remove_from_spell_index(
@@ -56057,6 +56070,8 @@ class Conduit(Cleanable):
             Any: The separated Spell (the owning Spellbook's result).
 
         Raises:
+            RuntimeError: After the split, when a conduit that borrows all from this one
+                couldn't be given the new index; the split stands.
             ValueError: When both or neither of `spell` and `spell_id` are given, or when
                 this conduit's Spellbook owns no spell under `spell_id`; nothing is started.
             TypeError: When `spell_id` is not a string, or a string is given as `spell`.
@@ -57535,6 +57550,204 @@ class Conduit(Cleanable):
 
         return result
 
+    def borrow_all_indexes(
+            self,
+            *,
+            conduit: Optional["Conduit"] = None,
+            conduit_id: Optional[str] = None,
+            permissions: str = "create",
+            aetheric_frame: str = "default",
+    ) -> bool:
+        """
+        Borrow all from a conduit this one is linked to, by SpellIndex (#565): the way for general use.
+
+        Every SpellIndex that the lender owns is borrowed with each of its versions, and so is what it gets later: a
+        bind after conjure, `bind_inactive`, a transfer in. The borrower follows the lender's notches and index
+        moves. Each spell comes with `permissions`, or with its own when that is lower; a spell bound with `block`
+        never comes, unless the lender is `whitelist_all`. A borrowed SpellIndex whose active version may not go
+        holds nothing active until an allowed one is. Borrow all is recorded on the link and saved with the world.
+
+        Args:
+            conduit: The lender, or give `conduit_id`.
+            conduit_id: The lender's id.
+            permissions: `create` (the default) or `read`.
+            aetheric_frame: The frame to resolve the lender in.
+
+        Returns:
+            bool: True, also when it was on already with the same permission.
+
+        Raises:
+            RuntimeError: Without a link to the lender; for `block`; when it is on with another permission; when the
+                frame disables contract mutation; or when one loan fails, and then borrow all stays off.
+
+        Threading:
+            Runs as a link transaction (`add_spell_or_index_to_contract`), joining an active one. A bind of the
+            lender beside it arrives exactly once.
+
+        Lifecycle:
+            `stop_borrowing_all` or the link's end takes back what it brought; what was borrowed by hand stays.
+            While it is on, single loans from that lender can't be given back.
+        """
+        return self._borrow_all(
+            BorrowAllWay.indexes, "conduit.borrow_all_indexes", conduit=conduit, conduit_id=conduit_id,
+            permissions=permissions, aetheric_frame=aetheric_frame,
+        )
+
+    def borrow_all_spell_ids(
+            self,
+            *,
+            conduit: Optional["Conduit"] = None,
+            conduit_id: Optional[str] = None,
+            permissions: str = "create",
+            aetheric_frame: str = "default",
+    ) -> bool:
+        """
+        Borrow all from a conduit this one is linked to, each version by its spell_id (#565).
+
+        Every version that the lender owns is borrowed, active or parked, and so is what it gets later: a bind after
+        conjure, a `bind_inactive`, a transfer in. A borrowed version is melded only while it is the lender's active
+        one, and a notch switches between the held copies. What is held stays held when a version moves between
+        indexes. Permissions, `block`, saving and ending are as `borrow_all_indexes`.
+
+        Args:
+            conduit: The lender, or give `conduit_id`.
+            conduit_id: The lender's id.
+            permissions: `create` (the default) or `read`.
+            aetheric_frame: The frame to resolve the lender in.
+
+        Returns:
+            bool: True, also when it was on already with the same permission.
+
+        Raises:
+            RuntimeError: As `borrow_all_indexes`.
+
+        Threading:
+            As `borrow_all_indexes`.
+        """
+        return self._borrow_all(
+            BorrowAllWay.spell_ids, "conduit.borrow_all_spell_ids", conduit=conduit, conduit_id=conduit_id,
+            permissions=permissions, aetheric_frame=aetheric_frame,
+        )
+
+    def stop_borrowing_all(
+            self,
+            *,
+            conduit: Optional["Conduit"] = None,
+            conduit_id: Optional[str] = None,
+            aetheric_frame: str = "default",
+    ) -> bool:
+        """
+        Stop borrowing all from a lender, both ways, and give back what only borrow all brought (#565).
+
+        A loan asked by hand, and a version that a hand-borrowed SpellIndex holds, stays. The link stays.
+
+        Args:
+            conduit: The lender, or give `conduit_id`.
+            conduit_id: The lender's id.
+            aetheric_frame: The frame to resolve the lender in.
+
+        Returns:
+            bool: True when borrow all was on; False when it was off already.
+
+        Raises:
+            RuntimeError: Without a link to the lender, or when the frame disables contract mutation.
+
+        Threading:
+            Runs as a link transaction (`remove_spell_or_index_from_contract`), joining an active one. Fires
+            `on_contract_removed` when something was on.
+        """
+        self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
+        mediator = self._get_required_transaction_mediator()
+        reuse_active_transaction = mediator.get_active_request() is not None
+        peer_conduit = self._resolve_peer_conduit_for_contract_hooks(conduit, conduit_id, aetheric_frame)
+        if reuse_active_transaction:
+            self._require_link_transaction_for_contract(conduit=conduit, conduit_id=conduit_id, allow_all_links=False)
+        else:
+            mediator.start_transaction(
+                identity=self._transaction_identity,
+                transaction_type=ChangeTransactionType.REMOVE_SPELL_OR_INDEX_FROM_CONTRACT,
+                metadata={
+                    "origin_surface": "conduit.stop_borrowing_all",
+                    "spellbook_id": self._spellbook._id if self._spellbook is not None else None,
+                    "owner_conduit_id": self._id,
+                    "peer_conduit_id": peer_conduit._id if peer_conduit is not None else conduit_id,
+                },
+            )
+        try:
+            stopped = self._conduit_ward._stop_borrowing_all(
+                conduit=conduit, conduit_id=conduit_id, aetheric_frame=aetheric_frame,
+            )
+        except BaseException:
+            if not reuse_active_transaction:
+                mediator.end_transaction(expected_type="remove_spell_or_index_from_contract", success=False)
+            raise
+        if not reuse_active_transaction:
+            mediator.end_transaction(expected_type="remove_spell_or_index_from_contract", success=True)
+        if stopped and peer_conduit is not None and (self._conduit_hooks or self._local_conduit_hooks):
+            self._fire_conduit_hooks("on_contract_removed", self, peer_conduit)
+        return stopped
+
+    def _borrow_all(
+            self,
+            way: BorrowAllWay,
+            origin_surface: str,
+            *,
+            conduit: Optional["Conduit"],
+            conduit_id: Optional[str],
+            permissions: str,
+            aetheric_frame: str,
+    ) -> bool:
+        """
+        Internal
+
+        Switch borrow all on inside a link transaction (`ConduitWard._borrow_all`, which records it).
+
+        Args:
+            way: The way.
+            origin_surface: The public call, for the transaction's metadata.
+            conduit: The lender, or `conduit_id`.
+            conduit_id: The lender's id.
+            permissions: What each loan asks for.
+            aetheric_frame: The frame to resolve the lender in.
+
+        Returns:
+            bool: True.
+
+        Raises:
+            RuntimeError: As `borrow_all_indexes`.
+        """
+        self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
+        mediator = self._get_required_transaction_mediator()
+        reuse_active_transaction = mediator.get_active_request() is not None
+        if reuse_active_transaction:
+            self._require_link_transaction_for_contract(conduit=conduit, conduit_id=conduit_id, allow_all_links=False)
+        else:
+            peer_conduit = self._resolve_peer_conduit_for_contract_hooks(conduit, conduit_id, aetheric_frame)
+            mediator.start_transaction(
+                identity=self._transaction_identity,
+                transaction_type=ChangeTransactionType.ADD_SPELL_OR_INDEX_TO_CONTRACT,
+                metadata={
+                    "origin_surface": origin_surface,
+                    "spellbook_id": self._spellbook._id if self._spellbook is not None else None,
+                    "owner_conduit_id": self._id,
+                    "peer_conduit_id": peer_conduit._id if peer_conduit is not None else conduit_id,
+                },
+            )
+        try:
+            result = self._conduit_ward._borrow_all(
+                way, conduit=conduit, conduit_id=conduit_id, permissions=permissions, aetheric_frame=aetheric_frame,
+            )
+        except BaseException:
+            # An interrupt ends the change as well, and goes on (0.2.8357, GitHub #483).
+            if not reuse_active_transaction:
+                mediator.end_transaction(expected_type="add_spell_or_index_to_contract", success=False)
+            raise
+        if not reuse_active_transaction:
+            mediator.end_transaction(expected_type="add_spell_or_index_to_contract", success=True)
+        return result
+
     def remove_index_from_contract(
             self,
             *,
@@ -57566,6 +57779,8 @@ class Conduit(Cleanable):
             aetheric_frame: Frame override used to locate the target conduit.
 
         Raises:
+            RuntimeError: While this conduit borrows all from that lender; call
+                `stop_borrowing_all` first (#565).
             RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If contract qualification fails (cleaned / not normal /
                 not dynamic), or -- when reusing an existing window -- no active
@@ -57580,6 +57795,9 @@ class Conduit(Cleanable):
         """
         self._qualify_contracts()
         self._refuse_disabled_contract_mutation()
+        self._conduit_ward._refuse_while_borrowing_all(
+            conduit=conduit, conduit_id=conduit_id, aetheric_frame=aetheric_frame,
+        )
         mediator = self._get_required_transaction_mediator()
         reuse_active_transaction = mediator.get_active_request() is not None
         if reuse_active_transaction:
@@ -57743,12 +57961,17 @@ class Conduit(Cleanable):
             bool | None: True if the spell was successfully removed from the contract, False otherwise. None if an internal error occurs.
 
         Raises:
+            RuntimeError: While this conduit borrows all from that lender; call
+                `stop_borrowing_all` first (#565).
             RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If the Conduit fails contract qualification checks (cleaned, not normal, not dynamic).
             RuntimeError: If no active link transaction is present for this contract mutation.
         """
         self._qualify_contracts()
         self._refuse_disabled_contract_mutation()
+        self._conduit_ward._refuse_while_borrowing_all(
+            conduit=conduit, conduit_id=conduit_id, aetheric_frame=aetheric_frame,
+        )
         self._require_link_transaction_for_contract(
             conduit=conduit,
             conduit_id=conduit_id,
@@ -57809,12 +58032,17 @@ class Conduit(Cleanable):
             dict: Dictionary of `spell_id` -> success boolean for each removal attempt.
 
         Raises:
+            RuntimeError: While this conduit borrows all from that lender; call
+                `stop_borrowing_all` first (#565).
             RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If the Conduit fails contract qualification checks (cleaned, not normal, not dynamic).
             RuntimeError: If no active link transaction is present for this contract mutation.
         """
         self._qualify_contracts()
         self._refuse_disabled_contract_mutation()
+        self._conduit_ward._refuse_while_borrowing_all(
+            conduit=conduit, conduit_id=conduit_id, aetheric_frame=aetheric_frame,
+        )
         self._require_link_transaction_for_contract(
             conduit=conduit,
             conduit_id=conduit_id,
@@ -60540,7 +60768,7 @@ END FILE: src/melder/aether/conduit/conduit_state/conduit_state.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/conduit_ward.py
-CONTENT SHA256: 3a522ac1befb1a08a2f77ca572114db3a2983195ef47029b11c131fb3766ba31
+CONTENT SHA256: ea1e4da12938fa0d6887a341ae76568d97af70dabfb39c4c9ccd3a9df2a161e5
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -60573,6 +60801,7 @@ from melder.utilities.helpers.general_helpers import EnumHelpers
 from melder.aether.spellbook.spell import Spell
 from melder.aether.spellbook.bind.spell_index import SpellIndex
 from melder.aether.conduit.conduit_state.conduit_state import ConduitState
+from melder.aether.conduit.conduit_ward.contract.borrow_all_way import BorrowAllWay
 from melder.aether.conduit.conduit_ward.contract.contract import Detail, IndexDetail, Contract
 from melder.aether.conduit.conduit_ward.contract.detail_reason import DetailReason
 from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
@@ -61813,6 +62042,11 @@ class ConduitWard(Cleanable):
                         self._id,
                     )
 
+                # The Books stop tracking the indexes borrowed over this link (until 0.2.8384 they kept them).
+                for index_id in contract._get_index_detail_map(target_conduit._conduit_ward):
+                    self._conduit._spellbook._remove_contracted_index(index_id)
+                for index_id in contract._get_index_detail_map(self):
+                    target_conduit._spellbook._remove_contracted_index(index_id)
                 try:
                     contract.cleanup()
                 except Exception as e:
@@ -62528,6 +62762,45 @@ class ConduitWard(Cleanable):
                 f"Spell '{spell.spell_name}' is not owned by this conduit, cannot contract it."
             )
 
+    def _permission_for_version(
+            self,
+            spell: Spell,
+            asked: Permissions,
+            *,
+            lower_allowed: bool = False,
+    ) -> Optional[Permissions]:
+        """
+        Internal
+
+        What a link that asks `asked` hands this owned version over with, or None when the version isn't lent (D90).
+
+        `whitelist_all` hands over every version for what is asked. Otherwise a version bound with `block` is never
+        handed over, and one whose own permission is below what is asked (`read` on a `create` link) isn't either,
+        unless `lower_allowed`, as for borrow all, where it goes with its own lower permission.
+
+        Args:
+            spell: A version that this ward's conduit owns.
+            asked: The permission that the link asks for, `read` or `create`.
+            lower_allowed: Whether a version below `asked` goes with its own permission.
+
+        Returns:
+            Optional[Permissions]: The permission the borrower gets, or None.
+
+        Raises:
+            RuntimeError: If the spell's permissions are undefined.
+
+        Threading:
+            Reads the policy and the spell's permission; takes no lock.
+        """
+        if self._policy == Policies.whitelist_all:
+            return asked
+        own = self._get_spell_permissions(spell)
+        if own == Permissions.block:
+            return None
+        if asked == Permissions.create and own != Permissions.create:
+            return own if lower_allowed else None
+        return asked
+
     def _add_spell_to_contract(
             self,
             *,
@@ -62614,7 +62887,7 @@ class ConduitWard(Cleanable):
         # index-link. Defer to the index: a matching permission is a no-op; a request
         # to change the permission individually is refused.
         governing_index = self._find_governing_index_link(contract, spell_id)
-        if governing_index is not None:
+        if governing_index is not None and not self._is_borrow_all_only(governing_index):
             if governing_index.permissions != permissions_enum:
                 raise RuntimeError(
                     f"Spell '{spell_id}' is a member of index-link contract "
@@ -62789,12 +63062,17 @@ class ConduitWard(Cleanable):
             permissions: str = "create",
             aetheric_frame: str = "default",
             reason: DetailReason = DetailReason.manual,
+            moving: bool = False,
+            lower_allowed: bool = False,
+            sources: Optional[Set[str]] = None,
     ) -> bool:
         """
         Internal
 
         Link a whole SpellIndex into the contract with `conduit` as an
-        index-link: the borrower follows the index, not a captured version. Mirrors
+        index-link: the borrower follows the index, not a captured version. Every
+        version that the lender hands over for this permission is lent, and no
+        other (D90, `_permission_for_version`). Mirrors
         `_add_spell_to_contract`, but is identified by `index.id`, records an
         `IndexDetail` whose head is `index.selected_spell_id`, and registers the
         concrete index on the borrower spellbook via `_add_contracted_index`.
@@ -62806,13 +63084,20 @@ class ConduitWard(Cleanable):
             permissions: Permission to grant (default create).
             aetheric_frame: Frame to resolve entities in.
             reason: Why this index detail exists.
+            moving: A transfer moves a link that exists; its active version isn't
+                checked, and the borrower has nothing active while it may not go (D86).
+            lower_allowed: Lend versions below `permissions` with their own, as borrow all
+                had lent them on a link that a transfer moves.
+            sources: The reasons of the link when a rollback puts it back; a hand link's
+                own reason is the index's id.
 
         Returns:
             bool: True on success.
 
         Raises:
             RuntimeError: If no contract exists with the conduit, the index is not an
-                active owned index of the conduit, or eligibility fails.
+                active owned index of the conduit, or, outside a move, its active
+                version fails eligibility.
         """
         self.check_cleaned()
         permissions_enum = EnumHelpers.convert_enum_and_check(permissions, Permissions)
@@ -62850,7 +63135,8 @@ class ConduitWard(Cleanable):
             raise RuntimeError(
                 f"Index '{index.id}' is not an active owned index of conduit '{conduit_id}'."
             )
-        self._check_spell_if_eligible(active_spell, conduit, permissions_enum)
+        if not moving:
+            self._check_spell_if_eligible(active_spell, conduit, permissions_enum)
 
         added_new = False
         with contract._lock:
@@ -62860,6 +63146,8 @@ class ConduitWard(Cleanable):
                 permissions=permissions_enum,
                 contract_type=ContractTypes.received,
                 reason=reason,
+                # A hand link's own reason, which keeps it when borrow all ends on the same index (#565).
+                sources=set(sources) if sources else {index.id},
             )
             added_new = contract._add_index(conduit._conduit_ward, index_detail)
 
@@ -62902,10 +63190,11 @@ class ConduitWard(Cleanable):
         owner_book = conduit._spellbook
         for member_id in index.spells_in_index():
             member_spell = owner_book._get_owned_spell(member_id)
-            if member_spell is not None:
-                self._contract_member_spell(
-                    contract, owner_ward, member_spell, permissions_enum, reason,
-                )
+            if member_spell is None:
+                continue
+            granted = owner_ward._permission_for_version(member_spell, permissions_enum, lower_allowed=lower_allowed)
+            if granted is not None:
+                self._contract_member_spell(contract, owner_ward, member_spell, granted, reason)
         return True
 
     def _remove_index_from_contract(
@@ -63039,6 +63328,8 @@ class ConduitWard(Cleanable):
         Per-receiver calls are idempotent (the borrower spellbook no-ops when it is
         not holding the id), so a receiver that has not yet been given the new
         version is simply skipped until it is contracted (the eager-contract slice).
+        A version that may not go over a link is not handed over (D90): the receiver
+        has nothing active for the index until an allowed version is.
 
         Args:
             index: The notched SpellIndex.
@@ -63081,8 +63372,21 @@ class ConduitWard(Cleanable):
                 # Eager follow: ensure the receiver holds the new active member, minting
                 # the contracted copy if it has never seen this version.
                 new_spell = self._conduit._spellbook.spells.get(index)
-                if new_spell is not None:
-                    receiver_book._ensure_contracted_active(new_spell, owner_conduit_id)
+                if new_spell is None:
+                    continue
+                lent_by_all = BorrowAllWay.indexes.mark in index_detail.sources
+                granted = self._permission_for_version(new_spell, index_detail.permissions, lower_allowed=lent_by_all)
+                if granted is None:
+                    continue
+                # A version that the link didn't record, kept out when it was added, is recorded as it goes (D90).
+                with contract._lock:
+                    recorded = contract._get_detail_map(self).get(new_spell.spell_id) is not None
+                if not recorded:
+                    self._contract_member_spell(
+                        contract, self, new_spell, granted, DetailReason.manual,
+                        root_spell_id=BorrowAllWay.indexes.mark if lent_by_all else None,
+                    )
+                receiver_book._ensure_contracted_active(new_spell, owner_conduit_id)
         # Record: subscription heads moved on these contracts.
         for record_contract in record_affected_contracts:
             self._emit_contract_record(record_contract)
@@ -63148,6 +63452,7 @@ class ConduitWard(Cleanable):
             member_spell: Spell,
             permission: Permissions,
             reason: DetailReason,
+            root_spell_id: Optional[str] = None,
     ) -> bool:
         """
         Internal
@@ -63166,6 +63471,7 @@ class ConduitWard(Cleanable):
             member_spell: The owned member spell to contract.
             permission: Permission to grant (the index-link's permission).
             reason: Why this detail exists.
+            root_spell_id: A mark the loan carries, such as borrow all's; None for none.
 
         Returns:
             None. Idempotent: `contract._add` merges when the member Detail already
@@ -63176,7 +63482,9 @@ class ConduitWard(Cleanable):
             releasing it. (cross_object_lock_gaps, 0.2.8231)
         """
         self.check_cleaned()
-        detail = self._create_detail(member_spell, permission, ContractTypes.received, reason=reason)
+        detail = self._create_detail(
+            member_spell, permission, ContractTypes.received, reason=reason, root_spell_id=root_spell_id,
+        )
         # Under the contract lock, as _uncontract_member_spell removes under it: a borrower's contract
         # inspection walks this detail map under that lock (cross_object_lock_gaps, 0.2.8231).
         with contract._lock:
@@ -63205,8 +63513,9 @@ class ConduitWard(Cleanable):
         spell Detail on the owner side and untrack the borrower's contracted copy.
         Also the per-contract removal of a disposed version, a version grant included
         (`_emit_spell_disposed`; cleanup_releases_contracts_2026_10_19, 0.2.8261).
-        Idempotent on the owner side; the borrower's removal raises when its Book holds
-        no entry for the version (`Spellbook._remove_contracted_spell`).
+        A version that was never lent (kept out by D90) has no Detail and no borrowed
+        copy, and nothing is asked of the borrower. With a Detail and no copy, the
+        borrower's removal still raises (`Spellbook._remove_contracted_spell`).
 
         Args:
             contract: The contract carrying the index link.
@@ -63217,8 +63526,9 @@ class ConduitWard(Cleanable):
         with contract._lock:
             detail = contract._get_detail_map(owner_ward).get(member_id)
             contract._remove(owner_ward, member_id)
-        if detail is not None:
-            detail.cleanup()
+        if detail is None:
+            return
+        detail.cleanup()
         borrower = contract._get_peer(owner_ward)._conduit
         if borrower is not None and borrower._spellbook is not None:
             borrower._spellbook._remove_contracted_spell(member_id, owner_ward._conduit._id)
@@ -63229,7 +63539,8 @@ class ConduitWard(Cleanable):
 
         Owner-side emission when a member is added to a SpellIndex shared by index link: for
         every index-link contract covering the index, issue a per-member spell
-        contract for the new member, of the index-link's permission. Idempotent.
+        contract for the new member, of the index-link's permission, when the
+        member may go over that link (D90, `_permission_for_version`). Idempotent.
 
         Args:
             index: The SpellIndex that gained a member.
@@ -63250,16 +63561,24 @@ class ConduitWard(Cleanable):
         if member_spell is None:
             return
         index_id = index.id
+        borrowers_of_all = False
         # Under this ward's lock: link and sever write _contracts under it, and this emission runs outside any
         # transaction window, so the mediator does not order it against them (cross_object_lock_gaps, 0.2.8231).
         with self._lock:
             for contract in self._contracts.values():
+                borrowers_of_all = borrowers_of_all or bool(contract._get_borrow_all_map(self))
                 index_detail = contract._get_index_detail_map(self).get(index_id)
-                if index_detail is None:
+                if index_detail is None or BorrowAllWay.indexes.mark in index_detail.sources:
                     continue
-                self._contract_member_spell(
-                    contract, self, member_spell, index_detail.permissions, DetailReason.manual,
-                )
+                granted = self._permission_for_version(member_spell, index_detail.permissions)
+                if granted is not None:
+                    self._contract_member_spell(contract, self, member_spell, granted, DetailReason.manual)
+        # A borrower of all takes it its own way, outside this ward's lock: it takes its own ward's.
+        refused = self._lend_to_borrowers_of_all([member_spell]) if borrowers_of_all else []
+        if refused:
+            raise RuntimeError(
+                "The version is bound, but these borrowers of all weren't given it: " + "; ".join(refused)
+            )
 
     def _emit_index_member_removed(self, index_id: str, member_id: str) -> None:
         """
@@ -63294,6 +63613,16 @@ class ConduitWard(Cleanable):
                 # The index dropped this member; eagerly remove its per-member contract
                 # (and the borrower's copy). Idempotent -- a no-op if it was never mapped.
                 self._uncontract_member_spell(contract, self, member_id)
+
+        # The version has its own index now, or joins another one: a borrower of all takes it there (#565).
+        moved = self._conduit._spellbook._get_owned_spell(member_id)
+        if moved is None:
+            return
+        refused = self._lend_to_borrowers_of_all([moved])
+        if refused:
+            raise RuntimeError(
+                "The version has moved, but these borrowers of all weren't given it: " + "; ".join(refused)
+            )
 
     def _emit_spell_disposed(self, spell_id: str) -> None:
         """
@@ -63351,6 +63680,485 @@ class ConduitWard(Cleanable):
         # Record: the disposed version left these contracts.
         for record_contract in record_affected_contracts:
             self._emit_contract_record(record_contract)
+
+    #region Borrow all
+
+    @staticmethod
+    def _is_borrow_all_only(index_detail: IndexDetail) -> bool:
+        """
+        Internal
+
+        Tell whether only borrow all asks for this index link (#565), so that a hand ask for a member is its own.
+
+        Args:
+            index_detail: The index link.
+
+        Returns:
+            bool: True when it has reasons and each of them is a borrow all mark.
+        """
+        return bool(index_detail.sources) and all(BorrowAllWay.is_mark(reason) for reason in index_detail.sources)
+
+    def _borrow_all(
+            self,
+            way: BorrowAllWay,
+            *,
+            conduit: Optional[Conduit] = None,
+            conduit_id: Optional[str] = None,
+            permissions: str = "create",
+            aetheric_frame: str = "default",
+    ) -> bool:
+        """
+        Internal
+
+        Borrow all from a linked conduit, by SpellIndex or by spell id (#565).
+
+        The link records the way and its permission first, then everything that the lender owns is lent: with
+        `indexes` every SpellIndex and each version of it, with `spell_ids` every version by its own id. What the
+        lender gets later is lent by `_lend_to_borrowers_of_all`. Each loan carries the way's mark beside any reason
+        of its own. A version bound with `block` stays out unless the lender is `whitelist_all`, and one whose
+        permission is below what is asked comes with its own (D90, `_permission_for_version`).
+
+        Args:
+            way: `BorrowAllWay.indexes` or `BorrowAllWay.spell_ids`.
+            conduit: The lender, or give `conduit_id`.
+            conduit_id: The lender's id.
+            permissions: `create` or `read`, what each loan asks for.
+            aetheric_frame: The frame to resolve the lender in.
+
+        Returns:
+            bool: True, also when the way was on already with the same permission.
+
+        Raises:
+            RuntimeError: Without a link to the lender; for `block`; when the way is on with another permission; or
+                when one loan fails, and then the way is off again and nothing that it brought stays.
+
+        Threading:
+            The way is recorded under this ward's lock and the contract lock before the lender's versions are
+            listed, and a bind publishes its version before it announces it, so a bind beside this arrives exactly
+            once: a loan asked twice stays one. Runs inside the caller's link transaction.
+        """
+        self.check_cleaned()
+        permission = EnumHelpers.convert_enum_and_check(permissions, Permissions)
+        conduit_id, conduit = self._check_conduit_id_and_conduit(conduit, conduit_id, aetheric_frame)
+        contract = self._find_contract_by_id(conduit_id)
+        if contract is None:
+            raise RuntimeError(
+                f"No contract found for conduit ID '{conduit_id}'. Please link to this conduit before borrowing all "
+                "from it."
+            )
+        if permission == Permissions.block:
+            raise RuntimeError(
+                "Cannot borrow all with block permissions: `block` is nothing that a borrow can ask for. Ask for "
+                "create or read."
+            )
+        lender_ward = conduit._conduit_ward
+        with self._lock:
+            with contract._lock:
+                switched = contract._get_borrow_all_map(lender_ward)
+                held = switched.get(way)
+                if held is not None:
+                    if held != permission:
+                        raise RuntimeError(
+                            f"Borrow all by {way.value} from conduit '{conduit_id}' is on with '{held.name}'; call "
+                            f"stop_borrowing_all before asking for '{permission.name}'."
+                        )
+                    return True
+                switched[way] = permission
+        versions = lender_ward._owned_versions()
+        if way is BorrowAllWay.indexes:
+            versions = list({spell.spell_index.id: spell for spell in versions}.values())
+        for spell in versions:
+            try:
+                self._lend_under_way(contract, lender_ward, spell, way, permission)
+            except (RuntimeError, ValueError, KeyError) as error:
+                self._end_borrow_all_loans(contract, lender_ward, (way,))
+                raise RuntimeError(
+                    f"Borrow all from conduit '{conduit_id}' was not switched on: '{spell.spell_name}' couldn't be "
+                    f"lent: {error}"
+                ) from error
+        self._emit_contract_record(contract)
+        return True
+
+    def _stop_borrowing_all(
+            self,
+            *,
+            conduit: Optional[Conduit] = None,
+            conduit_id: Optional[str] = None,
+            aetheric_frame: str = "default",
+    ) -> bool:
+        """
+        Internal
+
+        Switch borrow all off, both ways, for one lender, and give back what only borrow all brought (#565).
+
+        Args:
+            conduit: The lender, or give `conduit_id`.
+            conduit_id: The lender's id.
+            aetheric_frame: The frame to resolve the lender in.
+
+        Returns:
+            bool: True when a way was on; False when borrow all was off already.
+
+        Raises:
+            RuntimeError: Without a link to the lender.
+        """
+        self.check_cleaned()
+        conduit_id, conduit = self._check_conduit_id_and_conduit(conduit, conduit_id, aetheric_frame)
+        contract = self._find_contract_by_id(conduit_id)
+        if contract is None:
+            raise RuntimeError(f"No contract found for conduit ID '{conduit_id}'.")
+        lender_ward = conduit._conduit_ward
+        with contract._lock:
+            ways = tuple(contract._get_borrow_all_map(lender_ward))
+        if not ways:
+            return False
+        self._end_borrow_all_loans(contract, lender_ward, ways)
+        return True
+
+    def _refuse_while_borrowing_all(
+            self,
+            *,
+            conduit: Optional[Conduit] = None,
+            conduit_id: Optional[str] = None,
+            aetheric_frame: str = "default",
+    ) -> None:
+        """
+        Internal
+
+        Refuse giving a loan back by hand while borrow all is on for its lender (#565).
+
+        Args:
+            conduit: The lender, or give `conduit_id`.
+            conduit_id: The lender's id.
+            aetheric_frame: The frame to resolve the lender in.
+
+        Raises:
+            RuntimeError: While a way is on; the message says to stop borrowing all first. A missing link is left
+                to the removal, which reports it.
+        """
+        conduit_id, conduit = self._check_conduit_id_and_conduit(conduit, conduit_id, aetheric_frame)
+        contract = self._find_contract_by_id(conduit_id)
+        if contract is None:
+            return
+        with contract._lock:
+            switched = contract._get_borrow_all_map(conduit._conduit_ward)
+            if not switched:
+                return
+            ways = ", ".join(way.value for way in switched)
+        raise RuntimeError(
+            f"This conduit borrows all from conduit '{conduit_id}' (by {ways}), so nothing of it can be given back "
+            "on its own. Call stop_borrowing_all first."
+        )
+
+    def _owned_versions(self) -> List[Spell]:
+        """
+        Internal
+
+        Every version that this ward's conduit owns, active or parked, as borrow all lists them (#565).
+
+        Returns:
+            List[Spell]: A copy.
+
+        Threading:
+            Copies each of the Book's maps in one step, the active one under the Book's lock: a bind may add to them
+            beside this call, and a version added later is announced to borrowers of all on its own.
+        """
+        spellbook = self._conduit._spellbook
+        with spellbook._lock:
+            active = list(spellbook._spells.values())
+        return active + list(spellbook._inactive_spells.values())
+
+    def _lend_to_borrowers_of_all(self, spells: Collection[Spell]) -> List[str]:
+        """
+        Internal
+
+        Lend versions that this conduit has just got to every conduit that borrows all from it (#565).
+
+        Each borrower takes them the way it borrows all: the version's SpellIndex, or the version by its own id. A
+        loan that fails is reported and the others go on, as the versions are this conduit's already.
+
+        Args:
+            spells: Versions that this conduit owns now.
+
+        Returns:
+            List[str]: One line for each loan that failed, naming the version, the borrower and why; [] when all
+                went.
+
+        Threading:
+            The borrowers are listed under this ward's lock, then each one borrows under its own ward lock and the
+            contract lock, so that a stop or a link's end beside this leaves nothing behind.
+        """
+        self.check_cleaned()
+        with self._lock:
+            borrowers = [
+                (contract, contract._get_peer(self))
+                for contract in self._contracts.values()
+                if contract._get_borrow_all_map(self)
+            ]
+        refused: List[str] = []
+        for contract, borrower_ward in borrowers:
+            for spell in spells:
+                try:
+                    borrower_ward._lend_under_borrow_all(contract, self, spell)
+                except (RuntimeError, ValueError, KeyError) as error:
+                    refused.append(
+                        f"'{spell.spell_name}' (spell_id {spell.spell_id}) to conduit "
+                        f"'{borrower_ward._conduit._name}' ({borrower_ward._id}): {error}"
+                    )
+            if not borrower_ward._cleaned:
+                borrower_ward._emit_contract_record(contract)
+        return refused
+
+    def _lend_moved_to_borrowers_of_all(self, index: SpellIndex, dependencies: Collection[str]) -> None:
+        """
+        Internal
+
+        After a transfer to this ward's conduit, lend what moved to every conduit that borrows all from it (#565).
+
+        The moved index, and each dependency that this conduit owns now; lending a version that a borrower already
+        has changes nothing.
+
+        Args:
+            index: The moved SpellIndex, with every version.
+            dependencies: The dependency spell ids of the transfer's preflight.
+
+        Raises:
+            RuntimeError: When a borrower couldn't be given a version; the transfer stands.
+        """
+        book = self._conduit._spellbook
+        indexes = [index]
+        for dependency_id in dependencies:
+            moved = book._get_owned_spell(dependency_id)
+            if moved is not None:
+                indexes.append(moved.spell_index)
+        spells = [
+            spell for moved_index in indexes for spell in map(book._get_owned_spell, moved_index.spells_in_index())
+            if spell is not None
+        ]
+        refused = self._lend_to_borrowers_of_all(spells)
+        if refused:
+            raise RuntimeError(
+                "Ownership was transferred, but these borrowers of all weren't given it: " + "; ".join(refused)
+            )
+
+    def _lend_under_borrow_all(self, contract: Contract, lender_ward: "ConduitWard", spell: Spell) -> None:
+        """
+        Internal
+
+        Take a version that the lender has, under each way that this ward borrows all from it (#565).
+
+        Args:
+            contract: The link to the lender.
+            lender_ward: The lender's ward.
+            spell: A version that the lender owns.
+
+        Raises:
+            RuntimeError: When the Book or the link refuses the loan.
+        """
+        if self._cleaned or contract._cleaned:
+            return
+        with contract._lock:
+            if contract._cleaned:
+                return
+            switched = dict(contract._get_borrow_all_map(lender_ward))
+        for way, permission in switched.items():
+            self._lend_under_way(contract, lender_ward, spell, way, permission)
+
+    def _lend_under_way(
+            self,
+            contract: Contract,
+            lender_ward: "ConduitWard",
+            spell: Spell,
+            way: BorrowAllWay,
+            permission: Permissions,
+    ) -> None:
+        """
+        Internal
+
+        Take one version under one way of borrow all: its whole SpellIndex, or the version by its id.
+
+        Args:
+            contract: The link to the lender.
+            lender_ward: The lender's ward.
+            spell: A version that the lender owns.
+            way: The way.
+            permission: The permission that way asks for.
+        """
+        if way is BorrowAllWay.indexes:
+            self._lend_index_under_all(contract, lender_ward, spell.spell_index, permission)
+            return
+        granted = lender_ward._permission_for_version(spell, permission, lower_allowed=True)
+        if granted is not None:
+            self._lend_version(contract, lender_ward, spell, granted, way)
+
+    def _lend_index_under_all(
+            self,
+            contract: Contract,
+            lender_ward: "ConduitWard",
+            index: SpellIndex,
+            permission: Permissions,
+    ) -> None:
+        """
+        Internal
+
+        Borrow a whole SpellIndex under borrow all: the index link, marked, and each version that may go.
+
+        An index link that exists, by hand or by borrow all, keeps its permission and gets the mark. A link is made
+        also when the active version may not go: the borrower then has nothing active until an allowed one is.
+
+        Args:
+            contract: The link to the lender.
+            lender_ward: The lender's ward.
+            index: The lender's SpellIndex.
+            permission: The permission borrow all asks for.
+        """
+        way = BorrowAllWay.indexes
+        with self._lock:
+            if self._cleaned:
+                return
+            with contract._lock:
+                if contract._cleaned or way not in contract._get_borrow_all_map(lender_ward):
+                    return
+                held = contract._get_index_detail_map(lender_ward).get(index.id)
+                if held is not None:
+                    held.add_source(way.mark)
+                else:
+                    contract._add_index(lender_ward, IndexDetail(
+                        spell_index=index,
+                        selected_spell_id=index.selected_spell_id,
+                        permissions=permission,
+                        contract_type=ContractTypes.received,
+                        reason=DetailReason.manual,
+                        sources={way.mark},
+                    ))
+            self._conduit._spellbook._add_contracted_index(index)
+        lender_book = lender_ward._conduit._spellbook
+        for member_id in index.spells_in_index():
+            member = lender_book._get_owned_spell(member_id)
+            if member is None:
+                continue
+            granted = lender_ward._permission_for_version(member, permission, lower_allowed=True)
+            if granted is not None:
+                self._lend_version(contract, lender_ward, member, granted, way)
+
+    def _lend_version(
+            self,
+            contract: Contract,
+            lender_ward: "ConduitWard",
+            spell: Spell,
+            permission: Permissions,
+            way: BorrowAllWay,
+    ) -> None:
+        """
+        Internal
+
+        Borrow one version under borrow all: the loan's Detail and the Book's copy, active or parked as the version is.
+
+        A loan that exists, by hand or by the other way, keeps its permission and gets the way's mark beside its own
+        reasons. Nothing happens when the way has been switched off or the link has ended meanwhile.
+
+        Args:
+            contract: The link to the lender.
+            lender_ward: The lender's ward.
+            spell: The version.
+            permission: What the loan grants.
+            way: The way it comes by.
+
+        Raises:
+            RuntimeError: When the Book refuses the copy; the Detail is taken back.
+
+        Threading:
+            Holds this ward's lock while it writes the Detail (under the contract lock too) and the copy, so that a
+            stop or a sever, which need that lock, see both or neither.
+        """
+        lender_id = lender_ward._conduit._id
+        with self._lock:
+            if self._cleaned:
+                return
+            with contract._lock:
+                if contract._cleaned or way not in contract._get_borrow_all_map(lender_ward):
+                    return
+                held = contract._get_detail_map(lender_ward).get(spell.spell_id)
+                if held is not None:
+                    held.add_source(way.mark)
+                    return
+                detail = self._create_detail(
+                    spell, permission, ContractTypes.received, reason=DetailReason.manual, root_spell_id=way.mark,
+                )
+                contract._add(lender_ward, detail)
+            book = self._conduit._spellbook
+            try:
+                if spell._active:
+                    book._add_contracted_spell(spell, lender_id)
+                else:
+                    book._add_inactive_contracted_spell(spell, lender_id)
+            except BaseException:
+                # The loan goes back and the error goes on, so that no Detail stays without a copy.
+                with contract._lock:
+                    contract._remove(lender_ward, spell.spell_id)
+                detail.cleanup()
+                raise
+            self._conduit._transaction_identity.register_provider_conduit(lender_id)
+            contract_key = book._make_spell_key(spell.spellframe, spell.spell_name, spell.binding_name)
+        self._invalidate_contract_consumers((contract_key,))
+
+    def _end_borrow_all_loans(
+            self,
+            contract: Contract,
+            lender_ward: "ConduitWard",
+            ways: Collection[BorrowAllWay],
+    ) -> None:
+        """
+        Internal
+
+        Switch these ways of borrow all off and give back what only they brought; the link stays (#565).
+
+        A loan with a reason of its own (asked by hand, a dependency, a cluster), and a version that a remaining index
+        link holds, stays; only the ways' marks leave it.
+
+        Args:
+            contract: The link to the lender.
+            lender_ward: The lender's ward.
+            ways: The ways to end.
+        """
+        marks = {way.mark for way in ways}
+        lender_id = lender_ward._conduit._id
+        given_back: Set[Tuple[str, str]] = set()
+        with self._lock:
+            if self._cleaned:
+                return
+            book = self._conduit._spellbook
+            with contract._lock:
+                if contract._cleaned:
+                    return
+                ended = contract._end_borrow_all(lender_ward, ways)
+                lent = contract._get_detail_map(lender_ward)
+                for spell_id, detail in list(lent.items()):
+                    held = marks & detail.sources if detail.sources else set()
+                    if not held:
+                        continue
+                    for mark in held:
+                        detail.remove_source(mark)
+                    if detail.sources or self._find_governing_index_link(contract, spell_id) is not None:
+                        continue
+                    signature = detail.spell_index.binding_signature
+                    if signature is not None:
+                        given_back.add((signature[1], signature[2]))
+                    if book._find_contracted_spell_by_id(spell_id, lender_id) is not None:
+                        book._remove_contracted_spell(spell_id, lender_id)
+                    del lent[spell_id]
+                    detail.cleanup()
+                for index_detail in ended:
+                    book._remove_contracted_index(index_detail.index_id)
+                    index_detail.cleanup()
+                emptied = not lent
+            if emptied:
+                self._conduit._transaction_identity.unregister_provider_conduit(lender_id)
+        if given_back:
+            self._invalidate_contract_consumers(given_back)
+        self._emit_contract_record(contract)
+
+    #endregion Borrow all
 
     def _find_governing_index_link(self, contract: Contract, spell_id: str) -> Optional[IndexDetail]:
         """
@@ -63520,9 +64328,9 @@ class ConduitWard(Cleanable):
 
     def _is_contract_empty(self, contract: Contract) -> bool:
         """
-        Determine if a contract has any remaining details on either side.
+        Determine if a contract has any remaining details, or borrow all on, on either side.
         """
-        return (not contract._details_a) and (not contract._details_b)
+        return not (contract._details_a or contract._details_b or contract._borrow_all_a or contract._borrow_all_b)
 
     def _remove_root_from_contracts(
             self,
@@ -64430,6 +65238,11 @@ class ConduitWard(Cleanable):
                         mask=True, groups=self._log_groups, system_groups=self._log_sysgroups,
                     )
                     raise
+                # Giving everything back ends borrow all both ways (#565), so nothing is lent again later.
+                for lender_ward, borrower_ward in ((ward_a, ward_b), (ward_b, ward_a)):
+                    for index_detail in contract._end_borrow_all(lender_ward, tuple(BorrowAllWay)):
+                        borrower_ward._conduit._spellbook._remove_contracted_index(index_detail.index_id)
+                        index_detail.cleanup()
                 contract._clear_contract()
             if self_borrows_from_target:
                 self._conduit._transaction_identity.unregister_provider_conduit(
@@ -64908,17 +65721,65 @@ class ConduitWard(Cleanable):
 END FILE: src/melder/aether/conduit/conduit_ward/conduit_ward.py
 ================================================================================
 ================================================================================
-BEGIN FILE: src/melder/aether/conduit/conduit_ward/contract/contract.py
-CONTENT SHA256: a5c9ed38256535da4a48bd022104c640d513eab597e8c9dc36c0a9aff7644ece
+BEGIN FILE: src/melder/aether/conduit/conduit_ward/contract/borrow_all_way.py
+CONTENT SHA256: d57b77e469e22d598b8c26efbd2e4fed4850c447b110970f9981994a4825630b
 SOURCE ENCODING: utf-8
 ================================================================================
-from typing import Optional, Any, Dict, ClassVar
+from enum import StrEnum
+
+
+class BorrowAllWay(StrEnum):
+    """
+    The two ways a conduit borrows all from another it is linked to (#565): by SpellIndex or by spell id.
+
+    Contract:
+        - `indexes` borrows every SpellIndex of the lender, so the borrower follows its notches and index moves.
+        - `spell_ids` borrows every version the lender owns, each by its own id, so what is held stays held.
+        - `mark` is the reason that the loans made under a way carry, beside any reason of their own. It holds no
+          ids, so it reads the same after a load.
+    """
+
+    indexes = "indexes"
+    spell_ids = "spell_ids"
+
+    @property
+    def mark(self) -> str:
+        """
+        The reason that this way's loans carry.
+
+        Returns:
+            str: "borrow_all:<way>".
+        """
+        return f"borrow_all:{self.value}"
+
+    @staticmethod
+    def is_mark(reason: str) -> bool:
+        """
+        Tell whether a loan's reason is one that borrow all gave it.
+
+        Args:
+            reason: A reason of a contract detail.
+
+        Returns:
+            bool: True for a mark of either way.
+        """
+        return reason.startswith("borrow_all:")
+================================================================================
+END FILE: src/melder/aether/conduit/conduit_ward/contract/borrow_all_way.py
+================================================================================
+================================================================================
+BEGIN FILE: src/melder/aether/conduit/conduit_ward/contract/contract.py
+CONTENT SHA256: c1bfb7da537235a4d3609c322ddfafd6f68811b7c9554ff369a366d0714d4c8c
+SOURCE ENCODING: utf-8
+================================================================================
+from typing import Optional, Any, Dict, ClassVar, Collection, List
 from threading import RLock
 from types import TracebackType
 
 
 
 # Melder imports
+from melder.aether.conduit.conduit_ward.contract.borrow_all_way import BorrowAllWay
 from melder.aether.conduit.conduit_ward.contract.details import Detail, IndexDetail
 from melder.aether.conduit.conduit_ward.contract.detail_reason import DetailReason
 from melder.aether.conduit.conduit_ward.contract.contract_types.contract_types import ContractTypes
@@ -64951,15 +65812,16 @@ class Contract(Cleanable):
     Owned State:
         One `RLock`, a stable `IDBuilder` id, the two ward references, and FOUR
         maps - not two. Each side owns both a `Detail` map keyed by spell_id
-        and an `IndexDetail` map keyed by index_id.
+        and an `IndexDetail` map keyed by index_id. Since 0.2.8384 each side also
+        keeps which ways its peer borrows all from it (`BorrowAllWay`, #565).
 
     Contract:
         - Symmetric at the pair level, but never a shared table: each ward's
           view is stored separately and either side may grant or revoke
           independently.
-        - The `_details_a` / `_details_b` naming is BORROW-DIRECTIONAL and
-          reads backwards at first glance: `_details_a` holds what ward A
-          borrowed FROM ward B.
+        - Every map is keyed by the LENDER's ward: `_details_a` holds what ward A
+          lends to ward B, and `_borrow_all_a` how ward B borrows all from ward A
+          (corrected 2026-12-30: this line and the field comments said the reverse).
         - Cleanup is idempotent; it clears both detail maps, nulls the ward
           references, and marks the contract unusable.
 
@@ -65008,6 +65870,8 @@ class Contract(Cleanable):
         "_details_b",
         "_index_details_a",
         "_index_details_b",
+        "_borrow_all_a",
+        "_borrow_all_b",
         "_made_by_a_pull",
     ]
 
@@ -65035,13 +65899,17 @@ class Contract(Cleanable):
         self._ward_b: ConduitWard = ward_b
 
         # Each side stores its own view of spell permissions.
-        self._details_a: Dict[str, Detail] = {} # Borrowed from conduit b
-        self._details_b: Dict[str, Detail] = {} # Borrowed from conduit a
+        self._details_a: Dict[str, Detail] = {} # Lent by ward a to ward b
+        self._details_b: Dict[str, Detail] = {} # Lent by ward b to ward a
 
         # Index-link details: per-ward maps of index_id -> IndexDetail (SpellIndex
         # subscriptions; the borrower follows the index, not a captured version).
-        self._index_details_a: Dict[str, IndexDetail] = {} # Borrowed from conduit b
-        self._index_details_b: Dict[str, IndexDetail] = {} # Borrowed from conduit a
+        self._index_details_a: Dict[str, IndexDetail] = {} # Lent by ward a to ward b
+        self._index_details_b: Dict[str, IndexDetail] = {} # Lent by ward b to ward a
+
+        # Borrow all (#565): the ways in which the peer borrows all from that ward, each with its permission.
+        self._borrow_all_a: Dict[BorrowAllWay, Permissions] = {} # Ward b borrows all from ward a
+        self._borrow_all_b: Dict[BorrowAllWay, Permissions] = {} # Ward a borrows all from ward b
 
         # Whether only a pull with its dependencies has asked for this link (0.2.8370, GitHub #527). Such a link ends
         # with what a cluster has lent over it. Any other one only does when a conduit leaves the cluster.
@@ -65071,6 +65939,8 @@ class Contract(Cleanable):
             del self._details_b
             del self._index_details_a
             del self._index_details_b
+            del self._borrow_all_a
+            del self._borrow_all_b
 
     def _clean_up(self) -> None:
         """
@@ -65091,6 +65961,8 @@ class Contract(Cleanable):
         for index_detail in self._index_details_b.values():
             index_detail.cleanup()
         self._index_details_b.clear()
+        self._borrow_all_a.clear()
+        self._borrow_all_b.clear()
     #endregion Cleanup
 
 
@@ -65329,6 +66201,65 @@ class Contract(Cleanable):
             detail.cleanup()
             return True
         return False
+
+    def _get_borrow_all_map(self, ward: ConduitWard) -> Dict[BorrowAllWay, Permissions]:
+        """
+        Internal
+
+        The ways in which the peer of `ward` borrows all from it, each with the permission asked.
+
+        Args:
+            ward: The lender's ward.
+
+        Returns:
+            Dict[BorrowAllWay, Permissions]: The live map; empty when borrow all is off that way round.
+
+        Raises:
+            ValueError: If the ward is not one of this contract's.
+
+        Threading:
+            Read and write it under the contract lock.
+        """
+        if ward is self._ward_a:
+            return self._borrow_all_a
+        if ward is self._ward_b:
+            return self._borrow_all_b
+        raise ValueError("Invalid ward for contract access.")
+
+    def _end_borrow_all(self, ward: ConduitWard, ways: Collection[BorrowAllWay]) -> List[IndexDetail]:
+        """
+        Internal
+
+        Switch these ways of borrowing all from `ward` off and take their marks off its index links.
+
+        Args:
+            ward: The lender's ward.
+            ways: The ways to switch off.
+
+        Returns:
+            List[IndexDetail]: The index links that had no reason left, taken out of the map. The caller stops the
+                borrower's Book tracking them and cleans them.
+
+        Threading:
+            The caller holds the contract lock.
+        """
+        switched = self._get_borrow_all_map(ward)
+        marks = set()
+        for way in ways:
+            switched.pop(way, None)
+            marks.add(way.mark)
+        index_map = self._get_index_detail_map(ward)
+        ended: List[IndexDetail] = []
+        for index_id, index_detail in list(index_map.items()):
+            held = marks & index_detail.sources
+            if not held:
+                continue
+            for mark in held:
+                index_detail.remove_source(mark)
+            if not index_detail.sources:
+                del index_map[index_id]
+                ended.append(index_detail)
+        return ended
 
     def _clear_contract(self) -> None:
         """
@@ -66357,7 +67288,7 @@ END FILE: src/melder/aether/conduit/conduit_ward/policies/policies.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py
-CONTENT SHA256: 5df29a431d88d651c84d590eaf917c52341e9a13f53d4c281e34b137229f8e77
+CONTENT SHA256: 73edbb7197cd97c7b62dcfb4cb9f21765c9ed24446457eb469b4183f1061bb96
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -66386,6 +67317,7 @@ from melder.aether.spellbook.existence.existence import Existence
 from melder.utilities.helpers.ulid_factory import new_ulid
 from melder.utilities.synchronization.safeguard import SafeGuard
 from melder.aether.conduit.conduit_ward.contract.detail_reason import DetailReason
+from melder.aether.conduit.conduit_ward.contract.borrow_all_way import BorrowAllWay
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason import SpellStateChangeReason
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state import SpellState
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
@@ -67256,6 +68188,10 @@ class TransferOfOwnership(Cleanable):
                 # links on the target; severed links on the source).
                 self.target_conduit._emit_conduit_twin()
                 self.source_conduit._emit_conduit_twin()
+            # Borrowers of all of the new owner take what moved, as a late bind lends (#565).
+            self.target_conduit._conduit_ward._lend_moved_to_borrowers_of_all(
+                spell_obj.spell_index, summary["dependencies"],
+            )
         finally:
             self._rollback_actions.clear()
 
@@ -69151,8 +70087,13 @@ class TransferOfOwnership(Cleanable):
         index_detail = contract._get_index_detail_map(source_ward).get(index.id)
         if index_detail is not None:
             permissions, reason = index_detail.permissions, index_detail.reason
+            # A link borrow all made keeps the versions it had; at the new owner it is an ordinary link (#565).
+            lent_by_all = BorrowAllWay.indexes.mark in index_detail.sources
             self._end_index_loan(borrower_ward, borrower, index, permissions, reason, linked_by_owner)
-            self._give_index_back(borrower_ward, borrower, target, index, permissions, reason, linked_by_owner)
+            self._give_index_back(
+                borrower_ward, borrower, target, index, permissions, reason, linked_by_owner,
+                lower_allowed=lent_by_all,
+            )
             self._register_rollback(
                 partial(
                     self._take_back_unless_ended, borrower,
@@ -69207,7 +70148,9 @@ class TransferOfOwnership(Cleanable):
         self._register_share_restore(
             partial(self._restore_moved_share, borrower_ward, borrower, source, moved, spell)
         )
-        self._give_share_back(borrower_ward, target, moved, spell)
+        # Borrow all's marks stay with the old owner: at the new one the loan is an ordinary one (#565).
+        kept = tuple(root for root in own_roots if not BorrowAllWay.is_mark(root)) or (version,)
+        self._give_share_back(borrower_ward, target, dict(share, root_spell_ids=kept), spell)
         self._register_rollback(
             partial(
                 self._take_back_unless_ended, borrower,
@@ -69304,12 +70247,15 @@ class TransferOfOwnership(Cleanable):
             RuntimeError: When the ward refuses.
         """
         source = self.source_conduit
+        contract = borrower_ward._find_contract_by_id(source._id)
+        sources, member_sources = self._index_loan_reasons(contract, source._conduit_ward, index)
         borrower_ward._remove_index_from_contract(
             index_id=index.id, conduit=source, conduit_id=source._id, aetheric_frame=self._frame_name,
         )
         self._register_share_restore(
             partial(
                 self._give_index_back, borrower_ward, borrower, source, index, permissions, reason, linked_by_owner,
+                sources=sources, member_sources=member_sources,
             )
         )
 
@@ -69322,12 +70268,17 @@ class TransferOfOwnership(Cleanable):
             permissions: Permissions,
             reason: DetailReason,
             linked_by_owner: bool,
+            *,
+            lower_allowed: bool = False,
+            sources: Optional[Set[str]] = None,
+            member_sources: Optional[Dict[str, Set[str]]] = None,
     ) -> None:
         """
         Lend a borrower the whole index from an owner, linking first as the link had been made.
 
         Used to move an index loan to the new owner, and to give it back in the rollback. A borrower whose root has
-        ended is owed nothing.
+        ended is owed nothing. The active version isn't checked, since the link existed: a version that may not go
+        (D90) leaves the borrower nothing active until an allowed one is (D86).
 
         Args:
             borrower_ward: The borrower's ward, which pulls the index.
@@ -69337,6 +70288,9 @@ class TransferOfOwnership(Cleanable):
             permissions: The loan's permission.
             reason: The loan's reason.
             linked_by_owner: Whether the owner had made the link.
+            lower_allowed: Lend versions below `permissions` with their own, as borrow all had (#565).
+            sources: The reasons of the link as it was, for a rollback; None for an ordinary loan.
+            member_sources: The reasons of its versions as they were, for a rollback.
 
         Raises:
             RuntimeError: When a ward refuses the link or the loan.
@@ -69350,8 +70304,47 @@ class TransferOfOwnership(Cleanable):
                 borrower_ward._link(owner)
         borrower_ward._add_index_to_contract(
             index=index, conduit=owner, conduit_id=owner._id, permissions=permissions, reason=reason,
-            aetheric_frame=self._frame_name,
+            aetheric_frame=self._frame_name, moving=True,
+            lower_allowed=lower_allowed or any(BorrowAllWay.is_mark(source) for source in sources or ()),
+            sources=sources,
         )
+        if member_sources:
+            contract = borrower_ward._find_contract_by_id(owner._id)
+            with contract._lock:
+                lent = contract._get_detail_map(owner._conduit_ward)
+                for version, reasons in member_sources.items():
+                    if version in lent:
+                        for source in reasons:
+                            lent[version].add_source(source)
+
+    @staticmethod
+    def _index_loan_reasons(
+            contract: Optional[Contract],
+            owner_ward: ConduitWard,
+            index: SpellIndex,
+    ) -> Tuple[Set[str], Dict[str, Set[str]]]:
+        """
+        The reasons of an index loan and of its versions, as a rollback puts them back (borrow all's marks, #565).
+
+        Args:
+            contract: The borrower's contract with the owner, or None when it is gone.
+            owner_ward: The owner's ward.
+            index: The lent index.
+
+        Returns:
+            Tuple[Set[str], Dict[str, Set[str]]]: The link's reasons, and each version's that has some.
+        """
+        if contract is None:
+            return set(), {}
+        with contract._lock:
+            index_detail = contract._get_index_detail_map(owner_ward).get(index.id)
+            lent = contract._get_detail_map(owner_ward)
+            sources = set(index_detail.sources) if index_detail is not None else set()
+            members = {
+                version: set(lent[version].sources)
+                for version in index.spells_in_index() if version in lent and lent[version].sources
+            }
+        return sources, members
 
     def _version_spell(self, spell_obj: Spell, version: str) -> Spell:
         """
@@ -77840,7 +78833,7 @@ END FILE: src/melder/aether/conduit/meld/creation_context/creation_context_rebui
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/meld.py
-CONTENT SHA256: b69a4912e58af695f3ef770c6b375ea03a54e03d47bacd1fa0fab6e5a196d870
+CONTENT SHA256: 2852224c84d1caf9f76ef350ee7167cd40747af900bd696007767956fb468a13
 SOURCE ENCODING: utf-8
 ================================================================================
 from abc import ABC, abstractmethod
@@ -80808,6 +81801,9 @@ class Meld(Cleanable, ABC):
               `spell_index_id='<index id>'` when the index has an active version this Book can meld (its own, or
               borrowed through an index link), notch the version active (its own; the only remedy when its index
               has no active version), or wait for the lender's notch back (a granted version).
+            - When it isn't parked but is a version of an index this Book has something of from a lender, one
+              sentence says that this version itself isn't lent (`block`, too small a permission, or never
+              borrowed; D90).
             - Returns the error; the caller raises it. Mutates nothing.
 
         Args:
@@ -80833,6 +81829,13 @@ class Meld(Cleanable, ABC):
                     borrowed = True
                     break
         if parked is None:
+            for loaned in self._indexes_on_loan():
+                if loaned._has_spell_unless_cleaned(spell_id):
+                    return KeyError(
+                        f"{missing}. It is a version of SpellIndex {loaned.id}, which is on loan here, but this "
+                        "version isn't lent: one bound with `block`, or with less than the link asks, never is, and "
+                        "one borrowed by its id brings no other version of its index."
+                    )
             return KeyError(missing)
         spell_index = parked._spell_index_unless_cleaned()
         if spell_index is None:
@@ -81007,7 +82010,57 @@ class Meld(Cleanable, ABC):
         # 3) Not found anywhere
         raise KeyError(
             f"[MELD] No spell found for frame='{frame_key}', binding='{bind_key}'."
+            f"{self._withheld_version_note(lookup_key)}"
         )
+
+    def _indexes_on_loan(self) -> list["SpellIndex"]:
+        """
+        Every SpellIndex that this Book has something of from a lender: an index link, or a borrowed copy.
+
+        Returns:
+            list[SpellIndex]: The indexes that aren't cleaned, one more than once when several loans name it.
+
+        Threading:
+            Runs only on a miss. Copies each borrowed map in one step and takes no Book lock.
+        """
+        spellbook = self._spellbook
+        indexes = list(spellbook._contracted_indexes.values())
+        for loans in (spellbook._contracted_spells_by_id, spellbook._inactive_contracted_spells):
+            for copies in list(loans.values()):
+                indexes.extend(spell._spell_index_unless_cleaned() for spell in list(copies.values()))
+        return [index for index in indexes if index is not None and not index._cleaned]
+
+    def _withheld_version_note(self, lookup_key: tuple[str, str]) -> str:
+        """
+        Why a name may miss although something of its index is on loan: the lender's active version isn't lent.
+
+        Args:
+            lookup_key: The (frame_key, binding_name) that missed.
+
+        Returns:
+            str: A sentence to add to the miss, or "" when no index on loan serves that address.
+
+        Threading:
+            Runs only on a miss. See `_indexes_on_loan`.
+        """
+        spellbook = self._spellbook
+        for spell_index in self._indexes_on_loan():
+            signature = spell_index.binding_signature
+            if signature is None or (signature[1], signature[2]) != lookup_key:
+                continue
+            selected = spell_index.selected_spell_id
+            if any(
+                selected in copies
+                for loans in (spellbook._contracted_spells_by_id, spellbook._inactive_contracted_spells)
+                for copies in list(loans.values())
+            ):
+                continue
+            return (
+                f" This conduit has it on loan, but not the version its lender has active (spell_id {selected}). "
+                "A version bound with `block`, or with less than the link asks, isn't lent, and a version borrowed "
+                "by its id doesn't follow a notch. The lender can notch a lent version active."
+            )
+        return ""
 
     def _resolve_local_by_lookup_key(
             self,
@@ -103723,7 +104776,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/sha
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/site_plan_lowering.py
-CONTENT SHA256: cb42d48558feff32002a43f22d31cdf135e50261d29e868e58c22b518f33eab4
+CONTENT SHA256: c857b21ea40f108880ef543d6c447eb9413590dba66f3c712a0b1cbd67f36c4b
 SOURCE ENCODING: utf-8
 ================================================================================
 from types import FunctionType, MethodType
@@ -105248,10 +106301,10 @@ class SitePlanEmission(Cleanable):
         Return the missing inputs of kept step `index` that nobody supplies, in signature order.
 
         Contract:
-            - Two kinds are missing: an UNRESOLVED_INPUT parameter, and a
+            - Three kinds are missing: an UNRESOLVED_INPUT parameter, a
               SPELL_CONTRACT parameter without a dependency, whose contract no
               active spell fills in the Spellbook that compiles (0.2.8367, GitHub
-              #532).
+              #532), and a definition-only one (OVERRIDE_REQUIRED, #551).
             - A winning key supplies one. So does the payload that the parent's
               SpellMap or SpellContract hands down, by name or by position
               (0.2.8367, GitHub #536; until then only the winning keys counted).
@@ -105268,10 +106321,11 @@ class SitePlanEmission(Cleanable):
         handed_down = step.contract_payload or {}
         placed = len(handed_down.get("__args__") or ())
         unresolved = SocketKind._legacy_code(SocketKind.UNRESOLVED_INPUT)
+        definition = SocketKind._legacy_code(SocketKind.OVERRIDE_REQUIRED)
         contract = SocketKind._legacy_code(SocketKind.SPELL_CONTRACT)
         missing: List[str] = []
         for param in self._site_graph.sites[site_index].params:
-            if param.socket_kind_value != unresolved and (
+            if param.socket_kind_value not in (unresolved, definition) and (
                     param.socket_kind_value != contract or param.source_kind == "dependency"
             ):
                 continue
@@ -112334,11 +113388,14 @@ END FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/str
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/strategies/solo/compilers/solo_no_overrides_codegen_creation_compiler.py
-CONTENT SHA256: f9059ea56d9e663f00554aa8f5f15343c18683b3fe7007b0ab7a900587a468a0
+CONTENT SHA256: 3bd6606875a0b2751cf42285e7c3dc9b35913dc522b47798dc0078b79ba768e8
 SOURCE ENCODING: utf-8
 ================================================================================
+import inspect
+from annotationlib import Format
 from typing import Any, Callable, Optional, Tuple, Union
 
+from melder.aether.conduit.meld.contracts.spell_map import SpellMap
 from melder.aether.spellbook.spell_compiler.dag.socket_kind import SocketKind
 from melder.aether.spellbook.spell_compiler.executor_code_cache import (
     get_or_compile_executor_code,
@@ -112367,9 +113424,8 @@ def compile_solo_no_overrides_codegen_creation_executor(
         - Binds the established Spell disposal list directly into each fresh
           executor namespace, including when its code object is reused.
         - Binds `call_target` through `_call_target_for`: the raw spell callable,
-          or, when the spell has UNRESOLVED_INPUT or SPELL_CONTRACT sockets, a
-          decided call target that raises `UnresolvedInputError` for an unsupplied
-          one before calling.
+          or, when the spell has inputs that Melder can't fill, a decided call
+          target that raises `UnresolvedInputError` for an unsupplied one.
         - When `return_compiled_code_object` is true, also returns the
           compiled `CodeType`.
     """
@@ -112591,19 +113647,26 @@ def _call_target_for(spell: Any) -> Callable[..., Any]:
         constructor fail. The decision is made before the call, as the many_only
         and generalized plans make it (design v2 S4, B6). A SpellContract is one,
         too: a solo root has no dependency, so nothing fills its contracts
-        (0.2.8367, GitHub #532).
+        (0.2.8367, GitHub #532). So is an input that asks for a definition-only
+        class (#551), decided before the call when it asks through a SpellMap,
+        whose constructor wouldn't fail, and after the constructor failed when it
+        asks by annotation, so that a supplied value costs nothing more.
 
     Contract:
-        - When the spell's Phase-3 topology has no UNRESOLVED_INPUT and no
-          SPELL_CONTRACT socket, returns `spell.spell` itself: those executors
-          keep the direct call.
-        - Otherwise returns a decided call target. It checks the call's keyword
-          names and positional count against those sockets (a positional-capable
-          socket counts as supplied when its position is below the count; a name
-          passed with None counts as supplied) and raises
-          `UnresolvedInputError.for_unsupplied(spell, missing)` without calling
-          the constructor when any is left out. Otherwise it calls `spell.spell`
-          and lets every exception propagate unchanged.
+        - When the spell's Phase-3 topology has no UNRESOLVED_INPUT, SPELL_CONTRACT
+          or definition-only (OVERRIDE_REQUIRED) socket, returns `spell.spell`
+          itself: those executors keep the direct call.
+        - A socket is supplied when its name is among the keyword names, or it can
+          be positional and its position is below the positional count; a name
+          passed with None counts as supplied.
+        - Unresolved inputs, contracts and definitions asked through a SpellMap are
+          checked before the call: any left out raises
+          `UnresolvedInputError.for_unsupplied` without calling the constructor.
+        - Definitions asked by annotation are checked when the call raises
+          TypeError: one left out turns it into that error, chained from it; any
+          other exception, and a TypeError with all of them supplied, propagates
+          unchanged. The override lane makes this check in its own invoker
+          (`_invoker_for`), so a supplied value costs no extra call there.
         - The sockets are read once, when the executor is compiled or hydrated;
           a topology change re-resolves the spell and rebuilds its executor. The
           emitted source is identical either way, so the code-object cache is
@@ -112615,22 +113678,93 @@ def _call_target_for(spell: Any) -> Callable[..., Any]:
     Returns:
         Callable[..., Any]: The callable bound as `call_target`.
     """
+    call_target, after = _missing_input_checks(spell)
+    if after:
+        call_target = _checked_after_a_failure(spell, call_target, after)
+    return call_target
+
+
+def _missing_input_checks(spell: Any) -> Tuple[Callable[..., Any], Tuple[Tuple[str, Optional[int]], ...]]:
+    """
+    Read what a solo root checks of its constructor's missing inputs.
+
+    Purpose:
+        The part of `_call_target_for` that both solo lanes share. The check before
+        the call wraps the class. The definitions asked by annotation are returned
+        for a check after a failure, which each lane places where it costs nothing.
+
+    Args:
+        spell: The root spell the solo executor constructs.
+
+    Returns:
+        Tuple[Callable[..., Any], Tuple[Tuple[str, Optional[int]], ...]]: The class,
+        or what checks the inputs that must be refused before the call; and each
+        definition asked by annotation as its name and its position or None, empty
+        when there is none.
+    """
     call_target = spell.spell
     topology = spell._spell_system_states.get_local_topology(spell.spell_index)
     if topology is None:
-        return call_target
-    unresolved = tuple(
-        (
-            socket.param_name,
-            socket.position
-            if socket.parameter_kind in ("POSITIONAL_ONLY", "POSITIONAL_OR_KEYWORD")
-            else None,
-        )
-        for socket in topology.sockets
+        return call_target, ()
+
+    def slot(socket: Any) -> Tuple[str, Optional[int]]:
+        """A socket's name, and its position when it can be given by position."""
+        positional = socket.parameter_kind in ("POSITIONAL_ONLY", "POSITIONAL_OR_KEYWORD")
+        return socket.param_name, socket.position if positional else None
+
+    before = [
+        slot(socket) for socket in topology.sockets
         if socket.socket_kind is SocketKind.UNRESOLVED_INPUT or socket.socket_kind is SocketKind.SPELL_CONTRACT
-    )
-    if not unresolved:
-        return call_target
+    ]
+    after = []
+    definitions = [socket for socket in topology.sockets if socket.socket_kind is SocketKind.OVERRIDE_REQUIRED]
+    if definitions:
+        parameters = inspect.signature(call_target, annotation_format=Format.FORWARDREF).parameters
+        for socket in definitions:
+            parameter = parameters.get(socket.param_name)
+            if parameter is not None and isinstance(parameter.default, SpellMap):
+                before.append(slot(socket))
+            else:
+                after.append(slot(socket))
+    if before:
+        call_target = _checked_before_the_call(spell, call_target, tuple(before))
+    return call_target, tuple(after)
+
+
+def _left_out(sockets: Tuple[Tuple[str, Optional[int]], ...], positional_count: int, keywords: dict) -> list:
+    """
+    Name the sockets that a call supplies neither by name nor by position.
+
+    Args:
+        sockets: Each socket's name, and its position or None.
+        positional_count: How many positional values the call has.
+        keywords: The call's keyword values.
+
+    Returns:
+        list: The names left out, in the sockets' order.
+    """
+    return [
+        name for name, position in sockets
+        if name not in keywords and (position is None or position >= positional_count)
+    ]
+
+
+def _checked_before_the_call(
+        spell: Any,
+        call_target: Callable[..., Any],
+        sockets: Tuple[Tuple[str, Optional[int]], ...],
+) -> Callable[..., Any]:
+    """
+    A call target that refuses a missing input without calling the constructor.
+
+    Args:
+        spell: The consumer, for the error.
+        call_target: What to call when every socket is supplied.
+        sockets: The sockets to check.
+
+    Returns:
+        Callable[..., Any]: The checked target.
+    """
 
     def decided_call_target(*args: Any, **kwargs: Any) -> Any:
         """
@@ -112640,17 +113774,51 @@ def _call_target_for(spell: Any) -> Callable[..., Any]:
             UnresolvedInputError: An unresolved input is neither among `kwargs`
                 nor covered by a positional argument; nothing was constructed.
         """
-        positional_count = len(args)
-        missing = [
-            name
-            for name, position in unresolved
-            if name not in kwargs and (position is None or position >= positional_count)
-        ]
+        missing = _left_out(sockets, len(args), kwargs)
         if missing:
             raise UnresolvedInputError.for_unsupplied(spell, missing)
         return call_target(*args, **kwargs)
 
     return decided_call_target
+
+
+def _checked_after_a_failure(
+        spell: Any,
+        call_target: Callable[..., Any],
+        sockets: Tuple[Tuple[str, Optional[int]], ...],
+) -> Callable[..., Any]:
+    """
+    A call target that names a missing definition-only input after the constructor failed (#551).
+
+    The lane without a payload binds it. The override lane makes the same check in
+    its invoker instead (`_invoker_for`), so a supplied value costs no extra call.
+
+    Args:
+        spell: The consumer, for the error.
+        call_target: What to call.
+        sockets: The definition-only sockets asked by annotation.
+
+    Returns:
+        Callable[..., Any]: The checked target.
+    """
+
+    def named_after_failure(*args: Any, **kwargs: Any) -> Any:
+        """
+        Call the spell, and name a definition-only input that was left out when the call fails for it.
+
+        Raises:
+            UnresolvedInputError: The call raised TypeError and a definition-only input was left out; chained from it.
+            TypeError: The constructor's own, when nothing was left out.
+        """
+        try:
+            return call_target(*args, **kwargs)
+        except TypeError as error:
+            missing = _left_out(sockets, len(args), kwargs)
+            if missing:
+                raise UnresolvedInputError.for_unsupplied(spell, missing) from error
+            raise
+
+    return named_after_failure
 
 
 def _normalize_disposal_methods(
@@ -112670,7 +113838,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/str
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/strategies/solo/compilers/solo_overrides_codegen_creation_compiler.py
-CONTENT SHA256: 6c09bf19d55898c1c229b861628bce94cb8ccc56cd2e322f7972c300761a4bfc
+CONTENT SHA256: 61b731ac108a07f18bae30b8278470a577e02cbd5baa1e51920b6956ebddc393
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Any, Callable, Dict, Optional, Tuple, Union
@@ -112689,11 +113857,13 @@ from melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_asset
     SitePlanOverrideRuntime,
 )
 from melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.compilers.solo_no_overrides_codegen_creation_compiler import (
-    _call_target_for,
+    _left_out,
+    _missing_input_checks,
 )
 from melder.aether.spellbook.spell_compiler.executor_code_cache import (
     get_or_compile_executor_code,
 )
+from melder.utilities.custom_exceptions.unresolved_input_error import UnresolvedInputError
 from melder.utilities.custom_exceptions.meld_execution_error import MeldExecutionError
 
 if TYPE_CHECKING:
@@ -112724,8 +113894,8 @@ def compile_solo_overrides_codegen_creation_executor(
         - Uses the process-wide emitted-source code-object cache.
         - Binds the established Spell disposal list directly into each fresh
           executor namespace, including when its code object is reused.
-        - Binds `call_target` through `_call_target_for`: the raw spell callable,
-          or, when the spell has UNRESOLVED_INPUT or SPELL_CONTRACT sockets, a
+        - Binds `call_target` through `_missing_input_checks`: the raw spell callable,
+          or, when the spell has inputs that are refused before the call, a
           decided call target that raises `UnresolvedInputError` for an unsupplied
           one before calling.
         - Binds `_invoke_with_overrides` through `_invoker_for`, which reads the
@@ -112757,13 +113927,14 @@ def compile_solo_overrides_codegen_creation_executor(
         has_disposal_methods=has_disposal_methods,
     )
     local_namespace: dict[str, Any] = {}
+    call_target, definitions = _missing_input_checks(spell)
     namespace = {
-        "call_target": _call_target_for(spell),
+        "call_target": call_target,
         "spell": spell,
         "spell_id": spell.spell_id,
         # The slot every registration files under (STORY-2026-10-25-creations_store_slots_by_binding).
         "store_key": spell.store_key,
-        "_invoke_with_overrides": _invoker_for(spell),
+        "_invoke_with_overrides": _invoker_for(spell, definitions),
     }
     if has_disposal_methods:
         namespace["disposal_methods"] = _normalize_disposal_methods(
@@ -112992,7 +114163,7 @@ def _build_source(
     )
 
 
-def _invoker_for(spell: Spell) -> Callable[..., Any]:
+def _invoker_for(spell: Spell, definitions: Tuple[Tuple[str, Optional[int]], ...] = ()) -> Callable[..., Any]:
     """
     Return the callable through which a solo executor hands an `override` to its class.
 
@@ -113008,12 +114179,15 @@ def _invoker_for(spell: Spell) -> Callable[..., Any]:
         - Without a payload, it calls without arguments. `"__args__"` becomes the
           positional values, and every other key a keyword.
         - A payload without a star pays for one look at each of its keys.
+        - A TypeError with a definition-only input of `definitions` left out becomes
+          `UnresolvedInputError`, chained from it (#551); a call that succeeds pays
+          nothing for this.
         - What a set of keys with a star means is read once (`_read_stars`), and
           remembered as long as the executor lives, like the plan that a class with
           dependencies gets for it. As many sets are remembered as such a class keeps
           plans; any further one is read at each call.
         - The parameters are read once, here, when the executor is compiled or
-          hydrated, as in `_call_target_for`.
+          hydrated, as in `_missing_input_checks`.
 
     Threading:
         Takes no lock. Two threads that come with a new set of keys at once both read
@@ -113021,6 +114195,8 @@ def _invoker_for(spell: Spell) -> Callable[..., Any]:
 
     Args:
         spell: The root spell whose executor is compiled.
+        definitions: Each definition-only input asked by annotation, as its name and
+            its position or None, from `_missing_input_checks`.
 
     Returns:
         Callable[..., Any]: The callable bound as `_invoke_with_overrides`.
@@ -113043,45 +114219,58 @@ def _invoker_for(spell: Spell) -> Callable[..., Any]:
         Raises:
             RuntimeError: When `"__args__"` is neither a list nor a tuple.
             MeldExecutionError: When a key with a star can't be read.
+            UnresolvedInputError: When the call raised TypeError and a definition-only input was left out; chained
+                from it.
+            TypeError: The constructor's own, when nothing was left out.
 
         Returns:
             Any: The new object.
         """
-        if not overrides:
-            return call_target()
+        try:
+            if not overrides:
+                return call_target()
 
-        raw_args = overrides.get("__args__")
-        for key in overrides:
-            if "*" in key:
-                positional_count = len(raw_args) if isinstance(raw_args, (list, tuple)) else 0
-                asked: Tuple[Union[int, str], ...] = (positional_count, *overrides)
-                reading = readings.get(asked)
-                if reading is None:
-                    reading = _read_stars(spell, topology, tuple(overrides), positional_count)
-                    if len(readings) < SitePlanOverrideRuntime.MAX_PLANS:
-                        readings[asked] = reading
-                overrides = {param_name: overrides[source] for param_name, source in reading}
-                break
+            raw_args = overrides.get("__args__")
+            for key in overrides:
+                if "*" in key:
+                    positional_count = len(raw_args) if isinstance(raw_args, (list, tuple)) else 0
+                    asked: Tuple[Union[int, str], ...] = (positional_count, *overrides)
+                    reading = readings.get(asked)
+                    if reading is None:
+                        reading = _read_stars(spell, topology, tuple(overrides), positional_count)
+                        if len(readings) < SitePlanOverrideRuntime.MAX_PLANS:
+                            readings[asked] = reading
+                    overrides = {param_name: overrides[source] for param_name, source in reading}
+                    break
 
-        if raw_args is None:
-            return call_target(**overrides)
+            if raw_args is None:
+                return call_target(**overrides)
 
-        if isinstance(raw_args, tuple):
-            positional_overrides = raw_args
-        elif isinstance(raw_args, list):
-            positional_overrides = tuple(raw_args)
-        else:
-            raise RuntimeError("__args__ override must be a list or tuple.")
+            if isinstance(raw_args, tuple):
+                positional_overrides = raw_args
+            elif isinstance(raw_args, list):
+                positional_overrides = tuple(raw_args)
+            else:
+                raise RuntimeError("__args__ override must be a list or tuple.")
 
-        if len(overrides) == 1:
-            return call_target(*positional_overrides)
+            if len(overrides) == 1:
+                return call_target(*positional_overrides)
 
-        keyword_overrides: Dict[str, Any] = {}
-        for param_name, value in overrides.items():
-            if param_name == "__args__":
-                continue
-            keyword_overrides[param_name] = value
-        return call_target(*positional_overrides, **keyword_overrides)
+            keyword_overrides: Dict[str, Any] = {}
+            for param_name, value in overrides.items():
+                if param_name == "__args__":
+                    continue
+                keyword_overrides[param_name] = value
+            return call_target(*positional_overrides, **keyword_overrides)
+        except TypeError as error:
+            if definitions:
+                given = overrides or {}
+                raw = given.get("__args__")
+                positional = len(raw) if isinstance(raw, (list, tuple)) else 0
+                missing = _left_out(definitions, positional, given)
+                if missing:
+                    raise UnresolvedInputError.for_unsupplied(spell, missing) from error
+            raise
 
     return invoke_with_overrides
 
@@ -151853,7 +153042,7 @@ END FILE: src/melder/aether/spellbook/spellbinder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook.py
-CONTENT SHA256: 2ed2e769fcde50181f0741468f4889a022690c482dc0c40b39b597bf1ddfd1d2
+CONTENT SHA256: ab102c7bf45c83e284cf5f073b4237e36a43429b8fd6d6efd3972e1bd45e94f8
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -158699,6 +159888,9 @@ class Spellbook(Cleanable):
             - Pops the window's record from `_bind_windows` first, once, before anything can raise (0.2.8335): from
               here on only this thread holds it, and a later window of the Book can neither read nor change it.
             - When `committed`, runs `_compile_committed_late_binds(window)` first; it may raise.
+            - Then, also when that raised, lends the window's late binds to every conduit that borrows all from this
+              Book's (`_lend_committed_late_binds`, #565). A borrower that can't be given one doesn't undo the bind:
+              the failures are raised here, or noted on the compile's error.
             - Then, in a `finally`, `_end_bind_window(window)`: the window's late-bind marks come off and its reason
               closes after the compile on every path, and its record is cleaned; a window that aborted or failed its
               commit runs it alone.
@@ -158721,6 +159913,7 @@ class Spellbook(Cleanable):
                 Book creates its record at its start).
             SpellbookValidationError: From `_compile_committed_late_binds`, when a late-bound spell is broken.
             RuntimeError: When research has no record of a bind of the committed window.
+            RuntimeError: When a borrower of all couldn't be given a late-bound spell; it stays bound.
             Exception: A phase execution failure, as the phase runner raises it.
 
         Threading:
@@ -158737,19 +159930,92 @@ class Spellbook(Cleanable):
             )
         # Built before the window's end, which cleans the record.
         unrecorded = self._unrecorded_binds_error(window) if committed else None
+        refused: list[str] = []
         try:
             if committed:
-                self._compile_committed_late_binds(window)
+                try:
+                    self._compile_committed_late_binds(window)
+                finally:
+                    refused = self._lend_committed_late_binds(window)
         except SpellbookValidationError as report:
             if unrecorded is not None:
                 report.add_note(str(unrecorded))
+            if refused:
+                report.add_note(self._refused_loans_line(refused))
             raise
         finally:
             self._end_bind_window(window)
             if self._conjured:
                 self._bind.forget_code_memory()
         if unrecorded is not None:
+            if refused:
+                unrecorded.add_note(self._refused_loans_line(refused))
             raise unrecorded
+        if refused:
+            raise RuntimeError(self._refused_loans_line(refused))
+
+    def _committed_late_binds(self, window: BindWindow) -> list[Spell]:
+        """
+        Internal
+
+        The spells the window late-bound that are still this Book's active versions.
+
+        Args:
+            window: The record of the committed window.
+
+        Returns:
+            list[Spell]: A spell disposed or transferred since the commit is left out; a window before conjure has
+                none.
+
+        Threading:
+            Reads the window's own record and `_spells_by_id` under the Book lock.
+        """
+        with self._lock:
+            late_bind_ids = set(window.late_bind_spell_ids)
+            return [
+                spell
+                for spell in window.staged_spells
+                if spell.spell_id in late_bind_ids and self._spells_by_id.get(spell.spell_id) is spell
+            ]
+
+    def _lend_committed_late_binds(self, window: BindWindow) -> list[str]:
+        """
+        Internal
+
+        Lend the window's late binds to every conduit that borrows all from this Book's conduit (#565).
+
+        Args:
+            window: The record of the committed window.
+
+        Returns:
+            list[str]: The loans that failed (`ConduitWard._lend_to_borrowers_of_all`); [] without a conduit.
+
+        Threading:
+            Runs on the window's thread after its claims are released, with no Book lock held while lending.
+        """
+        if self._conduit is None:
+            return []
+        late_bound = self._committed_late_binds(window)
+        if not late_bound:
+            return []
+        return self._get_required_conduit_surface()._conduit_ward._lend_to_borrowers_of_all(late_bound)
+
+    @staticmethod
+    def _refused_loans_line(refused: list[str]) -> str:
+        """
+        Internal
+
+        The error text of a late bind that some borrower of all couldn't be given.
+
+        Args:
+            refused: One line for each loan that failed.
+
+        Returns:
+            str: The text.
+        """
+        return (
+            "[SPELLBOOK] The spell is bound, but these borrowers of all weren't given it: " + "; ".join(refused)
+        )
 
     def _compile_committed_late_binds(self, window: BindWindow) -> None:
         """
@@ -158764,11 +160030,10 @@ class Spellbook(Cleanable):
             the cause or disposes it with `cleanup_spell` and binds it again.
 
         Contract:
-            - Takes, under the Book lock, the spells the window staged (`window.staged_spells`) whose spell_id it
-              late-bound (`window.late_bind_spell_ids`) and that are still this Book's active versions
-              (`_spells_by_id`); a spell disposed or transferred since the commit is left out. A window before
-              conjure late-binds nothing, and this returns at once. Since 0.2.8335 it reads the window's own record,
-              never another window's (C16 of GitHub #209).
+            - Takes the window's late binds (`_committed_late_binds`): the spells it staged whose spell_id it
+              late-bound and that are still this Book's active versions; a spell disposed or transferred since the
+              commit is left out. A window before conjure late-binds nothing, and this returns at once. Since
+              0.2.8335 it reads the window's own record, never another window's (C16 of GitHub #209).
             - Runs Phases 1-4 (`_run_post_conjure_structural_phases`) on those with no Phase-4 result; one the
               binding thread compiled inside its window - by melding it there - is not compiled again.
             - Builds SpellbookValidationError for every one of them that is broken - just compiled, or compiled
@@ -158801,13 +160066,7 @@ class Spellbook(Cleanable):
             validator called the runner. An admitted operation of the Book or a `cleanup_spell` may land between the
             commit and this; a spell it took away is not compiled.
         """
-        with self._lock:
-            late_bind_ids = set(window.late_bind_spell_ids)
-            late_bound = [
-                spell
-                for spell in window.staged_spells
-                if spell.spell_id in late_bind_ids and self._spells_by_id.get(spell.spell_id) is spell
-            ]
+        late_bound = self._committed_late_binds(window)
         if not late_bound:
             return
         compile_error: Optional[SpellbookValidationError] = None
@@ -159604,6 +160863,9 @@ class Spellbook(Cleanable):
               not refused as a collision.
             - Performs no active-map registration and claims no binding
               signature; the spell stays inactive until notched.
+            - After its transaction, borrowers that follow the target index are told
+              of the new version, a parked copy per borrower, when the lender hands
+              it over (`ConduitWard._emit_index_member_added`, #572, D90).
             - Resolves disposal metadata once using the same ordered group
               composition as active bind; staging does not change the index's selection.
             - Runs this Book's captured bind callbacks: pre on the input,
@@ -159852,7 +161114,7 @@ class Spellbook(Cleanable):
                 # posture re-check is needed here).
                 self._record_research_world_entry(new_spell, staged=True)
                 Bind.execute_post_hooks(new_spell, bind_hooks)
-                return new_spell.spell_id
+                staged_id = new_spell.spell_id
             except Exception as e:
                 if new_spell is not None and not registration_started:
                     Bind._cleanup_unpublished_spell(new_spell, new_spell.spell_index)
@@ -159860,6 +161122,11 @@ class Spellbook(Cleanable):
                     self._release_claim_not_yet_owned(new_spell.spell_id)
                 self._logger.error(f"Error while binding spell: {e}", "bind", exc_info=True)
                 raise
+        # Borrowers of the index are told of the new version from here, so the Book's own call reaches them as the
+        # Conduit's does (#572). A Book without a Conduit has no borrowers.
+        if self._conjured and self._conduit is not None:
+            self._get_required_conduit_surface()._conduit_ward._emit_index_member_added(spell_index, staged_id)
+        return staged_id
 
     def _record_research_world_entry(self, spell: Spell, *, staged: bool) -> None:
         """
@@ -185588,7 +186855,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/load_plan.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/restore_engine.py
-CONTENT SHA256: ae452a660bf42904ee950008d0825ce6ea455986effdf5f05d14d3e9b1ab931e
+CONTENT SHA256: 9ed11245b5c34f432b31f4904ce64ca0c51c4a67e5415cd76f2df011fa33ada2
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -185600,6 +186867,7 @@ import threading
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union, TYPE_CHECKING, cast
 
+from melder.aether.conduit.conduit_ward.contract.borrow_all_way import BorrowAllWay
 from melder.aether.conduit.conduit_ward.permissions.permissions import Permissions
 from melder.aether.conduit.conduit_ward.policies.policies import Policies
 from melder.crystallizer.crystal_analysis.conduit_hierarchy import ConduitHierarchy
@@ -188743,7 +190011,12 @@ class RestoreEngine(Cleanable):
             re-grants run borrower-called inside link-transaction windows;
             changed Spell IDs translate to the actual rebuilt bind identities;
             endpoint absence files the honest shortfall; index
-            subscriptions are reported (first cut). Contracts are
+            subscriptions are reported (first cut). A loan that the loaded
+            lender no longer lends, such as a blocked version recorded on a
+            link (D90), is left out and named. Borrow all (#565) is switched on
+            again after the loans: a loan that only borrow all had made is not
+            asked for on its own, and the lender's spells are lent again as it
+            lends them now. Contracts are
             independent of one another; the parallel driver runs one unit
             per contract behind its endpoints' (and link's) barriers.
 
@@ -188781,6 +190054,7 @@ class RestoreEngine(Cleanable):
             granter_book_id = str(
                 self._conduits.get(str(payload.get(granter_key)), {}).get("spellbook_id")
             )
+            hand_index_ids = self._hand_index_ids(payload, details_key)
             for detail in list(payload.get(details_key, [])):
                 # The map holder OWNS the spell (both detail labels);
                 # the peer borrowed it. The live verb is borrower-
@@ -188798,10 +190072,24 @@ class RestoreEngine(Cleanable):
                     )
                     continue
                 # Every reason that the loan was recorded with is asked for again, so that it's taken back as
-                # before the save (#548). A loan without a recorded reason is asked for as one made by hand.
-                recorded_reasons = [str(reason) for reason in detail.get("sources", [])] or [recorded_spell_id]
+                # before the save (#548). A loan without a recorded reason is asked for as one made by hand, and so
+                # is a version of a SpellIndex borrowed by hand. Borrow all's own loans come back when it is
+                # switched on again (#565).
+                sources = [str(reason) for reason in detail.get("sources", [])]
+                recorded_reasons = [reason for reason in sources if not BorrowAllWay.is_mark(reason)]
+                if not recorded_reasons and (not sources or str(detail.get("index_id")) in hand_index_ids):
+                    recorded_reasons = [recorded_spell_id]
                 reasons = [reason for reason in map(self._live_reason, recorded_reasons) if reason is not None]
                 if not reasons:
+                    continue
+                lent = granter._spellbook._get_owned_spell(live_spell_id)
+                if lent is not None and granter._conduit_ward._permission_for_version(
+                        lent, Permissions(permissions),
+                ) is None:
+                    self._report.add_shortfall(
+                        "contract", contract_id,
+                        "loan_blocked_left_out: {0}".format(live_spell_id),
+                    )
                     continue
                 with borrower.transaction(
                         "link", conduits=[borrower, granter]
@@ -188815,15 +190103,72 @@ class RestoreEngine(Cleanable):
                             root_spell_id=reason,
                         )
                 self._report.record_built("contract_detail")
-        for subscriptions_key in ("index_details_a", "index_details_b"):
+        for granter, borrower, borrow_key in ((side_a, side_b, "borrow_all_a"), (side_b, side_a, "borrow_all_b")):
+            for switched in list(payload.get(borrow_key, [])):
+                self._switch_borrow_all_on(contract_id, granter, borrower, switched)
+        for details_key, subscriptions_key in (("details_a", "index_details_a"), ("details_b", "index_details_b")):
             for subscription in list(
                     payload.get(subscriptions_key, [])
             ):
+                sources = [str(reason) for reason in subscription.get("sources", [])]
+                if sources and all(BorrowAllWay.is_mark(reason) for reason in sources):
+                    continue
                 self._report.add_shortfall(
                     "contract", contract_id,
                     "index_subscription_reported_not_replayed: "
                     "{0}".format(subscription.get("index_id")),
                 )
+
+    @staticmethod
+    def _hand_index_ids(payload: Dict[str, object], details_key: str) -> Set[str]:
+        """
+        The recorded ids of one side's SpellIndexes that were borrowed by hand, borrow all aside.
+
+        Args:
+            payload: The folded contract twin payload.
+            details_key: "details_a" or "details_b"; its subscriptions are read.
+
+        Returns:
+            Set[str]: The recorded index ids.
+        """
+        subscriptions = payload.get("index_{0}".format(details_key), [])
+        return {
+            str(subscription.get("index_id")) for subscription in list(subscriptions)
+            if not subscription.get("sources")
+            or any(not BorrowAllWay.is_mark(str(reason)) for reason in subscription.get("sources", []))
+        }
+
+    def _switch_borrow_all_on(
+            self,
+            contract_id: str,
+            granter: Conduit,
+            borrower: Conduit,
+            switched: Dict[str, object],
+    ) -> None:
+        """
+        Switch one recorded way of borrow all on again, lender to borrower (#565).
+
+        Args:
+            contract_id: The recorded contract, for the report.
+            granter: The rebuilt lender.
+            borrower: The rebuilt borrower.
+            switched: The recorded row: `way` and `permissions`.
+
+        Returns:
+            None. A way that can't be switched on is left out and named.
+        """
+        try:
+            with borrower.transaction("link", conduits=[borrower, granter]):
+                # Melder's own call, as for a loan: a frame that disables contract mutation still loads (#482).
+                borrower._conduit_ward._borrow_all(
+                    BorrowAllWay(str(switched.get("way"))),
+                    conduit=granter,
+                    permissions=str(switched.get("permissions")),
+                )
+        except RuntimeError as error:
+            self._report.add_shortfall("contract", contract_id, "borrow_all_left_out: {0}".format(error))
+            return
+        self._report.record_built("borrow_all")
 
     def _hydrate_target(
             self,
@@ -189265,7 +190610,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystallizer.py
-CONTENT SHA256: 4193ce14caec0b7f0c66f5a50a83593a233cf93f69171374aaf3f2257275a973
+CONTENT SHA256: f6bf0364eaad774da7b5984a0400795db67a5f1f4b6cc2999822757435ee7e28
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -190547,8 +191892,8 @@ class Crystallizer(Cleanable):
 
         Purpose:
             Project the contract's full truth - both conduit endpoints and
-            both sides' spell Details and SpellIndex subscriptions - into
-            detached plain data. Callers emit the result so replace-on-emit
+            both sides' spell Details, SpellIndex subscriptions and borrow all
+            (#565) - into detached plain data. Callers emit the result so replace-on-emit
             keeps exactly one snapshot per contract.
 
         Contract:
@@ -190614,6 +191959,14 @@ class Crystallizer(Cleanable):
                 index_details_b=[
                     _subscription_payload(entry)
                     for entry in contract._index_details_b.values()
+                ],
+                borrow_all_a=[
+                    {"way": way.value, "permissions": permission.name}
+                    for way, permission in contract._borrow_all_a.items()
+                ],
+                borrow_all_b=[
+                    {"way": way.value, "permissions": permission.name}
+                    for way, permission in contract._borrow_all_b.items()
                 ],
             )
 
@@ -193465,10 +194818,10 @@ END FILE: src/melder/crystallizer/crystals/conduit_crystal.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystals/contract_crystal.py
-CONTENT SHA256: af0dc638f3c42e8b5762d6bc5a22748324800d1a861bed7d5a18007e24a51c98
+CONTENT SHA256: 5f9405d17284e354bf5e6d1c931cd40ab75a565320e1535f29f912d7eb618f6b
 SOURCE ENCODING: utf-8
 ================================================================================
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from melder.utilities.general_base.cleanable import Cleanable
 
@@ -193487,8 +194840,10 @@ class ContractCrystal(Cleanable):
 
     Guidance:
         Use this twin after endpoint conduits and their link relationship are
-        understood. `details_a`/`details_b` describe what each ward borrows from
-        its peer; index-detail rows describe SpellIndex subscriptions. The two
+        understood. `details_a`/`details_b` describe what each ward lends to its
+        peer (corrected 2026-12-30: this said borrows); index-detail rows describe
+        SpellIndex subscriptions, and `borrow_all_a`/`borrow_all_b` the ways in
+        which the peer borrows all from that ward (#565). The two
         projections are intentionally retained together so inspection does not
         mistake one side's view for the complete contract. Runtime endpoint and
         index ids must be translated during restore; spell SHA coordinates do
@@ -193550,6 +194905,8 @@ class ContractCrystal(Cleanable):
         "_details_b",
         "_index_details_a",
         "_index_details_b",
+        "_borrow_all_a",
+        "_borrow_all_b",
     ]
 
     def __init__(
@@ -193561,6 +194918,8 @@ class ContractCrystal(Cleanable):
             details_b: List[Dict[str, object]],
             index_details_a: List[Dict[str, object]],
             index_details_b: List[Dict[str, object]],
+            borrow_all_a: Optional[List[Dict[str, object]]] = None,
+            borrow_all_b: Optional[List[Dict[str, object]]] = None,
     ) -> None:
         """
         Initialize one contract twin from projected live truth.
@@ -193574,14 +194933,18 @@ class ContractCrystal(Cleanable):
                 Ward B's conduit identity (receiver side of the link).
             details_a:
                 Plain-dict projections of ward A's spell Details
-                (what A borrows from B).
+                (what A lends to B).
             details_b:
                 Plain-dict projections of ward B's spell Details
-                (what B borrows from A).
+                (what B lends to A).
             index_details_a:
-                Plain-dict projections of ward A's SpellIndex subscriptions.
+                Plain-dict projections of the SpellIndex subscriptions on A's indexes.
             index_details_b:
-                Plain-dict projections of ward B's SpellIndex subscriptions.
+                Plain-dict projections of the SpellIndex subscriptions on B's indexes.
+            borrow_all_a:
+                How B borrows all from A: rows of `way` and `permissions`; None when off.
+            borrow_all_b:
+                How A borrows all from B, the same.
 
         Returns:
             None.
@@ -193594,6 +194957,8 @@ class ContractCrystal(Cleanable):
         self._details_b: List[Dict[str, object]] = list(details_b)
         self._index_details_a: List[Dict[str, object]] = list(index_details_a)
         self._index_details_b: List[Dict[str, object]] = list(index_details_b)
+        self._borrow_all_a: List[Dict[str, object]] = list(borrow_all_a or [])
+        self._borrow_all_b: List[Dict[str, object]] = list(borrow_all_b or [])
 
     def cleanup(self) -> None:
         """
@@ -193613,6 +194978,10 @@ class ContractCrystal(Cleanable):
         self._details_b.clear()
         self._index_details_a.clear()
         self._index_details_b.clear()
+        self._borrow_all_a.clear()
+        self._borrow_all_b.clear()
+        del self._borrow_all_a
+        del self._borrow_all_b
         del self._contract_id
         del self._conduit_a_id
         del self._conduit_b_id
@@ -193693,6 +195062,8 @@ class ContractCrystal(Cleanable):
             "index_details_b": [
                 dict(entry) for entry in self._index_details_b
             ],
+            "borrow_all_a": [dict(entry) for entry in self._borrow_all_a],
+            "borrow_all_b": [dict(entry) for entry in self._borrow_all_b],
         }
 ================================================================================
 END FILE: src/melder/crystallizer/crystals/contract_crystal.py
@@ -297831,7 +299202,7 @@ END FILE: src/melder/utilities/custom_exceptions/storage_folder_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/custom_exceptions/unresolved_input_error.py
-CONTENT SHA256: 5ffc025ba906c4832f512a84e998976d187a167bb7e4d798c1f9e59622f801ee
+CONTENT SHA256: 793a43bb1fcdbc5aaf94b3144fbfe3e911dd15aa0fb6797316eb478f1c084b6b
 SOURCE ENCODING: utf-8
 ================================================================================
 import annotationlib
@@ -298121,17 +299492,17 @@ class UnresolvedInputError(MeldExecutionError):
             calling a constructor that must fail.
 
         Contract:
-            - Selects the consumer's UNRESOLVED_INPUT and SPELL_CONTRACT sockets
-              named in `param_names` from its live Phase-3 topology and builds the
-              message and fields in signature order; `inner` is None (nothing was
-              called).
+            - Selects the consumer's UNRESOLVED_INPUT, SPELL_CONTRACT and
+              definition-only (OVERRIDE_REQUIRED, #551) sockets named in
+              `param_names` from its live Phase-3 topology and builds the message
+              and fields in signature order; `inner` is None.
 
         Args:
             spell:
                 The consumer about to be built.
             param_names:
-                Its UNRESOLVED_INPUT and SPELL_CONTRACT parameters that nobody
-                supplies.
+                Its UNRESOLVED_INPUT, SPELL_CONTRACT and definition-only
+                parameters that nobody supplies.
             melded:
                 The spell whose meld builds the consumer; its Spellbook is the one
                 that a SpellContract asks. None, the default, for the consumer
@@ -298150,9 +299521,8 @@ class UnresolvedInputError(MeldExecutionError):
         missing: List[SpellSocketDescriptor] = []
         if topology is not None:
             for socket in topology.sockets:
-                if socket.param_name in wanted and (
-                        socket.socket_kind is SocketKind.UNRESOLVED_INPUT
-                        or socket.socket_kind is SocketKind.SPELL_CONTRACT
+                if socket.param_name in wanted and socket.socket_kind in (
+                        SocketKind.UNRESOLVED_INPUT, SocketKind.SPELL_CONTRACT, SocketKind.OVERRIDE_REQUIRED,
                 ):
                     missing.append(socket)
         if not missing:
@@ -298174,6 +299544,9 @@ class UnresolvedInputError(MeldExecutionError):
         Contract:
             - The first missing socket (lowest position) names the type; the
               others are listed as "Also not supplied".
+            - When the first socket asks for a definition-only class (#551), by
+              annotation or SpellMap, the text says Melder never builds it and
+              asks for the value with `override=`.
             - When the first socket's parameter defaults to a SpellContract
               (`_constructor_descriptor`; 0.2.8367, GitHub #532), the text names
               that contract and the Spellbook that lacks its provider
@@ -298204,7 +299577,17 @@ class UnresolvedInputError(MeldExecutionError):
         param_name = first.param_name
         default = cls._constructor_descriptor(spell, first)
         candidates: List[Dict[str, Optional[str]]] = []
-        if isinstance(default, SpellContract):
+        if first.socket_kind is SocketKind.OVERRIDE_REQUIRED:
+            expected_type = (
+                cls._address_name(default) if default is not None else cls._constructor_expected_type(spell, first)
+            )
+            message = (
+                f"{consumer}.{param_name} needs {expected_type}, a definition-only class (bound with "
+                f"resolvable=False) that Melder never builds, and this meld did not supply it. Supply it with "
+                f"override={{{param_name!r}: ...}} when melding {consumer}, or a path key ending in '>{param_name}' "
+                f"(or '**{param_name}') when {consumer} is built as a dependency."
+            )
+        elif isinstance(default, SpellContract):
             expected_type = cls._address_name(default)
             message = cls._contract_message(consumer, param_name, default, melded.spell_name)
         elif default is not None:
