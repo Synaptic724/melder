@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/custom_exceptions/meld_execution_error.py",
- "source_sha256": "61b62cef76d7a3c205516d1e1694e08ea4f9016f1aa4148b43548f22fedcd862",
+ "source_sha256": "e48789a2ac48f97fbebd4b4931ff7ca0f3013071988027e84c54d3ee28708e30",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.custom_exceptions.meld_execution_error": {
@@ -37,7 +37,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "f9987e6ca5ca4827aff2c933fa9989c717ca58ae66b1f9ca731b11d2012be589",
+   "span_sha256": "f1711221ff27812c14741e839adb9c3b1369601aa1b43fc820c7e25aff6f8e7c",
    "role": "Runtime exception for meld execution failures.",
    "responsibilities": [
     "captures spell/runtime context for meld execution errors",
@@ -47,7 +47,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "f9987e6ca5ca4827aff2c933fa9989c717ca58ae66b1f9ca731b11d2012be589"
+   "semantics_authored_against": "f1711221ff27812c14741e839adb9c3b1369601aa1b43fc820c7e25aff6f8e7c"
   }
  },
  "edges_out": [],

@@ -637,7 +637,7 @@ The most important recent integration addition is the dedicated
   EVIDENCE:
   - tests/component/melder/aether/conduit/test_conduit_component_creations.py:347-354
   - tests/integration/melder/spellbook/test_spellbook_integration_parked_before_conjure.py:224-232
-  - tests/unit/melder/aether/conduit/meld/test_meld.py:332-334
+  - tests/unit/melder/aether/conduit/meld/test_meld.py:358-360
   - tests/unit/melder/aether/conduit/creations/test_creations_store_slots.py:252-258
 - A one-active-spell test runs once per address shape (0.2.8279-0.2.8280): the five ways two spells claim one
   normalized address - a category in three spellings, a Protocol, two Protocols named alike, three bare classes
@@ -654,7 +654,7 @@ The most important recent integration addition is the dedicated
   never AssertionError, so a strict xfail (`raises=AssertionError`) cannot absorb a world that was not set up.
   EVIDENCE:
   - tests/component/melder/aether/conduit/test_conduit_component_waiting_consumer_wakes_for_its_provider.py:344-385
-  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:253-262
+  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:252-261
 
 ## Source Coverage and Evidence
 Direct evidence used in this pass:
@@ -873,10 +873,10 @@ the race module, 880 on 2026-11-01) are the count `tests_components` states.
   refused consumer keeps a refusal its fresh twin no longer gives; each becomes an unexpected pass, a failure
   under strict, the day its path re-gates the consumer.
   EVIDENCE:
-  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:647-665
-  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:668-702
-  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:705-709
-  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:794-814
+  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:646-664
+  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:667-701
+  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:704-708
+  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:773-783
 
 ## C1 Code Map (Core Only)
 - path: `tests/unit/melder/spellbook/bind/test_lifetime_enums_strenum_657.py`

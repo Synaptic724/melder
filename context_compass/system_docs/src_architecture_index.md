@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_architecture.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-30T19:15:30Z |
-| line_count | 7597 |
+| generated_at | 2026-12-30T22:28:48Z |
+| line_count | 7578 |
 | line_ending | lf |
-| content_sha256 | `8313d11c5d38d7968c530d1628e7703fec5230fbbed0aebe6b2c97f25fd338e0` |
+| content_sha256 | `3622eee9b6e1f980d585ee80b827ddaf13f5ca40bf07f652caefe2b09465b77d` |
 | sections | 171 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -42,159 +42,159 @@ which you did.
 | 693-767 | 2 | Architecture Summary (C4) |
 | 768-807 | 2 | Entrypoints and Runtime Guardrails |
 | 808-904 | 2 | Boot and Configuration Sequence |
-| 905-1786 | 2 | Data Flows and Sequences |
+| 905-1785 | 2 | Data Flows and Sequences |
 | 906-912 | 3 | Data Flows and Sequences > Sequence: Import to Ready |
 | 913-925 | 3 | Data Flows and Sequences > Sequence: Spellbook Initialization |
 | 926-1000 | 3 | Data Flows and Sequences > Sequence: Bind Spell |
 | 1001-1039 | 3 | Data Flows and Sequences > Sequence: Conjure Conduit |
 | 1040-1079 | 3 | Data Flows and Sequences > Sequence: Meld Resolution |
 | 1080-1177 | 3 | Data Flows and Sequences > Sequence: Meld-Time Validation Gate |
-| 1178-1253 | 3 | Data Flows and Sequences > Sequence: What a Change Marks, and How Far a Check Reaches |
-| 1254-1268 | 3 | Data Flows and Sequences > Sequence: Create Lesser Conduit |
-| 1269-1282 | 3 | Data Flows and Sequences > Sequence: Upgrade Lesser to Normal |
-| 1283-1292 | 3 | Data Flows and Sequences > Sequence: Link and Sever Conduits |
-| 1293-1364 | 3 | Data Flows and Sequences > Sequence: Transfer Spell Ownership |
-| 1365-1532 | 3 | Data Flows and Sequences > Sequence: SpellIndex Mutation Entry |
-| 1533-1541 | 3 | Data Flows and Sequences > Sequence: Change-Control Revalidation |
-| 1542-1633 | 3 | Data Flows and Sequences > Sequence: Incident Lifecycle |
-| 1634-1673 | 3 | Data Flows and Sequences > Sequence: Change Records |
-| 1674-1715 | 3 | Data Flows and Sequences > Sequence: Validate Pending |
-| 1716-1725 | 3 | Data Flows and Sequences > Sequence: SpellSpace Usage |
-| 1726-1786 | 3 | Data Flows and Sequences > Sequence: Cleanup |
-| 1787-1809 | 2 | Runtime Type Names (Concrete, No Interface Layer) |
-| 1810-1819 | 2 | Extension Points |
-| 1820-4466 | 2 | Operational Invariants |
-| 1822-1856 | 3 | Operational Invariants > Late bind: it compiles after its commit and stays bound when it fails |
-| 1857-1876 | 3 | Operational Invariants > Validation-required flag: only the RiskManager writes it |
-| 1877-1901 | 3 | Operational Invariants > Bind window: it owns its record, reason and marks |
-| 1902-1921 | 3 | Operational Invariants > Incidents: what is broken or owed |
-| 1922-1934 | 3 | Operational Invariants > Change records: one per root transaction |
-| 1935-1959 | 3 | Operational Invariants > Verdict paths: no error is swallowed |
-| 1960-1970 | 3 | Operational Invariants > Local topology: shared, never cleaned when replaced |
-| 1971-1995 | 3 | Operational Invariants > Resolution run: what a whole-Book run builds belongs to that run |
-| 1996-2037 | 3 | Operational Invariants > Spell-id registry: one Book owns a spell_id |
-| 2038-2061 | 3 | Operational Invariants > Ensure bound: bind or find in one step |
-| 2062-2077 | 3 | Operational Invariants > Spell-ID collision: its type and the registration question |
-| 2078-2096 | 3 | Operational Invariants > Unions in Melder's annotations: Optional and Union |
-| 2097-2128 | 3 | Operational Invariants > Elastic managed binding: its pool retention |
-| 2129-2152 | 3 | Operational Invariants > ULID minting: per-thread state |
-| 2153-2168 | 3 | Operational Invariants > Lesser registry: a lesser torn down for good leaves it |
-| 2169-2234 | 3 | Operational Invariants > Spell cleanup route: one route retires a spell |
-| 2235-2283 | 3 | Operational Invariants > Meld by SpellIndex id |
-| 2284-2338 | 3 | Operational Invariants > Notch seam-check: the incoming version is checked first |
-| 2339-2443 | 3 | Operational Invariants > Hidden provider: a class lookup that cannot reach its class refuses the consumer |
-| 2444-2460 | 3 | Operational Invariants > Stewardship: it stays inside one aetheric frame |
-| 2461-2507 | 3 | Operational Invariants > Class lookup: it reaches only a spell bound bare |
-| 2508-2543 | 3 | Operational Invariants > String-backed enums: Rift modes, SpellframeKind, research enums |
-| 2544-2561 | 3 | Operational Invariants > Terminal enum attributes: CLEANED |
-| 2562-2602 | 3 | Operational Invariants > Creation stores: one shelf per spell_id |
-| 2603-2643 | 3 | Operational Invariants > Index binding: every version is bound as the first |
-| 2644-2673 | 3 | Operational Invariants > spell_id reaches every version where nothing is built |
-| 2674-2700 | 3 | Operational Invariants > Codegen presets: file posture |
-| 2701-2728 | 3 | Operational Invariants > Codegen dynamic imports: the import gate |
-| 2729-2749 | 3 | Operational Invariants > Codegen room code: the contract from the agent's side |
-| 2750-2775 | 3 | Operational Invariants > Room command line: failed codegen room code |
-| 2776-2816 | 3 | Operational Invariants > Room DevOps commands |
-| 2817-2822 | 3 | Operational Invariants > A pull's links and loans are saved |
-| 2823-2829 | 3 | Operational Invariants > What a lender blocks and whitelists |
-| 2830-2836 | 3 | Operational Invariants > Borrow all, and no blocked version over a link |
-| 2837-2856 | 3 | Operational Invariants > Lender's notch: borrowers move inside its frozen window |
-| 2857-2880 | 3 | Operational Invariants > materialize_codegen: it never replaces a live module |
-| 2881-2908 | 3 | Operational Invariants > A many belongs to the scope that built it |
-| 2909-2933 | 3 | Operational Invariants > Cache saves: best-effort |
-| 2934-2940 | 3 | Operational Invariants > A cluster that shares everything |
-| 2941-2949 | 3 | Operational Invariants > Cluster admission: one conduit at a time |
-| 2950-2969 | 3 | Operational Invariants > Binding signatures: parked version moves keep other spells' |
-| 2970-3038 | 3 | Operational Invariants > Notch and compile: compiling never undoes a notch |
-| 3039-3065 | 3 | Operational Invariants > Disposed version: it leaves every contract first |
-| 3066-3084 | 3 | Operational Invariants > Book teardown: it retires its parked versions |
-| 3085-3114 | 3 | Operational Invariants > Root teardown: it cleans only what the root holds |
-| 3115-3140 | 3 | Operational Invariants > Moved version: its frame knows its new index |
-| 3141-3192 | 3 | Operational Invariants > The spell_id is the code; the binding is a manifest |
-| 3193-3212 | 3 | Operational Invariants > Active version: an index keeps one while it holds parked ones |
-| 3213-3234 | 3 | Operational Invariants > Managed settings: not part of the spell_id |
-| 3235-3282 | 3 | Operational Invariants > Lookup by spell_id is exact |
-| 3283-3300 | 3 | Operational Invariants > One version, one copy |
-| 3301-3349 | 3 | Operational Invariants > Provider change: contract consumers and dependents follow |
-| 3350-3388 | 3 | Operational Invariants > Notch target: named and checked |
-| 3389-3409 | 3 | Operational Invariants > Parked versions: wired at conjure |
-| 3410-3447 | 3 | Operational Invariants > Non-resolvable definitions: no Book flag |
-| 3448-3465 | 3 | Operational Invariants > Managed pools follow an ownership transfer |
-| 3466-3489 | 3 | Operational Invariants > Managed leases in emitted plans |
-| 3490-3507 | 3 | Operational Invariants > ReleaseManagedSpell |
-| 3508-3528 | 3 | Operational Invariants > Managed spell pools |
-| 3529-3548 | 3 | Operational Invariants > Ownership transfer: it moves by default and disposes nothing |
-| 3549-3597 | 3 | Operational Invariants > Failed transfer: its own error and what rollback left |
-| 3598-3616 | 3 | Operational Invariants > Cluster team store |
-| 3617-3636 | 3 | Operational Invariants > Root teardown: it leaves its cluster |
-| 3637-3656 | 3 | Operational Invariants > Changes and running melds: a thread that is inside gets in again |
-| 3657-3688 | 3 | Operational Invariants > Teardown closes creation gates first |
-| 3689-3707 | 3 | Operational Invariants > Elastic pool retention |
-| 3708-3725 | 3 | Operational Invariants > Direct spell cleanup |
-| 3726-3743 | 3 | Operational Invariants > Lock residuals: contracted lookups and others |
-| 3744-3767 | 3 | Operational Invariants > Cross-object locks |
-| 3768-3793 | 3 | Operational Invariants > Spell-map walks |
-| 3794-3812 | 3 | Operational Invariants > Scan declarations |
-| 3813-3826 | 3 | Operational Invariants > Descriptor binding names |
-| 3827-3851 | 3 | Operational Invariants > Annotation matching by kind |
-| 3852-3874 | 3 | Operational Invariants > Per-conduit verdicts retire with their definition |
-| 3875-3897 | 3 | Operational Invariants > Root configuration guards for hosts |
-| 3898-3916 | 3 | Operational Invariants > Frame lookups never create a frame |
-| 3917-3988 | 3 | Operational Invariants > Plane load claims: a load holds its claim for its whole span |
-| 3989-4030 | 3 | Operational Invariants > Nested transactions |
-| 4031-4038 | 3 | Operational Invariants > Qualified spell identity |
-| 4039-4057 | 3 | Operational Invariants > Scope exits: finish, then raise |
-| 4058-4066 | 3 | Operational Invariants > Disposal failures |
-| 4067-4083 | 3 | Operational Invariants > Shared context rebuild windows |
-| 4084-4095 | 3 | Operational Invariants > Phase 1 decides injection |
-| 4096-4109 | 3 | Operational Invariants > Annotation reflection |
-| 4110-4124 | 3 | Operational Invariants > Creation build locks |
-| 4125-4136 | 3 | Operational Invariants > Named lesser scopes |
-| 4137-4150 | 3 | Operational Invariants > Conduit lookups: what they cover |
-| 4151-4163 | 3 | Operational Invariants > Native registration capability |
-| 4164-4184 | 3 | Operational Invariants > Unresolved inputs |
-| 4185-4192 | 3 | Operational Invariants > Parameter defaults suppress inferred DI |
-| 4193-4212 | 3 | Operational Invariants > Aether is a process singleton |
-| 4213-4224 | 3 | Operational Invariants > One root Conduit per Spellbook |
-| 4225-4231 | 3 | Operational Invariants > SpellbookConfiguration is frozen before a Conduit exists |
-| 4232-4239 | 3 | Operational Invariants > Disposal order is set at bind |
-| 4240-4249 | 3 | Operational Invariants > Supplied objects: unique existence and the Protocol check |
-| 4250-4257 | 3 | Operational Invariants > SpellIndex identity is immutable |
-| 4258-4262 | 3 | Operational Invariants > Automatic conjure allows only Policies.default |
-| 4263-4307 | 3 | Operational Invariants > Settle then inherit: the conduit takes the world's mode |
-| 4308-4315 | 3 | Operational Invariants > SpellSpace: it melds and purges only while leased |
-| 4316-4334 | 3 | Operational Invariants > Dynamic posture gates four operations |
-| 4335-4342 | 3 | Operational Invariants > Method and lambda spells are unique |
-| 4343-4359 | 3 | Operational Invariants > Rift target attachment: what it requires |
-| 4360-4369 | 3 | Operational Invariants > Rift rooms: the capability posture and the event system |
-| 4370-4403 | 3 | Operational Invariants > Rift teardown: it waits for the threads inside its doors |
-| 4404-4451 | 3 | Operational Invariants > Rift rooms: agents share them and teardown does not freeze them |
-| 4452-4466 | 3 | Operational Invariants > Where component mechanics live |
-| 4467-5508 | 2 | Failure Modes and Error Paths |
-| 5509-5743 | 2 | Promoted Patch Decisions (re-absorbed 2026-08-02) |
-| 5515-5601 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Persistence & Restore Architecture (promoted from patch restore_engine_2026_07_07 + successor lanes, 2026-07-07) |
-| 5602-5658 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Persistence Subsystem Topology (promoted from patch crystallizer_decomposition_2026_07_09, 2026-07-10) |
-| 5659-5717 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > V3 Horizon Architecture (promoted 2026-07-12 from six patch dirs; owner-run full-tree green) |
-| 5718-5743 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Three-Lane Tail (promoted 2026-07-11; owner-directed finish of the public_cloud_seams, source_drift_preflight, and spell_index_graft lanes) |
-| 5744-6975 | 2 | C1 Code Map (Core Only) |
-| 6976-7380 | 2 | Diagrams |
-| 6977-6991 | 3 | Diagrams > Creation Cache Compatibility |
-| 6992-7010 | 3 | Diagrams > Named Scope Discovery and Replay |
-| 7011-7027 | 3 | Diagrams > Pooled Hook Lifecycle |
-| 7028-7043 | 3 | Diagrams > Bind Lifecycle |
-| 7044-7082 | 3 | Diagrams > Incident Lifecycle Diagram |
-| 7083-7097 | 3 | Diagrams > Scoped Purge |
-| 7098-7116 | 3 | Diagrams > Registration Capability Foundation |
-| 7117-7146 | 3 | Diagrams > Unresolved Input Resolution |
-| 7147-7164 | 3 | Diagrams > Override Key-Set Plans |
-| 7165-7181 | 3 | Diagrams > Conduit Lookup Coverage |
-| 7182-7218 | 3 | Diagrams > Frame Lookups |
-| 7219-7243 | 3 | Diagrams > Scope Exit and Pool Return |
-| 7244-7272 | 3 | Diagrams > Managed Lease and Release |
-| 7273-7289 | 3 | Diagrams > ASCII Context Diagram (C4) |
-| 7290-7306 | 3 | Diagrams > Mermaid Context Diagram (C4) |
-| 7307-7318 | 3 | Diagrams > ASCII Conjure Pipeline Diagram |
-| 7319-7336 | 3 | Diagrams > Mermaid Meld Flow |
-| 7337-7356 | 3 | Diagrams > Mermaid Conduit Upgrade |
-| 7357-7380 | 3 | Diagrams > Ordered Disposal Data Flow |
-| 7381-7597 | 2 | Information Sources |
+| 1178-1252 | 3 | Data Flows and Sequences > Sequence: What a Change Marks, and How Far a Check Reaches |
+| 1253-1267 | 3 | Data Flows and Sequences > Sequence: Create Lesser Conduit |
+| 1268-1281 | 3 | Data Flows and Sequences > Sequence: Upgrade Lesser to Normal |
+| 1282-1291 | 3 | Data Flows and Sequences > Sequence: Link and Sever Conduits |
+| 1292-1363 | 3 | Data Flows and Sequences > Sequence: Transfer Spell Ownership |
+| 1364-1531 | 3 | Data Flows and Sequences > Sequence: SpellIndex Mutation Entry |
+| 1532-1540 | 3 | Data Flows and Sequences > Sequence: Change-Control Revalidation |
+| 1541-1632 | 3 | Data Flows and Sequences > Sequence: Incident Lifecycle |
+| 1633-1672 | 3 | Data Flows and Sequences > Sequence: Change Records |
+| 1673-1714 | 3 | Data Flows and Sequences > Sequence: Validate Pending |
+| 1715-1724 | 3 | Data Flows and Sequences > Sequence: SpellSpace Usage |
+| 1725-1785 | 3 | Data Flows and Sequences > Sequence: Cleanup |
+| 1786-1808 | 2 | Runtime Type Names (Concrete, No Interface Layer) |
+| 1809-1818 | 2 | Extension Points |
+| 1819-4463 | 2 | Operational Invariants |
+| 1821-1855 | 3 | Operational Invariants > Late bind: it compiles after its commit and stays bound when it fails |
+| 1856-1875 | 3 | Operational Invariants > Validation-required flag: only the RiskManager writes it |
+| 1876-1900 | 3 | Operational Invariants > Bind window: it owns its record, reason and marks |
+| 1901-1920 | 3 | Operational Invariants > Incidents: what is broken or owed |
+| 1921-1933 | 3 | Operational Invariants > Change records: one per root transaction |
+| 1934-1958 | 3 | Operational Invariants > Verdict paths: no error is swallowed |
+| 1959-1969 | 3 | Operational Invariants > Local topology: shared, never cleaned when replaced |
+| 1970-1994 | 3 | Operational Invariants > Resolution run: what a whole-Book run builds belongs to that run |
+| 1995-2036 | 3 | Operational Invariants > Spell-id registry: one Book owns a spell_id |
+| 2037-2060 | 3 | Operational Invariants > Ensure bound: bind or find in one step |
+| 2061-2076 | 3 | Operational Invariants > Spell-ID collision: its type and the registration question |
+| 2077-2095 | 3 | Operational Invariants > Unions in Melder's annotations: Optional and Union |
+| 2096-2127 | 3 | Operational Invariants > Elastic managed binding: its pool retention |
+| 2128-2151 | 3 | Operational Invariants > ULID minting: per-thread state |
+| 2152-2167 | 3 | Operational Invariants > Lesser registry: a lesser torn down for good leaves it |
+| 2168-2233 | 3 | Operational Invariants > Spell cleanup route: one route retires a spell |
+| 2234-2282 | 3 | Operational Invariants > Meld by SpellIndex id |
+| 2283-2337 | 3 | Operational Invariants > Notch seam-check: the incoming version is checked first |
+| 2338-2442 | 3 | Operational Invariants > Hidden provider: a class lookup that cannot reach its class refuses the consumer |
+| 2443-2459 | 3 | Operational Invariants > Stewardship: it stays inside one aetheric frame |
+| 2460-2506 | 3 | Operational Invariants > Class lookup: it reaches only a spell bound bare |
+| 2507-2542 | 3 | Operational Invariants > String-backed enums: Rift modes, SpellframeKind, research enums |
+| 2543-2560 | 3 | Operational Invariants > Terminal enum attributes: CLEANED |
+| 2561-2601 | 3 | Operational Invariants > Creation stores: one shelf per spell_id |
+| 2602-2642 | 3 | Operational Invariants > Index binding: every version is bound as the first |
+| 2643-2672 | 3 | Operational Invariants > spell_id reaches every version where nothing is built |
+| 2673-2699 | 3 | Operational Invariants > Codegen presets: file posture |
+| 2700-2727 | 3 | Operational Invariants > Codegen dynamic imports: the import gate |
+| 2728-2748 | 3 | Operational Invariants > Codegen room code: the contract from the agent's side |
+| 2749-2774 | 3 | Operational Invariants > Room command line: failed codegen room code |
+| 2775-2815 | 3 | Operational Invariants > Room DevOps commands |
+| 2816-2821 | 3 | Operational Invariants > A pull's links and loans are saved |
+| 2822-2828 | 3 | Operational Invariants > What a lender blocks and whitelists |
+| 2829-2835 | 3 | Operational Invariants > Borrow all, and no blocked version over a link |
+| 2836-2855 | 3 | Operational Invariants > Lender's notch: borrowers move inside its frozen window |
+| 2856-2879 | 3 | Operational Invariants > materialize_codegen: it never replaces a live module |
+| 2880-2907 | 3 | Operational Invariants > A many belongs to the scope that built it |
+| 2908-2932 | 3 | Operational Invariants > Cache saves: best-effort |
+| 2933-2939 | 3 | Operational Invariants > A cluster that shares everything |
+| 2940-2948 | 3 | Operational Invariants > Cluster admission: one conduit at a time |
+| 2949-2968 | 3 | Operational Invariants > Binding signatures: parked version moves keep other spells' |
+| 2969-3037 | 3 | Operational Invariants > Notch and compile: compiling never undoes a notch |
+| 3038-3064 | 3 | Operational Invariants > Disposed version: it leaves every contract first |
+| 3065-3083 | 3 | Operational Invariants > Book teardown: it retires its parked versions |
+| 3084-3113 | 3 | Operational Invariants > Root teardown: it cleans only what the root holds |
+| 3114-3139 | 3 | Operational Invariants > Moved version: its frame knows its new index |
+| 3140-3191 | 3 | Operational Invariants > The spell_id is the code; the binding is a manifest |
+| 3192-3211 | 3 | Operational Invariants > Active version: an index keeps one while it holds parked ones |
+| 3212-3233 | 3 | Operational Invariants > Managed settings: not part of the spell_id |
+| 3234-3281 | 3 | Operational Invariants > Lookup by spell_id is exact |
+| 3282-3299 | 3 | Operational Invariants > One version, one copy |
+| 3300-3346 | 3 | Operational Invariants > Provider change: contract consumers and dependents follow |
+| 3347-3385 | 3 | Operational Invariants > Notch target: named and checked |
+| 3386-3406 | 3 | Operational Invariants > Parked versions: wired at conjure |
+| 3407-3444 | 3 | Operational Invariants > Non-resolvable definitions: no Book flag |
+| 3445-3462 | 3 | Operational Invariants > Managed pools follow an ownership transfer |
+| 3463-3486 | 3 | Operational Invariants > Managed leases in emitted plans |
+| 3487-3504 | 3 | Operational Invariants > ReleaseManagedSpell |
+| 3505-3525 | 3 | Operational Invariants > Managed spell pools |
+| 3526-3545 | 3 | Operational Invariants > Ownership transfer: it moves by default and disposes nothing |
+| 3546-3594 | 3 | Operational Invariants > Failed transfer: its own error and what rollback left |
+| 3595-3613 | 3 | Operational Invariants > Cluster team store |
+| 3614-3633 | 3 | Operational Invariants > Root teardown: it leaves its cluster |
+| 3634-3653 | 3 | Operational Invariants > Changes and running melds: a thread that is inside gets in again |
+| 3654-3685 | 3 | Operational Invariants > Teardown closes creation gates first |
+| 3686-3704 | 3 | Operational Invariants > Elastic pool retention |
+| 3705-3722 | 3 | Operational Invariants > Direct spell cleanup |
+| 3723-3740 | 3 | Operational Invariants > Lock residuals: contracted lookups and others |
+| 3741-3764 | 3 | Operational Invariants > Cross-object locks |
+| 3765-3790 | 3 | Operational Invariants > Spell-map walks |
+| 3791-3809 | 3 | Operational Invariants > Scan declarations |
+| 3810-3823 | 3 | Operational Invariants > Descriptor binding names |
+| 3824-3848 | 3 | Operational Invariants > Annotation matching by kind |
+| 3849-3871 | 3 | Operational Invariants > Per-conduit verdicts retire with their definition |
+| 3872-3894 | 3 | Operational Invariants > Root configuration guards for hosts |
+| 3895-3913 | 3 | Operational Invariants > Frame lookups never create a frame |
+| 3914-3985 | 3 | Operational Invariants > Plane load claims: a load holds its claim for its whole span |
+| 3986-4027 | 3 | Operational Invariants > Nested transactions |
+| 4028-4035 | 3 | Operational Invariants > Qualified spell identity |
+| 4036-4054 | 3 | Operational Invariants > Scope exits: finish, then raise |
+| 4055-4063 | 3 | Operational Invariants > Disposal failures |
+| 4064-4080 | 3 | Operational Invariants > Shared context rebuild windows |
+| 4081-4092 | 3 | Operational Invariants > Phase 1 decides injection |
+| 4093-4106 | 3 | Operational Invariants > Annotation reflection |
+| 4107-4121 | 3 | Operational Invariants > Creation build locks |
+| 4122-4133 | 3 | Operational Invariants > Named lesser scopes |
+| 4134-4147 | 3 | Operational Invariants > Conduit lookups: what they cover |
+| 4148-4160 | 3 | Operational Invariants > Native registration capability |
+| 4161-4181 | 3 | Operational Invariants > Unresolved inputs |
+| 4182-4189 | 3 | Operational Invariants > Parameter defaults suppress inferred DI |
+| 4190-4209 | 3 | Operational Invariants > Aether is a process singleton |
+| 4210-4221 | 3 | Operational Invariants > One root Conduit per Spellbook |
+| 4222-4228 | 3 | Operational Invariants > SpellbookConfiguration is frozen before a Conduit exists |
+| 4229-4236 | 3 | Operational Invariants > Disposal order is set at bind |
+| 4237-4246 | 3 | Operational Invariants > Supplied objects: unique existence and the Protocol check |
+| 4247-4254 | 3 | Operational Invariants > SpellIndex identity is immutable |
+| 4255-4259 | 3 | Operational Invariants > Automatic conjure allows only Policies.default |
+| 4260-4304 | 3 | Operational Invariants > Settle then inherit: the conduit takes the world's mode |
+| 4305-4312 | 3 | Operational Invariants > SpellSpace: it melds and purges only while leased |
+| 4313-4331 | 3 | Operational Invariants > Dynamic posture gates four operations |
+| 4332-4339 | 3 | Operational Invariants > Method and lambda spells are unique |
+| 4340-4356 | 3 | Operational Invariants > Rift target attachment: what it requires |
+| 4357-4366 | 3 | Operational Invariants > Rift rooms: the capability posture and the event system |
+| 4367-4400 | 3 | Operational Invariants > Rift teardown: it waits for the threads inside its doors |
+| 4401-4448 | 3 | Operational Invariants > Rift rooms: agents share them and teardown does not freeze them |
+| 4449-4463 | 3 | Operational Invariants > Where component mechanics live |
+| 4464-5489 | 2 | Failure Modes and Error Paths |
+| 5490-5724 | 2 | Promoted Patch Decisions (re-absorbed 2026-08-02) |
+| 5496-5582 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Persistence & Restore Architecture (promoted from patch restore_engine_2026_07_07 + successor lanes, 2026-07-07) |
+| 5583-5639 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Persistence Subsystem Topology (promoted from patch crystallizer_decomposition_2026_07_09, 2026-07-10) |
+| 5640-5698 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > V3 Horizon Architecture (promoted 2026-07-12 from six patch dirs; owner-run full-tree green) |
+| 5699-5724 | 3 | Promoted Patch Decisions (re-absorbed 2026-08-02) > Three-Lane Tail (promoted 2026-07-11; owner-directed finish of the public_cloud_seams, source_drift_preflight, and spell_index_graft lanes) |
+| 5725-6956 | 2 | C1 Code Map (Core Only) |
+| 6957-7361 | 2 | Diagrams |
+| 6958-6972 | 3 | Diagrams > Creation Cache Compatibility |
+| 6973-6991 | 3 | Diagrams > Named Scope Discovery and Replay |
+| 6992-7008 | 3 | Diagrams > Pooled Hook Lifecycle |
+| 7009-7024 | 3 | Diagrams > Bind Lifecycle |
+| 7025-7063 | 3 | Diagrams > Incident Lifecycle Diagram |
+| 7064-7078 | 3 | Diagrams > Scoped Purge |
+| 7079-7097 | 3 | Diagrams > Registration Capability Foundation |
+| 7098-7127 | 3 | Diagrams > Unresolved Input Resolution |
+| 7128-7145 | 3 | Diagrams > Override Key-Set Plans |
+| 7146-7162 | 3 | Diagrams > Conduit Lookup Coverage |
+| 7163-7199 | 3 | Diagrams > Frame Lookups |
+| 7200-7224 | 3 | Diagrams > Scope Exit and Pool Return |
+| 7225-7253 | 3 | Diagrams > Managed Lease and Release |
+| 7254-7270 | 3 | Diagrams > ASCII Context Diagram (C4) |
+| 7271-7287 | 3 | Diagrams > Mermaid Context Diagram (C4) |
+| 7288-7299 | 3 | Diagrams > ASCII Conjure Pipeline Diagram |
+| 7300-7317 | 3 | Diagrams > Mermaid Meld Flow |
+| 7318-7337 | 3 | Diagrams > Mermaid Conduit Upgrade |
+| 7338-7361 | 3 | Diagrams > Ordered Disposal Data Flow |
+| 7362-7578 | 2 | Information Sources |

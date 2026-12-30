@@ -12,11 +12,11 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `tests_components.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-30T19:15:31Z |
-| line_count | 7650 |
+| generated_at | 2026-12-30T22:28:25Z |
+| line_count | 7668 |
 | line_ending | lf |
-| content_sha256 | `5471956022e5460ad2fedf7ef45a2f719825f89e840fea6d6212f7daf3cfdfb4` |
-| sections | 99 |
+| content_sha256 | `b4c48d064ecdf296feb86f96ad0fe1bc2a3012993e98f81f9e86a17668068204` |
+| sections | 100 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
 before slicing. On any mismatch: STOP, do not slice, do not eyeball an
@@ -46,7 +46,7 @@ which you did.
 | 920-982 | 3 | C3 Components Catalog > Component: Experimentation And Profiling Trees (Local Only) |
 | 983-1016 | 3 | C3 Components Catalog > Component: Native Enum and Cached Terminal State Contracts |
 | 1017-1094 | 3 | C3 Components Catalog > Component: String Enum Compatibility and Persistence Tests |
-| 1095-4113 | 2 | C2 Subcomponents Catalog |
+| 1095-4131 | 2 | C2 Subcomponents Catalog |
 | 1097-1105 | 3 | C2 Subcomponents Catalog > Subcomponent: `conftest.py` Path Bootstrap |
 | 1106-1116 | 3 | C2 Subcomponents Catalog > Subcomponent: Frame Posture Test Support |
 | 1117-1129 | 3 | C2 Subcomponents Catalog > Subcomponent: Nexus Viewer Matrix Support |
@@ -78,51 +78,52 @@ which you did.
 | 2043-2057 | 3 | C2 Subcomponents Catalog > Subcomponent: Blocks And Whitelists Tests |
 | 2058-2072 | 3 | C2 Subcomponents Catalog > Subcomponent: Borrower Melds First Tests |
 | 2073-2093 | 3 | C2 Subcomponents Catalog > Subcomponent: Sharing Cluster And Meld-Beside-Links Tests |
-| 2094-2200 | 3 | C2 Subcomponents Catalog > Subcomponent: Crystallizer Unit Cluster |
-| 2201-2232 | 3 | C2 Subcomponents Catalog > Subcomponent: MutationResearch Unit Cluster |
-| 2233-2473 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Runtime And Binding Unit Cluster |
-| 2474-2582 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Compiler Unit Cluster |
-| 2583-2618 | 3 | C2 Subcomponents Catalog > Subcomponent: Package Root Unit Cluster |
-| 2619-2641 | 3 | C2 Subcomponents Catalog > Subcomponent: Build Assets Unit Cluster |
-| 2642-2763 | 3 | C2 Subcomponents Catalog > Subcomponent: Utilities Unit Cluster |
-| 2764-2834 | 3 | C2 Subcomponents Catalog > Subcomponent: Repository Tooling Unit Cluster |
-| 2835-3268 | 3 | C2 Subcomponents Catalog > Subcomponent: Aether Component Cluster |
-| 3269-3281 | 3 | C2 Subcomponents Catalog > Subcomponent: Crystallizer Component Cluster |
-| 3282-3291 | 3 | C2 Subcomponents Catalog > Subcomponent: MutationResearch Component Cluster |
-| 3292-3484 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Runtime And Binding Component Cluster |
-| 3485-3514 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Compiler Component Cluster |
-| 3515-3530 | 3 | C2 Subcomponents Catalog > Subcomponent: Utilities Component Cluster |
-| 3531-3627 | 3 | C2 Subcomponents Catalog > Subcomponent: Aether Integration Cluster |
-| 3628-3722 | 3 | C2 Subcomponents Catalog > Subcomponent: Crystallizer Integration Cluster |
-| 3723-3739 | 3 | C2 Subcomponents Catalog > Subcomponent: MutationResearch Integration Cluster |
-| 3740-3926 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Integration Cluster |
-| 3927-4048 | 3 | C2 Subcomponents Catalog > Subcomponent: Conduit Integration Cluster |
-| 4049-4077 | 3 | C2 Subcomponents Catalog > Subcomponent: Multithreading Integration Cluster |
-| 4078-4092 | 3 | C2 Subcomponents Catalog > Subcomponent: Live Sim Integration Cluster |
-| 4093-4101 | 3 | C2 Subcomponents Catalog > Subcomponent: Mock Spellbook Fixtures |
-| 4102-4113 | 3 | C2 Subcomponents Catalog > Subcomponent: Mock Crystallizer Harnesses |
-| 4114-4478 | 2 | Method-Level Call Flows (C1) |
-| 4116-4121 | 3 | Method-Level Call Flows (C1) > Flow: Pytest Bootstrap |
-| 4122-4138 | 3 | Method-Level Call Flows (C1) > Flow: Singleton Reset And Re-Boot |
-| 4139-4146 | 3 | Method-Level Call Flows (C1) > Flow: Viewer Matrix Fixture Build |
-| 4147-4153 | 3 | Method-Level Call Flows (C1) > Flow: Static Rift JSON Bench |
-| 4154-4160 | 3 | Method-Level Call Flows (C1) > Flow: Capability Rift JSON Bench |
-| 4161-4174 | 3 | Method-Level Call Flows (C1) > Flow: CI Runtime Qualification |
-| 4175-4199 | 3 | Method-Level Call Flows (C1) > Flow: Candidate Provenance Check End To End |
-| 4200-4226 | 3 | Method-Level Call Flows (C1) > Flow: Release Provenance Check End To End |
-| 4227-4242 | 3 | Method-Level Call Flows (C1) > Flow: Concurrent-Writer Stand-In |
-| 4243-4254 | 3 | Method-Level Call Flows (C1) > Flow: FrameLink Cleanup Guard Stand-In |
-| 4255-4281 | 3 | Method-Level Call Flows (C1) > Flow: FrameLink Lifecycle Race Stand-Ins |
-| 4282-4311 | 3 | Method-Level Call Flows (C1) > Flow: Rift Attach And Refresh Race Stand-Ins |
-| 4312-4365 | 3 | Method-Level Call Flows (C1) > Flow: Rift Agents And Teardown Handshakes |
-| 4366-4401 | 3 | Method-Level Call Flows (C1) > Flow: Rift Gate Drain Handshakes |
-| 4402-4426 | 3 | Method-Level Call Flows (C1) > Flow: Cleanup Recheck Handshake |
-| 4427-4447 | 3 | Method-Level Call Flows (C1) > Flow: Managed Pool Stress Under Eight Threads |
-| 4448-4456 | 3 | Method-Level Call Flows (C1) > Flow: Cached Terminal State Round Trip |
-| 4457-4478 | 3 | Method-Level Call Flows (C1) > Flow: One Active Spell Per Address World |
-| 4479-7076 | 2 | C1 Code Map (Core) |
-| 7077-7127 | 2 | Diagrams |
-| 7078-7104 | 3 | Diagrams > ASCII Component Diagram (C3/C2) |
-| 7105-7127 | 3 | Diagrams > Mermaid Component Diagram (C3/C2) |
-| 7128-7641 | 2 | Information Sources |
-| 7642-7650 | 2 | Open Questions |
+| 2094-2111 | 3 | C2 Subcomponents Catalog > Subcomponent: Check Of A Book Tests |
+| 2112-2218 | 3 | C2 Subcomponents Catalog > Subcomponent: Crystallizer Unit Cluster |
+| 2219-2250 | 3 | C2 Subcomponents Catalog > Subcomponent: MutationResearch Unit Cluster |
+| 2251-2491 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Runtime And Binding Unit Cluster |
+| 2492-2600 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Compiler Unit Cluster |
+| 2601-2636 | 3 | C2 Subcomponents Catalog > Subcomponent: Package Root Unit Cluster |
+| 2637-2659 | 3 | C2 Subcomponents Catalog > Subcomponent: Build Assets Unit Cluster |
+| 2660-2781 | 3 | C2 Subcomponents Catalog > Subcomponent: Utilities Unit Cluster |
+| 2782-2852 | 3 | C2 Subcomponents Catalog > Subcomponent: Repository Tooling Unit Cluster |
+| 2853-3286 | 3 | C2 Subcomponents Catalog > Subcomponent: Aether Component Cluster |
+| 3287-3299 | 3 | C2 Subcomponents Catalog > Subcomponent: Crystallizer Component Cluster |
+| 3300-3309 | 3 | C2 Subcomponents Catalog > Subcomponent: MutationResearch Component Cluster |
+| 3310-3502 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Runtime And Binding Component Cluster |
+| 3503-3532 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Compiler Component Cluster |
+| 3533-3548 | 3 | C2 Subcomponents Catalog > Subcomponent: Utilities Component Cluster |
+| 3549-3645 | 3 | C2 Subcomponents Catalog > Subcomponent: Aether Integration Cluster |
+| 3646-3740 | 3 | C2 Subcomponents Catalog > Subcomponent: Crystallizer Integration Cluster |
+| 3741-3757 | 3 | C2 Subcomponents Catalog > Subcomponent: MutationResearch Integration Cluster |
+| 3758-3944 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Integration Cluster |
+| 3945-4066 | 3 | C2 Subcomponents Catalog > Subcomponent: Conduit Integration Cluster |
+| 4067-4095 | 3 | C2 Subcomponents Catalog > Subcomponent: Multithreading Integration Cluster |
+| 4096-4110 | 3 | C2 Subcomponents Catalog > Subcomponent: Live Sim Integration Cluster |
+| 4111-4119 | 3 | C2 Subcomponents Catalog > Subcomponent: Mock Spellbook Fixtures |
+| 4120-4131 | 3 | C2 Subcomponents Catalog > Subcomponent: Mock Crystallizer Harnesses |
+| 4132-4496 | 2 | Method-Level Call Flows (C1) |
+| 4134-4139 | 3 | Method-Level Call Flows (C1) > Flow: Pytest Bootstrap |
+| 4140-4156 | 3 | Method-Level Call Flows (C1) > Flow: Singleton Reset And Re-Boot |
+| 4157-4164 | 3 | Method-Level Call Flows (C1) > Flow: Viewer Matrix Fixture Build |
+| 4165-4171 | 3 | Method-Level Call Flows (C1) > Flow: Static Rift JSON Bench |
+| 4172-4178 | 3 | Method-Level Call Flows (C1) > Flow: Capability Rift JSON Bench |
+| 4179-4192 | 3 | Method-Level Call Flows (C1) > Flow: CI Runtime Qualification |
+| 4193-4217 | 3 | Method-Level Call Flows (C1) > Flow: Candidate Provenance Check End To End |
+| 4218-4244 | 3 | Method-Level Call Flows (C1) > Flow: Release Provenance Check End To End |
+| 4245-4260 | 3 | Method-Level Call Flows (C1) > Flow: Concurrent-Writer Stand-In |
+| 4261-4272 | 3 | Method-Level Call Flows (C1) > Flow: FrameLink Cleanup Guard Stand-In |
+| 4273-4299 | 3 | Method-Level Call Flows (C1) > Flow: FrameLink Lifecycle Race Stand-Ins |
+| 4300-4329 | 3 | Method-Level Call Flows (C1) > Flow: Rift Attach And Refresh Race Stand-Ins |
+| 4330-4383 | 3 | Method-Level Call Flows (C1) > Flow: Rift Agents And Teardown Handshakes |
+| 4384-4419 | 3 | Method-Level Call Flows (C1) > Flow: Rift Gate Drain Handshakes |
+| 4420-4444 | 3 | Method-Level Call Flows (C1) > Flow: Cleanup Recheck Handshake |
+| 4445-4465 | 3 | Method-Level Call Flows (C1) > Flow: Managed Pool Stress Under Eight Threads |
+| 4466-4474 | 3 | Method-Level Call Flows (C1) > Flow: Cached Terminal State Round Trip |
+| 4475-4496 | 3 | Method-Level Call Flows (C1) > Flow: One Active Spell Per Address World |
+| 4497-7094 | 2 | C1 Code Map (Core) |
+| 7095-7145 | 2 | Diagrams |
+| 7096-7122 | 3 | Diagrams > ASCII Component Diagram (C3/C2) |
+| 7123-7145 | 3 | Diagrams > Mermaid Component Diagram (C3/C2) |
+| 7146-7659 | 2 | Information Sources |
+| 7660-7668 | 2 | Open Questions |

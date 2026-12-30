@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_6.py",
- "source_sha256": "60309e58f20361cae302f31a451e07cdef557181f81191b03dd13fdf28c82e5d",
+ "source_sha256": "06f3ccf6a717bb5db2d290127972956d5f455a131c28a6f4ce722e3cabe3baeb",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.phases.compiler_phase_6": {
@@ -31,7 +31,7 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "cde3ea0a72539b5e332fb6128bb81640452d54102115a4a041820b0389b1cc70",
+   "span_sha256": "955611d4f33036b5d2bb42b5cc019c40cbc138e0fa2c56f28efc9ea2fd367b97",
    "role": "Compiler-owned phase-6 system validation surface.",
    "responsibilities": [
     "builds the canonical system-validation strategy pipeline",
@@ -43,7 +43,7 @@
     "validation",
     "runtime"
    ],
-   "semantics_authored_against": "cde3ea0a72539b5e332fb6128bb81640452d54102115a4a041820b0389b1cc70"
+   "semantics_authored_against": "955611d4f33036b5d2bb42b5cc019c40cbc138e0fa2c56f28efc9ea2fd367b97"
   }
  },
  "edges_out": [],

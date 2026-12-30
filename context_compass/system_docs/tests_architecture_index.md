@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `tests_architecture.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-30T14:18:57Z |
+| generated_at | 2026-12-30T22:28:25Z |
 | line_count | 1469 |
 | line_ending | lf |
-| content_sha256 | `a7c6fb644f62b26e3edc09d0c81f76ea4ad4a11092b0edb6aa73926b22372853` |
+| content_sha256 | `9fc700339e4822fa927d95fcb2e5d462984d22c1b4225cb716a188fe43fba21b` |
 | sections | 34 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`

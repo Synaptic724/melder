@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/spell_system_states/conduit_resolution_state.py",
- "source_sha256": "5a3a76ca85e409eb53af099f8448d9e316e447fe54217205287982d4542308da",
+ "source_sha256": "b1baeef04803362950a194fd8a8873d350ac87d378089d1953ae9758ee1b85d4",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.spell_system_states.conduit_resolution_state": {
@@ -30,6 +30,7 @@
     "cleanup",
     "clear_diagnostics",
     "clear_dirty",
+    "copy_diagnostics",
     "forget_spell",
     "get_root_validity",
     "get_spell_validity",
@@ -40,17 +41,19 @@
     "list_diagnostics",
     "mark_dirty",
     "record_diagnostics",
+    "record_spell_reasons",
     "set_root_validity",
     "set_spell_validity",
     "snapshot_root_validity",
-    "snapshot_spell_validity"
+    "snapshot_spell_validity",
+    "spell_reasons"
    ],
    "shape": {
-    "method_count": 24,
+    "method_count": 28,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "e1b6d18ca78c488e63dbc429152af1305f5def233cb04e67e74c7266ce79ed6e",
+   "span_sha256": "1e0bb7c793912b3ba42ae9bac219caf9bf2e580b0abf949f96f189e7b933defd",
    "role": "Per-conduit resolution-validity container.",
    "responsibilities": [
     "tracks per-spell and per-root resolution validity for one conduit",
@@ -72,7 +75,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "e1b6d18ca78c488e63dbc429152af1305f5def233cb04e67e74c7266ce79ed6e"
+   "semantics_authored_against": "1e0bb7c793912b3ba42ae9bac219caf9bf2e580b0abf949f96f189e7b933defd"
   }
  },
  "edges_out": [

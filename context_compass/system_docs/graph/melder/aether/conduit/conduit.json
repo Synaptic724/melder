@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit.py",
- "source_sha256": "d792fb9728ea5d48c2d60face43b7a59b346b157fd6e109deac6845674134068",
+ "source_sha256": "e29a4562b97931ba5bba5ad880cef26ffa44d5869ee2216fe795d0e5e85ea45a",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit": {
@@ -29,7 +29,7 @@
    "label": "Conduit",
    "kind": "class",
    "file": "src/melder/aether/conduit/conduit.py",
-   "lineno": 94,
+   "lineno": 100,
    "bases": [
     "Cleanable"
    ],
@@ -129,11 +129,11 @@
     "whitelist_spells"
    ],
    "shape": {
-    "method_count": 168,
+    "method_count": 174,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "c96960dc09bc223462afaa63fe2ca107f658c2d289e4d1582f442d7efda373d1",
+   "span_sha256": "53841afdcc28a000aac77e3cf5471ebaa0a90d7eb56f4a0cb4223d50ffa699c3",
    "role": "Runtime execution scope for spell resolution.",
    "responsibilities": [
     "hosts meld execution",
@@ -189,7 +189,8 @@
     "a notch whose research record is refused stands and commits, then raises (0.2.8367, GitHub #402)",
     "refuses the program's own contract changes on a frame with disable_contract_mutation (_refuse_disabled_contract_mutation, 0.2.8371, GitHub #482)",
     "borrow_all_indexes, borrow_all_spell_ids and stop_borrowing_all (0.2.8385, GitHub #565)",
-    "block and whitelist calls for spells and spell indexes (0.2.8389, GitHub #569)"
+    "block and whitelist calls for spells and spell indexes (0.2.8389, GitHub #569)",
+    "validate_resolution checks marked and refused classes one at a time in a VALIDATE transaction (0.2.8395, GitHub #531)"
    ],
    "owns_state": [
     "_meld",
@@ -207,7 +208,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "c96960dc09bc223462afaa63fe2ca107f658c2d289e4d1582f442d7efda373d1"
+   "semantics_authored_against": "53841afdcc28a000aac77e3cf5471ebaa0a90d7eb56f4a0cb4223d50ffa699c3"
   }
  },
  "edges_out": [
@@ -351,6 +352,7 @@
   "threading": "threading",
   "time": "time",
   "uuid": "uuid",
+  "Mapping": "collections.abc.Mapping",
   "Sequence": "collections.abc.Sequence",
   "contextmanager": "contextlib.contextmanager",
   "ModuleType": "types.ModuleType",
@@ -394,17 +396,21 @@
   "Scan": "melder.aether.spellbook.bind.scan.Scan",
   "SpellbookConfiguration": "melder.aether.spellbook.configuration.spellbook_configuration.SpellbookConfiguration",
   "SpellStateChangeReason": "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason.SpellStateChangeReason",
+  "SpellValidity": "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity.SpellValidity",
   "ChangeRecord": "melder.aether.aetheric_frame.dev_ops.change_control_manager.change_record.change_record.ChangeRecord",
   "IncidentManager": "melder.aether.aetheric_frame.dev_ops.incident_manager.incident_manager.IncidentManager",
   "IncidentStatus": "melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status.IncidentStatus",
   "RiskManager": "melder.aether.aetheric_frame.dev_ops.risk_manager.risk_manager.RiskManager",
   "SpellbookValidationError": "melder.utilities.custom_exceptions.spellbook_validation_error.SpellbookValidationError",
+  "MeldExecutionError": "melder.utilities.custom_exceptions.meld_execution_error.MeldExecutionError",
   "CreationGate": "melder.utilities.synchronization.creation_gate.CreationGate",
   "Nexus": "melder.nexus.nexus.Nexus",
+  "SystemDiagnostic": "melder.aether.spellbook.spell_compiler.system.system_diagnostic.SystemDiagnostic",
   "AethericFrame": "melder.aether.aetheric_frame.aetheric_frame.AethericFrame",
   "ConduitCloud": "melder.aether.aetheric_frame.conduit_cloud.ConduitCloud",
   "TransactionMediator": "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_mediator.TransactionMediator",
   "Spell": "melder.aether.spellbook.spell.Spell",
+  "SpellSystemStates": "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates",
   "SpellIndex": "melder.aether.spellbook.bind.spell_index.SpellIndex",
   "ManagedSpellMode": "melder.aether.spellbook.existence.managed_spell_mode.ManagedSpellMode",
   "Spellbook": "melder.aether.spellbook.spellbook.Spellbook",

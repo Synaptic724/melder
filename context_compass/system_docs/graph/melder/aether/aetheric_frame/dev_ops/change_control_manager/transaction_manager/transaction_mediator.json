@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_mediator.py",
- "source_sha256": "f56141b5c97a97dbf5a4d6e56c22fd8079fd86224cf24663554fb4684354fd20",
+ "source_sha256": "a730265ec047d6022b8fea579f15a1faf5914c91451d25c59d70ecd226be6429",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_mediator": {
@@ -48,7 +48,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "440d943970ddb97cd7e7f67aa4f40fa7960d42372a5694cac8de31b9bcafc54d",
+   "span_sha256": "0ca630ab3a4e5405ffa8521eb32577a0dd7ae842a8fce512bb69a28de10ce533",
    "role": "Frame-local live transaction session mediator above admitted requests and staged mutations.",
    "responsibilities": [
     "creates or joins root transaction sessions for same-thread nested work",
@@ -68,7 +68,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "440d943970ddb97cd7e7f67aa4f40fa7960d42372a5694cac8de31b9bcafc54d"
+   "semantics_authored_against": "0ca630ab3a4e5405ffa8521eb32577a0dd7ae842a8fce512bb69a28de10ce533"
   }
  },
  "edges_out": [

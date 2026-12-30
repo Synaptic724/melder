@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py",
- "source_sha256": "cc7b1a66ce2f286e2a8722ea0c60ee30d990472fc173204c376cc97be5723ae1",
+ "source_sha256": "8b9c7c05f37412343fc04ffd984ecf65df2b4f47cda509f219b79f18251384e5",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states": {
@@ -53,6 +53,7 @@
     "mark_contract_dependents_dirty",
     "mark_dependents_for_revalidation",
     "mark_dependents_on_borrowed_consumers",
+    "mark_readers_of_change",
     "mark_structural_change",
     "non_resolvable_index_ids",
     "owner_spellbook_id",
@@ -66,11 +67,11 @@
     "update_dependencies"
    ],
    "shape": {
-    "method_count": 52,
+    "method_count": 53,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "5f293ba52264b3be255921295db64139004c25c6749d6b80bd98eeb6b9a13d5b",
+   "span_sha256": "e55ee2fa35a29db4918f60f449e54e6d8573c54e6ae8e2a49f0b3c8f35bd298d",
    "role": "Per-frame lineage and resolution state registry.",
    "responsibilities": [
     "owns lineage state by index id and spell id",
@@ -113,7 +114,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "5f293ba52264b3be255921295db64139004c25c6749d6b80bd98eeb6b9a13d5b"
+   "semantics_authored_against": "e55ee2fa35a29db4918f60f449e54e6d8573c54e6ae8e2a49f0b3c8f35bd298d"
   }
  },
  "edges_out": [

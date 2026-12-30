@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/meld/meld.py",
- "source_sha256": "2b6e1d9000bb7c2d00a11bc4c4092d771cf7448f518f9a22bc283b4fa65ced85",
+ "source_sha256": "3bca61782c60368455e7c4d5182c5127e384dd812882876a286c107000c4b273",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.meld.meld": {
@@ -30,7 +30,7 @@
    "label": "Meld",
    "kind": "abstract",
    "file": "src/melder/aether/conduit/meld/meld.py",
-   "lineno": 54,
+   "lineno": 55,
    "bases": [
     "Cleanable"
    ],
@@ -49,11 +49,11 @@
     "set_meld_hooks"
    ],
    "shape": {
-    "method_count": 60,
+    "method_count": 64,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "61dc67b861f79bbae92d6f402540e8e042471fb44880a6ae280e687ef2b2f866",
+   "span_sha256": "bf1280f4b1da974fa258ce328fcf825153ef18e2a971728ca8f4fc4db2243eba",
    "role": "Resolution runtime orchestrator.",
    "responsibilities": [
     "resolves target spells",
@@ -96,7 +96,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "61dc67b861f79bbae92d6f402540e8e042471fb44880a6ae280e687ef2b2f866"
+   "semantics_authored_against": "bf1280f4b1da974fa258ce328fcf825153ef18e2a971728ca8f4fc4db2243eba"
   }
  },
  "edges_out": [
@@ -199,6 +199,7 @@
   "SpellInputUtils": "melder.utilities.helpers.general_helpers.SpellInputUtils",
   "HookExecutionError": "melder.utilities.custom_exceptions.hook_execution_error.HookExecutionError",
   "MeldExecutionError": "melder.utilities.custom_exceptions.meld_execution_error.MeldExecutionError",
+  "PhaseExecutionError": "melder.utilities.custom_exceptions.phase_execution_error.PhaseExecutionError",
   "SpellValidity": "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity.SpellValidity",
   "SpellbookValidationError": "melder.utilities.custom_exceptions.spellbook_validation_error.SpellbookValidationError",
   "SpellState": "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state.SpellState",

@@ -2091,6 +2091,24 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: Check Of A Book Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #531 (0.2.8395).
+Protects:
+- `tests/component/melder/aether/conduit/test_conduit_component_a_change_reaches_what_it_affects.py`
+  what a change marks.
+- `tests/component/melder/aether/conduit/test_conduit_component_a_check_beside_other_work.py`
+  the check beside binds and melds.
+- `tests/component/melder/aether/conduit/test_conduit_component_a_check_judges_each_class.py`
+  each class judged by itself.
+Key Files (C1):
+- `tests/component/melder/aether/conduit/test_conduit_component_a_change_reaches_what_it_affects.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_a_check_beside_other_work.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_a_check_judges_each_class.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:

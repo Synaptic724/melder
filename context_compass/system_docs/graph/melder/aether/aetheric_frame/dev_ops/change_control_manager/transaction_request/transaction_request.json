@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_request/transaction_request.py",
- "source_sha256": "f1e5a3683d712dda7cd5f70425ebf28cd273e683b2afaa375bebb6f79bc367eb",
+ "source_sha256": "77286bcd536dbbfef14ef4c0adb506ced2a74eb5cc0124ccd92d77d66b76878b",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_request.transaction_request": {
@@ -32,7 +32,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "426f38a604c282d9b025a0bfbf35395910587144cf81e964e46bb780f34d6dea",
+   "span_sha256": "1c1ec0680fb57591ed02d31330e9fac8c5458de761ba813e11cff112716d146c",
    "role": "Enum of supported change-control transaction kinds.",
    "responsibilities": [
     "labels the sixteen kinds of change-control transaction, from conjure and bind through contract, index, notch and transfer changes to the cluster kinds"
@@ -58,14 +58,14 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "426f38a604c282d9b025a0bfbf35395910587144cf81e964e46bb780f34d6dea"
+   "semantics_authored_against": "1c1ec0680fb57591ed02d31330e9fac8c5458de761ba813e11cff112716d146c"
   },
   "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_request.transaction_request.ChangeControlTransactionRequest": {
    "id": "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_request.transaction_request.ChangeControlTransactionRequest",
    "label": "ChangeControlTransactionRequest",
    "kind": "class",
    "file": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_request/transaction_request.py",
-   "lineno": 135,
+   "lineno": 137,
    "bases": [],
    "markers": [],
    "public_methods": [],
@@ -99,7 +99,7 @@
    "label": "ChangeControlAdmissionResult",
    "kind": "class",
    "file": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_request/transaction_request.py",
-   "lineno": 230,
+   "lineno": 232,
    "bases": [],
    "markers": [],
    "public_methods": [],
