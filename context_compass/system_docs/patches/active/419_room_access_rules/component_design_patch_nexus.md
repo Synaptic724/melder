@@ -4,45 +4,47 @@
 - **Worked in:** nothing yet.
 - **Comes from:** #419. The owner asks how rooms enforce what their profiles and rules promise, and whether that
   needs a structure (2026-12-30).
-- **Builds on:** `466_sort_the_design_docs`, the same part, which has the access rules. This says how the commands
-  are held to them.
+- **Builds on:** `466_sort_the_design_docs`, the same part, which has the access rules.
+
+## How it works today, run on 0.2.8393 in a static and a capability room
+
+1. Each world has its rules, from a profile and the user's own. They're put together into one list for the world.
+2. A command that fetches something asks that list: is the world open to commands, the conduit, the spell. With
+   the world or the conduit closed, the fetch is refused.
+3. What was fetched goes to the room's workstation. An object that the room holds isn't fetched again, so closing
+   the world or the conduit afterwards doesn't take it back.
+4. The rules about members (call, read, write, dunder) are in no list, and no command asks them. Under the default
+   profile, and after the world's own rule against calling members, a method is still called and a dunder member
+   still read.
+
+So the structure is there: one list for each world, asked at the door. The member rules aren't in it.
 
 ## What changes, for a part that has an entry
 
 | Line | It says today | It will say |
 | --- | --- | --- |
-| Promises | nothing | Every command of a room passes one checkpoint before it runs. No command asks a rule itself. |
-| Promises | nothing | A command states what it touches (a world, a conduit, a spell, a member of an object, code) and what it does with it (reads, creates, changes). The checkpoint asks every rule that applies to that, and only then the command runs. |
-| Promises | nothing | A command that states nothing runs in no room. |
-| Promises | nothing | Each kind of rule is written once, and holds for every command that touches its kind. A profile and the user's own rules are what the checkpoint reads; neither has checks of its own. |
-| Promises | nothing | What is only known while a command runs goes through the same checkpoint. A member of an object the agent picked is asked about before it's read, because reading it can run code, and again before it's called. |
-| Promises | nothing | Where a rule lets a part of something out, as with source code, the checkpoint answers how much may go out, and the command gives out that and nothing else. |
-| Always holds | nothing | The checkpoint goes by the set of rules that the world has chosen at that moment (D45). |
+| Promises | nothing | The member rules of a world are part of the same list as its other rules, from the profile and the user's own. |
+| Promises | nothing | A command that does something with a member of an object that the room holds asks the list: before the member is read, because reading it can run code, and again before it's called. |
+| Promises | nothing | Where a rule lets a part of something out, as with source code, the list answers how much, and the command gives out that and nothing else. |
+| Promises | nothing | Every command that gives out something of a world asks the list for it, the research reads and linking a world included. No command of a room is left out. |
 
-**Stays:** what each rule means, and what each kind of room offers. Code that a codegen room runs isn't a command,
-so its own rules apply to it (#338). What a capability room hands out as a live door isn't bound (signed). The
-viewer's calls aren't commands, and they go by the same written rules. Melds outside a room aren't touched.
+**Stays:** what each rule means and what each kind of room offers. An object that the room holds stays usable when
+its spell or conduit is closed later; the member rules apply to what's done with it. No new checkpoint is built.
+Code that a codegen room runs has its own rules (#338). Melds outside a room aren't touched.
 
 ## Its checks
 
 | Promise | The check that fails when it's broken, with the expected results | New, changed or gone |
 | --- | --- | --- |
-| Every command states | Go through every command of every kind of room: each has its statement. One without refuses when called. | New |
-| Rules hold everywhere | For each command: close what it states (world, conduit, spell, member), and call it. It's refused. | New |
-| Members | A member that's denied, called and read through each command that touches members: refused. A method that isn't denied works. | New |
-| Code | With code withheld, no command of the room gives any out. With one class of a file hidden, each command that gives out code, and the viewer, give the same parts and leave the hidden one out. | New |
+| Member rules | A member that's denied, read and called on an object the room holds, in every kind of room: refused. A method that isn't denied works. | New |
+| Code | With code withheld, no command gives any out. With one class of a file hidden, each command and the viewer leave that one out. | New |
+| Every command asks | Go through every command of every room kind: each says what it asks for, and with that closed it's refused. | New |
 
 ## Why
 
-- Today, by reading at 0.2.8393: a command asks its rules by hand. In a capability room 26 of 67 commands ask no
-  rule of the room's access rules, in a codegen room 42 of 66, and in a static room 5 of 24 (3 more refuse
-  outright). Many of them read research. Nothing makes a new command ask.
-- What a ready-made profile denies on a member is asked nowhere.
-- melder_1's second landing, not pushed yet, adds several of these checks by hand (member rules, the live root
-  conduit, code cut to the view rules). Linking a world still asks nothing there, and so do the research commands
-  for lanes, groups and history, which take spell ids.
-- Considered: keeping the checks in each command and adding a test that lists them. It's less work, and a wrong or
-  missing check can still sit inside a command.
-- Considered: wrapping the objects that are handed to agents, so that a denied member is denied on the object
-  itself. It changes what an agent holds, and a room is no protection against code that means harm (*published*).
-- The checkpoint is chosen because a new command can't forget to ask.
+- The owner, 2026-12-30 (#419): the `safe` profile does what it says.
+- Considered: one checkpoint that every command has to pass, drafted first. It rebuilds what the list and the
+  fetching commands already do. The last check above keeps a new command from leaving the rules out.
+- melder_1's second landing, not pushed yet, already asks the user's own member rules.
+- Found in the same run: closing a spell to commands is refused by the check of the rule set, also with every member
+  action denied. That breaks the signed line that a rule naming a spell closes it, so it's a defect, not a change.
