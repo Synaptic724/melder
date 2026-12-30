@@ -25,8 +25,8 @@ between members that were linked by hand.
 | 4 | It's the index that is shared, so members follow a notch and a transfer. | *proposed* |
 | 5 | A member that leaves loses what it got, and the others lose what it gave. A deleted cluster takes it all back. | the owner |
 | 6 | What two members had shared by hand stays. What was built with a spell that is gone isn't handed out again, and Melder doesn't close it (D48, D85). | *proposed*, as clusters do today |
-| 7 | A member's own spell wins over one that was shared with it, for the same interface. | *proposed* |
-| 8 | When a member has none of its own and two are shared with it, the join, or the bind that brought the second, says so and names both (D9). | *proposed* |
+| 7 | A join that would leave any member's code with two spells to choose from is refused before anything is shared, and names both and the code that asks (D9; as a transfer refuses a taken place, D71). | *proposed*, after the owner asked for a way to rule collisions out |
+| 8 | A spell that is bound later and would do that: the bind stands, and says whose code it left with two (D13). | *proposed* |
 | 9 | A `block_all` conduit may join, and gives only what it whitelisted. Today it can't join. | *proposed* |
 | 10 | Joining is a member's consent to be linked: `inbound_only` and `outbound_only` don't stop the cluster's links. | *proposed* |
 | 11 | A conduit is in one cluster at most, as today. | *proposed* |
@@ -52,7 +52,7 @@ need nothing new.
 | 2 | Five conduits join, none linked. A class of one that needs two others' spells builds. A spell bound later reaches all. | New |
 | 3 | A member blocks a spell. No other member can meld it. | New |
 | 5 | A member leaves. It can't meld what it got, the others can't meld what it gave, and all their own still work. | New |
-| 7 | Two members bind an implementation of one Protocol. Each member's consumer keeps its own, also after a recheck. | New |
+| 7 | Two members bind one Protocol under two names, and one asks for it without a name. The second to join is refused, and nobody's sharing has changed. | New |
 | 9 | A `block_all` member with one whitelisted spell joins. The others can meld that one only, and it melds theirs. | New |
 | 12 | The world is saved and loaded. Every member melds what it could before. | New |
 
@@ -64,7 +64,7 @@ At 0.2.8386, by hand, with links and borrow all by index in place of a cluster:
   spell stayed out, a late bind reached the others, and a member that cut its links had nothing of theirs.
 - 20 members with 20 spells each: all the joins took 0.27 s together, the last one 0.03 s, a late bind 3 ms. Nothing
   larger was measured.
-- **It breaks without row 7.** A member had a consumer of a Protocol that one spell of its own answered. Another
+- **It breaks without rows 7 and 8.** A member had a consumer of a Protocol that one spell of its own answered. Another
   member shared a second one. The consumer went on working until the next recheck, and from then on it was broken. A
   consumer bound afterwards was broken at once.
 - Two `inbound_only` conduits, or two `outbound_only` ones, can't be linked (row 10).
