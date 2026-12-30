@@ -37,7 +37,7 @@ in `466_sort_the_design_docs`.
 | `NexusFrameBuilder` | Writes down, step by step, what a managed world shall be | 18 |
 | `NexusFrameConfiguration` | What was written down for one managed world | 19 |
 | `FrameDescriptorManager` | Keeps one descriptor per world, and writes what the core publishes into it | 20, 21 |
-| `FrameACLManager` | Keeps the access rules of each world | 22, 23 |
+| `FrameACLManager` | Keeps the access rules of each world | 22 |
 | `NexusConfiguration` | The policy for the whole process | 24 to 28 |
 | `NexusConfigurationBuilder` | Hands one such policy over to its caller | nothing |
 | `RiftConfiguration` | The settings of one room | 29 |
@@ -54,7 +54,8 @@ in `466_sort_the_design_docs`.
 | `SpellRecord` | The published identity of a spell | 36 |
 | `SpellDescriptorPayload` | The published description of a spell | 37 |
 
-**New finds:** 1 to 7, 10 to 37. **With a ticket:** 8 (#284). **Decided:** none. **Stays like that:** none.
+**New finds:** 1 to 7, 10 to 22, 24 to 37. **Withdrawn:** 23.
+**With a ticket:** 8 (#284). **Decided:** none. **Stays like that:** none.
 **Known before, without a ticket:** 9.
 
 ## The objects
@@ -227,9 +228,9 @@ in `466_sort_the_design_docs`.
 - **What looks odd:**
   22. **The version never changes.** `get_frame_acl_version()` is `"0.0.1"` before and after a change. Its text calls
       it a change marker to compare across time. The manager's own text says "placeholder". *Run on 2026-12-30.*
-  23. **A registered profile can't be used for anything.** `register_frame_acl_profile` stores it, and Nexus can list,
-      return and remove it. No rule, room or compiler reads that list. The text says that worlds can adopt such a
-      profile by name. *From reading.*
+  23. **Withdrawn.** It said that a registered profile can't be used for anything. It can:
+      `Nexus.get_frame_acl_profile(name)` gives it back, and the builder's `apply_frame_acl_profile` takes it into a
+      draft of the rules. No rule, room or compiler takes it up by itself. The number stays.
 
 ### `NexusConfiguration`
 
