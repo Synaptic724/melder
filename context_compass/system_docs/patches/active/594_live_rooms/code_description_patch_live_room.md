@@ -8,8 +8,8 @@
   of `428_nexus_architecture/component_design_patch_nexus.md`.
 
 ## Threads
-A read holds the record's own lock while it copies from it, because a record is cleared when it's replaced or removed. A
-copy of the map alone holds the same record objects and isn't enough.
+No read takes a record's lock. A record keeps its published values after its cleanup, and a cleared record is treated as
+gone. (The plan said a read holds the record's lock; the build differs, approved by the owner on 2026-12-30.)
 
 ## Kept answers
 A judged answer is kept until its record is replaced or the rules change. Judging one spell for views and commands took

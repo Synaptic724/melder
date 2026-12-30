@@ -11,8 +11,8 @@
 "Rift-Backed Frame Viewer Surface")
 - `FrameACLCompiler`: judging one record is a function that the link and every later read use.
 - `CompiledFrameACLAccessSurface`: borrows the frame's descriptor; the visible and enabled lists are worked out on read.
-- `SpellRecord`, `ConduitRecord`: a read copies what it needs under the record's own lock; a replaced or removed record
-  is skipped.
+- `SpellRecord`, `ConduitRecord`: a record keeps its published values after its cleanup, so a read takes no lock; a
+  cleared record is treated as gone.
 - Commands: a check for one conduit or spell asks about that one record, not through a list.
 - Views: a call takes a list once. `count_spell_records` and `count_conduit_records` count what the room shows.
 - A rule that names one spell, when a second spell matches it later: it opens only the spell it matched when it was set,
