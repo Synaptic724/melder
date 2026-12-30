@@ -1,0 +1,55 @@
+# Design patch: SpellCompiler
+
+- **Signed off:** not yet, this is a draft.
+- **Worked in:** nothing yet. Two landings are proposed: A (the check holds one class at a time), then B (the
+  check looks only at what changes touched).
+- **Comes from:** #531 in the epic #533, with the owner's answers of 2026-12-22, 2026-12-23 and 2026-12-29 on
+  #392 and #531.
+- **Builds on:** `466_sort_the_design_docs`, the same part. Nothing there is changed.
+
+## What changes, for a part that has an entry
+
+It covers the check of a whole Book, which `validate_resolution()` runs.
+
+| Line | It says today | It will say |
+| --- | --- | --- |
+| Promises (A) | nothing | The check never holds more than one class at a time. It checks each class as a meld checks it, what a class is built on first, and lets it go before the next one. |
+| Promises (A) | nothing | Melds, binds and other checks go on beside it. None of them fails because of it, and none waits without end. |
+| Promises (A) | nothing | When a meld stays inside a class for more than one second, the check raises and names the class. |
+| Promises (A) | nothing | In an automatic world the check returns what conjure recorded, and rebuilds nothing. |
+| What people see (A) | nothing | The check goes through every class before it raises. One error names every class that failed, and why. |
+| Promises (B) | nothing | A change marks every class that it can break or free: those that use what arrived or left, those that wait for or collect its address, and everything built on them, in every Book that sees it. One place works this out from what arrived and what left. A call that changes something doesn't pick its own marks. |
+| Promises (B) | nothing | The check looks at the marked classes and the broken ones, and at no others. A healthy class keeps its ready plan. Its answer is the same as that of a world built fresh. |
+| Always holds (B) | nothing | A class that passes a check isn't refused any more, and its incident is resolved. An incident of a class that fails because of another one points to that one's (D25). |
+
+**Stays:** conjure checks everything and refuses a broken world (D5). A change stands and is checked after it
+(D13, D14). The meld path doesn't change (D18). A broken class shows when it's used or asked about, as today.
+
+## Its checks
+
+| Promise | The check that fails when it's broken, with the expected results | New, changed or gone |
+| --- | --- | --- |
+| Beside melds and checks | Checks and first melds of one Book on several threads, over and over: no call fails, none is left waiting (#392, #502). | New |
+| Beside binds | Binds and checks on several threads: each succeeds, or fails for its own reason (#503). | New |
+| Warm melds | Timed before and after on a warm Book: no slower. | New |
+| A meld that stays inside | A constructor that waits: the check raises after one second and names the class. | New |
+| Marks are complete (B) | For each kind of change, the check of the marked classes gives the same verdicts as a world built fresh in the same end state (#385, #386, #387, #210, #541). | New |
+
+## From which day it counts
+
+Between A and B the check takes longer, because it still looks at every class, one at a time. By melder_0's
+measurements of 0.2.8364, one class costs about 1 ms in a Book of 100 and about 5 ms in a Book of 1,000, where
+the whole check takes 19 ms and 239 ms today. Only the call to the check is affected, in dynamic worlds.
+
+## Why
+
+- Today the check throws away every class's plan and builds it again over the whole Book, holding none of them.
+  A meld that is preparing one of those classes at that moment can be left waiting for good (#392, run by
+  melder_0; the mechanism is read).
+- One hold over the whole Book was built at 0.2.8347 and taken back: fixing one spell never holds up the others
+  (D17).
+- The owner, 2026-12-29: a check looks at the classes a change impacts, and not at every class unless it has to.
+- Considered: a whole check that only judges and keeps healthy plans. It changes what every phase of the compiler
+  does, so it's the bigger way.
+- A comes first because a hang is worse than a slow check, and B needs every mark to be right before the check
+  may skip a class.
