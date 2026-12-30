@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 93f2545cec4bcf04733f08bc6d502a99e90b4b757e6b03993c067505608209cb
+SOURCE FINGERPRINT: 4683e2cb4e2c30334e9480cb56c0e0a9e8f47ac523f0090d0a5abab21e237e87
 FILE COUNT: 603
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: a5f6dc5ac20b4dbe1fbce88f57dd31eb6b00b5ea5fd290f2caf33de638421f46
+CONTENT SHA256: b7c21c15a642a525dcc37bd0d7153633054830d628f5cb2298a9c478f002b943
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8372"
+__version__ = "0.2.8373"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -49072,7 +49072,7 @@ END FILE: src/melder/aether/aetheric_mediator/unwind_conflict_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit.py
-CONTENT SHA256: 23352c78dd239d6ef02769aa51afb412eed1be373f944e05d14764ccd200dbee
+CONTENT SHA256: bdec10db66e4c1d3ced5fbff9e69dd0c4b51f200f3c0767d481ba73a330a1454
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -53795,9 +53795,20 @@ class Conduit(Cleanable):
               needs (a meld that must build the spell without them raises
               `UnresolvedInputError` naming each missing input) and melds its
               own version, while this conduit cleans up its own scope.
-            - Borrowers are unshared (`force_unshare`) or repointed at the
-              target; with `include_dependencies`, each direct dependency this
-              conduit owns is transferred with the same options.
+            - What borrowers get (#552, #557). With `force_unshare=True` every
+              loan of the spell ends: a version's, a parked version's and a loan
+              of the whole index. With `force_unshare=False` each borrower holds
+              it from the target afterward, with the same permission, over a
+              link in the same direction; a borrower that the target couldn't
+              lend to (a `block_all` target, or a link that the policies refuse)
+              refuses the transfer before anything changes. A cluster lends it
+              from the target when the target is a member, and otherwise its
+              members no longer have it; the report's
+              `cluster_members_without_it` names those that don't have it. The
+              objects that borrowers built stay. In both modes the target keeps
+              no loan of its own spell.
+            - With `include_dependencies`, each direct dependency this conduit
+              owns is transferred with the same options.
             - Source and target live in one aetheric frame. A transfer to a
               conduit of another frame is refused before anything starts, as a
               link across frames is (the owner's ruling, 2026-11-07: a frame is
@@ -53847,12 +53858,15 @@ class Conduit(Cleanable):
                 this conduit owns, with the same options, so the target
                 receives those spells (and, with `move_creations`, their
                 instances) instead of depending on this conduit for them.
-            force_unshare: If True, strip all contracts/shares for this spell during transfer.
+            force_unshare: True (the default) ends every borrower's loan of the spell; False moves each loan to the
+                target (see above).
             invalidate_after_transfer: If True, mark the moved SpellIndex dirty after transfer.
             mark_dependencies_dirty: If True, mark the dependencies' indexes dirty (even if not moved).
 
         Returns:
-            dict: Preflight summary of the transfer plan.
+            dict: Preflight summary of the transfer plan, with `cluster_members_without_it`: the conduit ids of the
+            cluster members that don't have the spell from the new owner (empty with `force_unshare=True`, whose loans
+            all end).
 
         Raises:
             RuntimeError: When this conduit is cleaned or not a normal root,
@@ -53862,10 +53876,12 @@ class Conduit(Cleanable):
                 different AethericFrames: <source> != <target>. ..."); when the
                 target is cleaned, is a child conduit, or is this conduit
                 itself; when an arriving object needs a place that the
-                target's own object has, which names the ways out; or, with
+                target's own object has, which names the ways out; with
                 `move_creations=False`, when an object of a managed spell is
-                still out, which says how many are and names the ways on. Each
-                is raised before the transaction opens, so nothing has moved.
+                still out, which says how many are and names the ways on; or,
+                with `force_unshare=False`, when the target couldn't lend to a
+                borrower, which names each and why. Each is raised before the
+                transaction opens, so nothing has moved.
                 Also when a meld on another thread takes such a place while the
                 spell is moving: then the transfer is taken back, and both sides
                 keep their own object.
@@ -54095,9 +54111,11 @@ class Conduit(Cleanable):
               runtime state, and the helper is cleaned up on every exit path.
             - Refuses the transfer here, before its transaction opens, when an arriving
               object needs a place that is taken
-              (`TransferOfOwnership.refuse_taken_places`), or when a managed pool would
+              (`TransferOfOwnership.refuse_taken_places`), when a managed pool would
               stay behind while one of its objects is out
-              (`TransferOfOwnership.refuse_while_objects_are_out`).
+              (`TransferOfOwnership.refuse_while_objects_are_out`), or when the loans are
+              kept and the target couldn't lend to a borrower
+              (`TransferOfOwnership.refuse_unreachable_borrowers`).
 
         Args:
             spell_obj: The resolved live spell being transferred.
@@ -54144,6 +54162,7 @@ class Conduit(Cleanable):
         try:
             transfer_helper.refuse_taken_places(spell_obj)
             transfer_helper.refuse_while_objects_are_out(spell_obj)
+            transfer_helper.refuse_unreachable_borrowers(spell_obj)
             preflight_summary = transfer_helper._build_preflight_summary(spell_obj)
         finally:
             transfer_helper.cleanup()
@@ -60365,7 +60384,7 @@ END FILE: src/melder/aether/conduit/conduit_state/conduit_state.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/conduit_ward.py
-CONTENT SHA256: c5bdbca039744f845f0fadb9a989fb66703c80b26847f47ec602f3ba485d624f
+CONTENT SHA256: 757cb3fae63ef69737d860e43b684eaa8b283b889dda0ec4f47374a30d1069d8
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -64627,7 +64646,7 @@ class ConduitWard(Cleanable):
               GitHub #490). It empties its own summary with that, so the caller gets a copy.
 
         Returns:
-            dict: Preflight summary of the transfer plan.
+            dict: Preflight summary of the transfer plan; `execute` fills its `cluster_members_without_it`.
         """
         if not self._dynamic:
             raise RuntimeError("Ownership transfer requires dynamic mode.")
@@ -66259,7 +66278,7 @@ END FILE: src/melder/aether/conduit/conduit_ward/policies/policies.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py
-CONTENT SHA256: 4349d100ccc2eaca9d2c5fc1e29b9004a0efbc3fde351d1e0ec5e97773ac4064
+CONTENT SHA256: e8f477aac83487b72dc3d8c1b9799c7ada63e9f2af07d5c402ceff7335011e1b
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -66294,6 +66313,7 @@ from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity imp
 from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_severity import IncidentSeverity
 if TYPE_CHECKING:
     from melder.aether.conduit.conduit import Conduit
+    from melder.aether.conduit.conduit_cluster import ConduitCluster
     from melder.aether.conduit.conduit_ward.conduit_ward import ConduitWard
     from melder.aether.conduit.conduit_ward.contract.contract import Contract
     from melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager import ChangeControlManager
@@ -66589,15 +66609,18 @@ class TransferOfOwnership(Cleanable):
             operation id, and the rollback snapshot captured from the current
             runtime state.
         Raises:
-            RuntimeError: If dynamic-mode or ownership invariants fail, or if
-                the transfer was requested without dependency migration even
-                though the target side cannot resolve the current dependencies.
+            RuntimeError: If dynamic-mode or ownership invariants fail, if the
+                transfer keeps the loans and the new owner couldn't lend to a
+                borrower (`refuse_unreachable_borrowers`), or if the transfer was
+                requested without dependency migration even though the target
+                side cannot resolve the current dependencies.
         """
         self.check_cleaned()
         self._assert_dynamic_mode()
         spell_obj = self._resolve_spell()
         self._assert_ownership(spell_obj)
         self._preflight_summary = self._build_preflight_summary(spell_obj)
+        self.refuse_unreachable_borrowers(spell_obj)
         self._record_change_intent(self._preflight_summary)
         if not self.include_dependencies and not self._deps_resolvable_on_target(self._preflight_summary["dependencies"]):
             raise RuntimeError("Dependencies are not resolvable on target; set include_dependencies=True or fix target.")
@@ -66690,6 +66713,177 @@ class TransferOfOwnership(Cleanable):
                     f"back into it later."
                 )
 
+    def refuse_unreachable_borrowers(self, spell_obj: Spell) -> None:
+        """
+        Refuse, before anything moves, a borrower of the moved spell that the new owner couldn't lend to (#552).
+
+        Contract:
+            - Only when the loans are kept (`force_unshare=False`); the default ends them, and asks nothing.
+            - Looks at every version of the index and at an index loan; with `include_dependencies`, at the borrowers of
+              the dependencies that move along, too.
+            - A borrower needs a new loan when it pulled one itself, or when its cluster would lend to it from the new
+              owner. A missing link is made as the old one was, so its policies are asked here.
+            - Names every borrower that can't be reached, and why. Nothing has changed.
+
+        Args:
+            spell_obj: The spell the transfer would move.
+
+        Raises:
+            RuntimeError: When at least one borrower can't be reached.
+        """
+        self.check_cleaned()
+        if self.force_unshare:
+            return
+        refused = self._unreachable_borrowers(spell_obj)
+        if self.include_dependencies:
+            for dependency_id in self._enumerate_dependencies(spell_obj):
+                dependency = self._owned_dependency_spell(dependency_id)
+                if dependency is not None:
+                    refused.extend(self._unreachable_borrowers(dependency))
+        if refused:
+            raise RuntimeError(
+                f"Cannot transfer spell {spell_obj.spell_name!r} keeping its loans: {self.target_conduit.name!r} can't "
+                f"lend to {', '.join(refused)}. Nothing was changed. Change those policies, or transfer with "
+                "force_unshare=True, which ends the loans."
+            )
+
+    def _unreachable_borrowers(self, spell_obj: Spell) -> List[str]:
+        """
+        Name the borrowers of one index that the new owner couldn't lend to, with why.
+
+        Args:
+            spell_obj: The active spell of the index.
+
+        Returns:
+            List[str]: One entry per borrower: its name and the reason. Empty when all can be reached.
+        """
+        source_ward = self.source_conduit._conduit_ward
+        index = spell_obj.spell_index
+        versions = tuple(index.spells_in_index())
+        cluster_receivers = self._cluster_members_that_get_it(index)
+        found: List[str] = []
+        for contract in list(source_ward._contracts.values()):
+            if not any(contract._shares_unless_cleaned(version) for version in versions):
+                continue
+            try:
+                borrower = contract._get_peer(source_ward)._conduit
+                if borrower._cleaned or borrower._id == self.target_conduit._id:
+                    continue
+                if not self._needs_a_new_loan(contract, source_ward, index, borrower._id in cluster_receivers):
+                    continue
+            except AttributeError:
+                # The borrower's root is ending, and takes its loan with it.
+                continue
+            why = self._why_unreachable(borrower, borrower._id in source_ward._initiated_index)
+            if why is not None:
+                found.append(f"{borrower.name!r} ({why})")
+        return found
+
+    def _cluster_members_that_get_it(self, index: SpellIndex) -> Set[str]:
+        """
+        Name the members that a cluster would lend the moved index to from the new owner.
+
+        Args:
+            index: The index.
+
+        Returns:
+            Set[str]: The members of the old owner's clusters that share the index and have the new owner as a member.
+        """
+        cloud = self._get_source_conduit_cloud()
+        members: Set[str] = set()
+        for name in cloud.get_clusters_for_conduit(self.source_conduit._id):
+            cluster = cloud.get_cluster(name)
+            if (
+                    index in cluster.get_shared_spells().get(self.source_conduit._id, set())
+                    and self.target_conduit._id in cluster.get_members()
+            ):
+                members.update(cluster.get_members())
+        return members
+
+    @staticmethod
+    def _needs_a_new_loan(
+            contract: Contract, source_ward: ConduitWard, index: SpellIndex, gets_it_from_cluster: bool,
+    ) -> bool:
+        """
+        Tell whether a borrower would be lent to by the new owner.
+
+        Args:
+            contract: The borrower's contract with the old owner.
+            source_ward: The old owner's ward, under which the contract keeps what it lends.
+            index: The moved index.
+            gets_it_from_cluster: Whether a cluster would lend to this borrower from the new owner.
+
+        Returns:
+            bool: True for an index loan, for a version pulled by the borrower itself, and for a cluster's loan that
+            the cluster would make again.
+        """
+        if contract._get_index_detail_map(source_ward).get(index.id) is not None:
+            return True
+        details = contract._get_detail_map(source_ward)
+        for version in index.spells_in_index():
+            detail = details.get(version)
+            if detail is None:
+                continue
+            if gets_it_from_cluster or not detail.sources or any(
+                    not root.startswith("cluster:") for root in detail.sources
+            ):
+                return True
+        return False
+
+    def _why_unreachable(self, borrower: Conduit, linked_by_owner: bool) -> Optional[str]:
+        """
+        Say why the new owner couldn't lend to a borrower, asking only what a new link would ask.
+
+        Args:
+            borrower: The borrowing conduit.
+            linked_by_owner: Whether the old owner made the link, so that the new owner would make the new one.
+
+        Returns:
+            Optional[str]: The reason, or None when it can be lent to.
+        """
+        target = self.target_conduit
+        target_ward = target._conduit_ward
+        if target_ward._policy == Policies.block_all:
+            return f"{target.name!r} is block_all"
+        if target_ward._find_contract(borrower) is not None:
+            return None
+        starter, taker = (target, borrower) if linked_by_owner else (borrower, target)
+        if starter._conduit_ward._policy == Policies.inbound_only:
+            return f"{starter.name!r} is inbound_only and starts no link"
+        if taker._conduit_ward._policy == Policies.outbound_only:
+            return f"{taker.name!r} is outbound_only and takes no link"
+        return None
+
+    def _owned_dependency_spell(self, dependency_id: str) -> Optional[Spell]:
+        """
+        Resolve a dependency to the spell that a transfer of it would move.
+
+        Contract:
+            - A dependency spell_id names the version the root was compiled against; its index is moved whole, so the
+              answer is the spell the index has active in the source Book. The version is resolved through
+              `get_spell_by_spell_id` (active or parked), then its index.
+
+        Args:
+            dependency_id: A dependency spell_id from preflight.
+
+        Returns:
+            Optional[Spell]: The active spell, or None when the source doesn't own the dependency or its index has no
+            active spell.
+
+        Raises:
+            Exception: Whatever the lookups raise; `_transfer_owned_dependencies` passes over it.
+        """
+        member = self.source_conduit.get_spell_by_spell_id(dependency_id, self._frame_name)
+        index = member._spell_index_unless_cleaned() if member is not None else None
+        if index is None:
+            return None
+        book = self._source_spellbook
+        with book._lock:
+            spell = book._spells.get(index)
+        if spell is None or spell._owner_conduit_id != self.source_conduit._id:
+            return None
+        return spell
+
     def _moving_spells(self, spell_obj: Spell) -> List[Spell]:
         """
         Return the spells that a transfer moves: the spell itself, and its dependencies that come along.
@@ -66778,10 +66972,11 @@ class TransferOfOwnership(Cleanable):
             "spell_index": spell_obj.spell_index,
             "source": self.source_conduit._id,
             "target": self.target_conduit._id,
-            "borrowers": self._enumerate_borrowers(spell_obj.spell_id),
+            "borrowers": self._enumerate_borrowers(spell_obj.spell_id, tuple(spell_obj.spell_index.spells_in_index())),
             "dependencies": self._enumerate_dependencies(spell_obj),
             "creations": self._enumerate_creations(spell_obj),
             "op_id": self._op_id,
+            "cluster_members_without_it": [],
             "options": {
                 "move_creations": self.move_creations,
                 "include_dependencies": self.include_dependencies,
@@ -66803,9 +66998,12 @@ class TransferOfOwnership(Cleanable):
         larger cleanup/repair surface:
 
         1. disable the SpellIndex so callers cannot resolve it mid-transfer
-        2. pre-clean contract state if `force_unshare` requires it
+        2. end the target's own loan of the spell, which it is going to own
         3. flip the canonical registry and spellbook ownership under lock
-        4. reconcile conduit-owned creations and contracts/clusters
+        4. reconcile conduit-owned creations and contracts/clusters: with
+           `force_unshare` every loan of the spell ends, an index loan's and a
+           parked version's too (#557); without it every loan moves to the new
+           owner, and a cluster lends from the new owner (#552)
         5. look up which conduits the transfer concerns, while everything can
            still be taken back
         6. move the dependencies along, or mark them dirty. Each one moves with a
@@ -66851,10 +67049,11 @@ class TransferOfOwnership(Cleanable):
             # Hard block resolution during transfer
             self._mark_lineage_disabled(spell_obj.spell_index)
 
-            # If the target is currently contracted, remove that entry before the flip.
-            if self.force_unshare:
-                with SafeGuard(self.source_conduit._lock, self.target_conduit._lock):
-                    self._unshare_target_conduit_contract(spell_obj)
+            # The target's own loan of the spell ends before the flip, in both modes: it is going to own the spell
+            # (#552). The link it may take with it is noted first, for a cluster that lends back to the old owner.
+            with SafeGuard(self.source_conduit._lock, self.target_conduit._lock):
+                old_owner_link = None if self.force_unshare else self._link_from_old_owner()
+                self._unshare_target_conduit_contract(spell_obj)
 
             # Minimal critical section: flip registry + spellbooks
             with SafeGuard(self.source_conduit._lock, self.target_conduit._lock):
@@ -66876,11 +67075,17 @@ class TransferOfOwnership(Cleanable):
             else:
                 self._teardown_creations(spell_obj)
 
-            # Contracts/clusters
+            # Contracts/clusters: end the loans, or move them to the new owner.
             if self.force_unshare:
-                self._unshare_everywhere(summary["borrowers"], spell_obj)
+                self._end_index_loans(summary["borrowers"], spell_obj)
+                for version in spell_obj.spell_index.spells_in_index():
+                    self._unshare_everywhere(
+                        summary["borrowers"],
+                        self._version_spell(spell_obj, version),
+                    )
             else:
                 self._repoint_borrowers(summary["borrowers"], spell_obj)
+                self._move_cluster_loans(spell_obj, summary, old_owner_link)
 
             # Who is concerned is looked up before the dependencies move. The look goes over every root of the frame,
             # and can fail. Once the dependencies have moved, nothing can be taken back any more (GitHub #546).
@@ -67056,13 +67261,18 @@ class TransferOfOwnership(Cleanable):
         if spell_obj._owner_conduit_id != self.source_conduit._id:
             raise RuntimeError("Source conduit does not own the spell.")
 
-    def _enumerate_borrowers(self, spell_id: str) -> List[Dict[str, Any]]:
+    def _enumerate_borrowers(
+            self, spell_id: str, versions: Optional[Tuple[str, ...]] = None,
+    ) -> List[Dict[str, Any]]:
         """
         Enumerate downstream runtime surfaces currently borrowing this spell or its SpellIndex.
 
         Borrowers can come from direct ward contracts or conduit-cluster share
         tables. `execute()` uses this inventory to decide whether those surfaces
-        should be force-unshared or repointed after the ownership flip.
+        should be force-unshared or repointed after the ownership flip. A
+        contract counts when it lends any version of the index, a parked one
+        too, or the whole index, whose members it lends (#552, #557; until then
+        only the active version was looked for).
 
         Threading:
             Takes no ward lock. Roots can link to the source and end on other
@@ -67071,18 +67281,25 @@ class TransferOfOwnership(Cleanable):
             it walked the live dictionary, and the transfer could raise
             "dictionary changed size during iteration" (GitHub #545).
 
+        Args:
+            spell_id: The active version of the index.
+            versions: Every version the index holds; None for the active one alone.
+
         Returns:
             List[Dict[str, Any]]: Borrower descriptors tagged by borrowing
             mechanism (`contract` or `cluster`) plus the ids needed for later
             reconciliation.
         """
         self.check_cleaned()
+        versions = versions or (spell_id,)
         borrowers: List[Dict[str, Any]] = []
         ward = self.source_conduit._conduit_ward
         # Contracts
         seen_contracts = set()
         for contract_id, contract in list(ward._contracts.items()):
-            if contract_id in seen_contracts or not contract._shares_unless_cleaned(spell_id):
+            if contract_id in seen_contracts or not any(
+                    contract._shares_unless_cleaned(version) for version in versions
+            ):
                 continue
             try:
                 borrower_conduit_id = contract._get_peer(ward)._conduit._id
@@ -67751,53 +67968,63 @@ class TransferOfOwnership(Cleanable):
 
     def _unshare_target_conduit_contract(self, spell_obj: Any) -> None:
         """
-        Remove the target-side borrowed contract entry before the ownership flip.
+        Remove the target's own borrowed contract entries before the ownership flip.
 
         This is the pre-flip safety step for the case where the target conduit
         already sees the spell through a contract with the source. If that
         borrowed entry is left in place during the flip, later contract cleanup
         can accidentally remove the newly owned spell-id mapping from the
-        target's spellbook after ownership has already changed.
+        target's spellbook after ownership has already changed. It runs in both
+        modes: the target is going to own the spell, so it keeps no loan of it
+        (#552; until then only with `force_unshare`).
 
-        The helper therefore removes the borrowed contract view first and
-        registers a rollback action that gives the share back as it was, with its
-        link, if the transfer aborts (`_give_share_back`; until 0.2.8355 the link
-        stayed gone and the share was refused, GitHub #475).
-        Recovery is best-effort because failure to pre-clean this surface
-        should not by itself prevent the larger ownership move from attempting
-        rollback.
+        The helper therefore removes the borrowed contract view first, the whole
+        index loan and every version of it, and registers a rollback action that
+        gives each back as it was, with its link, if the transfer aborts
+        (`_give_share_back`; until 0.2.8355 the link stayed gone and the share
+        was refused, GitHub #475). A ward that refuses fails the transfer, which
+        then gives back what was taken.
 
         Args:
-            spell_obj: Spell whose borrowed target-side contract entry may need
-                to be removed temporarily.
+            spell_obj: Spell whose borrowed target-side contract entries are
+                removed.
+
+        Raises:
+            RuntimeError: When a ward refuses to remove an entry.
         """
         self.check_cleaned()
-        try:
-            target_ward = self.target_conduit._conduit_ward
-            contract = target_ward._find_contract_by_id(self.source_conduit._id)
-            if contract is None:
-                return
-            with contract._lock:
-                existed_before = (
-                    contract._check_if_exists(target_ward, spell_obj.spell_id)
-                    or contract._check_if_exists(self.source_conduit._conduit_ward, spell_obj.spell_id)
-                )
-            if not existed_before:
-                return
-            share = self._describe_share(
-                contract, self.source_conduit._conduit_ward, self.target_conduit, spell_obj.spell_id,
+        target_ward = self.target_conduit._conduit_ward
+        contract = target_ward._find_contract_by_id(self.source_conduit._id)
+        if contract is None:
+            return
+        source_ward = self.source_conduit._conduit_ward
+        index = spell_obj.spell_index
+        index_detail = contract._get_index_detail_map(source_ward).get(index.id)
+        if index_detail is not None:
+            self._end_index_loan(
+                target_ward, self.target_conduit, index, index_detail.permissions, index_detail.reason,
+                self.target_conduit._id in source_ward._initiated_index,
             )
+        with contract._lock:
+            versions = [
+                version for version in index.spells_in_index() if contract._check_if_exists(source_ward, version)
+            ]
+        # Read every share before any goes: with its last share the contract goes too.
+        shares = [
+            (version, self._describe_share(contract, source_ward, self.target_conduit, version))
+            for version in versions
+        ]
+        for version, share in shares:
+            spell = self._version_spell(spell_obj, version)
             target_ward._remove_spell_from_contract(
-                spell_id=spell_obj.spell_id,
+                spell_id=version,
                 conduit=self.source_conduit,
                 conduit_id=self.source_conduit._id,
                 aetheric_frame=self._frame_name,
             )
             self._register_share_restore(
-                partial(self._give_share_back, target_ward, self.source_conduit, share, spell_obj)
+                partial(self._give_share_back, target_ward, self.source_conduit, share, spell)
             )
-        except Exception:
-            pass
 
     def _rollback_move_creation(self, spell_obj: Any, obj: Any) -> None:
         """
@@ -67941,45 +68168,6 @@ class TransferOfOwnership(Cleanable):
                 return spell_obj.spell_index in spellbook._spells
         except Exception:
             return False
-
-    def _restore_contract_entry(self, ward: Any, spell_obj: Any, peer: Any, existed_before: bool) -> None:
-        """
-        Restore one contract entry to the state captured before pre-cleanup.
-
-        This is the inverse of `_unshare_target_conduit_contract`. If the
-        transfer fails after removing a borrowed entry, rollback uses this
-        helper to either recreate the original contract detail or remove the
-        temporary entry again so the ward returns to its pre-transfer contract
-        shape.
-
-        Args:
-            ward: Ward whose contract detail map is being restored.
-            spell_obj: Spell whose contract visibility is being repaired.
-            peer: Peer conduit that participates in the contract relationship.
-            existed_before: Whether the entry existed before pre-cleanup began.
-
-        Raises:
-            Exception: Whatever the ward raises; `_rollback` reports it as this
-                step's failure (0.2.8332, C11 of GitHub #209; until then it was
-                swallowed).
-        """
-        self.check_cleaned()
-        try:
-            permissions = Permissions.for_lending(spell_obj.permissions)
-        except AttributeError:
-            permissions = Permissions.read
-        if existed_before:
-            ward._add_spell_to_contract(
-                spell=spell_obj,
-                conduit=peer,
-                conduit_id=peer._id,
-                permissions=permissions,
-                reason=DetailReason.manual,
-                root_spell_id=spell_obj.spell_id,
-                link_dependencies=False,
-            )
-        else:
-            ward._remove_spell_from_contract(spell_id=spell_obj.spell_id, conduit=peer, conduit_id=peer._id)
 
     def _restore_contract_entry_with_fallback(
         self,
@@ -68670,7 +68858,11 @@ class TransferOfOwnership(Cleanable):
         This is the conservative borrower strategy used when `force_unshare`
         is enabled. After the moved SpellIndex changes owners, peers that used to
         borrow it from the source should stop resolving it entirely until they
-        explicitly relink or are re-exposed by some later operation.
+        explicitly relink or are re-exposed by some later operation. It ends one
+        version's loans; `execute` calls it for the active version and for each
+        parked one (#557; until then only for the active one, and a parked
+        version's borrower kept it), after the loans of the whole index have
+        ended (`_end_index_loans`).
 
         The helper therefore walks every borrower contract that currently
         exposes the spell, removes the detail, and records rollback handlers
@@ -68781,78 +68973,579 @@ class TransferOfOwnership(Cleanable):
                 # Cluster shares will be handled by contract removals above; nothing additional here
                 continue
 
-    def _repoint_borrowers(self, borrowers: List[Dict[str, Any]], spell_obj: Any) -> None:
+    def _borrowing_contracts(
+            self, borrowers: List[Dict[str, Any]],
+    ) -> List[Tuple[Contract, ConduitWard, Conduit]]:
         """
-        Rebuild borrower relationships so they now resolve from the target
-        conduit.
+        Resolve the contract borrowers of a preflight to what a move or an end works on.
 
-        This is the continuity-preserving alternative to `_unshare_everywhere`.
-        Instead of cutting borrowers loose, it recreates contract visibility on
-        the target owner and then removes the old source-side contract detail.
-        If repointing a given borrower fails, the method deliberately leaves
-        that borrower unshared rather than faking success.
+        Contract:
+            - A borrower whose root is ending, or whose contract has ended since the preflight, is passed over: it has
+              nothing to lose and nothing to get back.
+            - The target itself is left out; its own loan ended before the flip (`_unshare_target_conduit_contract`).
 
         Args:
             borrowers: Borrower descriptors collected during preflight.
-            spell_obj: Spell whose borrowers should be migrated to the new
-                owner.
+
+        Returns:
+            List[Tuple[Contract, ConduitWard, Conduit]]: Each borrower's contract with the old owner, its ward and its
+            conduit.
+        """
+        source_ward = self.source_conduit._conduit_ward
+        found: List[Tuple[Contract, ConduitWard, Conduit]] = []
+        for borrower in borrowers:
+            if borrower["type"] != "contract":
+                continue
+            contract = source_ward._contracts.get(borrower["contract_id"])
+            if contract is None:
+                continue
+            try:
+                conduit = contract._get_peer(source_ward)._conduit
+            except AttributeError:
+                continue
+            if conduit._cleaned or conduit._id == self.target_conduit._id:
+                continue
+            found.append((contract, conduit._conduit_ward, conduit))
+        return found
+
+    def _repoint_borrowers(self, borrowers: List[Dict[str, Any]], spell_obj: Spell) -> None:
+        """
+        Move every borrower's loan of the spell, or of its index, to the new owner.
+
+        This is the continuity-preserving alternative to `_unshare_everywhere` (`force_unshare=False`). Each loan is
+        taken off the old owner and lent from the new one over a link in the same direction, with the same permission
+        and reason; a parked version is held as exactly that version (#552). What a cluster lent is left to
+        `_move_cluster_loans`. Objects that a borrower has built stay where they are.
+
+        Contract:
+            - A loan that can't be moved fails the transfer, which gives every loan back. Preflight has refused the
+              borrowers that the policies keep the new owner from (`refuse_unreachable_borrowers`).
+            - A borrower whose root ends while its loan moves is passed over.
+            - Until #552 the new owner was asked to borrow from each borrower, the ward refused, and the refusal was
+              passed over, so every borrower kept its loan from the old owner.
+
+        Args:
+            borrowers: Borrower descriptors collected during preflight.
+            spell_obj: The moved spell.
+
+        Raises:
+            RuntimeError: When a ward refuses to take a loan off the old owner or to lend it from the new one.
         """
         self.check_cleaned()
-        # Rebuild contracts to point to target
-        for b in borrowers:
-            if b["type"] == "contract":
-                try:
-                    for contract in list(self.source_conduit._conduit_ward._contracts.values()):
-                        for ward in (contract._ward_a, contract._ward_b):
-                            if contract._check_if_exists(ward, spell_obj.spell_id):
-                                peer = contract._get_peer(ward)._conduit
-                                target_ward = self.target_conduit._conduit_ward
-                                peer_ward = peer._conduit_ward
-                                if target_ward._policy == Policies.block_all or target_ward._policy == Policies.inbound_only:
-                                    continue
-                                if peer_ward._policy == Policies.outbound_only:
-                                    continue
-                                try:
-                                    self.target_conduit._conduit_ward._link(peer)
-                                    # Snapshot original presence before mutation
-                                    existed_before = contract._check_if_exists(ward, spell_obj.spell_id)
-                                    self.target_conduit._conduit_ward._add_spell_to_contract(
-                                        spell=spell_obj,
-                                        conduit=peer,
-                                        conduit_id=peer._id,
-                                        permissions=Permissions.for_lending(spell_obj.permissions),
-                                        reason=DetailReason.manual,
-                                        root_spell_id=spell_obj.spell_id,
-                                        link_dependencies=True,
-                                    )
-                                    # After successful add, remove from old and register rollbacks
-                                    if existed_before:
-                                        ward._remove_spell_from_contract(spell_id=spell_obj.spell_id, conduit=peer, conduit_id=peer._id)
-                                    self._register_rollback(
-                                        partial(
-                                            self._restore_contract_entry,
-                                            ward,
-                                            spell_obj,
-                                            peer,
-                                            existed_before,
-                                        )
-                                    )
-                                    self._register_rollback(
-                                        partial(
-                                            target_ward._remove_spell_from_contract,
-                                            spell_id=spell_obj.spell_id,
-                                            conduit=peer,
-                                            conduit_id=peer._id,
-                                        )
-                                    )
-                                except Exception:
-                                    # if re-point fails, leave unshared for this peer
-                                    continue
-                except Exception:
-                    continue
-            elif b["type"] == "cluster":
-                # Cluster re-pointing is effectively re-sharing from the target; skip here
+        for contract, borrower_ward, borrower in self._borrowing_contracts(borrowers):
+            try:
+                self._move_loans(contract, borrower_ward, borrower, spell_obj)
+            except (AttributeError, KeyError, RuntimeError):
+                if not borrower._cleaned:
+                    raise
+
+    def _move_loans(
+            self, contract: Contract, borrower_ward: ConduitWard, borrower: Conduit, spell_obj: Spell,
+    ) -> None:
+        """
+        Move one borrower's loan of the index, and of each version of it, to the new owner.
+
+        Contract:
+            - The index loan moves first; what stays in the contract after it is what the borrower holds by version.
+            - Every share is read before any is taken off, because with its last share the contract goes.
+            - Only the roots that the borrower pulled itself move here; a cluster's roots stay for the cluster step.
+
+        Args:
+            contract: The borrower's contract with the old owner.
+            borrower_ward: The borrower's ward.
+            borrower: The borrowing conduit.
+            spell_obj: The moved spell.
+
+        Raises:
+            RuntimeError: When a ward refuses a step.
+        """
+        source_ward = self.source_conduit._conduit_ward
+        target = self.target_conduit
+        index = spell_obj.spell_index
+        linked_by_owner = borrower._id in source_ward._initiated_index
+        index_detail = contract._get_index_detail_map(source_ward).get(index.id)
+        if index_detail is not None:
+            permissions, reason = index_detail.permissions, index_detail.reason
+            self._end_index_loan(borrower_ward, borrower, index, permissions, reason, linked_by_owner)
+            self._give_index_back(borrower_ward, borrower, target, index, permissions, reason, linked_by_owner)
+            self._register_rollback(
+                partial(
+                    self._take_back_unless_ended, borrower,
+                    partial(
+                        borrower_ward._remove_index_from_contract,
+                        index_id=index.id, conduit=target, conduit_id=target._id, aetheric_frame=self._frame_name,
+                    ),
+                )
+            )
+        shares = [
+            (version, self._describe_share(contract, source_ward, borrower, version))
+            for version in index.spells_in_index()
+            if contract._check_if_exists(source_ward, version)
+        ]
+        for version, share in shares:
+            own_roots = tuple(root for root in share["root_spell_ids"] if not root.startswith("cluster:"))
+            if own_roots:
+                self._move_share(borrower_ward, borrower, self._version_spell(spell_obj, version), share, own_roots)
+
+    def _move_share(
+            self,
+            borrower_ward: ConduitWard,
+            borrower: Conduit,
+            spell: Spell,
+            share: Dict[str, Any],
+            own_roots: Tuple[str, ...],
+    ) -> None:
+        """
+        Take one version off the old owner and lend it from the new one, for the roots the borrower pulled.
+
+        Args:
+            borrower_ward: The borrower's ward.
+            borrower: The borrowing conduit.
+            spell: The Spell of the version that is lent.
+            share: What `_describe_share` read before anything was taken.
+            own_roots: The share's roots that are not a cluster's.
+
+        Raises:
+            RuntimeError: When a ward refuses to remove or to add the share.
+        """
+        source, target = self.source_conduit, self.target_conduit
+        version = spell.spell_id
+        moved = dict(share, root_spell_ids=own_roots)
+        removed_roots: Tuple[Optional[str], ...] = own_roots
+        if len(own_roots) == len(share["root_spell_ids"]):
+            removed_roots = (None,)
+        for root_spell_id in removed_roots:
+            borrower_ward._remove_spell_from_contract(
+                spell_id=version, conduit=source, conduit_id=source._id, root_spell_id=root_spell_id,
+                aetheric_frame=self._frame_name,
+            )
+        self._register_share_restore(
+            partial(self._restore_moved_share, borrower_ward, borrower, source, moved, spell)
+        )
+        self._give_share_back(borrower_ward, target, moved, spell)
+        self._register_rollback(
+            partial(
+                self._take_back_unless_ended, borrower,
+                partial(
+                    borrower_ward._remove_spell_from_contract,
+                    spell_id=version, conduit=target, conduit_id=target._id, aetheric_frame=self._frame_name,
+                ),
+            )
+        )
+
+    def _restore_moved_share(
+            self, borrower_ward: ConduitWard, borrower: Conduit, owner: Conduit, share: Dict[str, Any], spell: Spell,
+    ) -> None:
+        """
+        Give a moved share back to the old owner during the rollback, unless the borrower's root has ended.
+
+        Args:
+            borrower_ward: The borrower's ward.
+            borrower: The borrowing conduit; an ended one is owed nothing.
+            owner: The old owner, which owns the spell again by now.
+            share: The share as it was.
+            spell: The spell that was lent.
+
+        Raises:
+            RuntimeError: When a ward refuses; `_rollback` reports it.
+        """
+        if not borrower._cleaned:
+            self._give_share_back(borrower_ward, owner, share, spell)
+
+    @staticmethod
+    def _take_back_unless_ended(borrower: Conduit, step: Callable[[], object]) -> None:
+        """
+        Take back, in the rollback, what the new owner lent a borrower, unless the borrower's root has ended.
+
+        An ended root has nothing left to take back, and its ward refuses every call.
+
+        Args:
+            borrower: The borrowing conduit.
+            step: The ward call that takes the loan off the new owner.
+
+        Raises:
+            RuntimeError: When the ward refuses; `_rollback` reports it.
+        """
+        if not borrower._cleaned:
+            step()
+
+    def _end_index_loans(self, borrowers: List[Dict[str, Any]], spell_obj: Spell) -> None:
+        """
+        End every borrower's loan of the whole index, for the default `force_unshare=True` (#557).
+
+        Contract:
+            - `_unshare_everywhere` can't take a version that an index loan governs off on its own, so the index loan
+              ends first. Until #557 it was passed over, and the borrower kept the index from the old owner.
+
+        Args:
+            borrowers: Borrower descriptors collected during preflight.
+            spell_obj: The moved spell.
+
+        Raises:
+            RuntimeError: When a ward refuses to remove an index loan.
+        """
+        self.check_cleaned()
+        source_ward = self.source_conduit._conduit_ward
+        index = spell_obj.spell_index
+        for contract, borrower_ward, borrower in self._borrowing_contracts(borrowers):
+            detail = contract._get_index_detail_map(source_ward).get(index.id)
+            if detail is not None:
+                self._end_index_loan(
+                    borrower_ward, borrower, index, detail.permissions, detail.reason,
+                    borrower._id in source_ward._initiated_index,
+                )
+
+    def _end_index_loan(
+            self,
+            borrower_ward: ConduitWard,
+            borrower: Conduit,
+            index: SpellIndex,
+            permissions: Permissions,
+            reason: DetailReason,
+            linked_by_owner: bool,
+    ) -> None:
+        """
+        Take one borrower's loan of the whole index off the old owner, and note how to give it back.
+
+        Args:
+            borrower_ward: The borrower's ward.
+            borrower: The borrowing conduit.
+            index: The moved index.
+            permissions: The loan's permission.
+            reason: The loan's reason.
+            linked_by_owner: Whether the owner had made the link.
+
+        Raises:
+            RuntimeError: When the ward refuses.
+        """
+        source = self.source_conduit
+        borrower_ward._remove_index_from_contract(
+            index_id=index.id, conduit=source, conduit_id=source._id, aetheric_frame=self._frame_name,
+        )
+        self._register_share_restore(
+            partial(
+                self._give_index_back, borrower_ward, borrower, source, index, permissions, reason, linked_by_owner,
+            )
+        )
+
+    def _give_index_back(
+            self,
+            borrower_ward: ConduitWard,
+            borrower: Conduit,
+            owner: Conduit,
+            index: SpellIndex,
+            permissions: Permissions,
+            reason: DetailReason,
+            linked_by_owner: bool,
+    ) -> None:
+        """
+        Lend a borrower the whole index from an owner, linking first as the link had been made.
+
+        Used to move an index loan to the new owner, and to give it back in the rollback. A borrower whose root has
+        ended is owed nothing.
+
+        Args:
+            borrower_ward: The borrower's ward, which pulls the index.
+            borrower: The borrowing conduit.
+            owner: Who owns the index now.
+            index: The index.
+            permissions: The loan's permission.
+            reason: The loan's reason.
+            linked_by_owner: Whether the owner had made the link.
+
+        Raises:
+            RuntimeError: When a ward refuses the link or the loan.
+        """
+        if borrower._cleaned:
+            return
+        if borrower_ward._find_contract_by_id(owner._id) is None:
+            if linked_by_owner:
+                owner._conduit_ward._link(borrower)
+            else:
+                borrower_ward._link(owner)
+        borrower_ward._add_index_to_contract(
+            index=index, conduit=owner, conduit_id=owner._id, permissions=permissions, reason=reason,
+            aetheric_frame=self._frame_name,
+        )
+
+    def _version_spell(self, spell_obj: Spell, version: str) -> Spell:
+        """
+        Return the Spell of one version of the moved index, wherever the move has it now.
+
+        Args:
+            spell_obj: The moved spell, the index's active version.
+            version: The spell_id asked for.
+
+        Returns:
+            Spell: `spell_obj` for the active version, else the parked Spell that owns the spell_id.
+
+        Raises:
+            RuntimeError: When neither Book has it.
+        """
+        if version == spell_obj.spell_id:
+            return spell_obj
+        for book in (self._target_spellbook, self._source_spellbook):
+            spell = book._inactive_spells.get(version)
+            if spell is None and book._spells_by_id is not None:
+                spell = book._spells_by_id.get(version)
+            if spell is not None:
+                return spell
+        raise RuntimeError(f"Neither Book of this transfer has the version {version}.")
+
+    def _link_from_old_owner(self) -> Optional[bool]:
+        """
+        Tell whether the old and the new owner are linked, and who had made the link, before any loan ends.
+
+        A cluster lends the moved spell back to the old owner over that link, and the transfer may cut it when the
+        target's own loan was the last thing on it.
+
+        Returns:
+            Optional[bool]: True when the new owner made the link, False when the old one did, None when there is none.
+        """
+        if self.source_conduit._conduit_ward._find_contract(self.target_conduit) is None:
+            return None
+        return self.source_conduit._id in self.target_conduit._conduit_ward._initiated_index
+
+    def _move_cluster_loans(
+            self, spell_obj: Spell, summary: Dict[str, Any], old_owner_link: Optional[bool],
+    ) -> None:
+        """
+        Take back what a cluster lent of the index, and have it lend from the new owner when that is a member (#552).
+
+        Contract:
+            - The old owner leaves the cluster's list of what it shares.
+            - When the new owner is a member, the cluster lends from it at once, through the wards, under this
+              transfer's claim: the members that held the spell, and the old owner, are linked with the new owner in the
+              direction of their old link; any other member is lent to over the link it has.
+            - `summary["cluster_members_without_it"]` gets every member that doesn't have it from the new owner
+              afterwards: those that lose it when the new owner is no member, those that the cluster couldn't lend to
+              when it is one.
+
+        Args:
+            spell_obj: The moved spell.
+            summary: The transfer's plan, which the report is made from.
+            old_owner_link: What `_link_from_old_owner` found.
+
+        Raises:
+            RuntimeError: When a cluster's loan can't be taken back.
+        """
+        self.check_cleaned()
+        source, target = self.source_conduit, self.target_conduit
+        index = spell_obj.spell_index
+        cloud = self._get_source_conduit_cloud()
+        without: Set[str] = set()
+        for name in cloud.get_clusters_for_conduit(source._id):
+            cluster = cloud.get_cluster(name)
+            if index not in cluster.get_shared_spells().get(source._id, set()):
                 continue
+            held = self._take_back_cluster_loans(cluster, spell_obj)
+            cluster.remove_shared_spell(source._id, index)
+            if target._id in cluster.get_members():
+                cluster.add_shared_spell(target._id, index)
+                self._register_rollback(partial(cluster.remove_shared_spell, target._id, index))
+                without.update(self._lend_from_new_owner(cluster, spell_obj, held, old_owner_link))
+                continue
+            without.update(
+                member_id for member_id, (member, _linked) in held.items()
+                if not self._holds_from_target(member, spell_obj)
+            )
+        summary["cluster_members_without_it"].extend(sorted(without))
+
+    def _take_back_cluster_loans(
+            self, cluster: ConduitCluster, spell_obj: Spell,
+    ) -> Dict[str, Tuple[Conduit, bool]]:
+        """
+        Take back from every member what the cluster lent of the moved index from the old owner.
+
+        Contract:
+            - Only the cluster's own roots are taken, with the dependencies that came with them; a loan that a member
+              pulled itself stays for `_repoint_borrowers`. No link is cut.
+            - The rollback lends each back from the old owner under the same root.
+
+        Args:
+            cluster: A cluster that shares the index from the old owner.
+            spell_obj: The moved spell.
+
+        Returns:
+            Dict[str, Tuple[Conduit, bool]]: For each member that held it: the member, and whether the old owner had
+            made its link.
+
+        Raises:
+            RuntimeError: When a ward can't take a loan back.
+        """
+        source = self.source_conduit
+        source_ward = source._conduit_ward
+        mark = cluster._mark(source._id)
+        held: Dict[str, Tuple[Conduit, bool]] = {}
+        for member_id in sorted(cluster.get_members()):
+            if member_id == source._id:
+                continue
+            member = cluster._resolve_conduit_by_id(member_id)
+            if member is None or member._cleaned:
+                continue
+            ward = member._conduit_ward
+            contract = ward._find_contract(source)
+            if contract is None:
+                continue
+            roots: Dict[str, str] = {}
+            details = contract._get_detail_map(source_ward)
+            for version in spell_obj.spell_index.spells_in_index():
+                detail = details.get(version)
+                if detail is not None:
+                    roots.update((root, version) for root in detail.sources if root.startswith(mark))
+            if not roots:
+                continue
+            linked_by_owner = member_id in source_ward._initiated_index
+            links = set(ward._contracts)
+            for root, version in sorted(roots.items()):
+                result = ward._remove_root_from_contracts(
+                    root_spell_id=root, links_before=links, aetheric_frame=self._frame_name,
+                )
+                if result["failed"]:
+                    raise RuntimeError(
+                        f"Could not take back the cluster '{cluster.name}' loan of {version} from "
+                        f"{member.name!r}: {result['failed']}"
+                    )
+                self._register_share_restore(
+                    partial(
+                        self._lend_cluster_root, member, source, self._version_spell(spell_obj, version), root,
+                        linked_by_owner,
+                        cluster.auto_link_dependencies,
+                    )
+                )
+            held[member_id] = (member, linked_by_owner)
+        return held
+
+    def _lend_from_new_owner(
+            self,
+            cluster: ConduitCluster,
+            spell_obj: Spell,
+            held: Dict[str, Tuple[Conduit, bool]],
+            old_owner_link: Optional[bool],
+    ) -> Set[str]:
+        """
+        Lend the moved spell from its new owner to every other member of a cluster, under the new owner's mark.
+
+        Contract:
+            - A member that held it, or the old owner, is linked with the new owner first when it isn't, in the
+              direction of its old link. Any other member is lent to over the link it has; without one it gets nothing,
+              as at a join.
+            - A member that can't be lent to is named, as a cluster passes over a member it can't share with.
+
+        Args:
+            cluster: The cluster that now shares the index from the new owner.
+            spell_obj: The moved spell.
+            held: What `_take_back_cluster_loans` returned.
+            old_owner_link: What `_link_from_old_owner` found.
+
+        Returns:
+            Set[str]: The members that don't have the spell from the new owner.
+        """
+        target = self.target_conduit
+        root = cluster._cluster_root_id(target._id, spell_obj.spell_id)
+        without: Set[str] = set()
+        for member_id in sorted(cluster.get_members()):
+            if member_id == target._id:
+                continue
+            member = cluster._resolve_conduit_by_id(member_id)
+            if member is None or member._cleaned:
+                continue
+            ward = member._conduit_ward
+            links = set(ward._contracts)
+            linked_by_owner = False
+            if member_id in held:
+                linked_by_owner = held[member_id][1]
+            elif member_id == self.source_conduit._id and old_owner_link is not None:
+                linked_by_owner = old_owner_link
+            elif ward._find_contract(target) is None:
+                without.add(member_id)
+                continue
+            try:
+                self._lend_cluster_root(
+                    member, target, spell_obj, root, linked_by_owner, cluster.auto_link_dependencies,
+                )
+            except RuntimeError as error:
+                self._logger.warning(
+                    f"Cluster '{cluster.name}' could not lend {spell_obj.spell_name!r} to {member.name!r} from its "
+                    f"new owner: {error}",
+                    "_lend_from_new_owner",
+                )
+                # A link that was made for this loan goes again: with the earlier links given, an empty new one is cut.
+                ward._remove_root_from_contracts(
+                    root_spell_id=root, links_before=links, aetheric_frame=self._frame_name,
+                )
+                without.add(member_id)
+                continue
+            self._register_rollback(
+                partial(
+                    self._take_back_unless_ended, member,
+                    partial(
+                        ward._remove_root_from_contracts, root_spell_id=root, links_before=links,
+                        aetheric_frame=self._frame_name,
+                    ),
+                )
+            )
+        return without
+
+    def _lend_cluster_root(
+            self,
+            member: Conduit,
+            owner: Conduit,
+            spell: Spell,
+            root_spell_id: str,
+            linked_by_owner: bool,
+            link_dependencies: bool,
+    ) -> None:
+        """
+        Lend one spell to a cluster member under a cluster root, as the cluster does, linking first when needed.
+
+        A member whose root has ended is passed over.
+
+        Args:
+            member: The borrowing member.
+            owner: The lending conduit.
+            spell: The spell.
+            root_spell_id: The cluster's root for this owner.
+            linked_by_owner: Which side makes a missing link: the owner when True, the member when False.
+            link_dependencies: Whether the spell's dependencies come along, as the cluster is set.
+
+        Raises:
+            RuntimeError: When a ward refuses the link or the loan.
+        """
+        if member._cleaned:
+            return
+        ward = member._conduit_ward
+        if ward._find_contract(owner) is None:
+            if linked_by_owner:
+                owner._conduit_ward._link(member)
+            else:
+                ward._link(owner)
+        ward._add_spell_to_contract(
+            spell=spell,
+            conduit=owner,
+            conduit_id=owner._id,
+            permissions=Permissions.for_lending(spell.permissions),
+            aetheric_frame=self._frame_name,
+            reason=DetailReason.root,
+            root_spell_id=root_spell_id,
+            link_dependencies=link_dependencies,
+        )
+
+    def _holds_from_target(self, member: Conduit, spell_obj: Spell) -> bool:
+        """
+        Tell whether a conduit holds the moved spell's active version from the new owner.
+
+        Args:
+            member: The conduit.
+            spell_obj: The moved spell.
+
+        Returns:
+            bool: True when a contract with the new owner lends it.
+        """
+        contract = member._conduit_ward._find_contract(self.target_conduit)
+        return contract is not None and contract._check_if_exists(
+            self.target_conduit._conduit_ward, spell_obj.spell_id,
+        )
 
     def _transfer_owned_dependencies(self, deps: List[str]) -> None:
         """
@@ -68867,11 +69560,10 @@ class TransferOfOwnership(Cleanable):
         Contract:
             - A dependency spell_id names the version the root was compiled
               against; the sub-transfer moves that version's whole index, handed
-              the spell the index has active in the source Book. It is resolved in
-              two explicit steps - the spell that owns the spell_id
-              (`get_spell_by_spell_id`, active or parked), then its index's active
-              spell - because the spell_id lookup answers the version itself since
-              0.2.8253. A parked Spell object is never handed to a sub-transfer.
+              the spell the index has active in the source Book, resolved by
+              `_owned_dependency_spell`. The spell_id lookup answers the version
+              itself since 0.2.8253, so a parked Spell object is never handed to
+              a sub-transfer.
             - A dependency the source does not own, or whose index has no active
               spell, is skipped; so is one whose sub-transfer fails.
             - Each sub-transfer is cleaned up here, also when it failed
@@ -68883,18 +69575,8 @@ class TransferOfOwnership(Cleanable):
         self.check_cleaned()
         for dep_id in deps:
             try:
-                dep_member = self.source_conduit.get_spell_by_spell_id(dep_id, self._frame_name)
-                dep_index = (
-                    dep_member._spell_index_unless_cleaned() if dep_member is not None else None
-                )
-                if dep_index is None:
-                    continue
-                book = self._source_spellbook
-                with book._lock:
-                    dep_spell = book._spells.get(dep_index)
+                dep_spell = self._owned_dependency_spell(dep_id)
                 if dep_spell is None:
-                    continue
-                if dep_spell._owner_conduit_id != self.source_conduit._id:
                     continue
                 sub_transfer = TransferOfOwnership(
                     source_conduit=self.source_conduit,

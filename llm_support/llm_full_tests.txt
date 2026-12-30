@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: f1991b71db15ad95a3af3d2b544f5c9cda2f638930c49c0c661f719415f9cab6
-FILE COUNT: 1353
+SOURCE FINGERPRINT: 89fe1185100a7be9039703f46b1584669de763df810ab23f7c98d3f0972175ec
+FILE COUNT: 1354
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -10159,6 +10159,669 @@ def test_a_transfer_to_a_root_that_has_ended_is_refused() -> None:
     assert roots["old"].meld("Item") is not None
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_transfer_beside_own_objects.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_transfer_moves_every_loan.py
+CONTENT SHA256: 07879db1c2e68b1be2000d14f38b7f2e86f658d8ad019555a3ab405fcbaa6088
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: a transfer moves or ends every loan of the spell it takes (#552, #557).
+
+Before #552, `transfer_spell_ownership(force_unshare=False)` asked the new owner to borrow from each borrower and passed
+over the refusal, so every borrower kept its loan from the old owner, which no longer owned the spell. A borrower of a
+whole index or of a parked version kept it with the default `force_unshare=True` too.
+
+Now every loan moves to the new owner, or ends. A borrower that the new owner can't lend to refuses the transfer before
+anything changes, and a cluster lends the spell again from its new owner.
+"""
+import threading
+import time
+from typing import Any, Dict, Iterator, List
+
+import pytest
+
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.conduit_ward.conduit_ward import ConduitWard
+from melder.aether.conduit.conduit_ward.contract.contract import Contract
+from melder.aether.conduit.conduit_ward.permissions.permissions import Permissions
+from melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership import TransferOfOwnership
+from tests._linked_roots_support import World, names_of_links, pull, spell_id_of
+from tests._threads_beside_changes_support import ends_at, reset_aether
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Isolate each test behind a fresh Aether."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+class Dial:
+    """A part that a Panel needs."""
+
+
+class Panel:
+    """A part that needs a Dial."""
+
+    def __init__(self, dial: Dial) -> None:
+        """Keep the dial."""
+        self.dial = dial
+
+
+class Lent:
+    """
+    An owner of a `Thing`, a borrower and a conduit that is going to own the `Thing`.
+
+    Contract:
+        - `lender`, `borrower` and `target` are dynamic roots of one world; nothing is linked yet.
+        - `thing` is the active version's spell_id, `index` its SpellIndex.
+    """
+
+    def __init__(self, frame: str, existence: str = "unique") -> None:
+        """
+        Make the three roots.
+
+        Args:
+            frame: The world's frame name.
+            existence: How long a `Thing` lives.
+        """
+        self.world: World = World(frame)
+        self.lender: Conduit = self.world.root(
+            "lender", {"spell": self.world.make("Thing", version=1), "existence": existence, "permissions": "create"},
+        )
+        self.borrower: Conduit = self.world.root("borrower")
+        self.target: Conduit = self.world.root("target")
+        self.thing: str = spell_id_of(self.lender, "Thing")
+        self.index: Any = self.lender.get_spell_by_spell_id(self.thing).spell_index
+
+    def next_version(self, owner: Conduit) -> str:
+        """
+        Bind a second version and make it the active one.
+
+        Args:
+            owner: Who owns the index now.
+
+        Returns:
+            str: The new version's spell_id.
+        """
+        second = owner.bind_inactive(
+            spell=self.world.make("Thing", version=2), spell_index=self.index, existence="unique", permissions="create",
+        )
+        owner.notch_spell(spell_index=self.index, spell_id=second)
+        return second
+
+    def move(self, **options: Any) -> Dict[str, Any]:
+        """
+        Transfer the `Thing` to `target`, keeping the loans unless an option says otherwise.
+
+        Args:
+            **options: Handed on to `transfer_spell_ownership`.
+
+        Returns:
+            Dict[str, Any]: The transfer's report.
+        """
+        options.setdefault("force_unshare", False)
+        return self.lender.transfer_spell_ownership(spell=self.thing, target_conduit=self.target, **options)
+
+
+def holders(borrower: Conduit, spell_id: str, *lenders: Conduit) -> List[str]:
+    """
+    Name which of these conduits lend a conduit a version, a parked one too.
+
+    Read from the contracts: the public listings leave a parked loan out.
+
+    Args:
+        borrower: Who may hold it.
+        spell_id: The version.
+        *lenders: Who to ask about.
+
+    Returns:
+        List[str]: Their names, in the order given.
+    """
+    found: List[str] = []
+    for lender in lenders:
+        contract = borrower._conduit_ward._find_contract(lender)
+        if contract is not None and spell_id in contract._get_detail_map(lender._conduit_ward):
+            found.append(lender.name)
+    return found
+
+
+def permission(borrower: Conduit, lender: Conduit, spell_id: str) -> Permissions:
+    """
+    Read the permission of a loan.
+
+    Args:
+        borrower: Who holds it.
+        lender: Who lends it.
+        spell_id: The version.
+
+    Returns:
+        Permissions: The loan's permission.
+    """
+    contract = borrower._conduit_ward._find_contract(lender)
+    return contract._get_detail_map(lender._conduit_ward)[spell_id].permissions
+
+
+@pytest.mark.parametrize("asked", ["create", "read"])
+def test_a_borrower_holds_the_moved_spell_from_its_new_owner(asked: str) -> None:
+    """With the same permission; the old owner's end takes nothing from it."""
+    lent = Lent(f"moved-{asked}")
+    pull(lent.borrower, lent.lender, "Thing", permissions=asked)
+    built = lent.lender.meld("Thing")
+
+    lent.move()
+
+    assert holders(lent.borrower, lent.thing, lent.lender, lent.target) == ["target"]
+    assert permission(lent.borrower, lent.target, lent.thing) is Permissions[asked]
+    lent.lender.cleanup()
+    assert lent.borrower.meld("Thing") is built
+
+
+def test_a_borrower_no_longer_melds_a_spell_that_the_new_owner_disposed() -> None:
+    """The disposal ends the loan, as for any borrower; until then the meld raised an AttributeError."""
+    lent = Lent("disposed")
+    pull(lent.borrower, lent.lender, "Thing")
+
+    lent.move()
+    lent.target.cleanup_spell(spell_id=lent.thing)
+
+    with pytest.raises(KeyError, match="No spell found"):
+        lent.borrower.meld("Thing")
+
+
+def test_a_borrower_of_the_whole_index_follows_the_new_owner() -> None:
+    """It holds the index from the new owner, so the new owner's notch reaches it."""
+    lent = Lent("index-moved")
+    lent.borrower.link(lent.lender)
+    lent.borrower.add_index_to_contract(index=lent.index, conduit=lent.lender, permissions="create")
+
+    lent.move()
+
+    assert holders(lent.borrower, lent.thing, lent.lender, lent.target) == ["target"]
+    second = lent.next_version(lent.target)
+    assert holders(lent.borrower, second, lent.lender, lent.target) == ["target"]
+    assert type(lent.borrower.meld("Thing")).version == 2
+
+
+def test_a_borrower_of_a_parked_version_holds_exactly_that_version_from_the_new_owner() -> None:
+    """The new owner's notch back to it brings it to the borrower again."""
+    lent = Lent("parked-moved")
+    pull(lent.borrower, lent.lender, "Thing")
+    second = lent.next_version(lent.lender)
+
+    lent.lender.transfer_spell_ownership(spell=second, target_conduit=lent.target, force_unshare=False)
+
+    assert holders(lent.borrower, lent.thing, lent.lender, lent.target) == ["target"]
+    assert holders(lent.borrower, second, lent.lender, lent.target) == []
+    lent.target.notch_spell(spell_index=lent.index, spell_id=lent.thing)
+    assert type(lent.borrower.meld("Thing")).version == 1
+
+
+def test_a_borrowers_own_objects_stay_through_the_move() -> None:
+    """A loan moves; what the borrower built of it stays, and isn't closed."""
+    lent = Lent("built-stays", existence="unique_per_conduit")
+    pull(lent.borrower, lent.lender, "Thing")
+    built = lent.borrower.meld("Thing")
+
+    lent.move()
+
+    assert lent.borrower.meld("Thing") is built
+    assert lent.world.closings.times(built) == 0
+
+
+@pytest.mark.parametrize("force_unshare", [False, True], ids=["keeping loans", "default"])
+@pytest.mark.parametrize("whole_index", [False, True], ids=["one version", "whole index"])
+def test_the_new_owner_keeps_no_loan_of_its_own_spell(force_unshare: bool, whole_index: bool) -> None:
+    """A target that had borrowed it before holds it as the owner only."""
+    lent = Lent(f"own-{force_unshare}-{whole_index}")
+    if whole_index:
+        lent.target.link(lent.lender)
+        lent.target.add_index_to_contract(index=lent.index, conduit=lent.lender, permissions="create")
+    else:
+        pull(lent.target, lent.lender, "Thing")
+
+    lent.move(force_unshare=force_unshare)
+
+    assert holders(lent.target, lent.thing, lent.lender) == []
+    assert type(lent.target.meld("Thing")).version == 1
+
+
+def test_a_default_transfer_takes_back_a_whole_index_loan() -> None:
+    """#557: the borrower held on to the index, and its meld raised an AttributeError once the spell was disposed."""
+    lent = Lent("index-taken-back")
+    lent.borrower.link(lent.lender)
+    lent.borrower.add_index_to_contract(index=lent.index, conduit=lent.lender, permissions="create")
+
+    lent.move(force_unshare=True)
+
+    assert holders(lent.borrower, lent.thing, lent.lender, lent.target) == []
+    lent.target.cleanup_spell(spell_id=lent.thing)
+    with pytest.raises(KeyError, match="No spell found"):
+        lent.borrower.meld("Thing")
+
+
+def test_a_default_transfer_takes_back_a_parked_version_loan() -> None:
+    """A borrower of a version that is parked holds nothing from the old owner afterward."""
+    lent = Lent("parked-taken-back")
+    pull(lent.borrower, lent.lender, "Thing")
+    second = lent.next_version(lent.lender)
+
+    lent.lender.transfer_spell_ownership(spell=second, target_conduit=lent.target)
+
+    assert holders(lent.borrower, lent.thing, lent.lender, lent.target) == []
+    assert holders(lent.borrower, second, lent.lender, lent.target) == []
+
+
+def test_a_failed_transfer_gives_every_loan_back_to_the_old_owner(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A late step fails: both kinds of borrower hold it from the old owner again, which still owns it."""
+    lent = Lent("failed-late")
+    indexed = lent.world.root("indexed")
+    pull(lent.borrower, lent.lender, "Thing")
+    indexed.link(lent.lender)
+    indexed.add_index_to_contract(index=lent.index, conduit=lent.lender, permissions="create")
+
+    def fail(self: TransferOfOwnership, **kwargs: Any) -> None:
+        """Fail after every loan has moved."""
+        raise RuntimeError("late failure")
+
+    monkeypatch.setattr(TransferOfOwnership, "_gate_transfer_impacts", fail)
+    with pytest.raises(RuntimeError, match="late failure"):
+        lent.move()
+
+    for borrower in (lent.borrower, indexed):
+        assert holders(borrower, lent.thing, lent.lender, lent.target) == ["lender"]
+        assert borrower.meld("Thing") is lent.lender.meld("Thing")
+
+
+def _refused_setup(lent: Lent, way: str) -> None:
+    """
+    Make a borrower whom the new owner can't lend to, in one of four ways.
+
+    Args:
+        lent: The three roots.
+        way: Which policy refuses, and who had made the link.
+    """
+    if way in ("the old owner made the link, the target starts none", "the old owner made it, the borrower takes none"):
+        lent.lender.link(lent.borrower)
+    pull(lent.borrower, lent.lender, "Thing")
+    if way == "the target takes no loans":
+        lent.target.set_new_policy("block_all")
+    elif way == "the target takes no link":
+        lent.target.set_new_policy("outbound_only")
+    elif way == "the old owner made the link, the target starts none":
+        lent.target.set_new_policy("inbound_only")
+    else:
+        lent.borrower.set_new_policy("outbound_only")
+
+
+@pytest.mark.parametrize("way", [
+    "the target takes no loans",
+    "the target takes no link",
+    "the old owner made the link, the target starts none",
+    "the old owner made it, the borrower takes none",
+])
+def test_a_transfer_is_refused_when_the_new_owner_cannot_reach_a_borrower(way: str) -> None:
+    """Refused before anything moves, naming the borrower; the loan and the ownership stay."""
+    lent = Lent("refused")
+    _refused_setup(lent, way)
+
+    with pytest.raises(RuntimeError, match="borrower"):
+        lent.move()
+
+    assert holders(lent.borrower, lent.thing, lent.lender, lent.target) == ["lender"]
+    assert lent.borrower.meld("Thing") is lent.lender.meld("Thing")
+
+
+def test_a_refusal_names_every_borrower_that_cannot_be_reached() -> None:
+    """Two borrowers the target takes no link from; the error names both, and nothing moved."""
+    lent = Lent("refused-both")
+    other = lent.world.root("other")
+    pull(lent.borrower, lent.lender, "Thing")
+    pull(other, lent.lender, "Thing")
+    lent.target.set_new_policy("outbound_only")
+
+    with pytest.raises(RuntimeError) as refused:
+        lent.move()
+
+    assert "'borrower'" in str(refused.value) and "'other'" in str(refused.value)
+    assert holders(other, lent.thing, lent.lender, lent.target) == ["lender"]
+
+
+def test_a_dependencys_borrower_that_cannot_be_reached_refuses_the_whole_transfer() -> None:
+    """With `include_dependencies`, the dependency's borrowers count too; nothing moves."""
+    world = World("refused-dependency")
+    lender = world.root(
+        "lender",
+        {"spell": Dial, "existence": "unique", "permissions": "create"},
+        {"spell": Panel, "existence": "unique", "permissions": "create"},
+    )
+    borrower, target = world.root("borrower"), world.root("target")
+    pull(borrower, lender, "Dial")
+    target.set_new_policy("outbound_only")
+
+    with pytest.raises(RuntimeError, match="borrower"):
+        lender.transfer_spell_ownership(
+            spell=spell_id_of(lender, "Panel"), target_conduit=target, force_unshare=False, include_dependencies=True,
+        )
+
+    assert holders(borrower, spell_id_of(lender, "Dial"), lender, target) == ["lender"]
+    assert lender.meld("Panel").dial is borrower.meld("Dial")
+
+
+class Cluster:
+    """
+    A cluster whose leader owns a `Bus` for the cluster, with a member and a later owner.
+
+    Contract:
+        - `lender` leads and owns `Bus`; `borrower` is a member; `target` is a member unless it is left out.
+        - The members link to the leader only, so the cluster lends between the leader and each of them.
+    """
+
+    def __init__(self, frame: str, target_is_member: bool = True) -> None:
+        """
+        Make the roots, the links and the cluster.
+
+        Args:
+            frame: The world's frame name.
+            target_is_member: Whether `target` joins.
+        """
+        self.world: World = World(frame)
+        self.lender: Conduit = self.world.root(
+            "lender",
+            {"spell": self.world.make("Bus"), "existence": "unique_per_conduit_cluster", "permissions": "create"},
+        )
+        self.borrower: Conduit = self.world.root("borrower")
+        self.target: Conduit = self.world.root("target")
+        self.lender.link(self.borrower)
+        self.lender.link(self.target)
+        self.cloud: Any = self.lender.get_conduit_cloud()
+        self.cloud.create_cluster("team")
+        members = [self.lender, self.borrower] + ([self.target] if target_is_member else [])
+        for conduit in members:
+            self.cloud.add_conduit_to_cluster(conduit, "team")
+        self.cloud.get_cluster("team").elect_leader(self.lender.id)
+        self.bus: str = spell_id_of(self.lender, "Bus")
+
+    def move(self) -> Dict[str, Any]:
+        """
+        Transfer the `Bus` to `target`, keeping the loans.
+
+        Returns:
+            Dict[str, Any]: The transfer's report.
+        """
+        return self.lender.transfer_spell_ownership(spell=self.bus, target_conduit=self.target, force_unshare=False)
+
+    def shared_by(self) -> List[str]:
+        """
+        Name who the cluster says shares something.
+
+        Returns:
+            List[str]: Those conduit ids, sorted.
+        """
+        return sorted(owner for owner, spells in self.cloud.get_cluster("team").get_shared_spells().items() if spells)
+
+
+def test_a_cluster_lends_the_moved_spell_from_its_new_owner() -> None:
+    """Members linked to the old owner only hold it from the new one, and the old owner borrows it too."""
+    team = Cluster("cluster-moved")
+    built = team.borrower.meld("Bus")
+
+    report = team.move()
+
+    assert report["cluster_members_without_it"] == []
+    assert team.shared_by() == [team.target.id]
+    for member in (team.borrower, team.lender):
+        assert holders(member, team.bus, team.lender, team.target) == ["target"]
+        assert member.meld("Bus") is built
+    assert team.target.meld("Bus") is built
+
+
+def test_a_cluster_ends_its_loans_when_the_new_owner_is_outside_it() -> None:
+    """The members no longer have it, the cluster forgets the old owner, and the report names them."""
+    team = Cluster("cluster-outside", target_is_member=False)
+    team.borrower.meld("Bus")
+
+    report = team.move()
+
+    assert report["cluster_members_without_it"] == [team.borrower.id]
+    assert team.shared_by() == []
+    assert holders(team.borrower, team.bus, team.lender, team.target) == []
+    with pytest.raises(KeyError, match="No spell found"):
+        team.borrower.meld("Bus")
+
+
+@pytest.mark.parametrize("by_hand", [False, True], ids=["from the cluster only", "by hand too"])
+def test_a_leave_takes_back_what_the_cluster_lends_from_the_new_owner(by_hand: bool) -> None:
+    """The cluster's loan carries the new owner's mark; a loan by hand moves too, and a leave keeps it."""
+    team = Cluster(f"cluster-leave-{by_hand}")
+    if by_hand:
+        pull(team.borrower, team.lender, "Bus")
+    team.move()
+    assert holders(team.borrower, team.bus, team.lender, team.target) == ["target"]
+
+    team.cloud.remove_conduit_from_cluster(team.borrower, "team")
+
+    assert holders(team.borrower, team.bus, team.lender, team.target) == (["target"] if by_hand else [])
+
+
+def test_a_member_who_joins_after_the_move_gets_it_from_the_new_owner() -> None:
+    """The cluster's list names the new owner, so a later join lends from there."""
+    team = Cluster("cluster-late")
+    team.move()
+    late = team.world.root("late")
+    late.link(team.target)
+    late.link(team.lender)
+
+    team.cloud.add_conduit_to_cluster(late, "team")
+
+    assert team.shared_by() == [team.target.id]
+    assert holders(late, team.bus, team.lender, team.target) == ["target"]
+    assert late.meld("Bus") is team.target.meld("Bus")
+
+
+def test_a_member_that_the_cluster_cannot_lend_to_is_named_and_left_unlinked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Its loan from the new owner is refused: the transfer goes through, the report names it, no new link stays."""
+    team = Cluster("cluster-unlendable")
+    lend = ConduitWard._add_spell_to_contract
+
+    def refusing(self: ConduitWard, **options: Any) -> bool:
+        """Refuse the loan that the new owner would make to `borrower`."""
+        if self is team.borrower._conduit_ward and options["conduit"] is team.target:
+            raise RuntimeError("refused for the test")
+        return lend(self, **options)
+
+    monkeypatch.setattr(ConduitWard, "_add_spell_to_contract", refusing)
+
+    report = team.move()
+
+    assert report["cluster_members_without_it"] == [team.borrower.id]
+    assert names_of_links(team.borrower) == ["lender"]
+    assert team.lender.meld("Bus") is team.target.meld("Bus")
+
+
+@pytest.mark.parametrize("fails", [False, True], ids=["goes through", "fails late"])
+@pytest.mark.parametrize("whole_index", [False, True], ids=["one version", "whole index"])
+def test_a_link_that_the_old_owner_made_is_made_by_the_new_owner(
+        whole_index: bool, fails: bool, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An `inbound_only` borrower starts no link, so only the side that made the old one can make the new one."""
+    lent = Lent(f"owner-linked-{whole_index}-{fails}")
+    lent.lender.link(lent.borrower)
+    if whole_index:
+        lent.borrower.add_index_to_contract(index=lent.index, conduit=lent.lender, permissions="create")
+    else:
+        pull(lent.borrower, lent.lender, "Thing")
+    lent.borrower.set_new_policy("inbound_only")
+    if fails:
+        def fail(self: TransferOfOwnership, **marks: Any) -> None:
+            """Fail after every loan has moved."""
+            raise RuntimeError("late failure")
+
+        monkeypatch.setattr(TransferOfOwnership, "_gate_transfer_impacts", fail)
+        with pytest.raises(RuntimeError, match="late failure"):
+            lent.move()
+    else:
+        lent.move()
+
+    assert holders(lent.borrower, lent.thing, lent.lender, lent.target) == (["lender"] if fails else ["target"])
+    assert type(lent.borrower.meld("Thing")).version == 1
+
+
+@pytest.mark.parametrize(("kind", "method", "caller", "whole_index"), [
+    (Contract, "_get_peer", "_unreachable_borrowers", False),
+    (Contract, "_get_peer", "_borrowing_contracts", False),
+    (ConduitWard, "_remove_spell_from_contract", "_move_share", False),
+    (ConduitWard, "_remove_index_from_contract", "_end_index_loan", True),
+], ids=["while it looks", "while it resolves them", "while its loan moves", "while its index loan moves"])
+def test_a_borrower_that_ends_during_the_transfer_does_not_fail_it(
+        kind: type, method: str, caller: str, whole_index: bool, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Its root ends on a thread of its own at that step; the other borrower holds it from the new owner."""
+    lent = Lent(f"ends-{caller}")
+    gone = lent.world.root("gone")
+    for borrower in (gone, lent.borrower):
+        if whole_index:
+            borrower.link(lent.lender)
+            borrower.add_index_to_contract(index=lent.index, conduit=lent.lender, permissions="create")
+        else:
+            pull(borrower, lent.lender, "Thing")
+    ended = ends_at(monkeypatch, kind, method, caller, gone)
+
+    lent.move()
+
+    assert ended == ["gone"]
+    assert holders(lent.borrower, lent.thing, lent.lender, lent.target) == ["target"]
+
+
+def test_a_dependency_that_the_old_owner_borrows_stays_where_it_is() -> None:
+    """With `include_dependencies`, only what the old owner owns moves; the borrower's loan of the spell moves."""
+    world = World("borrowed-dependency")
+    depot = world.root("depot", {"spell": Dial, "existence": "unique", "permissions": "create"})
+    lender = world.root("lender", {"spell": Panel, "existence": "unique", "permissions": "create"})
+    borrower, target = world.root("borrower"), world.root("target")
+    pull(lender, depot, "Dial")
+    pull(borrower, lender, "Panel")
+    panel = spell_id_of(lender, "Panel")
+
+    lender.transfer_spell_ownership(
+        spell=panel, target_conduit=target, force_unshare=False, include_dependencies=True,
+    )
+
+    assert holders(borrower, panel, lender, target) == ["target"]
+    assert holders(lender, spell_id_of(depot, "Dial"), depot) == ["depot"]
+
+
+def test_a_failed_transfer_gives_the_cluster_its_loans_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A late step fails after the cluster has lent from the new owner: every member holds it from the old one."""
+    team = Cluster("cluster-failed")
+    built = team.borrower.meld("Bus")
+
+    def fail(self: TransferOfOwnership, **marks: Any) -> None:
+        """Fail after every loan has moved."""
+        raise RuntimeError("late failure")
+
+    monkeypatch.setattr(TransferOfOwnership, "_gate_transfer_impacts", fail)
+    with pytest.raises(RuntimeError, match="late failure"):
+        team.move()
+
+    assert team.shared_by() == [team.lender.id]
+    assert holders(team.borrower, team.bus, team.lender, team.target) == ["lender"]
+    assert holders(team.lender, team.bus, team.target) == []
+    assert team.borrower.meld("Bus") is built
+
+
+def test_a_cluster_loan_that_cannot_be_taken_back_fails_the_transfer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The ward reports a failure: the transfer raises it and nothing has moved."""
+    team = Cluster("cluster-stuck")
+
+    def stuck(self: ConduitWard, **options: Any) -> Dict[str, Any]:
+        """Report that the contract couldn't be changed."""
+        return {"success": [], "failed": {"contract": "stuck for the test"}}
+
+    monkeypatch.setattr(ConduitWard, "_remove_root_from_contracts", stuck)
+
+    with pytest.raises(RuntimeError, match="stuck for the test"):
+        team.move()
+
+    assert team.lender.meld("Bus") is team.borrower.meld("Bus")
+    assert holders(team.borrower, team.bus, team.lender, team.target) == ["lender"]
+
+
+def test_a_member_linked_to_nobody_is_named() -> None:
+    """The cluster lends over links only; a member without one to the new owner is named in the report."""
+    team = Cluster("cluster-lone")
+    lone = team.world.root("lone")
+    team.cloud.add_conduit_to_cluster(lone, "team")
+
+    report = team.move()
+
+    assert report["cluster_members_without_it"] == [lone.id]
+    assert holders(team.borrower, team.bus, team.lender, team.target) == ["target"]
+
+
+def test_a_member_whose_cleanup_waits_for_the_transfer_is_passed_over(monkeypatch: pytest.MonkeyPatch) -> None:
+    """It's marked ended and waits for the transfer's claim to leave: the transfer goes through, and doesn't name it."""
+    team = Cluster("cluster-ends")
+    ending = threading.Thread(target=team.borrower.cleanup, daemon=True)
+    take_back = TransferOfOwnership._take_back_cluster_loans
+
+    def held(self: TransferOfOwnership, cluster: Any, spell_obj: Any) -> Any:
+        """Let the member's cleanup begin, on a thread of its own, before the cluster's loans are taken back."""
+        ending.start()
+        deadline = time.monotonic() + 10
+        while not team.borrower.cleaned and time.monotonic() < deadline:
+            time.sleep(0.01)
+        return take_back(self, cluster, spell_obj)
+
+    monkeypatch.setattr(TransferOfOwnership, "_take_back_cluster_loans", held)
+
+    report = team.move()
+    ending.join(10)
+
+    assert not ending.is_alive()
+    assert report["cluster_members_without_it"] == []
+    assert team.target.meld("Bus") is team.lender.meld("Bus")
+
+
+def test_a_borrower_already_linked_with_the_new_owner_is_not_asked_its_policies_again() -> None:
+    """The policies gate new links only: with the link there, an `outbound_only` target still lends."""
+    lent = Lent("linked-already")
+    pull(lent.borrower, lent.lender, "Thing")
+    lent.borrower.link(lent.target)
+    lent.target.set_new_policy("outbound_only")
+
+    lent.move()
+
+    assert holders(lent.borrower, lent.thing, lent.lender, lent.target) == ["target"]
+
+
+def test_a_failed_transfer_owes_nothing_to_a_borrower_that_has_ended(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Its root ends after its loan moved; the rollback gives the other loans back and reports nothing undone."""
+    lent = Lent("failed-ended")
+    gone = lent.world.root("gone")
+    gone.link(lent.lender)
+    gone.add_index_to_contract(index=lent.index, conduit=lent.lender, permissions="create")
+    pull(lent.borrower, lent.lender, "Thing")
+
+    def end_and_fail(self: TransferOfOwnership, **marks: Any) -> None:
+        """End one borrower on a thread of its own, then fail after every loan has moved."""
+        ending = threading.Thread(target=gone.cleanup, daemon=True)
+        ending.start()
+        deadline = time.monotonic() + 10
+        while not gone.cleaned and time.monotonic() < deadline:
+            time.sleep(0.01)
+        raise RuntimeError("late failure")
+
+    monkeypatch.setattr(TransferOfOwnership, "_gate_transfer_impacts", end_and_fail)
+    with pytest.raises(RuntimeError, match="late failure") as failed:
+        lent.move()
+
+    assert "rollback was incomplete" not in "".join(getattr(failed.value, "__notes__", []))
+    assert holders(lent.borrower, lent.thing, lent.lender, lent.target) == ["lender"]
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_transfer_moves_every_loan.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_transfer_with_its_dependencies.py
@@ -235005,7 +235668,7 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/test_permission_policy_s
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership.py
-CONTENT SHA256: efa0278ad3cd3a364ff1ee2d62e141c5936abd5e4a4567f9612599e2d9918eeb
+CONTENT SHA256: 2194fe9f78dae3e8cca11b23b5a72f3e38900b33b191236b318bc8da992598f0
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -236091,12 +236754,26 @@ class FakeConduitWard:
             }
         )
 
+    def _find_contract(self, conduit: Any) -> Optional[Any]:
+        """
+        Answer that the two aren't linked, as for a pair that nobody linked.
+
+        Args:
+            conduit: Peer conduit.
+
+        Returns:
+            None; a test that needs a link replaces the method.
+        """
+        return None
+
     def _remove_spell_from_contract(
         self,
         *,
         spell_id: str,
         conduit: Any,
         conduit_id: str,
+        root_spell_id: Optional[str] = None,
+        aetheric_frame: str = "default",
     ) -> None:
         """
         Record a request to remove a spell from a contract.
@@ -236166,6 +236843,16 @@ class FakeConduit:
 
     _aether: Optional[FakeAether] = None
 
+    @property
+    def name(self) -> Optional[str]:
+        """
+        Return the conduit's name, as `Conduit.name` does.
+
+        Returns:
+            Optional[str]: The name, or None.
+        """
+        return self._name
+
     def __init__(
         self,
         conduit_id: str,
@@ -236196,6 +236883,7 @@ class FakeConduit:
         self._spellbook = spellbook
         self._creations = creations
         self._conduit_ward = ward
+        ward._conduit = self
         self._creation_gate_controller = CreationGateController()
         self._conduit_cloud = FakeConduitCloud(
             self._aether._get_frame(frame_name),
@@ -236302,6 +236990,18 @@ class FakeContract:
             return spell_id in self._details_b
         return False
 
+    def _get_index_detail_map(self, ward: FakeConduitWard) -> Dict[str, Any]:
+        """
+        Return the index loans kept under a ward, as the real contract does; the fake lends no whole index.
+
+        Args:
+            ward: The lender's ward.
+
+        Returns:
+            Dict[str, Any]: Always empty.
+        """
+        return {}
+
     def _shares_unless_cleaned(self, spell_id: str) -> bool:
         """
         Say whether one side lends the spell. This stand-in never ends.
@@ -236364,6 +237064,7 @@ def build_spell(
         dependencies = []
     spell = SimpleNamespace(
         spell_id=spell_id,
+        spell_name="Spell",
         spell_index=spell_index,
         _owner_conduit_id=owner_id,
         _owner_conduit_name=None,
@@ -236606,6 +237307,56 @@ def build_environment(
         target_creations=target_creations_obj,
         dependency_spells=dependency_spells,
     )
+
+
+def lend_from_source(env: SimpleNamespace, *, linked_by_owner: bool = False) -> FakeContract:
+    """
+    Keep one contract between the source's own ward and the peer's, in which the source lends the spell.
+
+    Args:
+        env: The harness.
+        linked_by_owner: Whether the source had made the link; the peer had, otherwise.
+
+    Returns:
+        FakeContract: The contract, the only one the source ward keeps.
+    """
+    contract = FakeContract(
+        "lent", env.source_ward, env.peer_ward, env.source, env.peer,
+        spell_id=env.spell.spell_id, details_in_a=True, details_in_b=False,
+    )
+    env.source_ward._contracts = {contract._id: contract}
+    if linked_by_owner:
+        env.source_ward._initiated_index[env.peer._id] = contract._id
+    return contract
+
+
+def keeping(env: SimpleNamespace) -> TransferOfOwnership:
+    """
+    Make a transfer that keeps the loans.
+
+    Args:
+        env: The harness.
+
+    Returns:
+        TransferOfOwnership: The transfer, not yet preflighted.
+    """
+    return TransferOfOwnership(
+        source_conduit=env.source, target_conduit=env.target, spell=env.spell,
+        force_unshare=False, invalidate_after_transfer=False,
+    )
+
+
+def moving(env: SimpleNamespace) -> List[Dict[str, Any]]:
+    """
+    Name the peer as the one contract borrower, as preflight does.
+
+    Args:
+        env: The harness.
+
+    Returns:
+        List[Dict[str, Any]]: The descriptor.
+    """
+    return [{"type": "contract", "contract_id": "lent", "borrower_conduit_id": env.peer._id}]
 
 
 def test_preflight_requires_dynamic_mode_on_source() -> None:
@@ -236909,54 +237660,41 @@ def test_execute_force_unshare_removes_contract_entries() -> None:
     assert env.contract_ward_b.remove_calls
 
 
-def test_execute_repoint_skips_blocked_target_policy() -> None:
+def test_a_keeping_transfer_is_refused_when_the_target_takes_no_loans() -> None:
     """
-    Verify repointing skips when target policy blocks inbound links.
+    A `block_all` target can't lend to a borrower, so the preflight refuses the transfer before anything moves.
 
     Contract:
-    - No link or contract-add calls are made.
+    - A RuntimeError names the reason; no ward call is made.
     """
-    env = build_environment(include_contract=True, target_policy=Policies.block_all, contract_details_in_a=True)
-    transfer = TransferOfOwnership(
-        source_conduit=env.source,
-        target_conduit=env.target,
-        spell=env.spell,
-        force_unshare=False,
-        invalidate_after_transfer=False,
-    )
-    transfer.preflight()
-    transfer.execute()
-    assert env.target_ward.link_calls == []
-    assert env.target_ward.add_calls == []
+    env = build_environment(target_policy=Policies.block_all)
+    lend_from_source(env)
+
+    with pytest.raises(RuntimeError, match="block_all"):
+        keeping(env).preflight()
+
+    assert env.peer_ward.remove_calls == []
+    assert env.peer_ward.add_calls == []
 
 
-def test_execute_repoint_adds_to_target_and_removes_from_source() -> None:
+def test_execute_keeping_loans_moves_the_borrowers_loan_to_the_target() -> None:
     """
-    Verify repointing adds contract entries on target and removes source entries.
+    The borrower's ward takes the loan off the source and borrows it from the target, over a link it makes itself.
 
     Contract:
-    - Target ward links and adds the spell.
-    - Source-side contract ward removes the spell entry.
+    - One removal from the source, one share from the target, and the borrower, which had made the link, makes the new
+      one.
     """
-    env = build_environment(
-        include_contract=True,
-        contract_details_in_a=True,
-        contract_details_in_b=False,
-        target_policy=Policies.default,
-        peer_policy=Policies.default,
-    )
-    transfer = TransferOfOwnership(
-        source_conduit=env.source,
-        target_conduit=env.target,
-        spell=env.spell,
-        force_unshare=False,
-        invalidate_after_transfer=False,
-    )
+    env = build_environment()
+    lend_from_source(env)
+
+    transfer = keeping(env)
     transfer.preflight()
     transfer.execute()
-    assert len(env.target_ward.link_calls) == 1
-    assert len(env.target_ward.add_calls) == 1
-    assert len(env.contract_ward_a.remove_calls) == 1
+
+    assert [call["conduit_id"] for call in env.peer_ward.remove_calls] == [env.source._id]
+    assert [call["conduit_id"] for call in env.peer_ward.add_calls] == [env.target._id]
+    assert env.peer_ward.link_calls == [env.target]
 
 
 def test_execute_marks_dependencies_dirty_when_configured() -> None:
@@ -237911,28 +238649,21 @@ def test_unshare_everywhere_falls_back_to_owner_remove_when_borrower_remove_is_m
     assert len(transfer._rollback_actions) == 1
 
 
-def test_repoint_borrowers_skips_peer_outbound_only() -> None:
+def test_a_keeping_transfer_is_refused_when_the_borrower_takes_no_link() -> None:
     """
-    Verify repointing skips peers with outbound_only policy.
+    The source had made the link, so the target would have to; an `outbound_only` borrower takes none.
 
     Contract:
-    - No link or add is performed when peer policy blocks inbound use.
+    - Preflight refuses, naming the reason; no ward call is made.
     """
-    env = build_environment(
-        include_contract=True,
-        contract_details_in_a=True,
-        contract_details_in_b=False,
-        peer_policy=Policies.outbound_only,
-    )
-    transfer = TransferOfOwnership(
-        source_conduit=env.source,
-        target_conduit=env.target,
-        spell=env.spell,
-        force_unshare=False,
-    )
-    transfer._repoint_borrowers([{"type": "contract"}], env.spell)
+    env = build_environment(peer_policy=Policies.outbound_only)
+    lend_from_source(env, linked_by_owner=True)
+
+    with pytest.raises(RuntimeError, match="outbound_only"):
+        keeping(env).preflight()
+
+    assert env.peer_ward.remove_calls == []
     assert env.target_ward.link_calls == []
-    assert env.target_ward.add_calls == []
 
 
 def test_transfer_owned_dependencies_skips_non_owned(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -238233,60 +238964,6 @@ def test_restore_cluster_shares_reports_a_missing_cluster() -> None:
     assert env.frame._conduit_clusters == {}
 
 
-def test_restore_contract_entry_adds_with_default_permissions() -> None:
-    """
-    Verify restore uses default permissions when spell lacks permissions.
-
-    Contract:
-    - Missing permissions falls back to Permissions.read.
-    """
-    env = build_environment()
-    spell_obj = SimpleNamespace(spell_id=DEFAULT_SPELL_ID, spell_index=env.spell_index)
-    transfer = TransferOfOwnership(
-        source_conduit=env.source,
-        target_conduit=env.target,
-        spell=env.spell,
-    )
-    transfer._restore_contract_entry(env.source_ward, spell_obj, env.peer, existed_before=True)
-    assert len(env.source_ward.add_calls) == 1
-    assert env.source_ward.add_calls[0]["permissions"] == Permissions.read
-    assert env.source_ward.add_calls[0]["root_spell_id"] == DEFAULT_SPELL_ID
-
-
-def test_restore_contract_entry_asks_create_for_a_blocked_spell() -> None:
-    """
-    Verify a share of a spell bound with `block` is given back by asking `create`.
-
-    Contract:
-    - Nobody can ask for `block`; a blocked spell is lent only by a `whitelist_all` conduit, which counts it
-      as `create` (GitHub #422).
-    """
-    env = build_environment()
-    spell_obj = SimpleNamespace(
-        spell_id=DEFAULT_SPELL_ID, spell_index=env.spell_index, permissions=Permissions.block,
-    )
-    transfer = TransferOfOwnership(source_conduit=env.source, target_conduit=env.target, spell=env.spell)
-    transfer._restore_contract_entry(env.source_ward, spell_obj, env.peer, existed_before=True)
-    assert env.source_ward.add_calls[0]["permissions"] is Permissions.create
-
-
-def test_restore_contract_entry_removes_when_not_existed() -> None:
-    """
-    Verify restore removes the spell when it did not exist originally.
-
-    Contract:
-    - Not existed entries are removed from the contract.
-    """
-    env = build_environment()
-    transfer = TransferOfOwnership(
-        source_conduit=env.source,
-        target_conduit=env.target,
-        spell=env.spell,
-    )
-    transfer._restore_contract_entry(env.source_ward, env.spell, env.peer, existed_before=False)
-    assert len(env.source_ward.remove_calls) == 1
-
-
 def build_share(linked_by_owner: bool = False) -> Dict[str, Any]:
     """
     Build what a borrower had of the default spell, as `TransferOfOwnership._describe_share` reads it.
@@ -238466,36 +239143,6 @@ def test_restore_contract_entry_with_fallback_reports_when_no_ward_can_restore()
     assert isinstance(raised.value.__cause__, AttributeError)
 
 
-def test_restore_contract_entry_raises_what_it_could_not_restore() -> None:
-    """
-    Verify the contract-entry restore lets a ward's failure reach the rollback (C11 of GitHub #209, 0.2.8332; until
-    then it was swallowed).
-
-    Contract:
-    - The ward's error propagates unchanged.
-    """
-    env = build_environment()
-
-    def _boom(**_kwargs: Any) -> None:
-        """
-        Purpose:
-            Simulate a ward failure during contract restoration.
-        Contract:
-            - Always raises RuntimeError.
-        """
-        raise RuntimeError("restore refused")
-
-    transfer = TransferOfOwnership(
-        source_conduit=env.source,
-        target_conduit=env.target,
-        spell=env.spell,
-    )
-    ward = SimpleNamespace(_add_spell_to_contract=_boom)
-
-    with pytest.raises(RuntimeError, match="restore refused"):
-        transfer._restore_contract_entry(ward, env.spell, env.peer, existed_before=True)
-
-
 def test_rollback_spellbook_move_restores_source_ownership() -> None:
     """
     Verify rollback_spellbook_move restores spell ownership to source.
@@ -238647,34 +239294,32 @@ def test_unshare_everywhere_ignores_cluster_borrower() -> None:
     assert env.source_ward.remove_calls == []
 
 
-def test_repoint_borrowers_handles_add_failure_without_remove() -> None:
+def test_a_loan_that_cannot_be_made_again_fails_the_move() -> None:
     """
-    Verify repointing tolerates add failures without removing old entries.
+    A refused share from the target fails the move, and the rollback gives the old share back.
 
     Contract:
-    - Add failures do not remove existing contract entries.
+    - The error goes on; one rollback action, the restore of the share taken off the source, is registered.
     """
-    env = build_environment(include_contract=True, contract_details_in_a=True, contract_details_in_b=False)
+    env = build_environment()
+    lend_from_source(env)
 
     def failing_add(**_: Any) -> None:
         """
-        Raise an error to simulate contract add failures.
+        Refuse the share.
 
         Raises:
-            RuntimeError: Always raised to force the error path.
+            RuntimeError: Always.
         """
         raise RuntimeError("boom")
 
-    env.target_ward._add_spell_to_contract = failing_add
-    transfer = TransferOfOwnership(
-        source_conduit=env.source,
-        target_conduit=env.target,
-        spell=env.spell,
-        force_unshare=False,
-    )
-    transfer._repoint_borrowers([{"type": "contract"}], env.spell)
-    assert env.contract_ward_a.remove_calls == []
-    assert len(env.target_ward.link_calls) == 1
+    env.peer_ward._add_spell_to_contract = failing_add
+    transfer = keeping(env)
+
+    with pytest.raises(RuntimeError, match="boom"):
+        transfer._repoint_borrowers(moving(env), env.spell)
+
+    assert len(transfer._rollback_actions) == 1
 
 
 def test_enumerate_borrowers_omits_contract_without_details() -> None:
@@ -239477,57 +240122,58 @@ def test_unshare_everywhere_gives_back_the_permission_that_the_borrower_had() ->
     assert env.contract_ward_a.add_calls[0]["permissions"] == Permissions.read
 
 
-def test_repoint_borrowers_skips_target_inbound_only() -> None:
+def test_a_keeping_transfer_is_refused_when_the_target_starts_no_link() -> None:
     """
-    Verify repointing skips when target policy blocks outbound links.
+    The source had made the link, so the target would have to; an `inbound_only` target starts none.
 
     Contract:
-    - No link or add calls are made when target is inbound-only.
+    - Preflight refuses, naming the reason; no ward call is made.
     """
-    env = build_environment(include_contract=True, target_policy=Policies.inbound_only, contract_details_in_a=True)
-    transfer = TransferOfOwnership(
-        source_conduit=env.source,
-        target_conduit=env.target,
-        spell=env.spell,
-    )
-    transfer._repoint_borrowers([{"type": "contract"}], env.spell)
-    assert env.target_ward.link_calls == []
-    assert env.target_ward.add_calls == []
+    env = build_environment(target_policy=Policies.inbound_only)
+    lend_from_source(env, linked_by_owner=True)
+
+    with pytest.raises(RuntimeError, match="inbound_only"):
+        keeping(env).preflight()
+
+    assert env.peer_ward.add_calls == []
 
 
-def test_repoint_borrowers_registers_two_rollbacks() -> None:
+def test_a_moved_loan_is_taken_back_in_two_steps() -> None:
     """
-    Verify repointing registers rollback actions for contract mutations.
+    The rollback takes the loan off the target, then gives it back from the source.
 
     Contract:
-    - Two rollback actions are registered for the contract path.
+    - Two rollback actions; run in `_rollback`'s order they remove from the target and share from the source.
     """
-    env = build_environment(include_contract=True, contract_details_in_a=True, contract_details_in_b=False)
-    transfer = TransferOfOwnership(
-        source_conduit=env.source,
-        target_conduit=env.target,
-        spell=env.spell,
-    )
-    transfer._repoint_borrowers([{"type": "contract"}], env.spell)
+    env = build_environment()
+    lend_from_source(env)
+    transfer = keeping(env)
+
+    transfer._repoint_borrowers(moving(env), env.spell)
     assert len(transfer._rollback_actions) == 2
+    while transfer._rollback_actions:
+        transfer._rollback_actions.pop()()
+
+    assert [call["conduit_id"] for call in env.peer_ward.remove_calls] == [env.source._id, env.target._id]
+    assert [call["conduit_id"] for call in env.peer_ward.add_calls] == [env.target._id, env.source._id]
 
 
-def test_repoint_borrowers_removes_only_when_existed() -> None:
+def test_a_contract_that_lends_nothing_of_the_spell_is_left_alone() -> None:
     """
-    Verify repointing removes only existing contract entries.
+    A borrower whose contract doesn't lend the spell is neither taken from nor lent to.
 
     Contract:
-    - Only wards that had the spell detail are removed.
+    - No ward call and no rollback action.
     """
-    env = build_environment(include_contract=True, contract_details_in_a=False, contract_details_in_b=True)
-    transfer = TransferOfOwnership(
-        source_conduit=env.source,
-        target_conduit=env.target,
-        spell=env.spell,
-    )
-    transfer._repoint_borrowers([{"type": "contract"}], env.spell)
-    assert env.contract_ward_a.remove_calls == []
-    assert len(env.contract_ward_b.remove_calls) == 1
+    env = build_environment()
+    lend_from_source(env)._details_a.clear()
+    transfer = keeping(env)
+
+    transfer._repoint_borrowers(moving(env), env.spell)
+
+    assert env.peer_ward.remove_calls == []
+    assert env.peer_ward.add_calls == []
+    assert transfer._rollback_actions == []
 
 
 def test_enumerate_borrowers_dedup_contracts() -> None:
@@ -240468,7 +241114,7 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_o
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership_contracts.py
-CONTENT SHA256: ddc76e7d58d65c1c456bdb4f8772f96420544c29b3e9888644e9dad236ed3d80
+CONTENT SHA256: d0facf8bf43a043108225073441206144f9efe0b689cebe6cb98beb237827650
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -241465,12 +242111,26 @@ class FakeConduitWard:
             }
         )
 
+    def _find_contract(self, conduit: Any) -> Optional[Any]:
+        """
+        Answer that the two aren't linked, as for a pair that nobody linked.
+
+        Args:
+            conduit: Peer conduit.
+
+        Returns:
+            None; a test that needs a link replaces the method.
+        """
+        return None
+
     def _remove_spell_from_contract(
         self,
         *,
         spell_id: str,
         conduit: Any,
         conduit_id: str,
+        root_spell_id: Optional[str] = None,
+        aetheric_frame: str = "default",
     ) -> None:
         """
         Record a contract remove operation.
@@ -241540,6 +242200,16 @@ class FakeConduit:
 
     _aether: Optional[FakeAether] = None
 
+    @property
+    def name(self) -> Optional[str]:
+        """
+        Return the conduit's name, as `Conduit.name` does.
+
+        Returns:
+            Optional[str]: The name, or None.
+        """
+        return self._name
+
     def __init__(
         self,
         conduit_id: str,
@@ -241570,6 +242240,7 @@ class FakeConduit:
         self._spellbook = spellbook
         self._creations = creations
         self._conduit_ward = ward
+        ward._conduit = self
         self._creation_gate_controller = CreationGateController()
         self._conduit_cloud = FakeConduitCloud(
             self._aether._get_frame(frame_name),
@@ -241671,6 +242342,18 @@ class FakeContract:
         if ward is self._ward_b:
             return spell_id in self._details_b
         return False
+
+    def _get_index_detail_map(self, ward: FakeConduitWard) -> Dict[str, Any]:
+        """
+        Return the index loans kept under a ward, as the real contract does; the fake lends no whole index.
+
+        Args:
+            ward: The lender's ward.
+
+        Returns:
+            Dict[str, Any]: Always empty.
+        """
+        return {}
 
     def _shares_unless_cleaned(self, spell_id: str) -> bool:
         """
@@ -242156,13 +242839,17 @@ def test_execute_force_unshare_removes_contract_entries() -> None:
 
 def test_execute_repoint_borrowers_moves_contract_to_target() -> None:
     """
-    Verify repointing adds a contract to the target and removes the source entry.
+    Verify keeping the loans moves the borrower's contract entry from the source to the target.
 
     Contract:
-    - Target ward links and adds the spell to the contract.
-    - Source ward removes its contract entry.
+    - The borrower's ward removes its entry from the source, links the target and borrows from it.
     """
-    env = build_environment(include_contract=True, contract_details_in_a=True, contract_details_in_b=False)
+    env = build_environment()
+    contract = FakeContract(
+        "lent", env.source_ward, env.peer_ward, env.source, env.peer,
+        spell_id=env.spell.spell_id, details_in_a=True, details_in_b=False,
+    )
+    env.source_ward._contracts = {contract._id: contract}
     transfer = TransferOfOwnership(
         source_conduit=env.source,
         target_conduit=env.target,
@@ -242170,11 +242857,13 @@ def test_execute_repoint_borrowers_moves_contract_to_target() -> None:
         force_unshare=False,
         invalidate_after_transfer=False,
     )
+
     transfer.preflight()
     transfer.execute()
-    assert len(env.target_ward.link_calls) == 1
-    assert len(env.target_ward.add_calls) == 1
-    assert len(env.source_ward.remove_calls) == 1
+
+    assert [call["conduit_id"] for call in env.peer_ward.remove_calls] == [env.source._id]
+    assert [call["conduit_id"] for call in env.peer_ward.add_calls] == [env.target._id]
+    assert env.peer_ward.link_calls == [env.target]
 
 
 def test_execute_marks_dependencies_dirty_when_requested() -> None:
