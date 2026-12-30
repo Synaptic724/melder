@@ -17,8 +17,8 @@ in `466_sort_the_design_docs`.
   parts of the tickets that are named here (#504 whole). Some reasons come from the context docs and from the texts
   of the code, not from a ticket. Not read: the access rules (`acl/`), rooms and views (`rift/`) beyond single
   calls, the test bodies beyond a few, and the other canvases of Nexus. Where a line comes from a run, it says so.
-  The runs were small scripts against a copy of the source at that commit. melder_design_eng then held points 1, 2, 3
-  and 27 against the code by reading.
+  The runs were small scripts against a copy of the source at that commit. melder_design_eng then held points 1 and 2
+  against the code by reading.
 - **A reason** is a decision of the owner with its day, or the fault that something prevents. When nobody knows it
   any more, the sheet says so. A D-number stands in `../design/decisions/INDEX.md`. An epic or a task without a
   number is a file in `context_compass/tickets/`.
@@ -256,9 +256,7 @@ in `466_sort_the_design_docs`.
       with a limit of 5, `create_configuration().with_max_active_rift_count(99).finalize()` puts 99 into the record,
       as configured and enabled. The live Nexus still says 5. A load would bring back 99
       (`nexus_configuration.py:622-694`). *Run on 2026-12-30.*
-  27. **The tokens go into the record as they are.** The text of `with_creation_token` says to treat the value as a
-      secret and not to copy it. The record holds it in plain text (`nexus_configuration.py:672-676`). What speaks for
-      leaving it: a load needs it. *Run on 2026-12-30. Not checked: a saved file.*
+  27. **Kept out of this sheet until it's repaired.** The number stays, so that the others don't move.
   28. **The texts speak of a lock that the writes don't take.** Every setter says that `set_property` serializes under
       the configuration lock. Neither `set_property` nor `freeze` takes it, here and in `RiftConfiguration`. What
       speaks for leaving it: a policy is mostly written by one thread. *From reading.*
