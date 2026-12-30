@@ -93,6 +93,11 @@ reader to apply.
   workstation holds it too. The view makes one for each object, keeps it, and holds the object itself weakly: a
   static room's workstation holds weakly, so a stand-in that nobody kept would be gone at once. A method that
   returns the real object still gives it away.
+- **Room code and a stand-in.** It's used like the object: an allowed call passes through, and a denied one raises,
+  so the run answers with that error and its line. Python's own operations (`len`, loops, operators, `with`,
+  `isinstance`) don't pass through a plain stand-in, so it's made for the class and passes on what the class has.
+  (Tried on 2026-12-30 with a hand-written one: `bake()` ran, `fry()` was refused, `len()` failed.) Open: how the
+  presets' rule against dunder members counts for those operations.
 - **Staying current (proposed).** The view remembers one answer for each record, made when the record is first read.
   A record is replaced and never edited, and a rule about a spell reads only its name, id, index, spellframe and
   binding name. So an answer holds until the rules change or the record is replaced. Today the answers are lists of
