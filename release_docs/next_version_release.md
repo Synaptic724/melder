@@ -1135,9 +1135,9 @@ A borrower can now take everything that a linked conduit owns, and everything it
 `stop_borrowing_all(conduit=lender)` gives it back. It takes every version, active or not, and what comes later: a bind
 after conjure, `bind_inactive`, a transfer in. Each spell comes with the permission asked for, or its own when that is
 lower, and a blocked spell never comes unless the lender is `whitelist_all`. While it is on, single loans from that
-lender can't be given back; stopping, or the end of the link, takes back exactly what it brought, and what was borrowed
-by hand stays. It is saved with the world. A later bind that a borrower can't be given still binds, and raises an error
-naming each borrower and why (GitHub issue #565).
+lender can't be given back; stopping takes back exactly what it brought, and what was borrowed by hand stays. Ending the
+link takes back everything, as before. It is saved with the world. A later bind that a borrower can't be given still
+binds, and raises an error naming each borrower and why (GitHub issue #565).
 
 ## A borrowed index hands over no version that the lender blocks
 

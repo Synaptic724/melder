@@ -53,9 +53,9 @@ borrower.stop_borrowing_all(conduit=owner)      # gives back what borrow all bro
   blocked spell never comes, unless the owner is `whitelist_all`.
 - By index the borrower follows the owner's notches and index moves. By spell ID it
   holds every version and melds the one that is active at the owner.
-- While it is on, single loans from that owner can't be given back. Stopping, or the
-  end of the link, takes back exactly what borrow all brought; what you borrowed by
-  hand stays.
+- While it is on, single loans from that owner can't be given back. Stopping takes
+  back exactly what borrow all brought, and what you borrowed by hand stays. Ending
+  the link takes back everything.
 - It is saved with the world, and a load switches it on again.
 - A later bind that a borrower can't be given still binds, and raises an error that
   names each borrower and why.

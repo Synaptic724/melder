@@ -280,7 +280,8 @@ def test_a_blocked_active_version_leaves_the_rest_to_borrow(way: str) -> None:
 
     pair.borrow_all(way)
 
-    assert refused(pair.borrower, "Thing")
+    with pytest.raises(KeyError, match="block"):
+        pair.borrower.meld("Thing")
     pair.lender.notch_spell(spell_index=pair.index_of("Thing"), spell_id=first)
     assert pair.borrower.meld("Thing").version == 1
 
@@ -412,12 +413,14 @@ def test_removing_all_spells_ends_borrow_all(way: str) -> None:
 
 @pytest.mark.parametrize("way", WAYS)
 def test_the_end_of_the_link_ends_borrow_all(way: str) -> None:
-    """Linking again doesn't bring it back."""
+    """Everything goes with the link, a loan by hand too, and linking again doesn't bring it back."""
     pair = Pair(f"sever-{way}")
+    pair.borrower.add_spell_to_contract(spell_id=spell_id_of(pair.lender, "Other"), conduit=pair.lender)
     pair.borrow_all(way)
 
     pair.lender.sever_link(pair.borrower)
     assert refused(pair.borrower, "Thing")
+    assert refused(pair.borrower, "Other")
     pair.lender.link(pair.borrower)
     pair.lender.bind(spell=pair.world.make("Later", version=1), existence="unique", permissions="create")
 
@@ -829,3 +832,165 @@ def test_an_ended_link_stops_answering_for_a_borrowed_index(ended_by: str) -> No
     with pytest.raises(KeyError, match="No SpellIndex found"):
         pair.borrower.meld(spell_index_id=index_id)
 
+
+
+def test_a_version_moved_between_indexes_stays_held_by_spell_id() -> None:
+    """By spell id a move changes nothing held, and a notch at its new index is melded."""
+    pair = Pair("move-ids")
+    staged = pair.add_version("Thing", 2)
+    pair.lender.remove_from_spell_index(spell_id=staged, source_index=pair.index_of("Thing"))
+    pair.borrow_all("spell_ids")
+
+    pair.lender.add_to_spell_index(spell_id=staged, target_index=pair.index_of("Thing"))
+
+    assert pair.borrower.find_contracted_spell(staged) is not None
+    assert pair.borrower.meld("Thing").version == 1
+    pair.lender.notch_spell(spell_index=pair.index_of("Thing"), spell_id=staged)
+    assert pair.borrower.meld("Thing").version == 2
+
+
+@pytest.mark.parametrize("way", WAYS)
+def test_a_split_off_index_is_borrowed_by_index_only(way: str) -> None:
+    """By index the new index is tracked though nothing of it is active; by spell id no index is."""
+    pair = Pair(f"split-index-{way}")
+    staged = pair.add_version("Thing", 2)
+    pair.borrow_all(way)
+    pair.lender.remove_from_spell_index(spell_id=staged, source_index=pair.index_of("Thing"))
+    split_id = pair.lender.get_spell_by_spell_id(staged).spell_index.id
+
+    with pytest.raises(KeyError) as miss:
+        pair.borrower.meld(spell_index_id=split_id)
+
+    assert ("No SpellIndex found" in str(miss.value)) is (way == "spell_ids")
+
+
+@pytest.mark.parametrize("way", WAYS)
+def test_what_the_lender_cleans_up_leaves_borrowers_of_all(way: str) -> None:
+    """A lender's cleanup takes the spell from every borrower of all, parked versions too, and lending goes on."""
+    pair = Pair(f"cleanup-{way}")
+    staged = pair.add_version("Thing", 2)
+    pair.borrow_all(way)
+
+    pair.lender.cleanup_spell(spell_id=spell_id_of(pair.lender, "Other"))
+    pair.lender.cleanup_spell(spell_id=staged)
+
+    assert borrowed(pair.borrower, pair.lender) == ["Readable@1", "Thing@1"]
+    assert refused(pair.borrower, "Other")
+    pair.lender.bind(spell=pair.world.make("Later", version=1), existence="unique", permissions="create")
+    assert pair.borrower.meld("Later").version == 1
+
+
+@pytest.mark.parametrize("way", WAYS)
+def test_a_late_bind_names_every_borrower_that_wasnt_given_it(way: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each borrower that couldn't take it is named, and the others get it."""
+    pair = Pair(f"names-{way}")
+    second, third = pair.world.root("second"), pair.world.root("third")
+    for conduit in (second, third):
+        pair.lender.link(conduit)
+    for conduit in (pair.borrower, second, third):
+        call = conduit.borrow_all_indexes if way == "indexes" else conduit.borrow_all_spell_ids
+        call(conduit=pair.lender)
+    refuse_in_borrower(monkeypatch, pair.borrower, "Later")
+    refuse_in_borrower(monkeypatch, second, "Later")
+
+    with pytest.raises(RuntimeError) as report:
+        pair.lender.bind(spell=pair.world.make("Later", version=1), existence="unique", permissions="create")
+
+    assert pair.borrower.id in str(report.value)
+    assert second.id in str(report.value)
+    assert third.id not in str(report.value)
+    assert third.meld("Later").version == 1
+
+
+@pytest.mark.parametrize("way", WAYS)
+def test_a_transfer_in_lends_every_version_of_the_index(way: str) -> None:
+    """A spell moved in with its parked version comes whole to a borrower of all."""
+    pair = Pair(f"in-versions-{way}")
+    giver = pair.world.root(
+        "giver", {"spell": pair.world.make("Moved", version=1), "existence": "unique", "permissions": "create"},
+    )
+    index = giver.get_spell_by_spell_id(spell_id_of(giver, "Moved")).spell_index
+    giver.bind_inactive(spell=pair.world.make("Moved", version=2), spell_index=index, existence="unique",
+                        permissions="create")
+    pair.borrow_all(way)
+
+    giver.transfer_spell_ownership(spell=spell_id_of(giver, "Moved"), target_conduit=pair.lender)
+
+    assert [loan for loan in borrowed(pair.borrower, pair.lender) if loan.startswith("Moved")] == [
+        "Moved@1", "Moved@2",
+    ]
+    assert pair.borrower.meld("Moved").version == 1
+
+
+@pytest.mark.parametrize("way", WAYS)
+def test_a_spell_transferred_away_without_its_loans_leaves_the_borrower(way: str) -> None:
+    """Ending the loans at a transfer ends borrow all's copy too."""
+    pair = Pair(f"unshare-{way}")
+    heir = pair.world.root("heir")
+    pair.borrow_all(way)
+
+    pair.lender.transfer_spell_ownership(spell=spell_id_of(pair.lender, "Thing"), target_conduit=heir,
+                                         force_unshare=True)
+
+    assert refused(pair.borrower, "Thing")
+    assert pair.borrower.meld("Other").version == 1
+
+
+def test_borrow_all_and_stop_by_the_lenders_id() -> None:
+    """`conduit_id` names the lender as well as the conduit does."""
+    pair = Pair("by-id")
+
+    assert pair.borrower.borrow_all_indexes(conduit_id=pair.lender.id) is True
+    assert pair.borrower.meld("Thing").version == 1
+    assert pair.borrower.stop_borrowing_all(conduit_id=pair.lender.id) is True
+    assert refused(pair.borrower, "Thing")
+
+
+@pytest.mark.parametrize("way", WAYS)
+def test_an_unknown_permission_is_refused_and_lends_nothing(way: str) -> None:
+    """Only `create` and `read` can be asked for."""
+    pair = Pair(f"unknown-permission-{way}")
+
+    with pytest.raises(ValueError, match="write"):
+        pair.borrow_all(way, permissions="write")
+
+    assert borrowed(pair.borrower, pair.lender) == []
+    assert pair.borrower.stop_borrowing_all(conduit=pair.lender) is False
+
+
+@pytest.mark.parametrize("way", WAYS)
+def test_a_lesser_conduit_cant_borrow_all(way: str) -> None:
+    """Contracts belong to normal conduits."""
+    pair = Pair(f"lesser-{way}")
+    lesser = pair.borrower.create_lesser_conduit(name="child")
+
+    with pytest.raises(RuntimeError, match="normal"):
+        lesser.borrow_all_indexes(conduit=pair.lender) if way == "indexes" else lesser.borrow_all_spell_ids(
+            conduit=pair.lender
+        )
+
+
+@pytest.mark.parametrize("way", WAYS)
+def test_a_cluster_loan_and_borrow_all_each_end_alone(way: str) -> None:
+    """A spell lent by both stays while either holds it."""
+    pair = Pair(f"cluster-{way}", empty=True)
+    pair.lender.bind(spell=pair.world.make("Shared", version=1), existence="unique_per_conduit_cluster",
+                     permissions="create")
+    pair.lender.bind(spell=pair.world.make("Own", version=1), existence="unique", permissions="create")
+    cloud = pair.lender.get_conduit_cloud()
+    cloud.create_cluster("team")
+    for conduit in (pair.lender, pair.borrower):
+        cloud.add_conduit_to_cluster(conduit, "team")
+    cloud.get_cluster("team").elect_leader(pair.lender.id)
+    pair.borrow_all(way)
+
+    pair.borrower.stop_borrowing_all(conduit=pair.lender)
+    assert pair.borrower.meld("Shared").version == 1
+    assert refused(pair.borrower, "Own")
+
+    pair.borrow_all(way)
+    cloud.remove_conduit_from_cluster(pair.borrower, "team")
+    # A cluster-scoped spell melds only inside a cluster, so the loan itself is what shows that it stayed.
+    assert borrowed(pair.borrower, pair.lender) == ["Own@1", "Shared@1"]
+    pair.borrower.stop_borrowing_all(conduit=pair.lender)
+    assert borrowed(pair.borrower, pair.lender) == []

@@ -190,3 +190,32 @@ def test_a_load_names_a_borrow_all_it_cant_switch_on(monkeypatch: pytest.MonkeyP
     assert "borrow_all_left_out" in str(report)
     with pytest.raises(KeyError):
         beta.meld("AllOwned")
+
+
+def test_a_load_keeps_an_index_borrowed_by_hand_beside_borrow_all(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """After a load and stopping, the hand-borrowed index stays and follows a notch; the rest goes."""
+    thing, second_thing = _versions(tmp_path, monkeypatch)
+    recorder = _recorder()
+    owner_book, borrower_book = _dynamic_book(), _dynamic_book()
+    first = owner_book.bind(spell=thing, existence=Existence.unique, permissions="create")
+    owner_book.bind(spell=AllOwned, existence=Existence.unique, permissions="create")
+    alpha = owner_book.conjure(dynamic=True, name="alpha")
+    borrower_book.bind(spell=AllOwn, existence=Existence.unique, permissions="create")
+    beta = borrower_book.conjure(dynamic=True, name="beta")
+    alpha.link(beta)
+    index = alpha.get_spell_by_spell_id(first).spell_index
+    second = alpha.bind_inactive(spell=second_thing, spell_index=index, existence=Existence.unique,
+                                 permissions="create")
+    beta.add_index_to_contract(index=index, conduit=alpha)
+    beta.borrow_all_indexes(conduit=alpha)
+
+    _, alpha, beta = _loaded(_saved(recorder))
+    beta.stop_borrowing_all(conduit=alpha)
+
+    assert beta.meld("Thing").version == 1
+    with pytest.raises(KeyError):
+        beta.meld("AllOwned")
+    alpha.notch_spell(spell_index=alpha.get_spell_by_spell_id(first).spell_index, spell_id=second)
+    assert beta.meld("Thing").version == 2

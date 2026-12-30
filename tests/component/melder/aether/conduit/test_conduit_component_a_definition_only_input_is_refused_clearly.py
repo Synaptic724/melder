@@ -256,3 +256,30 @@ def test_a_definition_after_positional_values_is_named_alone(runtime_book: Spell
 
     assert "label" not in str(refusal.value)
     assert conduit.meld(spell_id=root_id, override=["first", Definition()]).label == "first"
+
+
+class Unbound:
+    """Never registered."""
+
+
+class NeedsAnUnboundToo:
+    """Asks for an input that nothing provides and for the definition."""
+
+    def __init__(self, label: Unbound, external: Definition) -> None:
+        """Keep both."""
+        self.label = label
+        self.external = external
+
+
+@pytest.mark.parametrize("family", FAMILIES)
+def test_missing_inputs_of_both_kinds_are_each_named(runtime_book: Spellbook, family: str) -> None:
+    """The unregistered input is named first, and the definition once that one is supplied."""
+    conduit, root_id = _runtime(runtime_book, NeedsAnUnboundToo, family, False)
+    prefix = "" if family == "solo" else "child>"
+
+    with pytest.raises(UnresolvedInputError, match="label"):
+        conduit.meld(spell_id=root_id)
+    with pytest.raises(UnresolvedInputError, match="definition-only"):
+        conduit.meld(spell_id=root_id, override={f"{prefix}label": Unbound()})
+    built = conduit.meld(spell_id=root_id, override={f"{prefix}label": Unbound(), f"{prefix}external": Definition()})
+    assert (built if family == "solo" else built.child).external is not None
