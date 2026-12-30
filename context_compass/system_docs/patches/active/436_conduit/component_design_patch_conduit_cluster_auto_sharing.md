@@ -24,6 +24,9 @@
   - Another leader keeps the object. Deleting the cluster closes it (*published*).
   - A leave, join, election or unelection that meets the deletion of its cluster is refused with a clear error and
     changes nothing; one that started first finishes first (the owner, 2026-12-30, D89). *Not built yet* (#549).
+    A root that ends meanwhile can't be refused: it waits for the deletion, at most as long as its world's limit
+    for a claim. Past that it ends all the same, leaves without a transaction, and one error is logged
+    (how the promise is kept; melder_architect, 2026-12-30, from the build).
 - **What people see:** Without a leader, a meld is refused, and the error says so. When something can't be shared,
   also because two members aren't linked, the join raises at its end, and names who is missing what. The conduit is
   a member all the same (*recovered*). *Not kept today:* nobody is told (canvas 17).
