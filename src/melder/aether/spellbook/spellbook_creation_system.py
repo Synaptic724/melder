@@ -1032,6 +1032,7 @@ class SpellbookCreationSystem(Cleanable):
             - Marks Spellbook as conjured and disables default binding transaction.
             - Fires activation/post-hooks in order.
             - Wires conduit ownership into local spells and registers risk manager.
+            - Last, the Book's Bind forgets what it remembered about code for the binds up to here (GitHub #409).
         Args:
             spellbook: Owning Spellbook instance.
             conduit: Created conduit.
@@ -1086,6 +1087,7 @@ class SpellbookCreationSystem(Cleanable):
                 "on_conduit_post_created",
                 conduit,
             )
+        spellbook._bind.forget_code_memory()
 
     @staticmethod
     def _load_cached_creation_contexts_for_conjure(

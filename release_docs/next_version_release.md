@@ -1,4 +1,4 @@
-# Melder 0.2.8373
+# Melder 0.2.8374
 
 **Unreleased**
 
@@ -989,6 +989,31 @@ stays (GitHub issues #552 and #557).
   kept them until now, and their melds raised an `AttributeError` once the new owner had disposed the spell.
 - In both modes the new owner keeps no loan of its own spell.
 
+## A spell id always fits the thing it stands for
+
+**Breaking change:** a few spell ids change once. That goes for a thing whose data holds itself, is nested more than
+about 250 deep or is longer than a million characters, and for a class whose objects were copied or pickled before it
+was bound. A saved world loads as before, because the loader translates its ids, and saved build plans are made anew
+once. A saved research history keeps the old ids, and an id that you wrote down yourself for such a thing doesn't fit
+it any more. Of 4,758 classes from nine packages and Python's library, none got another id; 6 of 4,500 functions did.
+
+A spell's id is made from the code of what you bind and, for an object, from its data. Four things were wrong with how
+it was worked out (GitHub issues #409, #411, #554 and #555):
+
+- **A bind could take seconds, or not end.** An object was read again for every way that led to it. Nine objects that
+  all know each other took 3.3 s, and each further one made that about eight times as long. Now each thing is read
+  once, and they take under a millisecond.
+- **Deep data was dropped.** Past about 250 objects in a row, the id was made from the type alone, so two different
+  objects got one id and the second bind was refused.
+- **Two different circles could get one id,** such as a door that opens and closes and one that stays closed. Circles
+  now count by what each thing holds and how they hang together.
+- **Copying or pickling an object changed its class's id,** so `check_if_bound` said no about the very class that was
+  bound.
+
+Working out an id takes a few microseconds longer, about 8 µs for a class, which a bind doesn't show. Objects of which
+very many look alike take longer: a ring of 10,000 of them about a second. A Spellbook now forgets the code it has
+read once it's conjured, and at the end of each later bind window.
+
 ## Packaging and documentation
 
 The guide "Named conduits, ownership transfer, and severing" and the docstring of
@@ -1105,10 +1130,11 @@ The guide on clusters says what goes back when a conduit leaves, or when the clu
 The README has a section on `purge`: it disposes what Melder holds for one target, it doesn't cascade, and what it leaves
 alone (GitHub issue #543).
 
-The internal-bind guard manifest holds 652 entries (639 at 0.2.8330): the new value records `ChangeRecord`
+The internal-bind guard manifest holds 654 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts`, the frame's `RunningChecks`, the Aether's
 `StorageFolders` and its error `StorageFolderError`, the loader's `LoadCollisions`, the binding pipeline's
-`InstalledPackages` with its value `InstalledPackage`, and the Crystallizer's `ModuleFinder` joined it.
+`InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, and the Crystallizer's
+`ModuleFinder` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8372.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8374.

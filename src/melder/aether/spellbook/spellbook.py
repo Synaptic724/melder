@@ -6860,6 +6860,8 @@ class Spellbook(Cleanable):
             - Then, in a `finally`, `_end_bind_window(window)`: the window's late-bind marks come off and its reason
               closes after the compile on every path, and its record is cleaned; a window that aborted or failed its
               commit runs it alone.
+            - In the same `finally`, a conjured Book's Bind forgets what it remembered about code for the window's
+              binds (GitHub #409); before conjure it keeps it until the conjure ends.
             - At last, for a committed window, raises what research refused to record, as one error
               (`_unrecorded_binds_error`; 0.2.8367, GitHub #402). When the compile found a broken spell too, its error
               is raised and carries the other as a note, so that neither hides the other. An aborted window raises its
@@ -6902,6 +6904,8 @@ class Spellbook(Cleanable):
             raise
         finally:
             self._end_bind_window(window)
+            if self._conjured:
+                self._bind.forget_code_memory()
         if unrecorded is not None:
             raise unrecorded
 

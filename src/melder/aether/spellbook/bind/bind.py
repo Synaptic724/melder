@@ -1085,6 +1085,33 @@ class Bind(Cleanable):
             self.check_cleaned()
             return self._spell_code_digest.spell_id(spell)
 
+    def forget_code_memory(self) -> None:
+        """
+        Internal
+
+        Let go of what the Bind's digest remembers about code.
+
+        Purpose:
+            The memory serves the binds that come together: from the first bind to the conjure, and after that one
+            bind window each (GitHub #409). The Book calls this at the end of each of them.
+
+        Contract:
+            - The next bind reads the code again; its id is the same as before.
+            - A cleaned Bind has nothing to forget, and the call returns at once, so that a window that ends beside
+              the Book's cleanup doesn't fail for it.
+
+        Threading:
+            Runs under the Bind's lock, where the ids are worked out, because the memory isn't thread-safe.
+
+        Returns:
+            None.
+        """
+        if self._cleaned:
+            return
+        with self._lock:
+            if not self._cleaned:
+                self._spell_code_digest.forget_code_memory()
+
     @staticmethod
     def _validate_resolvable(resolvable: bool) -> None:
         """

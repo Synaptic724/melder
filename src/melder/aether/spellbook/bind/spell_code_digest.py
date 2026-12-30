@@ -19,9 +19,11 @@ import types
 import typing
 import uuid
 import weakref
+from operator import itemgetter
 from typing import Any, ClassVar, Dict, FrozenSet, List, Optional, Tuple
 
 # Melder Imports
+from melder.aether.spellbook.bind.code_walk import CodeWalk, Part, Reading
 from melder.aether.spellbook.bind.installed_packages import InstalledPackages
 from melder.aether.spellbook.spell_compiler.spell_examiner.inspectors.inspector_utility import InspectorUtility
 from melder.utilities.general_base.cleanable import Cleanable
@@ -61,8 +63,12 @@ class SpellCodeDigest(Cleanable):
           other (digested from source, named by version when installed).
         - Deterministic: the same code, data and interpreter give the same id in every process, hash seed and GIL
           mode. Compiled instructions differ between Python minor versions and under -O, so ids are per interpreter.
+        - Each thing behind a target is read once, however many ways lead to it, and data is read to any depth
+          (`CodeWalk`, GitHub #409 and #411).
+        - What holds itself is written by what each thing holds and how they hang together, not by where the reading
+          started or the order of a set (GitHub #554).
         - Never raises for a target: an unknown value encodes as `opaque:<type>`, a failing repr as a placeholder,
-          and data nested past the recursion limit falls back to the target's type and address-free repr.
+          and reading that runs into Python's recursion limit falls back to the target's type and address-free repr.
         - Runs no target code, except `repr()` of a target with no Python-visible state, of a value type's object and
           of an installed third-party object (the calls the retired fingerprint made). Reads go through type and
           instance dictionaries, `type.__getattribute__`, `object.__getattribute__` and `inspect.getattr_static`, and
@@ -77,14 +83,17 @@ class SpellCodeDigest(Cleanable):
         under its own lock, and `Bind.spell_id_inspector` builds a fresh instance per call. Containers, instance
         dictionaries and class namespaces read from a target are copied in one call before they are walked, so a
         concurrent writer never makes a walk raise (the walk sees the data as it was at that copy).
+        `forget_code_memory` runs under the same lock.
 
     Lifecycle / Cleanup:
         Owns two memos: code-object digests (weakly keyed, so an entry leaves with its code object) and module
         locations. Borrows the Aether's `InstalledPackages`, which knows the package of each installed module, and
         lets go of it at the end. A digest that wasn't given one makes its own, and ends it. Classes, functions
         and objects are encoded afresh at every call because they are mutable: an object is hashed as it is at bind,
-        and a class-level value mutated at runtime moves the id. `cleanup()` clears and deletes the memos; it is
-        idempotent, and every public method raises through `check_cleaned()` afterwards.
+        and a class-level value mutated at runtime moves the id; what one call reads is let go of when it returns.
+        The memos live until `forget_code_memory` or the end: `Bind` forgets them at the end of the conjure and of
+        each later bind window (GitHub #409). `cleanup()` clears and deletes the memos; it is idempotent, and every
+        public method raises through `check_cleaned()` afterwards.
 
     Registration:
         MELDER KERNEL - guarded. Owned by `Bind` (one per Bind, cleaned with it); `Bind.spell_id_inspector` builds its
@@ -114,14 +123,26 @@ class SpellCodeDigest(Cleanable):
     ]
 
     # The hash domain. Change it whenever the encoding below changes meaning, so an old id is never minted again for
-    # different content.
+    # different content. #409 kept it: the texts that changed start with `circle:` or stand for a long part with
+    # `long:`, and no earlier text could read like either.
     TAG: ClassVar[str] = "v5-code"
+    # A str or bytes longer than this is read once through the walk, however many things hold it.
+    LONG_SCALAR: ClassVar[int] = 900
+    # A tuple shorter than this, of short plain scalars only, is written where it stands, without the walk.
+    PLAIN_TUPLE: ClassVar[int] = 9
+    PLAIN_TYPES: ClassVar[FrozenSet[type]] = frozenset({int, str, float, bool, bytes, type(None)})
+    # Values that hold other values: each is read through the walk, so that no nest of them goes deep in the stack.
+    NESTING_TYPES: ClassVar[Tuple[type, ...]] = (
+        staticmethod, classmethod, property, functools.cached_property, types.MethodType, functools.partial,
+        typing.TypeVar, typing.ParamSpec, typing.TypeVarTuple, typing.TypeAliasType,
+    )
     # Class-namespace keys that are not code: the header (module, qualname), the docstring, the descriptors the
-    # interpreter makes, a line number, attribute names derived from the methods' code, and the annotations cache
-    # that reading annotations fills.
+    # interpreter makes, a line number, attribute names derived from the methods' code, the annotations cache
+    # that reading annotations fills, and the slot names Python writes into a class when one of its objects is
+    # copied or pickled (GitHub #555).
     EXCLUDED_CLASS_KEYS: ClassVar[FrozenSet[str]] = frozenset({
         "__module__", "__qualname__", "__doc__", "__dict__", "__weakref__", "__firstlineno__",
-        "__static_attributes__", "__annotations_cache__",
+        "__static_attributes__", "__annotations_cache__", "__slotnames__",
     })
     # Python 3.14 writes `__annotate_func__ = None` (with the cache) into a class WITHOUT annotations the first time
     # anything reads them, and Melder reads them at bind; it is skipped while None, so an id never depends on whether
@@ -211,6 +232,25 @@ class SpellCodeDigest(Cleanable):
         del self._installed_packages
         del self._owns_installed_packages
 
+    def forget_code_memory(self) -> None:
+        """
+        Let go of what the digest remembers about code: the code digests and which modules are third party.
+
+        Contract:
+            - The next id reads the code again; it is the same id as before.
+            - A cleaned digest has nothing to forget, and the call returns at once.
+
+        Threading:
+            No lock: the owner serializes it with `spell_id` (`Bind` calls it under its own lock).
+
+        Returns:
+            None.
+        """
+        if self._cleaned:
+            return
+        self._code_memo.clear()
+        self._third_party_memo.clear()
+
     def spell_id(self, target: Any) -> str:
         """
         Return the spell_id of a registration target.
@@ -218,8 +258,9 @@ class SpellCodeDigest(Cleanable):
         Contract:
             - The SHA256 hex digest (64 characters) of `TAG`, the interpreter's cache tag and the target's encoding,
               newline-joined and UTF-8 encoded (lone surrogates passed through, so no text makes it raise).
-            - When the target's data is nested past the recursion limit, the target is encoded by its type and
-              address-free repr (`repr <qualified type> <repr>`), no finer than the retired fingerprint for it.
+            - Data is read to any depth (`CodeWalk`). Only when reading runs into Python's recursion limit, as in a
+              call made right at that limit, the target is encoded by its type and address-free repr
+              (`repr <qualified type> <repr>`), as before #409.
             - Called twice, it gives the same id unless the target, a class of its MRO or its data changed in between.
 
         Args:
@@ -254,13 +295,14 @@ class SpellCodeDigest(Cleanable):
             - an object of an installed third-party class other than Melder's: `object ext:<qualified>
               <dist>==<version> <address-free repr>`;
             - anything else: `repr <qualified type> <address-free repr>`.
+            A digest or a text that would hold itself is written as `circle:<sha>` (see `CodeWalk`).
 
         Args:
             target: The class, function or object.
 
         Raises:
             RuntimeError: If this digest has been cleaned.
-            RecursionError: If the target's data is nested past the recursion limit (`spell_id` falls back instead).
+            RecursionError: When reading runs into Python's recursion limit (`spell_id` falls back instead).
 
         Returns:
             str: The encoding.
@@ -272,7 +314,10 @@ class SpellCodeDigest(Cleanable):
 
     def _target_encoding(self, target: Any) -> str:
         """
-        Apply rule 2 of the contract to a target (see `target_encoding`).
+        Apply rule 2 of the contract to a target (see `target_encoding`), with a walk of its own.
+
+        Contract:
+            - Everything the walk read is let go of when it returns, also when it raises.
 
         Args:
             target: The class, function or object.
@@ -280,22 +325,41 @@ class SpellCodeDigest(Cleanable):
         Returns:
             str: The encoding.
         """
-        empty: FrozenSet[int] = frozenset()
+        walk = CodeWalk()
+        try:
+            return self._encoding_with(walk, target)
+        finally:
+            walk.cleanup()
+
+    def _encoding_with(self, walk: CodeWalk, target: Any) -> str:
+        """
+        Encode a target, reading what it holds through a walk.
+
+        Args:
+            walk: The walk that reads each thing once.
+            target: The class, function or object.
+
+        Returns:
+            str: The encoding.
+        """
         if isinstance(target, type):
             if self._is_third_party_module(self._class_module(target)):
                 return "class " + self._named(target)
-            return "class " + self._class_digest(target, empty)
+            return "class " + walk.text_of([walk.ask(target, None, self._read_class)])
         if isinstance(target, types.FunctionType):
             module = self._function_module(target)
             if self._is_third_party_module(module):
                 return "function " + self._named(target)
-            return "function " + module + " " + target.__qualname__ + " " + self._function_digest(target, empty, None)
+            body = walk.text_of([walk.ask(target, None, self._read_function)])
+            return "function " + module + " " + target.__qualname__ + " " + body
         if isinstance(target, self.VALUE_TARGET_TYPES):
-            return "value " + self._encode(target, empty, None)
+            parts: List[Part] = []
+            self._encode(target, walk, None, parts)
+            return "value " + walk.text_of(parts)
         module = self._class_module(type(target))
         melder = self._is_melder_module(module)
         if self._is_application_module(module) and self._has_visible_state(target):
-            return "object " + self._object_encoding(target, empty, None, True)
+            return "object " + walk.text_of([walk.ask(target, None, self._read_target)])
         if not melder and self._is_third_party_module(module):
             return "object " + self._external(target)
         return self._repr_encoding(target)
@@ -303,7 +367,7 @@ class SpellCodeDigest(Cleanable):
     @classmethod
     def _repr_encoding(cls, target: Any) -> str:
         """
-        Encode a target by its type and address-free repr (rule 2e, and the deep-data fallback).
+        Encode a target by its type and address-free repr (rule 2e, and the fallback at the recursion limit).
 
         Args:
             target: The target.
@@ -327,95 +391,111 @@ class SpellCodeDigest(Cleanable):
 
     #region Classes
 
-    def _class_digest(self, cls: type, path: FrozenSet[int]) -> str:
+    def _read_class(self, cls: type, owner: Optional[type], walk: CodeWalk) -> Reading:
         """
-        Digest a class: its header, metaclass, direct bases and, per MRO entry, its code or its name.
+        Read a class: its header, metaclass, direct bases and, per MRO entry, its code or its name.
 
         Contract:
             - Lines: `module`, `qualname`, `meta`, `bases`, then one per class of the MRO in order - `own <namespace
               digest>` for the class itself, `mro <qualified>` for a standard-library or builtin class,
               `mro <qualified> <dist>==<version>` for an installed third-party class, `mro <qualified> <namespace
-              digest>` for any other. The SHA256 of the lines.
-            - A class already on the current path encodes as `cycle:<qualified>`.
+              digest>` for any other. The class digest is the SHA256 of the lines.
+            - A class that holds itself through what it holds is written by the walk as a circle.
 
         Args:
             cls: The class.
-            path: Ids of the classes, functions, containers and objects being encoded above this one.
+            owner: The class whose namespace holds it, or None; a class reads the same for any.
+            walk: The walk.
 
         Returns:
-            str: The class digest (64 hex characters), or the cycle marker.
+            Reading: A digest of the lines.
         """
-        if id(cls) in path:
-            return "cycle:" + self._qualified(cls)
-        path = path | {id(cls)}
-        lines: List[str] = [
-            "module " + self._class_text(cls, "__module__"),
-            "qualname " + self._class_text(cls, "__qualname__"),
-            "meta " + self._meta_text(type(cls), path),
-            "bases " + ",".join(self._qualified(base) for base in type.__getattribute__(cls, "__bases__")),
-        ]
+        parts: List[Part] = ["module " + self._class_text(cls, "__module__")
+                             + "\nqualname " + self._class_text(cls, "__qualname__") + "\nmeta "]
+        self._meta_text(type(cls), walk, parts)
+        parts.append("\nbases " + ",".join(self._qualified(base)
+                                           for base in type.__getattribute__(cls, "__bases__")))
         for klass in type.__getattribute__(cls, "__mro__"):
             module = self._class_module(klass)
             if klass is cls:
-                lines.append("own " + self._namespace_digest(klass, path))
+                parts.append("\nown ")
+                parts.append(walk.ask(klass, klass, self._read_namespace))
             elif self._is_library_module(module):
-                lines.append("mro " + self._qualified(klass))
+                parts.append("\nmro " + self._qualified(klass))
             elif self._is_third_party_module(module):
-                lines.append("mro " + self._named(klass))
+                parts.append("\nmro " + self._named(klass))
             else:
-                lines.append("mro " + self._qualified(klass) + " " + self._namespace_digest(klass, path))
-        return self._sha("\n".join(lines))
+                parts.append("\nmro " + self._qualified(klass) + " ")
+                parts.append(walk.ask(klass, klass, self._read_namespace))
+        return "digest", parts
 
-    def _meta_text(self, meta: type, path: FrozenSet[int]) -> str:
+    def _meta_text(self, meta: type, walk: CodeWalk, parts: List[Part]) -> None:
         """
-        Encode a class's metaclass: named when standard library or installed, digested otherwise.
+        Add a class's metaclass: named when standard library or installed, digested otherwise.
 
         Args:
             meta: The metaclass (`type(cls)`).
-            path: The current encoding path.
+            walk: The walk.
+            parts: Where to add `<qualified>`, `<qualified> <dist>==<version>` or `<qualified> <class digest>`.
 
         Returns:
-            str: `<qualified>`, `<qualified> <dist>==<version>` or `<qualified> <class digest>`.
+            None.
         """
         module = self._class_module(meta)
         if self._is_library_module(module):
-            return self._qualified(meta)
-        if self._is_third_party_module(module):
-            return self._named(meta)
-        return self._qualified(meta) + " " + self._class_digest(meta, path)
+            parts.append(self._qualified(meta))
+        elif self._is_third_party_module(module):
+            parts.append(self._named(meta))
+        else:
+            parts.append(self._qualified(meta) + " ")
+            parts.append(walk.ask(meta, None, self._read_class))
 
-    def _namespace_digest(self, klass: type, path: FrozenSet[int]) -> str:
+    def _read_namespace(self, klass: type, owner: Optional[type], walk: CodeWalk) -> Reading:
         """
-        Digest one class's own namespace (`klass.__dict__`), every entry but interpreter bookkeeping.
+        Read one class's own namespace (`klass.__dict__`), every entry but interpreter bookkeeping.
 
         Contract:
             - One line per entry: an excluded key is skipped, `__annotate_func__` is skipped while None, an opaque
               key gives `<name>=opaque:<qualified type>`, any other gives `<name>=<encoding>` with the class as the
-              owner (so a class nested in it is digested). The lines are sorted (definition order never counts),
-              joined and hashed.
+              owner (so a class nested in it is digested). The lines are sorted by their text (definition order never
+              counts), joined and hashed.
             - The namespace is copied in one call before the walk; a concurrent class mutation never makes it raise.
 
         Args:
-            klass: The class whose namespace is digested.
-            path: The current encoding path.
+            klass: The class whose namespace is read.
+            owner: The class itself.
+            walk: The walk.
 
         Returns:
-            str: The namespace digest (64 hex characters).
+            Reading: A digest of the lines.
         """
-        lines: List[str] = []
+        entries: List[Tuple[str, List[Part]]] = []
         # One-call copy: a class may be mutated by another thread while it is digested.
         for name, value in list(type.__getattribute__(klass, "__dict__").items()):
             if name in self.EXCLUDED_CLASS_KEYS:
                 continue
             if name == self.ANNOTATE_FUNC_KEY and value is None:
                 continue
-            label = name if isinstance(name, str) else self._encode(name, path, klass)
+            line: List[Part] = []
+            if isinstance(name, str):
+                line.append(name)
+            else:
+                self._encode(name, walk, klass, line)
+            line.append("=")
             if name in self.OPAQUE_CLASS_KEYS:
-                lines.append(label + "=opaque:" + self._qualified(type(value)))
-                continue
-            lines.append(label + "=" + self._encode(value, path, klass))
-        lines.sort()
-        return self._sha("\n".join(lines))
+                line.append("opaque:" + self._qualified(type(value)))
+            else:
+                self._encode(value, walk, klass, line)
+            # A name is there once, so the name orders the lines, as the whole line would.
+            order = name + "=" if isinstance(name, str) else "".join([part for part in line if isinstance(part, str)])
+            entries.append((order, line))
+        entries.sort(key=itemgetter(0))
+        parts: List[Part] = []
+        for position, (_, line) in enumerate(entries):
+            if position:
+                parts.append("\n")
+            parts.extend(line)
+        return "digest", parts
 
     def _is_nested_in(self, cls: type, owner: type) -> bool:
         """
@@ -435,59 +515,59 @@ class SpellCodeDigest(Cleanable):
 
     #region Functions and code
 
-    def _function_digest(self, function: types.FunctionType, path: FrozenSet[int], owner: Optional[type]) -> str:
+    def _read_function(self, function: types.FunctionType, owner: Optional[type], walk: CodeWalk) -> Reading:
         """
-        Digest a plain Python function: its code, defaults, annotations' code, closure, type parameters and dict.
+        Read a plain Python function: its code, defaults, annotations' code, closure, type parameters and dict.
 
         Contract:
             - Lines: `fn <module>:<name>`, `code <code digest>`, `defaults`, `kwdefaults`; `annotate <function
               digest>` when `__annotate__` is a function; one `cell` line per closure cell in `co_freevars` order;
               `type_params` when not empty; `dict` (the function's `__dict__` without `__wrapped__`, which the
-              wrapper's closure already holds) when not empty. The SHA256 of the lines.
+              wrapper's closure already holds) when not empty. The function digest is the SHA256 of the lines.
             - A decorated function is the wrapper itself: the decorator's code and, through the closure, the
               wrapped function's both count.
-            - A function already on the current path encodes as `cycle:fn`.
+            - A function that holds itself, such as a nested recursive one, is written by the walk as a circle.
 
         Args:
             function: The function.
-            path: The current encoding path.
             owner: The class whose namespace holds it, or None.
+            walk: The walk.
 
         Returns:
-            str: The function digest (64 hex characters), or the cycle marker.
+            Reading: A digest of the lines.
         """
-        if id(function) in path:
-            return "cycle:fn"
-        path = path | {id(function)}
-        lines: List[str] = [
-            "fn " + self._function_module(function) + ":" + function.__name__,
-            "code " + self._code_digest(function.__code__),
-            "defaults " + self._encode(function.__defaults__, path, owner),
-            "kwdefaults " + self._encode(function.__kwdefaults__, path, owner),
-        ]
+        parts: List[Part] = ["fn " + self._function_module(function) + ":" + function.__name__
+                             + "\ncode " + self._code_digest(function.__code__) + "\ndefaults "]
+        self._encode(function.__defaults__, walk, owner, parts)
+        parts.append("\nkwdefaults ")
+        self._encode(function.__kwdefaults__, walk, owner, parts)
         annotate = function.__annotate__
         if isinstance(annotate, types.FunctionType):
-            lines.append("annotate " + self._function_digest(annotate, path, owner))
+            parts.append("\nannotate ")
+            parts.append(walk.ask(annotate, owner, self._read_function))
         closure = function.__closure__
         if closure:
-            lines.extend(self._closure_lines(function.__code__.co_freevars, closure, path, owner))
+            self._closure_lines(function.__code__.co_freevars, closure, walk, owner, parts)
         type_params = function.__type_params__
         if type_params:
-            lines.append("type_params " + self._encode(type_params, path, owner))
+            parts.append("\ntype_params ")
+            self._encode(type_params, walk, owner, parts)
         extra = {key: value for key, value in list(dict.items(function.__dict__)) if key != "__wrapped__"}
         if extra:
-            lines.append("dict " + self._encode(extra, path, owner))
-        return self._sha("\n".join(lines))
+            parts.append("\ndict ")
+            self._encode(extra, walk, owner, parts)
+        return "digest", parts
 
     def _closure_lines(
             self,
             freevars: Tuple[str, ...],
             closure: Tuple[types.CellType, ...],
-            path: FrozenSet[int],
+            walk: CodeWalk,
             owner: Optional[type],
-    ) -> List[str]:
+            parts: List[Part],
+    ) -> None:
         """
-        Encode a function's closure cells, in `co_freevars` order.
+        Add a function's closure cells, in `co_freevars` order.
 
         Contract:
             - `__classdict__` (an annotate function's view of the class body namespace, docstring included) is a
@@ -497,24 +577,24 @@ class SpellCodeDigest(Cleanable):
         Args:
             freevars: The function's free variable names.
             closure: Its cells.
-            path: The current encoding path.
+            walk: The walk.
             owner: The class whose namespace holds the function, or None.
+            parts: Where to add one `cell <name>=<text>` line per cell.
 
         Returns:
-            List[str]: One `cell <name>=<text>` line per cell.
+            None.
         """
-        lines: List[str] = []
         for name, cell in zip(freevars, closure):
             if name == "__classdict__":
-                lines.append("cell __classdict__=<class namespace>")
+                parts.append("\ncell __classdict__=<class namespace>")
                 continue
             try:
                 contents = cell.cell_contents
             except ValueError:
-                lines.append("cell " + name + "=<empty>")
+                parts.append("\ncell " + name + "=<empty>")
                 continue
-            lines.append("cell " + name + "=" + self._encode(contents, path, owner))
-        return lines
+            parts.append("\ncell " + name + "=")
+            self._encode(contents, walk, owner, parts)
 
     def _code_digest(self, code: types.CodeType) -> str:
         """
@@ -611,67 +691,121 @@ class SpellCodeDigest(Cleanable):
 
     #region Values
 
-    def _encode(self, value: Any, path: FrozenSet[int], owner: Optional[type]) -> str:
+    def _encode(self, value: Any, walk: CodeWalk, owner: Optional[type], parts: List[Part]) -> None:
         """
-        Encode one value reached from a class namespace, a function or an object's data (the contract's table).
+        Add one value reached from a class namespace, a function or an object's data (the contract's table).
 
         Contract:
-            The first row that matches: None, Ellipsis and NotImplemented by repr; an enum member; a scalar; a
-            container; a class (`nested:<digest>` when nested in the owner, else `class:<qualified>`); a plain
-            function (`fn:<digest>`, or `fn:<qualified> <dist>==<version>` when installed third-party); a
-            descriptor, method, partial, module, code object or builtin; then typing objects, value types, weak
-            references, standard-library and Melder objects (`ref:`), installed third-party objects (`ext:`),
-            application objects with Python-visible state (`obj:`), and `opaque:<type>` for anything else.
+            An enum member and a value that holds other values (`NESTING_TYPES`) are read through the walk. The first
+            row that matches: None, Ellipsis and NotImplemented by repr; an enum member; a scalar (a long
+            str or bytes read once, through the walk); a container (read once; a short tuple of plain scalars is
+            written where it stands, which reads the same); a class (`nested:<digest>` when nested in the owner,
+            else `class:<qualified>`); a plain function (`fn:<digest>`, or `fn:<qualified> <dist>==<version>` when
+            installed third-party); a descriptor, method, partial, module, code object or builtin; then typing
+            objects, value types, weak references, standard-library and Melder objects (`ref:`), installed
+            third-party objects (`ext:`), application objects with Python-visible state (`obj:`), and
+            `opaque:<type>` for anything else.
 
         Args:
             value: The value.
-            path: The current encoding path.
+            walk: The walk.
             owner: The class whose namespace the value belongs to, or None.
+            parts: Where to add the value's encoding.
 
         Returns:
-            str: The value's encoding.
+            None.
         """
         if value is None or value is Ellipsis or value is NotImplemented:
-            return repr(value)
-        if isinstance(value, enum.Enum):
-            return self._enum_text(value, path, owner)
-        if isinstance(value, self.SCALAR_TYPES):
-            return self._scalar_text(value)
-        if isinstance(value, self.CONTAINER_TYPES):
-            return self._container_text(value, path, owner)
-        if isinstance(value, type):
-            if owner is not None and self._is_nested_in(value, owner):
-                return "nested:" + self._class_digest(value, path)
-            return "class:" + self._qualified(value)
-        if isinstance(value, types.FunctionType):
+            parts.append(repr(value))
+        elif value.__class__ is types.FunctionType:  # the commonest value in a class; FunctionType has no subclass
             if self._is_third_party_module(self._function_module(value)):
-                return "fn:" + self._named(value)
-            return "fn:" + self._function_digest(value, path, owner)
-        descriptor_text = self._descriptor_text(value, path, owner)
-        if descriptor_text is not None:
-            return descriptor_text
-        return self._object_text(value, path, owner)
+                parts.append("fn:" + self._named(value))
+            else:
+                parts.append("fn:")
+                parts.append(walk.ask(value, owner, self._read_function))
+        elif isinstance(value, enum.Enum):
+            parts.append(walk.ask(value, owner, self._read_nesting))
+        elif isinstance(value, self.SCALAR_TYPES):
+            if isinstance(value, (str, bytes, bytearray)) and len(value) > self.LONG_SCALAR:
+                parts.append(walk.ask(value, None, self._read_scalar))
+            else:
+                parts.append(self._scalar_text(value))
+        elif isinstance(value, self.CONTAINER_TYPES):
+            if type(value) is tuple and len(value) < self.PLAIN_TUPLE and self._is_plain(value):
+                items = ",".join(repr(item) if item is None else self._scalar_text(item) for item in value)
+                parts.append("builtins.tuple[" + items + "]")
+            else:
+                parts.append(walk.ask(value, owner, self._read_container))
+        elif isinstance(value, type):
+            if owner is not None and self._is_nested_in(value, owner):
+                parts.append("nested:")
+                parts.append(walk.ask(value, None, self._read_class))
+            else:
+                parts.append("class:" + self._qualified(value))
+        elif isinstance(value, self.NESTING_TYPES):
+            parts.append(walk.ask(value, owner, self._read_nesting))
+        elif not self._descriptor_text(value, walk, owner, parts):
+            self._object_text(value, walk, owner, parts)
 
-    def _enum_text(self, member: enum.Enum, path: FrozenSet[int], owner: Optional[type]) -> str:
+    def _read_nesting(self, value: Any, owner: Optional[type], walk: CodeWalk) -> Reading:
         """
-        Encode an enum member by its class, name and value (read from the member's own dictionary).
+        Read an enum member, a descriptor, method or partial, or a type parameter or alias.
+
+        Args:
+            value: The value.
+            owner: The class whose namespace holds it, or None.
+            walk: The walk.
+
+        Returns:
+            Reading: Its text.
+        """
+        parts: List[Part] = []
+        if isinstance(value, enum.Enum):
+            self._enum_text(value, walk, owner, parts)
+        elif not self._typing_text(value, walk, owner, parts):
+            self._descriptor_text(value, walk, owner, parts)
+        return "text", parts
+
+    def _is_plain(self, items: Tuple[Any, ...]) -> bool:
+        """
+        Return whether a tuple holds only short plain scalars and None, whose text needs no walk.
+
+        Args:
+            items: The tuple.
+
+        Returns:
+            bool: True when each item is exactly an int, str, float, bool, bytes or None, and no str or bytes is long.
+        """
+        return all(type(item) in self.PLAIN_TYPES
+                   and (type(item) not in (str, bytes) or len(item) <= self.LONG_SCALAR) for item in items)
+
+    def _enum_text(self, member: enum.Enum, walk: CodeWalk, owner: Optional[type], parts: List[Part]) -> None:
+        """
+        Add an enum member by its class, name and value (read from the member's own dictionary).
 
         Args:
             member: The enum member.
-            path: The current encoding path.
+            walk: The walk.
             owner: The class whose namespace holds it, or None.
+            parts: Where to add `enum:<qualified class>.<name>=<value encoding>`, or `enum:<qualified class>.<unset>`.
 
         Returns:
-            str: `enum:<qualified class>.<name>=<value encoding>`, or `enum:<qualified class>.<unset>`.
+            None.
         """
         head = "enum:" + self._qualified(type(member)) + "."
         try:
             name = object.__getattribute__(member, "_name_")
             member_value = object.__getattribute__(member, "_value_")
         except AttributeError:
-            return head + "<unset>"
-        label = name if isinstance(name, str) else self._encode(name, path, owner)
-        return head + label + "=" + self._encode(member_value, path, owner)
+            parts.append(head + "<unset>")
+            return
+        parts.append(head)
+        if isinstance(name, str):
+            parts.append(name)
+        else:
+            self._encode(name, walk, owner, parts)
+        parts.append("=")
+        self._encode(member_value, walk, owner, parts)
 
     @classmethod
     def _scalar_text(cls, value: Any) -> str:
@@ -711,79 +845,114 @@ class SpellCodeDigest(Cleanable):
         except ValueError:
             return "hex:" + int.__format__(value, "x")
 
-    def _container_text(self, value: Any, path: FrozenSet[int], owner: Optional[type]) -> str:
+    def _read_scalar(self, value: Any, owner: Optional[type], walk: CodeWalk) -> Reading:
         """
-        Encode a tuple, list, set, frozenset, dict or mappingproxy by its items.
+        Read a long str or bytes, so that its text is made once however many things hold it.
+
+        Args:
+            value: The scalar.
+            owner: Not used.
+            walk: Not used.
+
+        Returns:
+            Reading: Its scalar text.
+        """
+        return "text", [self._scalar_text(value)]
+
+    def _read_container(self, value: Any, owner: Optional[type], walk: CodeWalk) -> Reading:
+        """
+        Read a tuple, list, set, frozenset, dict or mappingproxy by its items.
 
         Contract:
             - `<qualified type>[<items>]` for a tuple or list, `<qualified type>{<items, sorted by their text>}` for a
               set or frozenset, `<qualified type>{<key>:<value>, in insertion order}` for a dict or mappingproxy.
             - Items are read through the builtin base type in one call (a subclass's `__iter__` never runs, and a
-              concurrent writer never makes the walk raise). A container already on the path is `cycle:<type>`.
+              concurrent writer never makes the walk raise). A container that holds itself is written by the walk as
+              a circle.
 
         Args:
             value: The container.
-            path: The current encoding path.
             owner: The class whose namespace holds it, or None.
+            walk: The walk.
 
         Returns:
-            str: The encoding.
+            Reading: A "set" of members for a set or frozenset, else a text.
         """
         head = self._qualified(type(value))
-        if id(value) in path:
-            return "cycle:" + head
-        inner = path | {id(value)}
-        if isinstance(value, tuple):
-            items = list(tuple.__iter__(value))
-        elif isinstance(value, list):
-            items = list(list.__iter__(value))
-        elif isinstance(value, frozenset):
-            return head + "{" + ",".join(sorted(self._encode(item, inner, owner)
-                                                for item in list(frozenset.__iter__(value)))) + "}"
-        elif isinstance(value, set):
-            return head + "{" + ",".join(sorted(self._encode(item, inner, owner)
-                                                for item in list(set.__iter__(value)))) + "}"
-        else:
-            entries = list(dict.items(value)) if isinstance(value, dict) else list(value.items())
-            return head + "{" + ",".join(self._encode(key, inner, owner) + ":" + self._encode(item, inner, owner)
-                                         for key, item in entries) + "}"
-        return head + "[" + ",".join(self._encode(item, inner, owner) for item in items) + "]"
+        if isinstance(value, (set, frozenset)):
+            members: List[Part] = [head + "{"]
+            items = set.__iter__(value) if isinstance(value, set) else frozenset.__iter__(value)
+            for item in list(items):
+                member: List[Part] = []
+                self._encode(item, walk, owner, member)
+                members.append(member[0] if len(member) == 1 else walk.wrap(member))
+            return "set", members
+        if isinstance(value, (tuple, list)):
+            listed = list(tuple.__iter__(value) if isinstance(value, tuple) else list.__iter__(value))
+            parts: List[Part] = [head + "["]
+            for position, item in enumerate(listed):
+                if position:
+                    parts.append(",")
+                self._encode(item, walk, owner, parts)
+            parts.append("]")
+            return "text", parts
+        entries = list(dict.items(value)) if isinstance(value, dict) else list(value.items())
+        parts = [head + "{"]
+        for position, (key, item) in enumerate(entries):
+            if position:
+                parts.append(",")
+            self._encode(key, walk, owner, parts)
+            parts.append(":")
+            self._encode(item, walk, owner, parts)
+        parts.append("}")
+        return "text", parts
 
-    def _descriptor_text(self, value: Any, path: FrozenSet[int], owner: Optional[type]) -> Optional[str]:
+    def _descriptor_text(self, value: Any, walk: CodeWalk, owner: Optional[type], parts: List[Part]) -> bool:
         """
-        Encode a static or class method, property, cached property, bound method, partial, module, code or builtin.
+        Add a static or class method, property, cached property, bound method, partial, module, code or builtin.
 
         Args:
             value: The value.
-            path: The current encoding path.
+            walk: The walk.
             owner: The class whose namespace holds it, or None.
+            parts: Where to add the encoding.
 
         Returns:
-            Optional[str]: The encoding, or None when the value is none of these.
+            bool: False when the value is none of these, and nothing was added.
         """
+        between = ","
+        inner: Tuple[Any, ...]
         if isinstance(value, staticmethod):
-            return "staticmethod(" + self._encode(value.__func__, path, owner) + ")"
-        if isinstance(value, classmethod):
-            return "classmethod(" + self._encode(value.__func__, path, owner) + ")"
-        if isinstance(value, property):
-            accessors = (value.fget, value.fset, value.fdel)
-            return "property(" + ",".join(self._encode(accessor, path, owner) for accessor in accessors) + ")"
-        if isinstance(value, functools.cached_property):
-            return "cached_property(" + self._encode(object.__getattribute__(value, "func"), path, owner) + ")"
-        if isinstance(value, types.MethodType):
-            return ("method(" + self._encode(value.__func__, path, owner) + " of "
-                    + self._encode(value.__self__, path, owner) + ")")
-        if isinstance(value, functools.partial):
-            parts = (value.func, value.args, value.keywords)
-            return "partial(" + ",".join(self._encode(part, path, owner) for part in parts) + ")"
-        if isinstance(value, types.ModuleType):
+            head, inner = "staticmethod(", (value.__func__,)
+        elif isinstance(value, classmethod):
+            head, inner = "classmethod(", (value.__func__,)
+        elif isinstance(value, property):
+            head, inner = "property(", (value.fget, value.fset, value.fdel)
+        elif isinstance(value, functools.cached_property):
+            head, inner = "cached_property(", (object.__getattribute__(value, "func"),)
+        elif isinstance(value, types.MethodType):
+            head, inner, between = "method(", (value.__func__, value.__self__), " of "
+        elif isinstance(value, functools.partial):
+            head, inner = "partial(", (value.func, value.args, value.keywords)
+        elif isinstance(value, types.ModuleType):
             name = value.__dict__.get("__name__")
-            return "module:" + (name if isinstance(name, str) else "?")
-        if isinstance(value, types.CodeType):
-            return "code:" + self._code_digest(value)
-        if isinstance(value, self.BUILTIN_CALLABLE_TYPES):
-            return "builtin:" + self._builtin_text(value)
-        return None
+            parts.append("module:" + (name if isinstance(name, str) else "?"))
+            return True
+        elif isinstance(value, types.CodeType):
+            parts.append("code:" + self._code_digest(value))
+            return True
+        elif isinstance(value, self.BUILTIN_CALLABLE_TYPES):
+            parts.append("builtin:" + self._builtin_text(value))
+            return True
+        else:
+            return False
+        parts.append(head)
+        for position, piece in enumerate(inner):
+            if position:
+                parts.append(between)
+            self._encode(piece, walk, owner, parts)
+        parts.append(")")
+        return True
 
     @classmethod
     def _builtin_text(cls, value: Any) -> str:
@@ -808,39 +977,56 @@ class SpellCodeDigest(Cleanable):
         qualname = cls._text_attribute(value, "__qualname__")
         return (module + "." + qualname) if isinstance(module, str) else qualname
 
-    def _object_text(self, value: Any, path: FrozenSet[int], owner: Optional[type]) -> str:
+    def _object_text(self, value: Any, walk: CodeWalk, owner: Optional[type], parts: List[Part]) -> None:
         """
-        Encode a value that is no scalar, container, class, function or descriptor (the table's last rows).
+        Add a value that is no scalar, container, class, function or descriptor (the table's last rows).
 
         Args:
             value: The value.
-            path: The current encoding path.
+            walk: The walk.
             owner: The class whose namespace holds it, or None.
+            parts: Where to add a typing encoding, `<qualified>:<repr>` for a value type, `weakref:<type>`,
+                `ref:<type>`, `ext:<qualified> <dist>==<version> <repr>`, `obj:<type>{<data>}` or `opaque:<type>`.
 
         Returns:
-            str: A typing encoding, `<qualified>:<repr>` for a value type, `weakref:<type>`, `ref:<type>`,
-            `ext:<qualified> <dist>==<version> <repr>`, `obj:<type>{<data>}` or `opaque:<type>`.
+            None.
         """
-        typing_text = self._typing_text(value, path, owner)
-        if typing_text is not None:
-            return typing_text
+        if self._typing_text(value, walk, owner, parts):
+            return
         value_type = type(value)
         if isinstance(value, self.REPR_VALUE_TYPES):
-            return self._qualified(value_type) + ":" + InspectorUtility.stable_repr(value)
+            parts.append(self._qualified(value_type) + ":" + InspectorUtility.stable_repr(value))
+            return
         if isinstance(value, self.WEAKREF_TYPES):
-            return "weakref:" + self._qualified(value_type)
+            parts.append("weakref:" + self._qualified(value_type))
+            return
         module = self._class_module(value_type)
         if self._is_library_module(module) or self._is_melder_module(module):
-            return "ref:" + self._qualified(value_type)
-        if self._is_third_party_module(module):
-            return self._external(value)
-        if self._has_visible_state(value):
-            return self._object_encoding(value, path, owner, False)
-        return "opaque:" + self._qualified(value_type)
+            parts.append("ref:" + self._qualified(value_type))
+        elif self._is_third_party_module(module):
+            parts.append(walk.ask(value, owner, self._read_external))
+        elif self._has_visible_state(value):
+            parts.append(walk.ask(value, owner, self._read_object))
+        else:
+            parts.append("opaque:" + self._qualified(value_type))
 
-    def _typing_text(self, value: Any, path: FrozenSet[int], owner: Optional[type]) -> Optional[str]:
+    def _read_external(self, value: Any, owner: Optional[type], walk: CodeWalk) -> Reading:
         """
-        Encode a typing object: a ForwardRef by its text, a type parameter or alias by its parts, any other by repr.
+        Read an installed third-party object, so that its `repr` runs once however many things hold it.
+
+        Args:
+            value: The object.
+            owner: Not used.
+            walk: Not used.
+
+        Returns:
+            Reading: Its external encoding.
+        """
+        return "text", [self._external(value)]
+
+    def _typing_text(self, value: Any, walk: CodeWalk, owner: Optional[type], parts: List[Part]) -> bool:
+        """
+        Add a typing object: a ForwardRef by its text, a type parameter or alias by its parts, any other by repr.
 
         Contract:
             - TypeVar, ParamSpec, TypeVarTuple: `typevar:<kind>|<name>|<variance flags>|<bound>|<constraints>|
@@ -851,33 +1037,39 @@ class SpellCodeDigest(Cleanable):
 
         Args:
             value: The value.
-            path: The current encoding path.
+            walk: The walk.
             owner: The class whose namespace holds it, or None.
+            parts: Where to add the encoding.
 
         Returns:
-            Optional[str]: The encoding, or None when the value is not a typing object.
+            bool: False when the value is not a typing object, and nothing was added.
         """
         if isinstance(value, annotationlib.ForwardRef):
-            return "fwd:" + self._text_attribute(value, "__forward_arg__")
-        if isinstance(value, self.TYPEVAR_TYPES):
-            parts: List[str] = [self._class_text(type(value), "__name__"), self._text_attribute(value, "__name__")]
+            parts.append("fwd:" + self._text_attribute(value, "__forward_arg__"))
+        elif isinstance(value, self.TYPEVAR_TYPES):
+            head = [self._class_text(type(value), "__name__"), self._text_attribute(value, "__name__")]
             for flag in ("__covariant__", "__contravariant__", "__infer_variance__"):
                 flag_value = self._static_attribute(value, flag)
-                parts.append(repr(flag_value) if flag_value is None or isinstance(flag_value, bool) else "?")
-            parts.append(self._lazy_text(value, "evaluate_bound", "__bound__", path, owner))
-            parts.append(self._lazy_text(value, "evaluate_constraints", "__constraints__", path, owner))
-            parts.append(self._lazy_text(value, "evaluate_default", "__default__", path, owner))
-            return "typevar:" + "|".join(parts)
-        if isinstance(value, typing.TypeAliasType):
-            return ("alias:" + self._text_attribute(value, "__name__") + "|"
-                    + self._lazy_text(value, "evaluate_value", "__value__", path, owner))
-        if self._class_module(type(value)) in self.TYPING_MODULES:
-            return "typing:" + InspectorUtility.stable_repr(value)
-        return None
+                head.append(repr(flag_value) if flag_value is None or isinstance(flag_value, bool) else "?")
+            parts.append("typevar:" + "|".join(head))
+            for hook, stored in (("evaluate_bound", "__bound__"), ("evaluate_constraints", "__constraints__"),
+                                 ("evaluate_default", "__default__")):
+                parts.append("|")
+                self._lazy_text(value, hook, stored, walk, owner, parts)
+        elif isinstance(value, typing.TypeAliasType):
+            parts.append("alias:" + self._text_attribute(value, "__name__") + "|")
+            self._lazy_text(value, "evaluate_value", "__value__", walk, owner, parts)
+        elif self._class_module(type(value)) in self.TYPING_MODULES:
+            parts.append("typing:" + InspectorUtility.stable_repr(value))
+        else:
+            return False
+        return True
 
-    def _lazy_text(self, value: Any, hook: str, stored: str, path: FrozenSet[int], owner: Optional[type]) -> str:
+    def _lazy_text(
+            self, value: Any, hook: str, stored: str, walk: CodeWalk, owner: Optional[type], parts: List[Part]
+    ) -> None:
         """
-        Encode one lazily evaluable part of a type parameter or alias without evaluating it.
+        Add one lazily evaluable part of a type parameter or alias without evaluating it.
 
         Contract:
             - No evaluator: `-`. A function evaluator (PEP 695/696 syntax): its function encoding, never called. Any
@@ -887,49 +1079,80 @@ class SpellCodeDigest(Cleanable):
             value: The TypeVar, ParamSpec, TypeVarTuple or TypeAliasType.
             hook: The evaluator attribute (`evaluate_bound`, ...).
             stored: The attribute holding the eagerly given value (`__bound__`, ...).
-            path: The current encoding path.
+            walk: The walk.
             owner: The class whose namespace holds it, or None.
+            parts: Where to add the part's text.
 
         Returns:
-            str: The part's text.
+            None.
         """
         evaluator = self._static_attribute(value, hook)
         if evaluator is None:
-            return "-"
-        if isinstance(evaluator, types.FunctionType):
-            return self._encode(evaluator, path, owner)
-        return "const:" + self._encode(self._static_attribute(value, stored), path, owner)
+            parts.append("-")
+        elif isinstance(evaluator, types.FunctionType):
+            self._encode(evaluator, walk, owner, parts)
+        else:
+            parts.append("const:")
+            self._encode(self._static_attribute(value, stored), walk, owner, parts)
 
     #region Objects
 
-    def _object_encoding(self, obj: Any, path: FrozenSet[int], owner: Optional[type], top: bool) -> str:
+    def _read_target(self, obj: Any, owner: Optional[type], walk: CodeWalk) -> Reading:
         """
-        Encode an application object by its class and its data (its slots, then its instance dictionary).
+        Read the registration target when it is an application object: `objclass:<class digest>{<data>}`.
 
-        Contract:
-            - The registration target itself is `objclass:<class digest>{<data>}`; an object met in data is
-              `obj:<qualified type>{<data>}`. Data fields are `;`-joined. An object already on the path is
-              `cycle:<qualified type>`.
+        Args:
+            obj: The target.
+            owner: Not used.
+            walk: The walk.
+
+        Returns:
+            Reading: A text of its class digest and its data.
+        """
+        head: List[Part] = ["objclass:", walk.ask(type(obj), None, self._read_class)]
+        return "text", self._object_parts(head, obj, walk, None)
+
+    def _read_object(self, obj: Any, owner: Optional[type], walk: CodeWalk) -> Reading:
+        """
+        Read an application object met in data: `obj:<qualified type>{<data>}`.
 
         Args:
             obj: The object.
-            path: The current encoding path.
             owner: The class whose namespace holds it, or None.
-            top: True for the registration target.
+            walk: The walk.
 
         Returns:
-            str: The encoding.
+            Reading: A text of its type and its data.
+        """
+        return "text", self._object_parts(["obj:" + self._qualified(type(obj))], obj, walk, owner)
+
+    def _object_parts(
+            self, head: List[Part], obj: Any, walk: CodeWalk, owner: Optional[type]
+    ) -> List[Part]:
+        """
+        Write an object's data behind its head: its slots, then its instance dictionary, `;`-joined in braces.
+
+        Args:
+            head: What names the object.
+            obj: The object.
+            walk: The walk.
+            owner: The class whose namespace holds it, or None.
+
+        Returns:
+            List[Part]: The parts.
         """
         obj_type = type(obj)
-        if id(obj) in path:
-            return "cycle:" + self._qualified(obj_type)
-        inner = path | {id(obj)}
-        head = ("objclass:" + self._class_digest(obj_type, inner)) if top else ("obj:" + self._qualified(obj_type))
-        fields = self._slot_fields(obj, obj_type, inner, owner)
-        fields.extend(self._dict_fields(obj, obj_type, inner, owner))
-        return head + "{" + ";".join(fields) + "}"
+        fields = self._slot_fields(obj, obj_type, walk, owner)
+        fields.extend(self._dict_fields(obj, obj_type, walk, owner))
+        parts: List[Part] = [*head, "{"]
+        for position, field in enumerate(fields):
+            if position:
+                parts.append(";")
+            parts.extend(field)
+        parts.append("}")
+        return parts
 
-    def _slot_fields(self, obj: Any, obj_type: type, path: FrozenSet[int], owner: Optional[type]) -> List[str]:
+    def _slot_fields(self, obj: Any, obj_type: type, walk: CodeWalk, owner: Optional[type]) -> List[List[Part]]:
         """
         Encode an object's `__slots__` values, class by class along its MRO.
 
@@ -941,13 +1164,13 @@ class SpellCodeDigest(Cleanable):
         Args:
             obj: The object.
             obj_type: Its type.
-            path: The current encoding path.
+            walk: The walk.
             owner: The class whose namespace holds it, or None.
 
         Returns:
-            List[str]: The slot fields.
+            List[List[Part]]: One field per slot.
         """
-        fields: List[str] = []
+        fields: List[List[Part]] = []
         for klass in type.__getattribute__(obj_type, "__mro__"):
             declared = type.__getattribute__(klass, "__dict__").get("__slots__", ())
             if isinstance(declared, str):
@@ -962,12 +1185,14 @@ class SpellCodeDigest(Cleanable):
                 try:
                     slot_value = object.__getattribute__(obj, self._mangled(klass, name))
                 except AttributeError:
-                    fields.append("slot " + name + "=<unset>")
+                    fields.append(["slot " + name + "=<unset>"])
                     continue
-                fields.append("slot " + name + "=" + self._encode(slot_value, path, owner))
+                field: List[Part] = ["slot " + name + "="]
+                self._encode(slot_value, walk, owner, field)
+                fields.append(field)
         return fields
 
-    def _dict_fields(self, obj: Any, obj_type: type, path: FrozenSet[int], owner: Optional[type]) -> List[str]:
+    def _dict_fields(self, obj: Any, obj_type: type, walk: CodeWalk, owner: Optional[type]) -> List[List[Part]]:
         """
         Encode an object's instance dictionary, in insertion order.
 
@@ -979,11 +1204,11 @@ class SpellCodeDigest(Cleanable):
         Args:
             obj: The object.
             obj_type: Its type.
-            path: The current encoding path.
+            walk: The walk.
             owner: The class whose namespace holds it, or None.
 
         Returns:
-            List[str]: The attribute fields (empty when the object has no instance dictionary).
+            List[List[Part]]: One field per entry (none when the object has no instance dictionary).
         """
         try:
             data = object.__getattribute__(obj, "__dict__")
@@ -991,15 +1216,18 @@ class SpellCodeDigest(Cleanable):
             return []
         if not isinstance(data, dict):
             return []
-        fields: List[str] = []
+        fields: List[List[Part]] = []
         for key, item in list(dict.items(data)):
+            field: List[Part] = ["attr "]
             if isinstance(key, str):
                 if isinstance(inspect.getattr_static(obj_type, key, None), functools.cached_property):
                     continue
-                label = key
+                field.append(key)
             else:
-                label = self._encode(key, path, owner)
-            fields.append("attr " + label + "=" + self._encode(item, path, owner))
+                self._encode(key, walk, owner, field)
+            field.append("=")
+            self._encode(item, walk, owner, field)
+            fields.append(field)
         return fields
 
     @classmethod
@@ -1290,4 +1518,5 @@ class SpellCodeDigest(Cleanable):
         Returns:
             str: 64 hex characters.
         """
-        return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+        return CodeWalk.sha_of(text)
+

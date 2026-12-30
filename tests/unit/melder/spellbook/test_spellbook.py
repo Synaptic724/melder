@@ -5555,7 +5555,7 @@ def test_conjure_hooks_fire_in_order(monkeypatch):
             pass
 
     # Patch binder and crafter expectations that conjure touches
-    sb._bind = types.SimpleNamespace(build_conduit=lambda *a, **k: DummyConduitObj())
+    sb._bind = types.SimpleNamespace(build_conduit=lambda *a, **k: DummyConduitObj(), forget_code_memory=lambda: None)
     sb._validate_and_freeze_configuration = lambda: None
     sb._check_all_spells = lambda: None
     sb._logger = DummySafeLogger()
