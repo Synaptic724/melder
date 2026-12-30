@@ -197,14 +197,19 @@ research reader, not in each command.
 | **A room view that commands work on** | Can't be skipped; one place to read | The most rework of the command side | **Proposed** |
 | A stand-in around an object that is handed out | Binds direct calls too | Leaky in Python; turned down before | No |
 
-## 11. Delivery, in steps that each work
+## 11. Delivery: repairs first, inside today's structure
 
-1. Policy and view: compile member and source rules; build the view; the viewer reads only it.
-2. Commands: the invoker and the command sets; each command moves onto the view; the member asks on the workstation.
-3. Research: the reader with the room's reach; the per-command filters go.
-4. Codegen follows from 2 and 3.
+The owner's direction of 2026-12-30: no large changes now. So the first steps repair what is broken in the places that
+exist, each small and on its own:
 
-Public names don't change in any step.
+1. Member rules are worked out, and asked by the three target commands.
+2. The signed access rules that aren't built: source code (#419), calls over several worlds (#421), the three rules
+   that hide nothing (#425), and a rule that names one spell (#428).
+3. Views keep working when a spell or a conduit ends.
+4. A code room's script and a waiting check can't stop each other (#593).
+
+The rest of this design (projections that answer, command sets behind one invoker, the research reader) is a
+direction for later. Nothing of it is started, and public names don't change.
 
 ## 12. How we'll know
 
