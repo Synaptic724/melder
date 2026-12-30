@@ -1,8 +1,8 @@
 # Design patch: SpellCompiler
 
 - **Signed off:** not yet, this is a draft.
-- **Worked in:** nothing yet. Two landings are proposed: A (the check holds one class at a time), then B (the
-  check looks only at what changes touched).
+- **Worked in:** nothing yet. Two landings are proposed: A (the check holds one class at a time, and judges
+  only that one), then B (the check looks only at what changes touched).
 - **Comes from:** #531 in the epic #533, with the owner's answers of 2026-12-22, 2026-12-23 and 2026-12-29 on
   #392 and #531.
 - **Builds on:** `466_sort_the_design_docs`, the same part. Nothing there is changed.
@@ -18,9 +18,11 @@ It covers the check of a whole Book, which `validate_resolution()` runs.
 | Promises (A) | nothing | When a meld stays inside a class for more than one second, the check raises and names the class. |
 | Promises (A) | nothing | In an automatic world the check returns what conjure recorded, and rebuilds nothing. |
 | What people see (A) | nothing | The check goes through every class before it raises. One error names every class that failed, and why. |
+| Promises (A) | nothing | A check made for one class judges that class alone. A class that is fine isn't refused because another one failed (#522). |
+| What people see (A) | nothing | A refused class raises its reasons at every meld, until it's checked again (#522). |
+| Always holds (A) | nothing | Every class that the check refuses has its broken-spell incident (#528). A class that passes a check isn't refused any more, and its incident is resolved (#544). |
 | Promises (B) | nothing | A change marks every class that it can break or free: those that use what arrived or left, those that wait for or collect its address, and everything built on them, in every Book that sees it. One place works this out from what arrived and what left. A call that changes something doesn't pick its own marks. |
 | Promises (B) | nothing | The check looks at the marked classes and the broken ones, and at no others. A healthy class keeps its ready plan. Its answer is the same as that of a world built fresh. |
-| Always holds (B) | nothing | A class that passes a check isn't refused any more, and its incident is resolved. An incident of a class that fails because of another one points to that one's (D25). |
 
 **Stays:** conjure checks everything and refuses a broken world (D5). A change stands and is checked after it
 (D13, D14). The meld path doesn't change (D18). A broken class shows when it's used or asked about, as today.
@@ -31,6 +33,9 @@ It covers the check of a whole Book, which `validate_resolution()` runs.
 | --- | --- | --- |
 | Beside melds and checks | Checks and first melds of one Book on several threads, over and over: no call fails, none is left waiting (#392, #502). | New |
 | Beside binds | Binds and checks on several threads: each succeeds, or fails for its own reason (#503). | New |
+| Judges one class | A broken class beside healthy ones: after the check, and after a meld of what needs it, only the classes with a fault are refused (#522). | New |
+| Says why | Three melds of a refused class, another class checked in between: each names the reason. | New |
+| Incident and recovery | A class that the check refused has its incident. After the repair and another check it melds, and the incident is resolved (#528, #544). | New |
 | Warm melds | Timed before and after on a warm Book: no slower. | New |
 | A meld that stays inside | A constructor that waits: the check raises after one second and names the class. | New |
 | Marks are complete (B) | For each kind of change, the check of the marked classes gives the same verdicts as a world built fresh in the same end state (#385, #386, #387, #210, #541). | New |
@@ -53,3 +58,7 @@ the whole check takes 19 ms and 239 ms today. Only the call to the check is affe
   does, so it's the bigger way.
 - A comes first because a hang is worse than a slow check, and B needs every mark to be right before the check
   may skip a class.
+- #522 goes with A: checked one by one, a failing class would otherwise refuse the healthy ones that were
+  checked before it, and replace their reasons.
+- Not here: #529 (an incident points to its cause's, D25) and #387 (a cleanup opens incidents). Neither needs A
+  or B, and #387 has its own open questions.
