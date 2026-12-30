@@ -52,10 +52,10 @@ other calls move or select what is there. A blocked version never comes (row 12)
 
 | What happens at the lender | Borrow all indexes | Borrow all spell ids |
 | --- | --- | --- |
-| Switching borrow all on | every index | the active version of each spell (*proposed*) |
+| Switching borrow all on | every index | the active version of each spell (the owner) |
 | A bind after conjure: `bind`, `ensure_bound`, `scan`, from a conduit or a room | lent | lent |
-| `bind_inactive`: a new version of a spell, not active | comes with the index, not active | not lent (*proposed*, as ids keep what they got) |
-| A transfer into the lender | lent | the active version is lent (*proposed*) |
+| `bind_inactive`: a new version of a spell, not active | comes with the index, not active | not lent (the owner: only active versions are lent) |
+| A transfer into the lender | lent | the active version is lent (the owner) |
 | `add_to_spell_index`: a version moves to another index | follows: it goes from one and comes with the other | nothing changes (*proposed*) |
 | `remove_from_spell_index`: a version gets an index of its own | the new index is lent; nothing of it is active | nothing changes (*proposed*) |
 | `notch_spell`: another version becomes active | follows the notch | keeps what it has (the owner) |

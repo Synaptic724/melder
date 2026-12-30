@@ -493,7 +493,8 @@ is blocked. *Not built yet* for an index.
 A borrower can borrow all from a conduit that it's linked to, by index, which the guides recommend, or by
 spell id: what is there, and what the lender binds after conjure. A blocked spell stays out, unless the lender
 is `whitelist_all`. Only late binds of a lender that somebody borrows all from do extra work. Turned down: the
-lender switching it on. The rest stands in the design patch of #565. *Not built yet.*
+lender switching it on. With spell ids, only active versions are lent. The rest stands in the design patch of
+#565. *Not built yet.*
 
 ## Marks and checks
 
