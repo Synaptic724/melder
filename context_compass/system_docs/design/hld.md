@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 54, of 2026-12-30.
+**Signed off:** Not yet. This is a draft. It's draft 55, of 2026-12-30.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 54. Not signed off |
+| Status | Draft 55. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -627,3 +627,4 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
 - 2026-12-30, draft 53, melder_architect: a class annotation takes the class it names (0.2.8384, D53, #408); the
   owner signed off what a lender blocks and whitelists, the narrower setting winning (D94, #569).
 - 2026-12-30, draft 54, melder_architect: a changed link policy is saved (0.2.8387, #575).
+- 2026-12-30, draft 55, melder_architect: the owner signed off a cluster that shares everything (D95, D96, #518).

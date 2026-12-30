@@ -520,6 +520,25 @@ is lent. It takes over from D90, D92 and the
 published text where they let `whitelist_all` lend a blocked spell. The price: a program that relied on that
 loses it. *Not built yet.*
 
+### D95. A cluster can share everything its members register
+
+2026-12-30, #518. For ConduitCluster Auto-Sharing, ConduitWard.
+
+Sharing everything is an option of a cluster, and not the default. Each member gets what the others own, except what
+is blocked (D94), and loses it on leaving. A `block_all` member may join, and gives only what it whitelisted. The
+link policies are honoured as they are. A conduit is in one cluster at most for now; more than one is designed
+later (#583). Turned down: lending spell by spell, as today's cluster does. The price: links grow with the square
+of the members, and two members that may not start a link get nothing from each other. *Not built yet.*
+
+### D96. Meld catches a clash that sharing brought
+
+2026-12-30, #518. For Meld, ConduitWard.
+
+Two providers for a request that names no binding stay a validation error (D9), and the caller names the one it
+wants. When a share leaves a class with two, its next meld raises; conjure needn't catch it. Turned down: the
+member's own winning over a shared one, and refusing the join. The price: a class that worked stops working until
+it names one. *Not built yet*, and borrow all has the same gap today.
+
 ## Marks and checks
 
 ### D34. A Book has one flag for "a check is owed"

@@ -3,8 +3,8 @@
 
 # Design patch: ConduitCluster Auto-Sharing, a cluster that shares everything
 
-- **Signed off:** Not yet. This is a draft. Lines marked (the owner) are what the owner said on 2026-12-30 (#518);
-  lines marked (*proposed*) are the architect's, and nobody has agreed to them.
+- **Signed off:** 2026-12-30, #518, by the owner in the architect's chat. Lines marked (the owner) are what the owner
+  said that day; lines marked (signed) were the architect's proposals.
 - **Worked in:** Nothing yet.
 - **Comes from:** #518.
 - **Builds on:** `565_borrow_all`, `569_block_an_index`, and the part's entry as `436_conduit` drafts it.
@@ -22,9 +22,9 @@ between members that were linked by hand.
 | 1 | Sharing everything is an option of a cluster, and not the default: a cluster made without it works as today. | the owner |
 | 2 | A newcomer gets every spell that each member owns, and each member gets every spell of the newcomer, also one bound later. Nobody writes or keeps a contract. | the owner |
 | 3 | What a member blocks stays with it, by the rules of borrow all and blocking: the narrower setting wins. | the owner |
-| 4 | It's the index that is shared, so members follow a notch and a transfer. | *proposed* |
+| 4 | It's the index that is shared, so members follow a notch and a transfer. | signed |
 | 5 | A member that leaves loses what it got, and the others lose what it gave. A deleted cluster takes it all back. | the owner |
-| 6 | What two members had shared by hand stays. What was built with a spell that is gone isn't handed out again, and Melder doesn't close it (D48, D85). | *proposed*, as clusters do today |
+| 6 | What two members had shared by hand stays. What was built with a spell that is gone isn't handed out again, and Melder doesn't close it (D48, D85). | signed, as clusters do today |
 | 7 | A request that names no binding, with two to choose from, is a validation error, as today (D9). Whoever wants one names it, with a `SpellMap`. | the owner |
 | 8 | Meld catches it: when sharing leaves a member's class with two to choose from, the next meld of that class raises and names both (D9, D13). Conjure needn't. | the owner |
 | 9 | A `block_all` conduit may join, and gives only what it whitelisted. Today it can't join. | the owner |

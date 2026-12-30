@@ -251,7 +251,8 @@ They stand on #398 in full, under "Next questions".
 
 ### Open questions: ConduitCluster Auto-Sharing
 
-1. Canvas 13: does a cluster follow a notch? *Proposed:* yes, by sharing the whole index instead of one version.
+1. Canvas 13: does a cluster of today's kind follow a notch? *Proposed:* yes, by sharing the whole index instead of
+   one version. A cluster that shares everything does (#518, signed 2026-12-30).
 
 ### Open questions: Crystallizer
 
