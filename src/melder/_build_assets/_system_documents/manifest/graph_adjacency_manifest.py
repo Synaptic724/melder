@@ -244,7 +244,7 @@ NODES = {
     'melder.aether.conduit.conduit': ('src/melder/aether/conduit/conduit.py', 'conduit', 'module', 1, False),
     'melder.aether.conduit.conduit.Conduit': ('src/melder/aether/conduit/conduit.py', 'Conduit', 'class', 92, False),
     'melder.aether.conduit.conduit_cluster': ('src/melder/aether/conduit/conduit_cluster.py', 'conduit_cluster', 'module', 1, False),
-    'melder.aether.conduit.conduit_cluster.ConduitCluster': ('src/melder/aether/conduit/conduit_cluster.py', 'ConduitCluster', 'class', 28, False),
+    'melder.aether.conduit.conduit_cluster.ConduitCluster': ('src/melder/aether/conduit/conduit_cluster.py', 'ConduitCluster', 'class', 29, False),
     'melder.aether.conduit.conduit_pool': ('src/melder/aether/conduit/conduit_pool.py', 'conduit_pool', 'module', 1, False),
     'melder.aether.conduit.conduit_pool.ConduitPool': ('src/melder/aether/conduit/conduit_pool.py', 'ConduitPool', 'class', 9, False),
     'melder.aether.conduit.conduit_state.conduit_state': ('src/melder/aether/conduit/conduit_state/conduit_state.py', 'conduit_state', 'module', 1, False),

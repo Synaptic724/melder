@@ -1921,8 +1921,7 @@ Protects (the counts are the tests that the runner collects):
 Key Files (C1):
 - `tests/component/melder/aether/conduit/test_conduit_component_a_transfer_moves_every_loan.py`
 Open (no test):
-- Linux and macOS (not run). `get_spells_in_contract_by_conduit` leaves a parked loan out, before and after a
-  transfer (seen by melder_1, not changed).
+- Linux and macOS (not run).
 
 ### Subcomponent: Code Digest Reading And Code Memory Tests
 Parent Component: Component and Unit Test Suites
@@ -1956,6 +1955,24 @@ Key Files (C1):
 - `tests/component/melder/spellbook/test_spellbook_component_code_memory.py`
 Open (no test):
 - Linux and macOS (not run). A class holding `weakref.proxy(SomeClass)` can't get an id (#560).
+
+### Subcomponent: Exact Loans, Cluster Deletions And Loaded Loans Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #548, #549 and #558 (0.2.8380).
+Protects (the counts are the tests that the runner collects):
+- `tests/component/melder/aether/conduit/test_conduit_component_a_change_beside_the_end_of_its_cluster.py`
+  (15): cluster changes beside a deletion (#549).
+- `tests/component/melder/aether/conduit/test_conduit_component_a_loan_is_answered_by_its_exact_version.py`
+  (9): exact borrowed lookups and lists (#558).
+- `tests/integration/melder/crystallizer/test_restore_keeps_who_asked_for_each_loan_integration.py`
+  (8): a load keeps who asked (#548).
+Key Files (C1):
+- `tests/component/melder/aether/conduit/test_conduit_component_a_change_beside_the_end_of_its_cluster.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_a_loan_is_answered_by_its_exact_version.py`
+- `tests/integration/melder/crystallizer/test_restore_keeps_who_asked_for_each_loan_integration.py`
+Open (no test):
+- Linux and macOS (not run).
 
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
@@ -5029,9 +5046,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-09-26T22:11:36Z
 - path: `tests/unit/melder/spellbook/test_spellbook.py`
   start_line: 1
-  end_line: 5885
-  loc: 5885
-  verified_at: 2026-12-29T19:41:11Z
+  end_line: 5889
+  loc: 5889
+  verified_at: 2026-12-30T12:26:52Z
   note: remeasured 2026-11-08 (it read 5605): the lanes of 0.2.8276 onward added cases this map does not
     describe yet. Since 0.2.8335 (#372; it read 5668) three tests cover the bind-window record and the flag's
     two writers, and since 0.2.8336 (C14 of #209; it read 5801) two cover a reactivated copy's announcement

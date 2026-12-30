@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/conduit_ward.py",
- "source_sha256": "757cb3fae63ef69737d860e43b684eaa8b283b889dda0ec4f47374a30d1069d8",
+ "source_sha256": "3a522ac1befb1a08a2f77ca572114db3a2983195ef47029b11c131fb3766ba31",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.conduit_ward": {
@@ -43,7 +43,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "73529efb6d53af2140d10450189c8e3512946d853efcd76dc8a94fd077e26371",
+   "span_sha256": "7d7a87f485f0b3d878cb13c76faa53290c2370c8322e3faab8c7b748143a48e7",
    "role": "Contract and lineage graph manager for a conduit.",
    "responsibilities": [
     "manages peer contracts: links two normal root conduits of one frame in dynamic mode, with one Contract held by both wards and a link bucket in each Book",
@@ -68,7 +68,8 @@
     "when a link or a share ends, marks and lets go of only the SpellContract consumers of what was borrowed over it, and nothing while its conduit or frame is ending (_invalidate_contract_consumers, 0.2.8358, GitHub #403, #405)",
     "answers which conduits borrow from its own (_get_borrowing_conduits), which the frame reads to end borrowers first (0.2.8358)",
     "gives back by a cluster's mark and ends only a link that a pull made, once empty (_give_back_shares, _give_back_over_link, 0.2.8370, GitHub #527)",
-    "a block_all conduit takes part in no contract; whitelist_all lends every spell, asking create for a block one (0.2.8371, GitHub #422)"
+    "a block_all conduit takes part in no contract; whitelist_all lends every spell, asking create for a block one (0.2.8371, GitHub #422)",
+    "answers borrowed lookups and lists by the exact version, active or inactive (0.2.8380, GitHub #558)"
    ],
    "owns_state": [
     "_lock",
@@ -86,7 +87,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "73529efb6d53af2140d10450189c8e3512946d853efcd76dc8a94fd077e26371"
+   "semantics_authored_against": "7d7a87f485f0b3d878cb13c76faa53290c2370c8322e3faab8c7b748143a48e7"
   }
  },
  "edges_out": [

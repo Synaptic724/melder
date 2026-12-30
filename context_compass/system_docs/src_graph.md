@@ -208,7 +208,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `88aa83ec5531a2282f2ce20601b704b9d66c59194e608b23e27a923a5c5434ba`
+- source_sha256: `7e9ea5863972fb17e4a4c7c81ae6deb2f7b2ff3b00fc30dd62e69509729b69d8`
 - nodes: 1
 
 ### Nodes
@@ -297,7 +297,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `e32e1b7c5c648fd0c03866a3456b9eab0bfd1b40b9679f91d8022886b70e68c1`
+- source_sha256: `e1f2c35761a84a311f126967c01ce04157b5045d848114341d450f817133203a`
 - nodes: 1
 
 ### Nodes
@@ -376,7 +376,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `43270e4b23861c98b96b78c304bd248bb20e1a80ddeece169fd822927e338f8f`
+- source_sha256: `4ace165b9c156b8dc2a77962102099e7aa3b210d7ac15d0ac65eeee3ae04f3bd`
 - nodes: 1
 
 ### Nodes
@@ -454,7 +454,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `9adeb1013eeb5cfb58e89460d2853c23f7561314ae24534a2d47b86d4649581d`
+- source_sha256: `e1396aa666c107eccf6f6b32b3e61b13cee015ad3bc5a175bbdf7150442f0298`
 - nodes: 1
 
 ### Nodes
@@ -471,7 +471,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `917f5d4ec3aaa15583c1f88f4eebdcccc26abb0a4b67da91f1f10360ae905781`
+- source_sha256: `ff6b185623cde9bb8b41f2f90ee6f468d1e23e6593afb639784882f7b97814ac`
 - nodes: 1
 
 ### Nodes
@@ -488,7 +488,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `5ab2ac2c52762465667e2ccc5f7790f9e9e3c3266da7f795cf81ae8ab32e1a42`
+- source_sha256: `cfb36c4ec720c99ed770e37de5516e05d951f0b8b846411845194ba765d38694`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `eb0857bf62f9cc1e6e0c5084ea51ed7a75ed3147a1cdf5133e354264a8a4475b`
+- source_sha256: `ae34dff7d259e74e629e975f41e602ae1b2073206ef00c3870f4ae443a329a5b`
 - nodes: 1
 
 ### Nodes
@@ -525,7 +525,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `95cecd5038f6477bfd087004901144c499905190bb9df970405c6c83965ee833`
+- source_sha256: `4007ad8645265fc9da658f41c1369dc62a1ab972e1c58ef9928c4578a164bc03`
 - nodes: 1
 
 ### Nodes
@@ -542,7 +542,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `748e8f41e135214805e5287945e662c4a9534f64995cbf4a0ec8f69026409f36`
+- source_sha256: `356fc8285506b683176499b925c0cd176f78cfea5e2d3533a507969e5d36f2a2`
 - nodes: 1
 
 ### Nodes
@@ -1021,7 +1021,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/conduit_cloud.py
 
-- source_sha256: `8025e781a0e08c0a3c7a118d092d1abf2b3aa3c9b372f23e60ced326821540c3`
+- source_sha256: `3f2a1f646fd24f2b7e562818eaea45d7ac719ad6889fd3532892ec3154414d4e`
 - nodes: 2
 
 ### Nodes
@@ -4724,7 +4724,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit.py
 
-- source_sha256: `04ca981f597fddc6b58074abac511cf9628da005f011dee834da002828c9319e`
+- source_sha256: `2e66bf27d58f7ed76da618a116bde1cb43168b1ce04bdc4ab10e361c07b34387`
 - nodes: 2
 
 ### Nodes
@@ -4870,7 +4870,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_cluster.py
 
-- source_sha256: `12534d0bcbf03b8530675ebac93293bae0044c1e5f503a9aa3d879aa056b88f6`
+- source_sha256: `3cc3b211f2da2604b33b5663d13829d7711a740b834ab549fedc7f4270f5d1a5`
 - nodes: 2
 
 ### Nodes
@@ -4888,7 +4888,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `ConduitCluster` (class)
 
 - id: `melder.aether.conduit.conduit_cluster.ConduitCluster`
-- defined at: `src/melder/aether/conduit/conduit_cluster.py:28`
+- defined at: `src/melder/aether/conduit/conduit_cluster.py:29`
 - extends: `Cleanable`
 - role: Cluster-local conduit membership and shared-root manager.
 - responsibilities:
@@ -4905,6 +4905,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - refuses unelect_leader from inside a meld of a member at once, with nothing changed (0.2.8357, GitHub #473)
   - cleanup() is the whole end: unelects the leader, leaves the cloud's maps, ends its state and store; a refused unelect leaves all as it was; one thread ends it, and elect_leader on an ending cluster raises (0.2.8367, GitHub #494)
   - a leave and the cluster's end give back everything that carries its mark, over all links (_take_back_shares, remove_shared_from_borrower, 0.2.8370, GitHub #527)
+  - counts each change in; a deletion waits for those under way and refuses later ones, and an ending root waits for it (0.2.8380, GitHub #549)
 - owns_state: `members`, `shared_spells`, `auto_link_dependencies`, `master_conduit_id`, `_lock`, `_devops_identity`, `_team_store`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `add_and_share_spell`, `add_member`, `add_shared_spell`, `bind_elected_leader`, `bind_member`, `cleanup`, `describe`, `drop_member`, `elect_leader`, `get_members`, `get_shared_spells`, `handle_join` (+15 more)
@@ -4922,11 +4923,12 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.aether.conduit.conduit_cluster.ConduitCluster` -> `melder.aether.aetheric_frame.dev_ops.devops_information_registry.DevopsInformationRegistry`: ConduitCluster borrows the frame dev-ops information registry to publish cluster membership relations.
 - `melder.aether.conduit.conduit_cluster.ConduitCluster` -> `melder.aether.conduit.creations.creations.Creations`: The cluster builds its team store (_team_store) at construction and disposes it in cleanup.
 
-### Edge candidates (7, unconfirmed)
+### Edge candidates (8, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
 - `melder.aether.conduit.conduit_cluster.ConduitCluster` creates `RLock`
+- `melder.aether.conduit.conduit_cluster.ConduitCluster` creates `Condition`
 - `melder.aether.conduit.conduit_cluster.ConduitCluster` creates `DevopsIdentity`
 - `melder.aether.conduit.conduit_cluster.ConduitCluster` creates `Creations`
 - `melder.aether.conduit.conduit_cluster.ConduitCluster` creates `Crystallizer`
@@ -5025,7 +5027,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/conduit_ward.py
 
-- source_sha256: `757cb3fae63ef69737d860e43b684eaa8b283b889dda0ec4f47374a30d1069d8`
+- source_sha256: `3a522ac1befb1a08a2f77ca572114db3a2983195ef47029b11c131fb3766ba31`
 - nodes: 2
 
 ### Nodes
@@ -5071,6 +5073,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - answers which conduits borrow from its own (_get_borrowing_conduits), which the frame reads to end borrowers first (0.2.8358)
   - gives back by a cluster's mark and ends only a link that a pull made, once empty (_give_back_shares, _give_back_over_link, 0.2.8370, GitHub #527)
   - a block_all conduit takes part in no contract; whitelist_all lends every spell, asking create for a block one (0.2.8371, GitHub #422)
+  - answers borrowed lookups and lists by the exact version, active or inactive (0.2.8380, GitHub #558)
 - owns_state: `_lock`, `_contracts`, `_initiated_index`, `_received_index`, `_lesser_conduits`, `_parent_conduit`, `_root_conduit`, `_policy`, `_devops_identity`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `cleanup`, `cleanup_all_lesser_conduits`, `root_conduit`
@@ -16567,7 +16570,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook.py
 
-- source_sha256: `43bc5ef2af04b0b9fcd932aafd851cbc12077d56b24ae074023afa5959902f3b`
+- source_sha256: `07784653d602f55c698f570e52288d6855751c2292ee207afdba5f25c911b72c`
 - nodes: 2
 
 ### Nodes
@@ -18798,7 +18801,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/restore_engine.py
 
-- source_sha256: `4babd3f6bc523ebebbf33d151d421aceb0a2a78d170f3643e7dc2dc402e2a21d`
+- source_sha256: `03eb45596e0b95de112f61428e54a6ed2e23d6fecdfef1dcc5e5b8ef57038de3`
 - nodes: 3
 
 ### Nodes
