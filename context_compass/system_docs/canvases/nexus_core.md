@@ -17,8 +17,8 @@ in `466_sort_the_design_docs`.
   parts of the tickets that are named here (#504 whole). Some reasons come from the context docs and from the texts
   of the code, not from a ticket. Not read: the access rules (`acl/`), rooms and views (`rift/`) beyond single
   calls, the test bodies beyond a few, and the other canvases of Nexus. Where a line comes from a run, it says so.
-  The runs were small scripts against a copy of the source at that commit. melder_design_eng then held points 1, 2, 3 and 27
-  against the code by reading.
+  The runs were small scripts against a copy of the source at that commit. melder_design_eng then held points 1, 2, 3
+  and 27 against the code by reading.
 - **A reason** is a decision of the owner with its day, or the fault that something prevents. When nobody knows it
   any more, the sheet says so. A D-number stands in `../design/decisions/INDEX.md`. An epic or a task without a
   number is a file in `context_compass/tickets/`.
