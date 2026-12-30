@@ -451,6 +451,23 @@ owner is a member, and otherwise its members no longer have it. It widens D86 to
 correcting only the cluster's list, which would name a sharer while no member has the spell. The price: the
 default no longer ends every loan. Built in Melder 0.2.8375.
 
+### D88. A lookup by id answers with that version, and never with another one
+
+2026-12-30, #558. For ConduitWard.
+
+A lookup by `spell_id`, and the lists of what a conduit has on loan, answer with exactly that version, active or
+inactive, from the borrower's Spellbook, and never with another one. A meld still refuses an inactive one.
+Turned down: answering with the version that the borrower holds now. The price: whoever asked by an old id and
+got the current one gets the old one, or nothing. *Not built yet.*
+
+### D89. A change of a cluster that meets its deletion is refused
+
+2026-12-30, #549. For ConduitCluster Auto-Sharing.
+
+A leave, join, election or unelection that meets the deletion of its cluster is refused with a clear error and
+changes nothing. One that started first finishes first. Turned down: a leave that waits and returns quietly.
+The price: whoever leaves at that moment has to handle an error. *Not built yet.*
+
 ## Marks and checks
 
 ### D34. A Book has one flag for "a check is owed"

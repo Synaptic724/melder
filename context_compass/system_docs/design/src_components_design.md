@@ -30,25 +30,25 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
     moment of the bind (D6, *published*). How something is bound isn't part of it (D6). Neither are line numbers,
     the order of the methods, and the imports at the top of the file (*recovered*).
   - The same code and the same data give the same id, whoever asks, from however deep in the program, and in every
-    process with the same version of Python. Different data gives a different id. *Not kept today:* #411, for
-    objects of Python's library and of installed packages, whose data isn't read (canvas 7), for such an object
-    inside one of the program's own, which counts by its type alone, and for a `dict` inside an object, whose order
-    counts (run by melder_design_eng on 2026-12-25, #441).
+    process with the same version of Python. Different data gives a different id. Right at Python's recursion
+    limit, an id still comes from the type and repr (accepted on #409). *Not kept today:* #462, for objects of
+    Python's library and of installed packages, whose data isn't read (canvas 7), also inside one of the
+    program's own, which counts by its type alone. And for a `dict` inside an object, whose order counts (canvas
+    9; run by melder_design_eng on 2026-12-25, #441).
   - A package that is installed counts with its version (D6), and that is the version of exactly the package
     that the class comes from (the owner, 2026-12-25). *Not kept today* for a package that is installed while
     the program runs and shares its first name with one that was there: it counts from the next start (run by
     melder_1, #525). A module that is loaded again is looked up again (#526).
     - The same object registers once (D6). *Not kept today* when two objects get the same id: `ensure_bound` then
-      gives back the first one's id, and binds nothing (#411, #462).
+      gives back the first one's id, and binds nothing (#462).
   - Two different objects that exist already can both be bound, each under a name of its own, also when they look
     alike (the owner, 2026-12-25). *Not kept today:* #462. How they're told apart isn't decided: parked by the owner
     on 2026-12-28 (#462).
   - Working an id out reads each thing that hangs on the object once, and remembers it until that bind is done. So
-    the time goes by the number of things, and not by the number of ways to reach them (the owner, 2026-12-25). *Not
-    kept today:* #409. While the id is worked out, the Book's bind lock is held, so the other binds of that Book
-    wait (#409). What can't change, such as code, may be remembered over several binds, until the conjure. Then it's
-    cleaned up, so that nothing stays behind (the owner, 2026-12-25). Data isn't remembered that long, because it
-    can change in between.
+    the time goes by the number of things, and not by the number of ways to reach them (the owner, 2026-12-25).
+    What can't change, such as code, may be remembered over several binds, until the conjure. Then it's cleaned
+    up, so that nothing stays behind (the owner, 2026-12-25). Data isn't remembered that long, because it can
+    change in between. Built in Melder 0.2.8374.
   - What can't become a spell is refused at the bind, and nothing of it is left: a module, a Protocol as a provider,
     a class as a spellframe, an object or a function with another lifetime than `unique`, a lambda without a name, a
     class of Melder's own (*published*).
@@ -99,7 +99,7 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
   | What | Who owns it and calls its cleanup | Threads | When it's released, and what it lets go of |
   | --- | --- | --- | --- |
   | The binder of a Book, which makes a spell out of what is bound | The Spellbook | One for all. One bind of a Book runs at a time | First thing when the Book ends. It lets go of the Book, its examiner, its id service and its hooks |
-  | The id service, and what it remembers | The binder | One caller at a time, under the binder's lock. The call that only asks for an id makes its own | With the binder. *Not kept today:* what it remembers stays until the Book ends, and not until the conjure (#409) |
+  | The id service, and what it remembers | The binder | One caller at a time, under the binder's lock. The call that only asks for an id makes its own | With the binder. What it remembers about code is cleaned up at the end of the conjure, and after that at the end of each bind window |
   | A spell | The Spellbook (D12) | One for all. Its lock guards later settings and its cleanup | When it's cleaned up (D15), or when its Book ends. It lets go of the class or object, which it never disposes, and of its hooks, its settings and what was built for it |
   | The index of a spell | The Spellbook | One for all. It has its own lock. Which version is active is read without it | When its last version goes, or when its Book ends. It lets go of its list of versions. Its id and its address, which are plain text, stay |
   | A scan | The call that runs it | One thread. Each call makes its own | When the call returns. Its cleanup runs when the scan ends, also when it fails (#489) |
@@ -111,7 +111,7 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
   one bind ends with that bind (the owner, 2026-12-28, #409). A borrower of a spell only lets go of it: that is
   ConduitWard's.
 - **How we'll know:** its checks in `tests_components_design.md`.
-- **Known differences:** #409, #411, #460 (D54), #462, #465, and #525 for packages that are installed while the
+- **Known differences:** #460 (D54), #462, #465, and #525 for packages that are installed while the
   program runs. Without a ticket yet: canvas 9, the data inside an object (canvas 7), and
   `remove_from_spell_index` (D56).
 - **Made with:** `contracts/a_package_for_others`, `domain/responsibility_driven`, `principles/information_hiding`,
@@ -140,7 +140,7 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
   - An address has one active spell in its world, and a second bind there is refused, and names it (the owner,
     2026-06-20).
   - `ensure_bound` binds what isn't registered yet, in one step, and says which of the two it was (*published*).
-    *Not kept today* when two objects get the same id (#411, #462). Telling look-alikes apart is meant to be
+    *Not kept today* when two objects get the same id (#462). Telling look-alikes apart is meant to be
     built at some point, through #462, and isn't worked out yet (the owner, 2026-12-28). What is registered can
     also stand in another Book, or in another world, as long as ids count for the whole process, as they do by
     default. When each world has ids of its own, `ensure_bound` binds it there again (run by melder_design_eng

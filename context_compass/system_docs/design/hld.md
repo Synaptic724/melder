@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 49, of 2026-12-30.
+**Signed off:** Not yet. This is a draft. It's draft 50, of 2026-12-30.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 49. Not signed off |
+| Status | Draft 50. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -431,10 +431,9 @@ it has what it knows and what it decides.
     raises (#408). By D53, it has to raise. The README promises "only the spell of that class".
 14. When a `unique` is transferred while somebody melds it, a second object can appear, and nobody ever closes it.
     Its melds can also freeze for good, as in #392 (#410). The docs promise that it stays one object.
-15. Binding an object that exists already can take a time that doubles with each shared reference (#409). And when
-    its data is nested too deep, from about 150 objects on, the data doesn't count for its id (#411).
+15. Repaired in 0.2.8374 (#409, #411).
 16. An object that was bound isn't known any more once its data has changed, and can then become several spells
-    (#409). D6 says that it registers once.
+    (canvas of Binding Pipeline, 10). D6 says that it registers once.
 17. When a spell arrives at a new owner by a transfer, a class that waits for it there isn't told. After a bind, it
     is (#210, set aside by the owner on 2026-11-08).
 18. A bind takes names of disposal methods for an object that exists already, and for a function, and never uses
@@ -621,3 +620,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   after any transfer (D87, #559).
 - 2026-12-30, draft 49, melder_architect: D86 and D87 are built (0.2.8373, 0.2.8375) and worked into the
   component design.
+- 2026-12-30, draft 50, melder_architect: an id reads each thing once (0.2.8374, #409, #411); the owner decided
+  what a lookup by id answers (D88, #558) and what meets a cluster's deletion (D89, #549).

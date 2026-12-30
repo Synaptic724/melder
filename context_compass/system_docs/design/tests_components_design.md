@@ -15,20 +15,19 @@ patches in `system_docs/patches/active/`, under "Its checks".
 For **"the same data gives the same id, and different data gives a different one"** (D6):
 
 1. Two objects of one class, each at the head of a chain of 1,000 objects, that differ only in the last one. They
-   get two ids, and both can be bound. *Today* the second bind is refused, from about 250 on.
-2. The same object is asked for at the top of the program, and from 500 calls deep. The id is the same. *Today* it
-   isn't, from about 150 objects on.
+   get two ids, and both can be bound.
+2. The same object is asked for at the top of the program, and from 500 calls deep. The id is the same.
 3. Two objects that know each other, `a` and `b`. The id of `a` is the same, however often it's asked for, and
    whether or not `b` was read before.
 
 For **"each thing is read once"** (the owner, 2026-12-25):
 
 4. The chain from #409, in which each node knows the next one twice, with 18 and with 36 nodes. The second takes
-   about twice as long. *Today* each further node doubles the time.
+   about twice as long.
 5. Nine, and then 18 objects that all know each other. The number of things that are read grows with the references,
    and not without a bound.
 
-For **"the same object registers once"** (D6), *open* for an object whose data has changed (#409):
+For **"the same object registers once"** (D6), *open* for an object whose data has changed (canvas 10):
 
 6. Bind a pool, and change its data. `check_if_bound` says yes. `ensure_bound` gives its id, and binds nothing. A
    bind under another name, and one in another Book of the same world, is refused, and the error names the spell.

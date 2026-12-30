@@ -3,7 +3,8 @@
 
 # Design patch: ConduitWard
 
-- **Signed off:** 2026-12-30, #552 (D86) and #559 (D87): the two lines under "Promises" on what a transfer does
+- **Signed off:** 2026-12-30, #558 (D88), the line on lookups by id; #552 (D86) and #559 (D87): the lines on
+  what a transfer does
   for borrowers and clusters. The rest is a draft.
 - **Worked in:** 2026-12-30, at 0.2.8375 (8cff9f0b9): the two lines on transfers (D86, D87). They stand in the
   design docs now, with their checks. The rest of this file is still a draft.
@@ -27,8 +28,9 @@
     (*published*). *Not kept today:* `read` does the same as `create` (canvas 1).
   - After a failed link, pull, removal or sever, nothing has changed (*recovered*). *Not kept today* for a pull with
     dependencies, and for an index link (canvas 5 and 8).
-  - Whoever asks about a version gets the answer for that version, also when it's parked (*proposed*). *Not kept
-    today* (canvas 10).
+  - A lookup by `spell_id`, and the lists of what a conduit has on loan, answer with exactly that version, active
+    or inactive, and never with another one. A meld still refuses an inactive one (the owner, 2026-12-30, D88).
+    *Not built yet* (#558).
 - **What people see:** After a pull, a removal or a sever, the next meld of a class that takes what has changed
   builds a new object. It is refused when nothing provides it any more, and also while the version that was pulled
   is parked at its lender. A child conduit that has stored such an object goes on handing it out, also when what it
@@ -372,7 +374,8 @@ For **"an index link does the same as a pull"** (*proposed*):
 19. One version is pulled by itself. Then its index is linked, and the index link ends again. The version that was
     pulled is still lent. *Today*, it's gone.
 
-For **"whoever asks about a version gets the answer for that version"** (*proposed*). The borrower has pulled a
+For **"whoever asks about a version gets the answer for that version"** (signed on 2026-12-30, D88). The borrower
+has pulled a
 version, and the lender has notched to another one:
 
 20. The check of the contract says that it's valid. The list of all borrowed spells comes without an error. Asking

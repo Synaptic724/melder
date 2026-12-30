@@ -119,8 +119,10 @@ in `441_binding_pipeline`. The class `Spell` belongs to the story of the Spellbo
      thing, that thing is read again for each way that leads to it. So the time doubles with each step: a chain of
      18 small objects took 2.9 seconds. All other binds of that Spellbook wait meanwhile. On 2026-12-25, the owner
      agreed that each thing is read once, and remembered until that bind is done. *Run by melder_0 on 2026-12-24.*
+     *Repaired in 0.2.8374 (added 2026-12-30).*
   6. **Data that is nested very deep doesn't count** (#411). Then only the class and the text of the object are
      left. So two objects that differ deep inside are taken for one. *Run by melder_0 on 2026-12-24.*
+     *Repaired in 0.2.8374 (added 2026-12-30).*
   7. **Two different library objects can be taken for the same one.** An example: somebody binds two `queue.Queue`
      objects, one as "jobs" and one as "mail". The second one is refused, because it's said to be registered
      already. For the program's own classes, the id reads the code and the data. For an object of Python's library,
