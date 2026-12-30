@@ -1035,8 +1035,13 @@ book.bind(spell=get_database, existence=Existence.unique)   # was refused as alr
 Its id is now made from the function it wraps and the cache's `maxsize` and `typed`, and an edit inside a cached method
 moves its class's id.
 
-**Breaking change:** cached functions, and classes and objects that hold one, get another spell id once. Every other id
-stays. A saved world with such a class loads as before, because the loader translates its id.
+The same goes for the functions that `functools.partialmethod`, `functools.singledispatchmethod`,
+`types.DynamicClassAttribute` and `enum.property` keep: an edit inside one didn't move the class's id, so the edited
+class was refused as already registered. Now it does.
+
+**Breaking change:** cached functions, and classes and objects that hold a cached function or one of these four, get
+another spell id once. So do the classes of Python's `enum` module, if you bind them themselves. Every other id stays. A
+saved world with such a class loads as before, because the loader translates its id.
 
 ## Packaging and documentation
 

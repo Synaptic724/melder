@@ -17,6 +17,7 @@ def _shapes_module_source() -> str:
     """Return the source of the module whose objects both interpreters fingerprint."""
     return textwrap.dedent('''
     import functools
+    import types
 
 
     class Engine:
@@ -61,7 +62,31 @@ def _shapes_module_source() -> str:
             return Engine()
 
 
+    class Wrapped:
+        def make(self, size: int) -> Engine:
+            return Engine()
+
+        small = functools.partialmethod(make, 1)
+
+        @functools.singledispatchmethod
+        def show(self, value) -> str:
+            return "any"
+
+        @show.register
+        def _(self, value: int) -> str:
+            return "int"
+
+        @show.register
+        def _text(self, value: str) -> str:
+            return "text"
+
+        @types.DynamicClassAttribute
+        def size(self) -> int:
+            return 1
+
+
     CANDIDATES = {
+        "class_with_wrappers": Wrapped,
         "cached_function": cached_engine,
         "class_with_a_cached_method": Depot,
         "function": make_engine,

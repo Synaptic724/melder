@@ -64,7 +64,8 @@ class SpellCodeDigest(Cleanable):
         - Deterministic: the same code, data and interpreter give the same id in every process, hash seed and GIL
           mode. Compiled instructions differ between Python minor versions and under -O, so ids are per interpreter.
         - A function cached with `functools.cache` or `lru_cache` is the function it wraps and the cache's `maxsize`
-          and `typed`; what was cached never counts (GitHub #561).
+          and `typed`; what was cached never counts. A `partialmethod`, `singledispatchmethod`,
+          `DynamicClassAttribute` or `enum.property` is what it keeps (GitHub #561).
         - Each thing behind a target is read once, however many ways lead to it, and data is read to any depth
           (`CodeWalk`, GitHub #409 and #411).
         - What holds itself is written by what each thing holds and how they hang together, not by where the reading
@@ -137,6 +138,11 @@ class SpellCodeDigest(Cleanable):
     NESTING_TYPES: ClassVar[Tuple[type, ...]] = (
         staticmethod, classmethod, property, functools.cached_property, types.MethodType, functools.partial,
         functools._lru_cache_wrapper, typing.TypeVar, typing.ParamSpec, typing.TypeVarTuple, typing.TypeAliasType,
+    )
+    # Other wrappers of Python's library that keep the program's functions, read by what they keep (GitHub #561).
+    # Exactly these types: a subclass the program makes is read as an object, with its data.
+    WRAPPER_TYPES: ClassVar[Tuple[type, ...]] = (
+        functools.partialmethod, functools.singledispatchmethod, types.DynamicClassAttribute, enum.property,
     )
     # Class-namespace keys that are not code: the header (module, qualname), the docstring, the descriptors the
     # interpreter makes, a line number, attribute names derived from the methods' code, the annotations cache
@@ -723,8 +729,8 @@ class SpellCodeDigest(Cleanable):
             str or bytes read once, through the walk); a container (read once; a short tuple of plain scalars is
             written where it stands, which reads the same); a class (`nested:<digest>` when nested in the owner,
             else `class:<qualified>`); a plain function (`fn:<digest>`, or `fn:<qualified> <dist>==<version>` when
-            installed third-party); a descriptor, method, partial, cached function, module, code object or builtin;
-            then typing
+            installed third-party); a wrapper that keeps functions (`WRAPPER_TYPES`); a descriptor, method, partial,
+            cached function, module, code object or builtin; then typing
             objects, value types, weak references, standard-library and Melder objects (`ref:`), installed
             third-party objects (`ext:`), application objects with Python-visible state (`obj:`), and
             `opaque:<type>` for anything else.
@@ -765,14 +771,15 @@ class SpellCodeDigest(Cleanable):
                 parts.append(walk.ask(value, None, self._read_class))
             else:
                 parts.append("class:" + self._qualified(value))
-        elif isinstance(value, self.NESTING_TYPES):
+        elif self._is_kept_wrapper(value) or isinstance(value, self.NESTING_TYPES):
             parts.append(walk.ask(value, owner, self._read_nesting))
         elif not self._descriptor_text(value, walk, owner, parts):
             self._object_text(value, walk, owner, parts)
 
     def _read_nesting(self, value: Any, owner: Optional[type], walk: CodeWalk) -> Reading:
         """
-        Read an enum member, a descriptor, method, partial or cached function, or a type parameter or alias.
+        Read an enum member, a descriptor, method, partial, cached function or other wrapper, or a type parameter or
+        alias.
 
         Args:
             value: The value.
@@ -785,6 +792,8 @@ class SpellCodeDigest(Cleanable):
         parts: List[Part] = []
         if isinstance(value, enum.Enum):
             self._enum_text(value, walk, owner, parts)
+        elif self._is_kept_wrapper(value):  # before typing: `DynamicClassAttribute` lives in `types`
+            self._wrapper_text(value, walk, owner, parts)
         elif not self._typing_text(value, walk, owner, parts):
             self._descriptor_text(value, walk, owner, parts)
         return "text", parts
@@ -1012,6 +1021,77 @@ class SpellCodeDigest(Cleanable):
                 parts.append(",")
                 self._encode(cell.cell_contents, walk, owner, parts)
         parts.append(")")
+
+    def _is_kept_wrapper(self, value: Any) -> bool:
+        """
+        Return whether a value is a wrapper that is read by what it keeps.
+
+        Contract:
+            - One of `WRAPPER_TYPES`, exactly. The `enum.property` that `enum` makes itself for a member whose name is
+              taken, such as `name` or `value`, is not one: the member counts with the class's members, as before.
+
+        Args:
+            value: The value.
+
+        Returns:
+            bool: True when `_wrapper_text` reads it.
+        """
+        if type(value) not in self.WRAPPER_TYPES:
+            return False
+        return type(value) is not enum.property or "member" not in value.__dict__
+
+    def _wrapper_text(self, value: Any, walk: CodeWalk, owner: Optional[type], parts: List[Part]) -> None:
+        """
+        Add a `partialmethod`, `singledispatchmethod`, `DynamicClassAttribute` or `enum.property` by what it keeps.
+
+        Contract:
+            - `partialmethod(<func>,<args>,<keywords>)`; `singledispatchmethod(<func>,<registrations>)`;
+              `dynamicclassattribute(<getter>,<setter>,<deleter>)` for the last two (GitHub #561).
+            - Read from the object's own attributes; nothing of the program is called. A missing one reads as None.
+
+        Args:
+            value: The wrapper, one that `_is_kept_wrapper` accepts.
+            walk: The walk.
+            owner: The class whose namespace holds it, or None.
+            parts: Where to add the encoding.
+
+        Returns:
+            None.
+        """
+        head = "dynamicclassattribute("
+        if type(value) is functools.partialmethod:
+            head = "partialmethod("
+            inner = [self._static_attribute(value, name) for name in ("func", "args", "keywords")]
+        elif type(value) is functools.singledispatchmethod:
+            head = "singledispatchmethod("
+            inner = [self._static_attribute(value, "func"), self._registrations(value)]
+        else:
+            inner = [self._static_attribute(value, name) for name in ("fget", "fset", "fdel")]
+        parts.append(head)
+        for position, piece in enumerate(inner):
+            if position:
+                parts.append(",")
+            self._encode(piece, walk, owner, parts)
+        parts.append(")")
+
+    def _registrations(self, method: functools.singledispatchmethod[object]) -> Tuple[Tuple[type, object], ...]:
+        """
+        Return what a `singledispatchmethod` has registered, as pairs of class and function sorted by class name.
+
+        Contract:
+            - Read from the dispatcher's `registry`, never from its caches, so registrations on abstract classes
+              elsewhere don't move the id. Sorted, so the order of imports doesn't count.
+
+        Args:
+            method: The wrapper.
+
+        Returns:
+            Tuple[Tuple[type, object], ...]: The pairs; empty when there is no registry to read.
+        """
+        registry = self._static_attribute(self._static_attribute(method, "dispatcher"), "registry")
+        if not isinstance(registry, types.MappingProxyType):
+            return ()
+        return tuple(sorted(registry.items(), key=lambda pair: self._qualified(pair[0])))
 
     @classmethod
     def _builtin_text(cls, value: Any) -> str:

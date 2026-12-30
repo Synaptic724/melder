@@ -4,7 +4,7 @@ Component tests - two cached functions are two spells, through a Spellbook (GitH
 A function decorated with `functools.cache` had the id of every other one, so only the first could be bound.
 """
 import functools
-from typing import Dict, Iterator, List
+from typing import Any, Dict, Iterator, List
 
 import pytest
 
@@ -76,3 +76,25 @@ def test_the_same_cached_function_is_still_one_spell() -> None:
     assert book.check_if_bound(settings)
     assert not book.check_if_bound(database)
     assert book.ensure_bound(spell=database, existence=Existence.unique, binding_name="database")[1]
+
+
+def _report(size: int) -> type:
+    """A class of its own whose partialmethod asks for `size`, the same in all else."""
+    source = ("class Report:\n    def page(self, size):\n        return size\n"
+              f"    first = functools.partialmethod(page, {size})\n")
+    space: Dict[str, Any] = {"__name__": __name__, "functools": functools}
+    exec(source, space)
+    return space["Report"]
+
+
+def test_classes_that_differ_only_inside_a_wrapper_are_both_bound() -> None:
+    """The edited class was refused as already registered."""
+    book = _book()
+    one, other = _report(1), _report(2)
+    first = book.bind(spell=one, existence=Existence.unique, binding_name="one")
+    second = book.bind(spell=other, existence=Existence.unique, binding_name="other")
+
+    conduit = book.conjure(name="root")
+
+    assert first != second
+    assert (conduit.meld(spell_id=first).first(), conduit.meld(spell_id=second).first()) == (1, 2)
