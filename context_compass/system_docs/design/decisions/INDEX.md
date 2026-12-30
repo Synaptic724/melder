@@ -478,6 +478,14 @@ a version is active, the borrower has nothing in its place, and the error says w
 borrower. The price: a notch to a blocked version takes the spell away from the borrowers of the index until it's
 taken back. *Not built yet.*
 
+### D91. A lender can block one version, or a whole index
+
+2026-12-30, #565. For ConduitWard.
+
+A lender chooses what it blocks: one version, by its spell id, or a whole index, with every version of it. The
+policy `block_all` stays for a whole conduit. More ways may follow. Still open: how a lender says that an index
+is blocked. *Not built yet* for an index.
+
 ## Marks and checks
 
 ### D34. A Book has one flag for "a check is owed"
