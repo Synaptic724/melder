@@ -63,12 +63,13 @@ New statements under "Promises".
 ## Whitelisting single spells
 
 There is none today: only the policy `whitelist_all`, for a whole conduit. A whitelist is the other way around
-from a block: a lender that lends nothing, with exceptions.
+from a block: a lender that lends nothing, with exceptions. So a single whitelist is an exception to `block_all`,
+and not to a single block. `whitelist_all` is another thing: it opens the whole conduit, blocked spells too.
 
 | # | It will say | Whose |
 | --- | --- | --- |
 | 8 | A lender that is `block_all` can whitelist single spells. Those can be borrowed, and nothing else of it. | the owner |
-| 9 | A spell that is both whitelisted and blocked is refused with an error. | the owner |
+| 9 | A spell is blocked or whitelisted, never both. Blocking a whitelisted spell raises, and so does whitelisting a blocked one; the error says to take the other off first. Both can be taken off. | the owner |
 | 10 | A whole index can be whitelisted the same way, by any of its ids. | *proposed* |
 | 11 | The exception only opens lending: the conduit can be linked for it, and otherwise stays `block_all`. | *proposed* |
 
