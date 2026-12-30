@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_cluster.py",
- "source_sha256": "3cc3b211f2da2604b33b5663d13829d7711a740b834ab549fedc7f4270f5d1a5",
+ "source_sha256": "011447e8e9cfaa6e4f6735462d3b6cdc41e7e3752911bcba8eb8ef4b5468e66b",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_cluster": {
@@ -62,11 +62,11 @@
     "unelect_leader"
    ],
    "shape": {
-    "method_count": 39,
+    "method_count": 42,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "b8a304949d18421fa9c1a6642deba608c916e3721c00298482deff5c96a09ff0",
+   "span_sha256": "5efa492fde48b133a2f30198c6e1c9b7d567ddd80a108c92843527fa73824e22",
    "role": "Cluster-local conduit membership and shared-root manager.",
    "responsibilities": [
     "tracks conduit membership by cluster",
@@ -82,7 +82,8 @@
     "refuses unelect_leader from inside a meld of a member at once, with nothing changed (0.2.8357, GitHub #473)",
     "cleanup() is the whole end: unelects the leader, leaves the cloud's maps, ends its state and store; a refused unelect leaves all as it was; one thread ends it, and elect_leader on an ending cluster raises (0.2.8367, GitHub #494)",
     "a leave and the cluster's end give back everything that carries its mark, over all links (_take_back_shares, remove_shared_from_borrower, 0.2.8370, GitHub #527)",
-    "counts each change in; a deletion waits for those under way and refuses later ones, and an ending root waits for it (0.2.8380, GitHub #549)"
+    "counts each change in; a deletion waits for those under way and refuses later ones, and an ending root waits for it (0.2.8380, GitHub #549)",
+    "can share everything: links members and has them borrow all of each other (share_everything, 0.2.8393, GitHub #584)"
    ],
    "owns_state": [
     "members",
@@ -98,7 +99,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "b8a304949d18421fa9c1a6642deba608c916e3721c00298482deff5c96a09ff0"
+   "semantics_authored_against": "5efa492fde48b133a2f30198c6e1c9b7d567ddd80a108c92843527fa73824e22"
   }
  },
  "edges_out": [

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystals/contract_crystal.py",
- "source_sha256": "f3fa0831678db7ad4bf5e6ed00d2127f8a8b1e51b9f41776102db61ab508462c",
+ "source_sha256": "4c1368f6a84d32510ae288d4b4dae4e1aa765471f68682fbf86dc009270c0e72",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystals.contract_crystal": {
@@ -42,7 +42,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "83f70b6d308f4c596705fc7c73eaca289620e359d567b0f5eabf3e559c9e670a",
+   "span_sha256": "234367c40855d461deda73143ea92a45257885ea206b7a29cd246db27f1bb6b9",
    "include": true,
    "role": "Digital twin of one Contract, carrying both endpoints and each side's own projection.",
    "responsibilities": [
@@ -64,7 +64,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "83f70b6d308f4c596705fc7c73eaca289620e359d567b0f5eabf3e559c9e670a"
+   "semantics_authored_against": "234367c40855d461deda73143ea92a45257885ea206b7a29cd246db27f1bb6b9"
   }
  },
  "edges_out": [

@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 29924
-CONTENT_SHA256 = 'e342d5b334bfa6431df5570bb1b56c5049b52561f2f2f9b50156bfda9ce6b6cd'
+LINE_COUNT = 29926
+CONTENT_SHA256 = '5b8c10cf3ab7294cf2cfeae98d0599744edb6c528aab4812c408956a41fd040a'
 
 TEXT = """# src_graph
 
@@ -227,7 +227,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `5949cb042a7897d4c4f8f2847dbaa87c269503311433028efea04d90d8cba3f0`
+- source_sha256: `2504a6756627bc1fc581513a8db4af6295b303f6b219d62d4ba83868d80bca9e`
 - nodes: 1
 
 ### Nodes
@@ -316,7 +316,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `09eb2664a749293efa58737fbc70bafcd111833ba3972e83fe45e42daefd9f16`
+- source_sha256: `1ed45c32a7c5aef38cf923883ff584157485f84633b0df98ca23b02daa48e4d6`
 - nodes: 1
 
 ### Nodes
@@ -395,7 +395,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `bbe5c98703480cc8cb1a8a746d8f3716cb533c97453f5c02ed8e223faa146c9d`
+- source_sha256: `af393329e08d57f4a2024b45a4ccc1de9220df4203e7375f6e206cdbe440023e`
 - nodes: 1
 
 ### Nodes
@@ -473,7 +473,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `8a965c4ded5fe0a195d27cf523d2fae2c7154081f905d3653adbfbc743afec1c`
+- source_sha256: `07ea3a87521fc20f4434773622491733e0d9399d68af98eb6228e8e60e814b3b`
 - nodes: 1
 
 ### Nodes
@@ -490,7 +490,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `9a47bb207104923be0fc2d99a37c671bcddfec78a8020a7ab6c0518702892aae`
+- source_sha256: `280d5386985132e94b3a1bcbe5dbf6386f58e4aed64094e781a0ffdd12fb0e30`
 - nodes: 1
 
 ### Nodes
@@ -507,7 +507,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `c48f99a52c0f38a84b5390d315e48b4e583515474e4d3940a3d44b4244b53900`
+- source_sha256: `b27e6669ade95246a9357e1bac25a89b643d01402aa3b6dd592ac1180fb5a46b`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `56df2b05222248278e12ccc84a08e6f10350d23feb786e9f7a54737c4771e95a`
+- source_sha256: `853040ed9eba60b5be0bb3c6a757242a9a2514aa1c351cd788690ce213ba08d9`
 - nodes: 1
 
 ### Nodes
@@ -544,7 +544,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `3794b4e5bfbf5f9e49abde27202662e3a84c982750b1e11d2691b70170a0dc97`
+- source_sha256: `79f9f86cf0230be6e2565672fccca26d9b3635b83e2f1290643f90fa840f0c8d`
 - nodes: 1
 
 ### Nodes
@@ -561,7 +561,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `a32a2cead79eae684a0e26974d288227e498fb2fb810e2042742f243183d6735`
+- source_sha256: `20db787bf2465f4a5268becf222d4f7b7f61f3db3996015b26caf2e3b51c891f`
 - nodes: 1
 
 ### Nodes
@@ -1040,7 +1040,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/conduit_cloud.py
 
-- source_sha256: `3f2a1f646fd24f2b7e562818eaea45d7ac719ad6889fd3532892ec3154414d4e`
+- source_sha256: `c595a6e7580946ff09d283a0270f6888d7dd6bce467a58436c0475a750a7e2ff`
 - nodes: 2
 
 ### Nodes
@@ -3401,7 +3401,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py
 
-- source_sha256: `0a29481e95cdfe9a2539a045d63213fc146646b561537cdc5ff71f3cd6d28b2c`
+- source_sha256: `cc7b1a66ce2f286e2a8722ea0c60ee30d990472fc173204c376cc97be5723ae1`
 - nodes: 2
 
 ### Nodes
@@ -3437,6 +3437,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - answers two public reads under its lock - adjacency_rows(): each lineage's current spell id, a copy of its direct dependencies and its topology; local_topologies_by_spell_id(): a copy of the topology map - for the adjacency builder and the occurrence-graph analyzer (0.2.8345)
   - owns its topology map entries, not the topologies: readers share a topology and read it with no lock, so one it replaces or drops is left to them, never cleaned; cleanup cleans what the map still holds (0.2.8345)
   - marks what a Book builds on consumers that it has borrowed, inside the spell_ids it sees (mark_dependents_on_borrowed_consumers, 0.2.8367, GitHub #532)
+  - watches single and ambiguous needs for borrowed providers (0.2.8393, GitHub #581)
 - owns_state: `_states_by_index_id`, `_states_by_spell_id`, `_local_topologies`, `_resolution_by_conduit_id`, `_index_owner_spellbook_id`, `_collection_frames_by_index`, `_collection_dependents_by_spellbook`, `_contract_keys_by_index`, `_contract_dependents_by_spellbook`, `_non_resolvable_index_ids`, `_binding_key_by_index`, `_late_bind_thread_by_spell_id`
 - phases: `init`, `validation`, `runtime`, `cleanup`
 - public methods: `adjacency_rows`, `bulk_set_conduit_root_validity`, `bulk_set_conduit_spell_validity`, `cleanup`, `clear_conduit_diagnostics`, `clear_conduit_dirty`, `clear_late_bind_marks`, `compute_impact_closure`, `dependents_of`, `devops_information_registry`, `drop_conduit_resolution_state`, `forget_spell_resolution_verdicts` (+27 more)
@@ -4929,7 +4930,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_cluster.py
 
-- source_sha256: `3cc3b211f2da2604b33b5663d13829d7711a740b834ab549fedc7f4270f5d1a5`
+- source_sha256: `011447e8e9cfaa6e4f6735462d3b6cdc41e7e3752911bcba8eb8ef4b5468e66b`
 - nodes: 2
 
 ### Nodes
@@ -4965,6 +4966,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - cleanup() is the whole end: unelects the leader, leaves the cloud's maps, ends its state and store; a refused unelect leaves all as it was; one thread ends it, and elect_leader on an ending cluster raises (0.2.8367, GitHub #494)
   - a leave and the cluster's end give back everything that carries its mark, over all links (_take_back_shares, remove_shared_from_borrower, 0.2.8370, GitHub #527)
   - counts each change in; a deletion waits for those under way and refuses later ones, and an ending root waits for it (0.2.8380, GitHub #549)
+  - can share everything: links members and has them borrow all of each other (share_everything, 0.2.8393, GitHub #584)
 - owns_state: `members`, `shared_spells`, `auto_link_dependencies`, `master_conduit_id`, `_lock`, `_devops_identity`, `_team_store`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `add_and_share_spell`, `add_member`, `add_shared_spell`, `bind_elected_leader`, `bind_member`, `cleanup`, `describe`, `drop_member`, `elect_leader`, `get_members`, `get_shared_spells`, `handle_join` (+15 more)
@@ -5086,7 +5088,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/conduit_ward.py
 
-- source_sha256: `6b7cbbb1d5b12fb11b2e95f51e1bdbc99e3bc6eba7bd3fcfcf4211d0800c52a2`
+- source_sha256: `16b7027441fbe7737d47c5b6ef18270e527056c4ebe73b468fb5da0f5bc7ac70`
 - nodes: 2
 
 ### Nodes
@@ -5183,7 +5185,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/contract/borrow_all_way.py
 
-- source_sha256: `d57b77e469e22d598b8c26efbd2e4fed4850c447b110970f9981994a4825630b`
+- source_sha256: `71952d58d27cd2e1372fa7a766fdee54ee827d867a03b6555766a7c817447e58`
 - nodes: 2
 
 ### Nodes
@@ -5208,7 +5210,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - gives the reason that a way's loans carry and tells such a reason from others
 - owns_state: `indexes`, `spell_ids`
 - phases: `runtime`
-- public methods: `is_mark`, `mark`
+- public methods: `cluster_mark`, `is_mark`, `mark`
 
 <!-- END FILE: src/melder/aether/conduit/conduit_ward/contract/borrow_all_way.py -->
 
@@ -5216,7 +5218,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/contract/contract.py
 
-- source_sha256: `c1bfb7da537235a4d3609c322ddfafd6f68811b7c9554ff369a366d0714d4c8c`
+- source_sha256: `199af2acf77d99f94d507e3392a3eb36a150658fa9fe6fa3b4a795e244062f2a`
 - nodes: 2
 
 ### Nodes
@@ -6293,7 +6295,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/meld/meld.py
 
-- source_sha256: `0fe3cc0c8c428a0c7e21843307d02a30f5f1c7776f2bc9c2a50650fcb08f1865`
+- source_sha256: `2b6e1d9000bb7c2d00a11bc4c4092d771cf7448f518f9a22bc283b4fa65ced85`
 - nodes: 2
 
 ### Nodes
@@ -9015,7 +9017,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/site_plan_lowering.py
 
-- source_sha256: `c857b21ea40f108880ef543d6c447eb9413590dba66f3c712a0b1cbd67f36c4b`
+- source_sha256: `1ccbd401df4c6cba2d65a8362e83179d991f55b582169160f7000153e96fe42d`
 - nodes: 5
 
 ### Nodes
@@ -9032,7 +9034,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `SitePlanStep` (class)
 
 - id: `melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.site_plan_lowering.SitePlanStep`
-- defined at: `src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/site_plan_lowering.py:41`
+- defined at: `src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/site_plan_lowering.py:43`
 - extends: `Cleanable`
 - role: Family-neutral view of one no-overrides construction step, read by the lowering and the generic construct helpers.
 - responsibilities:
@@ -9046,7 +9048,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `SitePlanRuntimeHelpers` (class)
 
 - id: `melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.site_plan_lowering.SitePlanRuntimeHelpers`
-- defined at: `src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/site_plan_lowering.py:266`
+- defined at: `src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/site_plan_lowering.py:268`
 - role: Cold-path helpers emitted plans call: generic construction with supplied values, the plans' refusals and the managed lease returns.
 - responsibilities:
   - constructs a masked step with supplied values applied last
@@ -9062,7 +9064,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `SitePlanLowering` (class)
 
 - id: `melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.site_plan_lowering.SitePlanLowering`
-- defined at: `src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/site_plan_lowering.py:575`
+- defined at: `src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/site_plan_lowering.py:577`
 - role: Builds the site graph from steps, computes a key set's demand and emits one plan's source.
 - responsibilities:
   - builds the site graph from steps and live topologies through the processor strategy's builder
@@ -9077,7 +9079,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `SitePlanEmission` (class)
 
 - id: `melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.site_plan_lowering.SitePlanEmission`
-- defined at: `src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/site_plan_lowering.py:865`
+- defined at: `src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/site_plan_lowering.py:867`
 - extends: `Cleanable`
 - role: Per-plan emission state: places steps at top level or inside shared-site misses and renders the plan source.
 - responsibilities:
@@ -15811,7 +15813,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/validation/strategies/ambiguous_provider_strategy.py
 
-- source_sha256: `3114cef4826d631f5194032c894073d5d2429250ce7e68896cc95df76c8b0304`
+- source_sha256: `6ef68d2fe3058f1c8e54859249ef14c7d47c66e46bdada6e97e9f345c4ec20e8`
 - nodes: 2
 
 ### Nodes
@@ -15905,7 +15907,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/validation/strategies/binding_resolution_cycle_strategy.py
 
-- source_sha256: `0545eac8f926c6f40820590c40aff624e8b4e0c039869e433a583c78445e1b00`
+- source_sha256: `25f89fc50a0e7581d61fa14acd5ac46dc4a1ebcc268cd4f0fd9c28176a1bc8cf`
 - nodes: 2
 
 ### Nodes
@@ -15998,7 +16000,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/validation/strategies/circular_dependency_strategy.py
 
-- source_sha256: `1bbd1d1b230b2edeef5c9c08d8ced24106c4ada514e99dfef24201e3ab527fda`
+- source_sha256: `31b13c6eed74b94a923976644f00f24e1d0533b08dcd6eb93b147b047da5f593`
 - nodes: 2
 
 ### Nodes
@@ -16015,7 +16017,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `CircularDependencyStrategy` (class)
 
 - id: `melder.aether.spellbook.spell_compiler.validation.strategies.circular_dependency_strategy.CircularDependencyStrategy`
-- defined at: `src/melder/aether/spellbook/spell_compiler/validation/strategies/circular_dependency_strategy.py:15`
+- defined at: `src/melder/aether/spellbook/spell_compiler/validation/strategies/circular_dependency_strategy.py:16`
 - extends: `SpellValidationStrategy`
 - role: The multi-hop cycle check at spell/version-id level; counterpart to SelfDependencyStrategy and to the binding-key cycle strategy.
 - responsibilities:
@@ -16703,7 +16705,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook.py
 
-- source_sha256: `c12f029a1a1005ea82b5be0409dfc2322b3f392452e8145cf2861dec344c6db5`
+- source_sha256: `6b6cec2805993d7cd53b4e50cc6ce18e6c5e9afe0fad1bb333c1730b2b3ebb3d`
 - nodes: 2
 
 ### Nodes
@@ -18936,7 +18938,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/restore_engine.py
 
-- source_sha256: `818f9b356e2899a9d151a23de09677558e52a2c2e119328809c448b2b3ef7f68`
+- source_sha256: `4f398900affa4c85b84079ad9a30c3aa4d70a3c21f38ef7d2c756daf62dcd7e6`
 - nodes: 3
 
 ### Nodes
@@ -19066,7 +19068,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystallizer.py
 
-- source_sha256: `ba64d7c41985b7fb44f7d224c5a4c8fba78dcb4dda216a697d65c5a5af260e13`
+- source_sha256: `70c4efb854fe7079558a4621a65db054a910fbcc5009950f35466b861437eab5`
 - nodes: 2
 
 ### Nodes
@@ -19234,7 +19236,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystals/cluster_crystal.py
 
-- source_sha256: `fc22cef61de4760f13d2a8a96b8e090fc4262b133f4cb6e4621c5ea80db6e4b9`
+- source_sha256: `67cebf7b299068675560684e2a51dc175bcb69f572ba96a5f5d982a78221c7e0`
 - nodes: 2
 
 ### Nodes
@@ -19320,7 +19322,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystals/contract_crystal.py
 
-- source_sha256: `f3fa0831678db7ad4bf5e6ed00d2127f8a8b1e51b9f41776102db61ab508462c`
+- source_sha256: `4c1368f6a84d32510ae288d4b4dae4e1aa765471f68682fbf86dc009270c0e72`
 - nodes: 2
 
 ### Nodes
@@ -19843,7 +19845,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/persistence/record_version.py
 
-- source_sha256: `89b02d29b7736e14228cdebb66c10198ddd32ab4b6364b9a803eda632db29b29`
+- source_sha256: `b384372290819223592b0aa1c028b0bf7445aaa41925df50b441c25ebc6f6cda`
 - nodes: 2
 
 ### Nodes

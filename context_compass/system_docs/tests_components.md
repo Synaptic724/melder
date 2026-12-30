@@ -2070,6 +2070,27 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: Sharing Cluster And Meld-Beside-Links Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #584, #581 (0.2.8393) and #589 (0.2.8392).
+Protects:
+- `tests/component/melder/aether/conduit/test_conduit_component_a_cluster_shares_everything.py`
+  a row of the design per test (#584, #581).
+- `tests/component/melder/aether/conduit/test_conduit_component_a_cluster_shares_everything_beside_changes.py`
+  joins and leaves beside other changes.
+- `tests/integration/melder/crystallizer/test_restore_rejoins_a_sharing_cluster_integration.py`
+  save and load.
+- `tests/component/melder/aether/conduit/test_conduit_component_a_meld_beside_links.py`
+  a meld while links are made and cut (#589).
+Key Files (C1):
+- `tests/component/melder/aether/conduit/test_conduit_component_a_cluster_shares_everything.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_a_cluster_shares_everything_beside_changes.py`
+- `tests/integration/melder/crystallizer/test_restore_rejoins_a_sharing_cluster_integration.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_a_meld_beside_links.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:
@@ -4634,9 +4655,9 @@ Key Files (C1):
   verified_at: 2026-11-08T14:40:42Z
 - path: `tests/unit/melder/aether/test_conduit_cloud.py`
   start_line: 1
-  end_line: 667
-  loc: 667
-  verified_at: 2026-10-19T23:18:53Z
+  end_line: 670
+  loc: 670
+  verified_at: 2026-12-30T19:15:29Z
   note: Cloud lifecycle/discovery and cluster admission, including callback progress and failed-registration retry.
 - path: `tests/integration/melder/aether/test_aether_integration_cluster_transactions_concurrency.py`
   start_line: 1
@@ -5506,9 +5527,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
 
 - path: `tests/unit/melder/spellbook/spell_compiler/shared_assets/test_site_plan_lowering.py`
   start_line: 1
-  end_line: 1546
-  loc: 1546
-  verified_at: 2026-12-30T16:02:13Z
+  end_line: 1603
+  loc: 1603
+  verified_at: 2026-12-30T19:15:29Z
 - path: `tests/component/melder/spellbook/test_spellbook_component_override_key_set_plans.py`
   start_line: 1
   end_line: 476
@@ -6052,9 +6073,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     on (0.2.8250). Since 0.2.8337 (C4 of #209; it read 388) its tests read the marks on the lineage states.
 - path: `tests/unit/melder/crystallizer/test_spell_crystal_managed_options.py`
   start_line: 1
-  end_line: 234
-  loc: 234
-  verified_at: 2026-12-30T14:18:53Z
+  end_line: 235
+  loc: 235
+  verified_at: 2026-12-30T19:15:29Z
   note: the crystal's managed options and RecordVersion 4.2.0 (0.2.8242). Rewritten for S1 and S2 (0.2.8257-0.2.8258).
     Rewritten for one binding per index (0.2.8273): 5.0.0 refuses the 4.x records. Record 5.1.0: the elastic
     retention settings recorded only when set and replayed (0.2.8322, #351).
@@ -6370,9 +6391,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     registered (0.2.8273).
 - path: `tests/unit/melder/crystallizer/persistence/test_record_version_and_json_contract.py`
   start_line: 1
-  end_line: 364
-  loc: 364
-  verified_at: 2026-12-30T14:18:53Z
+  end_line: 365
+  loc: 365
+  verified_at: 2026-12-30T19:15:29Z
   note: record versioning and the JSON contract: the stamp is 6.0.0 since 0.2.8356, a newer major is refused with the
     upgrade instruction and every major below 5 with the reason and the remedy (0.2.8273). The stamp was 5.0.0 at
     0.2.8273, the patch 5.0.1 from 0.2.8302 and the minor 5.1.0 from 0.2.8322 (corrected 2026-12-06: it read 5.0.0).

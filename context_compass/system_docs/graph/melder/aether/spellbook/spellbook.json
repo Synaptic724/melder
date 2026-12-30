@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spellbook.py",
- "source_sha256": "c12f029a1a1005ea82b5be0409dfc2322b3f392452e8145cf2861dec344c6db5",
+ "source_sha256": "6b6cec2805993d7cd53b4e50cc6ce18e6c5e9afe0fad1bb333c1730b2b3ebb3d",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spellbook": {
@@ -63,7 +63,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "f31c41379f40e5be78f87b816dc2eb72345d77a71c17bd7e373e3dc3ff5e309f",
+   "span_sha256": "e9e9cf3e7ce0691df9d17b61db9188f4555ca31fb3dede60c76d7641a1d2b061",
    "role": "Public binding, validation, and conjure surface.",
    "responsibilities": [
     "binds and scans spells into local and contracted lookup surfaces",
@@ -146,7 +146,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "f31c41379f40e5be78f87b816dc2eb72345d77a71c17bd7e373e3dc3ff5e309f"
+   "semantics_authored_against": "e9e9cf3e7ce0691df9d17b61db9188f4555ca31fb3dede60c76d7641a1d2b061"
   }
  },
  "edges_out": [

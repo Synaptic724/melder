@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py",
- "source_sha256": "bbe5c98703480cc8cb1a8a746d8f3716cb533c97453f5c02ed8e223faa146c9d",
+ "source_sha256": "af393329e08d57f4a2024b45a4ccc1de9220df4203e7375f6e206cdbe440023e",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder._build_assets._bind_guard.manifest.bind_guard_manifest": {

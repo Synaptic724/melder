@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py",
- "source_sha256": "0a29481e95cdfe9a2539a045d63213fc146646b561537cdc5ff71f3cd6d28b2c",
+ "source_sha256": "cc7b1a66ce2f286e2a8722ea0c60ee30d990472fc173204c376cc97be5723ae1",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states": {
@@ -70,7 +70,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "24b014dd0d7d5a06b11cde973d3d0f7b070e899f0e057b9fe4be242c0b6a82ec",
+   "span_sha256": "5f293ba52264b3be255921295db64139004c25c6749d6b80bd98eeb6b9a13d5b",
    "role": "Per-frame lineage and resolution state registry.",
    "responsibilities": [
     "owns lineage state by index id and spell id",
@@ -90,7 +90,8 @@
     "swallows no child's error: cleanup, set_risk_manager and drop_conduit_resolution_state raise a child's failing cleanup or RiskManager attach; cleanup marks the registry cleaned first, so a failed teardown is not run again (0.2.8343)",
     "answers two public reads under its lock - adjacency_rows(): each lineage's current spell id, a copy of its direct dependencies and its topology; local_topologies_by_spell_id(): a copy of the topology map - for the adjacency builder and the occurrence-graph analyzer (0.2.8345)",
     "owns its topology map entries, not the topologies: readers share a topology and read it with no lock, so one it replaces or drops is left to them, never cleaned; cleanup cleans what the map still holds (0.2.8345)",
-    "marks what a Book builds on consumers that it has borrowed, inside the spell_ids it sees (mark_dependents_on_borrowed_consumers, 0.2.8367, GitHub #532)"
+    "marks what a Book builds on consumers that it has borrowed, inside the spell_ids it sees (mark_dependents_on_borrowed_consumers, 0.2.8367, GitHub #532)",
+    "watches single and ambiguous needs for borrowed providers (0.2.8393, GitHub #581)"
    ],
    "owns_state": [
     "_states_by_index_id",
@@ -112,7 +113,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "24b014dd0d7d5a06b11cde973d3d0f7b070e899f0e057b9fe4be242c0b6a82ec"
+   "semantics_authored_against": "5f293ba52264b3be255921295db64139004c25c6749d6b80bd98eeb6b9a13d5b"
   }
  },
  "edges_out": [

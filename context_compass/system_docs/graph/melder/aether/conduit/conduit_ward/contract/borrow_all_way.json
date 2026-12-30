@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/contract/borrow_all_way.py",
- "source_sha256": "d57b77e469e22d598b8c26efbd2e4fed4850c447b110970f9981994a4825630b",
+ "source_sha256": "71952d58d27cd2e1372fa7a766fdee54ee827d867a03b6555766a7c817447e58",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.contract.borrow_all_way": {
@@ -31,15 +31,16 @@
     "StrEnum"
    ],
    "public_methods": [
+    "cluster_mark",
     "is_mark",
     "mark"
    ],
    "shape": {
-    "method_count": 2,
+    "method_count": 3,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "35db6eb20c309998b9caab8678d5a755ab898f6fe161eb0289bc6d7638799c3f",
+   "span_sha256": "61d9e08d7ddc2c0beb4f569b967f792cce179f2cd268492b8988431601a50660",
    "role": "Enum of the two ways a conduit borrows all from a lender: by SpellIndex or by spell id.",
    "responsibilities": [
     "names the two ways",
@@ -52,7 +53,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "35db6eb20c309998b9caab8678d5a755ab898f6fe161eb0289bc6d7638799c3f"
+   "semantics_authored_against": "61d9e08d7ddc2c0beb4f569b967f792cce179f2cd268492b8988431601a50660"
   }
  },
  "edges_out": [],

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/validation/strategies/circular_dependency_strategy.py",
- "source_sha256": "1bbd1d1b230b2edeef5c9c08d8ced24106c4ada514e99dfef24201e3ab527fda",
+ "source_sha256": "31b13c6eed74b94a923976644f00f24e1d0533b08dcd6eb93b147b047da5f593",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.validation.strategies.circular_dependency_strategy": {
@@ -26,7 +26,7 @@
    "label": "CircularDependencyStrategy",
    "kind": "class",
    "file": "src/melder/aether/spellbook/spell_compiler/validation/strategies/circular_dependency_strategy.py",
-   "lineno": 15,
+   "lineno": 16,
    "bases": [
     "SpellValidationStrategy"
    ],
@@ -35,11 +35,11 @@
     "validate"
    ],
    "shape": {
-    "method_count": 2,
+    "method_count": 3,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "c612d52af68f605a8ef87f7bf458bafc6656c00f8459fb6d9e84e052182308b9",
+   "span_sha256": "dd166aa670bbfa2f2aad8e8c3ec50c033d45ee7df5ff2c10710306e047c90d74",
    "include": true,
    "role": "The multi-hop cycle check at spell/version-id level; counterpart to SelfDependencyStrategy and to the binding-key cycle strategy.",
    "responsibilities": [
@@ -53,7 +53,7 @@
    "phases": [
     "compile"
    ],
-   "semantics_authored_against": "c612d52af68f605a8ef87f7bf458bafc6656c00f8459fb6d9e84e052182308b9"
+   "semantics_authored_against": "dd166aa670bbfa2f2aad8e8c3ec50c033d45ee7df5ff2c10710306e047c90d74"
   }
  },
  "edges_out": [
@@ -75,13 +75,17 @@
  "published_aliases": [],
  "imports": {
   "Dict": "typing.Dict",
+  "Iterator": "typing.Iterator",
   "List": "typing.List",
   "Optional": "typing.Optional",
+  "Set": "typing.Set",
+  "Tuple": "typing.Tuple",
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "SpellValidationIssue": "melder.aether.spellbook.spell_compiler.validation.spell_validation_issue.SpellValidationIssue",
   "SpellValidationStrategy": "melder.aether.spellbook.spell_compiler.validation.strategies.spell_validation_strategy.SpellValidationStrategy",
   "SpellInputUtils": "melder.utilities.helpers.general_helpers.SpellInputUtils",
-  "SpellValidationContext": "melder.aether.spellbook.spell_compiler.validation.spell_validation_context.SpellValidationContext"
+  "SpellValidationContext": "melder.aether.spellbook.spell_compiler.validation.spell_validation_context.SpellValidationContext",
+  "CancellationEvent": "melder.utilities.synchronization.cancellation_event_signal.CancellationEvent"
  },
  "collapse_candidate": {
   "module": "melder.aether.spellbook.spell_compiler.validation.strategies.circular_dependency_strategy",
