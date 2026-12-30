@@ -209,6 +209,9 @@ When only a different class of the same name is bound, Melder raises an error, a
 bound. Another version from the same index still counts, so a notch goes on working. Turned down: the name alone.
 *Not built yet.*
 
+A note of 2026-12-30 (#408): a version is known by its module and qualified name, and a class made inside a
+function by the class itself. So a class that is unbound, edited and bound again still counts.
+
 ### D10. Every version of an index is bound the way its first one was
 
 2026-10-25, story `notch_moves_signature_by_incoming_key_only`, and 2026-12-25, #441. For Binding Pipeline.

@@ -3,7 +3,8 @@
 
 # What a constructor's parameter becomes
 
-**Signed off:** Not yet. This is a draft. It goes with the entry "SpellCompiler".
+**Signed off:** the section "What counts as that class", with its ten cases, 2026-12-30, on #408. The rest is a
+draft. It goes with the entry "SpellCompiler".
 
 This is the detail behind the entry "SpellCompiler", which is a draft in `component_design_patch_spell_compiler.md`,
 in the same folder. It says what Melder does today, at source 0.2.8346. melder_0 ran every line of it (#398, answer
@@ -89,15 +90,16 @@ and stands in another module.
 The owner decided it on 2026-12-24 (D53): a class annotation takes the class that it names, or another version of
 the same index. When only a different class of that name is bound, an error says so. *Not built yet.*
 
-How that is kept is *proposed*: the address finds the index, and the index answers only for its own. A Protocol goes
-the same way.
+How that is kept: the address finds the index, and the index answers only for its own. A Protocol goes the same way.
 
 - **Why not the name alone:** two classes called `Pool` have nothing to do with each other. Today, one arrives in
   place of the other, and nothing raises. Capital letters don't count either.
 - **Why not the class alone:** a new version is another class object, and often from another module. After a notch,
   everybody who asks for the old class has to get the new version (D10, D14).
 - **An index remembers what it has served,** also after a version was cleaned up (D15). Otherwise its consumers
-  would lose their provider at that moment.
+  would lose their provider at that moment. It remembers each class by its module and qualified name, and a class
+  made inside a function (`<locals>` in its qualified name) by the class itself, held weakly: two of those can share
+  both. So a class that is unbound, edited and bound again is met by the edited one.
 - **When only a name is known,** because a type is imported only for the type checker, the name decides, as today.
   The docs say so.
 - **What has no provider waits as an input** (D9). The error names the class that was asked for, with its module,
