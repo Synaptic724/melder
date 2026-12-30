@@ -19,3 +19,4 @@ canvas shows how each of its objects ends (D57). The six that are there get it w
 | Creations | [creations.md](creations.md) | #438 | Not yet | | Not yet |
 | Conduit, with the clusters | [conduit.md](conduit.md) | #436 | Not yet | | Not yet |
 | ConduitWard, with the transfer of a spell | [conduit_ward.md](conduit_ward.md) | #437 | Not yet | | Not yet |
+| Nexus, the whole | [nexus.md](nexus.md) | #430 | Not yet | | Not yet |
