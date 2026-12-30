@@ -19,8 +19,8 @@
 | Always holds | nothing | The checkpoint goes by the set of rules that the world has chosen at that moment (D45). |
 
 **Stays:** what each rule means, and what each kind of room offers. Code that a codegen room runs isn't a command,
-so its own rules apply to it (#338). What a capability room hands out as a live door isn't bound (signed). Melds
-outside a room aren't touched.
+so its own rules apply to it (#338). What a capability room hands out as a live door isn't bound (signed). The
+viewer's calls aren't commands and keep their one place. Melds outside a room aren't touched.
 
 ## Its checks
 
@@ -37,6 +37,9 @@ outside a room aren't touched.
   rule of the room's access rules, in a codegen room 42 of 66, and in a static room 5 of 24 (3 more refuse
   outright). Many of them read research. Nothing makes a new command ask.
 - What a ready-made profile denies on a member is asked nowhere.
+- melder_1's second landing, not pushed yet, adds several of these checks by hand (member rules, the live root
+  conduit, code cut to the view rules). Linking a world still asks nothing there, and so do the research commands
+  for lanes, groups and history, which take spell ids.
 - Considered: keeping the checks in each command and adding a test that lists them. It's less work, and a wrong or
   missing check can still sit inside a command.
 - Considered: wrapping the objects that are handed to agents, so that a denied member is denied on the object
