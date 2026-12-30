@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/contract/contract.py",
- "source_sha256": "a5c9ed38256535da4a48bd022104c640d513eab597e8c9dc36c0a9aff7644ece",
+ "source_sha256": "c1bfb7da537235a4d3609c322ddfafd6f68811b7c9554ff369a366d0714d4c8c",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.contract.contract": {
@@ -26,7 +26,7 @@
    "label": "Contract",
    "kind": "class",
    "file": "src/melder/aether/conduit/conduit_ward/contract/contract.py",
-   "lineno": 19,
+   "lineno": 20,
    "bases": [
     "Cleanable"
    ],
@@ -35,11 +35,11 @@
     "cleanup"
    ],
    "shape": {
-    "method_count": 18,
+    "method_count": 20,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "78ee1fb29737b04d0623ba8d7949556b0ede003baf8e7171b7d7c44d68ba1628",
+   "span_sha256": "db63ea8e821fefa0cb4c3266fa47f7b230b089fc5f5f55ab79359b1b46fe6ced",
    "role": "Bidirectional contract between two conduit wards.",
    "responsibilities": [
     "stores, per ward, one spell Detail map and one IndexDetail map (_details_a/_b, _index_details_a/_b)",
@@ -63,7 +63,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "78ee1fb29737b04d0623ba8d7949556b0ede003baf8e7171b7d7c44d68ba1628"
+   "semantics_authored_against": "db63ea8e821fefa0cb4c3266fa47f7b230b089fc5f5f55ab79359b1b46fe6ced"
   }
  },
  "edges_out": [
@@ -106,8 +106,11 @@
   "Any": "typing.Any",
   "Dict": "typing.Dict",
   "ClassVar": "typing.ClassVar",
+  "Collection": "typing.Collection",
+  "List": "typing.List",
   "RLock": "threading.RLock",
   "TracebackType": "types.TracebackType",
+  "BorrowAllWay": "melder.aether.conduit.conduit_ward.contract.borrow_all_way.BorrowAllWay",
   "Detail": "melder.aether.conduit.conduit_ward.contract.details.Detail",
   "IndexDetail": "melder.aether.conduit.conduit_ward.contract.details.IndexDetail",
   "DetailReason": "melder.aether.conduit.conduit_ward.contract.detail_reason.DetailReason",

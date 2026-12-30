@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_loader_system/restore_engine.py",
- "source_sha256": "ae452a660bf42904ee950008d0825ce6ea455986effdf5f05d14d3e9b1ab931e",
+ "source_sha256": "9ed11245b5c34f432b31f4904ce64ca0c51c4a67e5415cd76f2df011fa33ada2",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_loader_system.restore_engine": {
@@ -29,7 +29,7 @@
    "label": "RestoreReport",
    "kind": "class",
    "file": "src/melder/crystallizer/crystal_loader_system/restore_engine.py",
-   "lineno": 39,
+   "lineno": 40,
    "bases": [
     "Cleanable"
    ],
@@ -87,7 +87,7 @@
    "label": "RestoreEngine",
    "kind": "class",
    "file": "src/melder/crystallizer/crystal_loader_system/restore_engine.py",
-   "lineno": 487,
+   "lineno": 488,
    "bases": [
     "Cleanable"
    ],
@@ -97,11 +97,11 @@
     "restore"
    ],
    "shape": {
-    "method_count": 59,
+    "method_count": 61,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "c34306813001794f9bd65551a880958b9c5e35fbf3a4bfefe32906ced7d2eced",
+   "span_sha256": "ca7ca4a1b9e514a9f4961eebefa588dc49a405eaea770d09f9a2c4d74248694d",
    "role": "Single-use world restorer: folds a checkpoint chain, preflights it and replays it through the runtime's verbs; a failed replay cleans the units it recorded, newest first.",
    "responsibilities": [
     "fold: oldest-first later-wins with tombstones and custody routing; a whole checkpoint is one window without tombstones; journal-without-payload, possible only in parts of older versions, is an honesty shortfall (0.2.8356)",
@@ -142,7 +142,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "c34306813001794f9bd65551a880958b9c5e35fbf3a4bfefe32906ced7d2eced"
+   "semantics_authored_against": "ca7ca4a1b9e514a9f4961eebefa588dc49a405eaea770d09f9a2c4d74248694d"
   }
  },
  "edges_out": [
@@ -255,6 +255,18 @@
    "to_label": "SyntheticModule",
    "relation": "creates",
    "confidence": "candidate"
+  },
+  {
+   "from": "melder.crystallizer.crystal_loader_system.restore_engine.RestoreEngine",
+   "to_label": "BorrowAllWay",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.crystallizer.crystal_loader_system.restore_engine.RestoreEngine",
+   "to_label": "Permissions",
+   "relation": "creates",
+   "confidence": "candidate"
   }
  ],
  "published_aliases": [],
@@ -274,6 +286,7 @@
   "Union": "typing.Union",
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "cast": "typing.cast",
+  "BorrowAllWay": "melder.aether.conduit.conduit_ward.contract.borrow_all_way.BorrowAllWay",
   "Permissions": "melder.aether.conduit.conduit_ward.permissions.permissions.Permissions",
   "Policies": "melder.aether.conduit.conduit_ward.policies.policies.Policies",
   "ConduitHierarchy": "melder.crystallizer.crystal_analysis.conduit_hierarchy.ConduitHierarchy",

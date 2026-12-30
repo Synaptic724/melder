@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/site_plan_lowering.py",
- "source_sha256": "cb42d48558feff32002a43f22d31cdf135e50261d29e868e58c22b518f33eab4",
+ "source_sha256": "c857b21ea40f108880ef543d6c447eb9413590dba66f3c712a0b1cbd67f36c4b",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.site_plan_lowering": {
@@ -158,7 +158,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "ce8ff00f8759f6d6c5953b2319121af37a0ef311965654a02e9861b8c9af73ea",
+   "span_sha256": "e857d7826255527a9828ebdf818c485d0f6006ebb89e7d121568a17140ba6041",
    "include": true,
    "role": "Per-plan emission state: places steps at top level or inside shared-site misses and renders the plan source.",
    "responsibilities": [
@@ -199,7 +199,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "ce8ff00f8759f6d6c5953b2319121af37a0ef311965654a02e9861b8c9af73ea"
+   "semantics_authored_against": "e857d7826255527a9828ebdf818c485d0f6006ebb89e7d121568a17140ba6041"
   }
  },
  "edges_out": [

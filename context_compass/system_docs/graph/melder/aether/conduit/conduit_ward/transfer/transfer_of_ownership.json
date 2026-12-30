@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py",
- "source_sha256": "5df29a431d88d651c84d590eaf917c52341e9a13f53d4c281e34b137229f8e77",
+ "source_sha256": "73edbb7197cd97c7b62dcfb4cb9f21765c9ed24446457eb469b4183f1061bb96",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership": {
@@ -26,7 +26,7 @@
    "label": "TransferOfOwnership",
    "kind": "class",
    "file": "src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py",
-   "lineno": 46,
+   "lineno": 47,
    "bases": [
     "Cleanable"
    ],
@@ -40,11 +40,11 @@
     "refuse_while_objects_are_out"
    ],
    "shape": {
-    "method_count": 85,
+    "method_count": 86,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "1170428a326ed5175b18156b2fbc9823c1b1dc375b3eaf9a338c682240b18ceb",
+   "span_sha256": "24b7266a3ed51ef756e97b9a3491466fc76d18b9899f57d33f740701ecacfaa3",
    "role": "Control-plane helper that migrates a spell lineage between conduit owners.",
    "responsibilities": [
     "preflights and executes dynamic spell ownership transfer between conduits",
@@ -81,7 +81,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "1170428a326ed5175b18156b2fbc9823c1b1dc375b3eaf9a338c682240b18ceb"
+   "semantics_authored_against": "24b7266a3ed51ef756e97b9a3491466fc76d18b9899f57d33f740701ecacfaa3"
   }
  },
  "edges_out": [
@@ -140,6 +140,7 @@
   "new_ulid": "melder.utilities.helpers.ulid_factory.new_ulid",
   "SafeGuard": "melder.utilities.synchronization.safeguard.SafeGuard",
   "DetailReason": "melder.aether.conduit.conduit_ward.contract.detail_reason.DetailReason",
+  "BorrowAllWay": "melder.aether.conduit.conduit_ward.contract.borrow_all_way.BorrowAllWay",
   "SpellStateChangeReason": "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason.SpellStateChangeReason",
   "SpellState": "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state.SpellState",
   "SpellValidity": "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity.SpellValidity",

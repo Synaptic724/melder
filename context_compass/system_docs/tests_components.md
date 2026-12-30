@@ -1992,6 +1992,30 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: Borrow All, Blocked Versions And Definition-Only Input Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #565, #568, #572 (0.2.8385) and #551 (0.2.8386).
+Protects (the counts are the tests that the runner collects):
+- `tests/component/melder/aether/conduit/test_conduit_component_borrow_all.py`
+  (88): borrow all, every way a spell comes into a lender.
+- `tests/component/melder/aether/conduit/test_conduit_component_a_borrowed_index_hands_over_no_blocked_version.py`
+  (16): no blocked version over a link.
+- `tests/unit/melder/aether/conduit/conduit_ward/test_contract_borrow_all_state.py`
+  (5): what a link keeps.
+- `tests/integration/melder/crystallizer/test_restore_switches_borrow_all_on_again_integration.py`
+  (4): a load switches it on.
+- `tests/component/melder/aether/conduit/test_conduit_component_a_definition_only_input_is_refused_clearly.py`
+  (32): definition-only inputs (#551).
+Key Files (C1):
+- `tests/component/melder/aether/conduit/test_conduit_component_borrow_all.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_a_borrowed_index_hands_over_no_blocked_version.py`
+- `tests/unit/melder/aether/conduit/conduit_ward/test_contract_borrow_all_state.py`
+- `tests/integration/melder/crystallizer/test_restore_switches_borrow_all_on_again_integration.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_a_definition_only_input_is_refused_clearly.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:
@@ -6408,9 +6432,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     three members, CLEANED among them (catalogued 2026-11-08).
 - path: `tests/component/melder/aether/conduit/test_conduit_component_waiting_consumer_wakes_for_its_provider.py`
   start_line: 1
-  end_line: 1003
-  loc: 1003
-  verified_at: 2026-12-15T23:02:21Z
+  end_line: 1005
+  loc: 1005
+  verified_at: 2026-12-30T14:35:28Z
   note: the S1 matrix: a waiting consumer and its late twin give one answer - a bare provider wakes both, a
     framed one refuses both with HIDDEN_PROVIDER - across binds, notches and grants (0.2.8281).
 - path: `tests/component/melder/aether/aetheric_mediator/test_aetheric_mediator_component.py`

@@ -14,7 +14,7 @@ Regenerate with:
 """
 
 BUILT_FOR_VERSION = "0.2.8386"
-NODE_COUNT = 1274
+NODE_COUNT = 1276
 EDGE_COUNT = 1495
 WHY_COUNT = 1022
 RELATIONS = ('binds_into', 'borrows', 'creates', 'delegates_to', 'holds', 'implements', 'owns', 'owns_lifecycle_of', 'specializes', 'used_by', 'uses', 'validates')
@@ -242,7 +242,7 @@ NODES = {
     'melder.aether.aetheric_mediator.unwind_conflict_error': ('src/melder/aether/aetheric_mediator/unwind_conflict_error.py', 'unwind_conflict_error', 'module', 1, False),
     'melder.aether.aetheric_mediator.unwind_conflict_error.UnwindConflictError': ('src/melder/aether/aetheric_mediator/unwind_conflict_error.py', 'UnwindConflictError', 'class', 20, False),
     'melder.aether.conduit.conduit': ('src/melder/aether/conduit/conduit.py', 'conduit', 'module', 1, False),
-    'melder.aether.conduit.conduit.Conduit': ('src/melder/aether/conduit/conduit.py', 'Conduit', 'class', 92, False),
+    'melder.aether.conduit.conduit.Conduit': ('src/melder/aether/conduit/conduit.py', 'Conduit', 'class', 93, False),
     'melder.aether.conduit.conduit_cluster': ('src/melder/aether/conduit/conduit_cluster.py', 'conduit_cluster', 'module', 1, False),
     'melder.aether.conduit.conduit_cluster.ConduitCluster': ('src/melder/aether/conduit/conduit_cluster.py', 'ConduitCluster', 'class', 29, False),
     'melder.aether.conduit.conduit_pool': ('src/melder/aether/conduit/conduit_pool.py', 'conduit_pool', 'module', 1, False),
@@ -250,9 +250,11 @@ NODES = {
     'melder.aether.conduit.conduit_state.conduit_state': ('src/melder/aether/conduit/conduit_state/conduit_state.py', 'conduit_state', 'module', 1, False),
     'melder.aether.conduit.conduit_state.conduit_state.ConduitState': ('src/melder/aether/conduit/conduit_state/conduit_state.py', 'ConduitState', 'enum', 5, False),
     'melder.aether.conduit.conduit_ward.conduit_ward': ('src/melder/aether/conduit/conduit_ward/conduit_ward.py', 'conduit_ward', 'module', 1, False),
-    'melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard': ('src/melder/aether/conduit/conduit_ward/conduit_ward.py', 'ConduitWard', 'class', 60, False),
+    'melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard': ('src/melder/aether/conduit/conduit_ward/conduit_ward.py', 'ConduitWard', 'class', 61, False),
+    'melder.aether.conduit.conduit_ward.contract.borrow_all_way': ('src/melder/aether/conduit/conduit_ward/contract/borrow_all_way.py', 'borrow_all_way', 'module', 1, False),
+    'melder.aether.conduit.conduit_ward.contract.borrow_all_way.BorrowAllWay': ('src/melder/aether/conduit/conduit_ward/contract/borrow_all_way.py', 'BorrowAllWay', 'enum', 4, False),
     'melder.aether.conduit.conduit_ward.contract.contract': ('src/melder/aether/conduit/conduit_ward/contract/contract.py', 'contract', 'module', 1, False),
-    'melder.aether.conduit.conduit_ward.contract.contract.Contract': ('src/melder/aether/conduit/conduit_ward/contract/contract.py', 'Contract', 'class', 19, False),
+    'melder.aether.conduit.conduit_ward.contract.contract.Contract': ('src/melder/aether/conduit/conduit_ward/contract/contract.py', 'Contract', 'class', 20, False),
     'melder.aether.conduit.conduit_ward.contract.contract_types.contract_types': ('src/melder/aether/conduit/conduit_ward/contract/contract_types/contract_types.py', 'contract_types', 'module', 1, False),
     'melder.aether.conduit.conduit_ward.contract.contract_types.contract_types.ContractTypes': ('src/melder/aether/conduit/conduit_ward/contract/contract_types/contract_types.py', 'ContractTypes', 'enum', 4, False),
     'melder.aether.conduit.conduit_ward.contract.detail_reason': ('src/melder/aether/conduit/conduit_ward/contract/detail_reason.py', 'detail_reason', 'module', 1, False),
@@ -265,7 +267,7 @@ NODES = {
     'melder.aether.conduit.conduit_ward.policies.policies': ('src/melder/aether/conduit/conduit_ward/policies/policies.py', 'policies', 'module', 1, False),
     'melder.aether.conduit.conduit_ward.policies.policies.Policies': ('src/melder/aether/conduit/conduit_ward/policies/policies.py', 'Policies', 'enum', 4, False),
     'melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership': ('src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py', 'transfer_of_ownership', 'module', 1, False),
-    'melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership.TransferOfOwnership': ('src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py', 'TransferOfOwnership', 'class', 46, False),
+    'melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership.TransferOfOwnership': ('src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py', 'TransferOfOwnership', 'class', 47, False),
     'melder.aether.conduit.creations.cluster_creations': ('src/melder/aether/conduit/creations/cluster_creations.py', 'cluster_creations', 'module', 1, False),
     'melder.aether.conduit.creations.cluster_creations.ClusterCreations': ('src/melder/aether/conduit/creations/cluster_creations.py', 'ClusterCreations', 'class', 9, False),
     'melder.aether.conduit.creations.conduit_creations': ('src/melder/aether/conduit/creations/conduit_creations.py', 'conduit_creations', 'module', 1, False),
@@ -838,8 +840,8 @@ NODES = {
     'melder.crystallizer.crystal_loader_system.load_plan': ('src/melder/crystallizer/crystal_loader_system/load_plan.py', 'load_plan', 'module', 1, False),
     'melder.crystallizer.crystal_loader_system.load_plan.LoadPlan': ('src/melder/crystallizer/crystal_loader_system/load_plan.py', 'LoadPlan', 'class', 17, False),
     'melder.crystallizer.crystal_loader_system.restore_engine': ('src/melder/crystallizer/crystal_loader_system/restore_engine.py', 'restore_engine', 'module', 1, False),
-    'melder.crystallizer.crystal_loader_system.restore_engine.RestoreEngine': ('src/melder/crystallizer/crystal_loader_system/restore_engine.py', 'RestoreEngine', 'class', 487, False),
-    'melder.crystallizer.crystal_loader_system.restore_engine.RestoreReport': ('src/melder/crystallizer/crystal_loader_system/restore_engine.py', 'RestoreReport', 'class', 39, False),
+    'melder.crystallizer.crystal_loader_system.restore_engine.RestoreEngine': ('src/melder/crystallizer/crystal_loader_system/restore_engine.py', 'RestoreEngine', 'class', 488, False),
+    'melder.crystallizer.crystal_loader_system.restore_engine.RestoreReport': ('src/melder/crystallizer/crystal_loader_system/restore_engine.py', 'RestoreReport', 'class', 40, False),
     'melder.crystallizer.crystal_loader_system.user_world_rebuild': ('src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py', 'user_world_rebuild', 'module', 1, False),
     'melder.crystallizer.crystallizer': ('src/melder/crystallizer/crystallizer.py', 'crystallizer', 'module', 1, False),
     'melder.crystallizer.crystallizer.Crystallizer': ('src/melder/crystallizer/crystallizer.py', 'Crystallizer', 'class', 47, False),

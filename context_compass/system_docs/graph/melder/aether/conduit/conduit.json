@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit.py",
- "source_sha256": "2e66bf27d58f7ed76da618a116bde1cb43168b1ce04bdc4ab10e361c07b34387",
+ "source_sha256": "3dea6112a82f7da2d4b838849f53fd2285edf9f5f0b0e1a65c6f7f266914978a",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit": {
@@ -29,7 +29,7 @@
    "label": "Conduit",
    "kind": "class",
    "file": "src/melder/aether/conduit/conduit.py",
-   "lineno": 92,
+   "lineno": 93,
    "bases": [
     "Cleanable"
    ],
@@ -44,6 +44,8 @@
     "begin_transaction",
     "bind",
     "bind_inactive",
+    "borrow_all_indexes",
+    "borrow_all_spell_ids",
     "check_if_bound",
     "check_spell_id",
     "cleanup",
@@ -110,6 +112,7 @@
     "sever_link",
     "snapshot_state",
     "spellbook",
+    "stop_borrowing_all",
     "transaction",
     "transfer_spell_ownership",
     "upgrade_to_normal",
@@ -118,11 +121,11 @@
     "validate_resolution"
    ],
    "shape": {
-    "method_count": 155,
+    "method_count": 159,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "1d448750deea60718caee2e317c635ac455a9c3e07a71eaf0bcffcf999449c5f",
+   "span_sha256": "c6b3f34abe98a689c24ef9dcddf345ce30e4c0ada6cde7915a5989f798278688",
    "role": "Runtime execution scope for spell resolution.",
    "responsibilities": [
     "hosts meld execution",
@@ -176,7 +179,8 @@
     "refuses a transfer target that has ended, is a child conduit, is this conduit itself or stands in another frame (_refuse_transfer_target, 0.2.8358, GitHub #478)",
     "refuses to open a child on a lesser that has ended and is back in its pool (0.2.8363, GitHub #480)",
     "a notch whose research record is refused stands and commits, then raises (0.2.8367, GitHub #402)",
-    "refuses the program's own contract changes on a frame with disable_contract_mutation (_refuse_disabled_contract_mutation, 0.2.8371, GitHub #482)"
+    "refuses the program's own contract changes on a frame with disable_contract_mutation (_refuse_disabled_contract_mutation, 0.2.8371, GitHub #482)",
+    "borrow_all_indexes, borrow_all_spell_ids and stop_borrowing_all (0.2.8385, GitHub #565)"
    ],
    "owns_state": [
     "_meld",
@@ -194,7 +198,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "1d448750deea60718caee2e317c635ac455a9c3e07a71eaf0bcffcf999449c5f"
+   "semantics_authored_against": "c6b3f34abe98a689c24ef9dcddf345ce30e4c0ada6cde7915a5989f798278688"
   }
  },
  "edges_out": [
@@ -357,6 +361,7 @@
   "Type": "typing.Type",
   "ChangeTransactionType": "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_request.transaction_request.ChangeTransactionType",
   "Policies": "melder.aether.conduit.conduit_ward.policies.policies.Policies",
+  "BorrowAllWay": "melder.aether.conduit.conduit_ward.contract.borrow_all_way.BorrowAllWay",
   "DetailReason": "melder.aether.conduit.conduit_ward.contract.detail_reason.DetailReason",
   "SystemState": "melder.aether.spellbook.configuration.system_state.SystemState",
   "Existence": "melder.aether.spellbook.existence.existence.Existence",
