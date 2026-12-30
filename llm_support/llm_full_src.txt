@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: a06481f60c76b61d5ccc542593ea8c7c0cf3aee8736b69abcc91882153aac329
+SOURCE FINGERPRINT: 9a63aba9a91810b9e5650552ec20d8b2cd394467d580b11f4ee329ac4cb54323
 FILE COUNT: 604
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 2a1a7aef5dec8f48caf9a810e43af27b2d4e60b602ef1661547d4b0455ff7ef9
+CONTENT SHA256: a149f79dc43b2d010345a1e177f5a3b9b0f2f04124861353bf59f2e990642163
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8383"
+__version__ = "0.2.8384"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -77840,7 +77840,7 @@ END FILE: src/melder/aether/conduit/meld/creation_context/creation_context_rebui
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/meld.py
-CONTENT SHA256: 590aa08d552caf924e8e02975cb98e182afd7aa5ec099f8cce610c27ab4bbd72
+CONTENT SHA256: b69a4912e58af695f3ef770c6b375ea03a54e03d47bacd1fa0fab6e5a196d870
 SOURCE ENCODING: utf-8
 ================================================================================
 from abc import ABC, abstractmethod
@@ -80665,13 +80665,19 @@ class Meld(Cleanable, ABC):
                 Optional binding name to discriminate multiple spells
                 registered under the same spellframe.
 
+        Contract (GitHub #408):
+            - A class passed as `spell`, or as `spellframe`, is answered only by itself, a version of it or what is
+              bound under it: the address finds the spell, and another class of the same name is not taken
+              (`_is_another_class`).
+
         Returns:
             Spell:
                 The resolved spell configuration object.
 
         Raises:
             KeyError:
-                If no spell can be resolved for the provided inputs.
+                If no spell can be resolved for the provided inputs, or only another class of the asked class's
+                name is bound there.
             ValueError:
                 If resolution key normalization receives no spell identity source.
             RuntimeError:
@@ -80709,7 +80715,41 @@ class Meld(Cleanable, ABC):
 
         lookup_key = (frame_key, bind_key)
         resolved = self._resolve_spell_by_lookup_key(lookup_key)
+        asked = spellframe if spellframe is not None else spell
+        if isinstance(asked, type) and self._is_another_class(resolved, asked):
+            raise KeyError(
+                f"[MELD] No spell found for {asked.__module__}.{asked.__qualname__}: what is bound at "
+                f"frame='{frame_key}', binding='{bind_key}' is not that class. A lookup by class takes only the "
+                "class it passes, or a version of it."
+            )
         return resolved
+
+    @staticmethod
+    def _is_another_class(resolved: Spell, asked: type) -> bool:
+        """
+        Return whether the spell found at a class's name is not that class (GitHub #408).
+
+        Contract:
+            - False when the spell's index has served `asked`: the class itself, a version of it, or a Protocol
+              it is bound under.
+            - Otherwise a spell bound bare is another class, or a function called like it.
+            - A spell bound under a frame is another class only when its index has served a class of the same
+              name, so a string frame spelled like the asked class still reaches its differently named class.
+
+        Args:
+            resolved: The spell the address holds.
+            asked: The class the lookup passed.
+
+        Returns:
+            bool: True when the lookup must find nothing.
+
+        Raises:
+            None.
+        """
+        index = resolved.spell_index
+        if index._has_served_unless_cleaned(asked):
+            return False
+        return resolved.spellframe is None or bool(index._namesakes_unless_cleaned(asked.__name__))
 
     def _resolve_spell_by_id(self, spell_id: str) -> Spell:
         """
@@ -83892,7 +83932,7 @@ END FILE: src/melder/aether/conduit/spell_space/spell_space_thread_state.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/bind/bind.py
-CONTENT SHA256: 9f282cf13eb0a416fc33ea6c9092b48fe8ce65c1c8a4a0a4096f58e32ca23564
+CONTENT SHA256: 7cdacba286031ed4dc5972230480033c6c5bb25da1ba422809b21fba996f862f
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -84859,6 +84899,7 @@ class Bind(Cleanable):
                     # key fails loudly from Spell's signature.
                     **kwargs,
                 )
+                spell_index.remember_classes_of(spell, implemented_protocols)
                 constructed = True
             finally:
                 if not constructed:
@@ -90234,12 +90275,14 @@ END FILE: src/melder/aether/spellbook/bind/spell_code_digest.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/bind/spell_index.py
-CONTENT SHA256: 69c7b5500093c828c2b7bd129191d4cfb8d71c668c886462ee8b5876bed43426
+CONTENT SHA256: 2ba5ecb55eb345eef6018c7a5e5eab2bd46665fd63ba67d42e9091d9fa3a1e66
 SOURCE ENCODING: utf-8
 ================================================================================
+import inspect
 import threading
+import weakref
 from types import TracebackType
-from typing import TYPE_CHECKING, Any, Optional, Dict, Tuple, ClassVar
+from typing import TYPE_CHECKING, Any, Optional, Dict, Tuple, ClassVar, List, Union
 
 # Melder Imports
 from melder.aether.spellbook.spellframe_kind.spellframe_kind import SpellframeKind
@@ -90287,6 +90330,13 @@ class SpellIndex(Cleanable):
           (`bind_inactive`) or moved into it (`add_to_spell_index`). So an
           index's address never moves, a notch only changes which version
           serves it, and a renamed class or a new binding name is a new spell.
+        - THE INDEX REMEMBERS THE CLASSES IT HAS SERVED (GitHub #408, D53):
+          every version that joins adds its class and the Protocol it is bound
+          under (`remember_classes_of`), and nothing is forgotten while the
+          index lives. A class annotation, and a lookup by class, take a spell
+          of this index only for one of those classes, so another class of the
+          same name never arrives in its place, while a new version keeps the
+          consumers of the old ones.
 
     Threading:
         The selected-spell pointer is updated under lock, so a repoint is safe
@@ -90333,6 +90383,7 @@ class SpellIndex(Cleanable):
         "_spells_in_index",    # Set of all member spell ids in this index.
         "_binding_signature",  # (kind, frame_key, binding_key) of the first version's binding, or None.
         "_binding_text",       # That binding as a sentence for refusals, or None.
+        "_served_classes",     # Identity to name of each class its versions answer for (`remember_classes_of`).
     )
 
     def __init__(
@@ -90390,6 +90441,9 @@ class SpellIndex(Cleanable):
         # the index is bound the same way (`check_admits`). Write-once.
         self._binding_signature: Optional[Tuple[str, str, str]] = binding_signature
         self._binding_text: Optional[str] = binding_text
+        # What the versions of this index answer for, each identity with the class's lowercased name: owned here,
+        # grown by `remember_classes_of`, never shrunk.
+        self._served_classes: Dict[Union[Tuple[str, str], weakref.ReferenceType[type]], str] = {}
 
     @classmethod
     def for_binding(
@@ -90551,6 +90605,8 @@ class SpellIndex(Cleanable):
             self._cleaned = True
             self._spells_in_index.clear()
             del self._spells_in_index
+            self._served_classes.clear()
+            del self._served_classes
             del self._selected_spell_id
 
     # ------------------------------------------------------------
@@ -90805,6 +90861,182 @@ class SpellIndex(Cleanable):
             if self._cleaned:
                 return False
             return self._selected_spell_id == spell_id
+
+    def remember_classes_of(self, bound: object, protocols: Tuple[type, ...]) -> None:
+        """
+        Remember the classes that a version of this index answers for.
+
+        Purpose:
+            A class annotation takes the class that it names, or another version from the same index (GitHub #408,
+            D53). The index keeps that memory, so it still answers for a class after the version that had it was
+            cleaned up.
+
+        Contract:
+            - Remembers the bound class, or a supplied object's class, and the Protocol the version is bound under.
+              A function or a lambda answers for no class that an annotation names.
+            - Run wherever a version joins an index: Bind, `add_to_spell_index` (which `bind_inactive` goes
+              through) and `remove_from_spell_index`.
+            - Set semantics; nothing is forgotten while the index lives.
+
+        Args:
+            bound (object): What the joining version binds: a class, a supplied object or a function.
+            protocols (Tuple[type, ...]): The Protocols it is bound under (`Spell.implemented_protocols`).
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: If the object has been cleaned.
+
+        Threading:
+            Updates under `self._lock`.
+        """
+        if inspect.isclass(bound):
+            classes: List[type] = [bound]
+        elif inspect.isroutine(bound):
+            classes = []
+        else:
+            classes = [type(bound)]
+        classes.extend(protocols)
+        self.check_cleaned()
+        with self._lock:
+            self._served_classes.update(
+                (self._class_identity(served), SpellInputUtils.normalize_frame_key(served.__name__))
+                for served in classes
+            )
+
+    @staticmethod
+    def _class_identity(served: type) -> Union[Tuple[str, str], weakref.ReferenceType[type]]:
+        """
+        Return what a class is remembered by.
+
+        Contract:
+            - `(module, qualified name)`, so an edited class bound again is still that class.
+            - A class made inside a function ("<locals>" in its qualified name) is the class itself, held weakly:
+              two made by one function share both.
+
+        Args:
+            served (type): The class.
+
+        Returns:
+            Union[Tuple[str, str], weakref.ReferenceType[type]]: The identity.
+        """
+        if "<locals>" in served.__qualname__:
+            return weakref.ref(served)
+        return served.__module__, served.__qualname__
+
+    def _has_served_unless_cleaned(self, asked: type) -> bool:
+        """
+        Internal
+
+        Return whether a version of this index is, or is bound under, `asked`, answering False once cleaned.
+
+        Contract:
+            - Reads what `remember_classes_of` keeps, so a version that was cleaned up still counts.
+            - For walks over indexes the caller neither owns nor locks, as `_has_spell_unless_cleaned`.
+
+        Args:
+            asked (type): The class an annotation names or a lookup passes.
+
+        Returns:
+            bool: True when this index has served `asked`.
+
+        Threading:
+            Reads under `self._lock`.
+        """
+        identity = self._class_identity(asked)
+        with self._lock:
+            if self._cleaned:
+                return False
+            return identity in self._served_classes
+
+    def _namesakes_unless_cleaned(self, name: str) -> Tuple[str, ...]:
+        """
+        Internal
+
+        Return the served classes called `name`, capital letters aside, as "module.qualname"; empty once cleaned.
+
+        Purpose:
+            Tells a stranger of the same name apart from a differently named class that a string frame spells like
+            the one asked for, which a lookup by class still reaches, and names the stranger in an error.
+
+        Args:
+            name (str): A class name.
+
+        Returns:
+            Tuple[str, ...]: The matching classes in order; empty when none, or once cleaned.
+
+        Threading:
+            Reads under `self._lock`.
+        """
+        wanted = SpellInputUtils.normalize_frame_key(name)
+        found: List[str] = []
+        with self._lock:
+            if self._cleaned:
+                return ()
+            for identity, served_name in self._served_classes.items():
+                if served_name != wanted:
+                    continue
+                if isinstance(identity, tuple):
+                    module, qualified = identity
+                else:
+                    served = identity()
+                    if served is None:
+                        continue
+                    module, qualified = served.__module__, served.__qualname__
+                found.append(f"{module}.{qualified}")
+        return tuple(sorted(found))
+
+    def _served_classes_for_record(self) -> List[List[str]]:
+        """
+        Internal
+
+        Return the classes this index has served that a loaded world can name, for its record (GitHub #408).
+
+        Contract:
+            - One `[module, qualified name, lowercased name]` row per class remembered by name, sorted.
+            - A class made inside a function has no row: a loaded world can't find it again.
+
+        Returns:
+            List[List[str]]: The rows; empty once cleaned.
+
+        Threading:
+            Reads under `self._lock`.
+        """
+        with self._lock:
+            if self._cleaned:
+                return []
+            return sorted(
+                [identity[0], identity[1], name]
+                for identity, name in self._served_classes.items() if isinstance(identity, tuple)
+            )
+
+    def _remember_recorded_classes(self, rows: List[List[str]]) -> None:
+        """
+        Internal
+
+        Remember the classes a record holds for this index, the ones a removed version had among them (GitHub #408).
+
+        Contract:
+            - Takes the rows of `_served_classes_for_record`; a record that predates them gives none.
+            - Set semantics, as `remember_classes_of`.
+
+        Args:
+            rows (List[List[str]]): `[module, qualified name, lowercased name]` rows.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: If the object has been cleaned.
+
+        Threading:
+            Updates under `self._lock`.
+        """
+        self.check_cleaned()
+        with self._lock:
+            for module, qualified, name in rows:
+                self._served_classes[(module, qualified)] = name
 
     def is_empty(self) -> bool:
         """
@@ -122544,7 +122776,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_2.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_3.py
-CONTENT SHA256: 4594bf92c3a743ccd6d725f91e4172b0a362cb3bdf12262870fedb76d1ca7b99
+CONTENT SHA256: 4aa89ccb777be6c0d2bc264a4d274ae05580f9181dbb369417c3a044e41a7150
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -122632,9 +122864,12 @@ class CompilerPhase3:
           `_spell_keys_for` decides which spell keys that key is compared
           against - a class with type keys, a Protocol with the contracts bind
           recorded, a name with type and contract keys on a single socket and
-          with address labels on a collection. No identity comparison: a
-          `TYPE_CHECKING`-only annotation (a string at runtime) resolves
-          exactly as the class object does.
+          with address labels on a collection. The name finds the candidates
+          and the index answers only for its own (GitHub #408, D53): a class or
+          a Protocol annotation keeps a candidate whose index has served that
+          class or Protocol (`_of_the_asked_class`), so another class of the
+          same name is never taken; a `TYPE_CHECKING`-only annotation (a string
+          at runtime) has no class to compare and goes by the name.
         - A class lookup reaches only a spell bound bare - no spellframe and
           the default binding (`_answers_class_lookup`; 2026-11-07, the owner's
           rulings E1-E3: Autofac's rule that a declared service hides the
@@ -123333,6 +123568,29 @@ class CompilerPhase3:
         ordered = sorted(collected.values(), key=lambda record: record[0])
         return {record[2]: record[3] for record in ordered}
 
+    def _of_the_asked_class(self, annotation: Any, candidates: Dict[Any, Spell]) -> Dict[Any, Spell]:
+        """
+        Keep the candidates whose index has served the class or Protocol the annotation is.
+
+        Contract (GitHub #408, D53):
+            - The annotation's name finds the candidates (`_spell_keys_for`); the index answers only for its own: a
+              class or a Protocol annotation keeps an index that has had that class, or that Protocol, as a version's
+              class or frame (`SpellIndex._has_served_unless_cleaned`), so a new version keeps the consumers of the
+              old one and another class of the same name is left out.
+            - A name annotation keeps every candidate: there is no class to compare.
+            - Keeps the candidates' order.
+
+        Args:
+            annotation: The normalized annotation.
+            candidates: `spell_index` to spell, as the key lookup returned them.
+
+        Returns:
+            Dict[Any, Spell]: The candidates kept.
+        """
+        if self._annotation_kind(annotation) == self._KIND_NAME:
+            return candidates
+        return {index: spell for index, spell in candidates.items() if index._has_served_unless_cleaned(annotation)}
+
     def _resolve_single_by_annotation(
             self,
             spell: Spell,
@@ -123398,6 +123656,7 @@ class CompilerPhase3:
                         require_class_spell=True,
                 ):
                     candidates[index] = spell_obj
+        candidates = self._of_the_asked_class(annotation, candidates)
 
         resolvable_candidates = {
             index: candidate for index, candidate in candidates.items() if candidate.resolvable
@@ -123464,6 +123723,7 @@ class CompilerPhase3:
                 ):
                     candidates[index] = spell_obj
 
+        candidates = self._of_the_asked_class(annotation, candidates)
         return {index: candidate for index, candidate in candidates.items() if candidate.resolvable}
 
     def _hidden_class_candidates(
@@ -123494,7 +123754,9 @@ class CompilerPhase3:
             - Otherwise the spells whose `_hidden_type_key` equals the
               annotation's key: from the `by_hidden_type` bucket on the index
               path, from a scan of `_iter_all_spells` on the scan path - one
-              predicate, so both paths return the same candidates.
+              predicate, so both paths return the same candidates. For a class
+              annotation, only those whose index has served that class
+              (GitHub #408), which leaves a function of the class's name out.
             - Single socket (`collection=False`): method and lambda spells are
               dropped, as the resolver drops them; non-resolvable framed
               definitions count (the owner's D5). Collection: only resolvable
@@ -123523,6 +123785,9 @@ class CompilerPhase3:
                 (index, spell_obj) for index, spell_obj in self._iter_all_spells(spellbook)
                 if self._hidden_type_key(spell_obj) == key
             ]
+        if kind == self._KIND_TYPE:
+            # Only the class that was asked for is hidden: another class of its name is no candidate (#408).
+            pairs = [(index, spell_obj) for index, spell_obj in pairs if index._has_served_unless_cleaned(annotation)]
         kept: List[Tuple[SpellIndex, Spell]] = []
         for index, spell_obj in pairs:
             if collection:
@@ -138842,7 +139107,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/s
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/structural_snapshot/structural_snapshot.py
-CONTENT SHA256: db98bc2586989ffcffbdb0b6f00bc92bbb6814cbdd2bb012a256d8d72ac52d02
+CONTENT SHA256: 768eda08943b784d1fc609067ac983b5ea69201980b91682e79b188975c15c5a
 SOURCE ENCODING: utf-8
 ================================================================================
 import hashlib
@@ -139060,6 +139325,90 @@ class StructuralSnapshot:
         }
 
     @staticmethod
+    def _made_classes_asked_for(requirements: "SpellRequirements") -> List[type]:
+        """
+        Internal
+
+        Return the classes a spell's annotations name that were made inside a function, in parameter order.
+
+        Args:
+            requirements:
+                The spell's bind-time requirements.
+
+        Returns:
+            List[type]:
+                Each such class, a list's element included.
+        """
+        asked: List[type] = []
+        matching = CompilerPhase3()
+        for parameter in requirements.parameters:
+            for written in (parameter.annotation, parameter.collection_element_annotation):
+                annotation = matching._normalize_annotation_for_matching(written)
+                if isinstance(annotation, type) and "<locals>" in annotation.__qualname__:
+                    asked.append(annotation)
+        return asked
+
+    @staticmethod
+    def _providers_of_made_classes(spells: List["Spell"]) -> Dict[type, str]:
+        """
+        Internal
+
+        Say which spells are, or are bound under, each class that was made inside a function.
+
+        Contract:
+            - A spell answers with its bound class, a supplied object's class and the Protocols it is bound under;
+              the ids are joined in order, so the answer is the same in every process.
+
+        Args:
+            spells:
+                The owned and borrowed spells of one Book.
+
+        Returns:
+            Dict[type, str]:
+                The spell ids by class.
+        """
+        providers: Dict[type, List[str]] = {}
+        for spell in spells:
+            bound = spell.spell
+            for served in (bound if isinstance(bound, type) else type(bound), *spell.implemented_protocols):
+                if "<locals>" in served.__qualname__:
+                    providers.setdefault(served, []).append(spell.spell_id)
+        return {served: "+".join(sorted(ids)) for served, ids in providers.items()}
+
+    @staticmethod
+    def _made_class_line(spells: List["Spell"]) -> str:
+        """
+        Internal
+
+        Say which spells each class made inside a function is, for every parameter that names one (GitHub #408).
+
+        Purpose:
+            Two classes of one function share module and qualified name, so a parameter's meaning can't tell which of
+            them a spell is, and a plan saved for one could be replayed for the other.
+
+        Args:
+            spells:
+                The owned and borrowed spells of one Book.
+
+        Returns:
+            str:
+                One part per such parameter, in order; "" when no parameter names a made class.
+        """
+        asked: List[Tuple[str, int, type]] = []
+        for spell in spells:
+            requirements = StructuralSnapshot.bind_time_requirements(spell)
+            # The meaning spells each asked class with its qualified name, so only a made class has "<locals>" in it.
+            if requirements is None or "<locals>" not in requirements.meaning:
+                continue
+            made = StructuralSnapshot._made_classes_asked_for(requirements)
+            asked.extend((spell.spell_id, position, served) for position, served in enumerate(made))
+        if not asked:
+            return ""
+        providers = StructuralSnapshot._providers_of_made_classes(spells)
+        return ",".join(sorted(f"{spell_id}:{position}={providers.get(served, '-')}"
+                               for spell_id, position, served in asked))
+
+    @staticmethod
     def _world_entry(spell: Spell) -> str:
         """
         Internal
@@ -139092,7 +139441,9 @@ class StructuralSnapshot:
         Digest the world inputs that a plan of this Book is made from.
 
         Contract:
-            - SHA-256 hex over three lines: `pool:` and the sorted entries
+            - SHA-256 hex over three lines, and a fourth, `made:`, when a
+              parameter names a class made inside a function
+              (`_made_class_line`, GitHub #408): `pool:` and the sorted entries
               (`_world_entry`) of `spellbook._spell_id_pool`,
               `posture:` and the frame posture name (`system_state`, empty when
               no frame configuration is bound), and `borrowed:` and the sorted
@@ -139114,17 +139465,18 @@ class StructuralSnapshot:
             str:
                 Hex digest.
         """
-        pool_entries = sorted(StructuralSnapshot._world_entry(spell) for spell in spellbook._spell_id_pool.values())
+        pool = list(spellbook._spell_id_pool.values())
+        lent = [borrowed for by_index in spellbook._contracted_spells.values() for borrowed in by_index.values()]
+        pool_entries = sorted(StructuralSnapshot._world_entry(spell) for spell in pool)
         frame_configuration = spellbook._aetheric_frame_configuration
         posture = "" if frame_configuration is None else frame_configuration.system_state.name
-        borrowed_entries: set[str] = set()
-        for by_index in spellbook._contracted_spells.values():
-            for borrowed in by_index.values():
-                borrowed_entries.add(StructuralSnapshot._world_entry(borrowed))
+        borrowed_entries: set[str] = {StructuralSnapshot._world_entry(borrowed) for borrowed in lent}
+        made = StructuralSnapshot._made_class_line(pool + lent)
         text = "\n".join((
             "pool:" + ",".join(pool_entries),
             "posture:" + posture,
             "borrowed:" + ",".join(sorted(borrowed_entries)),
+            *(("made:" + made,) if made else ()),
         ))
         return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
@@ -147093,7 +147445,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/validation/strategies/annot
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/validation/strategies/binding_resolution_cycle_strategy.py
-CONTENT SHA256: 99ceb2a6945c82490a14ca3eb196acf15ec00cb70ece31b8a9f52e172f612a13
+CONTENT SHA256: 0545eac8f926c6f40820590c40aff624e8b4e0c039869e433a583c78445e1b00
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Dict, List, Optional, Set, Tuple
@@ -147293,7 +147645,9 @@ class BindingResolutionCycleStrategy(SpellValidationStrategy):
             - The result is treated as immutable by all consumers; pass-cache
               reuse depends on that.
             - Consults durable Phase-3 topology when present to exclude required
-              supplied and unresolved inputs. Before topology exists, declaration-only analysis
+              supplied and unresolved inputs, and lists that gathered nothing: the edges go by
+              name, and an empty list may name a class that Phase 3 left out as another one of
+              the same name (GitHub #408). Before topology exists, declaration-only analysis
               remains available; non-resolvable constructors never contribute edges.
         Args:
             spellbook: Owning Spellbook whose local pool should be modeled.
@@ -147333,6 +147687,8 @@ class BindingResolutionCycleStrategy(SpellValidationStrategy):
                         socket.socket_kind is SocketKind.OVERRIDE_REQUIRED
                         or socket.socket_kind is SocketKind.UNRESOLVED_INPUT
                         or socket.socket_kind is SocketKind.AMBIGUOUS_INPUT
+                        or (socket.socket_kind is SocketKind.NORMAL and socket.is_collection
+                            and not socket.target_spell_ids)
                         for socket in topology.get_sockets_for_param(param.name)
                 ):
                     continue
@@ -151497,7 +151853,7 @@ END FILE: src/melder/aether/spellbook/spellbinder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook.py
-CONTENT SHA256: 07784653d602f55c698f570e52288d6855751c2292ee207afdba5f25c911b72c
+CONTENT SHA256: 2ed2e769fcde50181f0741468f4889a022690c482dc0c40b39b597bf1ddfd1d2
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -157062,6 +157418,7 @@ class Spellbook(Cleanable):
         with self._lock:
             source_index.remove_member(spell_id)
             target_index.add_member(spell_id)
+            target_index.remember_classes_of(spell.spell, spell.implemented_protocols)
             spell.spell_index = target_index
             source_emptied = source_index.is_empty()
         # The gate follows the index (spell_cleanup_route_2026_11_30): re-pointed after the Book-locked move and
@@ -157388,6 +157745,7 @@ class Spellbook(Cleanable):
                 spell_name=spell.spell_name,
                 binding_name=spell.binding_name,
             )
+            new_index.remember_classes_of(spell.spell, spell.implemented_protocols)
             source_index.remove_member(spell_id)
             spell.spell_index = new_index
         # The gate follows the index (spell_cleanup_route_2026_11_30): after the Book-locked move, the version is
@@ -183119,7 +183477,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/graft_runner.py
-CONTENT SHA256: 1d7ba28dccd9322a14ece1389c59e7df16ff15d0dcd10076b84b07450e12c9e7
+CONTENT SHA256: 1d073f4232ef1ec9db9e9b174d8e2e5dbd425bd8544e97a4ec641c0c476c1fd8
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -183417,6 +183775,8 @@ class GraftRunner(Cleanable):
             parked, selection_adopted = self._merge_members(
                 selected_id, members, host_conduit, shortfalls
             )
+            # The merged versions bring what their index had served (GitHub #408).
+            self._merge_into_index._remember_recorded_classes(index_payload.get("served_classes", []))
             return {
                 "status": "complete",
                 "recorded_index_id": str(self._record.get("index_id")),
@@ -183438,6 +183798,9 @@ class GraftRunner(Cleanable):
         live_index, bound = self._bind_selected(
             str(selected_id), members, shortfalls
         )
+        if live_index is not None:
+            # What the captured index had served, a removed version's class among it (GitHub #408).
+            live_index._remember_recorded_classes(index_payload.get("served_classes", []))
         parked = self._park_members(
             str(selected_id), members, host_conduit, shortfalls, live_index
         )
@@ -185225,7 +185588,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/load_plan.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/restore_engine.py
-CONTENT SHA256: 03eb45596e0b95de112f61428e54a6ed2e23d6fecdfef1dcc5e5b8ef57038de3
+CONTENT SHA256: ae452a660bf42904ee950008d0825ce6ea455986effdf5f05d14d3e9b1ab931e
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -187770,6 +188133,10 @@ class RestoreEngine(Cleanable):
             self._report.map_identity(
                 recorded_index_id, live_spell.spell_index.id
             )
+            # Before conjure wires the consumers: what the index had served, a removed version's class among it.
+            live_spell.spell_index._remember_recorded_classes(
+                self._indexes.get(recorded_index_id, {}).get("served_classes", [])
+            )
 
     def _bind_one_staged(
             self,
@@ -188898,7 +189265,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystallizer.py
-CONTENT SHA256: 1eb5c8a2580f05192e6ac8d9226e078a2c309b800bd38a9d3faed06b61a8440a
+CONTENT SHA256: 4193ce14caec0b7f0c66f5a50a83593a233cf93f69171374aaf3f2257275a973
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -190339,6 +190706,7 @@ class Crystallizer(Cleanable):
             spellbook_id=spellbook_id,
             selected_spell_id=spell_index.selected_spell_id,
             member_spell_ids=list(spell_index._spells_in_index),
+            served_classes=spell_index._served_classes_for_record(),
         )
 
     def emit_spell_index_removed(self, index_id: str) -> None:
@@ -195816,7 +196184,7 @@ END FILE: src/melder/crystallizer/crystals/spell_crystal.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystals/spell_index_crystal.py
-CONTENT SHA256: 5655d0b89fa099f9849aaab6f42fb3744f621b10a3f3364839ed08d39a6e9b6a
+CONTENT SHA256: 895722b05e7737f13d8a837281e514b01e9c6163b344dc11eae8885726bee00f
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import List, Optional
@@ -195833,7 +196201,9 @@ class SpellIndexCrystal(Cleanable):
         (which parked members sit in which SpellIndex, and which member is
         selected) is index-owned state. This twin records it so restore can
         regroup staged members onto the right SpellIndex and transfer of
-        ownership can re-anchor a moved index under its new spellbook.
+        ownership can re-anchor a moved index under its new spellbook. It also
+        records the classes the index has served (GitHub #408), so a loaded
+        world keeps the consumers of a version that was removed before the save.
 
     Guidance:
         Treat `index_id` as a record-local grouping key, not durable identity.
@@ -195850,6 +196220,8 @@ class SpellIndexCrystal(Cleanable):
           (emitted, never rehydrated; restore mints fresh identities).
         - Member/selected ids are spell SHA256s: stable cross-session
           coordinates.
+        - `served_classes` rows are `[module, qualified name, lowercased
+          name]`; a class made inside a function has none.
 
     Threading:
         Immutable after construction; safe to share across threads.
@@ -195895,6 +196267,7 @@ class SpellIndexCrystal(Cleanable):
         "_spellbook_id",
         "_selected_spell_id",
         "_member_spell_ids",
+        "_served_classes",
     ]
 
     def __init__(
@@ -195903,6 +196276,7 @@ class SpellIndexCrystal(Cleanable):
             spellbook_id: str,
             selected_spell_id: Optional[str],
             member_spell_ids: List[str],
+            served_classes: Optional[List[List[str]]] = None,
     ) -> None:
         """
         Initialize one index twin from live index truth.
@@ -195916,6 +196290,9 @@ class SpellIndexCrystal(Cleanable):
                 SHA of the active member, or None when headless.
             member_spell_ids:
                 SHAs of every member (active + parked), detached copy.
+            served_classes:
+                The classes the index has served, as
+                `SpellIndex._served_classes_for_record` rows; None for none.
 
         Returns:
             None.
@@ -195925,6 +196302,7 @@ class SpellIndexCrystal(Cleanable):
         self._spellbook_id: str = spellbook_id
         self._selected_spell_id: Optional[str] = selected_spell_id
         self._member_spell_ids: List[str] = list(member_spell_ids)
+        self._served_classes: List[List[str]] = [list(row) for row in served_classes or []]
 
     def cleanup(self) -> None:
         """
@@ -195942,6 +196320,8 @@ class SpellIndexCrystal(Cleanable):
         self._cleaned = True
         self._member_spell_ids.clear()
         del self._member_spell_ids
+        self._served_classes.clear()
+        del self._served_classes
         del self._index_id
         del self._spellbook_id
         del self._selected_spell_id
@@ -195985,8 +196365,8 @@ class SpellIndexCrystal(Cleanable):
               a full membership + selection snapshot (replace-on-emit).
 
         Returns:
-            dict: twin_kind, index identity, owner edge, selection, and a
-            copied member list.
+            dict: twin_kind, index identity, owner edge, selection, a
+            copied member list and copied served-class rows.
         """
         self.check_cleaned()
         return {
@@ -195995,6 +196375,7 @@ class SpellIndexCrystal(Cleanable):
             "spellbook_id": self._spellbook_id,
             "selected_spell_id": self._selected_spell_id,
             "member_spell_ids": list(self._member_spell_ids),
+            "served_classes": [list(row) for row in self._served_classes],
         }
 ================================================================================
 END FILE: src/melder/crystallizer/crystals/spell_index_crystal.py
@@ -199999,7 +200380,7 @@ END FILE: src/melder/crystallizer/persistence/persistence_system.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/persistence/record_version.py
-CONTENT SHA256: e623e928cbad60ff8ed38157d58bf4ec12a8e3e02723e7dfed294908eda3a261
+CONTENT SHA256: af3a404ef785b5468c623a0514689b96f9e4e9236e893b1da116904616408e76
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -200117,7 +200498,10 @@ class RecordVersion:
     # Checkpoints of major 5 are still read as the parts that they are, and written out again under their own version.
     # Formations and index grafts carry the same number, so an older version refuses the new ones, too, although their
     # shape hasn't changed.
-    CURRENT: ClassVar[str] = "6.0.0"
+    # Minor 6.1 (2026-12-30, #408) adds a spell index's `served_classes`, the classes its versions have answered for,
+    # so a loaded world or a graft keeps the consumers of a version that was removed; 6.0 readers ignore it, and a
+    # 6.0 record loads with the classes of the versions it holds.
+    CURRENT: ClassVar[str] = "6.1.0"
     OLDEST_READABLE_MAJOR: ClassVar[int] = 5
     WHOLE_CHECKPOINT_MAJOR: ClassVar[int] = 6
     KEY: ClassVar[str] = "record_version"
@@ -294361,7 +294745,7 @@ END FILE: src/melder/utilities/caching_system/asset_cache.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/caching_system/caching_system.py
-CONTENT SHA256: c4f99511d7ce9ecf572d7d66a8c15221becba1809a910e2c300c91d7b5cdec13
+CONTENT SHA256: 40a1f55a83b8b9605fc80a2dd124bdb92a356d6d258d8b51b842876aff2f7512
 SOURCE ENCODING: utf-8
 ================================================================================
 import hashlib
@@ -294654,6 +295038,10 @@ class CachingSystem(Cleanable):
     # GitHub #484). A file that was damaged inside could still be decoded, and
     # then `conjure` or the first meld raised. A release change already
     # cold-starts every bundle (version 9); the bump records why.
+    # Version 30 retires bundles compiled while a class annotation went by the
+    # class's name alone (GitHub #408): their structural rows replay a provider
+    # of another class of the same name. A release change already cold-starts
+    # every bundle (version 9); the bump records why.
     CACHE_VERSION_HISTORY: ClassVar[Mapping[int, str]] = MappingProxyType({
         1: "legacy_executor_payloads",
         2: "decoded_manifest_package_payloads",
@@ -294684,6 +295072,7 @@ class CachingSystem(Cleanable):
         27: "class_lookup_hidden_providers",
         28: "world_stamp_parameter_meanings",
         29: "checksum_at_the_end",
+        30: "class_lookup_by_identity",
     })
     CURRENT_VERSION: ClassVar[int] = max(CACHE_VERSION_HISTORY)
     # The bytes that a SHA-256 digest takes at the end of the file.
@@ -297442,19 +297831,20 @@ END FILE: src/melder/utilities/custom_exceptions/storage_folder_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/custom_exceptions/unresolved_input_error.py
-CONTENT SHA256: 6b0486ca6ea6c79c79bc8f77e97cdd3a1742b2f84e3b32f671448e3ac8487fb2
+CONTENT SHA256: 5ffc025ba906c4832f512a84e998976d187a167bb7e4d798c1f9e59622f801ee
 SOURCE ENCODING: utf-8
 ================================================================================
 import annotationlib
 import inspect
 import types
 import typing
-from typing import TYPE_CHECKING, Any, Collection, Dict, List, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Any, Collection, Dict, List, Optional, Set, Tuple, Union
 
 from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
 from melder.aether.conduit.meld.contracts.spell_map import SpellMap
 from melder.aether.spellbook.spell_compiler.dag.socket_kind import SocketKind
 from melder.aether.spellbook.spell_compiler.phases.compiler_phase_3 import CompilerPhase3
+from melder.aether.spellbook.spell_compiler.structural_snapshot.structural_snapshot import StructuralSnapshot
 from melder.aether.spellbook.spell_compiler.validation.hidden_provider_report import HiddenProviderReport
 from melder.aether.spellbook.spell_types.spell_types import SpellType
 from melder.utilities.custom_exceptions.meld_execution_error import MeldExecutionError
@@ -297524,6 +297914,8 @@ class UnresolvedInputError(MeldExecutionError):
           A socket whose Phase 3 recorded such candidates refuses its spell in
           Phase 4 (HIDDEN_PROVIDER), so this arises with candidates only where
           they appeared after the consumer compiled and nothing re-gated it.
+          When the class asked for is not bound but another class of its name is,
+          the text names both with their modules (GitHub #408).
 
     Owned State:
         - Inherited `spell_id`, `spell_name`, `node_id`, `param_name`, `inner`.
@@ -297825,8 +298217,14 @@ class UnresolvedInputError(MeldExecutionError):
             )
         else:
             expected_type = cls._constructor_expected_type(spell, first)
-            candidates = cls._hidden_candidates(spell, cls._constructor_annotation(spell, first))
+            annotation = cls._constructor_annotation(spell, first)
+            asked = cls._asked_class(spell, first, annotation)
+            candidates = cls._hidden_candidates(spell, annotation, asked)
             message = cls._class_lookup_message(consumer, param_name, expected_type, candidates)
+            if not candidates and asked is not None:
+                namesakes = cls._namesakes(spell, asked)
+                if namesakes:
+                    message = cls._another_class_message(consumer, param_name, asked, namesakes)
         if len(missing) > 1:
             others = ", ".join(repr(socket.param_name) for socket in missing[1:])
             message += f" Also not supplied: {others}."
@@ -298013,7 +298411,93 @@ class UnresolvedInputError(MeldExecutionError):
         return "an unregistered type"
 
     @staticmethod
-    def _hidden_candidates(spell: Spell, annotation: object) -> List[Dict[str, Optional[str]]]:
+    def _asked_class(spell: Spell, socket: SpellSocketDescriptor, annotation: object) -> Optional[type]:
+        """
+        Return the class a parameter's annotation is, or None when only a name is known.
+
+        Contract:
+            - The signature's own annotation when it is a class; for text, what Phase 1 read it as.
+
+        Args:
+            spell: The consumer whose construction failed.
+            socket: The first missing socket.
+            annotation: Its annotation in the signature (`_constructor_annotation`).
+
+        Returns:
+            Optional[type]: The class, without "Optional"; None for a name, or when Phase 1's reading is gone.
+        """
+        if annotation is inspect.Parameter.empty:
+            return None
+        written = CompilerPhase3()._normalize_annotation_for_matching(annotation)
+        if isinstance(written, type):
+            return written
+        with spell._spellbook._aetheric_frame._running_checks.registered():
+            requirements = StructuralSnapshot.bind_time_requirements(spell)
+            if requirements is None:
+                return None
+            for parameter in requirements.parameters:
+                if parameter.name == socket.param_name:
+                    annotation = CompilerPhase3()._normalize_annotation_for_matching(parameter.annotation)
+                    return annotation if isinstance(annotation, type) else None
+        return None
+
+    @staticmethod
+    def _namesakes(spell: Spell, asked: type) -> Tuple[str, ...]:
+        """
+        Find, live, the classes bound under the asked class's name that are not that class (GitHub #408).
+
+        Contract:
+            - Looks in the consumer's Spellbook pool, under the class name or, for a Protocol, under the Protocols the
+              spells are bound under; a spell whose index has served `asked` doesn't count.
+            - Failure path only; walks a copy of the pool as a running check of the frame, like `_hidden_candidates`.
+
+        Args:
+            spell: The consumer whose construction failed.
+            asked: The class its parameter names.
+
+        Returns:
+            Tuple[str, ...]: "module.qualname" of each, in order; empty when nothing shares the name.
+        """
+        key = CompilerPhase3._annotation_key(asked)
+        contract = CompilerPhase3._annotation_kind(asked) == CompilerPhase3._KIND_CONTRACT
+        found: Set[str] = set()
+        with spell._spellbook._aetheric_frame._running_checks.registered():
+            for pooled in spell._spellbook._spell_id_pool.copy().values():
+                keys = (CompilerPhase3._spell_contract_keys(pooled) if contract
+                        else (CompilerPhase3._spell_type_key(pooled),))
+                if key in keys and not pooled.spell_index._has_served_unless_cleaned(asked):
+                    found.update(pooled.spell_index._namesakes_unless_cleaned(asked.__name__))
+        return tuple(sorted(found))
+
+    @staticmethod
+    def _another_class_message(consumer: str, param_name: str, asked: type, namesakes: Tuple[str, ...]) -> str:
+        """
+        Word the error for a parameter whose class is not bound while another class of its name is.
+
+        Args:
+            consumer: The consumer's spell name.
+            param_name: The first missing parameter.
+            asked: The class its annotation names.
+            namesakes: The other classes of that name, as "module.qualname".
+
+        Returns:
+            str: The message, without the "Also not supplied" tail.
+        """
+        return (
+            f"{consumer}.{param_name} expects {asked.__module__}.{asked.__qualname__}, but what is bound under that "
+            f"name is another class ({', '.join(namesakes)}). A class annotation takes the class it names, or a "
+            f"version of it. Supply it with override={{{param_name!r}: ...}} when melding {consumer}, a path key "
+            f"ending in '>{param_name}' (or '**{param_name}') when {consumer} is built as a dependency, or bind "
+            f"{asked.__qualname__} from {asked.__module__} (under a binding name, asked for with SpellMap, while the "
+            "other one keeps the plain name)."
+        )
+
+    @staticmethod
+    def _hidden_candidates(
+            spell: Spell,
+            annotation: object,
+            asked: Optional[type],
+    ) -> List[Dict[str, Optional[str]]]:
         """
         Find, live, the spells of a class lookup's class that the lookup cannot reach.
 
@@ -298032,7 +298516,8 @@ class UnresolvedInputError(MeldExecutionError):
               `CompilerPhase3._hidden_type_key` equals the annotation's key (the
               single-socket rule: method and lambda spells excluded), one per
               SpellIndex under its selected id, described by
-              `HiddenProviderReport.describe` in id order.
+              `HiddenProviderReport.describe` in id order. When the class is
+              known, only spells whose index has served it (GitHub #408).
             - Iterates a copy of the pool: a concurrent bind may change the live
               dict, which this failure path does not lock. The walk is registered
               as a running check of the frame, so no spell in the copy is taken
@@ -298043,6 +298528,7 @@ class UnresolvedInputError(MeldExecutionError):
         Args:
             spell: The consumer whose construction failed.
             annotation: The first missing parameter's annotation (`_constructor_annotation`).
+            asked: The class that annotation is (`_asked_class`), or None.
 
         Returns:
             List[Dict[str, Optional[str]]]: The described candidates, possibly empty.
@@ -298062,7 +298548,9 @@ class UnresolvedInputError(MeldExecutionError):
                         SpellType.LAMBDA_METHOD_WITH_BINDING_NAME,
                 ):
                     continue
-                if CompilerPhase3._hidden_type_key(pooled) == key:
+                if CompilerPhase3._hidden_type_key(pooled) != key:
+                    continue
+                if asked is None or pooled.spell_index._has_served_unless_cleaned(asked):
                     found[pooled.spell_index.selected_spell_id] = pooled
             return [HiddenProviderReport.describe(spell_id, found[spell_id]) for spell_id in sorted(found)]
 ================================================================================

@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 8b1e89a9ddc20b6da95befa9d80e0b1330b9d9491da0367632e1371828f49c1c
-FILE COUNT: 1366
+SOURCE FINGERPRINT: 69c756387d829c37f1065fd47e25f75b4259dbdea24a2b098284356a93873dbd
+FILE COUNT: 1369
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -2689,7 +2689,7 @@ END FILE: tests/_older_checkpoints_support.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/_one_active_spell_per_address_support.py
-CONTENT SHA256: 711fc15f3f0f04bac7a04f297836565d2ab2a21e33a9837824198bb85cb446da
+CONTENT SHA256: d972f822f07409f26459ffe63eee1f502e21a324943ba9d0b18e0c5c0b94ce72
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -3034,7 +3034,9 @@ def address_shape(label: str) -> AddressShape:
             "S-protocol-homonym", ("greeter", "__default__"),
             {"first": (AlphaGreeter, Greeter), "second": (BetaGreeter, _TwinScope.Greeter),
              "third": (GammaGreeter, Greeter)},
-            {"spellframe": Greeter}, None,
+            # By the name: the two Protocols share the address, and a lookup by one Protocol object takes only what
+            # is bound under that one (GitHub #408).
+            {"spellframe": "Greeter"}, None,
         ),
         "N-scope": AddressShape(
             "N-scope", ("report", "__default__"),
@@ -81823,6 +81825,531 @@ def test_binds_of_circles_beside_each_other_get_the_ids_of_a_fresh_digest() -> N
 END FILE: tests/component/melder/spellbook/test_spellbook_component_circle_binds.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_class_identity.py
+CONTENT SHA256: f74ae38d2cdc27f87e13a956b488d1266a1fc0af241e2a48db0a3f5083ec24d1
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component tests - a class annotation takes the class that it names, or another version from the same index (#408).
+
+The class's name alone used to decide, so another class of that name arrived without an error. The numbered cases are
+those of the design, `constructor_parameters.md`, "What counts as that class"; its tenth, the time of a warm meld, is
+measured apart.
+"""
+import sys
+import types
+from typing import Any, Callable, Iterator, List, Optional, Tuple
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.existence.existence import Existence
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.nexus.nexus import Nexus
+from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
+from melder.utilities.custom_exceptions.unresolved_input_error import UnresolvedInputError
+from tests._linked_roots_support import World, pull
+
+
+def _reset_world() -> None:
+    """Replace the process singletons with a fresh Aether and Nexus."""
+    Nexus._reset_singleton_for_tests()
+    Aether._reset_singleton_for_tests()
+    aether = Aether()
+    Spellbook._aether = aether
+    Conduit._aether = aether
+
+
+@pytest.fixture(autouse=True)
+def isolated_worlds() -> Iterator[None]:
+    """Give each case a fresh world and leave a fresh one behind."""
+    _reset_world()
+    yield
+    _reset_world()
+
+
+class Modules:
+    """Modules of the program, written from source and taken out again after the test."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Keep the patcher that removes the modules."""
+        self._monkeypatch = monkeypatch
+
+    def write(self, name: str, source: str) -> types.ModuleType:
+        """Make a module from source and let it be imported by its name."""
+        module = types.ModuleType(name)
+        self._monkeypatch.setitem(sys.modules, name, module)
+        exec(source, module.__dict__)
+        return module
+
+
+POOL = "class Pool:\n    pass\n"
+STORE = "from work_pools import Pool\nclass Store:\n    def __init__(self, *, pool: Pool):\n        self.pool = pool\n"
+CONTRACT = "from typing import Protocol\nclass Greets(Protocol):\n    def greet(self) -> str: ...\n"
+SPEAKERS = ("class Speaker:\n    def greet(self) -> str:\n        return 'hi'\n"
+            "class Talker:\n    def greet(self) -> str:\n        return 'yo'\n")
+
+
+@pytest.fixture()
+def modules(monkeypatch: pytest.MonkeyPatch) -> Modules:
+    """Two modules that each have a class called `Pool`, and two that each have a Protocol called `Greets`."""
+    made = Modules(monkeypatch)
+    for name in ("work_pools", "garden_pools"):
+        made.write(name, POOL)
+    for name in ("a_contracts", "b_contracts"):
+        made.write(name, CONTRACT)
+    made.write("speakers", SPEAKERS)
+    return made
+
+
+def _conjured(*bindings: Tuple[Any, dict], dynamic: bool) -> Tuple[Spellbook, Conduit, List[str]]:
+    """
+    Bind each spell and conjure.
+
+    Args:
+        *bindings: `(spell, bind keyword arguments)` pairs; existence is "unique" when they name none.
+        dynamic: Whether the world is dynamic.
+
+    Returns:
+        Tuple[Spellbook, Conduit, List[str]]: The Book, its root conduit and the spell ids in bind order.
+    """
+    book = Spellbook()
+    ids = [book.bind(spell=spell, **{"existence": "unique", **options}) for spell, options in bindings]
+    conduit = book.conjure(dynamic=True, name="root") if dynamic else book.conjure()
+    return book, conduit, ids
+
+
+def test_a_parameter_is_not_given_another_class_of_the_same_name(modules: Modules) -> None:
+    """Case 1: only the other class is bound, so the meld says both and takes an override."""
+    garden, stores = sys.modules["garden_pools"], modules.write("stores", STORE)
+    _, conduit, _ = _conjured((garden.Pool, {}), (stores.Store, {}), dynamic=False)
+
+    with pytest.raises(UnresolvedInputError) as raised:
+        conduit.meld(spell=stores.Store)
+
+    assert "work_pools.Pool" in str(raised.value) and "garden_pools.Pool" in str(raised.value)
+    given = sys.modules["work_pools"].Pool()
+    assert conduit.meld(spell=stores.Store, override={"pool": given}).pool is given
+
+
+def test_the_asked_class_bound_under_a_name_is_named_instead_of_taking_the_other(modules: Modules) -> None:
+    """Case 2: the asked class is bound under a name and another one bare, so conjure refuses and names the place."""
+    work, garden = sys.modules["work_pools"], sys.modules["garden_pools"]
+    stores = modules.write("stores", STORE)
+
+    with pytest.raises(SpellbookValidationError, match="binding_name='work'"):
+        _conjured((garden.Pool, {}), (work.Pool, {"binding_name": "work"}), (stores.Store, {}), dynamic=False)
+
+
+def test_a_consumer_keeps_its_provider_through_a_notch_and_the_old_versions_cleanup(modules: Modules) -> None:
+    """Cases 3 and 4: every version of the index answers for every class the index has had."""
+    work, stores = sys.modules["work_pools"], modules.write("stores", STORE)
+    newer = modules.write("work_pools_two", POOL)
+    book, conduit, (old_id, _) = _conjured(
+        (work.Pool, {"existence": "many"}), (stores.Store, {"existence": "many"}), dynamic=True)
+    index = book.find_spell_index(spellframe=None, spell_name="Pool", binding_name=None)
+    new_id = conduit.bind_inactive(spell=newer.Pool, spell_index=index, existence="many")
+
+    conduit.notch_spell(spell_index=index, spell_id=new_id)
+    assert type(conduit.meld(spell=stores.Store).pool) is newer.Pool
+
+    conduit.cleanup_spell(spell_id=old_id)
+    assert type(conduit.meld(spell=stores.Store).pool) is newer.Pool
+    # A consumer bound after the old version is gone still asks for the old class, and the index still answers.
+    later = modules.write("later_stores", STORE.replace("class Store", "class Later"))
+    book.bind(spell=later.Later, existence="many")
+    assert type(conduit.meld(spell=later.Later).pool) is newer.Pool
+    assert type(conduit.meld(spell=work.Pool)) is newer.Pool
+    assert type(conduit.meld(spell=newer.Pool)) is newer.Pool
+
+
+def test_a_version_split_into_its_own_index_answers_for_its_own_class(modules: Modules) -> None:
+    """`remove_from_spell_index` gives the version an index that has had only that version's class."""
+    work, newer = sys.modules["work_pools"], modules.write("work_pools_two", POOL)
+    stores = modules.write("stores", STORE)
+    book, conduit, (old_id, _) = _conjured(
+        (work.Pool, {"existence": "many"}), (stores.Store, {"existence": "many"}), dynamic=True)
+    index = book.find_spell_index(spellframe=None, spell_name="Pool", binding_name=None)
+    new_id = conduit.bind_inactive(spell=newer.Pool, spell_index=index, existence="many")
+
+    own = conduit.remove_from_spell_index(spell_id=new_id, source_index=index).spell_index
+    conduit.cleanup_spell(spell_id=old_id)
+    conduit.notch_spell(spell_index=own, spell_id=new_id)
+
+    assert type(conduit.meld(spell=newer.Pool)) is newer.Pool
+    with pytest.raises(KeyError):
+        conduit.meld(spell=work.Pool)
+    with pytest.raises(UnresolvedInputError):
+        conduit.meld(spell=stores.Store)
+
+
+YARD = ("from work_pools import Pool\nclass Yard:\n    def __init__(self, *, pools: list[Pool]):\n"
+        "        self.pools = pools\n")
+
+
+@pytest.mark.parametrize("provider", ["another class of the name", "a function of the name", "the class itself"])
+def test_a_list_gathers_only_the_asked_class(modules: Modules, provider: str) -> None:
+    """Case 5: neither another class of the name nor a function called like it is in the list."""
+    yards = modules.write("yards", YARD)
+    functions = modules.write("pool_functions", "def Pool():\n    return 'made by a function'\n")
+    spell = {"another class of the name": sys.modules["garden_pools"].Pool,
+             "a function of the name": functions.Pool,
+             "the class itself": sys.modules["work_pools"].Pool}[provider]
+    _, conduit, _ = _conjured((spell, {}), (yards.Yard, {}), dynamic=True)
+
+    gathered = conduit.meld(spell=yards.Yard).pools
+
+    assert [type(made) for made in gathered] == ([spell] if provider == "the class itself" else [])
+
+
+HOST = ("from a_contracts import Greets\nclass Host:\n    def __init__(self, *, greeter: Greets):\n"
+        "        self.greeter = greeter\n")
+
+
+def test_a_protocol_does_not_take_what_is_bound_under_another_one_of_its_name(modules: Modules) -> None:
+    """Case 6: the implementation of the other Protocol is left out, and the meld names what is missing."""
+    hosts, other = modules.write("hosts", HOST), sys.modules["b_contracts"]
+    speaker = sys.modules["speakers"].Speaker
+    _, conduit, _ = _conjured((speaker, {"spellframe": other.Greets}), (hosts.Host, {}), dynamic=False)
+
+    with pytest.raises(UnresolvedInputError):
+        conduit.meld(spell=hosts.Host)
+    with pytest.raises(KeyError):
+        conduit.meld(spellframe=sys.modules["a_contracts"].Greets)
+    assert type(conduit.meld(spellframe=other.Greets)) is speaker
+
+
+def test_the_meld_error_names_the_protocol_that_is_missing_and_the_one_that_is_bound(modules: Modules) -> None:
+    """Case 6: the error says which Protocol was asked for, and under which one the class is bound."""
+    hosts = modules.write("hosts", HOST)
+    speaker, other = sys.modules["speakers"].Speaker, sys.modules["b_contracts"].Greets
+    _, conduit, _ = _conjured((speaker, {"spellframe": other}), (hosts.Host, {}), dynamic=False)
+
+    with pytest.raises(UnresolvedInputError, match=r"a_contracts\.Greets.*b_contracts\.Greets"):
+        conduit.meld(spell=hosts.Host)
+
+
+@pytest.mark.parametrize("protocol_module", ["a_contracts", "b_contracts"])
+def test_a_list_of_a_protocol_gathers_only_its_own_implementations(modules: Modules, protocol_module: str) -> None:
+    """Each of two same-named Protocols gathers what is bound under it and nothing else."""
+    speakers = sys.modules["speakers"]
+    crowd = modules.write("crowds", (
+        f"from {protocol_module} import Greets\nclass Crowd:\n    def __init__(self, *, all: list[Greets]):\n"
+        "        self.all = all\n"))
+    _, conduit, _ = _conjured(
+        (speakers.Speaker, {"spellframe": sys.modules["a_contracts"].Greets, "binding_name": "a"}),
+        (speakers.Talker, {"spellframe": sys.modules["b_contracts"].Greets, "binding_name": "b"}),
+        (crowd.Crowd, {}), dynamic=False)
+
+    gathered = conduit.meld(spell=crowd.Crowd).all
+
+    own = speakers.Speaker if protocol_module == "a_contracts" else speakers.Talker
+    assert [type(made) for made in gathered] == [own]
+
+
+def test_a_protocol_definition_of_another_module_is_not_the_asked_one(modules: Modules) -> None:
+    """A described Protocol (`resolvable=False`) answers only for itself."""
+    hosts, other = modules.write("hosts", HOST), sys.modules["b_contracts"].Greets
+    _, conduit, _ = _conjured((other, {"resolvable": False}), (hosts.Host, {}), dynamic=False)
+
+    with pytest.raises(UnresolvedInputError):
+        conduit.meld(spell=hosts.Host)
+
+
+def test_a_consumer_wakes_when_the_class_it_names_is_bound(modules: Modules) -> None:
+    """The stranger is unbound and the asked class bound: the refused consumer is built from it."""
+    stores = modules.write("stores", STORE)
+    book, conduit, (stranger_id, _) = _conjured(
+        (sys.modules["garden_pools"].Pool, {}), (stores.Store, {"existence": "many"}), dynamic=True)
+    with pytest.raises(UnresolvedInputError):
+        conduit.meld(spell=stores.Store)
+
+    conduit.cleanup_spell(spell_id=stranger_id)
+    book.bind(spell=sys.modules["work_pools"].Pool, existence="unique")
+
+    assert type(conduit.meld(spell=stores.Store).pool) is sys.modules["work_pools"].Pool
+
+
+@pytest.mark.parametrize("asked_first", [True, False], ids=["asked class first", "twin first"])
+def test_a_saved_plan_does_not_hand_over_the_twin_of_a_made_class(asked_first: bool) -> None:
+    """Two worlds in one process, alike but for which of two made classes is bound: the plan of one isn't reused."""
+    asked, twin = _made_pool(), _made_pool()
+    store = _store_for(asked)
+    for bound in ([asked, twin] if asked_first else [twin, asked]):
+        _reset_world()
+        _, conduit, _ = _conjured((bound, {}), (store, {}), dynamic=False)
+        if bound is asked:
+            assert type(conduit.meld(spell=store).pool) is asked
+        else:
+            with pytest.raises(UnresolvedInputError):
+                conduit.meld(spell=store)
+
+
+def test_a_string_frame_spelled_like_a_class_still_reaches_its_class_by_meld(modules: Modules) -> None:
+    """Unchanged: `meld(Base)` reaches a differently named class bound under the string frame "Base"."""
+    base = modules.write("bases", "class Repository:\n    pass\nclass SqlRepository:\n    pass\n")
+    _, conduit, _ = _conjured((base.SqlRepository, {"spellframe": "Repository"}), dynamic=False)
+
+    assert type(conduit.meld(spell=base.Repository)) is base.SqlRepository
+    assert conduit.has_live_creation(spell=base.Repository) is True
+
+
+def test_a_class_of_the_name_under_a_string_frame_is_still_a_stranger(modules: Modules) -> None:
+    """A string frame spelled like the class doesn't let another class of that name through."""
+    _, conduit, _ = _conjured((sys.modules["garden_pools"].Pool, {"spellframe": "Pool"}), dynamic=False)
+
+    with pytest.raises(KeyError):
+        conduit.meld(spell=sys.modules["work_pools"].Pool)
+
+
+def test_two_protocols_of_one_name_each_get_their_own_implementation(modules: Modules) -> None:
+    """Case 6: bound side by side under binding names, the two are no longer ambiguous."""
+    hosts, speakers = modules.write("hosts", HOST), sys.modules["speakers"]
+    _, conduit, _ = _conjured(
+        (speakers.Speaker, {"spellframe": sys.modules["a_contracts"].Greets, "binding_name": "a"}),
+        (speakers.Talker, {"spellframe": sys.modules["b_contracts"].Greets, "binding_name": "b"}),
+        (hosts.Host, {}), dynamic=False)
+
+    assert type(conduit.meld(spell=hosts.Host).greeter) is speakers.Speaker
+
+
+def test_a_name_known_only_to_the_type_checker_still_goes_by_the_name(modules: Modules) -> None:
+    """Case 7: with no class at run time, the name decides, as before."""
+    garden = sys.modules["garden_pools"]
+    stores = modules.write("named_stores", (
+        "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from work_pools import Pool\n"
+        "class Store:\n    def __init__(self, *, pool: 'Pool'):\n        self.pool = pool\n"))
+    _, conduit, _ = _conjured((garden.Pool, {}), (stores.Store, {}), dynamic=False)
+
+    assert type(conduit.meld(spell=stores.Store).pool) is garden.Pool
+
+
+@pytest.mark.parametrize("bound", ["work_pools", "garden_pools"])
+def test_an_annotation_written_as_text_takes_and_names_its_class(modules: Modules, bound: str) -> None:
+    """With `from __future__ import annotations` the class behind the text decides, and the error names it."""
+    stores = modules.write("text_stores", "from __future__ import annotations\n" + STORE)
+    _, conduit, _ = _conjured((sys.modules[bound].Pool, {}), (stores.Store, {}), dynamic=False)
+
+    if bound == "work_pools":
+        assert type(conduit.meld(spell=stores.Store).pool) is sys.modules[bound].Pool
+    else:
+        with pytest.raises(UnresolvedInputError, match=r"work_pools\.Pool.*garden_pools\.Pool"):
+            conduit.meld(spell=stores.Store)
+
+
+@pytest.mark.parametrize("lent", ["garden_pools", "work_pools"])
+def test_a_borrower_gets_a_lent_class_only_when_it_is_the_asked_one(modules: Modules, lent: str) -> None:
+    """Case 8: a pulled class of the same name is not handed to the borrower's consumer."""
+    stores = modules.write("stores", STORE)
+    world = World("default")
+    pool = sys.modules[lent].Pool
+    lender = world.root("lender", {"spell": pool, "existence": "unique", "permissions": "create"})
+    borrower = world.root("borrower", {"spell": stores.Store, "existence": "many"})
+
+    pull(borrower, lender, "Pool")
+
+    if lent == "work_pools":
+        assert type(borrower.meld(spell=stores.Store).pool) is pool
+    else:
+        with pytest.raises(UnresolvedInputError):
+            borrower.meld(spell=stores.Store)
+        with pytest.raises(KeyError):
+            borrower.meld(spell=sys.modules["work_pools"].Pool)
+
+
+DOORS: List[Tuple[str, Callable[[Conduit, type], Any]]] = [
+    ("meld", lambda conduit, asked: conduit.meld(spell=asked)),
+    ("purge", lambda conduit, asked: conduit.purge(asked)),
+    ("has_live_creation", lambda conduit, asked: conduit.has_live_creation(spell=asked)),
+    ("meld_existing_spell", lambda conduit, asked: conduit.meld_existing_spell(spell=asked)),
+    ("a lesser conduit's meld", lambda conduit, asked: conduit.create_lesser_conduit().meld(spell=asked)),
+    ("a spell space's meld", lambda conduit, asked: conduit.enter_spellspace().meld(spell=asked)),
+]
+
+
+@pytest.mark.parametrize("door", [door for _, door in DOORS], ids=[name for name, _ in DOORS])
+def test_a_lookup_by_class_answers_only_for_the_class_passed(
+        modules: Modules, door: Callable[[Conduit, type], Any],
+) -> None:
+    """Case 9: each door finds nothing for a class that only shares its name, and closes nothing."""
+    garden = sys.modules["garden_pools"]
+    _, conduit, _ = _conjured((garden.Pool, {}), dynamic=True)
+    kept = conduit.meld(spell=garden.Pool)
+
+    with pytest.raises(KeyError):
+        door(conduit, sys.modules["work_pools"].Pool)
+
+    assert conduit.meld(spell=garden.Pool) is kept
+    assert conduit.meld(spellframe="Pool") is kept
+
+
+def test_a_class_unbound_edited_and_bound_again_reaches_its_consumers(modules: Modules) -> None:
+    """The edited class has the same module and qualified name, so the consumer is met by it."""
+    stores = modules.write("stores", STORE)
+    book, conduit, (old_id, _) = _conjured(
+        (sys.modules["work_pools"].Pool, {}), (stores.Store, {"existence": "many"}), dynamic=True)
+    conduit.meld(spell=stores.Store)
+
+    conduit.cleanup_spell(spell_id=old_id)
+    edited = modules.write("work_pools", "class Pool:\n    def edited(self) -> bool:\n        return True\n")
+    book.bind(spell=edited.Pool, existence="unique")
+
+    assert type(conduit.meld(spell=stores.Store).pool) is edited.Pool
+
+
+def _made_pool() -> type:
+    """Make a class inside a function: each call gives another one with the same module and qualified name."""
+
+    class Pool:
+        """A pool made by a function."""
+
+    return Pool
+
+
+def _store_for(asked: type) -> type:
+    """Make a consumer of exactly `asked`."""
+
+    class Store:
+        """A consumer of one made class."""
+
+        def __init__(self, *, pool: asked) -> None:
+            """Keep the pool."""
+            self.pool = pool
+
+    return Store
+
+
+@pytest.mark.parametrize("bound_is_asked", [True, False])
+def test_two_classes_made_by_one_function_stay_apart(bound_is_asked: bool) -> None:
+    """A class made inside a function is remembered as itself, not by its name."""
+    asked, other = _made_pool(), _made_pool()
+    store = _store_for(asked)
+    bound = asked if bound_is_asked else other
+    _, conduit, _ = _conjured((bound, {}), (store, {}), dynamic=False)
+
+    if bound_is_asked:
+        assert type(conduit.meld(spell=store).pool) is asked
+        assert type(conduit.meld(spell=asked)) is asked
+    else:
+        with pytest.raises(UnresolvedInputError):
+            conduit.meld(spell=store)
+        with pytest.raises(KeyError):
+            conduit.meld(spell=asked)
+
+
+class Work:
+    """One outer class with a `Pool`."""
+
+    class Pool:
+        """The pool of `Work`."""
+
+
+class Garden:
+    """Another outer class with a `Pool`."""
+
+    class Pool:
+        """The pool of `Garden`."""
+
+
+class Shed:
+    """A consumer of `Work.Pool`."""
+
+    def __init__(self, *, pool: Work.Pool) -> None:
+        """Keep the pool."""
+        self.pool = pool
+
+
+def test_two_nested_classes_of_one_name_are_two_classes() -> None:
+    """The reported case: `Garden.Pool` does not stand in for `Work.Pool`."""
+    _, conduit, _ = _conjured((Garden.Pool, {}), (Shed, {}), dynamic=False)
+
+    with pytest.raises(UnresolvedInputError, match=r"Work\.Pool"):
+        conduit.meld(spell=Shed)
+
+
+@pytest.mark.parametrize("module", ["app_settings", "other_settings"])
+def test_a_supplied_object_counts_as_its_own_class_only(modules: Modules, module: str) -> None:
+    """An object bound as it is answers for the class it was made from, not for one that shares the name."""
+    settings = {name: modules.write(name, "class Settings:\n    pass\n") for name in ("app_settings", "other_settings")}
+    reader = modules.write("readers", (
+        "from app_settings import Settings\nclass Reader:\n    def __init__(self, *, settings: Settings):\n"
+        "        self.settings = settings\n"))
+    held = settings[module].Settings()
+    _, conduit, _ = _conjured((held, {}), (reader.Reader, {}), dynamic=False)
+
+    if module == "app_settings":
+        assert conduit.meld(spell=reader.Reader).settings is held
+    else:
+        with pytest.raises(UnresolvedInputError):
+            conduit.meld(spell=reader.Reader)
+
+
+def test_a_class_that_gathers_another_class_of_its_own_name_is_no_cycle(modules: Modules) -> None:
+    """The empty list of the other `Pool` is not a way back to the class itself."""
+    pools = modules.write("nested_pools", (
+        "from work_pools import Pool as Part\nclass Pool:\n    def __init__(self, *, parts: list[Part]):\n"
+        "        self.parts = parts\n"))
+    _, conduit, _ = _conjured((pools.Pool, {}), dynamic=True)
+
+    assert conduit.meld(spell=pools.Pool).parts == []
+
+
+def test_a_wrapper_of_a_class_of_its_own_name_is_not_given_itself(modules: Modules) -> None:
+    """A wrapper asks for the class it wraps; with that one not bound, the meld asks for it."""
+    pools = modules.write("wrapping_pools", (
+        "from work_pools import Pool as Inner\nclass Pool:\n    def __init__(self, *, inner: Inner):\n"
+        "        self.inner = inner\n"))
+    _, conduit, _ = _conjured((pools.Pool, {}), dynamic=False)
+
+    with pytest.raises(UnresolvedInputError, match=r"work_pools\.Pool"):
+        conduit.meld(spell=pools.Pool)
+
+
+SHAPES = {
+    "single": "class Asks:\n    def __init__(self, *, got: Pool):\n        self.got = got\n",
+    "optional": "from typing import Optional\nclass Asks:\n    def __init__(self, *, got: Optional[Pool]):\n"
+                "        self.got = got\n",
+    "list": "class Asks:\n    def __init__(self, *, got: list[Pool]):\n        self.got = got\n",
+}
+
+
+@pytest.mark.parametrize("dynamic", [False, True], ids=["automatic", "dynamic"])
+@pytest.mark.parametrize("bound", ["the asked class", "another class", "another bare, the asked one named"])
+@pytest.mark.parametrize("shape", list(SHAPES))
+def test_what_each_shape_of_annotation_gets(modules: Modules, shape: str, bound: str, dynamic: bool) -> None:
+    """Every shape takes the asked class and nothing that only shares its name, in both kinds of world."""
+    work, garden = sys.modules["work_pools"], sys.modules["garden_pools"]
+    asks = modules.write("asks", "from work_pools import Pool\n" + SHAPES[shape])
+    bindings = {
+        "the asked class": [(work.Pool, {})],
+        "another class": [(garden.Pool, {})],
+        "another bare, the asked one named": [(garden.Pool, {}), (work.Pool, {"binding_name": "work"})],
+    }[bound] + [(asks.Asks, {})]
+    refused_at_conjure: Optional[bool] = None
+    if bound != "the asked class":
+        # A list that must be filled refuses an automatic world; a single one refuses only when the asked class is
+        # bound where the annotation does not reach it.
+        refused_at_conjure = not dynamic if shape == "list" else bound != "another class"
+
+    if refused_at_conjure:
+        with pytest.raises(SpellbookValidationError):
+            _conjured(*bindings, dynamic=dynamic)
+        return
+    _, conduit, _ = _conjured(*bindings, dynamic=dynamic)
+
+    if bound == "the asked class":
+        got = conduit.meld(spell=asks.Asks).got
+        assert [type(made) for made in got] == [work.Pool] if shape == "list" else type(got) is work.Pool
+    elif shape == "list":
+        assert conduit.meld(spell=asks.Asks).got == []
+    else:
+        with pytest.raises(UnresolvedInputError):
+            conduit.meld(spell=asks.Asks)
+================================================================================
+END FILE: tests/component/melder/spellbook/test_spellbook_component_class_identity.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_code_memory.py
 CONTENT SHA256: 04f3a847e2a195aaed799f86956222e5a127817883e2c474c47b1314fb2186e9
 SOURCE ENCODING: utf-8
@@ -125213,7 +125740,7 @@ END FILE: tests/experiments/cprofile_testing/trace_creation_vs_bootstrap.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/aether/conduit/test_annotation_category_collision_integration.py
-CONTENT SHA256: eb88db0a689ea72534cbb064fa25ded5837f2070bc893a9f1667e677ec085c72
+CONTENT SHA256: d9040fb20c5905dc1ef212662eadf0240e9aa8211fe8b555f6b871b5622c185f
 SOURCE ENCODING: utf-8
 ================================================================================
 """Integration regressions: annotations match by kind; a spellframe is a category or a Protocol contract.
@@ -125907,7 +126434,7 @@ class MCPScannerByAddress:
         self.profile = profile
 
 
-def test_two_same_named_classes_in_two_categories_refuse_the_class_consumer_at_conjure_naming_both() -> None:
+def test_two_same_named_classes_in_two_categories_refuse_the_class_consumer_naming_the_one_it_asks_for() -> None:
     """
     The MelderOps composition: Agents' ScanProfile under "agents" and Utilities' ScanProfile under
     "artificial_intelligence_tools", and `MCPScanner.profile: ScanProfile`. A class annotation keys by the class NAME
@@ -125916,7 +126443,8 @@ def test_two_same_named_classes_in_two_categories_refuse_the_class_consumer_at_c
     unresolved input that an override supplied.
 
     Since patch hidden_provider_2026_11_07 (TASK-2026-11-07-spellframe_ambiguity_validation_check part (a)) conjure
-    refuses MCPScanner again, with HIDDEN_PROVIDER naming both addresses and the SpellMap of the one it needs. The
+    refuses MCPScanner again, with HIDDEN_PROVIDER. Since GitHub #408 it names only the address of the class that is
+    asked for, with its SpellMap: the other ScanProfile is another class. The
     expected type renders by qualname, as UNRESOLVED_INPUT always named it: ScanProfileFromTools here, where the
     stand-ins rename only `__name__`; the MelderOps classes are named ScanProfile in both modules. Migrated as D2
     directs - a frame-addressed SpellMap default - the scanner conjures and is built with the profile it names.
@@ -125930,14 +126458,13 @@ def test_two_same_named_classes_in_two_categories_refuse_the_class_consumer_at_c
     book.bind(spell=MCPScanner, existence="many")
     expected = _report("MCPScanner", "MCPScanner", _hidden_provider_line(
         "MCPScanner", "profile", "ScanProfileFromTools",
-        "under a spellframe: ScanProfile at (spellframe='agents', binding_name='ScanProfile') - use "
-        "SpellMap(spellframe='agents', binding_name='ScanProfile'); ScanProfile at "
-        "(spellframe='artificial_intelligence_tools', binding_name='ScanProfile') - use "
+        "under a spellframe: ScanProfile at (spellframe='artificial_intelligence_tools', "
+        "binding_name='ScanProfile') - use "
         "SpellMap(spellframe='artificial_intelligence_tools', binding_name='ScanProfile'). Ask for it where it is "
-        "bound - the SpellMap of the one it needs, as the parameter's default - or bind ScanProfileFromTools bare."))
+        "bound - the SpellMap shown, as the parameter's default - or bind ScanProfileFromTools bare."))
     try:
         refused = _refusal(lambda: book.conjure(name="root"))
-        assert refused == expected, "conjure is not refused naming both ScanProfile addresses"
+        assert refused == expected, "conjure is not refused naming the address of the ScanProfile asked for"
     finally:
         book.cleanup()
     migrated = Spellbook(aetheric_frame="annotation-category-same-named-classes-by-address")
@@ -175171,7 +175698,7 @@ END FILE: tests/integration/melder/crystallizer/test_named_lesser_persistence.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_nexus_config_enum_persistence_657.py
-CONTENT SHA256: ada01d9265b0a3fd33163b22fafbd802a5244f3df1e63d798e8fe97378470cd8
+CONTENT SHA256: 1271e6d14493d1b6cd38e07c32e3698af045327223f12e0cff2da5f6ef142603
 SOURCE ENCODING: utf-8
 ================================================================================
 """Real Nexus configuration checkpoint and cached reload enum contracts."""
@@ -175259,7 +175786,7 @@ def test_nexus_enum_names_remain_plain_through_checkpoint_and_cached_reload(
     profile = str(recorder.describe_checkpoint(checkpoint_id)["profile_name"])
     cache_file = cache_root / profile / f"{checkpoint_id}.json.gz"
     cached = json.loads(gzip.decompress(cache_file.read_bytes()))
-    assert cached["record_version"] == "6.0.0"
+    assert cached["record_version"] == "6.1.0"
     saved = cached["captured_payloads"]["nexus"]["root"]["configuration_payload"]
     for key, value in expected.items():
         assert saved[key] == value
@@ -176850,6 +177377,208 @@ def test_flush_reported_a_checkpoint_that_retention_had_deleted(cache_root: Path
     assert newest in reborn.list_cached_checkpoint_ids()
 ================================================================================
 END FILE: tests/integration/melder/crystallizer/test_restore_after_aether_cleanup_integration.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/integration/melder/crystallizer/test_restore_keeps_replaced_classes_integration.py
+CONTENT SHA256: ff3b4b6a261baafb32a5951ff96364c0a6213bdd2bb2605761a8f782a5c2ca67
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Integration tests - a loaded world keeps the consumers of a class whose version was removed before the save (#408).
+
+A class annotation takes the class that it names, or another version from the same index. The record keeps the classes
+each index has served, so a checkpoint load and a graft know them again, although the removed version is in neither.
+"""
+import json
+import sys
+import types
+from typing import Any, Iterator, Tuple
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.crystallizer.crystals.spell_index_crystal import SpellIndexCrystal
+from tests._frame_posture_test_support import apply_dynamic_defaults_for_spellbook_configuration
+from tests.integration.melder.crystallizer.test_crystallizer_restore_integration import (
+    _activate_crystallizer,
+    _fresh_boot,
+    cache_root,
+    reset_world_singletons,
+)
+
+SOURCES = {
+    "kept_pools_one": "class Pool:\n    pass\n",
+    "kept_pools_two": "class Pool:\n    pass\n",
+    "kept_pools_host": "class Pool:\n    pass\n",
+    "kept_stores": ("from kept_pools_one import Pool\nclass Store:\n    def __init__(self, *, pool: Pool):\n"
+                    "        self.pool = pool\n"),
+}
+
+
+@pytest.fixture()
+def programs(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict]:
+    """The user's modules on disk, so a load can import them again."""
+    monkeypatch.syspath_prepend(str(tmp_path))
+    for name, source in SOURCES.items():
+        (tmp_path / f"{name}.py").write_text(source, encoding="utf-8")
+    loaded: dict = {name: __import__(name) for name in SOURCES}
+    yield loaded
+    for name in SOURCES:
+        sys.modules.pop(name, None)
+
+
+def _book(frame: str) -> Spellbook:
+    """A dynamic Book in `frame`, its configuration finalized before any bind."""
+    configuration = SpellbookConfiguration(aether_frame=frame)
+    apply_dynamic_defaults_for_spellbook_configuration(configuration)
+    configuration.set_property("phase_scheduler_workers_per_spellbook", 1)
+    configuration.finalize()
+    return Spellbook(aetheric_frame=frame, configuration=configuration)
+
+
+def _replaced(programs: dict, frame: str) -> Tuple[Spellbook, Any, Any]:
+    """
+    Bind `Pool` and `Store`, replace `Pool` by the second module's class through a notch, and remove the first.
+
+    Args:
+        programs: The user's modules.
+        frame: The frame to build in.
+
+    Returns:
+        Tuple[Spellbook, Any, Any]: The Book, its root conduit and the `Pool` index.
+    """
+    book = _book(frame)
+    first = book.bind(spell=programs["kept_pools_one"].Pool, existence="many")
+    book.bind(spell=programs["kept_stores"].Store, existence="many")
+    root = book.conjure(dynamic=True, name="kept")
+    index = book.find_spell_by_spell_id(first).spell_index
+    second = root.bind_inactive(spell=programs["kept_pools_two"].Pool, spell_index=index, existence="many")
+    root.notch_spell(spell_index=index, spell_id=second)
+    root.cleanup_spell(spell_id=first)
+    assert type(root.meld(spell=programs["kept_stores"].Store).pool) is programs["kept_pools_two"].Pool
+    return book, root, index
+
+
+def test_a_loaded_world_still_gives_the_consumer_the_new_version(cache_root: Any, programs: dict) -> None:
+    """Regression: after loading, the consumer of the removed version's class was refused."""
+    crystallizer = _activate_crystallizer()
+    _replaced(programs, "kept-checkpoint")
+    checkpoint_id = crystallizer.create_checkpoint(description="a replaced pool")
+    crystallizer.flush_checkpoint(checkpoint_id)
+
+    rebooted = _fresh_boot()
+    rebooted.reload_cached_checkpoint(checkpoint_id)
+    report = rebooted.load_checkpoint(checkpoint_id)
+
+    assert report["status"] == "complete"
+    root = Aether().get_conduit_by_name("kept", aetheric_frame_name="kept-checkpoint")
+    store = programs["kept_stores"].Store
+    assert type(root.meld(spell=store).pool) is programs["kept_pools_two"].Pool
+    assert type(root.meld(spell=programs["kept_pools_one"].Pool)) is programs["kept_pools_two"].Pool
+
+
+def test_a_world_loaded_twice_still_knows_the_removed_class(cache_root: Any, programs: dict) -> None:
+    """What a loaded world records again holds the classes too."""
+    crystallizer = _activate_crystallizer()
+    _replaced(programs, "kept-twice")
+    checkpoint_id = crystallizer.create_checkpoint(description="first")
+    crystallizer.flush_checkpoint(checkpoint_id)
+    for turn in range(2):
+        rebooted = _fresh_boot()
+        rebooted.reload_cached_checkpoint(checkpoint_id)
+        assert rebooted.load_checkpoint(checkpoint_id)["status"] == "complete"
+        checkpoint_id = rebooted.create_checkpoint(description=f"again {turn}")
+        rebooted.flush_checkpoint(checkpoint_id)
+
+    root = Aether().get_conduit_by_name("kept", aetheric_frame_name="kept-twice")
+
+    assert type(root.meld(spell=programs["kept_stores"].Store).pool) is programs["kept_pools_two"].Pool
+
+
+def test_a_grafted_index_keeps_the_consumer_of_the_removed_class(cache_root: Any, programs: dict) -> None:
+    """A graft into a fresh index takes the classes the captured index had served with it."""
+    crystallizer = _activate_crystallizer()
+    book, root, index = _replaced(programs, "kept-graft-source")
+    record = json.loads(json.dumps(crystallizer.capture_index_graft(index.id)))
+    root.cleanup()
+    book.cleanup()
+
+    host = _book("kept-graft-host")
+    host.bind(spell=programs["kept_stores"].Store, existence="many")
+    host_root = host.conjure(dynamic=True, name="host")
+    report = crystallizer.graft_index(record, host)
+
+    assert report["status"] == "complete"
+    store = programs["kept_stores"].Store
+    assert type(host_root.meld(spell=store).pool) is programs["kept_pools_two"].Pool
+
+
+@pytest.mark.parametrize("adopt", [True, False], ids=["the recorded version adopted", "the host's version kept"])
+def test_a_merged_graft_keeps_the_consumers_of_the_removed_class(
+        cache_root: Any, programs: dict, adopt: bool,
+) -> None:
+    """A graft merged into the host's own index brings what the captured index had served."""
+    crystallizer = _activate_crystallizer()
+    book, root, index = _replaced(programs, "kept-merge-source")
+    record = json.loads(json.dumps(crystallizer.capture_index_graft(index.id)))
+    root.cleanup()
+    book.cleanup()
+
+    host = _book("kept-merge-host")
+    host_id = host.bind(spell=programs["kept_pools_host"].Pool, existence="many")
+    host.bind(spell=programs["kept_stores"].Store, existence="many")
+    host_root = host.conjure(dynamic=True, name="host")
+    target = host.find_spell_by_spell_id(host_id).spell_index
+    report = crystallizer.graft_index(record, host, merge_into_index=target, adopt_recorded_selection=adopt)
+
+    assert report["status"] == "complete"
+    store = programs["kept_stores"].Store
+    if adopt:
+        # The notch wakes the consumer that was refused while only the host's class was there.
+        assert type(host_root.meld(spell=store).pool) is programs["kept_pools_two"].Pool
+    else:
+        # Parking wakes nobody; a consumer bound now asks for the removed class and gets the index's version.
+        later = types.ModuleType("kept_later_stores")
+        sys.modules[later.__name__] = later
+        try:
+            exec(SOURCES["kept_stores"].replace("class Store", "class Later"), later.__dict__)
+            host.bind(spell=later.Later, existence="many")
+            assert type(host_root.meld(spell=later.Later).pool) is programs["kept_pools_host"].Pool
+        finally:
+            sys.modules.pop(later.__name__, None)
+
+
+def test_the_record_keeps_importable_classes_only(cache_root: Any, programs: dict) -> None:
+    """A class made inside a function can't be found again after a load, so the record leaves it out."""
+
+    class Made:
+        """A class of this call only."""
+
+    _activate_crystallizer()
+    book = _book("kept-rows")
+    made_id = book.bind(spell=Made, existence="unique")
+    pool_id = book.bind(spell=programs["kept_pools_one"].Pool, existence="unique")
+
+    made_rows = book.find_spell_by_spell_id(made_id).spell_index._served_classes_for_record()
+    pool_rows = book.find_spell_by_spell_id(pool_id).spell_index._served_classes_for_record()
+
+    assert made_rows == []
+    assert pool_rows == [["kept_pools_one", "Pool", "pool"]]
+
+
+@pytest.mark.parametrize("rows", [None, [["work", "Pool", "pool"]]], ids=["a record before 6.1", "with classes"])
+def test_the_index_record_holds_the_classes_it_is_given(rows: Any) -> None:
+    """A record without the classes reads as one that has none."""
+    crystal = SpellIndexCrystal(index_id="i", spellbook_id="b", selected_spell_id="s", member_spell_ids=["s"],
+                                served_classes=rows)
+
+    assert crystal.describe()["served_classes"] == (rows or [])
+    crystal.cleanup()
+    assert crystal.cleaned
+================================================================================
+END FILE: tests/integration/melder/crystallizer/test_restore_keeps_replaced_classes_integration.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_restore_keeps_who_asked_for_each_loan_integration.py
@@ -186538,7 +187267,7 @@ END FILE: tests/integration/melder/spellbook/test_cache_runtime_integration.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/spellbook/test_cache_schema_version_integration.py
-CONTENT SHA256: f5de52b2b764d0a6e1e539f1ed16a584eba2d1d8eda3f97692a5eacb61fcc70e
+CONTENT SHA256: bb0c7d03c8270ebce189a61ca4ed7b63c2ce9fac8062552175546922190a8f3f
 SOURCE ENCODING: utf-8
 ================================================================================
 import hashlib
@@ -186583,6 +187312,7 @@ EXPECTED_CACHE_VERSION_HISTORY = {
     27: "class_lookup_hidden_providers",
     28: "world_stamp_parameter_meanings",
     29: "checksum_at_the_end",
+    30: "class_lookup_by_identity",
 }
 
 
@@ -204970,7 +205700,7 @@ END FILE: tests/integration/melder/spellbook/test_spellbook_integration_resoluti
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/spellbook/test_spellbook_integration_resolution_contract_more.py
-CONTENT SHA256: ccb4001f6abf0061dce160ab08b0a4085dc363363586404d0059fcf71a7c2926
+CONTENT SHA256: 1adcacf2fee0ade497a2e75c5d8de88f5bbb508bfcdfc3b76601f6f979341217
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -206267,16 +206997,18 @@ def test_bind_rejects_module_as_spell() -> None:
         )
 
 
-def test_type_hint_di_concrete_class_bound_only_under_binding_names_refuses_conjure_naming_both() -> None:
+def test_type_hint_di_concrete_class_bound_only_under_binding_names_refuses_conjure_naming_the_asked_one() -> None:
     """
     Purpose:
         Validate type-hint DI for one concrete class does not reach the class bound
-        under binding names, and refuses the consumer naming both bindings: not
-        ambiguous, not an unresolved input.
+        under binding names, and refuses the consumer naming where that class is
+        bound: not ambiguous, not an unresolved input.
     Contract:
         - One class is one spell (S1 of EPIC-2026-10-18-spell_identity_is_the_code):
           binding _Repo again under another binding name is refused, so the second
-          provider is a version of _Repo - its name, other code - under 'secondary'.
+          provider, under 'secondary', has _Repo's name and other code. It is made
+          here inside the test, so it is another class (GitHub #408), and the
+          report names only where _Repo itself is bound.
         - A binding name hides the class from a class annotation (2026-11-07, the
           owner's rulings E2-E3; Autofac's rule that a declared service hides the
           component's own type), so a consumer whose constructor type-hints the
@@ -206286,14 +207018,14 @@ def test_type_hint_di_concrete_class_bound_only_under_binding_names_refuses_conj
         - From 2026-11-07 conjure succeeded and melding the consumer raised
           UnresolvedInputError unless an override supplied the value. Since patch
           hidden_provider_2026_11_07 a class lookup whose class is bound only under
-          binding names is a HIDDEN_PROVIDER error: conjure is refused, naming both
-          bindings, the SpellMap that reaches each, and the expected type as the
+          binding names is a HIDDEN_PROVIDER error: conjure is refused, naming the
+          binding, the SpellMap that reaches it, and the expected type as the
           report renders it (its qualname).
     Returns:
         None.
     Raises:
         AssertionError: If the class annotation reaches a named binding, or the
-            refusal does not name both bindings.
+            refusal does not name the binding of the class it asks for.
     """
     class _Repo:
         """
@@ -206370,8 +207102,7 @@ def test_type_hint_di_concrete_class_bound_only_under_binding_names_refuses_conj
         f"  - Parameter 'repo' on spell '_Consumer' expects {expected_type}, but a class lookup reaches "
         f"{expected_type} only where it is bound bare (no spellframe, the default binding), and {expected_type} is "
         "bound only under a binding name: _Repo at (spellframe=None, binding_name='primary') - use SpellMap(_Repo, "
-        "binding_name='primary'); _Repo at (spellframe=None, binding_name='secondary') - use SpellMap(_Repo, "
-        "binding_name='secondary'). Ask for it where it is bound - the SpellMap of the one it needs, as the "
+        "binding_name='primary'). Ask for it where it is bound - the SpellMap shown, as the "
         f"parameter's default - or bind {expected_type} bare. [HIDDEN_PROVIDER]"
     )
 
@@ -258083,7 +258814,7 @@ END FILE: tests/unit/melder/aether/conduit/meld/test_meld.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/meld/test_meld_2.py
-CONTENT SHA256: 3e1cbc653de936fbf181ab148cc9ec21c217e3c7bf080c81ab253ced7c9bfefb
+CONTENT SHA256: 6682912b472a35deda2524a479a5e396f974b85e01586fdb63889d56889a9c14
 SOURCE ENCODING: utf-8
 ================================================================================
 """Additional contract tests for Meld resolution and registration helpers."""
@@ -258123,6 +258854,21 @@ class _SpellIndexStub:
         """
         self.selected_spell_id = current
         self.id = f"lineage-{current}"
+
+    def _has_served_unless_cleaned(self, asked: type) -> bool:
+        """
+        Answer that this index has served whatever class is asked for.
+
+        Contract:
+            These cases check how a lookup's key is built, so the class the lookup passes is the one bound there.
+
+        Args:
+            asked: The class the lookup passed.
+
+        Returns:
+            bool: Always True.
+        """
+        return True
 
 
 class _SpellStub:
@@ -351238,7 +351984,7 @@ END FILE: tests/unit/melder/crystallizer/persistence/test_persistence_twins.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/persistence/test_record_version_and_json_contract.py
-CONTENT SHA256: 7be768507a0bbc642894fec24aeea5fdd704d4e468ba9e7367d0f31654c8d872
+CONTENT SHA256: 444c64552f5e502a8f01af3d7347c560eaae708833041d642ea28a2d3991e06b
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -351302,13 +352048,14 @@ def test_record_version_parses_and_defaults():
 
 def test_record_version_stamp_and_gate():
     """
-    Contract: stamp writes CURRENT (6.0.0 since a checkpoint holds the whole world, #512)
+    Contract: stamp writes CURRENT (6.0.0 since a checkpoint holds the whole world, #512; 6.1.0 since an index
+    records the classes it has served, #408)
     under the shared key; the read gate passes the current major at any
     minor, and major 5, and refuses a NEWER major with the upgrade
     instruction. A major below 5 is refused too (next test).
     """
     stamped = RecordVersion.stamp({"anything": 1})
-    assert stamped[RecordVersion.KEY] == RecordVersion.CURRENT == "6.0.0"
+    assert stamped[RecordVersion.KEY] == RecordVersion.CURRENT == "6.1.0"
 
     RecordVersion.check_readable(stamped, "self-stamped artifact")
     RecordVersion.check_readable(
@@ -355328,7 +356075,7 @@ END FILE: tests/unit/melder/crystallizer/test_spell_crystal_binding_hash.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/test_spell_crystal_managed_options.py
-CONTENT SHA256: a4dbea01d2312a1f2053d1d19172b802ce3042ff71181509c059a55dc71f27fc
+CONTENT SHA256: d50d2af7391a67c3632cc9eaaddab7013e07cd0b8cbf92bf40c63bc2e395658f
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -355509,9 +356256,10 @@ def test_record_version_is_6_0_and_refuses_the_4_x_records_that_carried_the_opti
     call, 2026-10-25: a record made before every version of an index shared its binding cannot promise it), so the
     options are read from 5.x records on. 5.0.1 (a patch, #327) notes the custody change of 2026-11-16, 5.1.0
     (a minor, #351) adds the elastic retention settings, and 5.2.0 (a minor, #510) a checkpoint's line of saves.
-    6.0.0 (#512) lets a checkpoint hold the whole world; all 5.x records stay readable.
+    6.0.0 (#512) lets a checkpoint hold the whole world; all 5.x records stay readable. 6.1.0 (a minor, #408) adds
+    a spell index's served classes.
     """
-    assert RecordVersion.CURRENT == "6.0.0"
+    assert RecordVersion.CURRENT == "6.1.0"
     for older in ("4.1.0", "4.2.0", "4.3.0"):
         with pytest.raises(ValueError, match=r"older than the oldest this melder reads \(5\.0\.0\)"):
             RecordVersion.check_readable({RecordVersion.KEY: older}, "older record")
@@ -355520,7 +356268,7 @@ def test_record_version_is_6_0_and_refuses_the_4_x_records_that_carried_the_opti
     RecordVersion.check_readable({RecordVersion.KEY: "5.1.0"}, "record from before the line of saves")
     RecordVersion.check_readable({RecordVersion.KEY: "5.2.0"}, "record from before whole checkpoints")
     RecordVersion.check_readable({RecordVersion.KEY: "6.0.0"}, "current record")
-    with pytest.raises(ValueError, match="newer than this code's 6.0.0"):
+    with pytest.raises(ValueError, match="newer than this code's 6.1.0"):
         RecordVersion.check_readable({RecordVersion.KEY: "7.0.0"}, "future record")
 
 
@@ -369657,6 +370405,202 @@ def test_the_probe_racing_cleanup_never_raises() -> None:
 END FILE: tests/unit/melder/spellbook/bind/test_spell_index_selected_probe.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/unit/melder/spellbook/bind/test_spell_index_served_classes.py
+CONTENT SHA256: 0c0767bf2b05c06ddafddb21d28c03f3e4eaed44d8ceda03266e8337d2469003
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Unit tests - an index remembers the classes its versions answer for (#408).
+
+The index reads two things from a version: the bound object and the Protocols it is bound under. A stand-in with those
+two is all a case needs.
+"""
+import gc
+import threading
+import weakref
+from types import SimpleNamespace
+from typing import Any, Protocol
+
+import pytest
+
+from melder.aether.spellbook.bind.spell_index import SpellIndex
+
+
+class Greets(Protocol):
+    """A contract for the cases that bind under one."""
+
+    def greet(self) -> str:
+        """Say something."""
+
+
+def _class(module: str, qualified: str) -> type:
+    """Make a class that says it is `qualified` in `module`."""
+    return type(qualified.rpartition(".")[2], (), {"__module__": module, "__qualname__": qualified})
+
+
+def _version(bound: Any, *protocols: type) -> SimpleNamespace:
+    """The two things an index reads from a version."""
+    return SimpleNamespace(spell=bound, implemented_protocols=protocols)
+
+
+def _index(*versions: SimpleNamespace) -> SpellIndex:
+    """An index that these versions joined."""
+    index = SpellIndex("first")
+    for version in versions:
+        index.remember_classes_of(version.spell, version.implemented_protocols)
+    return index
+
+
+def test_a_class_is_answered_and_another_of_its_name_is_not() -> None:
+    """The module tells two classes of one name apart."""
+    work, garden = _class("work", "Pool"), _class("garden", "Pool")
+    index = _index(_version(work))
+
+    assert index._has_served_unless_cleaned(work) is True
+    assert index._has_served_unless_cleaned(garden) is False
+    assert index._namesakes_unless_cleaned("Pool") == ("work.Pool",)
+
+
+def test_the_outer_class_tells_two_nested_classes_apart() -> None:
+    """`Work.Pool` and `Garden.Pool` of one module are two classes."""
+    index = _index(_version(_class("yard", "Work.Pool")))
+
+    assert index._has_served_unless_cleaned(_class("yard", "Garden.Pool")) is False
+    assert index._namesakes_unless_cleaned("pool") == ("yard.Work.Pool",)
+
+
+def test_an_edited_class_of_the_same_module_and_name_is_the_same_class() -> None:
+    """A class that is defined again is still met."""
+    index = _index(_version(_class("shop", "Till")))
+
+    assert index._has_served_unless_cleaned(_class("shop", "Till")) is True
+
+
+def test_every_version_that_joined_is_remembered() -> None:
+    """A later version doesn't replace what the index answered for before."""
+    first, second = _class("work", "Pool"), _class("work_two", "Pool")
+    index = _index(_version(first), _version(second))
+
+    assert index._has_served_unless_cleaned(first) and index._has_served_unless_cleaned(second)
+    assert index._namesakes_unless_cleaned("Pool") == ("work.Pool", "work_two.Pool")
+
+
+def test_a_supplied_object_counts_as_its_class() -> None:
+    """An object bound as it is answers for the class it was made from."""
+    settings = _class("app", "Settings")
+    index = _index(_version(settings()))
+
+    assert index._has_served_unless_cleaned(settings) is True
+
+
+def test_the_protocol_a_version_is_bound_under_is_remembered_beside_its_class() -> None:
+    """A lookup by the Protocol and one by the class both find the version."""
+    speaker = _class("speakers", "Speaker")
+    index = _index(_version(speaker, Greets))
+
+    assert index._has_served_unless_cleaned(Greets) and index._has_served_unless_cleaned(speaker)
+
+
+@pytest.mark.parametrize("bound", [len, lambda: None, _class("work", "Pool").__init__],
+                         ids=["a builtin", "a lambda", "a method"])
+def test_a_function_answers_for_no_class(bound: Any) -> None:
+    """A function called like a class is not that class."""
+    index = _index(_version(bound))
+
+    assert index._has_served_unless_cleaned(type(bound)) is False
+
+
+def test_a_class_made_in_a_function_is_only_itself_and_is_not_kept_alive() -> None:
+    """Two classes of one function stay apart, and the index holds them weakly."""
+
+    def make() -> type:
+        class Pool:
+            """A made pool."""
+
+        return Pool
+
+    first, second = make(), make()
+    index = _index(_version(first))
+    assert index._has_served_unless_cleaned(first) is True
+    assert index._has_served_unless_cleaned(second) is False
+
+    held = weakref.ref(first)
+    del first
+    gc.collect()
+
+    assert held() is None
+    assert index._namesakes_unless_cleaned("Pool") == ()
+
+
+class _SignallingLock:
+    """The index's lock, which says when somebody is about to take it."""
+
+    def __init__(self, inner: Any) -> None:
+        """Wrap `inner`."""
+        self.inner = inner
+        self.arrived = threading.Event()
+
+    def __enter__(self) -> "_SignallingLock":
+        """Say so, then take the lock."""
+        self.arrived.set()
+        self.inner.acquire()
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        """Release the lock."""
+        self.inner.release()
+
+
+@pytest.mark.parametrize("probe, answer", [("_has_served_unless_cleaned", False), ("_namesakes_unless_cleaned", ())])
+def test_a_probe_that_races_a_cleanup_answers_as_for_a_cleaned_index(probe: str, answer: object) -> None:
+    """The probe passed its first check, and the index was cleaned before it got the lock."""
+    work = _class("work", "Pool")
+    index = _index(_version(work))
+    inner = index._lock
+    signalling = _SignallingLock(inner)
+    index._lock = signalling
+    got: list = []
+    asked = work if probe == "_has_served_unless_cleaned" else "Pool"
+    caller = threading.Thread(target=lambda: got.append(getattr(index, probe)(asked)))
+
+    with inner:
+        caller.start()
+        assert signalling.arrived.wait(timeout=30), "the probe never reached the lock"
+        index.cleanup()
+    caller.join(timeout=30)
+
+    assert got == [answer]
+
+
+def test_a_cleaned_index_answers_no_and_refuses_new_versions() -> None:
+    """After cleanup a walk over the index finds nothing, and nothing joins it."""
+    work = _class("work", "Pool")
+    index = _index(_version(work))
+
+    index.cleanup()
+
+    assert index._has_served_unless_cleaned(work) is False
+    assert index._namesakes_unless_cleaned("Pool") == ()
+    assert index._served_classes_for_record() == []
+    with pytest.raises(RuntimeError):
+        index.remember_classes_of(work, ())
+    with pytest.raises(RuntimeError):
+        index._remember_recorded_classes([["work", "Pool", "pool"]])
+
+
+def test_recorded_classes_are_answered_like_classes_that_joined() -> None:
+    """What a record holds is remembered beside what the versions bring, and written back in order."""
+    index = _index(_version(_class("work_two", "Pool")))
+
+    index._remember_recorded_classes([["work", "Pool", "pool"], ["work", "Outer.Pool", "pool"]])
+
+    assert index._has_served_unless_cleaned(_class("work", "Pool")) is True
+    assert index._served_classes_for_record() == [
+        ["work", "Outer.Pool", "pool"], ["work", "Pool", "pool"], ["work_two", "Pool", "pool"]]
+================================================================================
+END FILE: tests/unit/melder/spellbook/bind/test_spell_index_served_classes.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/bind/test_stable_spell_fingerprint.py
 CONTENT SHA256: 4256c3c163df405040f366a2f332f79a6bd14584f381d5594aa41b12a180be4c
 SOURCE ENCODING: utf-8
@@ -371444,7 +372388,7 @@ END FILE: tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_phase_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_phase_3.py
-CONTENT SHA256: cc9a5f60fcf84b39d23cd896e81cf9424b12622d5b2a26645c0998a8e87dec85
+CONTENT SHA256: a98f699a9cb381673211f44227d47681aa310351a1b320cb682f263c98efd00f
 SOURCE ENCODING: utf-8
 ================================================================================
 """Unit tests for current-surface compiler phase 3 local DAG build."""
@@ -371515,12 +372459,25 @@ class _SpellIndexStub:
     __slots__ = [
         "selected_spell_id",
         "id",
+        "served",
     ]
 
     def __init__(self, spell_id: str) -> None:
         """Store the current and lineage ids."""
         self.selected_spell_id = spell_id
         self.id = "lineage-{0}".format(spell_id)
+
+    def _has_served_unless_cleaned(self, asked: type) -> bool:
+        """
+        Return whether the stand-in's one version is, or is bound under, `asked`, as a real index answers.
+
+        Args:
+            asked: The class an annotation names.
+
+        Returns:
+            bool: True for the bound class, a supplied object's class or a Protocol it is bound under.
+        """
+        return asked in self.served
 
     def __hash__(self) -> int:
         """Keep the stub usable as a dictionary key like real SpellIndex."""
@@ -371565,6 +372522,9 @@ def _make_spell_stub(
     else:
         raise TypeError("test stub: a spellframe is a string or a Protocol, as Bind enforces")
 
+    index = _SpellIndexStub(spell_id)
+    index.served = (spell_obj if isinstance(spell_obj, type) else type(spell_obj), *implemented_protocols)
+
     return SimpleNamespace(
         spell_id=spell_id,
         spell=spell_obj,
@@ -371575,7 +372535,7 @@ def _make_spell_stub(
         binding_name=binding_name,
         spell_type=spell_type,
         resolvable=resolvable,
-        spell_index=_SpellIndexStub(spell_id),
+        spell_index=index,
         _add_build_details=_add_build_details,
         _build_details_calls=build_details,
     )
@@ -373426,7 +374386,7 @@ def _hidden_pool() -> dict[str, Any]:
     One HiddenEnglish at every address a class lookup does not reach, plus spells that must never count.
 
     `framed` under the Protocol, `category_named` under a category with a binding name, `bare_named` bare under a
-    binding name; `factory` a method spell named like the class (single sockets drop it), `definition` the Protocol's
+    binding name; `factory` a method spell named like the class (no class lookup takes it), `definition` the Protocol's
     own definition under a frame (never a candidate), `unresolvable` a non-resolvable framed definition of the class
     (single sockets count it, collections do not), `other` an unrelated bare class.
     """
@@ -373454,8 +374414,8 @@ def _hidden_pool() -> dict[str, Any]:
                      ("drafts", "greeters", "hiddenenglish", "hiddengreeter"), id="class-single"),
         pytest.param("HiddenEnglish", False, ("bare_named", "category_named", "framed", "unresolvable"),
                      ("drafts", "greeters", "hiddenenglish", "hiddengreeter"), id="string-single"),
-        pytest.param(HiddenEnglish, True, ("bare_named", "category_named", "factory", "framed"),
-                     ("factories", "greeters", "hiddenenglish", "hiddengreeter"), id="class-collection"),
+        pytest.param(HiddenEnglish, True, ("bare_named", "category_named", "framed"),
+                     ("greeters", "hiddenenglish", "hiddengreeter"), id="class-collection"),
         pytest.param("HiddenEnglish", True, (), (), id="string-collection-is-a-label-lookup"),
         pytest.param(HiddenGreeter, False, (), (), id="protocol-is-a-contract-lookup"),
         pytest.param("HiddenGreeter", False, (), (), id="definition-never-counts"),
@@ -373471,7 +374431,8 @@ def test_hidden_candidates_are_the_class_bound_where_a_class_lookup_does_not_rea
     Regression (patch hidden_provider_2026_11_07): a class lookup that finds nothing names the spells of its class
     bound under a spellframe or a binding name - the scan path and the `by_hidden_type` bucket give the same ids and
     address frame keys. A Protocol annotation and a string collection are not class lookups; a Protocol's own
-    definition never counts; method spells count only in a collection; non-resolvable definitions only on a single
+    definition never counts; a method spell serves no class, so no class lookup names it (#408, it counted in a
+    collection before); non-resolvable definitions only on a single
     socket.
     """
     phase = CompilerPhase3()
@@ -435086,7 +436047,7 @@ END FILE: tests/unit/melder/utilities/custom_exceptions/test_spellbook_validatio
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/utilities/custom_exceptions/test_unresolved_input_error.py
-CONTENT SHA256: f12a6863b249d427856f66d06a3013f96baac1731b7fff8d38a1257c5973c35d
+CONTENT SHA256: 3e9aa6362c285efdc28c8404ec7d29a78d55b878989d28c98fa63b08d4d42792
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -435167,9 +436128,16 @@ def _pooled(spell_id: str, spellframe: Any, binding_name: Optional[str], *, spel
         kind = SpellframeKind.category
     else:
         kind = SpellframeKind.contract
+    protocols = (spellframe,) if kind is SpellframeKind.contract else ()
+    served = (English, *protocols)
     return SimpleNamespace(spell=English, spell_name=spell_name, spellframe=spellframe, spellframe_kind=kind,
-                           binding_name=binding_name, spell_type=spell_type,
-                           spell_index=SimpleNamespace(selected_spell_id=spell_id))
+                           binding_name=binding_name, spell_type=spell_type, implemented_protocols=protocols,
+                           spell_index=SimpleNamespace(
+                               selected_spell_id=spell_id,
+                               _has_served_unless_cleaned=lambda asked: asked in served,
+                               _namesakes_unless_cleaned=lambda name: tuple(
+                                   f"{cls.__module__}.{cls.__qualname__}" for cls in served
+                                   if cls.__name__.lower() == name.lower())))
 
 
 def _consumer(consumer: type, pool: Dict[str, Any], *params: str) -> SimpleNamespace:

@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 7f09785898cda7b5f6a1787e9563f26f98dc0bd2a5ed934a452510d1e801eaac
+SOURCE FINGERPRINT: 49850b8f2e94c0b6f201e31c6c0806db7e4fa1a5f8c939c4bc557e5c79786688
 FILE COUNT: 447
 
 ================================================================================
@@ -85971,10 +85971,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 797a6643ef6a01f78b0aee1ff631bb814bfc44f0a168abda1cfcff934c94f8a2
+CONTENT SHA256: 67561143a8f0c5da1916f2ac1958e9d0c41aad7dd782244b9f8c1a9c29f529bd
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8383
+# Melder 0.2.8384
 
 **Unreleased**
 
@@ -87067,6 +87067,43 @@ for a metaclass's `__call__`, which weren't looked up before. A subclass that ga
 `from engines import Motor as Engine` for one, now gets the base's `Engine`. A dataclass's inherited fields are read
 the same way, where each field is declared (GitHub issue #573). Spell ids don't change.
 
+## A class annotation takes the class it names (GitHub issue #408)
+
+**Breaking change:** a class of the same name no longer stands in for the class that a parameter names.
+
+```python
+class Work:
+    class Pool: ...
+
+class Garden:
+    class Pool: ...
+
+class Store:
+    def __init__(self, *, pool: Work.Pool): ...
+```
+
+With only `Garden.Pool` bound, `Store` used to be given a `Garden.Pool`, without an error. Now the meld raises
+`UnresolvedInputError`, which names both classes. `meld(Work.Pool)`, `purge` and `has_live_creation` find nothing
+for it, and a `list[Work.Pool]` holds only `Work.Pool`s. A function that has a class's name no longer counts as that
+class. Two Protocols of one name are told apart the same way, so `meld(spellframe=...)` with one of them finds only
+what is bound under that one; the name as text, `meld(spellframe="Greeter")`, finds what is there as before.
+
+What still counts as the class that a parameter names:
+
+- every version of it in the same index, so a notch keeps the consumers of the version before;
+- a class with the same module and qualified name, so an edited class that is bound again serves them too. A class
+  made inside a function counts only as itself.
+
+A checkpoint, a formation and an index graft keep the classes each index has served (record 6.1.0), so consumers of a
+version that you removed before saving still get the newer one after loading.
+
+A type that is imported only for the type checker goes by its name, as before. Spell ids don't change.
+
+**To upgrade:** bind the class that the annotation names, or supply it with `override`. When another class already
+holds the plain name, bind yours under a binding name and give the parameter a
+`SpellMap(Work.Pool, binding_name=...)` default. A module that runs as a script and is also imported has two copies
+of each of its classes, and they are two classes now.
+
 ## Packaging and documentation
 
 The guide "Named conduits, ownership transfer, and severing" and the docstring of
@@ -87190,7 +87227,7 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, and the Crystallizer's
 `ModuleFinder` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8383.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8384.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

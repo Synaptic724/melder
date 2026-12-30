@@ -2,13 +2,13 @@
   "corpora": {
     "other": {
       "bundle": {
-        "bytes": 4101862,
-        "lines": 88281,
+        "bytes": 4103728,
+        "lines": 88318,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "f72aae97ff71fcc8e8a3f75e8410be8ebc74d99a2b2a2a4ca7fbcb99e1e6db41"
+        "sha256": "5cd3797dab345aa273b75d2301fff061d13c845a4eb97145d4e80cb76c32b9e5"
       },
-      "content_bytes": 3852407,
-      "content_lines": 84699,
+      "content_bytes": 3854273,
+      "content_lines": 84736,
       "file_count": 447,
       "files": {
         ".gitattributes": {
@@ -2664,9 +2664,9 @@
           "source_encoding": "utf-8"
         },
         "release_docs/next_version_release.md": {
-          "content_bytes": 86591,
-          "content_lines": 1217,
-          "content_sha256": "797a6643ef6a01f78b0aee1ff631bb814bfc44f0a168abda1cfcff934c94f8a2",
+          "content_bytes": 88457,
+          "content_lines": 1254,
+          "content_sha256": "67561143a8f0c5da1916f2ac1958e9d0c41aad7dd782244b9f8c1a9c29f529bd",
           "source_encoding": "utf-8"
         },
         "requirements.txt": {
@@ -2698,19 +2698,19 @@
         "bytes": 75469,
         "lines": 469,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "b4fc12c32aa3b4e183f9e512ac38c7507e64ec39222a178ab0ac466f8cfc79d5"
+        "sha256": "104787ed09a8a086232d5b066ee414f2e6a806e5fd90114d158225925e94eba5"
       },
-      "source_fingerprint": "7f09785898cda7b5f6a1787e9563f26f98dc0bd2a5ed934a452510d1e801eaac"
+      "source_fingerprint": "49850b8f2e94c0b6f201e31c6c0806db7e4fa1a5f8c939c4bc557e5c79786688"
     },
     "src": {
       "bundle": {
-        "bytes": 13014404,
-        "lines": 316619,
+        "bytes": 13037537,
+        "lines": 317107,
         "path": "llm_support/llm_full_src.txt",
-        "sha256": "9534f656866b9893f75c7deb4a385c4a06cecc5cee657f64daca29d01c92f09c"
+        "sha256": "cbc8f3be72031f62a596437b85f33df38bf32caa66f44f4dfc7d2cf72c69987c"
       },
-      "content_bytes": 12649056,
-      "content_lines": 311781,
+      "content_bytes": 12672189,
+      "content_lines": 312269,
       "file_count": 604,
       "files": {
         "src/melder/__architecture__.py": {
@@ -2764,7 +2764,7 @@
         "src/melder/__version__.py": {
           "content_bytes": 316,
           "content_lines": 12,
-          "content_sha256": "2a1a7aef5dec8f48caf9a810e43af27b2d4e60b602ef1661547d4b0455ff7ef9",
+          "content_sha256": "a149f79dc43b2d010345a1e177f5a3b9b0f2f04124861353bf59f2e990642163",
           "source_encoding": "utf-8"
         },
         "src/melder/_build_assets/_agent_documentation/_builder.py": {
@@ -3470,9 +3470,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/conduit/meld/meld.py": {
-          "content_bytes": 156235,
-          "content_lines": 3266,
-          "content_sha256": "590aa08d552caf924e8e02975cb98e182afd7aa5ec099f8cce610c27ab4bbd72",
+          "content_bytes": 158179,
+          "content_lines": 3306,
+          "content_sha256": "b69a4912e58af695f3ef770c6b375ea03a54e03d47bacd1fa0fab6e5a196d870",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/conduit/meld/spellspace_meld.py": {
@@ -3500,9 +3500,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/bind/bind.py": {
-          "content_bytes": 91231,
-          "content_lines": 1847,
-          "content_sha256": "9f282cf13eb0a416fc33ea6c9092b48fe8ce65c1c8a4a0a4096f58e32ca23564",
+          "content_bytes": 91309,
+          "content_lines": 1848,
+          "content_sha256": "7cdacba286031ed4dc5972230480033c6c5bb25da1ba422809b21fba996f862f",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/bind/binding_manifest.py": {
@@ -3536,9 +3536,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/bind/spell_index.py": {
-          "content_bytes": 35659,
-          "content_lines": 850,
-          "content_sha256": "69c7b5500093c828c2b7bd129191d4cfb8d71c668c886462ee8b5876bed43426",
+          "content_bytes": 43122,
+          "content_lines": 1041,
+          "content_sha256": "2ba5ecb55eb345eef6018c7a5e5eab2bd46665fd63ba67d42e9091d9fa3a1e66",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/bind_window.py": {
@@ -4172,9 +4172,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_3.py": {
-          "content_bytes": 86002,
-          "content_lines": 1815,
-          "content_sha256": "4594bf92c3a743ccd6d725f91e4172b0a362cb3bdf12262870fedb76d1ca7b99",
+          "content_bytes": 88070,
+          "content_lines": 1848,
+          "content_sha256": "4aa89ccb777be6c0d2bc264a4d274ae05580f9181dbb369417c3a044e41a7150",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_4.py": {
@@ -4382,9 +4382,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/spell_compiler/structural_snapshot/structural_snapshot.py": {
-          "content_bytes": 33534,
-          "content_lines": 740,
-          "content_sha256": "db98bc2586989ffcffbdb0b6f00bc92bbb6814cbdd2bb012a256d8d72ac52d02",
+          "content_bytes": 37262,
+          "content_lines": 827,
+          "content_sha256": "768eda08943b784d1fc609067ac983b5ea69201980b91682e79b188975c15c5a",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/spell_compiler/symbolic_graph/spell_symbolic_dependency.py": {
@@ -4634,9 +4634,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/spell_compiler/validation/strategies/binding_resolution_cycle_strategy.py": {
-          "content_bytes": 16030,
-          "content_lines": 399,
-          "content_sha256": "99ceb2a6945c82490a14ca3eb196acf15ec00cb70ece31b8a9f52e172f612a13",
+          "content_bytes": 16371,
+          "content_lines": 403,
+          "content_sha256": "0545eac8f926c6f40820590c40aff624e8b4e0c039869e433a583c78445e1b00",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/spell_compiler/validation/strategies/callable_profile_hygiene_strategy.py": {
@@ -4736,9 +4736,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/spellbook.py": {
-          "content_bytes": 539275,
-          "content_lines": 10846,
-          "content_sha256": "07784653d602f55c698f570e52288d6855751c2292ee207afdba5f25c911b72c",
+          "content_bytes": 539446,
+          "content_lines": 10848,
+          "content_sha256": "2ed2e769fcde50181f0741468f4889a022690c482dc0c40b39b597bf1ddfd1d2",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/spellbook/spellbook_creation_system.py": {
@@ -4994,9 +4994,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/crystal_loader_system/graft_runner.py": {
-          "content_bytes": 33404,
-          "content_lines": 763,
-          "content_sha256": "1d7ba28dccd9322a14ece1389c59e7df16ff15d0dcd10076b84b07450e12c9e7",
+          "content_bytes": 33816,
+          "content_lines": 768,
+          "content_sha256": "1d073f4232ef1ec9db9e9b174d8e2e5dbd425bd8544e97a4ec641c0c476c1fd8",
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/crystal_loader_system/load_admission.py": {
@@ -5018,9 +5018,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/crystal_loader_system/restore_engine.py": {
-          "content_bytes": 148287,
-          "content_lines": 3529,
-          "content_sha256": "03eb45596e0b95de112f61428e54a6ed2e23d6fecdfef1dcc5e5b8ef57038de3",
+          "content_bytes": 148560,
+          "content_lines": 3533,
+          "content_sha256": "ae452a660bf42904ee950008d0825ce6ea455986effdf5f05d14d3e9b1ab931e",
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py": {
@@ -5030,9 +5030,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/crystallizer.py": {
-          "content_bytes": 132801,
-          "content_lines": 3271,
-          "content_sha256": "1eb5c8a2580f05192e6ac8d9226e078a2c309b800bd38a9d3faed06b61a8440a",
+          "content_bytes": 132870,
+          "content_lines": 3272,
+          "content_sha256": "4193ce14caec0b7f0c66f5a50a83593a233cf93f69171374aaf3f2257275a973",
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/crystals/aether_crystal.py": {
@@ -5096,9 +5096,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/crystals/spell_index_crystal.py": {
-          "content_bytes": 6616,
-          "content_lines": 177,
-          "content_sha256": "5655d0b89fa099f9849aaab6f42fb3744f621b10a3f3364839ed08d39a6e9b6a",
+          "content_bytes": 7422,
+          "content_lines": 190,
+          "content_sha256": "895722b05e7737f13d8a837281e514b01e9c6163b344dc11eae8885726bee00f",
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/crystals/spellbook_crystal.py": {
@@ -5126,9 +5126,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/persistence/record_version.py": {
-          "content_bytes": 12802,
-          "content_lines": 257,
-          "content_sha256": "e623e928cbad60ff8ed38157d58bf4ec12a8e3e02723e7dfed294908eda3a261",
+          "content_bytes": 13101,
+          "content_lines": 260,
+          "content_sha256": "af3a404ef785b5468c623a0514689b96f9e4e9236e893b1da116904616408e76",
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/synthetic_module.py": {
@@ -6050,9 +6050,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/utilities/caching_system/caching_system.py": {
-          "content_bytes": 58495,
-          "content_lines": 1293,
-          "content_sha256": "c4f99511d7ce9ecf572d7d66a8c15221becba1809a910e2c300c91d7b5cdec13",
+          "content_bytes": 58826,
+          "content_lines": 1298,
+          "content_sha256": "40a1f55a83b8b9605fc80a2dd124bdb92a356d6d258d8b51b842876aff2f7512",
           "source_encoding": "utf-8"
         },
         "src/melder/utilities/custom_exceptions/dead_reference_error.py": {
@@ -6140,9 +6140,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/utilities/custom_exceptions/unresolved_input_error.py": {
-          "content_bytes": 29004,
-          "content_lines": 620,
-          "content_sha256": "6b0486ca6ea6c79c79bc8f77e97cdd3a1742b2f84e3b32f671448e3ac8487fb2",
+          "content_bytes": 34154,
+          "content_lines": 719,
+          "content_sha256": "5ffc025ba906c4832f512a84e998976d187a167bb7e4d798c1f9e59622f801ee",
           "source_encoding": "utf-8"
         },
         "src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_dict.py": {
@@ -6339,23 +6339,23 @@
         }
       },
       "index": {
-        "bytes": 118148,
+        "bytes": 118152,
         "lines": 626,
         "path": "llm_support/llm_full_src_index.md",
-        "sha256": "a39d5ca4e4f7531a930b8a7bda357d7f6dd23026cb76d909a9a1e1b736464fa3"
+        "sha256": "2c8702653a1e8d6b02503b7ef45e64ba36c638719032eaea9536859814dbc81c"
       },
-      "source_fingerprint": "a06481f60c76b61d5ccc542593ea8c7c0cf3aee8736b69abcc91882153aac329"
+      "source_fingerprint": "9a63aba9a91810b9e5650552ec20d8b2cd394467d580b11f4ee329ac4cb54323"
     },
     "tests": {
       "bundle": {
-        "bytes": 16943919,
-        "lines": 447855,
+        "bytes": 16987642,
+        "lines": 448823,
         "path": "llm_support/llm_full_tests.txt",
-        "sha256": "19b5b4abc4ff27bd277e752c2ef06140253537e6c91b3859b49792e03f418cf6"
+        "sha256": "38da9d0e670eee2cab4d77a2375eb9e9f8a51c722f54733e7537592a3f9985ee"
       },
-      "content_bytes": 16109609,
-      "content_lines": 436921,
-      "file_count": 1366,
+      "content_bytes": 16151516,
+      "content_lines": 437865,
+      "file_count": 1369,
       "files": {
         "tests/_annotation_audit_support.py": {
           "content_bytes": 29598,
@@ -6412,9 +6412,9 @@
           "source_encoding": "utf-8"
         },
         "tests/_one_active_spell_per_address_support.py": {
-          "content_bytes": 18564,
-          "content_lines": 541,
-          "content_sha256": "711fc15f3f0f04bac7a04f297836565d2ab2a21e33a9837824198bb85cb446da",
+          "content_bytes": 18735,
+          "content_lines": 543,
+          "content_sha256": "d972f822f07409f26459ffe63eee1f502e21a324943ba9d0b18e0c5c0b94ce72",
           "source_encoding": "utf-8"
         },
         "tests/_open_contracts_support.py": {
@@ -7723,6 +7723,12 @@
           "content_bytes": 7191,
           "content_lines": 180,
           "content_sha256": "6b5f5e536e7baea75e9c03a13ac4d258318513a1a8a30655d8f5009b07a1fa9b",
+          "source_encoding": "utf-8"
+        },
+        "tests/component/melder/spellbook/test_spellbook_component_class_identity.py": {
+          "content_bytes": 24218,
+          "content_lines": 517,
+          "content_sha256": "f74ae38d2cdc27f87e13a956b488d1266a1fc0af241e2a48db0a3f5083ec24d1",
           "source_encoding": "utf-8"
         },
         "tests/component/melder/spellbook/test_spellbook_component_code_memory.py": {
@@ -9298,9 +9304,9 @@
           "source_encoding": "utf-8"
         },
         "tests/integration/melder/aether/conduit/test_annotation_category_collision_integration.py": {
-          "content_bytes": 46936,
+          "content_bytes": 46879,
           "content_lines": 938,
-          "content_sha256": "eb88db0a689ea72534cbb064fa25ded5837f2070bc893a9f1667e677ec085c72",
+          "content_sha256": "d9040fb20c5905dc1ef212662eadf0240e9aa8211fe8b555f6b871b5622c185f",
           "source_encoding": "utf-8"
         },
         "tests/integration/melder/aether/conduit/test_cleanup_releases_contracts_integration.py": {
@@ -10020,7 +10026,7 @@
         "tests/integration/melder/crystallizer/test_nexus_config_enum_persistence_657.py": {
           "content_bytes": 3940,
           "content_lines": 99,
-          "content_sha256": "ada01d9265b0a3fd33163b22fafbd802a5244f3df1e63d798e8fe97378470cd8",
+          "content_sha256": "1271e6d14493d1b6cd38e07c32e3698af045327223f12e0cff2da5f6ef142603",
           "source_encoding": "utf-8"
         },
         "tests/integration/melder/crystallizer/test_one_file_program_restart_integration.py": {
@@ -10057,6 +10063,12 @@
           "content_bytes": 4295,
           "content_lines": 107,
           "content_sha256": "e9196e21b3d2625459c3194cac0635d9c2a32109efa88f3ae417077b34b1a538",
+          "source_encoding": "utf-8"
+        },
+        "tests/integration/melder/crystallizer/test_restore_keeps_replaced_classes_integration.py": {
+          "content_bytes": 8935,
+          "content_lines": 194,
+          "content_sha256": "ff3b4b6a261baafb32a5951ff96364c0a6213bdd2bb2605761a8f782a5c2ca67",
           "source_encoding": "utf-8"
         },
         "tests/integration/melder/crystallizer/test_restore_keeps_who_asked_for_each_loan_integration.py": {
@@ -10252,9 +10264,9 @@
           "source_encoding": "utf-8"
         },
         "tests/integration/melder/spellbook/test_cache_schema_version_integration.py": {
-          "content_bytes": 3631,
-          "content_lines": 101,
-          "content_sha256": "f5de52b2b764d0a6e1e539f1ed16a584eba2d1d8eda3f97692a5eacb61fcc70e",
+          "content_bytes": 3667,
+          "content_lines": 102,
+          "content_sha256": "bb0c7d03c8270ebce189a61ca4ed7b63c2ce9fac8062552175546922190a8f3f",
           "source_encoding": "utf-8"
         },
         "tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py": {
@@ -10510,9 +10522,9 @@
           "source_encoding": "utf-8"
         },
         "tests/integration/melder/spellbook/test_spellbook_integration_resolution_contract_more.py": {
-          "content_bytes": 88391,
-          "content_lines": 3069,
-          "content_sha256": "ccb4001f6abf0061dce160ab08b0a4085dc363363586404d0059fcf71a7c2926",
+          "content_bytes": 88437,
+          "content_lines": 3070,
+          "content_sha256": "1adcacf2fee0ade497a2e75c5d8de88f5bbb508bfcdfc3b76601f6f979341217",
           "source_encoding": "utf-8"
         },
         "tests/integration/melder/spellbook/test_spellbook_integration_resolution_contract_ticket_coverage.py": {
@@ -11290,9 +11302,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/aether/conduit/meld/test_meld_2.py": {
-          "content_bytes": 20064,
-          "content_lines": 616,
-          "content_sha256": "3e1cbc653de936fbf181ab148cc9ec21c217e3c7bf080c81ab253ced7c9bfefb",
+          "content_bytes": 20488,
+          "content_lines": 631,
+          "content_sha256": "6682912b472a35deda2524a479a5e396f974b85e01586fdb63889d56889a9c14",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/aether/conduit/meld/test_meld_doors_managed_spell_quantity.py": {
@@ -12700,9 +12712,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/crystallizer/persistence/test_record_version_and_json_contract.py": {
-          "content_bytes": 13810,
-          "content_lines": 363,
-          "content_sha256": "7be768507a0bbc642894fec24aeea5fdd704d4e468ba9e7367d0f31654c8d872",
+          "content_bytes": 13876,
+          "content_lines": 364,
+          "content_sha256": "444c64552f5e502a8f01af3d7347c560eaae708833041d642ea28a2d3991e06b",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/crystallizer/persistence/test_restore_engine.py": {
@@ -12790,9 +12802,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/crystallizer/test_spell_crystal_managed_options.py": {
-          "content_bytes": 11181,
-          "content_lines": 233,
-          "content_sha256": "a4dbea01d2312a1f2053d1d19172b802ce3042ff71181509c059a55dc71f27fc",
+          "content_bytes": 11244,
+          "content_lines": 234,
+          "content_sha256": "d50d2af7391a67c3632cc9eaaddab7013e07cd0b8cbf92bf40c63bc2e395658f",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/crystallizer/test_synthetic_module.py": {
@@ -13071,6 +13083,12 @@
           "content_sha256": "523ced8c395cc0b0ddb462f72c5ce766d83d3cf1d354bb7e22a7274cc55c005d",
           "source_encoding": "utf-8"
         },
+        "tests/unit/melder/spellbook/bind/test_spell_index_served_classes.py": {
+          "content_bytes": 6893,
+          "content_lines": 188,
+          "content_sha256": "0c0767bf2b05c06ddafddb21d28c03f3e4eaed44d8ceda03266e8337d2469003",
+          "source_encoding": "utf-8"
+        },
         "tests/unit/melder/spellbook/bind/test_stable_spell_fingerprint.py": {
           "content_bytes": 8168,
           "content_lines": 220,
@@ -13120,9 +13138,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_phase_3.py": {
-          "content_bytes": 86759,
-          "content_lines": 2137,
-          "content_sha256": "cc9a5f60fcf84b39d23cd896e81cf9424b12622d5b2a26645c0998a8e87dec85",
+          "content_bytes": 87363,
+          "content_lines": 2154,
+          "content_sha256": "a98f699a9cb381673211f44227d47681aa310351a1b320cb682f263c98efd00f",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_phase_4.py": {
@@ -14290,9 +14308,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/utilities/custom_exceptions/test_unresolved_input_error.py": {
-          "content_bytes": 12356,
-          "content_lines": 247,
-          "content_sha256": "f12a6863b249d427856f66d06a3013f96baac1731b7fff8d38a1257c5973c35d",
+          "content_bytes": 12864,
+          "content_lines": 254,
+          "content_sha256": "3e9aa6362c285efdc28c8404ec7d29a78d55b878989d28c98fa63b08d4d42792",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/utilities/data_structures/test_abstract_elastic_pool.py": {
@@ -14555,12 +14573,12 @@
         }
       },
       "index": {
-        "bytes": 269986,
-        "lines": 1388,
+        "bytes": 270578,
+        "lines": 1391,
         "path": "llm_support/llm_full_tests_index.md",
-        "sha256": "f923a908acd921f796c8cba8df44d65a0f90e80005843e8326eb4d150539f6d5"
+        "sha256": "77690cfe3748eb853f1033762854db170249cb29aa50d49ee7265485868e447b"
       },
-      "source_fingerprint": "8b1e89a9ddc20b6da95befa9d80e0b1330b9d9491da0367632e1371828f49c1c"
+      "source_fingerprint": "69c756387d829c37f1065fd47e25f75b4259dbdea24a2b098284356a93873dbd"
     }
   },
   "generator_sha256": "d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3",
