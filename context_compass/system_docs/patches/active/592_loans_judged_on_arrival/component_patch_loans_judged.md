@@ -13,9 +13,10 @@
   and released its claims.
 - When a borrowed copy is added or made active again, the borrower's Book registers one; on a lender's late bind, which
   has no session, the ward calls it after lending.
-- It judges the Book's borrowed classes that owe a check, for its root conduit, through the check's own path: class by
-  class, with verdicts and reasons, and incidents in a dynamic frame. It raises nothing.
+- It judges the Book's borrowed classes that owe a check, for its root conduit, class by class, as a loan's first meld
+  judges it (against its lender's Book), with incidents in a dynamic frame. It raises nothing. Only compiled classes are
+  judged: one that waits to recompile (during a load, or after a notch with `validate=False`) is left to its meld.
 
 ## Interface and failure modes
 No new public call. A refused loan shows at its meld and in the incidents, not as an error of the borrow.
-- A loan's incident summary reads "judging it when it was borrowed found it failing its check".
+- A loan's incident reads as a meld's.
