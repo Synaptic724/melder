@@ -1,4 +1,4 @@
-# Melder 0.2.8389
+# Melder 0.2.8390
 
 **Unreleased**
 
@@ -1196,6 +1196,15 @@ A link that only such a borrow made still counts as one after a load, so ending 
 A save made by an older version that holds a loan without its link now loads: the load makes the link. A loan that
 such a save never recorded stays lost.
 
+## A borrower that melds first no longer breaks a spell (GitHub issue #580)
+
+A spell bound before its owner had one of its dependencies is checked again at its first meld. When a borrower melded
+it first, the check looked in the borrower's Book: the borrower failed, and the owner failed from then on too. This
+happened in a running program, and after a load. The check now looks in the owner's Book, whoever melds first.
+
+Where only the borrower has the missing provider, the borrower's meld now raises `UnresolvedInputError`, as the
+owner's does, instead of `SpellbookValidationError`, and the spell is not marked broken.
+
 ## Packaging and documentation
 
 The guides "Link, pull, and choose permissions", "Registration" and "Overrides" say all of the above.
@@ -1321,4 +1330,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, the Crystallizer's
 `ModuleFinder`, `BorrowAllWay`, `LendingRule` and `ChangeLendingTransactionStrategy` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8389.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8390.

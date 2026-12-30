@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: ab9c564362fc36c6bc98fa27377de1ca5f7e0609c05f850b4d7a08d1c96b34f7
+SOURCE FINGERPRINT: e2f75995db87de1a9dee89fa88745bc8f11ee44e8dd0a2300cee1192a171a736
 FILE COUNT: 447
 
 ================================================================================
@@ -86022,10 +86022,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 6ed2ebc58f5d26f3d0e93e37a9cfe0ada4be897838a945cb1bddfb63396eaf62
+CONTENT SHA256: 19fe33360b88a3ff16c9a6e5d820e21ec36bfc2bfafcb1785d60f9ddf4b1946b
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8389
+# Melder 0.2.8390
 
 **Unreleased**
 
@@ -87223,6 +87223,15 @@ A link that only such a borrow made still counts as one after a load, so ending 
 A save made by an older version that holds a loan without its link now loads: the load makes the link. A loan that
 such a save never recorded stays lost.
 
+## A borrower that melds first no longer breaks a spell (GitHub issue #580)
+
+A spell bound before its owner had one of its dependencies is checked again at its first meld. When a borrower melded
+it first, the check looked in the borrower's Book: the borrower failed, and the owner failed from then on too. This
+happened in a running program, and after a load. The check now looks in the owner's Book, whoever melds first.
+
+Where only the borrower has the missing provider, the borrower's meld now raises `UnresolvedInputError`, as the
+owner's does, instead of `SpellbookValidationError`, and the spell is not marked broken.
+
 ## Packaging and documentation
 
 The guides "Link, pull, and choose permissions", "Registration" and "Overrides" say all of the above.
@@ -87348,7 +87357,7 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, the Crystallizer's
 `ModuleFinder`, `BorrowAllWay`, `LendingRule` and `ChangeLendingTransactionStrategy` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8389.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8390.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

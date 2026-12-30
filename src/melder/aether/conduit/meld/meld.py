@@ -1026,7 +1026,11 @@ class Meld(Cleanable, ABC):
           refresh the structure of every stale dependency its plan expands
           (`_refresh_stale_dependencies`, D2 of 2026-10-16); a valid spell with
           a valid verdict reads no topology
-        - rerun structural phases when its SpellIndex is unknown or gated; a
+        - rerun structural phases when its SpellIndex is unknown or gated, with
+          the spell's own Book (`spell._spellbook`), as every other step here: a
+          borrowed spell is checked against its lender's Book, whoever melds it
+          first (GitHub #580; the melding conduit's Book lacked what only the
+          lender borrowed, and the shared spell was rebuilt without it). A
           SpellContract consumer is `gated` once its provider has changed. One
           whose provider is gone passes as well: an open contract is a missing
           input, and the plan raises `UnresolvedInputError` when a meld needs it
@@ -1100,7 +1104,7 @@ class Meld(Cleanable, ABC):
                     # waiting itself (0.2.8351, GitHub #391).
                     with self._spellbook._aetheric_frame._running_checks.registered():
                         self._get_spell_compiler_system().run_structural_phases(
-                            self._spellbook,
+                            spell._spellbook,
                             spell,
                         )
                     # If structural validation produced errors, hard-pin to invalid and bail.

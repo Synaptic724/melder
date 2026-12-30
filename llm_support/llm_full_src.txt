@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: cdfe5047b02a70452e80a9ebf487930b139a006b28995bc3a2dd8985f90613ee
+SOURCE FINGERPRINT: d3143626b88325df46d54b260f67e5ada9c3440db0cd85ad5b980ae77040497f
 FILE COUNT: 607
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 05e08ff23e0c8ee9f83b9967d108becca7e55e400e800ffbaa6ecdb7c3beeb64
+CONTENT SHA256: 5949cb042a7897d4c4f8f2847dbaa87c269503311433028efea04d90d8cba3f0
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8389"
+__version__ = "0.2.8390"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -79757,7 +79757,7 @@ END FILE: src/melder/aether/conduit/meld/creation_context/creation_context_rebui
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/meld.py
-CONTENT SHA256: 40057ec4eb38827067acdf7b59072d992fb897ec7a483ba6bfa6a8eb6693ae63
+CONTENT SHA256: 0fe3cc0c8c428a0c7e21843307d02a30f5f1c7776f2bc9c2a50650fcb08f1865
 SOURCE ENCODING: utf-8
 ================================================================================
 from abc import ABC, abstractmethod
@@ -80788,7 +80788,11 @@ class Meld(Cleanable, ABC):
           refresh the structure of every stale dependency its plan expands
           (`_refresh_stale_dependencies`, D2 of 2026-10-16); a valid spell with
           a valid verdict reads no topology
-        - rerun structural phases when its SpellIndex is unknown or gated; a
+        - rerun structural phases when its SpellIndex is unknown or gated, with
+          the spell's own Book (`spell._spellbook`), as every other step here: a
+          borrowed spell is checked against its lender's Book, whoever melds it
+          first (GitHub #580; the melding conduit's Book lacked what only the
+          lender borrowed, and the shared spell was rebuilt without it). A
           SpellContract consumer is `gated` once its provider has changed. One
           whose provider is gone passes as well: an open contract is a missing
           input, and the plan raises `UnresolvedInputError` when a meld needs it
@@ -80862,7 +80866,7 @@ class Meld(Cleanable, ABC):
                     # waiting itself (0.2.8351, GitHub #391).
                     with self._spellbook._aetheric_frame._running_checks.registered():
                         self._get_spell_compiler_system().run_structural_phases(
-                            self._spellbook,
+                            spell._spellbook,
                             spell,
                         )
                     # If structural validation produced errors, hard-pin to invalid and bail.

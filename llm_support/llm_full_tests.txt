@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: acced51d82cee0dcfbcb4f3a09fea3c3d3418db09027ab1161fdfae9a94d7fc9
-FILE COUNT: 1378
+SOURCE FINGERPRINT: edba48c84868a87e889da901fcba4518510faccf8cf592347496a23d5fd250e2
+FILE COUNT: 1380
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -7981,6 +7981,230 @@ def test_a_copy_that_a_later_policy_let_through_goes_back_too() -> None:
         link.borrower.meld("Thing")
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_borrowed_index_hands_over_no_blocked_version.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_borrower_that_melds_first.py
+CONTENT SHA256: a952b081379ea7a4917152e342e7ddb1732a433a1a9e21bf199184bee89045ae
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component tests - a borrowed spell that waits for its check is checked against its own Book (#580).
+
+A spell bound before its owner had a dependency is checked again at its first meld. That check read the Book of the
+conduit that melds, so a borrower melding first rebuilt the one shared spell without the dependency: the borrower
+failed, and the owner failed from then on as well.
+"""
+import threading
+from typing import Dict, Iterator, List, Protocol
+
+import pytest
+
+from melder.aether.conduit.conduit import Conduit
+from melder.utilities.custom_exceptions.unresolved_input_error import UnresolvedInputError
+from tests._linked_roots_support import new_book, spell_id_of
+from tests._threads_beside_changes_support import reset_aether
+
+
+class Part:
+    """What the owner gets after its spell is bound."""
+
+
+class Press:
+    """The owner's spell. It needs a `Part`."""
+
+    def __init__(self, part: Part) -> None:
+        """Keep the part, which is somebody else's to end."""
+        self._cleaned = False
+        self.part = part
+
+    def cleanup(self) -> None:
+        """Let go of the borrowed part. It can run twice."""
+        if self._cleaned:
+            return
+        del self.part
+        self._cleaned = True
+
+
+class Gear(Protocol):
+    """What `Saw` asks for."""
+
+    def turn(self) -> str:
+        """Say whose gear turns."""
+
+
+class BorrowerGear:
+    """A provider that only the borrower has."""
+
+    def turn(self) -> str:
+        """Say whose gear turns."""
+        return "borrower"
+
+
+class Saw:
+    """The owner's spell that needs a `Gear` nobody but the borrower has, and a `Part`."""
+
+    def __init__(self, gear: Gear, part: Part) -> None:
+        """Keep both, which are somebody else's to end."""
+        self._cleaned = False
+        self.gear = gear
+        self.part = part
+
+    def cleanup(self) -> None:
+        """Let go of both. It can run twice."""
+        if self._cleaned:
+            return
+        del self.gear
+        del self.part
+        self._cleaned = True
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """One Aether for each test."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+def _roots(frame: str, parts_has_part: bool = True) -> Dict[str, Conduit]:
+    """`parts`, `machines` and `borrower`; `machines` links `parts`, and `borrower` links `machines`."""
+    books = {name: new_book(frame) for name in ("parts", "machines", "borrower")}
+    if parts_has_part:
+        books["parts"].bind(spell=Part, existence="unique", permissions="create")
+    world = {name: book.conjure(dynamic=True, name=name) for name, book in books.items()}
+    world["machines"].link(world["parts"])
+    world["borrower"].link(world["machines"])
+    return world
+
+
+def _borrow(world: Dict[str, Conduit], borrower: str, owner: str, name: str) -> None:
+    """One plain borrow of a spell by its class name."""
+    world[borrower].add_spell_to_contract(spell_id=spell_id_of(world[owner], name), conduit=world[owner])
+
+
+def _lent_before_the_part(how: str, existence: str) -> Dict[str, Conduit]:
+    """Bind `Press` while `machines` has no `Part`, lend it, then give `machines` a `Part` as `how` says."""
+    world = _roots("first-meld", parts_has_part=how == "borrowed")
+    world["machines"].bind(spell=Press, existence=existence, permissions="create")
+    _borrow(world, "borrower", "machines", "Press")
+    if how == "borrowed":
+        _borrow(world, "machines", "parts", "Part")
+    else:
+        world["machines"].bind(spell=Part, existence="unique", permissions="create")
+    return world
+
+
+@pytest.mark.parametrize("first", ["borrower", "machines"], ids=["borrower first", "owner first"])
+@pytest.mark.parametrize("existence", ["unique", "many", "unique_per_conduit"])
+@pytest.mark.parametrize("how", ["borrowed", "late bound"])
+def test_whoever_melds_first_both_get_the_owners_part(how: str, existence: str, first: str) -> None:
+    """The one spell is checked against its owner's Book, so both can build it, in either order."""
+    world = _lent_before_the_part(how, existence)
+    second = "machines" if first == "borrower" else "borrower"
+
+    one = world[first].meld(spell=Press)
+    two = world[second].meld(spell=Press)
+
+    assert type(one.part) is Part and type(two.part) is Part
+    assert (one is two) is (existence == "unique")
+
+
+@pytest.mark.parametrize("door", ["lesser conduit", "spell space"])
+def test_a_borrowers_child_or_space_melding_first_breaks_nothing(door: str) -> None:
+    """They meld through the borrower's Book, which lacks the part."""
+    world = _lent_before_the_part("borrowed", "unique")
+
+    if door == "lesser conduit":
+        made = world["borrower"].create_lesser_conduit(name="bench").meld(spell=Press)
+    else:
+        with world["borrower"].enter_spellspace() as space:
+            made = space.meld(spell=Press)
+
+    assert world["machines"].meld(spell=Press) is made
+
+
+def test_a_spell_its_owner_cannot_build_yet_says_so_to_both_and_is_not_broken() -> None:
+    """A provider that only the borrower has is no provider for the owner's spell."""
+    world = _roots("borrower-only-provider")
+    world["borrower"].bind(spell=BorrowerGear, spellframe=Gear, existence="unique", permissions="create")
+    world["machines"].bind(spell=Saw, existence="unique", permissions="create")
+    _borrow(world, "borrower", "machines", "Saw")
+    _borrow(world, "machines", "parts", "Part")
+
+    for name in ("borrower", "machines", "borrower"):
+        with pytest.raises(UnresolvedInputError, match="gear"):
+            world[name].meld(spell=Saw)
+
+
+def test_a_part_the_owner_never_gets_is_missing_for_both() -> None:
+    """Nothing changes where the owner has nothing to check against."""
+    world = _roots("never-a-part")
+    world["machines"].bind(spell=Press, existence="unique", permissions="create")
+    _borrow(world, "borrower", "machines", "Press")
+
+    for name in ("borrower", "machines"):
+        with pytest.raises(UnresolvedInputError, match="part"):
+            world[name].meld(spell=Press)
+
+
+def test_a_borrower_melds_while_the_owner_changes_its_book() -> None:
+    """The check reads the owner's Book from the borrower's thread while the owner binds and borrows."""
+    world = _roots("beside-changes", parts_has_part=True)
+    machines, borrower, parts = world["machines"], world["borrower"], world["parts"]
+    consumers: List[type] = []
+    for index in range(40):
+
+        def __init__(self: object, part: Part) -> None:
+            """Keep the part."""
+            self.part = part
+
+        consumer = type("Consumer{0}".format(index), (), {"__module__": __name__, "__init__": __init__})
+        consumers.append(consumer)
+        machines.bind(spell=consumer, existence="many", permissions="create")
+        _borrow(world, "borrower", "machines", consumer.__name__)
+    spares = [type("Spare{0}".format(index), (), {"__module__": __name__}) for index in range(40)]
+    others = []
+    for index in range(40):
+        others.append(type("Other{0}".format(index), (), {"__module__": __name__}))
+        parts.bind(spell=others[index], existence="unique", permissions="create")
+    _borrow(world, "machines", "parts", "Part")
+    started = threading.Barrier(2)
+    melded = threading.Event()
+    failures: List[BaseException] = []
+
+    def meld_all() -> None:
+        """The borrower builds every borrowed spell, each for the first time."""
+        started.wait(timeout=30)
+        try:
+            for consumer in consumers:
+                assert type(borrower.meld(spell=consumer).part) is Part
+        except BaseException as error:
+            failures.append(error)
+        finally:
+            melded.set()
+
+    def change_the_owner() -> None:
+        """The owner binds and borrows until the melds are done."""
+        started.wait(timeout=30)
+        try:
+            for spare, other in zip(spares, others):
+                machines.bind(spell=spare, existence="unique", permissions="create")
+                _borrow(world, "machines", "parts", other.__name__)
+                if melded.is_set():
+                    break
+        except BaseException as error:
+            failures.append(error)
+
+    threads = [threading.Thread(target=meld_all), threading.Thread(target=change_the_owner)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=90)
+
+    assert not [thread for thread in threads if thread.is_alive()]
+    assert failures == []
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_borrower_that_melds_first.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_change_beside_the_end_of_its_cluster.py
@@ -179685,6 +179909,73 @@ def test_flush_reported_a_checkpoint_that_retention_had_deleted(cache_root: Path
     assert newest in reborn.list_cached_checkpoint_ids()
 ================================================================================
 END FILE: tests/integration/melder/crystallizer/test_restore_after_aether_cleanup_integration.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/integration/melder/crystallizer/test_restore_borrower_melds_first_integration.py
+CONTENT SHA256: b125973f4cae6f207592bb43ac310c274a2af88be823a03a17eb4f26597848f1
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Integration tests - after a load, a borrower builds a borrowed spell without its owner building it first (#580).
+
+A load binds a Book's spells before it lends, so a spell that needs a borrowed dependency always waits for its check
+after a load, and whoever melds first runs it. Both load drivers.
+"""
+from pathlib import Path
+
+import pytest
+
+from tests._linked_roots_support import spell_id_of
+from tests.integration.melder.crystallizer.test_restore_link_policies_integration import (
+    _activate,
+    _book,
+    _saved_and_loaded,
+    cache_root,
+    parallel,
+    reset_world_singletons,
+)
+
+
+class Part:
+    """What the lender borrows."""
+
+
+class Press:
+    """The lender's spell. It needs a `Part`."""
+
+    def __init__(self, part: Part) -> None:
+        """Keep the part, which is somebody else's to end."""
+        self._cleaned = False
+        self.part = part
+
+    def cleanup(self) -> None:
+        """Let go of the borrowed part. It can run twice."""
+        if self._cleaned:
+            return
+        del self.part
+        self._cleaned = True
+
+
+@pytest.mark.parametrize("existence", ["unique", "many"])
+def test_the_borrower_melds_first_after_a_load(cache_root: Path, parallel: bool, existence: str) -> None:
+    """The load's order is the one that failed: the lender's spell is bound before the loan it needs."""
+    crystallizer = _activate(parallel)
+    books = {"parts": _book(), "machines": _book(), "borrower": _book()}
+    world = {name: book.conjure(dynamic=True, name=name) for name, book in books.items()}
+    world["parts"].bind(spell=Part, existence="unique", permissions="create")
+    machines = world["machines"]
+    machines.link(world["parts"])
+    machines.add_spell_to_contract(spell_id=spell_id_of(world["parts"], "Part"), conduit=world["parts"])
+    machines.bind(spell=Press, existence=existence, permissions="create")
+    world["borrower"].link(machines)
+    world["borrower"].add_spell_to_contract(spell_id=spell_id_of(machines, "Press"), conduit=machines)
+
+    loaded = _saved_and_loaded(crystallizer, parallel, names=tuple(world))
+
+    assert type(loaded["borrower"].meld(spell=Press).part) is Part
+    assert type(loaded["machines"].meld(spell=Press).part) is Part
+================================================================================
+END FILE: tests/integration/melder/crystallizer/test_restore_borrower_melds_first_integration.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_restore_keeps_blocks_and_whitelists_integration.py
