@@ -51,6 +51,8 @@ the whole check takes 19 ms and 239 ms today. Only the call to the check is affe
 - Today the check throws away every class's plan and builds it again over the whole Book, holding none of them.
   A meld that is preparing one of those classes at that moment can be left waiting for good (#392, run by
   melder_0; the mechanism is read).
+- Also today, run on 0.2.8392: the check returns without raising when it finds a fault together with what a class
+  is built on, and the next meld of that class gives no reason.
 - One hold over the whole Book was built at 0.2.8347 and taken back: fixing one spell never holds up the others
   (D17).
 - The owner, 2026-12-29: a check looks at the classes a change impacts, and not at every class unless it has to.
