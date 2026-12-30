@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/spell_requirements_finder.py",
- "source_sha256": "f3ada9e4056a5e58177dfd99e01c224126e0fa2f1ec90881b8bb51737ab50de8",
+ "source_sha256": "99868de8bbf49e7ad707feff90ec693ee0dc998ec863c3a8c233f931db479c83",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.spell_requirements_finder.spell_requirements_finder": {
@@ -30,11 +30,11 @@
     "spell"
    ],
    "shape": {
-    "method_count": 21,
+    "method_count": 25,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "10af4e3f9b9c8b7531e39f9c5518bbc8f8497983c849612f9e698a31ecf291b1",
+   "span_sha256": "d6b52a1e9cdb2c9dfa850f4b8254022337560bb4c98c400ccbd0a61c16322fab",
    "role": "Builder for the Phase 1 spell requirements artifact.",
    "responsibilities": [
     "inspects one spell call target and classifies its parameters into DI requirement objects",
@@ -52,7 +52,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "10af4e3f9b9c8b7531e39f9c5518bbc8f8497983c849612f9e698a31ecf291b1"
+   "semantics_authored_against": "d6b52a1e9cdb2c9dfa850f4b8254022337560bb4c98c400ccbd0a61c16322fab"
   }
  },
  "edges_out": [

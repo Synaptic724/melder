@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16852
-CONTENT_SHA256 = '00046126154098478d2886596ee621c1a64c42e03f7617c60c0419232071832b'
+LINE_COUNT = 16854
+CONTENT_SHA256 = 'c6e3e08129545eed81ba6439d681ef5dee701d385d3f7a774dbde4f4ba00837f'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -10305,8 +10305,10 @@ Contract/Interface:
 - `_classify_parameter` then gives each one its `ParameterDIShape` (the entry above). `_looks_like_di_target` counts a
   class outside `builtins`, a ForwardRef and any remaining text as a DI target; `typing.Any`, the builtin scalars and
   `object` aren't one. So a name that couldn't be resolved, `"Any"` included, becomes a dependency on that name.
-- Not covered (GitHub #390): a dataclass that inherits fields from a base in another module. Python writes its
-  `__init__` in the subclass's module, so the base's names are still looked up there.
+- Since 0.2.8382 (GitHub #573) a dataclass's generated `__init__` gets each parameter's annotation resolved where the
+  field is declared (`SpellRequirementsFinder._resolve_field_annotations`); a hand-written `__init__` is read as above.
+  The generated one is told apart by its code object's name (`__create_fn__`), because a module made from source has the
+  same filename.
 Data Structures:
 - `SpellRequirements` (spell id, type, existence, frame, binding name, parameters) and `SpellParameterRequirement`
   (name, position, kind, annotation, default, shape, optional flag, list element, SpellMap default). The spell's
