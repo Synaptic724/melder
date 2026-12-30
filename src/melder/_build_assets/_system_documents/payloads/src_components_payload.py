@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16976
-CONTENT_SHA256 = '55967d3155ecb19209e73da2e5da32ef6c6a5437bb86878fb3d46ebc1303a324'
+LINE_COUNT = 16977
+CONTENT_SHA256 = '3e27d490b21db275427edafb53422c068bd4765e1658dd07e682106ef0662869'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -11087,11 +11087,12 @@ and where no link is there (`ConduitWard._link_for_cluster`), and has the two bo
 cluster's own (`_share_all`, `ConduitCluster._share_everything_with`), so later binds, notches, transfers and blocks
 reach the members with nothing new, `stop_borrowing_all` doesn't end the cluster's and a leave doesn't end yours. A join
 that can't give something still adds the member and raises naming who didn't get what. A leave or a deletion takes back
-what the cluster brought, drops what was built with it, and cuts only the links the cluster made, once empty. Those
-links are recorded and published like any link, but the link hooks don't fire. `add_and_share_spell` and
-`remove_and_strip_spell` are refused and say to block instead; a single shared spell can't be given back. A `block_all`
-conduit may join: it gives what it whitelists and gets what the others give. The kind and the links are saved, and a
-load makes no link the saved world didn't have.
+what the cluster brought, lets go of what was built with it without closing it (a member that is ending keeps its own
+objects for its teardown to close), and cuts only the links the cluster made, once empty. Those links are recorded and
+published like any link, but the link hooks don't fire. `add_and_share_spell` and `remove_and_strip_spell` are refused
+and say to block instead; a single shared spell can't be given back. A `block_all` conduit may join: it gives what it
+whitelists and gets what the others give. The kind and the links are saved, and a load makes no link the saved world
+didn't have.
 
 ### Subcomponent: ConduitCloud Registry
 Parent Component: AethericFrame Services
