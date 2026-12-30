@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, Dict, List, Optional, Set, Tuple
+from typing import TYPE_CHECKING, Dict, Iterator, List, Optional, Set, Tuple
 
 if TYPE_CHECKING:
     from melder.aether.spellbook.spellbook import Spellbook
@@ -329,33 +329,29 @@ class BindingResolutionCycleStrategy(SpellValidationStrategy):
         cycles: List[List[Tuple[str, str]]] = []
         seen_cycles: Set[Tuple[Tuple[str, str], ...]] = set()
 
-        def _walk(node_key: Tuple[str, str]) -> None:
-            if cancel_event is not None and cancel_event.is_set:
-                cancel_event.throw_if_set()
+        # A stack of its own, so a chain of any length is walked without recursion (GitHub #574). The first
+        # entry of `pending` holds the root; each entry above it holds the neighbors of one key of `stack`.
+        pending: List[Iterator[Tuple[str, str]]] = [iter((root_key,))]
+        while pending:
+            for node_key in pending[-1]:
+                if cancel_event is not None and cancel_event.is_set:
+                    cancel_event.throw_if_set()
 
-            if node_key in stack_index:
-                start = stack_index[node_key]
-                cycle = stack[start:] + [node_key]
-                normalized = self._normalize_cycle(cycle)
-                if normalized not in seen_cycles:
-                    seen_cycles.add(normalized)
-                    cycles.append(list(normalized))
-                return
-
-            if node_key in visited:
-                return
-
-            visited.add(node_key)
-            stack_index[node_key] = len(stack)
-            stack.append(node_key)
-
-            for neighbor in graph.get(node_key, ()):
-                _walk(neighbor)
-
-            stack.pop()
-            stack_index.pop(node_key, None)
-
-        _walk(root_key)
+                if node_key in stack_index:
+                    normalized = self._normalize_cycle(stack[stack_index[node_key]:] + [node_key])
+                    if normalized not in seen_cycles:
+                        seen_cycles.add(normalized)
+                        cycles.append(list(normalized))
+                elif node_key not in visited:
+                    visited.add(node_key)
+                    stack_index[node_key] = len(stack)
+                    stack.append(node_key)
+                    pending.append(iter(graph.get(node_key, ())))
+                    break
+            else:
+                pending.pop()
+                if pending:
+                    stack_index.pop(stack.pop(), None)
         return cycles
 
     def _normalize_cycle(

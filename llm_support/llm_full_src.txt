@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: d3143626b88325df46d54b260f67e5ada9c3440db0cd85ad5b980ae77040497f
+SOURCE FINGERPRINT: 7e3467c5835343630d7ff6718897ea1cc342c36c2425ddbf2a53b7cac6020f88
 FILE COUNT: 607
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 5949cb042a7897d4c4f8f2847dbaa87c269503311433028efea04d90d8cba3f0
+CONTENT SHA256: e7125e16cdded3ca79f54d608126a72a5e985e6924aae3441e130ae967806c22
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8390"
+__version__ = "0.2.8391"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -105762,11 +105762,13 @@ END FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/sha
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/site_plan_lowering.py
-CONTENT SHA256: c857b21ea40f108880ef543d6c447eb9413590dba66f3c712a0b1cbd67f36c4b
+CONTENT SHA256: 1ccbd401df4c6cba2d65a8362e83179d991f55b582169160f7000153e96fe42d
 SOURCE ENCODING: utf-8
 ================================================================================
 from types import FunctionType, MethodType
-from typing import TYPE_CHECKING, Any, Callable, ClassVar, Dict, FrozenSet, List, Optional, Set, Tuple
+from typing import (
+    TYPE_CHECKING, Any, Callable, ClassVar, Dict, FrozenSet, Iterator, List, Optional, Set, Tuple,
+)
 
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spell_compiler.dag.socket_kind import SocketKind
@@ -106638,6 +106640,9 @@ class SitePlanEmission(Cleanable):
         `SitePlanLowering.emit` walks the kept steps.
 
     Contract:
+        - Misses are written from a stack, not by recursion: building one miss only asks for the misses its own
+          body calls, and `_write_requested_misses` writes each after those (GitHub #574). A chain of any length
+          is written; the source is the one a writer that wrote each miss as it met it would give.
         - Local `v{n}` holds kept step n's value; step constants and helpers are
           globals of the plan's own namespace (the plan is exec'd into it), as
           the inner no-overrides executor reads module globals. Default
@@ -106814,6 +106819,7 @@ class SitePlanEmission(Cleanable):
         "_fresh",
         "_has_miss",
         "_leases_by_consumer",
+        "_requested",
     ]
 
     def __init__(
@@ -106894,6 +106900,8 @@ class SitePlanEmission(Cleanable):
             shared or leasing for shared, leasing in zip(self._shared, self._leasing)
         ]
         self._leases_by_consumer: Dict[int, Tuple[int, ...]] = {}
+        # The misses asked for while one body is written, in asking order (`_write_requested_misses`).
+        self._requested: List[int] = []
         if any(self._leasing):
             # Bound only into plans that lease, so every other namespace is unchanged.
             self._namespace["_return_leases"] = SitePlanRuntimeHelpers.return_leases
@@ -106948,6 +106956,7 @@ class SitePlanEmission(Cleanable):
         del self._fresh
         del self._has_miss
         del self._leases_by_consumer
+        del self._requested
         del self._home
         del self._children
         del self._miss_value_params
@@ -107106,6 +107115,7 @@ class SitePlanEmission(Cleanable):
             )
         body.extend(self._unresolved_check_lines(None, "    "))
         uses_many_store = self._emit_context(None, "    ", body)
+        self._write_requested_misses()
         body.append(f"    return {self._local_by_key[self._root_instance_key]}")
         # Constants are read as globals of the plan's namespace; see the class contract.
         source_lines = list(self._miss_lines)
@@ -107459,7 +107469,7 @@ class SitePlanEmission(Cleanable):
     def _emit_shared_hit(self, index: int, step: SitePlanStep, indent: str, lines: List[str]) -> None:
         """
         Emit one shared site where it lives: store read (or the bound store), P2 when pinned, miss call;
-        then its miss.
+        and ask for its miss.
         """
         spell_name = f"spells[{index}]"
         store = f"c{index}"
@@ -107479,11 +107489,48 @@ class SitePlanEmission(Cleanable):
         arguments = ", ".join(list(self._context_params) + [store] + self._miss_arguments(index))
         lines.append(f"{indent}if v{index} is None:")
         lines.append(f"{indent}    v{index} = _miss{index}({arguments})")
-        self._emit_miss(index, step, sid_name)
+        self._requested.append(index)
 
-    def _emit_miss(self, index: int, step: SitePlanStep, sid_name: str) -> None:
+    def _write_requested_misses(self) -> None:
         """
-        Emit `_miss{index}`: children, then guard, recheck (P2 when pinned), construction, publication.
+        Write every miss that was asked for into `_miss_lines`, each after the misses its own body calls.
+
+        Purpose:
+            A shared hit and a lease only ask for their site's miss. This writes the misses from a stack of its
+            own, so a chain of any length is written without recursion (GitHub #574), in the order a writer that
+            wrote each miss as it met it would give.
+
+        Contract:
+            - Drains `_requested`. Each request is built once, in asking order, and appended after everything
+              its own body asked for.
+            - Each site has one place that asks: the hit that reads a shared site, or the lease that takes a
+              leasing managed one.
+
+        Returns:
+            None.
+        """
+        # Each entry: the lines of a miss that waits for the misses it calls, and those still to be written.
+        waiting: List[Tuple[List[str], Iterator[int]]] = [([], iter(self._requested))]
+        self._requested = []
+        while waiting:
+            lines, requests = waiting[-1]
+            index = next(requests, None)
+            if index is None:
+                self._miss_lines.extend(lines)
+                waiting.pop()
+                continue
+            step = self._steps[index]
+            if self._leasing[index]:
+                block = self._emit_leasing_miss(index, step)
+            else:
+                block = self._emit_miss(index, step, f"sid{index}")
+            waiting.append((block, iter(self._requested)))
+            self._requested = []
+
+    def _emit_miss(self, index: int, step: SitePlanStep, sid_name: str) -> List[str]:
+        """
+        Emit `_miss{index}` and return its lines: children, then guard, recheck (P2 when pinned),
+        construction, publication.
 
         Contract:
             The sites placed inside the miss are built before the guard is taken,
@@ -107512,6 +107559,15 @@ class SitePlanEmission(Cleanable):
             leases back; a recheck that finds the site already published falls
             out of the block to `_return_unused_leases` and returns that site.
             Without leases the emitted miss is unchanged.
+            The misses this body calls are only asked for here (`_requested`).
+
+        Args:
+            index: Kept step index.
+            step: The shared step.
+            sid_name: The namespace name of the site's store key.
+
+        Returns:
+            List[str]: The function's lines, its `def` line first.
         """
         spell_name = f"spells[{index}]"
         store = f"c{index}"
@@ -107559,8 +107615,7 @@ class SitePlanEmission(Cleanable):
             body.append(f"    _return_unused_leases({self._lease_pairs(leases)})")
             body.append(f"    return v{index}")
         parameters = ", ".join(list(self._context_params) + [store] + self._miss_arguments(index))
-        self._miss_lines.append(f"def _miss{index}({parameters}):")
-        self._miss_lines.extend(body)
+        return [f"def _miss{index}({parameters}):", *body]
 
     def _is_plain_many(self, index: int) -> bool:
         """
@@ -107695,7 +107750,7 @@ class SitePlanEmission(Cleanable):
 
     def _emit_lease(self, index: int, constant: bool, indent: str, lines: List[str]) -> None:
         """
-        Emit one lease - the inline pop, else the miss call - and define the site's miss.
+        Emit one lease - the inline pop, else the miss call - and ask for the site's miss.
         """
         pop = f"pp{index}()" if constant else f"h{index}._idle.pop()"
         arguments = ", ".join(list(self._context_params) + [f"h{index}"] + self._miss_arguments(index))
@@ -107703,7 +107758,7 @@ class SitePlanEmission(Cleanable):
         lines.append(f"{indent}    v{index} = {pop}")
         lines.append(f"{indent}except IndexError:")
         lines.append(f"{indent}    v{index} = _miss{index}({arguments})")
-        self._emit_leasing_miss(index, self._steps[index])
+        self._requested.append(index)
 
     def _emit_root_lease(self, index: int, indent: str, lines: List[str]) -> None:
         """
@@ -107714,9 +107769,9 @@ class SitePlanEmission(Cleanable):
             self._emit_pool_read(index, indent, lines)
         self._emit_lease(index, constant, indent, lines)
 
-    def _emit_leasing_miss(self, index: int, step: SitePlanStep) -> None:
+    def _emit_leasing_miss(self, index: int, step: SitePlanStep) -> List[str]:
         """
-        Emit `_miss{index}` of one leasing managed site.
+        Emit `_miss{index}` of one leasing managed site and return its lines.
 
         Contract:
             `def _miss{i}(meld, [ov,] h{i}, <outer values>)`: the unresolved-input
@@ -107727,7 +107782,15 @@ class SitePlanEmission(Cleanable):
             h.abandon(kids or [], exc)` and `raise` (an inner lease group has
             already put its leases back); then `h.adopt(v, kids)` when kids
             exist, and `return v`. `adopt` on a pool torn down meanwhile disposes
-            the object and its kids and raises the pool's error.
+            the object and its kids and raises the pool's error. The misses this
+            body calls are only asked for here (`_requested`).
+
+        Args:
+            index: Kept step index.
+            step: The leasing step.
+
+        Returns:
+            List[str]: The function's lines, its `def` line first.
         """
         pool = f"h{index}"
         kids = self._kids_name(index)
@@ -107747,8 +107810,7 @@ class SitePlanEmission(Cleanable):
             body.append(f"    {pool}.adopt(v{index}, {kids})")
         body.append(f"    return v{index}")
         parameters = ", ".join(list(self._context_params) + [pool] + self._miss_arguments(index))
-        self._miss_lines.append(f"def _miss{index}({parameters}):")
-        self._miss_lines.extend(body)
+        return [f"def _miss{index}({parameters}):", *body]
 
     @staticmethod
     def _lease_pairs(leases: Tuple[int, ...]) -> str:
@@ -149620,10 +149682,10 @@ END FILE: src/melder/aether/spellbook/spell_compiler/validation/strategies/annot
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/validation/strategies/binding_resolution_cycle_strategy.py
-CONTENT SHA256: 0545eac8f926c6f40820590c40aff624e8b4e0c039869e433a583c78445e1b00
+CONTENT SHA256: 25f89fc50a0e7581d61fa14acd5ac46dc4a1ebcc268cd4f0fd9c28176a1bc8cf
 SOURCE ENCODING: utf-8
 ================================================================================
-from typing import TYPE_CHECKING, Dict, List, Optional, Set, Tuple
+from typing import TYPE_CHECKING, Dict, Iterator, List, Optional, Set, Tuple
 
 if TYPE_CHECKING:
     from melder.aether.spellbook.spellbook import Spellbook
@@ -149954,33 +150016,29 @@ class BindingResolutionCycleStrategy(SpellValidationStrategy):
         cycles: List[List[Tuple[str, str]]] = []
         seen_cycles: Set[Tuple[Tuple[str, str], ...]] = set()
 
-        def _walk(node_key: Tuple[str, str]) -> None:
-            if cancel_event is not None and cancel_event.is_set:
-                cancel_event.throw_if_set()
+        # A stack of its own, so a chain of any length is walked without recursion (GitHub #574). The first
+        # entry of `pending` holds the root; each entry above it holds the neighbors of one key of `stack`.
+        pending: List[Iterator[Tuple[str, str]]] = [iter((root_key,))]
+        while pending:
+            for node_key in pending[-1]:
+                if cancel_event is not None and cancel_event.is_set:
+                    cancel_event.throw_if_set()
 
-            if node_key in stack_index:
-                start = stack_index[node_key]
-                cycle = stack[start:] + [node_key]
-                normalized = self._normalize_cycle(cycle)
-                if normalized not in seen_cycles:
-                    seen_cycles.add(normalized)
-                    cycles.append(list(normalized))
-                return
-
-            if node_key in visited:
-                return
-
-            visited.add(node_key)
-            stack_index[node_key] = len(stack)
-            stack.append(node_key)
-
-            for neighbor in graph.get(node_key, ()):
-                _walk(neighbor)
-
-            stack.pop()
-            stack_index.pop(node_key, None)
-
-        _walk(root_key)
+                if node_key in stack_index:
+                    normalized = self._normalize_cycle(stack[stack_index[node_key]:] + [node_key])
+                    if normalized not in seen_cycles:
+                        seen_cycles.add(normalized)
+                        cycles.append(list(normalized))
+                elif node_key not in visited:
+                    visited.add(node_key)
+                    stack_index[node_key] = len(stack)
+                    stack.append(node_key)
+                    pending.append(iter(graph.get(node_key, ())))
+                    break
+            else:
+                pending.pop()
+                if pending:
+                    stack_index.pop(stack.pop(), None)
         return cycles
 
     def _normalize_cycle(
@@ -150230,10 +150288,10 @@ END FILE: src/melder/aether/spellbook/spell_compiler/validation/strategies/calla
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/validation/strategies/circular_dependency_strategy.py
-CONTENT SHA256: 1bbd1d1b230b2edeef5c9c08d8ced24106c4ada514e99dfef24201e3ab527fda
+CONTENT SHA256: 31b13c6eed74b94a923976644f00f24e1d0533b08dcd6eb93b147b047da5f593
 SOURCE ENCODING: utf-8
 ================================================================================
-from typing import Dict, List, Optional
+from typing import Dict, Iterator, List, Optional, Set, Tuple
 
 from typing import TYPE_CHECKING
 
@@ -150245,6 +150303,7 @@ from melder.aether.spellbook.spell_compiler.validation.strategies.spell_validati
 from melder.utilities.helpers.general_helpers import SpellInputUtils
 if TYPE_CHECKING:
     from melder.aether.spellbook.spell_compiler.validation.spell_validation_context import SpellValidationContext
+    from melder.utilities.synchronization.cancellation_event_signal import CancellationEvent
 
 
 class CircularDependencyStrategy(SpellValidationStrategy):
@@ -150354,47 +150413,9 @@ class CircularDependencyStrategy(SpellValidationStrategy):
         if root_id is None:
             root_id = context.spell.spell_id
 
-        visited: set[str] = set()
-        stack: set[str] = set()
-        cycle_path: List[str] = []
-        # Path nodes before the cycle starts: empty when the spell is in the
-        # cycle, otherwise the spell followed by any intermediates.
-        route: List[str] = []
-
-        def dfs(node_id: str, path: List[str]) -> None:
-            if node_id in stack:
-                # Found a cycle; extract the cycle segment from the path.
-                try:
-                    start_idx = path.index(node_id)
-                except ValueError:
-                    # Should not happen, but be defensive.
-                    start_idx = 0
-                cycle_path.extend(path[start_idx:])
-                route.extend(path[:start_idx])
-                return
-
-            if node_id in visited:
-                return
-
-            visited.add(node_id)
-            stack.add(node_id)
-
-            for dep_id in adjacency.get(node_id, []):
-                if cancel_event is not None and cancel_event.is_set:
-                    cancel_event.throw_if_set()
-
-                if dep_id not in adjacency:
-                    # Dangling dependency – another strategy will handle it.
-                    continue
-                path.append(dep_id)
-                dfs(dep_id, path)
-                path.pop()
-                if cycle_path:
-                    return
-
-            stack.remove(node_id)
-
-        dfs(root_id, [root_id])
+        # `route`: the path nodes before the cycle starts - empty when the spell is in the cycle, otherwise the
+        # spell followed by any intermediates.
+        cycle_path, route = self._find_cycle(root_id, adjacency, cancel_event)
 
         if cycle_path:
             # `cycle_path` already closes the loop ("A -> B -> A"): the node that
@@ -150423,6 +150444,65 @@ class CircularDependencyStrategy(SpellValidationStrategy):
                     details={"cycle": list(cycle_path)},
                 )
             )
+
+    @staticmethod
+    def _find_cycle(
+        root_id: str,
+        adjacency: Dict[str, List[str]],
+        cancel_event: Optional[CancellationEvent],
+    ) -> Tuple[List[str], List[str]]:
+        """
+        Find the first cycle that a depth-first walk from `root_id` meets.
+
+        Purpose:
+            Walk the dependency graph with a stack of its own, so a chain of any length is walked without
+            recursion (GitHub #574).
+
+        Contract:
+            - Visits dependencies depth first, in their order, each id once; the first edge back onto the current
+              path closes the cycle that is reported.
+            - Ids absent from `adjacency` (dangling) are skipped for `DanglingDependenciesStrategy`.
+            - Reads only; neither argument is changed.
+
+        Args:
+            root_id: The spell_id the walk starts at.
+            adjacency: spell_id to the spell_ids of its dependencies.
+            cancel_event: Checked before each edge, or None.
+
+        Returns:
+            Tuple[List[str], List[str]]: The cycle, closed ("A", "B", "A"), and the path from the root to where
+            it starts (empty when the root is in it). Both are empty when no cycle is reachable.
+
+        Raises:
+            OperationCancelledError: When `cancel_event` is set during the walk.
+        """
+        visited: Set[str] = {root_id}
+        path: List[str] = [root_id]
+        # `on_path` holds exactly the ids of `path`.
+        on_path: Set[str] = {root_id}
+        pending: List[Iterator[str]] = [iter(adjacency.get(root_id, []))]
+        while pending:
+            for dep_id in pending[-1]:
+                if cancel_event is not None and cancel_event.is_set:
+                    cancel_event.throw_if_set()
+
+                if dep_id not in adjacency:
+                    # Dangling dependency – another strategy will handle it.
+                    continue
+                if dep_id in on_path:
+                    # Found a cycle; extract the cycle segment from the path.
+                    start = path.index(dep_id)
+                    return path[start:] + [dep_id], path[:start]
+                if dep_id not in visited:
+                    visited.add(dep_id)
+                    on_path.add(dep_id)
+                    path.append(dep_id)
+                    pending.append(iter(adjacency.get(dep_id, [])))
+                    break
+            else:
+                pending.pop()
+                on_path.discard(path.pop())
+        return [], []
 
     @staticmethod
     def _cycle_message(

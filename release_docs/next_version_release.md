@@ -1,4 +1,4 @@
-# Melder 0.2.8390
+# Melder 0.2.8391
 
 **Unreleased**
 
@@ -1205,6 +1205,17 @@ happened in a running program, and after a load. The check now looks in the owne
 Where only the borrower has the missing provider, the borrower's meld now raises `UnresolvedInputError`, as the
 owner's does, instead of `SpellbookValidationError`, and the spell is not marked broken.
 
+## A long chain of dependencies conjures (GitHub issue #574)
+
+A long chain of dependencies, each taking the one before it, could fail with a `RecursionError`: at `conjure`
+from about 1,000 links, and at the first meld from about 330 links of a shared lifetime such as `unique`. Three
+walks in Melder called themselves once or more for every link; they now keep their own stack.
+
+- A chain of `many` classes conjures and melds past Python's recursion limit.
+- The first build of a shared chain still calls one function per link, so it builds up to about 1,000 links at the
+  default limit. A longer one conjures, and its first meld raises `RecursionError`.
+- Conjure time still grows with the square of a chain's length (GitHub issue #587).
+
 ## Packaging and documentation
 
 The guides "Link, pull, and choose permissions", "Registration" and "Overrides" say all of the above.
@@ -1330,4 +1341,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, the Crystallizer's
 `ModuleFinder`, `BorrowAllWay`, `LendingRule` and `ChangeLendingTransactionStrategy` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8390.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8391.

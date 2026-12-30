@@ -1,5 +1,7 @@
 from types import FunctionType, MethodType
-from typing import TYPE_CHECKING, Any, Callable, ClassVar, Dict, FrozenSet, List, Optional, Set, Tuple
+from typing import (
+    TYPE_CHECKING, Any, Callable, ClassVar, Dict, FrozenSet, Iterator, List, Optional, Set, Tuple,
+)
 
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spell_compiler.dag.socket_kind import SocketKind
@@ -871,6 +873,9 @@ class SitePlanEmission(Cleanable):
         `SitePlanLowering.emit` walks the kept steps.
 
     Contract:
+        - Misses are written from a stack, not by recursion: building one miss only asks for the misses its own
+          body calls, and `_write_requested_misses` writes each after those (GitHub #574). A chain of any length
+          is written; the source is the one a writer that wrote each miss as it met it would give.
         - Local `v{n}` holds kept step n's value; step constants and helpers are
           globals of the plan's own namespace (the plan is exec'd into it), as
           the inner no-overrides executor reads module globals. Default
@@ -1047,6 +1052,7 @@ class SitePlanEmission(Cleanable):
         "_fresh",
         "_has_miss",
         "_leases_by_consumer",
+        "_requested",
     ]
 
     def __init__(
@@ -1127,6 +1133,8 @@ class SitePlanEmission(Cleanable):
             shared or leasing for shared, leasing in zip(self._shared, self._leasing)
         ]
         self._leases_by_consumer: Dict[int, Tuple[int, ...]] = {}
+        # The misses asked for while one body is written, in asking order (`_write_requested_misses`).
+        self._requested: List[int] = []
         if any(self._leasing):
             # Bound only into plans that lease, so every other namespace is unchanged.
             self._namespace["_return_leases"] = SitePlanRuntimeHelpers.return_leases
@@ -1181,6 +1189,7 @@ class SitePlanEmission(Cleanable):
         del self._fresh
         del self._has_miss
         del self._leases_by_consumer
+        del self._requested
         del self._home
         del self._children
         del self._miss_value_params
@@ -1339,6 +1348,7 @@ class SitePlanEmission(Cleanable):
             )
         body.extend(self._unresolved_check_lines(None, "    "))
         uses_many_store = self._emit_context(None, "    ", body)
+        self._write_requested_misses()
         body.append(f"    return {self._local_by_key[self._root_instance_key]}")
         # Constants are read as globals of the plan's namespace; see the class contract.
         source_lines = list(self._miss_lines)
@@ -1692,7 +1702,7 @@ class SitePlanEmission(Cleanable):
     def _emit_shared_hit(self, index: int, step: SitePlanStep, indent: str, lines: List[str]) -> None:
         """
         Emit one shared site where it lives: store read (or the bound store), P2 when pinned, miss call;
-        then its miss.
+        and ask for its miss.
         """
         spell_name = f"spells[{index}]"
         store = f"c{index}"
@@ -1712,11 +1722,48 @@ class SitePlanEmission(Cleanable):
         arguments = ", ".join(list(self._context_params) + [store] + self._miss_arguments(index))
         lines.append(f"{indent}if v{index} is None:")
         lines.append(f"{indent}    v{index} = _miss{index}({arguments})")
-        self._emit_miss(index, step, sid_name)
+        self._requested.append(index)
 
-    def _emit_miss(self, index: int, step: SitePlanStep, sid_name: str) -> None:
+    def _write_requested_misses(self) -> None:
         """
-        Emit `_miss{index}`: children, then guard, recheck (P2 when pinned), construction, publication.
+        Write every miss that was asked for into `_miss_lines`, each after the misses its own body calls.
+
+        Purpose:
+            A shared hit and a lease only ask for their site's miss. This writes the misses from a stack of its
+            own, so a chain of any length is written without recursion (GitHub #574), in the order a writer that
+            wrote each miss as it met it would give.
+
+        Contract:
+            - Drains `_requested`. Each request is built once, in asking order, and appended after everything
+              its own body asked for.
+            - Each site has one place that asks: the hit that reads a shared site, or the lease that takes a
+              leasing managed one.
+
+        Returns:
+            None.
+        """
+        # Each entry: the lines of a miss that waits for the misses it calls, and those still to be written.
+        waiting: List[Tuple[List[str], Iterator[int]]] = [([], iter(self._requested))]
+        self._requested = []
+        while waiting:
+            lines, requests = waiting[-1]
+            index = next(requests, None)
+            if index is None:
+                self._miss_lines.extend(lines)
+                waiting.pop()
+                continue
+            step = self._steps[index]
+            if self._leasing[index]:
+                block = self._emit_leasing_miss(index, step)
+            else:
+                block = self._emit_miss(index, step, f"sid{index}")
+            waiting.append((block, iter(self._requested)))
+            self._requested = []
+
+    def _emit_miss(self, index: int, step: SitePlanStep, sid_name: str) -> List[str]:
+        """
+        Emit `_miss{index}` and return its lines: children, then guard, recheck (P2 when pinned),
+        construction, publication.
 
         Contract:
             The sites placed inside the miss are built before the guard is taken,
@@ -1745,6 +1792,15 @@ class SitePlanEmission(Cleanable):
             leases back; a recheck that finds the site already published falls
             out of the block to `_return_unused_leases` and returns that site.
             Without leases the emitted miss is unchanged.
+            The misses this body calls are only asked for here (`_requested`).
+
+        Args:
+            index: Kept step index.
+            step: The shared step.
+            sid_name: The namespace name of the site's store key.
+
+        Returns:
+            List[str]: The function's lines, its `def` line first.
         """
         spell_name = f"spells[{index}]"
         store = f"c{index}"
@@ -1792,8 +1848,7 @@ class SitePlanEmission(Cleanable):
             body.append(f"    _return_unused_leases({self._lease_pairs(leases)})")
             body.append(f"    return v{index}")
         parameters = ", ".join(list(self._context_params) + [store] + self._miss_arguments(index))
-        self._miss_lines.append(f"def _miss{index}({parameters}):")
-        self._miss_lines.extend(body)
+        return [f"def _miss{index}({parameters}):", *body]
 
     def _is_plain_many(self, index: int) -> bool:
         """
@@ -1928,7 +1983,7 @@ class SitePlanEmission(Cleanable):
 
     def _emit_lease(self, index: int, constant: bool, indent: str, lines: List[str]) -> None:
         """
-        Emit one lease - the inline pop, else the miss call - and define the site's miss.
+        Emit one lease - the inline pop, else the miss call - and ask for the site's miss.
         """
         pop = f"pp{index}()" if constant else f"h{index}._idle.pop()"
         arguments = ", ".join(list(self._context_params) + [f"h{index}"] + self._miss_arguments(index))
@@ -1936,7 +1991,7 @@ class SitePlanEmission(Cleanable):
         lines.append(f"{indent}    v{index} = {pop}")
         lines.append(f"{indent}except IndexError:")
         lines.append(f"{indent}    v{index} = _miss{index}({arguments})")
-        self._emit_leasing_miss(index, self._steps[index])
+        self._requested.append(index)
 
     def _emit_root_lease(self, index: int, indent: str, lines: List[str]) -> None:
         """
@@ -1947,9 +2002,9 @@ class SitePlanEmission(Cleanable):
             self._emit_pool_read(index, indent, lines)
         self._emit_lease(index, constant, indent, lines)
 
-    def _emit_leasing_miss(self, index: int, step: SitePlanStep) -> None:
+    def _emit_leasing_miss(self, index: int, step: SitePlanStep) -> List[str]:
         """
-        Emit `_miss{index}` of one leasing managed site.
+        Emit `_miss{index}` of one leasing managed site and return its lines.
 
         Contract:
             `def _miss{i}(meld, [ov,] h{i}, <outer values>)`: the unresolved-input
@@ -1960,7 +2015,15 @@ class SitePlanEmission(Cleanable):
             h.abandon(kids or [], exc)` and `raise` (an inner lease group has
             already put its leases back); then `h.adopt(v, kids)` when kids
             exist, and `return v`. `adopt` on a pool torn down meanwhile disposes
-            the object and its kids and raises the pool's error.
+            the object and its kids and raises the pool's error. The misses this
+            body calls are only asked for here (`_requested`).
+
+        Args:
+            index: Kept step index.
+            step: The leasing step.
+
+        Returns:
+            List[str]: The function's lines, its `def` line first.
         """
         pool = f"h{index}"
         kids = self._kids_name(index)
@@ -1980,8 +2043,7 @@ class SitePlanEmission(Cleanable):
             body.append(f"    {pool}.adopt(v{index}, {kids})")
         body.append(f"    return v{index}")
         parameters = ", ".join(list(self._context_params) + [pool] + self._miss_arguments(index))
-        self._miss_lines.append(f"def _miss{index}({parameters}):")
-        self._miss_lines.extend(body)
+        return [f"def _miss{index}({parameters}):", *body]
 
     @staticmethod
     def _lease_pairs(leases: Tuple[int, ...]) -> str:

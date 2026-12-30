@@ -2,6 +2,7 @@
 
 import functools
 import re
+import sys
 import threading
 from collections import Counter
 from types import FunctionType, SimpleNamespace
@@ -1544,3 +1545,59 @@ def test_plan_takes_what_a_parent_hands_down_as_supplied(
         plan = _compile_plan((_handing_step(("t", 1), spells["t"], payload), root), topologies, ("root", 0))
         made = plan(None, {}).args[0]
         assert [*made.args, *made.kwargs.values()] == [1, 2]
+
+
+def _shared_chain(length: int) -> Tuple[Counter, Tuple[SitePlanStep, ...], Dict[str, Any]]:
+    """
+    Make a chain of shared sites, each taking the one before it, the last one the root.
+
+    Args:
+        length: How many sites.
+
+    Returns:
+        Tuple[Counter, Tuple[SitePlanStep, ...], Dict[str, Any]]: Build counts, providers-first steps, topologies.
+    """
+    built: Counter = Counter()
+    names = [f"s{index}" for index in range(length)]
+    steps = [_step((names[0], None), _spell(names[0], built, Existence.unique_per_conduit))]
+    topologies: Dict[str, Any] = {}
+    for below, name in zip(names, names[1:]):
+        steps.append(
+            _step((name, None), _spell(name, built, Existence.unique_per_conduit), ("dep", ((below, None),)))
+        )
+        topologies[name] = SpellLocalTopology(name, (_socket(name, "dep", 0),))
+    return built, tuple(steps), topologies
+
+
+def test_each_miss_is_written_after_the_misses_it_calls() -> None:
+    """A miss function's source follows the misses its own build calls, the deepest one first."""
+    _, steps, topologies = _shared_chain(5)
+    graph = SitePlanLowering.build_site_graph(
+        root_spell_id="s4", root_instance_key=("s4", None), steps=steps, topology_for=topologies.get,
+    )
+    source, _, _ = SitePlanLowering.emit(
+        steps=steps, site_graph=graph, resolution=OverrideKeyResolver.resolve(graph, ()),
+        root_instance_key=("s4", None), root_spell_id="s4", root_spell_name="s4", arity=0,
+    )
+    graph.cleanup()
+
+    assert re.findall(r"^def (\w+)\(", source, re.MULTILINE) == [
+        "_miss0", "_miss1", "_miss2", "_miss3", "_miss4", SitePlanLowering.PLAN_FUNCTION_NAME,
+    ]
+
+
+def test_a_chain_longer_than_the_recursion_limit_allows_is_emitted_and_built() -> None:
+    """The writer no longer calls itself for every link, so the plan is written and builds the chain once (#574)."""
+    built, steps, topologies = _shared_chain(300)
+    previous = sys.getrecursionlimit()
+    sys.setrecursionlimit(600)
+    try:
+        plan = _compile_plan(steps, topologies, ("s299", None))
+        meld = SimpleNamespace(_conduit_creations=FakeStore(), _spellspace_creations=None)
+        first = plan(meld, {})
+        second = plan(meld, {})
+    finally:
+        sys.setrecursionlimit(previous)
+
+    assert first is second
+    assert len(built) == 300 and set(built.values()) == {1}
