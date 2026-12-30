@@ -983,8 +983,8 @@ stays (GitHub issues #552 and #557).
 - A transfer that keeps the loans is now **refused** when the new owner couldn't lend to a borrower (the new owner is
   `block_all`, or the policies refuse the link). The error names each such borrower, and nothing has changed. Transfer
   with `force_unshare=True` to end the loans instead.
-- A cluster lends the spell again from the new owner when that one is a member; otherwise its members no longer have
-  it. The report's new `cluster_members_without_it` names those that don't.
+- With `force_unshare=False` a cluster lends the spell again from the new owner when that one is a member; otherwise
+  its members no longer have it. The report's new `cluster_members_without_it` names those that don't.
 - The default, `force_unshare=True`, now also ends loans of a whole index and of a parked version. Their borrowers
   kept them until now, and their melds raised an `AttributeError` once the new owner had disposed the spell.
 - In both modes the new owner keeps no loan of its own spell.

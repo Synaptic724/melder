@@ -40,10 +40,11 @@ from the new owner afterward, with the same permission, over a link made the way
 the old one was, and what it has built stays. A borrower that the new owner
 couldn't lend to refuses the whole transfer before anything changes: the new
 owner is `block_all`, or the policies refuse the link (`inbound_only` starts no
-link, `outbound_only` takes none). The error names each such borrower. A cluster
-lends the spell again from the new owner when that one is a member; otherwise its
-members no longer have it, and the report's `cluster_members_without_it` names
-them. Either way, the new owner keeps no loan of its own spell.
+link, `outbound_only` takes none). The error names each such borrower. Also with
+`force_unshare=False`, a cluster lends the spell again from the new owner when
+that one is a member; otherwise its members no longer have it, and the report's
+`cluster_members_without_it` names them. In both modes the new owner keeps no
+loan of its own spell.
 
 **A transfer never replaces an object.** The new owner's own `many` objects stay
 beside the ones that arrive. When both conduits have built their own object of a

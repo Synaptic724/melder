@@ -2,13 +2,13 @@
   "corpora": {
     "other": {
       "bundle": {
-        "bytes": 4095462,
-        "lines": 88169,
+        "bytes": 4095524,
+        "lines": 88170,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "705fb1e5dde6336d2f276ac9e2c77b3a861db3ff721c6a40b0f19b84bd2a5f02"
+        "sha256": "e27d3cf5b69fb3c26633ad72496be4310b2e3a64263ef9ab48b13e46d0f9e2a7"
       },
-      "content_bytes": 3846007,
-      "content_lines": 84587,
+      "content_bytes": 3846069,
+      "content_lines": 84588,
       "file_count": 447,
       "files": {
         ".gitattributes": {
@@ -2304,9 +2304,9 @@
           "source_encoding": "utf-8"
         },
         "docs/intermediate/ownership.md": {
-          "content_bytes": 5412,
-          "content_lines": 93,
-          "content_sha256": "5a917b7476254b075c6a76868a78e3fb5e5c6b68547ec455f2ac9eb13c6e2f58",
+          "content_bytes": 5447,
+          "content_lines": 94,
+          "content_sha256": "e25f2536687c61a01487ba3fbc4d35309f4b6b278fc39a29dccf7bb9098c3167",
           "source_encoding": "utf-8"
         },
         "docs/intermediate/permissions.md": {
@@ -2664,9 +2664,9 @@
           "source_encoding": "utf-8"
         },
         "release_docs/next_version_release.md": {
-          "content_bytes": 80685,
+          "content_bytes": 80712,
           "content_lines": 1114,
-          "content_sha256": "dfd41e7328a6a501a985601d8f602c3f695f905b425e33659d1bd526e58c1409",
+          "content_sha256": "ef7b1e8b39509af271c1c8c612b685f4d8b2a949855116fc8ebfa1e4fff2cff3",
           "source_encoding": "utf-8"
         },
         "requirements.txt": {
@@ -2698,9 +2698,9 @@
         "bytes": 75469,
         "lines": 469,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "36b1632f3b1bfb4629049bdd1970c72c59be93dc66a1b08ea7dd53331084468c"
+        "sha256": "2cf5bfdfd141f2d59b016c72daedcd28cc06cecc2cdcff6d3288fb68337219a3"
       },
-      "source_fingerprint": "a10506a6ccedc9ced24111895a2a69d97aa27994897111944bc74323f4402fd8"
+      "source_fingerprint": "38f29996ad78aa162073965b196f01b3d770e5fcb38d25f1bc2efcf4d958239b"
     },
     "src": {
       "bundle": {
