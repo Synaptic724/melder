@@ -1939,7 +1939,13 @@ Protects (the counts are the tests that the runner collects):
   (296): a panel of spell_id cases.
 - `tests/component/melder/spellbook/test_spellbook_component_circle_binds.py`
   (8): binds of circles.
+- `tests/unit/melder/spellbook/bind/test_spell_code_digest_cached.py`
+  (18): cached functions.
+- `tests/component/melder/spellbook/test_spellbook_component_cached_binds.py`
+  (2): bind, conjure and meld of a cached function.
 Key Files (C1):
+- `tests/unit/melder/spellbook/bind/test_spell_code_digest_cached.py`
+- `tests/component/melder/spellbook/test_spellbook_component_cached_binds.py`
 - `tests/unit/melder/spellbook/bind/test_spell_code_digest_circles.py`
 - `tests/unit/melder/spellbook/bind/test_spell_code_digest_composition.py`
 - `tests/component/melder/spellbook/test_spellbook_component_circle_binds.py`
@@ -5655,9 +5661,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
   verified_at: 2026-10-15T22:33:31Z
 - path: `tests/component/melder/spellbook/test_spell_id_process_stability.py`
   start_line: 1
-  end_line: 109
-  loc: 109
-  verified_at: 2026-10-18T23:13:06Z
+  end_line: 122
+  loc: 122
+  verified_at: 2026-12-30T12:03:44Z
   note: Rewritten for S1 and S2 (0.2.8257-0.2.8258).
 - path: `tests/component/melder/spellbook/test_spellbook_component_spell_identity.py`
   start_line: 1

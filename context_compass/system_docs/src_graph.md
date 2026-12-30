@@ -208,7 +208,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `1af299256200462a7e98157507a0543862f054bbbfcfbcf461dc92cded50cc5c`
+- source_sha256: `991fb94c146d4094a83ccfd115c015440980e27e8f0e8793302f01d30a894c48`
 - nodes: 1
 
 ### Nodes
@@ -297,7 +297,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `9d57fcaa83a0d4f7f96e3e950375e1bc74be6a3a3bdba59908341609ea153369`
+- source_sha256: `42be9537de1a41d6fec2a96c8539bc30b54b6e594e673c2f0eb5de0a003b0c63`
 - nodes: 1
 
 ### Nodes
@@ -376,7 +376,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `41ec1816d0503cf3156e0b0a4b3d846d715b5f76bb8a5ba6b918e4c4ddf61c36`
+- source_sha256: `5039805181897bac0ee5f5c0c2844117021e221c6fdf81643c0fe8623239781e`
 - nodes: 1
 
 ### Nodes
@@ -454,7 +454,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `83a092fbaa24235079ce40a44de5de8d23e296813fa49c304508ef25d2033dc2`
+- source_sha256: `40d07f01d54b00884fe037c8133e7214d1d7cc3dbdb9164684403a07beed2102`
 - nodes: 1
 
 ### Nodes
@@ -471,7 +471,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `3c5ce470816558207d658bb6ab10e48a7045414b712ccae40e2b28cb6b716711`
+- source_sha256: `d09c546988a0d8ee0a2b428e94863f3d8e1d03cdbdcb122ffc1f2816fd7e6160`
 - nodes: 1
 
 ### Nodes
@@ -488,7 +488,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `195068d60633ca9c4ab714e7b99e2ec856ef27f61fb6e3f1e26b96b7043ce487`
+- source_sha256: `2464fc5db4307f4509ea24acc546fbdf7dd17fd43f955799bdf52e3e49cbe2fe`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `109e5c385ab253eeb62f608f42e14e791c9bb3d9474b8f6b1bd9bfdf5afc696b`
+- source_sha256: `a49375bc03040b10ea100a4de70fab991afea5a6b3c301d08bc8127a0c5a8cf6`
 - nodes: 1
 
 ### Nodes
@@ -525,7 +525,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `92d92c9737e5155cb2146bead80d958d6dbd6c6351a94ae4f91f646d1a90220c`
+- source_sha256: `308c4e720637dde81ab7f1f3fd501592919a27c3a862b0a93929c504d05b9af9`
 - nodes: 1
 
 ### Nodes
@@ -542,7 +542,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `53feed891f0ae27d408f201b69b274b1a887ab44bb3c207b8ae0549338bcf31c`
+- source_sha256: `348a3810d965eb54e003df7f5aaed4e8719f1b5d1c8d73e16dd67e98732cad84`
 - nodes: 1
 
 ### Nodes
@@ -6805,7 +6805,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/bind/spell_code_digest.py
 
-- source_sha256: `83720e25d0ecf70966faed48b5952a16337f0d064735e44c6a27be94c5d18e3d`
+- source_sha256: `5950bddc6d4db406b09e5b701ce4902fb1141613bde0f3b55d2aa6c3bc4fdf85`
 - nodes: 2
 
 ### Nodes
@@ -6836,6 +6836,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - holds no lock: its memos serve one caller at a time (Bind calls it under its lock; spell_id_inspector builds a fresh one), and cleanup clears and deletes them
   - takes an installed class's package name and version from InstalledPackages, borrowed or made for itself (0.2.8363, GitHub #463, #486)
   - reads things through CodeWalk, leaves __slotnames__ out, and clears its code memory on forget_code_memory (0.2.8374, GitHub #409, #555)
+  - reads a functools.cache or lru_cache wrapper by its function and maxsize/typed (_cached_text, 0.2.8378, GitHub #561)
 - owns_state: `_code_memo`, `_third_party_memo`, `_site_roots`, `_installed_packages`, `_owns_installed_packages`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `cleanup`, `forget_code_memory`, `spell_id`, `target_encoding`

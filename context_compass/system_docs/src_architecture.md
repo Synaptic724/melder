@@ -3117,15 +3117,18 @@ each entry in `src_components.md`; this list is the set that crosses components.
   digested (decision B). Nothing from the bind call enters it: spellframe, binding name, existence, disposal names,
   resolvable and the managed settings are the binding manifest (`BindingManifest`, built last in `Spell.__init__`),
   whose SHA256 is `Spell.binding_hash`. Code-object digests are memoized per Bind (weakly keyed by code object) and
-  cleared at the end of the conjure and of each later bind window (`Bind.forget_code_memory`, 0.2.8374); Since 0.2.8374
-  (GitHub #409, #411, #554, #555) each thing is read once (`bind/code_walk.py:CodeWalk`), one after the other, so there
-  is no limit to the depth for data, enum members, descriptors, partials and type parameters; a circle is written
-  `circle:` by its wiring (`CircleShape`), not `cycle:`, so two different circles get two ids; `__slotnames__` doesn't
-  count; and at Python's recursion limit an id still falls back to the type and repr. classes and objects are encoded at
-  each bind, as they are then; no target code runs but `repr()` of a target with no Python-visible state, of a value
-  type's object or of an installed third-party object. The same code is the same spell_id in every process, hash seed
-  and GIL mode; and the duplicate-id refusals are the one-object rule - an object bound again under any binding, or in
-  another Book where spell_ids are unique, is refused at bind or bind_inactive (the spell-id registry entry above),
+  cleared at the end of the conjure and of each later bind window (`Bind.forget_code_memory`, 0.2.8374); Since 0.2.8378
+  (GitHub #561) a function cached with `functools.cache` or `lru_cache` counts by the function it wraps and its
+  `maxsize` and `typed` (`SpellCodeDigest._cached_text`), bound itself or held by a class, a container or an object; a
+  cached function that is itself a spell is recorded as a callable object, which a load reports and leaves out. Since
+  0.2.8374 (GitHub #409, #411, #554, #555) each thing is read once (`bind/code_walk.py:CodeWalk`), one after the other,
+  so there is no limit to the depth for data, enum members, descriptors, partials and type parameters; a circle is
+  written `circle:` by its wiring (`CircleShape`), not `cycle:`, so two different circles get two ids; `__slotnames__`
+  doesn't count; and at Python's recursion limit an id still falls back to the type and repr. classes and objects are
+  encoded at each bind, as they are then; no target code runs but `repr()` of a target with no Python-visible state, of
+  a value type's object or of an installed third-party object. The same code is the same spell_id in every process, hash
+  seed and GIL mode; and the duplicate-id refusals are the one-object rule - an object bound again under any binding, or
+  in another Book where spell_ids are unique, is refused at bind or bind_inactive (the spell-id registry entry above),
   whose texts name the rule and the remedies (share it; `cleanup_spell` and bind again to change its binding; a changed
   method is a new spell_id to stage and notch). Both creation-cache tiers key on the binding hash beside the spell_id
   (structural key format 2; the world stamp hashes `<spell_id>=<binding_hash>` per pool and borrowed spell; generation
@@ -5904,9 +5907,9 @@ Spellbook and binding:
   verified_at: 2026-12-29T19:45:30Z
 - path: `src/melder/aether/spellbook/bind/spell_code_digest.py`
   start_line: 1
-  end_line: 1542
-  loc: 1542
-  verified_at: 2026-12-30T11:23:03Z
+  end_line: 1581
+  loc: 1581
+  verified_at: 2026-12-30T12:03:44Z
   note: `SpellCodeDigest`: the spell_id, the SHA256 of a registration target's code and data (0.2.8257).
 - path: `src/melder/aether/spellbook/bind/binding_manifest.py`
   start_line: 1

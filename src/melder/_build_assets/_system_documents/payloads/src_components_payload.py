@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16844
-CONTENT_SHA256 = 'd3ebfba6749f2bdfe9a6e4c04f2f7dac8be3d4bd6c97946fa9b935ee06b0418e'
+LINE_COUNT = 16847
+CONTENT_SHA256 = 'da02c3d24e5a82e481c4cc0f012d66eca0f7aa6def6568050a196272cc5b92fe'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -1820,7 +1820,10 @@ one after the other, so there is no limit to the depth for data, enum members, d
 parameters; a circle is written `circle:` by its wiring (`CircleShape`), not `cycle:`, so two different circles get two
 ids (since 0.2.8376-0.2.8377 it skips a member that the shape maps onto one already tried, and class entries with "=" in
 their names are ordered by whole lines; no id changes); `__slotnames__` doesn't count; and at Python's recursion limit
-an id still falls back to the type and repr. The bind call becomes the Spell's binding manifest: `Spell.__init__` builds
+an id still falls back to the type and repr. Since 0.2.8378 (GitHub #561) a function cached with `functools.cache` or
+`lru_cache` counts by the function it wraps and its `maxsize` and `typed` (`SpellCodeDigest._cached_text`), bound itself
+or held by a class, a container or an object; a cached function that is itself a spell is recorded as a callable object,
+which a load reports and leaves out. The bind call becomes the Spell's binding manifest: `Spell.__init__` builds
 `BindingManifest.build(...)` last from its own arguments - the address keys, the spellframe as text and its kind, the
 binding name, the existence, the resolved disposal names in order, resolvable and the four managed settings - and
 `binding_hash` is the SHA256 of `v1-binding` and one `<field>=<repr(value)>` line per field; permissions, hooks,
@@ -13495,9 +13498,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-12-30T11:23:03Z
 - path: `src/melder/aether/spellbook/bind/spell_code_digest.py`
   start_line: 1
-  end_line: 1542
-  loc: 1542
-  verified_at: 2026-12-30T11:23:03Z
+  end_line: 1581
+  loc: 1581
+  verified_at: 2026-12-30T12:03:44Z
   note: `SpellCodeDigest`, the spell_id: the SHA256 of a target's code and data (0.2.8257).
 - path: `src/melder/aether/spellbook/bind/binding_manifest.py`
   start_line: 1
