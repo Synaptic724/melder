@@ -1074,7 +1074,7 @@ class SpellCodeDigest(Cleanable):
             self._encode(piece, walk, owner, parts)
         parts.append(")")
 
-    def _registrations(self, method: functools.singledispatchmethod[object]) -> Tuple[Tuple[type, object], ...]:
+    def _registrations(self, method: object) -> Tuple[Tuple[type, object], ...]:
         """
         Return what a `singledispatchmethod` has registered, as pairs of class and function sorted by class name.
 
@@ -1083,7 +1083,8 @@ class SpellCodeDigest(Cleanable):
               elsewhere don't move the id. Sorted, so the order of imports doesn't count.
 
         Args:
-            method: The wrapper.
+            method: The `singledispatchmethod`; only its dispatcher is read. Hinted `object` because the class takes
+                no type argument at run time, and mypy asks for one.
 
         Returns:
             Tuple[Tuple[type, object], ...]: The pairs; empty when there is no registry to read.
