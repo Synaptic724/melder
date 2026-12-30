@@ -133,7 +133,12 @@ Python still gets live objects, as today. A rule about a member holds over the l
 
 ## Open
 
-- What the application adds from outside: does a room see it at once, or after a refresh? And what ends: a view can
+- **A room as a live environment** (the owner's wish, 2026-12-30). Proposed: what the application adds shows at once,
+  too, under the room's rules. To be confirmed, because it changes what was written down on 2026-09-06.
+- How it's kept live: each thing is judged when a call touches it. Not by a refresh after every action, which took
+  1 ms with 10 spells, 4 ms with 100 and 25 ms with 1,000, against 0.02 ms for a meld (measured 2026-12-30), and
+  replaces the rules under other agents' reads.
+- What ends: a view can
   fail after a spell ends, until a refresh (`canvases/nexus_views.md`, 9).
 - Whether several calls can be sent in one go, as a list of steps without code, stopping at the first failure.
 - The code room, after these two.
