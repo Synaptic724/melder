@@ -630,29 +630,32 @@ def test_a_share_that_was_on_its_way_doesnt_outlive_the_cluster(monkeypatch: pyt
     assert lent(team.lead, team.member) == lent(team.lead, team.third) == lent(team.member, team.lead) == []
 
 
-def test_a_conduit_that_joins_right_before_the_end_gives_back_as_well(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The end has looked up the members, and waits for its turn. Then it looks again who they are."""
+def test_a_conduit_that_joins_once_the_end_has_begun_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    A join beside a cluster's end is refused, and lends nothing (GitHub #549). Until then it joined, and gave
+    everything back at once.
+    """
     team = Team(elect=False)
     cluster = team.gather()
     late = team.world.root("late")
     late.link(team.lead)
     mediator = type(team.lead._get_required_transaction_mediator())
     begin = mediator.start_transaction
-    joined: List[str] = []
+    refused: List[str] = []
 
     def join_first(self: Any, **asked: Any) -> Any:
-        """Let `late` join before the end has its turn."""
-        if not joined and (asked.get("metadata") or {}).get("origin_surface") == "conduit_cluster.cleanup":
-            joined.append("late")
-            team.cloud.add_conduit_to_cluster(late, "team")
-            assert late.meld(Config) is team.lead.meld(Config)
+        """Try to join `late` once the end has begun."""
+        if not refused and (asked.get("metadata") or {}).get("origin_surface") == "conduit_cluster.cleanup":
+            with pytest.raises(RuntimeError, match="'team' is ending"):
+                team.cloud.add_conduit_to_cluster(late, "team")
+            refused.append("late")
         return begin(self, **asked)
 
     monkeypatch.setattr(mediator, "start_transaction", join_first)
 
     cluster.cleanup()
 
-    assert joined == ["late"]
+    assert refused == ["late"]
     assert lent(team.lead, late) == lent(team.member, late) == []
     with pytest.raises(KeyError, match="No spell found"):
         late.meld(Config)
@@ -663,7 +666,7 @@ def test_nothing_stays_lent_when_a_cluster_ends_beside_another_change(beside: st
     """
     The end goes through, whatever happens on the other thread at that moment, and nothing of the cluster is left.
 
-    What the other thread hears isn't looked at here: its cluster may be gone in the middle of its call (GitHub #549).
+    The other thread's change may be refused, or find its cluster gone; it never gets an internal error (GitHub #549).
     """
     for _ in range(12):
         reset_aether()
@@ -686,7 +689,7 @@ def test_nothing_stays_lent_when_a_cluster_ends_beside_another_change(beside: st
             start.wait(10)
             try:
                 others[beside]()
-            except (AttributeError, KeyError, RuntimeError, ValueError):
+            except (KeyError, RuntimeError, ValueError):
                 return
 
         def end() -> None:

@@ -857,7 +857,8 @@ class ConduitCloud(Cleanable):
         Raises:
             ValueError: If the cluster does not exist.
             RuntimeError: If the frame's posture refuses clusters, or the leader
-                can't be unelected, such as from inside a meld of a member; the
+                can't be unelected, such as from inside a meld of a member, or it's
+                asked from inside a change of this cluster (GitHub #549); the
                 cluster goes on.
             ExceptionGroup: One or more of the cluster's instances failed a
                 disposal method ("Conduit cluster cleaned with disposal
@@ -968,7 +969,8 @@ class ConduitCloud(Cleanable):
 
         Raises:
             RuntimeError: If the cloud has been cleaned, frame posture refuses
-                clusters, or the conduit is not normal.
+                clusters, or the conduit is not normal, or the cluster is being
+                deleted (GitHub #549), with nothing changed.
             ValueError: If the cluster does not exist or the conduit is already
                 in a cluster, including the target cluster.
 
@@ -1000,11 +1002,13 @@ class ConduitCloud(Cleanable):
                 )
             self._pending_cluster_admissions.add(conduit.id)
         try:
-            cluster.add_member(conduit.id)
+            # One counted change: a deletion waits for the whole join, and a later one is refused (GitHub #549).
+            with cluster._change("join the cluster"):
+                cluster.add_member(conduit.id)
+                cluster.handle_join(conduit)
         finally:
             with self._lock:
                 self._pending_cluster_admissions.discard(conduit.id)
-        cluster.handle_join(conduit)
 
     def remove_conduit_from_cluster(
             self,
@@ -1043,7 +1047,8 @@ class ConduitCloud(Cleanable):
             Guarded by `check_cleaned()`.
 
         Raises:
-            RuntimeError: If the cloud has been cleaned.
+            RuntimeError: If the cloud has been cleaned, or the cluster is being deleted (GitHub #549), with nothing
+                changed.
 
         Returns:
             None.
@@ -1122,7 +1127,7 @@ class ConduitCloud(Cleanable):
             Guarded by `check_cleaned()`.
 
         Raises:
-            RuntimeError: If the cloud has been cleaned.
+            RuntimeError: If the cloud has been cleaned, or a cluster of the conduit is being deleted (GitHub #549).
 
         Returns:
             None.

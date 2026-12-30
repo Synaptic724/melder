@@ -38,3 +38,7 @@ otherwise it's served nothing.
 
 When the cluster is deleted, the links between its conduits stay. So they can make
 another cluster at once. What you've lent yourself stays in both cases.
+
+A join, leave, election, unelection or refresh that meets the deletion of its
+cluster is refused with a `RuntimeError` and changes nothing; one that started
+first finishes first, and the deletion waits for it.

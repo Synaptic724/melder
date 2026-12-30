@@ -1,6 +1,6 @@
 import threading
-from contextlib import nullcontext
-from typing import TYPE_CHECKING, Callable, Dict, Set, Optional, List, ClassVar
+from contextlib import contextmanager, nullcontext
+from typing import TYPE_CHECKING, Callable, Dict, Iterator, Set, Optional, List, ClassVar
 
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.conduit.conduit_state.conduit_state import ConduitState
@@ -15,6 +15,7 @@ from melder.crystallizer.crystals.cluster_crystal import (
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.helpers.id_builder import IDBuilder
 from melder.aether.conduit.creations.creations import Creations
+from melder.utilities.synchronization.creation_gate import CreationGate
 from melder.aether.conduit.conduit_ward.contract.detail_reason import DetailReason
 from melder.aether.conduit.conduit_ward.permissions.permissions import Permissions
 from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_request.transaction_request import (
@@ -229,6 +230,8 @@ class ConduitCluster(Cleanable):
         "_devops_information_registry",
         "master_conduit_id",
         "_team_store",
+        "_state_changed",
+        "_changing_threads",
     ]
 
     def __init__(
@@ -260,12 +263,17 @@ class ConduitCluster(Cleanable):
             - Builds the cluster's team store (owner and scope id = the cluster
               id), which holds the cluster's `unique_per_conduit_cluster`
               instances until `cleanup()`.
+            - Owns a list of the threads that are changing the cluster right now,
+              and a condition on its lock that a deletion waits on (GitHub #549).
 
         Returns:
             None.
         """
         super().__init__()
         self._lock: threading.RLock = threading.RLock()
+        # Who is changing the cluster right now, and what a deletion, or a root that ends meanwhile, waits on.
+        self._changing_threads: List[int] = []
+        self._state_changed: threading.Condition = threading.Condition(self._lock)
         self._id: str = IDBuilder.create_id()
         self._name: str = name
         self._registry: Dict[str, Conduit] = registry
@@ -320,6 +328,14 @@ class ConduitCluster(Cleanable):
         Contract:
             - Safe to call multiple times. Of two threads that end it at once, one
               does the work. The other returns at once, and leaves it to that one.
+            - Closes the cluster to new changes, then waits for the changes under way,
+              and only then takes anything (GitHub #549). It holds no change-control
+              claim while it waits, so no change under way waits for it. A change that
+              comes later is refused ("is ending"). Until then the deletion could end
+              the cluster's identity under a change, which failed with an internal
+              error and could keep its claims.
+            - Refused from inside a change of this cluster, and from inside a meld while
+              another thread is changing it, because it would wait for itself.
             - Unelects the leader first, which drains every member's lineage and
               unbinds their facades, then leaves the cloud's register, so its name
               is free again. `ConduitCloud.delete_cluster` goes through here
@@ -337,9 +353,10 @@ class ConduitCluster(Cleanable):
             - Then ends its own state (`_end_owned_state`).
 
         Raises:
-            RuntimeError: If the leader can't be unelected, such as from inside a
-                meld of a member (GitHub #473), or if another change holds a member
-                for too long.
+            RuntimeError: If it's asked from inside a change of this cluster, or from
+                inside a meld while the cluster is being changed; if the leader can't
+                be unelected, such as from inside a meld of a member (GitHub #473), or
+                if another change holds a member for too long.
             ExceptionGroup: One or more team-store instances failed a disposal
                 method ("Conduit cluster cleaned with disposal failures."). The
                 cluster has ended by then.
@@ -356,22 +373,111 @@ class ConduitCluster(Cleanable):
         with self._lock:
             if self._cleaned or self._ending:
                 return
+            if threading.get_ident() in self._changing_threads:
+                raise RuntimeError(
+                    f"Cannot delete the cluster '{self._name}' from inside a change of it: the deletion would wait "
+                    "for that change. Delete it after the change has returned."
+                )
+            if self._changing_threads and CreationGate.entered_by_calling_thread():
+                raise RuntimeError(
+                    f"Cannot delete the cluster '{self._name}' from inside a meld while another change of it is under "
+                    "way: the deletion would wait for that change, which may wait for this meld. Delete it after the "
+                    "meld has returned."
+                )
             self._ending = True
+            while not self._cleaned and self._changing_threads:
+                self._state_changed.wait()
+            if self._cleaned:
+                return
             elected = self.master_conduit_id is not None
         let_go = False
         try:
             if elected:
-                self.unelect_leader()
+                self._unelect_leader()
             self._take_back_shares()
             let_go = True
         finally:
             if not let_go:
                 with self._lock:
                     self._ending = False
+                    self._state_changed.notify_all()
         if self._leave_register is not None and not self._leave_register(self):
             # The cloud has ended meanwhile, and ends its clusters itself.
             return
         self._end_owned_state()
+
+    @contextmanager
+    def _change(self, what: str) -> Iterator[None]:
+        """
+        Internal
+
+        Count one change of this cluster in for its whole span, and refuse it once the cluster is being deleted.
+
+        Contract:
+            - A change that is counted in finishes before a deletion takes anything (`cleanup` waits for it).
+            - Once a deletion has started, a change is refused with nothing changed (GitHub #549).
+            - Changes of one cluster run beside each other here; the change-control claims order them.
+
+        Args:
+            what: What the caller is doing, for the error ("join the cluster", ...).
+
+        Returns:
+            Iterator[None]: The span of the change.
+
+        Raises:
+            RuntimeError: When the cluster is being deleted, or has ended.
+
+        Threading:
+            Takes the cluster lock only to count in and out; the change itself runs without it.
+        """
+        self.check_cleaned()
+        with self._lock:
+            self.check_cleaned()
+            if self._ending:
+                raise RuntimeError(
+                    f"Cannot {what}: the cluster '{self._name}' is ending. Create another one with "
+                    "ConduitCloud.create_cluster()."
+                )
+            # Kept in locals: the cloud's own end can end the cluster while the change runs.
+            changing, changed = self._changing_threads, self._state_changed
+            changing.append(threading.get_ident())
+        try:
+            yield
+        finally:
+            with changed:
+                changing.remove(threading.get_ident())
+                changed.notify_all()
+
+    def _release_ending_root(self, conduit: Conduit, waiting: float) -> None:
+        """
+        Internal
+
+        Take a member root that is being torn down out of the cluster, or wait for a deletion that does it.
+
+        Contract:
+            - While another thread deletes the cluster, waits for that, at most `waiting` seconds. The deletion
+              takes back what the root holds, so nothing is left to do, and the root's end logs no error
+              (GitHub #549).
+            - Otherwise the root leaves as any member does (`release_member`).
+
+        Args:
+            conduit: The root that is being torn down.
+            waiting: The longest wait for a deletion, in seconds.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: When the leave is refused, such as when the deletion took longer than `waiting`.
+        """
+        if self._cleaned:
+            return
+        with self._lock:
+            if not self._cleaned and self._ending:
+                self._state_changed.wait_for(lambda: self._cleaned or not self._ending, waiting)
+            if self._cleaned:
+                return
+        self.release_member(conduit)
 
     def _take_back_shares(self) -> None:
         """
@@ -489,6 +595,10 @@ class ConduitCluster(Cleanable):
                     record_crystallizer.emit_cluster_removed(self._id)
                 del record_crystallizer
             member_ids = list(self.members)
+            # Whoever waits on a change or on this end looks again, and finds the cluster ended.
+            self._state_changed.notify_all()
+            del self._changing_threads
+            del self._state_changed
             self.members.clear()
             for shared_indexes in self.shared_spells.values():
                 shared_indexes.clear()
@@ -798,7 +908,7 @@ class ConduitCluster(Cleanable):
             self.master_conduit_id is not None
             and conduit._id == self.master_conduit_id
         ):
-            self.unelect_leader()
+            self._unelect_leader()
 
         with self._lock:
             involved_conduit_ids = set(self.members)
@@ -880,9 +990,10 @@ class ConduitCluster(Cleanable):
             conduit: The normal root conduit leaving the cluster.
 
         Raises:
-            RuntimeError: If the cluster has been cleaned, the conduit is not
-                normal, or the frame refuses the transaction (a frame being torn
-                down does; root teardown then uses `drop_member`).
+            RuntimeError: If the cluster is being deleted (GitHub #549), with
+                nothing changed, or has been cleaned; if the conduit is not normal,
+                or the frame refuses the transaction (a frame being torn down does;
+                root teardown then uses `drop_member`).
             Exception: An error of the unelect or leave transaction propagates
                 after that transaction is aborted.
 
@@ -893,8 +1004,9 @@ class ConduitCluster(Cleanable):
         Returns:
             None.
         """
-        self.handle_leave(conduit)
-        self.remove_member(conduit._id)
+        with self._change("leave the cluster"):
+            self.handle_leave(conduit)
+            self.remove_member(conduit._id)
 
     def drop_member(self, conduit: Conduit) -> None:
         """
@@ -971,7 +1083,9 @@ class ConduitCluster(Cleanable):
               inert before a different leader can be elected.
             - Refuses a cluster that is ending (0.2.8367, GitHub #494). An election
               that has waited for the unelection of that end would bind the
-              members to a store that is about to go.
+              members to a store that is about to go. An election that was counted
+              in before the deletion started finishes first (GitHub #549): the
+              deletion waits for it, and unelects afterwards.
             - Records the elected leader id in `master_conduit_id`.
             - Binds only: it does not begin, commit, or abort the election
               transaction. The caller runs it as the in-window effect.
@@ -998,7 +1112,7 @@ class ConduitCluster(Cleanable):
                 or the leader conduit cannot be resolved.
         """
         self.check_cleaned()
-        if self._ending:
+        if self._ending and threading.get_ident() not in self._changing_threads:
             raise RuntimeError(
                 f"Cannot elect a cluster leader: the cluster '{self._name}' is ending. "
                 "Create another one with ConduitCloud.create_cluster()."
@@ -1164,8 +1278,9 @@ class ConduitCluster(Cleanable):
             None.
 
         Raises:
-            RuntimeError: If the cluster has been cleaned, or the leader conduit
-                cannot be resolved.
+            RuntimeError: If the cluster is being deleted (GitHub #549), with
+                nothing changed, or has been cleaned; if the leader conduit cannot
+                be resolved.
             Exception: Any error raised by `bind_elected_leader` is propagated
                 after the transaction is aborted.
 
@@ -1173,32 +1288,33 @@ class ConduitCluster(Cleanable):
             The mediator seals the member conduits before the bind runs, so
             membership is stable and the effect executes under exclusive locks.
         """
-        self.check_cleaned()
-        leader = self._resolve_conduit_by_id(leader_conduit_id)
-        if leader is None:
-            raise RuntimeError(
-                "Cannot elect a cluster leader: leader conduit could not be resolved."
+        with self._change("elect a cluster leader"):
+            self.check_cleaned()
+            leader = self._resolve_conduit_by_id(leader_conduit_id)
+            if leader is None:
+                raise RuntimeError(
+                    "Cannot elect a cluster leader: leader conduit could not be resolved."
+                )
+            mediator = leader._get_required_transaction_mediator()
+            mediator.start_transaction(
+                identity=self._devops_identity,
+                transaction_type=ChangeTransactionType.ELECT_CONDUIT_CLUSTER_LEADER,
+                metadata={
+                    "origin_surface": "conduit_cluster.elect_leader",
+                    "cluster_id": self._id,
+                    "member_conduit_ids": tuple(sorted(self.members)),
+                    "leader_conduit_id": leader_conduit_id,
+                },
             )
-        mediator = leader._get_required_transaction_mediator()
-        mediator.start_transaction(
-            identity=self._devops_identity,
-            transaction_type=ChangeTransactionType.ELECT_CONDUIT_CLUSTER_LEADER,
-            metadata={
-                "origin_surface": "conduit_cluster.elect_leader",
-                "cluster_id": self._id,
-                "member_conduit_ids": tuple(sorted(self.members)),
-                "leader_conduit_id": leader_conduit_id,
-            },
-        )
-        succeeded = False
-        try:
-            self.bind_elected_leader(leader_conduit_id)
-            succeeded = True
-        finally:
-            mediator.end_transaction(
-                expected_type=ChangeTransactionType.ELECT_CONDUIT_CLUSTER_LEADER,
-                success=succeeded,
-            )
+            succeeded = False
+            try:
+                self.bind_elected_leader(leader_conduit_id)
+                succeeded = True
+            finally:
+                mediator.end_transaction(
+                    expected_type=ChangeTransactionType.ELECT_CONDUIT_CLUSTER_LEADER,
+                    success=succeeded,
+                )
 
     def unelect_leader(self) -> None:
         """
@@ -1230,8 +1346,9 @@ class ConduitCluster(Cleanable):
             None.
 
         Raises:
-            RuntimeError: If the cluster has been cleaned, or a member conduit
-                cannot be resolved. Also when it is called from inside a meld of
+            RuntimeError: If the cluster is being deleted (GitHub #549), with
+                nothing changed, or has been cleaned, or a member conduit cannot
+                be resolved. Also when it is called from inside a meld of
                 a member, by a constructor, a factory or a hook: it would wait
                 for that meld, so it's refused at once, with nothing changed
                 (0.2.8357, GitHub #473).
@@ -1243,6 +1360,21 @@ class ConduitCluster(Cleanable):
             Every member root lineage is drained to zero before the in-window
             unbind, so no meld is mid-create against the team store when the
             facades release it.
+        """
+        with self._change("unelect the cluster leader"):
+            self._unelect_leader()
+
+    def _unelect_leader(self) -> None:
+        """
+        Internal
+
+        The unelection itself, for a change that is counted in already (a leader's leave) and for the deletion.
+
+        Contract:
+            - `unelect_leader` says what it does, refuses and raises; this is its body.
+
+        Returns:
+            None.
         """
         self.check_cleaned()
         member_ids = tuple(sorted(self.members))
@@ -1305,20 +1437,25 @@ class ConduitCluster(Cleanable):
 
         Returns:
             None
+
+        Raises:
+            RuntimeError: If the cluster is being deleted (GitHub #549), with nothing changed, or has been
+                cleaned, or the conduit is not normal.
         """
-        self.check_cleaned()
-        self._assert_normal_conduit(conduit)
-        with self._lock:
-            member_ids = set(self.members)
-        self.refresh_shareable_roots(conduit)
-        for peer_id in member_ids:
-            if peer_id == conduit._id:
-                continue
-            peer = self._resolve_conduit_by_id(peer_id)
-            if peer is None:
-                continue
-            self.share_to_borrower(conduit, peer)
-            self.share_to_borrower(peer, conduit)
+        with self._change("refresh its shares"):
+            self.check_cleaned()
+            self._assert_normal_conduit(conduit)
+            with self._lock:
+                member_ids = set(self.members)
+            self.refresh_shareable_roots(conduit)
+            for peer_id in member_ids:
+                if peer_id == conduit._id:
+                    continue
+                peer = self._resolve_conduit_by_id(peer_id)
+                if peer is None:
+                    continue
+                self.share_to_borrower(conduit, peer)
+                self.share_to_borrower(peer, conduit)
 
     def add_and_share_spell(
             self,

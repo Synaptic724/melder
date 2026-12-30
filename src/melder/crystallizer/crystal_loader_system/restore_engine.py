@@ -577,6 +577,7 @@ class RestoreEngine(Cleanable):
         "_custody_active",
         "_custody_inactive",
         "_spell_translation",
+        "_live_spell_ids",
         "_live_books",
         "_live_conduits",
         "_build_lock",
@@ -685,6 +686,9 @@ class RestoreEngine(Cleanable):
         # through their own Book. Writes are per-key disjoint across the
         # parallel driver's Book units (same law as the live-handle maps).
         self._spell_translation: Dict[Tuple[str, str], str] = {}
+        # The same translations by recorded id alone, for the reasons inside a loan, which name spells of any
+        # Book (GitHub #548). Two Books that rebuild one recorded id write the same value.
+        self._live_spell_ids: Dict[str, str] = {}
         # Live handles built during replay (for wiring + rollback).
         # Parallel-driver law (S4): writes are per-key disjoint across
         # units and cross-level reads happen only behind a passed level
@@ -753,6 +757,7 @@ class RestoreEngine(Cleanable):
         del self._custody_active
         del self._custody_inactive
         del self._spell_translation
+        del self._live_spell_ids
         del self._live_books
         del self._live_conduits
         del self._built_stack
@@ -2696,6 +2701,7 @@ class RestoreEngine(Cleanable):
             return
         self._report.map_identity(spell_id, new_spell_id)
         self._spell_translation[(spellbook_id, spell_id)] = new_spell_id
+        self._live_spell_ids[spell_id] = new_spell_id
 
     def _record_binding_change(
             self,
@@ -3081,6 +3087,10 @@ class RestoreEngine(Cleanable):
               as peer._add_spell_to_contract(conduit=owning_side), Melder's own
               call, which the frame's contract switch doesn't refuse, inside a
               borrower-opened link-transaction window.
+            - A loan is asked for once with each reason it was recorded with, its ids translated
+              (`_live_reason`, GitHub #548): a pull by hand, a dependency of a pulled root, and a cluster's mark.
+              So a leave, the end of a cluster or the taking back of a root takes it back as before the save.
+              Until #548 every loan loaded as one made by hand.
             - Replayed details re-record as "received" regardless of the
               original label; the relationship is identical, the label
               drift is a documented first-cut tolerance.
@@ -3094,6 +3104,33 @@ class RestoreEngine(Cleanable):
         """
         for contract_id, payload in self._contracts.items():
             self._replay_one_contract(contract_id, payload)
+
+    def _live_reason(self, reason: str) -> Optional[str]:
+        """
+        Internal
+
+        Rewrite one recorded reason of a loan with this load's ids.
+
+        Contract:
+            - A reason is the spell_id that asked (a pull by hand asks for itself, a dependency's loan for the root
+              it was pulled with), or a cluster's mark, `cluster:<name>:<owner conduit id>:<spell id>`.
+            - A spell id is translated when a replayed bind returned another one; a mark's conduit id to the id of
+              the rebuilt conduit.
+
+        Args:
+            reason: The reason as the record holds it.
+
+        Returns:
+            Optional[str]: The reason with live ids, or None for a mark whose conduit wasn't rebuilt.
+        """
+        if reason.startswith("cluster:"):
+            # The name may hold a colon; the two ids at the end don't.
+            prefix, owner_id, spell_id = reason.rsplit(":", 2)
+            owner = self._live_conduits.get(owner_id)
+            if owner is None:
+                return None
+            return f"{prefix}:{owner.id}:{self._live_spell_ids.get(spell_id, spell_id)}"
+        return self._live_spell_ids.get(reason, reason)
 
     def _replay_one_contract(
             self,
@@ -3163,15 +3200,23 @@ class RestoreEngine(Cleanable):
                         "loan_asked_as_block_left_out: {0}".format(live_spell_id),
                     )
                     continue
+                # Every reason that the loan was recorded with is asked for again, so that it's taken back as
+                # before the save (#548). A loan without a recorded reason is asked for as one made by hand.
+                recorded_reasons = [str(reason) for reason in detail.get("sources", [])] or [recorded_spell_id]
+                reasons = [reason for reason in map(self._live_reason, recorded_reasons) if reason is not None]
+                if not reasons:
+                    continue
                 with borrower.transaction(
                         "link", conduits=[borrower, granter]
                 ):
-                    # Melder's own call: `disable_contract_mutation` refuses the program's, not a load (#482).
-                    borrower._add_spell_to_contract(
-                        spell_id=live_spell_id,
-                        conduit=granter,
-                        permissions=permissions,
-                    )
+                    for reason in reasons:
+                        # Melder's own call: `disable_contract_mutation` refuses the program's, not a load (#482).
+                        borrower._add_spell_to_contract(
+                            spell_id=live_spell_id,
+                            conduit=granter,
+                            permissions=permissions,
+                            root_spell_id=reason,
+                        )
                 self._report.record_built("contract_detail")
         for subscriptions_key in ("index_details_a", "index_details_b"):
             for subscription in list(

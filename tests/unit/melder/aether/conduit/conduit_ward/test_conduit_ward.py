@@ -2192,8 +2192,8 @@ def test_validate_contracts_and_define_returns_false_when_missing_spells(ward):
     )
     contract._add(ward, detail)
 
-    target_conduit._spellbook._find_contracted_spell = MagicMock(return_value=None)
-    ward._conduit._spellbook._find_contracted_spell = MagicMock(return_value=spell)
+    target_conduit._spellbook._find_contracted_spell_by_id = MagicMock(return_value=None)
+    ward._conduit._spellbook._find_contracted_spell_by_id = MagicMock(return_value=spell)
 
     results = ward._validate_contracts_and_define()
 

@@ -4893,7 +4893,11 @@ def test_find_contracted_spell_by_id_finds_match():
     spell = DummySpell(spell_id="id1")
     idx = DummySpellIndex(versions={"v1"})
     sb._contracted_spells = {"c": {idx: spell}}
-    assert sb._find_contracted_spell_by_id("v1", "c") is spell
+    sb._contracted_spells_by_id = {"c": {"id1": spell}}
+
+    assert sb._find_contracted_spell_by_id("id1", "c") is spell
+    # "v1" is another version of the same index: never answered with the copy of "id1" (#558).
+    assert sb._find_contracted_spell_by_id("v1", "c") is None
 
 
 def test_find_contracted_spell_by_id_returns_none_when_missing():

@@ -2465,7 +2465,7 @@ def test_get_all_spells_in_contracts_returns_none_when_validate_false(
 def test_get_all_spells_in_contracts_raises_when_contracted_lookup_fails_with_validate_true(
     linked_pair: tuple[FakeConduit, FakeConduit],
 ) -> None:
-    """Verify contracted lookup errors are wrapped when validate=True and contract validation passes."""
+    """With validate, a borrowed row without a copy in the Book raises."""
     owner, borrower = linked_pair
     spell = _register_spell(owner, "spell-lookup-boom", permissions=Permissions.create)
 
@@ -2475,7 +2475,7 @@ def test_get_all_spells_in_contracts_raises_when_contracted_lookup_fails_with_va
         conduit=owner,
         permissions="create",
     )
-    borrower._spellbook._find_contracted_spell = MagicMock(side_effect=RuntimeError("lookup boom"))
+    borrower._spellbook._find_contracted_spell_by_id = MagicMock(return_value=None)
     contract = borrower._conduit_ward._find_contract(owner)
 
     with patch.object(
@@ -2490,7 +2490,7 @@ def test_get_all_spells_in_contracts_raises_when_contracted_lookup_fails_with_va
 def test_get_all_spells_in_contracts_skips_lookup_failure_when_validate_false(
     linked_pair: tuple[FakeConduit, FakeConduit],
 ) -> None:
-    """Verify contracted lookup errors are skipped when validate=False."""
+    """Without validate, a borrowed row without a copy in the Book is left out."""
     owner, borrower = linked_pair
     spell = _register_spell(owner, "spell-lookup-skip", permissions=Permissions.create)
 
@@ -2500,7 +2500,7 @@ def test_get_all_spells_in_contracts_skips_lookup_failure_when_validate_false(
         conduit=owner,
         permissions="create",
     )
-    borrower._spellbook._find_contracted_spell = MagicMock(side_effect=RuntimeError("lookup boom"))
+    borrower._spellbook._find_contracted_spell_by_id = MagicMock(return_value=None)
 
     result = borrower._conduit_ward._get_all_spells_in_contracts(validate=False)
 
@@ -2516,10 +2516,10 @@ def test_get_spell_in_contracts_returns_none_when_missing(
     assert borrower._conduit_ward._get_spell_in_contracts("missing-spell") is None
 
 
-def test_get_spell_in_contracts_returns_none_on_contracted_lookup_error(
+def test_get_spell_in_contracts_returns_none_when_the_book_holds_no_copy(
     linked_pair: tuple[FakeConduit, FakeConduit],
 ) -> None:
-    """Verify contracted lookup errors return None instead of propagating."""
+    """A borrowed row without a copy in the Book answers nothing."""
     owner, borrower = linked_pair
     spell = _register_spell(owner, "spell-lookup-error", permissions=Permissions.create)
 
@@ -2529,7 +2529,7 @@ def test_get_spell_in_contracts_returns_none_on_contracted_lookup_error(
         conduit=owner,
         permissions="create",
     )
-    borrower._spellbook._find_contracted_spell = MagicMock(side_effect=RuntimeError("lookup boom"))
+    borrower._spellbook._find_contracted_spell_by_id = MagicMock(return_value=None)
 
     assert borrower._conduit_ward._get_spell_in_contracts(spell.spell_id) is None
 
@@ -2642,10 +2642,10 @@ def test_validate_contracts_and_define_falls_back_to_find_by_id(
     assert results[contract._id] is True
 
 
-def test_validate_contracts_and_define_returns_false_when_fallback_lookup_by_id_fails(
+def test_validate_contracts_and_define_returns_false_when_a_row_has_no_copy(
     linked_pair: tuple[FakeConduit, FakeConduit],
 ) -> None:
-    """Verify validation returns False when both contracted lookup strategies fail."""
+    """Validation reports a link invalid when a borrowed row has no copy in the Book."""
     owner, borrower = linked_pair
     spell = _register_spell(owner, "spell-fallback-miss", permissions=Permissions.create)
 
@@ -2655,8 +2655,7 @@ def test_validate_contracts_and_define_returns_false_when_fallback_lookup_by_id_
         conduit=owner,
         permissions="create",
     )
-    borrower._spellbook._find_contracted_spell = MagicMock(side_effect=RuntimeError("index boom"))
-    borrower._spellbook._find_contracted_spell_by_id = MagicMock(side_effect=RuntimeError("id boom"))
+    borrower._spellbook._find_contracted_spell_by_id = MagicMock(return_value=None)
 
     results = borrower._conduit_ward._validate_contracts_and_define()
     contract = borrower._conduit_ward._find_contract(owner)

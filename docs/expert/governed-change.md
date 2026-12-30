@@ -49,6 +49,9 @@ The calls that build nothing follow the same rule: `has_live_creation(spell=...)
 `describe_live_creation_status(spell=...)` and `purge(spell_id=...)` given a spell_id
 answer for that version, parked or active, so a parked version's objects can be
 checked or retired without a notch back; `meld` builds only the selected member.
+So do the lookups of what a conduit has borrowed: `get_spell_in_contracts` and
+`find_contracted_spell` answer the version you name, and the lists of borrowed spells
+give every borrowed version, parked ones too.
 `notch_spell` refuses a version of another index, or one another Spellbook owns, before
 it changes anything, and it refuses an address another spell holds: a version split
 off into an index of its own keeps its binding, so it can be notched active there only

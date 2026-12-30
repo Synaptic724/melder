@@ -1014,6 +1014,9 @@ class Conduit(Cleanable):
               transactions. It runs before any other teardown step, while this
               root is registered, its creation gate is live (the unelect drains
               member lineages through it) and its cluster facade is not cleaned.
+            - While another thread deletes the cluster, this waits for that deletion instead, at most the frame's
+              claim limit (`max_transaction_wait_time_in_seconds`): the deletion takes back what this root holds, so
+              nothing is left to do and nothing is logged (GitHub #549).
             - During frame teardown the frame is marked cleaned before its roots
               are torn down, so no transaction can start; the root then runs
               `ConduitCluster.drop_member`, the same effects without transactions.
@@ -1039,7 +1042,10 @@ class Conduit(Cleanable):
         for cluster in clusters:
             if not frame._cleaned:
                 try:
-                    cluster.release_member(self)
+                    # While the cluster is being deleted, this waits for the deletion, which gives everything back.
+                    cluster._release_ending_root(
+                        self, frame.frame_configuration.max_transaction_wait_time_in_seconds,
+                    )
                     continue
                 except Exception:
                     self._logger.error(
@@ -3490,6 +3496,8 @@ class Conduit(Cleanable):
             - Searches CONTRACTED spells across EVERY peer conduit's contract map in
               this spellbook, not just this conduit's own - it answers "is this spell
               reachable to me by contract", not "did I bind it".
+            - Answers exactly the version the id names, active or parked, never another
+              version of its index (GitHub #558); meld refuses a parked one.
             - Returns None when no contract exposes the id; that is a normal answer,
               not an error.
 
@@ -8977,10 +8985,12 @@ class Conduit(Cleanable):
         """
         Public API
 
-        Retrieves all active spells that this conduit has access to through its contracts (i.e., borrowed spells).
+        Retrieves every spell version that other conduits lend to this one through its contracts.
 
-        Walks all current spell contracts and collects the spell IDs and objects that are currently
-        borrowed from other conduits. Optionally validates contracts before collecting data.
+        Walks all current spell contracts and collects one row for each borrowed version: its spell_id and the
+        borrowed Spell of exactly that version, active or parked (GitHub #558). A parked one can be listed and
+        looked up, and meld refuses it. A link to a whole index lends every version of it. Optionally validates
+        contracts before collecting data.
 
         Args:
             validate (bool): If True, performs contract consistency validation before returning data.
@@ -9006,7 +9016,8 @@ class Conduit(Cleanable):
         Searches all known contracts to find the origin of a specific contracted spell.
 
         Looks for a specific spell by ID and returns the str of the conduit it's contracted from
-        along with the spell object, if found.
+        along with the spell object, if found. The answer is exactly the version the id names, active or
+        parked, never another version of its index (GitHub #558); meld refuses a parked one.
 
         Args:
             spell_id (str): The unique ID of the spell.
@@ -9031,7 +9042,8 @@ class Conduit(Cleanable):
         Retrieves all spell contracts associated with a specific peer conduit, identified by id.
 
         Returns a detailed list of all spells that this conduit currently accesses or has granted
-        through its relationship with the specified peer.
+        through its relationship with the specified peer. Each row is one version, with the Spell of exactly
+        that version: a borrowed one that is parked is listed too (GitHub #558).
 
         Args:
             conduit_id (str): id of the target peer conduit.

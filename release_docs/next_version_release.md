@@ -1,4 +1,4 @@
-# Melder 0.2.8379
+# Melder 0.2.8380
 
 **Unreleased**
 
@@ -990,6 +990,29 @@ stays (GitHub issues #552 and #557).
 - The default, `force_unshare=True`, now also ends loans of a whole index and of a parked version. Their borrowers
   kept them until now, and their melds raised an `AttributeError` once the new owner had disposed the spell.
 - In both modes the new owner keeps no loan of its own spell.
+
+## Borrowed versions are looked up by their own spell_id
+
+- `get_spell_in_contracts` and `find_contracted_spell` answer exactly the version that you name, parked or active.
+  Until now they answered the version that the index had active here for any of its ids, also one you had never
+  borrowed, and nothing for a parked loan.
+- `get_all_spells_in_contracts` and the listings by conduit give each borrowed version once, parked ones too, with its
+  own Spell. One parked loan no longer makes the full list raise, and `validate_contracts_and_define` accepts its link
+  (GitHub issue #558). `meld` still refuses a parked version.
+
+## A cluster change beside its deletion is refused
+
+- A join, leave, election, unelection or refresh that meets the deletion of its cluster is refused with a clear error
+  and changes nothing; one that started first finishes first, and the deletion waits for it. Until now such a change
+  could fail with an internal error and keep its claims, so that every later change of those conduits timed out
+  (GitHub issue #549). A conduit that joins once a deletion has begun is refused, where it joined and gave everything
+  back.
+
+## A load gives back loans as they were lent
+
+- After a load, what a cluster had lent, and what came with a pulled root, is taken back as before the save. Until now
+  a load made every loan one made by hand, so leaving the cluster, deleting it or taking the root back left them
+  (GitHub issue #548).
 
 ## A spell id always fits the thing it stands for
 

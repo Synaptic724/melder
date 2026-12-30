@@ -3435,55 +3435,37 @@ class Spellbook(Cleanable):
         """
         Internal
 
-        Resolves a contracted spell by its SHA256 version id using the Spellbook's
-        local copies of contracted spells. Each contracted spell's SpellIndex
-        contains all known versions, so we can resolve purely from Spellbook data.
+        Resolve a borrowed version by its spell_id, from this Book's copies of what one peer lends it.
+
+        Purpose:
+            A spell_id names one version (D33, the owner's rule of 2026-10-17 for own spells and of 2026-12-30 for
+            borrowed ones): the answer is the copy of exactly that version, active or parked, never another
+            version of its index (GitHub #558). Until then a parked id answered the copy its index had active,
+            and a version never borrowed answered whichever copy of the index the Book held.
 
         Args:
             spell_id (str): The version SHA of the spell.
             conduit_id (str): The contracting peer conduit ID.
 
         Returns:
-            Optional[Spell]: The resolved spell, or None if not found.
+            Optional[Spell]: The borrowed copy of that version, or None when the Book holds none from that peer.
 
         Threading:
-            Lock-free. Answers by key first (cross_object_lock_gaps, 0.2.8231): the active borrowed copy is held in
-            `_contracted_spells_by_id` under its own version id, and a parked one in
-            `_inactive_contracted_spells`, whose index (read under the parked spell's own lock) keys the
-            index's active copy in `_contracted_spells` - single-key reads, no copy. Only a version this
-            Book holds no copy of falls back to the walk: a one-call snapshot of the contracted map, which
-            grants and revocations change while no lock is held here, probing each index with
-            `SpellIndex._has_spell_unless_cleaned` (the lender can clean an index this map still holds, and
-            a cleaned index owns nothing; 0.2.8230).
+            Lock-free (cross_object_lock_gaps, 0.2.8231): the active borrowed copy is held in
+            `_contracted_spells_by_id` under its own version id, and a parked one in `_inactive_contracted_spells`,
+            so two single-key reads answer. A notch moves a copy between the two maps inside one locked section of
+            the Book; a read that falls between its two steps can miss the copy, as `find_spell_by_spell_id` can.
         """
-
-        # O(1) first: the active borrowed copy under its own version id.
+        # The active borrowed copy under its own version id, else the parked one.
         active_by_id = self._contracted_spells_by_id.get(conduit_id)
         if active_by_id is not None:
             active = active_by_id.get(spell_id)
             if active is not None:
                 return active
-        # Pull the map of SpellIndex? Spell for this conduit
-        spell_map = self._contracted_spells.get(conduit_id)
-        if spell_map is None:
-            return None
-        # Still O(1): a parked borrowed copy's index keys that index's active copy.
         parked = self._inactive_contracted_spells.get(conduit_id)
-        if parked is not None:
-            parked_spell = parked.get(spell_id)
-            if parked_spell is not None:
-                parked_index = parked_spell._spell_index_unless_cleaned()
-                if parked_index is not None:
-                    head = spell_map.get(parked_index)
-                    if head is not None:
-                        return head
-
-        # Search for a SpellIndex whose version list contains this SHA
-        for spell_index, spell in list(spell_map.items()):
-            if spell_index._has_spell_unless_cleaned(spell_id):
-                return spell
-
-        return None
+        if parked is None:
+            return None
+        return parked.get(spell_id)
 
 
 

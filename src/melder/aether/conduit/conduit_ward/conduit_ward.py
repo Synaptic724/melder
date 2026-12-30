@@ -3917,22 +3917,37 @@ class ConduitWard(Cleanable):
         """
         Internal
 
-        Gather every spell this conduit can currently consume via contracts.
+        Gather every spell version that peers lend to this conduit, active and parked ones.
 
         For each peer conduit, this returns a list of:
-            (current_spell_id, Spell)
+            (spell_id, Spell)
 
         Semantics:
-            * Contracts are anchored on SpellIndex (via Detail.spell_index).
-            * Resolution uses Spellbook._find_contracted_spell(spell_index),
-              so if the index's selected spell has moved, we get the **current** spell object.
-            * The version ID returned in the tuple is spell.spell_id (head).
+            * Each row is one borrowed version: its own spell_id and the borrowed copy of exactly that version,
+              from this conduit's Book (`Spellbook._find_contracted_spell_by_id`), active or parked (GitHub #558).
+              A parked one can be looked up and listed, and meld refuses it.
+            * A link to a whole index lends every version of it, so each of them is a row.
+            * Until #558 each row was resolved through its SpellIndex: a parked loan raised or was left out,
+              and a borrowed index listed the version it had active once for each of its rows.
 
         Contract:
             - Optionally validates all contracts first and fails fast if any are
               inconsistent.
-            - Returns the current visible version for each contracted SpellIndex,
-              not the historical version captured at contract-creation time.
+            - With `validate`, a row whose copy the Book doesn't hold raises; without it, the row is left out.
+
+        Args:
+            validate: Whether to validate the contracts first and to raise on a row without a copy.
+
+        Returns:
+            Optional[dict[str, list[Tuple[str, Spell]]]]: Peer conduit id to its rows, or None when nothing
+            is borrowed.
+
+        Raises:
+            RuntimeError: With `validate`, when a contract is invalid or a row has no copy.
+
+        Threading:
+            Holds this ward's lock for the walk of its contracts and each contract's lock while it copies the ids
+            of that contract's rows (the peer writes them); the copies are read after, lock-free.
         """
         if validate:
             validation = self._validate_contracts_and_define()
@@ -3953,66 +3968,24 @@ class ConduitWard(Cleanable):
         spells_in_contracts: dict[str, list[Tuple[str, Spell]]] = {}
 
         with self._lock:
+            spellbook = self._conduit._spellbook
             for contract_id, contract in self._contracts.items():
-                try:
-                    peer_ward = contract._get_peer(self)
-
-                    # We want spells the peer has GRANTED to this conduit,
-                    # which live in the peer's detail map.
-                    detail_map = contract._get_detail_map(peer_ward)
-                    if not detail_map:
+                peer_ward = contract._get_peer(self)
+                # We want spells the peer has GRANTED to this conduit, which live in the peer's detail map.
+                with contract._lock:
+                    borrowed_ids = list(contract._get_detail_map(peer_ward))
+                spells: list[Tuple[str, Spell]] = []
+                for spell_id in borrowed_ids:
+                    spell = spellbook._find_contracted_spell_by_id(spell_id, peer_ward._id)
+                    if spell is None:
+                        if validate:
+                            raise RuntimeError(
+                                f"Failed to inspect contract {contract_id}: no copy of borrowed spell {spell_id}."
+                            )
                         continue
-
-                    spells: list[Tuple[str, Spell]] = []
-
-                    for detail in detail_map.values():
-                        # SpellIndex-based resolution
-                        spell_index = detail.spell_index
-                        try:
-                            spell = self._conduit._spellbook._find_contracted_spell(spell_index)
-                        except Exception as e:
-                            if validate:
-                                self._logger.error(
-                                    f"_get_all_spells_in_contracts: contracted spell lookup failed "
-                                    f"for peer={peer_ward._id}, index={spell_index}: {e}",
-                                    method_name="_get_all_spells_in_contracts",
-                                    exc_info=True,
-                                    owner_id=self._id,
-                                    owner_display=self._display_name,
-                                    mask=True,
-                                    groups=self._log_groups,
-                                    system_groups=self._log_sysgroups,
-                                )
-                                raise
-                            continue
-
-                        # Expose the CURRENT version id, not the historical one.
-                        if spell is None:
-                            if validate:
-                                raise RuntimeError(
-                                    f"Failed to resolve contracted spell for index {spell_index}."
-                                )
-                            continue
-
-                        current_id = spell.spell_id
-                        spells.append((current_id, spell))
-
-                    if spells:
-                        spells_in_contracts[peer_ward._id] = spells
-
-                except Exception as e:
-                    if validate:
-                        self._logger.error(
-                            f"inspect contract {contract_id} failed: {e}",
-                            method_name="_get_all_spells_in_contracts",
-                            exc_info=True,
-                            owner_id=self._id,
-                            owner_display=self._display_name,
-                            mask=True,
-                            groups=self._log_groups,
-                            system_groups=self._log_sysgroups,
-                        )
-                        raise RuntimeError(f"Failed to inspect contract {contract_id}: {e}")
+                    spells.append((spell_id, spell))
+                if spells:
+                    spells_in_contracts[peer_ward._id] = spells
 
         return spells_in_contracts if spells_in_contracts else None
 
@@ -4022,14 +3995,13 @@ class ConduitWard(Cleanable):
         """
         Internal
 
-        Resolve one contracted spell version through the contract graph.
+        Find the peer that lends this conduit the version named by a spell_id, and the borrowed copy of it.
 
-        This now resolves through each Detail's SpellIndex:
-
-            * spell_id may be ANY version SHA in a contracted spell's SpellIndex.
-            * We search each Detail's SpellIndex using Detail.has_spell(spell_id).
-            * If matched, we resolve via Spellbook._find_contracted_spell(spell_index)
-              and return the **current** spell object (not the historical version).
+        Contract:
+            - Answers exactly that version, active or parked, from this conduit's Book, never another version
+              of its index (GitHub #558; D33). Until then it answered the version the index had active here, for
+              any id of the index, and nothing for a parked loan.
+            - None when no peer lends that version to this conduit.
 
         Args:
             spell_id (str): The version ID (SHA) to search for.
@@ -4037,59 +4009,17 @@ class ConduitWard(Cleanable):
         Returns:
             Optional[tuple[str, Spell]]: (peer_conduit_id, Spell) if found, else None.
 
-        Contract:
-            The returned spell object is the current head for the matched
-            SpellIndex, not necessarily the historical version string the caller
-            searched with.
         Threading:
-            Holds this ward's lock for the walk of its contracts and each contract's
-            lock for the walk of that contract's detail map (the lock its writers
-            hold); tries the detail keyed by the id (O(1)) before walking; resolves the
-            matched index through this conduit's Book after the contract lock is
-            released. (cross_object_lock_gaps, 0.2.8231)
+            Holds this ward's lock for the walk of its contracts; reads the Book's by-id maps of each peer,
+            lock-free and O(1) (cross_object_lock_gaps, 0.2.8231).
         """
         with self._lock:
+            spellbook = self._conduit._spellbook
             for contract in self._contracts.values():
                 peer_ward = contract._get_peer(self)
-                # The peer writes this detail map under the contract lock (members gained or lost, contract
-                # grants), outside any lock this ward holds; walk it under the same lock so the walk never
-                # meets a resize or a Detail being torn down, and resolve after releasing it
-                # (cross_object_lock_gaps, 0.2.8231).
-                spell_index = None
-                with contract._lock:
-                    detail_map = contract._get_detail_map(peer_ward)
-                    # O(1) first: the detail contracted for exactly this version. The index walk runs
-                    # only when the id is another version in a contracted SpellIndex; every detail whose index
-                    # holds the id shares that index, so both paths resolve the same head.
-                    detail = detail_map.get(spell_id)
-                    if detail is not None and detail.has_spell(spell_id):
-                        spell_index = detail.spell_index
-                    else:
-                        for detail in detail_map.values():
-                            if detail.has_spell(spell_id):
-                                spell_index = detail.spell_index
-                                break
-                if spell_index is None:
-                    continue
-                try:
-                    spell = self._conduit._spellbook._find_contracted_spell(spell_index)
-                except Exception as e:
-                    self._logger.error(
-                        f"_get_spell_in_contracts: contracted spell lookup failed "
-                        f"for version={spell_id}, index={spell_index}: {e}",
-                        method_name="_get_spell_in_contracts",
-                        exc_info=True,
-                        owner_id=self._id,
-                        owner_display=self._display_name,
-                        mask=True,
-                        groups=self._log_groups,
-                        system_groups=self._log_sysgroups,
-                    )
-                    return None
-
-                if spell is None:
-                    return None
-                return peer_ward._id, spell
+                spell = spellbook._find_contracted_spell_by_id(spell_id, peer_ward._id)
+                if spell is not None:
+                    return peer_ward._id, spell
 
         return None
 
@@ -4101,7 +4031,8 @@ class ConduitWard(Cleanable):
 
         Retrieves all spells exchanged with a specific conduit by its unique ID.
 
-        - "inbound": spells the peer has granted to this conduit.
+        - "inbound": spells the peer has granted to this conduit, one row for each version, with the borrowed
+          copy of exactly that version, active or parked (GitHub #558).
         - "outbound": spells this conduit has granted to the peer.
 
         Args:
@@ -4370,44 +4301,36 @@ class ConduitWard(Cleanable):
             dict[str, bool]: Dictionary mapping contract id to validation results (True/False).
 
         Contract:
-            This is a best-effort integrity pass over the active contract set.
-            It does not mutate contracts; it only reports whether each contract
-            still resolves coherently through the contracted spellbook view.
+            This is a best-effort integrity pass over the active contract set. It does not mutate contracts; it only
+            reports whether each row has its borrowed copy. A row is one version, and a parked copy counts
+            (GitHub #558): until then a link with a parked loan was reported as invalid. A link whose check fails
+            is reported invalid; the call doesn't raise for it.
 
         Raises:
             RuntimeError: If the Conduit is cleaned.
+
+        Threading:
+            Holds this ward's lock, and each contract's lock while it walks that contract's two detail maps (the
+            peer writes them); the copies are read lock-free.
         """
         results = {}
         with self._lock:
             for contract_id, contract in self._contracts.items():
                 try:
                     valid = True
-                    for ward in (contract._ward_a, contract._ward_b):
-                        peer = contract._get_peer(ward)
-                        peer_book = peer._conduit._spellbook
-                        detail_map = contract._get_detail_map(ward)
-                        for _sid, detail in detail_map.items():
-                            spell = None
-                            contracted_lookup_failed = False
-                            try:
-                                spell = peer_book._find_contracted_spell(detail.spell_index)
-                            except Exception:
-                                contracted_lookup_failed = True
-                            if contracted_lookup_failed:
-                                try:
-                                    spell = peer_book._find_contracted_spell_by_id(
-                                        detail.spell_id,
-                                        ward._id,
-                                    )
-                                except Exception:
-                                    spell = None
-                            if spell is None:
+                    with contract._lock:
+                        for ward in (contract._ward_a, contract._ward_b):
+                            peer_book = contract._get_peer(ward)._conduit._spellbook
+                            if any(
+                                    peer_book._find_contracted_spell_by_id(spell_id, ward._id) is None
+                                    for spell_id in contract._get_detail_map(ward)
+                            ):
                                 valid = False
                                 break
-                        if not valid:
-                            break
                     results[contract_id] = valid
                 except Exception:
+                    # This call reports a link's state and doesn't raise (its contract): a link whose check
+                    # fails for any reason is reported invalid.
                     results[contract_id] = False
         return results
 
