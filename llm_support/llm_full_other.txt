@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: bb586274c19e0bed5ba6e4d88536208d703c3a58d113780bae9ff51412fc4993
+SOURCE FINGERPRINT: 3151912205fdc2cd721d287fdf37da3f4b2c1c3b1be2a28f23e815ebd7ecc9a2
 FILE COUNT: 447
 
 ================================================================================
@@ -85964,10 +85964,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: b2cf187555f9c7ff4def1c1c353e603ec82a2e4827cec469bba78b71819a16de
+CONTENT SHA256: 21538479f0cd271fa6f394f54f0c98f4a01e4fbba8c1842f146bb205ff7e475b
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8377
+# Melder 0.2.8378
 
 **Unreleased**
 
@@ -86985,6 +86985,28 @@ Working out an id takes a few microseconds longer, about 8 µs for a class, whic
 very many look alike take longer: a ring of 10,000 of them about a second. A Spellbook now forgets the code it has
 read once it's conjured, and at the end of each later bind window.
 
+## A cached function is its own spell
+
+A function decorated with `functools.cache` or `functools.lru_cache` had the spell id of every other cached function, so
+a second one couldn't be bound (GitHub issue #561):
+
+```python
+@functools.cache
+def get_settings(): ...
+
+@functools.cache
+def get_database(): ...
+
+book.bind(spell=get_settings, existence=Existence.unique)
+book.bind(spell=get_database, existence=Existence.unique)   # was refused as already registered
+```
+
+Its id is now made from the function it wraps and the cache's `maxsize` and `typed`, and an edit inside a cached method
+moves its class's id.
+
+**Breaking change:** cached functions, and classes and objects that hold one, get another spell id once. Every other id
+stays. A saved world with such a class loads as before, because the loader translates its id.
+
 ## Packaging and documentation
 
 The guide "Named conduits, ownership transfer, and severing" and the docstring of
@@ -87108,7 +87130,7 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, and the Crystallizer's
 `ModuleFinder` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8377.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8378.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================
