@@ -28,8 +28,10 @@ pools" only if it names borrowers)
   naming each and why; nothing has changed.
 - The target's own earlier loan of the spell ends, in both modes.
 - Clusters: their loans of the spell are taken back and the old owner leaves their list; when the new owner is a member,
-  the cluster lends from it after the transfer has ended (inside it, that blocks on the transfer's own claim), and a
-  failed lending is named in the result; otherwise the members no longer have it, and the result names them.
+  the cluster lends from it inside the transfer, through the ward's calls, so there is no second transaction to block,
+  also when the caller holds one. To lend, a member that held the spell (or the old owner) gets a link to the new owner
+  in the direction of its old link. A failed lending is named in the result under `cluster_members_without_it`; when the
+  new owner is no member, the members no longer have it, and the result names them.
 - A borrower that holds it by hand and through the cluster: the loan by hand moves, and the cluster's is lent again
   under the new owner's name, so that a later leave takes it back.
 - A move that fails partway gives every loan back to the old owner; a borrower's built objects stay.
@@ -38,7 +40,7 @@ pools" only if it names borrowers)
 new: the refusal for a borrower that can't be moved. The result names members that don't have the spell.
 
 ## State, lifecycle, ordering
-The cluster's lending comes after the transfer's transaction. No new owner or lock.
+The cluster lends inside the transfer (melder_1, 2026-12-30). No new owner or lock.
 
 ## Validation
 A test per row of the plan's table, the refusal and the rollback; eight stand-in tests that expect the reversed call are
