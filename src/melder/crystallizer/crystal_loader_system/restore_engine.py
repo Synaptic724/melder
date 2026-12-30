@@ -5,7 +5,7 @@ import importlib
 import sys
 import threading
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union, TYPE_CHECKING, cast
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Tuple, Union, TYPE_CHECKING, cast
 
 from melder.aether.conduit.conduit_ward.contract.borrow_all_way import BorrowAllWay
 from melder.aether.conduit.conduit_ward.permissions.permissions import Permissions
@@ -495,8 +495,9 @@ class RestoreEngine(Cleanable):
         payloads win per (kind, key); tombstones delete), then replay the
         folded world in canon order - spellbook configs -> conjure -> binds
         by bind_order -> staged members onto their index anchors -> notch to
-        recorded selections -> links -> clusters -> contracts LAST - minting
-        fresh identities and REPORTING every shortfall.
+        recorded selections -> links -> clusters -> contracts -> the one-way
+        link policies (a conduit saved with one is conjured as `default` until
+        then) - minting fresh identities and REPORTING every shortfall.
 
     Contract:
         - Consumes DETACHED chain data only (replay_data dicts); never touches
@@ -581,10 +582,16 @@ class RestoreEngine(Cleanable):
         "_live_spell_ids",
         "_live_books",
         "_live_conduits",
+        "_held_policies",
         "_build_lock",
         "_built_stack",
         "_scheduler",
     ]
+
+    # Policies a load holds back until every link, cluster and loan is back: each forbids one direction of a link
+    # that the world may have made under an earlier policy (GitHub #575). block_all, which keeps no link today,
+    # would join here if it ever did.
+    _HELD_POLICIES: ClassVar[Tuple[str, ...]] = (Policies.inbound_only.value, Policies.outbound_only.value)
 
     def __init__(
             self,
@@ -697,6 +704,9 @@ class RestoreEngine(Cleanable):
         # single-key operations atomic, so no extra lock guards these.
         self._live_books: Dict[str, Any] = {}
         self._live_conduits: Dict[str, Any] = {}
+        # Conduits conjured with `default` and the policy each takes once the links are back. Book units append
+        # (a list's append is atomic); it is read after the last level.
+        self._held_policies: List[Tuple[Conduit, str]] = []
         # Build bookkeeping: append order IS teardown order, so the stack
         # is lock-serialized under the parallel driver. Each entry holds what
         # takes one built thing back. The lock is reentrant, because the
@@ -761,6 +771,7 @@ class RestoreEngine(Cleanable):
         del self._live_spell_ids
         del self._live_books
         del self._live_conduits
+        del self._held_policies
         del self._built_stack
         # Borrowed collaborator: dereferenced, never cleaned here.
         del self._scheduler
@@ -948,7 +959,8 @@ class RestoreEngine(Cleanable):
         Contract:
             Byte-identical stage chain to the historical `restore()` body;
             stage methods now loop over the shared per-entity unit methods,
-            so both drivers execute the same entity bodies.
+            so both drivers execute the same entity bodies. The last stage,
+            "link_policies", sets the held one-way policies.
 
         Returns:
             RestoreReport: The completed report (ownership to the caller).
@@ -979,6 +991,8 @@ class RestoreEngine(Cleanable):
             self._replay_clusters()
             stage = "contracts"
             self._replay_contracts()
+            stage = "link_policies"
+            self._apply_held_policies()
         except Exception as error:
             self._report.mark_failed(stage)
             self._teardown_built()
@@ -1115,6 +1129,8 @@ class RestoreEngine(Cleanable):
               built unit in reverse global build order, and raises with
               the cause chained (scheduler fail-fast cancels the rest of
               the run).
+            - After the last level, the held one-way link policies are set
+              inline ("link_policies"), as the sequential driver does.
             - The report additionally carries the level-plan summary
               ("plan" key) for diagnostics.
 
@@ -1122,8 +1138,8 @@ class RestoreEngine(Cleanable):
             RestoreReport: The completed report (ownership to the caller).
 
         Raises:
-            RuntimeError: On head-stage, plan, or level failure, after
-                all-or-nothing teardown.
+            RuntimeError: On head-stage, plan, level or link-policy failure,
+                after all-or-nothing teardown.
         """
         stage = "aether_configuration"
         try:
@@ -1158,6 +1174,8 @@ class RestoreEngine(Cleanable):
                 # phase_name (the failing level label). No probing.
                 stage = str(level_error.phase_name)
                 raise
+            stage = "link_policies"
+            self._apply_held_policies()
         except Exception as error:
             self._report.mark_failed(stage)
             self._teardown_built()
@@ -2353,6 +2371,9 @@ class RestoreEngine(Cleanable):
         Contract:
             Select the normal row explicitly; a lesser can never become the
             Book's root because it appears first in a captured mapping.
+            A conduit saved as `inbound_only` or `outbound_only` is conjured as
+            `default` and held for `_apply_held_policies`: its links were made
+            under whatever policy it had then (GitHub #575).
 
         Args:
             spellbook_id:
@@ -2393,16 +2414,41 @@ class RestoreEngine(Cleanable):
             self._report.add_shortfall(
                 "conduit", conduit_id, "conduit_name_taken_built_unnamed"
             )
+        recorded_policy = str(payload.get("policy_name", "default"))
+        held = recorded_policy in self._HELD_POLICIES
         conduit = spellbook.conjure(
-            policy=str(payload.get("policy_name", "default")),
+            policy=Policies.default.value if held else recorded_policy,
             dynamic=bool(payload.get("dynamic", True)),
             name=recorded_name,
         )
+        if held:
+            self._held_policies.append((conduit, recorded_policy))
         self._record_built_unit("conduit", conduit)
         self._live_conduits[conduit_id] = conduit
         self._report.record_built("conduit")
         self._report.map_identity(conduit_id, conduit._id)
         return conduit
+
+    def _apply_held_policies(self) -> None:
+        """
+        Give each conduit the one-way policy it was saved with, once every link, cluster and loan is back.
+
+        Contract:
+            - The last step of both load drivers, after the clusters and the contracts (borrow all among them), so
+              that nothing replayed meets the policy that now forbids its direction (GitHub #575).
+            - Goes through `set_new_policy`, so a recording world records what the conduit now has.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: As `set_new_policy` raises; the load then tears down what it built.
+
+        Threading:
+            On the loading thread, after every level has run.
+        """
+        for conduit, policy in self._held_policies:
+            conduit.set_new_policy(policy)
 
     def _replay_lesser_conduits(self, spellbook_id: str) -> None:
         """Reconstruct one Book's lesser tree after its root, bindings and selections.
@@ -3609,3 +3655,4 @@ class RestoreEngine(Cleanable):
                 continue
         self._live_books.clear()
         self._live_conduits.clear()
+        self._held_policies.clear()

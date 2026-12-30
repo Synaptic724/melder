@@ -2963,6 +2963,9 @@ class Conduit(Cleanable):
               the swap is atomic with respect to other conduit operations.
             - NOT A CONFIRMATION. A successful return means the ward accepted
               the swap; read `policy` when you need the value that is live.
+            - A recording world records the conduit again, so a load gives it this
+              policy (GitHub #575; until then only its next link, sever or transfer
+              did).
 
         Args:
             policy (Union[str, Policies]): The new policy to set, governing
@@ -2985,6 +2988,8 @@ class Conduit(Cleanable):
             raise RuntimeError("Dynamic environment is not enabled. Cannot set new policy.")
         with self._lock:
             self._conduit_ward._set_new_policy(policy)
+            # Recorded for a load (GitHub #575), under this lock so that the last change is what stands.
+            self._emit_conduit_twin()
 
         self._publish_conduit_record_to_nexus()
 

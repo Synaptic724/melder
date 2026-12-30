@@ -1,4 +1,4 @@
-# Melder 0.2.8386
+# Melder 0.2.8387
 
 **Unreleased**
 
@@ -1160,6 +1160,17 @@ and gets no value raises `UnresolvedInputError`, naming the parameter and the cl
 catches `TypeError` there misses the new error, which is a `RuntimeError` like other meld errors. A plain default, a
 supplied value and a constructor's own errors are as before (GitHub issue #551).
 
+## A load keeps each conduit's link policy (GitHub issue #575)
+
+A policy set with `set_new_policy` is now saved with the world. Until now it was saved only when the conduit next
+linked, severed or took a transfer, so a load could give back the policy from before. And once a conduit that had
+narrowed to `inbound_only` or `outbound_only` was saved again that way, loading the world failed as a whole. A load
+now sets those two policies after the links, clusters and loans are back.
+
+A blocked spell lent under `whitelist_all` stays out of a load when the lender has since gone back to `default`, and
+the load names it, as it does any loan the lender no longer lends. Until now the lender could come back as
+`whitelist_all`, with the loan.
+
 ## Packaging and documentation
 
 The guides "Link, pull, and choose permissions", "Registration" and "Overrides" say all of the above.
@@ -1285,4 +1296,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, the Crystallizer's
 `ModuleFinder` and `BorrowAllWay` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8386.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8387.
