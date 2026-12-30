@@ -20,3 +20,5 @@ canvas shows how each of its objects ends (D57). The six that are there get it w
 | Conduit, with the clusters | [conduit.md](conduit.md) | #436 | Not yet | | Not yet |
 | ConduitWard, with the transfer of a spell | [conduit_ward.md](conduit_ward.md) | #437 | Not yet | | Not yet |
 | Nexus, the whole | [nexus.md](nexus.md) | #430 | Not yet | | Not yet |
+| Nexus access rules | [nexus_access_rules.md](nexus_access_rules.md) | #449 | Not yet | | Not yet |
+| Nexus rooms and commands | [nexus_rooms_and_commands.md](nexus_rooms_and_commands.md) | #450 | Not yet | | Not yet |
