@@ -233,7 +233,7 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
 ### Component: ConduitWard and Contracts
 
 - **Signed off:** 2026-12-29: D71, D72, D74 (#519) and the plan of wave 3 of #497. 2026-12-30: D86 (#552, with
-  #557). These are the lines below. The rest of the entry is a draft in
+  #557) and D88 (#558). These are the lines below. The rest of the entry is a draft in
   `system_docs/patches/active/437_conduit_ward/`, and isn't signed off yet.
 - **Promises:**
   - The end of a link, by a sever, by the end of its lender or by taking back a version, drops only what was
@@ -249,6 +249,8 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
     owner can't lend to one of them, the transfer is refused before anything changes (D86).
   - With the default, every loan of the spell that was made by hand ends, also one of a whole index or of a
     parked version (#557).
+  - A lookup by `spell_id`, and the lists of what a conduit has on loan, answer with exactly that version, active
+    or inactive, and never with another one. A meld still refuses an inactive one (D88).
   - A transfer in which an arriving object's place is taken raises before anything changes (D71). One exception: a
     managed pool that was left behind, and that nobody can lease from, is ended when the spell comes back. Its idle
     objects are closed, and the arriving pool takes its place. An object that is still lent out then belongs to
@@ -260,8 +262,8 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
 - **What people see:** a refused transfer raises before anything changes. For an object that is out, it says how many
   are out. For borrowers that the new owner can't lend to, it names each of them.
 - **Known differences:** none for these lines.
-- **Why:** `decisions/INDEX.md`, D43, D48, D71, D72, D74 and D86, and the plan of wave 3 on #497. Built in Melder
-  0.2.8360, and 0.2.8373 for the borrowers of a transfer.
+- **Why:** `decisions/INDEX.md`, D43, D48, D71, D72, D74, D86 and D88, and the plan of wave 3 on #497. Built in Melder
+  0.2.8360, and 0.2.8373 for the borrowers of a transfer, and 0.2.8380 for lookups by id.
 
 ### Component: Creations and SpellSpace
 
@@ -317,8 +319,8 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
 ### Component: ConduitCluster Auto-Sharing
 
 - **Signed off:** 2026-12-29, #494 (D79), the lines on ending a cluster, approved with the plan of wave 5 of
-  #497. 2026-12-30, #527 (D85), the line on what goes back, and #559 (D87), the line on a transfer. The rest is
-  a draft in `system_docs/patches/active/436_conduit/`, and isn't signed off yet.
+  #497. 2026-12-30, #527 (D85), the line on what goes back, and #559 (D87), the line on a transfer, and #549 (D89),
+  the line on a deletion. The rest is a draft in `system_docs/patches/active/436_conduit/`, and isn't signed off yet.
 - **Promises:**
   - Whoever leaves a cluster gives back everything that the cluster has lent it, and everybody does when it's
     deleted. What two conduits have shared by themselves stays. A leave ends every link to another member that
@@ -327,13 +329,17 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
   - After a transfer, with or without `force_unshare`, the cluster lends the spell from the new owner when the
     new owner is a member, and lists it as who shares it. Otherwise its members no longer have it, and the
     call's report names them (D87).
+  - A leave, join, election or unelection that meets the deletion of its cluster is refused with a clear error and
+    changes nothing; one that started first finishes first (D89). A root that ends meanwhile waits for the
+    deletion, at most as long as its world's limit for a claim. Past that it ends all the same, and one error is
+    logged.
   - `cluster.cleanup()` does all that `delete_cluster` does. A call that is refused changes nothing.
   - Only one thread ends a cluster: another cleanup or delete returns meanwhile.
-- **Known differences:** after a load from a checkpoint, what a cluster had lent counts as lent by hand, so a
-  leave and a deletion don't take it back (#548).
-- **Why:** `decisions/INDEX.md`, D79, D85 and D87. After a leave, an object that was built with a shared spell isn't
+- **Known differences:** none for these lines.
+- **Why:** `decisions/INDEX.md`, D79, D85, D87 and D89. After a leave, an object that was built with a shared
+  spell isn't
   handed out again, and Melder doesn't close it (D48, accepted on #527).
-  Built in Melder 0.2.8367, 0.2.8372 and 0.2.8375.
+  Built in Melder 0.2.8367, 0.2.8372, 0.2.8375 and 0.2.8380.
 
 ### Component: Aether Singleton (Global Runtime)
 

@@ -4,7 +4,8 @@
 # Design patch: ConduitCluster Auto-Sharing
 
 - **Signed off:** 2026-12-30, #549 (D89): the line under "Promises" on a deletion. The rest is a draft.
-- **Worked in:** 2026-12-30, at 0.2.8372 (a7e36bde9): what goes back on a leave and a deletion (D85, #527),
+- **Worked in:** 2026-12-30, at 0.2.8380 (1d904ef0d): the line on a deletion (D89, #549). Before it, at 0.2.8372
+  (a7e36bde9): what goes back on a leave and a deletion (D85, #527),
   signed on 2026-12-30. It stands in the design docs. The rest of this file is still a draft.
 - **Comes from:** It's a part of AethericFrame, and stands on the canvas of Conduit, `canvases/conduit.md`.
 - **Builds on:** Nothing.
@@ -22,11 +23,6 @@
   - A cluster spell that is bound later is shared as well (*proposed*). *Not kept today* until somebody refreshes
     the shares (canvas 16).
   - Another leader keeps the object. Deleting the cluster closes it (*published*).
-  - A leave, join, election or unelection that meets the deletion of its cluster is refused with a clear error and
-    changes nothing; one that started first finishes first (the owner, 2026-12-30, D89). *Not built yet* (#549).
-    A root that ends meanwhile can't be refused: it waits for the deletion, at most as long as its world's limit
-    for a claim. Past that it ends all the same, leaves without a transaction, and one error is logged
-    (how the promise is kept; melder_architect, 2026-12-30, from the build).
 - **What people see:** Without a leader, a meld is refused, and the error says so. When something can't be shared,
   also because two members aren't linked, the join raises at its end, and names who is missing what. The conduit is
   a member all the same (*recovered*). *Not kept today:* nobody is told (canvas 17).

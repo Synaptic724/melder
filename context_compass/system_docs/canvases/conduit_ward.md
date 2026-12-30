@@ -130,7 +130,7 @@ belong to. **Decided, so that nobody repairs it by accident:** none of the numbe
       `find_contracted_spell` answer with the active version, or with nothing. And taking the parked version back
       also drops the stored objects of classes that borrow something else, as in #405. *Run by melder_1 on
       2026-10-18 (task `recheck_contract_consumers_when_provider_changes`), and the code is still the same.* It was
-      left to the owner then, and has no ticket.
+      left to the owner then, and has no ticket. *Repaired in 0.2.8380 (added 2026-12-30, #558).*
   11. **Some failures reach nobody.** *From reading.*
       - `cleanup_lesser_conduits()` ends all children. When a disposal method fails there, that only stands in the
         log. When a child ends by itself, or with its root, it's raised.

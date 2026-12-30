@@ -461,7 +461,7 @@ default no longer ends every loan. Built in Melder 0.2.8375.
 A lookup by `spell_id`, and the lists of what a conduit has on loan, answer with exactly that version, active or
 inactive, from the borrower's Spellbook, and never with another one. A meld still refuses an inactive one.
 Turned down: answering with the version that the borrower holds now. The price: whoever asked by an old id and
-got the current one gets the old one, or nothing. *Not built yet.*
+got the current one gets the old one, or nothing. Built in Melder 0.2.8380.
 
 ### D89. A change of a cluster that meets its deletion is refused
 
@@ -469,7 +469,7 @@ got the current one gets the old one, or nothing. *Not built yet.*
 
 A leave, join, election or unelection that meets the deletion of its cluster is refused with a clear error and
 changes nothing. One that started first finishes first. Turned down: a leave that waits and returns quietly.
-The price: whoever leaves at that moment has to handle an error. *Not built yet.*
+The price: whoever leaves at that moment has to handle an error. Built in Melder 0.2.8380.
 
 ### D90. A borrowed index hands over no version that the lender blocks
 
@@ -498,6 +498,17 @@ spell id: what is there, and what the lender binds after conjure. A blocked spel
 is `whitelist_all`. Only late binds of a lender that somebody borrows all from do extra work. Turned down: the
 lender switching it on. With spell ids, every version is lent, active or not, also one added later, and one is
 melded only while it's the active one. The rest stands in the design patch of #565. *Not built yet.*
+
+A note of 2026-12-30 (#565): borrow all is saved with the world, and a load switches it on again. Removing one
+spell by hand while it's on is refused, with an error that says to stop borrowing all first.
+
+### D93. A definition-only class that isn't supplied is a missing input like any other
+
+2026-12-30, #551. For SpellCompiler, Meld.
+
+A constructor that needs a definition-only class, and isn't given it, gets Melder's error that names the
+class, also when it asks with a `SpellMap`. It replaces the decision of 2026-09-19, by which Python's own
+`TypeError` came. The price: code that catches `TypeError` there misses it. *Not built yet.*
 
 ## Marks and checks
 

@@ -6,7 +6,8 @@
 - **Signed off:** 2026-12-30, #558 (D88), the line on lookups by id; #552 (D86) and #559 (D87): the lines on
   what a transfer does
   for borrowers and clusters. The rest is a draft.
-- **Worked in:** 2026-12-30, at 0.2.8375 (8cff9f0b9): the two lines on transfers (D86, D87). They stand in the
+- **Worked in:** 2026-12-30, at 0.2.8380 (1d904ef0d): the line on lookups by id (D88), with its check. Before it,
+  at 0.2.8375 (8cff9f0b9): the two lines on transfers (D86, D87). They stand in the
   design docs now, with their checks. The rest of this file is still a draft.
 - **Comes from:** Its canvas is `canvases/conduit_ward.md`, and the numbers below that begin with "canvas" are from
   there.
@@ -28,9 +29,6 @@
     (*published*). *Not kept today:* `read` does the same as `create` (canvas 1).
   - After a failed link, pull, removal or sever, nothing has changed (*recovered*). *Not kept today* for a pull with
     dependencies, and for an index link (canvas 5 and 8).
-  - A lookup by `spell_id`, and the lists of what a conduit has on loan, answer with exactly that version, active
-    or inactive, and never with another one. A meld still refuses an inactive one (the owner, 2026-12-30, D88).
-    *Not built yet* (#558).
 - **What people see:** After a pull, a removal or a sever, the next meld of a class that takes what has changed
   builds a new object. It is refused when nothing provides it any more, and also while the version that was pulled
   is parked at its lender. A child conduit that has stored such an object goes on handing it out, also when what it

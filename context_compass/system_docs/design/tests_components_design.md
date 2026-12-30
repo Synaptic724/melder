@@ -197,7 +197,7 @@ For **"everything releases its references"** (D64):
    both are built.
 ### Component: ConduitWard and Contracts
 
-**Signed off:** by the owner on 2026-12-29 (#519) and 2026-12-30 (#552).
+**Signed off:** by the owner on 2026-12-29 (#519) and 2026-12-30 (#552, #558).
 
 1. Transfer a managed spell without its objects while one is out. It's refused, and nothing has changed.
 2. Give the object back, and transfer again. It goes through.
@@ -224,6 +224,11 @@ has linked the index:
 11. The same, when the new owner can't lend to one of them. It's refused, that one is named, and nothing has
     changed.
 12. Transfer with the default. None of the three has the spell any more.
+
+For lookups by id, with D88:
+
+13. A borrower holds a parked version. The lookups by its id and the lists give it, and a meld of it is refused.
+    Asked for a version that it doesn't hold, the lookups give nothing, not the one that it holds.
 
 
 ### Component: Creations and SpellSpace
@@ -259,7 +264,7 @@ has linked the index:
 
 ### Component: ConduitCluster Auto-Sharing
 
-**Signed off:** by the owner on 2026-12-29 (#494) and 2026-12-30 (#527, #559).
+**Signed off:** by the owner on 2026-12-29 (#494) and 2026-12-30 (#527, #559, #549).
 
 1. End a cluster with `cluster.cleanup()`. Its members meld, its name is free, and nothing is left listed.
 2. Call `delete_cluster` from inside a meld. It's refused, and the cluster is as before.
@@ -273,6 +278,9 @@ has linked the index:
    owner, and the cluster lists that one as who shares it.
 7. Transfer it to a conduit outside the cluster. The members no longer have it, the old owner is off the list, and
    the report names them.
+8. A leave, join, election or unelection beside a deletion is refused with a clear error, and changes nothing. One
+   that started first finishes, and the deletion after it.
+9. Save and load a world. A cluster's loan and a dependency's loan are taken back as before the save.
 
 ### Component: Aether Singleton (Global Runtime)
 

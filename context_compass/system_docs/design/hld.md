@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 51, of 2026-12-30.
+**Signed off:** Not yet. This is a draft. It's draft 52, of 2026-12-30.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 51. Not signed off |
+| Status | Draft 52. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -452,8 +452,7 @@ it has what it knows and what it decides.
     plugin or a transfer, a dependency can be closed before the object that was built on it (run on 2026-12-25,
     #457 and #438). And an object that is finished late can lie in a scope that somebody else uses by then.
 22. What a borrower gets isn't always what the texts say (canvas of ConduitWard, 1, 2 and 10). With `read`, it can
-    build like with `create`. An index link can lend a version that was bound with `block`. And after a notch at the
-    lender, the calls that look at contracts answer wrongly about a version that was pulled before.
+    build like with `create`. An index link can lend a version that was bound with `block` (D90, #568).
 23. Repaired in 0.2.8373 and 0.2.8375 (#552, #557, #559).
 24. `disable_all_transactions_after_conjure` says that it refuses every new change once a world is live. A notch and
     the two index moves go through all the same (canvas of Conduit, 2).
@@ -624,3 +623,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   what a lookup by id answers (D88, #558) and what meets a cluster's deletion (D89, #549).
 - 2026-12-30, draft 51, melder_architect: the owner signed off borrow all (D92, #565), and decided that a borrowed
   index hands over no blocked version (D90) and that a lender can block a whole index (D91).
+- 2026-12-30, draft 52, melder_architect: D88, D89 and the load of loans are built (0.2.8380) and worked in; the
+  owner decided that a definition-only class that isn't supplied is a missing input (D93, #551).
