@@ -20,6 +20,8 @@ It covers the check of a whole Book, which `validate_resolution()` runs.
 | What people see (A) | nothing | The check goes through every class before it raises. One error names every class that failed, and why. |
 | Promises (A) | nothing | A check made for one class judges that class alone. A class that is fine isn't refused because another one failed (#522). |
 | What people see (A) | nothing | A refused class raises its reasons at every meld, until it's checked again (#522). |
+| Promises (A) | nothing | A class that a cleanup takes away while the check runs is passed over. |
+| What people see (A) | nothing | A class that is refused for what it's built on gets a reason of its own, which names the cause. |
 | Always holds (A) | nothing | Every class that the check refuses has its broken-spell incident (#528). A class that passes a check isn't refused any more, and its incident is resolved (#544). |
 | Promises (B) | nothing | A change marks every class that it can break or free: those that use what arrived or left, those that wait for or collect its address, and everything built on them, in every Book that sees it. One place works this out from what arrived and what left. A call that changes something doesn't pick its own marks. |
 | Promises (B) | nothing | The check looks at the marked classes and the broken ones, and at no others. A healthy class keeps its ready plan. Its answer is the same as that of a world built fresh. |
@@ -42,9 +44,11 @@ It covers the check of a whole Book, which `validate_resolution()` runs.
 
 ## From which day it counts
 
-Between A and B the check takes longer, because it still looks at every class, one at a time. By melder_0's
-measurements of 0.2.8364, one class costs about 1 ms in a Book of 100 and about 5 ms in a Book of 1,000, where
-the whole check takes 19 ms and 239 ms today. Only the call to the check is affected, in dynamic worlds.
+Between A and B the check is much slower, because it still looks at every class, one at a time, and each look goes
+over the whole Book. Tried by melder_0 on 0.2.8393, on a throwaway copy (#531): at 100 classes 306 ms against
+26 ms today; at 1,000 classes 12.9 s against 0.3 s, and 6.6 s with the pictures of the Book shared within a run;
+at 2,000 classes 50 s against 0.8 s. About 3 ms a class stays whatever is shared, so only B makes it small. Warm
+melds don't change. Only the call to the check is affected, in dynamic worlds.
 
 ## Why
 
@@ -58,8 +62,9 @@ the whole check takes 19 ms and 239 ms today. Only the call to the check is affe
 - The owner, 2026-12-29: a check looks at the classes a change impacts, and not at every class unless it has to.
 - Considered: a whole check that only judges and keeps healthy plans. It changes what every phase of the compiler
   does, so it's the bigger way.
-- A comes first because a hang is worse than a slow check, and B needs every mark to be right before the check
-  may skip a class.
+- Whether A lands on its own is open again: it ends the hang, at the cost above until B. Together with B there's
+  no slow stretch, and the hang stays until both are built. B needs every mark to be right before the check may
+  skip a class.
 - #522 goes with A: checked one by one, a failing class would otherwise refuse the healthy ones that were
   checked before it, and replace their reasons.
 - Not here: #529 (an incident points to its cause's, D25) and #387 (a cleanup opens incidents). Neither needs A
