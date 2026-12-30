@@ -126,6 +126,8 @@ Each command is one unit: its name and arguments, and one body that works on the
 
 ### How an agent works in a static or capability room
 
+The verbs, a simulated session and what today's room can't do are in `sdd_room_bench.md`.
+
 A method is one call, as an endpoint would be. Composing calls with loops and branches is what a code room is for.
 
 *Today, an agent that only has the room's tools can't do it alone* (tried on 2026-12-30): no command puts an object on
@@ -210,10 +212,11 @@ research reader, not in each command.
 | **A room view that commands work on** | Can't be skipped; one place to read | The most rework of the command side | **Proposed** |
 | A stand-in around an object that is handed out | Binds direct calls too | Leaky in Python; turned down before | No |
 
-## 11. Delivery: repairs first, inside today's structure
+## 11. Delivery
 
-The owner's direction of 2026-12-30: no large changes now. So the first steps repair what is broken in the places that
-exist, each small and on its own:
+The owner's direction of 2026-12-30: no large changes, and no repair yet. First the way an agent works in a static and
+a capability room is designed (`sdd_room_bench.md`, beside this page). The repairs that follow are small, inside
+today's structure, and each on its own:
 
 1. Member rules are worked out, and asked by the three target commands.
 2. The signed access rules that aren't built: source code (#419), calls over several worlds (#421), the three rules
