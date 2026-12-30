@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 50, of 2026-12-30.
+**Signed off:** Not yet. This is a draft. It's draft 51, of 2026-12-30.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 50. Not signed off |
+| Status | Draft 51. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -622,3 +622,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   component design.
 - 2026-12-30, draft 50, melder_architect: an id reads each thing once (0.2.8374, #409, #411); the owner decided
   what a lookup by id answers (D88, #558) and what meets a cluster's deletion (D89, #549).
+- 2026-12-30, draft 51, melder_architect: the owner signed off borrow all (D92, #565), and decided that a borrowed
+  index hands over no blocked version (D90) and that a lender can block a whole index (D91).

@@ -243,6 +243,8 @@ They stand on #398 in full, under "Next questions".
 
 1. How the policies of a codegen room hold for the code that runs in it (#338). The owner designs that with the
    architect (D31).
+4. How does a lender block a whole index (D91): a setting given when it's first bound, or a call at any time? It
+   has to be answered before #569 is built. Until then, one version is blocked, at its bind.
 
 ### Open questions: Ownership Transfer
 

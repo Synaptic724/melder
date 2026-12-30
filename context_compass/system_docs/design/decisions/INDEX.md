@@ -486,6 +486,15 @@ A lender chooses what it blocks: one version, by its spell id, or a whole index,
 policy `block_all` stays for a whole conduit. More ways may follow. Still open: how a lender says that an index
 is blocked. *Not built yet* for an index.
 
+### D92. A conduit can borrow all from another, and only the borrower asks
+
+2026-12-30, #565. For ConduitWard.
+
+A borrower can borrow all from a conduit that it's linked to, by index, which the guides recommend, or by
+spell id: what is there, and what the lender binds after conjure. A blocked spell stays out, unless the lender
+is `whitelist_all`. Only late binds of a lender that somebody borrows all from do extra work. Turned down: the
+lender switching it on. The rest stands in the design patch of #565. *Not built yet.*
+
 ## Marks and checks
 
 ### D34. A Book has one flag for "a check is owed"

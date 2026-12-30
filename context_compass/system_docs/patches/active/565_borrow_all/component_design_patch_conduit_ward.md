@@ -3,8 +3,8 @@
 
 # Design patch: ConduitWard and Contracts, borrow all
 
-- **Signed off:** Not yet. This is a draft. Lines marked (the owner) are answers of 2026-12-30 (#565); lines marked
-  (*proposed*) are the architect's, and nobody has agreed to them.
+- **Signed off:** 2026-12-30, #565, by the owner in the architect's chat, with the lines on blocking added (rows 11
+  and 12). Rows marked (the owner) are answers of that day; rows marked (signed) were the architect's proposals.
 - **Worked in:** Nothing yet.
 - **Comes from:** #565, and the owner's answers there of 2026-12-30.
 - **Builds on:** Nothing. The same option for a cluster is #518, and comes after this.
@@ -16,17 +16,19 @@ All of these are new statements under "Promises". No line that is there today ch
 | # | It will say | Whose |
 | --- | --- | --- |
 | 1 | A borrower can **borrow all** from a conduit that it's linked to: every spell that the lender has, and every spell that it gets later. The borrower asks. A lender can't switch it on. There are two ways, as for one spell: borrow all **indexes**, which the guides tell people to use, or borrow all **spell ids** (D33). | the owner |
-| 2 | Borrow all gives what asking for each spell would give. A spell that the lender blocks stays out, also as one version inside a borrowed index. The lender can block one version or a whole index (D91). A lender that is `whitelist_all` lends its blocked spells as well, as today. | the owner |
-| 3 | Each spell comes with the permission that was asked for, or with its own when that one is lower. | *proposed* |
+| 2 | Borrow all gives what asking for each spell would give. A spell that the lender blocks stays out (rows 11 and 12). A lender that is `whitelist_all` lends its blocked spells as well, as today. | the owner |
+| 3 | Each spell comes with the permission that was asked for, or with its own when that one is lower. | signed |
 | 4 | With indexes, a borrowed spell follows its notches: the borrower gets the new version (D33). With spell ids, the borrower keeps exactly the versions that it got: after a notch, that version is inactive, and a meld of it is refused, as with one borrowed id today. | the owner |
-| 5 | Only what the lender owns is lent, not what it has borrowed itself. | *proposed* |
-| 6 | A spell that the lender binds after conjure is lent before the bind returns, and a class of the borrower that waits for it is told. | *proposed* |
-| 7 | When a borrower can't be given such a spell, the bind stands, and its error says who didn't get it. | *proposed* |
+| 5 | Only what the lender owns is lent, not what it has borrowed itself. | signed |
+| 6 | A spell that the lender binds after conjure is lent before the bind returns, and a class of the borrower that waits for it is told. | signed |
+| 7 | When a borrower can't be given such a spell, the bind stands, and its error says who didn't get it. | signed |
 | 8 | Only a late bind of a conduit that somebody borrows all from does extra work. No other bind changes, and no warm meld. | the owner (late binds); D18 |
-| 9 | When the borrower ends borrow all, or the link ends, everything that came by it goes back. What was asked for one at a time stays. | *proposed* |
-| 10 | A spell that is transferred to such a lender is lent like a late bind. One that is transferred away follows D86 and D87, like any loan. | *proposed* |
+| 9 | When the borrower ends borrow all, or the link ends, everything that came by it goes back. What was asked for one at a time stays. | signed |
+| 10 | A spell that is transferred to such a lender is lent like a late bind. One that is transferred away follows D86 and D87, like any loan. | signed |
+| 11 | A lender chooses what it blocks: one version, by its spell id, or a whole index, with every version of it, now and later. `block_all` still blocks a whole conduit. More ways may follow. | the owner (D91), #569 |
+| 12 | A borrowed index hands over no version that the lender blocks. While such a version is active, the borrower has nothing in its place, and the error says why. | the owner (D90), #568 |
 
-**Stays:** a link by itself lends nothing. Borrowing one spell, a list or an index works as today. An address still
+**Stays:** a link by itself lends nothing. Borrowing one spell or a list works as today, and an index too, but for row 12. An address still
 has one active spell in a world (D84), so what arrives can't clash with a name.
 
 ## Its checks
@@ -39,6 +41,11 @@ has one active spell in a world (D84), so what arrives can't clash with a name.
 | 5 | The lender has borrowed a spell from a third conduit. The borrower of all doesn't get it. | New |
 | 6 | A class of the borrower needs a spell that isn't bound yet. The lender binds it. The next meld of the class works. | New |
 | 9 | Ask for one spell by hand, then borrow all, then end borrow all. The one asked for by hand still melds; the others don't. | New |
+| 11 | The lender blocks an index. No version of it can be borrowed, by id or by index, also one that is bound later. | New |
+| 12 | The borrower takes an index, and the lender notches to a blocked version. The borrower's meld is refused, and says why. After a notch back, it works. | New |
+
+**Not settled:** how a lender says that an index is blocked. It stands in `src_architecture_design.md`, under
+"Open questions: ConduitWard", and is needed before row 11 is built.
 
 ## From which day it counts
 
