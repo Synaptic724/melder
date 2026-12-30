@@ -126,20 +126,17 @@ Python still gets live objects, as today. A rule about a member holds over the l
 
 ## Agreed
 
-- **A room can use what it creates itself at once,** under its rules, with no refresh (the owner, 2026-12-30, #428).
-  *Why:* a room works from a list of what's allowed that's made when it links a world, or when the rules change. What
-  is made later isn't on it, also when the room itself made it, so a scope that an agent opens is refused (tried on
-  2026-12-30). Not built.
+- **A room is live, static rooms too.** What is in a world shows in an open room and can be used, under its rules,
+  and nobody refreshes anything (the owner, 2026-12-30, #428). Live never means unchecked: a thing is judged by the
+  rules before it's shown or used.
+  *Today:* a room works from a list made when it links a world or when the rules change, so what comes later isn't on
+  it, a scope that the room itself opens is refused, and the guide tells a program to refresh. Not built.
+- *How it's kept* (the architect's): each thing is judged when it's touched. A refresh after every action would cost
+  25 ms with 1,000 spells, against 0.02 ms for a meld (measured 2026-12-30).
 
 ## Open
 
-- **A room as a live environment** (the owner's wish, 2026-12-30). Proposed: what the application adds shows at once,
-  too, under the room's rules. To be confirmed, because it changes what was written down on 2026-09-06.
-- How it's kept live: each thing is judged when a call touches it. Not by a refresh after every action, which took
-  1 ms with 10 spells, 4 ms with 100 and 25 ms with 1,000, against 0.02 ms for a meld (measured 2026-12-30), and
-  replaces the rules under other agents' reads.
-- What ends: a view can
-  fail after a spell ends, until a refresh (`canvases/nexus_views.md`, 9).
+- What ends: a view can fail after a spell ends (`canvases/nexus_views.md`, 9). A live room has to leave it out.
 - Whether several calls can be sent in one go, as a list of steps without code, stopping at the first failure.
 - The code room, after these two.
 
