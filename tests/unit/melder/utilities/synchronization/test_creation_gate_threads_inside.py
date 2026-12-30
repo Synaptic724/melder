@@ -84,15 +84,21 @@ def test_a_thread_that_is_inside_gets_in_again_while_the_gate_is_closed() -> Non
     """It takes a second ticket of its own, and gives it back. Another thread waits."""
     gate = CreationGate()
     counts: List[int] = []
+    outsider = threading.Thread(target=lambda: _Inside.run(gate, lambda: None), daemon=True)
 
     def _come_again() -> None:
-        """Close the gate, as a change would, and come to it once more."""
+        """Close the gate, as a change would, come to it once more, and let another thread wait at it."""
         gate.close()
-        assert not _gets_in(gate)
+        # Counted before the other thread starts: it takes a ticket of its own once the gate opens.
         _Inside.run(gate, lambda: counts.append(gate.active_ticket_count()))
+        outsider.start()
+        outsider.join(0.1)
+        assert outsider.is_alive()
 
     _Inside.run(gate, _come_again)
     gate.open()
+    outsider.join(10)
+    assert not outsider.is_alive()
     assert counts == [2]
     assert gate.active_ticket_count() == 0
 

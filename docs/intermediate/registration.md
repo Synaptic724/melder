@@ -55,9 +55,9 @@ finally:
 
 Directly melding `definition_id` raises `MeldExecutionError`. Its metadata remains inspectable.
 Required constructor annotations retain the registered reference without an executable dependency.
-Python reports omitted required arguments; Melder adds no separate argument preflight. Keep a
-parameter genuinely required when you want Python to enforce supply, and use ordinary defaults only
-for valid application fallbacks. An explicit DI descriptor default is not a required Python argument.
+Leave the value out and the meld raises `UnresolvedInputError`, which names the parameter and the
+class and asks for it with `override=`; a `SpellMap` to a definition raises the same error rather than
+handing the constructor the `SpellMap`. Use ordinary defaults only for valid application fallbacks.
 
 On a Rift-enabled frame, refresh the Rift's projections after external changes and use
 `frame_viewer.describe_spell_relationships(source_id, frame_name=...)` to navigate visible dependencies,

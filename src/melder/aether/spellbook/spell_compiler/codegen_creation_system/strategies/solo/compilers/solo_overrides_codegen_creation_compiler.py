@@ -14,11 +14,13 @@ from melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_asset
     SitePlanOverrideRuntime,
 )
 from melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.compilers.solo_no_overrides_codegen_creation_compiler import (
-    _call_target_for,
+    _left_out,
+    _missing_input_checks,
 )
 from melder.aether.spellbook.spell_compiler.executor_code_cache import (
     get_or_compile_executor_code,
 )
+from melder.utilities.custom_exceptions.unresolved_input_error import UnresolvedInputError
 from melder.utilities.custom_exceptions.meld_execution_error import MeldExecutionError
 
 if TYPE_CHECKING:
@@ -49,8 +51,8 @@ def compile_solo_overrides_codegen_creation_executor(
         - Uses the process-wide emitted-source code-object cache.
         - Binds the established Spell disposal list directly into each fresh
           executor namespace, including when its code object is reused.
-        - Binds `call_target` through `_call_target_for`: the raw spell callable,
-          or, when the spell has UNRESOLVED_INPUT or SPELL_CONTRACT sockets, a
+        - Binds `call_target` through `_missing_input_checks`: the raw spell callable,
+          or, when the spell has inputs that are refused before the call, a
           decided call target that raises `UnresolvedInputError` for an unsupplied
           one before calling.
         - Binds `_invoke_with_overrides` through `_invoker_for`, which reads the
@@ -82,13 +84,14 @@ def compile_solo_overrides_codegen_creation_executor(
         has_disposal_methods=has_disposal_methods,
     )
     local_namespace: dict[str, Any] = {}
+    call_target, definitions = _missing_input_checks(spell)
     namespace = {
-        "call_target": _call_target_for(spell),
+        "call_target": call_target,
         "spell": spell,
         "spell_id": spell.spell_id,
         # The slot every registration files under (STORY-2026-10-25-creations_store_slots_by_binding).
         "store_key": spell.store_key,
-        "_invoke_with_overrides": _invoker_for(spell),
+        "_invoke_with_overrides": _invoker_for(spell, definitions),
     }
     if has_disposal_methods:
         namespace["disposal_methods"] = _normalize_disposal_methods(
@@ -317,7 +320,7 @@ def _build_source(
     )
 
 
-def _invoker_for(spell: Spell) -> Callable[..., Any]:
+def _invoker_for(spell: Spell, definitions: Tuple[Tuple[str, Optional[int]], ...] = ()) -> Callable[..., Any]:
     """
     Return the callable through which a solo executor hands an `override` to its class.
 
@@ -333,12 +336,15 @@ def _invoker_for(spell: Spell) -> Callable[..., Any]:
         - Without a payload, it calls without arguments. `"__args__"` becomes the
           positional values, and every other key a keyword.
         - A payload without a star pays for one look at each of its keys.
+        - A TypeError with a definition-only input of `definitions` left out becomes
+          `UnresolvedInputError`, chained from it (#551); a call that succeeds pays
+          nothing for this.
         - What a set of keys with a star means is read once (`_read_stars`), and
           remembered as long as the executor lives, like the plan that a class with
           dependencies gets for it. As many sets are remembered as such a class keeps
           plans; any further one is read at each call.
         - The parameters are read once, here, when the executor is compiled or
-          hydrated, as in `_call_target_for`.
+          hydrated, as in `_missing_input_checks`.
 
     Threading:
         Takes no lock. Two threads that come with a new set of keys at once both read
@@ -346,6 +352,8 @@ def _invoker_for(spell: Spell) -> Callable[..., Any]:
 
     Args:
         spell: The root spell whose executor is compiled.
+        definitions: Each definition-only input asked by annotation, as its name and
+            its position or None, from `_missing_input_checks`.
 
     Returns:
         Callable[..., Any]: The callable bound as `_invoke_with_overrides`.
@@ -368,45 +376,58 @@ def _invoker_for(spell: Spell) -> Callable[..., Any]:
         Raises:
             RuntimeError: When `"__args__"` is neither a list nor a tuple.
             MeldExecutionError: When a key with a star can't be read.
+            UnresolvedInputError: When the call raised TypeError and a definition-only input was left out; chained
+                from it.
+            TypeError: The constructor's own, when nothing was left out.
 
         Returns:
             Any: The new object.
         """
-        if not overrides:
-            return call_target()
+        try:
+            if not overrides:
+                return call_target()
 
-        raw_args = overrides.get("__args__")
-        for key in overrides:
-            if "*" in key:
-                positional_count = len(raw_args) if isinstance(raw_args, (list, tuple)) else 0
-                asked: Tuple[Union[int, str], ...] = (positional_count, *overrides)
-                reading = readings.get(asked)
-                if reading is None:
-                    reading = _read_stars(spell, topology, tuple(overrides), positional_count)
-                    if len(readings) < SitePlanOverrideRuntime.MAX_PLANS:
-                        readings[asked] = reading
-                overrides = {param_name: overrides[source] for param_name, source in reading}
-                break
+            raw_args = overrides.get("__args__")
+            for key in overrides:
+                if "*" in key:
+                    positional_count = len(raw_args) if isinstance(raw_args, (list, tuple)) else 0
+                    asked: Tuple[Union[int, str], ...] = (positional_count, *overrides)
+                    reading = readings.get(asked)
+                    if reading is None:
+                        reading = _read_stars(spell, topology, tuple(overrides), positional_count)
+                        if len(readings) < SitePlanOverrideRuntime.MAX_PLANS:
+                            readings[asked] = reading
+                    overrides = {param_name: overrides[source] for param_name, source in reading}
+                    break
 
-        if raw_args is None:
-            return call_target(**overrides)
+            if raw_args is None:
+                return call_target(**overrides)
 
-        if isinstance(raw_args, tuple):
-            positional_overrides = raw_args
-        elif isinstance(raw_args, list):
-            positional_overrides = tuple(raw_args)
-        else:
-            raise RuntimeError("__args__ override must be a list or tuple.")
+            if isinstance(raw_args, tuple):
+                positional_overrides = raw_args
+            elif isinstance(raw_args, list):
+                positional_overrides = tuple(raw_args)
+            else:
+                raise RuntimeError("__args__ override must be a list or tuple.")
 
-        if len(overrides) == 1:
-            return call_target(*positional_overrides)
+            if len(overrides) == 1:
+                return call_target(*positional_overrides)
 
-        keyword_overrides: Dict[str, Any] = {}
-        for param_name, value in overrides.items():
-            if param_name == "__args__":
-                continue
-            keyword_overrides[param_name] = value
-        return call_target(*positional_overrides, **keyword_overrides)
+            keyword_overrides: Dict[str, Any] = {}
+            for param_name, value in overrides.items():
+                if param_name == "__args__":
+                    continue
+                keyword_overrides[param_name] = value
+            return call_target(*positional_overrides, **keyword_overrides)
+        except TypeError as error:
+            if definitions:
+                given = overrides or {}
+                raw = given.get("__args__")
+                positional = len(raw) if isinstance(raw, (list, tuple)) else 0
+                missing = _left_out(definitions, positional, given)
+                if missing:
+                    raise UnresolvedInputError.for_unsupplied(spell, missing) from error
+            raise
 
     return invoke_with_overrides
 

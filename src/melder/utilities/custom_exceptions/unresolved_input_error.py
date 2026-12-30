@@ -285,17 +285,17 @@ class UnresolvedInputError(MeldExecutionError):
             calling a constructor that must fail.
 
         Contract:
-            - Selects the consumer's UNRESOLVED_INPUT and SPELL_CONTRACT sockets
-              named in `param_names` from its live Phase-3 topology and builds the
-              message and fields in signature order; `inner` is None (nothing was
-              called).
+            - Selects the consumer's UNRESOLVED_INPUT, SPELL_CONTRACT and
+              definition-only (OVERRIDE_REQUIRED, #551) sockets named in
+              `param_names` from its live Phase-3 topology and builds the message
+              and fields in signature order; `inner` is None.
 
         Args:
             spell:
                 The consumer about to be built.
             param_names:
-                Its UNRESOLVED_INPUT and SPELL_CONTRACT parameters that nobody
-                supplies.
+                Its UNRESOLVED_INPUT, SPELL_CONTRACT and definition-only
+                parameters that nobody supplies.
             melded:
                 The spell whose meld builds the consumer; its Spellbook is the one
                 that a SpellContract asks. None, the default, for the consumer
@@ -314,9 +314,8 @@ class UnresolvedInputError(MeldExecutionError):
         missing: List[SpellSocketDescriptor] = []
         if topology is not None:
             for socket in topology.sockets:
-                if socket.param_name in wanted and (
-                        socket.socket_kind is SocketKind.UNRESOLVED_INPUT
-                        or socket.socket_kind is SocketKind.SPELL_CONTRACT
+                if socket.param_name in wanted and socket.socket_kind in (
+                        SocketKind.UNRESOLVED_INPUT, SocketKind.SPELL_CONTRACT, SocketKind.OVERRIDE_REQUIRED,
                 ):
                     missing.append(socket)
         if not missing:
@@ -338,6 +337,9 @@ class UnresolvedInputError(MeldExecutionError):
         Contract:
             - The first missing socket (lowest position) names the type; the
               others are listed as "Also not supplied".
+            - When the first socket asks for a definition-only class (#551), by
+              annotation or SpellMap, the text says Melder never builds it and
+              asks for the value with `override=`.
             - When the first socket's parameter defaults to a SpellContract
               (`_constructor_descriptor`; 0.2.8367, GitHub #532), the text names
               that contract and the Spellbook that lacks its provider
@@ -368,7 +370,17 @@ class UnresolvedInputError(MeldExecutionError):
         param_name = first.param_name
         default = cls._constructor_descriptor(spell, first)
         candidates: List[Dict[str, Optional[str]]] = []
-        if isinstance(default, SpellContract):
+        if first.socket_kind is SocketKind.OVERRIDE_REQUIRED:
+            expected_type = (
+                cls._address_name(default) if default is not None else cls._constructor_expected_type(spell, first)
+            )
+            message = (
+                f"{consumer}.{param_name} needs {expected_type}, a definition-only class (bound with "
+                f"resolvable=False) that Melder never builds, and this meld did not supply it. Supply it with "
+                f"override={{{param_name!r}: ...}} when melding {consumer}, or a path key ending in '>{param_name}' "
+                f"(or '**{param_name}') when {consumer} is built as a dependency."
+            )
+        elif isinstance(default, SpellContract):
             expected_type = cls._address_name(default)
             message = cls._contract_message(consumer, param_name, default, melded.spell_name)
         elif default is not None:

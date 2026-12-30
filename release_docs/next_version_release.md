@@ -1,4 +1,4 @@
-# Melder 0.2.8385
+# Melder 0.2.8386
 
 **Unreleased**
 
@@ -1151,9 +1151,18 @@ naming each borrower and why (GitHub issue #565).
   version (GitHub issue #572).
 - Severing a link also stops the borrower's Book tracking the indexes it borrowed over it.
 
+## A constructor that needs a definition-only class is refused clearly
+
+**Breaking change:** a constructor that asks for a class bound with `resolvable=False`, by annotation or `SpellMap`,
+and gets no value raises `UnresolvedInputError`, naming the parameter and the class and asking for it with
+`override=`. Until now a class without other dependencies raised Python's `TypeError`, one with them a
+`MeldExecutionError` caused by it, and the `SpellMap` form built the object with the `SpellMap` itself. Code that
+catches `TypeError` there misses the new error, which is a `RuntimeError` like other meld errors. A plain default, a
+supplied value and a constructor's own errors are as before (GitHub issue #551).
+
 ## Packaging and documentation
 
-The guide "Link, pull, and choose permissions" says what borrowing gives.
+The guides "Link, pull, and choose permissions", "Registration" and "Overrides" say all of the above.
 
 The guide "Named conduits, ownership transfer, and severing" and the docstring of
 `Conduit.transfer_spell_ownership` say what borrowers get (GitHub issues #552, #557 and #559).
@@ -1276,4 +1285,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, and the Crystallizer's
 `ModuleFinder` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8385.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8386.

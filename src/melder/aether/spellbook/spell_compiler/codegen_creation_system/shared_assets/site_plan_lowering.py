@@ -1520,10 +1520,10 @@ class SitePlanEmission(Cleanable):
         Return the missing inputs of kept step `index` that nobody supplies, in signature order.
 
         Contract:
-            - Two kinds are missing: an UNRESOLVED_INPUT parameter, and a
+            - Three kinds are missing: an UNRESOLVED_INPUT parameter, a
               SPELL_CONTRACT parameter without a dependency, whose contract no
               active spell fills in the Spellbook that compiles (0.2.8367, GitHub
-              #532).
+              #532), and a definition-only one (OVERRIDE_REQUIRED, #551).
             - A winning key supplies one. So does the payload that the parent's
               SpellMap or SpellContract hands down, by name or by position
               (0.2.8367, GitHub #536; until then only the winning keys counted).
@@ -1540,10 +1540,11 @@ class SitePlanEmission(Cleanable):
         handed_down = step.contract_payload or {}
         placed = len(handed_down.get("__args__") or ())
         unresolved = SocketKind._legacy_code(SocketKind.UNRESOLVED_INPUT)
+        definition = SocketKind._legacy_code(SocketKind.OVERRIDE_REQUIRED)
         contract = SocketKind._legacy_code(SocketKind.SPELL_CONTRACT)
         missing: List[str] = []
         for param in self._site_graph.sites[site_index].params:
-            if param.socket_kind_value != unresolved and (
+            if param.socket_kind_value not in (unresolved, definition) and (
                     param.socket_kind_value != contract or param.source_kind == "dependency"
             ):
                 continue

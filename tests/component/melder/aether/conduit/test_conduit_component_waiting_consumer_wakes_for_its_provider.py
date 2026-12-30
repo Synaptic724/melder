@@ -876,8 +876,8 @@ def test_override_only_consumer_uses_a_real_provider_once_one_arrives(definition
     F1: the consumer's only match is a definition bound resolvable=False, so it compiled an OVERRIDE_REQUIRED
         socket; then a real provider of that type arrives by `bind`.
 
-    Contract: without an override the meld fails while only the definition matches (the constructor misses its
-        argument); once a resolvable provider the consumer matches is bound the meld builds the consumer with it.
+    Contract: without an override the meld fails while only the definition matches, naming the missing input
+        (#551); once a resolvable provider the consumer matches is bound the meld builds the consumer with it.
         F2's provider arrives under a frame its class consumer does not match:
         `test_override_only_consumer_keeps_its_definition_when_a_provider_arrives_under_a_frame`.
     """
@@ -885,7 +885,9 @@ def test_override_only_consumer_uses_a_real_provider_once_one_arrives(definition
     _bind(book, definition, resolvable=False)
     _bind(book, consumer)
     root = book.conjure(dynamic=True, name="root")
-    _given(_held(root, consumer), "raises TypeError", f"{consumer.__name__} with only the definition bound")
+    _given(
+        _held(root, consumer), "raises UnresolvedInputError", f"{consumer.__name__} with only the definition bound",
+    )
     _bind(root, provider, shape)
     _late_twin_resolves(root, consumer, expected)
     held = _held(root, consumer)
@@ -899,7 +901,7 @@ def test_override_only_consumer_keeps_its_definition_when_a_provider_arrives_und
         under the category "langs", beside a waiting `ListByLabel`.
 
     Contract (2026-11-07): the category hides Edited.English from the class lookup, so the definition stays
-        `ByClass`'s only match and its meld still fails without an override (the constructor misses its argument),
+        `ByClass`'s only match and its meld still fails without an override, naming the missing input (#551),
         LIVE and FRESH alike - no key split - while `list["langs"]` wakes with Edited.English.
     """
     book = _book("override-ByClass-framed")
@@ -907,16 +909,16 @@ def test_override_only_consumer_keeps_its_definition_when_a_provider_arrives_und
     _bind(book, ByClass)
     _bind(book, ListByLabel)
     root = book.conjure(dynamic=True, name="root")
-    _given(_held(root, ByClass), "raises TypeError", "ByClass with only the definition bound")
+    _given(_held(root, ByClass), "raises UnresolvedInputError", "ByClass with only the definition bound")
     _given(_gathered(root, ListByLabel), [], "ListByLabel before Edited.English is bound")
     _bind(root, Edited.English, "category")
     _late_twin_resolves(root, ListByLabel, ["Edited.English"])
     fresh = _late_twin(root, ByClass)
-    assert fresh == "raises TypeError", (
+    assert fresh == "raises UnresolvedInputError", (
         f"LateByClass melds {fresh}: a class lookup reached Edited.English under 'langs'"
     )
     held = _held(root, ByClass)
-    assert held == "raises TypeError", f"ByClass melds {held} while its late twin melds {fresh}: a key split"
+    assert held == "raises UnresolvedInputError", f"ByClass melds {held} while its late twin melds {fresh}: a split"
     woken = _gathered(root, ListByLabel)
     assert woken == ["Edited.English"], f"ListByLabel gathers {woken} although Edited.English is live under 'langs'"
 
