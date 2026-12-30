@@ -1,4 +1,4 @@
-# Melder 0.2.8396
+# Melder 0.2.8397
 
 **Unreleased**
 
@@ -1275,7 +1275,8 @@ annotation. Only the error changes: a meld that builds runs nothing more (GitHub
 could leave a later meld waiting for good, hang, or fail both. It now runs as a transaction, as a conjure does: binds,
 notches, links and other checks take their turn with it, and it takes its turn after a late bind's own check. It checks
 one class at a time, holding that class as a meld does, and melds of other classes go on (GitHub issues #392, #502 and
-#503). A `cleanup_spell` that lands while a check is on its class waits for the check instead of failing it.
+#503). A `cleanup_spell` that lands while a check is on its class waits for the check instead of failing it. A lender that
+shuts down while a borrower's check is on one of its classes no longer fails that check (GitHub issue #596).
 
 It checks only the classes that a change marked, or that it refused before. What changes for you:
 
@@ -1424,4 +1425,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy` and `ValidateTransactionStrategy`
 joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8396.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8397.

@@ -7721,6 +7721,8 @@ class Conduit(Cleanable):
             - The conduit's state keeps the findings of this run and those of the classes it didn't check.
             - A class that another thread is still late-binding, and a class that would be built on one, is passed
               over: that bind checks it.
+            - A class that a cleanup or a lender's shutdown ends while the check is on it is left out: the check starts
+              over on what is left (GitHub #596).
             - In a dynamic frame each refused class records its incidents as a meld records them, and the broken ones
               are recorded as found by "validate_resolution".
 
@@ -7777,9 +7779,43 @@ class Conduit(Cleanable):
 
         with spellbook._check_window():
             with spellbook._aetheric_frame._running_checks.registered(whole_book=True):
-                self._check_marked_classes(spellbook, conduit_id, refresh_structural)
+                self._check_what_stays(spellbook, conduit_id, refresh_structural)
 
         return spell_system_states.get_conduit_resolution_state(conduit_id)
+
+    def _check_what_stays(self, spellbook: Spellbook, conduit_id: str, refresh_structural: bool) -> None:
+        """
+        Internal
+
+        Run the check, and start it over on what is left when it fails on a class that has left the Book meanwhile.
+
+        Purpose:
+            A cleanup and a lender's shutdown take no transaction. A shutdown waits at most one second for a running
+            check (GitHub #415), so a longer check can meet a class that its lender has just ended and fail on a field
+            that is gone (GitHub #596).
+
+        Contract:
+            - An `AttributeError` or `RuntimeError` is raised as it is when no class has left the Book since the attempt
+              began; otherwise the check runs again over the classes still in view.
+            - Each new attempt needs a class to have left, so it ends.
+
+        Args:
+            spellbook: This conduit's Book.
+            conduit_id: The root conduit whose verdicts are written.
+            refresh_structural: Whether each class of this Book runs its structural phases again first.
+
+        Raises:
+            SpellbookValidationError: When any class fails (`_check_marked_classes`).
+        """
+        while True:
+            # A copy made in one step: cleanups and shutdowns change the pool without waiting for this check.
+            seen = spellbook._spell_id_pool.copy()
+            try:
+                self._check_marked_classes(spellbook, conduit_id, refresh_structural)
+                return
+            except (AttributeError, RuntimeError):
+                if seen.keys() <= spellbook._spell_id_pool.keys():
+                    raise
 
     def _check_marked_classes(self, spellbook: Spellbook, conduit_id: str, refresh_structural: bool) -> None:
         """

@@ -11,6 +11,7 @@ hoping for it:
 
     - a check while a class is being late-bound passes over it, and over what waits for it.
     - #503: a cleanup, which takes no transaction, retires a class between the check picking and holding it.
+    - #596: a lender's shutdown outlasts its wait for the check and ends a lent class that the check is on.
 
 A last test runs checks, melds, late binds and link changes on four threads at once, without forcing an order.
 
@@ -80,6 +81,10 @@ class Early:
 
 class Late:
     """Bound after conjure, so its first meld checks it in full."""
+
+
+class Lent:
+    """A class that a lender's root lends."""
 
 
 class HeldBuild:
@@ -419,6 +424,105 @@ def test_503_a_class_cleaned_up_after_a_check_picked_it_does_not_fail_the_check(
     assert errors == []
     with pytest.raises(ValueError, match="not found"):
         root.get_spell_by_spell_id(late_id, "beside-cleanup")
+
+
+def _borrower_of_lent(frame: str) -> Tuple[Conduit, Conduit]:
+    """
+    Return a lender's root and a borrower that took its Lent and never melded it, so the borrower owes it a check.
+
+    Args:
+        frame: The frame of both Books; each test uses its own.
+
+    Returns:
+        Tuple[Conduit, Conduit]: The lender's root and the borrower's.
+    """
+    lender_book = _book(frame)
+    lent_id = lender_book.bind(spell=Lent, existence=Existence.many, permissions="create")
+    lender = lender_book.conjure(dynamic=True, name=f"{frame}-lender")
+    borrower_book = Spellbook(aetheric_frame=frame)
+    borrower_book.bind(spell=Early, existence=Existence.many)
+    borrower = borrower_book.conjure(dynamic=True, name=f"{frame}-borrower")
+    lender.link(borrower)
+    with borrower.transaction("link", conduits=[borrower, lender]):
+        borrower.add_spell_to_contract(spell_id=lent_id, conduit=lender, permissions="create")
+    return lender, borrower
+
+
+def _check_beside_a_shutdown(borrower: Conduit, lender: Conduit, at_class: threading.Event,
+                             lender_gone: threading.Event) -> List[BaseException]:
+    """
+    Run the borrower's check on a thread named "checker", shut the lender down once `at_class` is set, then let the
+    check go on.
+
+    Args:
+        borrower: The borrower's root.
+        lender: The lender's root.
+        at_class: Set by the test's hook when the check is on Lent.
+        lender_gone: The event the hook waits for; set after the lender's shutdown.
+
+    Returns:
+        List[BaseException]: What the check raised.
+    """
+    errors: List[BaseException] = []
+
+    def check() -> None:
+        """Run the borrower's check and keep what it raises."""
+        try:
+            borrower.validate_resolution()
+        except BaseException as error:
+            errors.append(error)
+
+    checker = threading.Thread(target=check, name="checker", daemon=True)
+    checker.start()
+    assert at_class.wait(10), "the check never reached Lent"
+    lender.cleanup()
+    lender_gone.set()
+    checker.join(20)
+    assert not checker.is_alive(), "the check never finished"
+    return errors
+
+
+def test_596_a_lender_shutdown_that_outlasts_its_wait_does_not_fail_the_borrowers_check(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """The check is about to hold Lent when the lender's shutdown ends it; the check goes on with what is left."""
+    lender, borrower = _borrower_of_lent("beside-596-held")
+    monkeypatch.setattr(Conduit, "_TEARDOWN_DRAIN_SECONDS", 0.05)
+    at_class = threading.Event()
+    lender_gone = threading.Event()
+    real_refresh = Meld._refresh_stale_dependencies
+
+    def refresh(meld: Meld, spell: Spell) -> None:
+        """Hold the check on Lent until the lender has shut down."""
+        if spell.spell_name == "Lent" and threading.current_thread().name == "checker":
+            at_class.set()
+            lender_gone.wait(10)
+        real_refresh(meld, spell)
+
+    monkeypatch.setattr(Meld, "_refresh_stale_dependencies", refresh)
+
+    assert _check_beside_a_shutdown(borrower, lender, at_class, lender_gone) == []
+
+
+def test_596_a_lender_shutdown_while_the_check_chooses_its_classes_does_not_fail_it(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """The lender's shutdown ends Lent while the check is still reading which classes it owes."""
+    lender, borrower = _borrower_of_lent("beside-596-choosing")
+    monkeypatch.setattr(Conduit, "_TEARDOWN_DRAIN_SECONDS", 0.05)
+    at_class = threading.Event()
+    lender_gone = threading.Event()
+    real_validity = Meld._get_resolution_validity
+
+    def validity(meld: Meld, spell: Spell, resolution_state: object) -> object:
+        """Hold the check's first read of Lent until the lender has shut down."""
+        if (spell.spell_name == "Lent" and threading.current_thread().name == "checker"
+                and not at_class.is_set()):
+            at_class.set()
+            lender_gone.wait(10)
+        return real_validity(meld, spell, resolution_state)
+
+    monkeypatch.setattr(Meld, "_get_resolution_validity", validity)
+
+    assert _check_beside_a_shutdown(borrower, lender, at_class, lender_gone) == []
 
 
 def test_531_checks_beside_melds_late_binds_and_link_changes_all_finish() -> None:

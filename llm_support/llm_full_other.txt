@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 0700c27c33d12e7e98a38db3318b33f0ebc666cfc13bdc41a1c2bff7b24511db
+SOURCE FINGERPRINT: 70dc216ba900a632ad7587b8d2d50e268da5761e76927f56b7e5f0c9306a1c44
 FILE COUNT: 447
 
 ================================================================================
@@ -86056,10 +86056,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 1088a93d56c1e930d0505fc36367b8fa4fb7a3f7b40d68eabf363d59f806e0a9
+CONTENT SHA256: 8f141208cee9c6c3077da41206119d00108ef8378c6ef2c425de4f0d36c00f9c
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8396
+# Melder 0.2.8397
 
 **Unreleased**
 
@@ -87336,7 +87336,8 @@ annotation. Only the error changes: a meld that builds runs nothing more (GitHub
 could leave a later meld waiting for good, hang, or fail both. It now runs as a transaction, as a conjure does: binds,
 notches, links and other checks take their turn with it, and it takes its turn after a late bind's own check. It checks
 one class at a time, holding that class as a meld does, and melds of other classes go on (GitHub issues #392, #502 and
-#503). A `cleanup_spell` that lands while a check is on its class waits for the check instead of failing it.
+#503). A `cleanup_spell` that lands while a check is on its class waits for the check instead of failing it. A lender that
+shuts down while a borrower's check is on one of its classes no longer fails that check (GitHub issue #596).
 
 It checks only the classes that a change marked, or that it refused before. What changes for you:
 
@@ -87485,7 +87486,7 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy` and `ValidateTransactionStrategy`
 joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8396.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8397.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================
