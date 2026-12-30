@@ -486,8 +486,8 @@ taken back. *Not built yet.*
 2026-12-30, #565. For ConduitWard.
 
 A lender chooses what it blocks: one version, by its spell id, or a whole index, with every version of it. The
-policy `block_all` stays for a whole conduit. More ways may follow. Still open: how a lender says that an index
-is blocked. *Not built yet* for an index.
+policy `block_all` stays for a whole conduit. More ways may follow. An index can be blocked wherever a version
+can, and by a call on the conduit with the id of any of its versions. *Not built yet* for an index.
 
 ### D92. A conduit can borrow all from another, and only the borrower asks
 

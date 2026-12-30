@@ -1,0 +1,67 @@
+<!-- Structure only: no hostnames, passwords or other private details. Use the name of a private detail, never its
+     value. -->
+
+# Design patch: ConduitWard and Contracts, what a lender blocks
+
+- **Signed off:** Not yet. This is a draft. Lines marked (the owner) are answers of 2026-12-30 (#569); lines marked
+  (*proposed*) are the architect's, and nobody has agreed to them.
+- **Worked in:** Nothing yet.
+- **Comes from:** #569, D90, D91, and the owner's answers of 2026-12-30.
+- **Builds on:** `565_borrow_all` and the repair of #568.
+
+## Where a block is said
+
+A block is the lender's. Today it covers one version, and it's said once, when the version is registered.
+
+| Where it's said | One version, today | A whole index, new |
+| --- | --- | --- |
+| `bind`, on a Spellbook or a conduit | `permissions="block"` | an option beside it (the owner) |
+| `ensure_bound`, on a Spellbook or a conduit | `permissions="block"` | the same (the owner) |
+| `bind_inactive`, on a Spellbook or a conduit | `permissions="block"` | the same (the owner); it stops the older versions being lent, too |
+| `SpellBinder.with_permissions` | `"block"` | the same (the owner) |
+| `scan_bind`, for a scan | `permissions="block"` | the same (the owner) |
+| A call on the conduit, with the id of any version, at any time | no such call | block that version's whole index, and take the block off again (the owner; taking it off is *proposed*) |
+
+The names of the option and of the calls aren't chosen yet.
+
+## Where a block is checked
+
+One check decides what may go over a link, and every way of lending goes through it: one spell, a list, an index with
+its later versions, a pull with its dependencies, borrow all, a cluster, a transfer that keeps loans, and a load.
+
+A lender's policy stands above it: `block_all` lends nothing, and `whitelist_all` lends everything, blocked or not
+(the owner, for borrow all: as today).
+
+## What changes, for a part that has an entry
+
+New statements under "Promises".
+
+| # | It will say | Whose |
+| --- | --- | --- |
+| 1 | A lender can block a whole index: no version of it is lent, by its id or by the index, also one added later. | the owner (D91) |
+| 2 | It can be said where a version is registered, and by a call on the conduit at any time. | the owner |
+| 3 | A borrower that holds it already has nothing in its place, and a meld says that the lender blocks it. | *proposed*, as D90 does |
+| 4 | When the block is taken off, what was lent is there again. | *proposed* |
+| 5 | A blocked index stays blocked after a transfer, and in a saved world. | *proposed* |
+| 6 | Only the conduit that owns the spell can block its index. | *proposed* |
+
+**Stays:** blocking one version works as today. A lender's own melds are never touched by a block.
+
+## Its checks
+
+| Promise | The check that fails when it's broken, with the expected results | New, changed or gone |
+| --- | --- | --- |
+| 1 | The lender blocks an index. A borrow of any version of it, by id or by index, is refused; borrow all leaves it out; a version bound later isn't lent. | New |
+| 3 | A borrower holds it, and the lender blocks the index. The borrower's meld is refused and says why. The lender's works. | New |
+| 4 | The block is taken off. The borrower's next meld works, with no new borrow. | New |
+| 5 | The spell is transferred, and the world is saved and loaded. The index is still blocked. | New |
+
+## Not in this design
+
+A whitelist for one spell or one index. There is none today: only the policy `whitelist_all`, for a whole conduit.
+The owner wants it looked into; nothing is decided.
+
+## Why
+
+- Blocking a version at a time can't keep a borrower away from what comes later in an index.
+- Turned down: that one blocked version blocks its index. Then a version couldn't be blocked by itself (D91).
