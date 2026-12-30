@@ -470,6 +470,7 @@ class SpellCodeDigest(Cleanable):
             Reading: A digest of the lines.
         """
         entries: List[Tuple[str, List[Part]]] = []
+        by_line = False
         # One-call copy: a class may be mutated by another thread while it is digested.
         for name, value in list(type.__getattribute__(klass, "__dict__").items()):
             if name in self.EXCLUDED_CLASS_KEYS:
@@ -486,16 +487,35 @@ class SpellCodeDigest(Cleanable):
                 line.append("opaque:" + self._qualified(type(value)))
             else:
                 self._encode(value, walk, klass, line)
-            # A name is there once, so the name orders the lines, as the whole line would.
-            order = name + "=" if isinstance(name, str) else "".join([part for part in line if isinstance(part, str)])
+            # A name is there once, so "<name>=" orders the lines as the whole line would, unless the name holds "="
+            # or isn't a string: then the whole lines order them, as before #409.
+            order = name + "=" if isinstance(name, str) else ""
+            by_line = by_line or not order or "=" in name
             entries.append((order, line))
-        entries.sort(key=itemgetter(0))
+        entries.sort(key=self._line_text if by_line else itemgetter(0))
         parts: List[Part] = []
         for position, (_, line) in enumerate(entries):
             if position:
                 parts.append("\n")
             parts.extend(line)
         return "digest", parts
+
+    @staticmethod
+    def _line_text(entry: Tuple[str, List[Part]]) -> str:
+        """
+        Return what is known of a namespace entry's line, to order it by.
+
+        Contract:
+            A line holds its whole value when the value is short and finished; a long or circular value is skipped,
+            which only matters for two names of which one is the other followed by "=".
+
+        Args:
+            entry: The order by name and the line's parts.
+
+        Returns:
+            str: The line's text parts, joined.
+        """
+        return "".join(part for part in entry[1] if isinstance(part, str))
 
     def _is_nested_in(self, cls: type, owner: type) -> bool:
         """

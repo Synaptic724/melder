@@ -32,9 +32,10 @@ class CircleShape(Cleanable):
           and the texts are sorted, so many equal groups cost no more than one after another.
         - In a group, the members of one color are tried one at a time: the picked one gets a color of its own, the
           colors are sharpened again, and the smallest text wins. Members that can swap places with each other (and
-          with what only they hold) are tried once; when all of them can, they get their colors in one step. Two
-          tries that give one text show another way to swap, which spares the tries it covers.
-        - The time grows quickly only for a shape in which very many things look alike and none can swap places.
+          with what only they hold) are tried once; when all of them can, they get their colors in one step.
+        - Before another member is tried, it's matched against the first one tried: when the whole shape can be
+          mapped onto itself so that the one becomes the other, both would give one text, and it's skipped. Such
+          maps, and those that two tries with one text show, spare later tries wherever they keep the colors.
 
     Threading / Concurrency:
         Holds no lock. One instance serves one call of the thread that made it.
@@ -52,7 +53,7 @@ class CircleShape(Cleanable):
         access: internal. The wiring text of a circle for a spell_id: equal only for equal wiring.
     """
 
-    __slots__ = Cleanable.__slots__ + ["_children", "_sets", "_base", "_parents", "_members"]
+    __slots__ = Cleanable.__slots__ + ["_children", "_sets", "_base", "_parents", "_members", "_maps"]
 
     def __init__(self, children: Dict[int, List[int]], sets: Set[int], base: Dict[int, int]) -> None:
         """
@@ -78,6 +79,8 @@ class CircleShape(Cleanable):
         for node, held in children.items():
             for position, child in enumerate(held):
                 self._parents[child].append((node, -1 if node in sets else position))
+        # The ways found so far to map the shape onto itself.
+        self._maps: List[Dict[int, int]] = []
 
     def cleanup(self) -> None:
         """
@@ -95,6 +98,7 @@ class CircleShape(Cleanable):
         del self._children
         del self._sets
         del self._base
+        del self._maps
         del self._members
         del self._parents
 
@@ -295,14 +299,87 @@ class CircleShape(Cleanable):
                         and len(self._parents[b]) == 1 and colors[a] == colors[b]):
                     swap[a], swap[b] = b, a
                     pairs.append((a, b))
-        for moved, image in swap.items():
-            held = [swap.get(child, child) for child in self._children[moved]]
+        return self._holds_as_before(swap)
+
+    def _holds_as_before(self, moves: Dict[int, int]) -> bool:
+        """
+        Return whether moving things as given leaves every holder holding the same: a map of the shape onto itself.
+
+        Args:
+            moves: Where each moved thing goes; a thing that isn't named stays.
+
+        Returns:
+            bool: True when the shape reads the same after the moves.
+        """
+        for moved, image in moves.items():
+            if self._base[moved] != self._base[image]:  # it holds something else, or is another kind of thing
+                return False
+            held = [moves.get(child, child) for child in self._children[moved]]
             if held != self._children[image] and (moved not in self._sets or set(held) != self._members[image]):
                 return False
-            for parent, _ in self._parents[moved]:
-                if parent not in swap and (parent not in self._sets or image not in self._members[parent]):
-                    return False
+            if moved != image:
+                for parent, _ in self._parents[moved]:
+                    if parent not in moves and (parent not in self._sets or image not in self._members[parent]):
+                        return False
         return True
+
+    def _tied(self, group: List[int], colors: Dict[int, int]) -> Optional[int]:
+        """
+        Return the lowest color that several things of a group share, or None when each has its own.
+
+        Args:
+            group: The things.
+            colors: Their colors.
+
+        Returns:
+            Optional[int]: The color, or None.
+        """
+        seen: Set[int] = set()
+        tied: Set[int] = set()
+        for node in group:
+            (tied if colors[node] in seen else seen).add(colors[node])
+        return min(tied) if tied else None
+
+    def _mirror(
+            self, one: int, two: int, group: List[int], colors: Dict[int, int], top: int
+    ) -> Optional[Dict[int, int]]:
+        """
+        Look for a map of the shape onto itself that takes one member of a group to another.
+
+        Contract:
+            - Both get a color of their own, side by side, and after each sharpening the first member of each side's
+              lowest shared color gets one more, until all differ. The two sides then give a map, which is checked.
+            - It may miss a map that another choice would have found; the member is then tried as any other.
+
+        Args:
+            one: A member that has been tried.
+            two: Another one of the same color.
+            group: The things of the group, which `colors` covers with all around them.
+            colors: The colors before either was picked.
+            top: The next color that isn't used.
+
+        Returns:
+            Optional[Dict[int, int]]: The checked map, or None when none was found.
+        """
+        left, right = dict(colors), dict(colors)
+        left[one], right[two] = top, top
+        left_top, right_top = self._sharpen(left, [one], top + 1), self._sharpen(right, [two], top + 1)
+        while left_top == right_top:
+            color = self._tied(group, left)
+            if color is None:
+                break
+            picked = next(node for node in group if left[node] == color)
+            matched = next((node for node in group if right[node] == color), None)
+            if matched is None:
+                return None
+            left[picked], right[matched] = left_top, right_top
+            left_top = self._sharpen(left, [picked], left_top + 1)
+            right_top = self._sharpen(right, [matched], right_top + 1)
+        where = {right[node]: node for node in group}
+        if left_top != right_top or len(where) != len(group) or any(left[node] not in where for node in group):
+            return None
+        moves = {node: where[left[node]] for node in group}
+        return moves if self._holds_as_before(moves) else None
 
     def _choices(self, group: List[int], colors: Dict[int, int]) -> Tuple[List[int], List[int]]:
         """
@@ -349,21 +426,28 @@ class CircleShape(Cleanable):
         """
         best: Optional[Tuple[str, List[int]]] = None
         orders: Dict[str, List[int]] = {}
-        swaps: List[Dict[int, int]] = []
         done: Set[int] = set()
+        first: Optional[int] = None
         for node in self._choices(group, colors)[1]:
+            self._spare(done, [moves for moves in self._maps
+                               if all(colors.get(at) == colors.get(to) for at, to in moves.items())])
             if node in done:
                 continue
+            done.add(node)
+            if first is not None:
+                moves = self._mirror(first, node, group, colors, top)
+                if moves is not None:  # it would read as the first one did
+                    self._maps.append(moves)
+                    continue
+            first = node if first is None else first
             picked = dict(colors)
             picked[node] = top
             found = self._write(group, picked, self._sharpen(picked, [node], top + 1))
             if best is None or found[0] < best[0]:
                 best = found
             if found[0] in orders:  # two tries read the same, so the one maps onto the other
-                swaps.append(dict(zip(orders[found[0]], found[1])))
+                self._maps.append(dict(zip(orders[found[0]], found[1])))
             orders.setdefault(found[0], found[1])
-            done.add(node)
-            self._spare(done, swaps)
         if best is None:
             raise RuntimeError(
                 "[CODE_WALK] A group of a circle offered nothing to try while a spell_id was worked out; this is a "
