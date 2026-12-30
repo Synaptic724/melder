@@ -31,8 +31,8 @@ The names of the option and of the calls aren't chosen yet.
 One check decides what may go over a link, and every way of lending goes through it: one spell, a list, an index with
 its later versions, a pull with its dependencies, borrow all, a cluster, a transfer that keeps loans, and a load.
 
-A lender's policy stands above it: `block_all` lends nothing, and `whitelist_all` lends everything, blocked or not
-(the owner, for borrow all: as today).
+A lender's policy stands above it: `block_all` lends nothing, and `whitelist_all` lends everything. See below for
+what a block does to each.
 
 ## What changes, for a part that has an entry
 
@@ -77,8 +77,12 @@ from a block: a lender that lends nothing, with exceptions. A single whitelist n
 | 8 | A `block_all` lender whitelists one spell. A borrower can borrow that one, and no other. Borrow all gives it alone. | New |
 | 9 | Whitelist a blocked spell, or block a whitelisted one. Each raises, and nothing changes. | New |
 
-**Asked of the owner:** whether `whitelist_all` goes on lending blocked spells, as today, or whether a block on a
-spell beats it too, so that what is said about one spell always wins over what is said about the whole conduit.
+**`whitelist_all` and a block don't go together** (the owner): setting `whitelist_all` while a spell or an index is
+blocked raises, and so does blocking under it. It replaces what `whitelist_all` does today, which is to lend a
+blocked spell too.
+
+**Asked of the owner:** whether `block_all` raises on a whitelisted spell as well. Then a single whitelist would
+have nothing left to do.
 
 ## Why
 
