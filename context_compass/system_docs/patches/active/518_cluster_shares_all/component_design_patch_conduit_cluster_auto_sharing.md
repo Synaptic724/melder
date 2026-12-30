@@ -19,7 +19,7 @@ between members that were linked by hand.
 
 | # | It will say | Whose |
 | --- | --- | --- |
-| 1 | A cluster is made either sharing everything, or as today. An existing cluster doesn't change. | *proposed* |
+| 1 | Sharing everything is an option of a cluster, and not the default: a cluster made without it works as today. | the owner |
 | 2 | A newcomer gets every spell that each member owns, and each member gets every spell of the newcomer, also one bound later. Nobody writes or keeps a contract. | the owner |
 | 3 | What a member blocks stays with it, by the rules of borrow all and blocking: the narrower setting wins. | the owner |
 | 4 | It's the index that is shared, so members follow a notch and a transfer. | *proposed* |
