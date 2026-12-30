@@ -68,7 +68,9 @@ for each action, run by one invoker. The policy side, compiler and validators, s
 
 ## 4. The room view
 
-One view for each linked world, built from that world's records and compiled answers.
+The view of a world is the three projections that Melder has today, one for each kind of reader: views, commands and
+code. Nothing replaces them. Each answers for its kind, and stops handing out its records and compiled answers for the
+reader to apply.
 
 | It gives | Under which rule |
 | --- | --- |
@@ -80,7 +82,8 @@ One view for each linked world, built from that world's records and compiled ans
 | A member: may it be read, may it be called | The member rules |
 | Research reach: which versions, and whose code | Linked world, spell open, source rule |
 
-- **One view serves looking and acting.** What is hidden is out of reach, also for commands (signed, D51).
+- **Looking and acting.** What is hidden is out of reach, also for commands (signed, D51), so the command
+  projection asks both.
 - **Members.** A member is asked about before it is read, because reading can run code, and again before it is
   called. A member denied in one linked world is denied for every object in the room (signed).
 - **Staying current (proposed).** The view remembers one answer for each record, made when the record is first read.
@@ -158,7 +161,7 @@ code. Every research command reads through it. No command filters an answer itse
 | Who | Owns, and cleans | Borrows | When |
 | --- | --- | --- | --- |
 | Rift | Its room, gate, and each world's compiled answers and view | Nexus | At its end, after the gate drains |
-| Room view | Nothing | The records and the compiled answers | Replaced or ended with them |
+| A projection (the view) | Its copy of the compiled answers | The records | Replaced or ended with its set |
 | Room | Command sets, viewer, workstation, events, memory, code runner | The Rift | With the Rift |
 | Command | Nothing | The view and workstation it is given | It holds nothing between calls |
 | Research reader | Nothing | The research record | With the call |
@@ -170,7 +173,7 @@ code. Every research command reads through it. No command filters an answer itse
 | Commands and views look up lists by hand, each in its own place | They see only the view |
 | Member rules are stored and unused | Compiled, and asked at the view |
 | A spell hidden from view can be open to commands | Hidden means closed |
-| A world's view, command and codegen projections hold the same thing three times | One view |
+| A projection hands out its records and answers, and the reader applies them | The projection answers |
 | The viewer reads published records directly in places | The viewer reads the view |
 | Research commands read every world of the process | They read the room's reach |
 | Each room kind is a class that repeats the call frame | A room kind is a set of commands behind one invoker |
