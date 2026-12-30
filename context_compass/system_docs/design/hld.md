@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 53, of 2026-12-30.
+**Signed off:** Not yet. This is a draft. It's draft 54, of 2026-12-30.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 53. Not signed off |
+| Status | Draft 54. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -421,7 +421,7 @@ it has what it knows and what it decides.
    error. Three public methods of `SpellIndex` change the index and nothing else, so two records contradict each
    other (#465). `disable_meld()` does nothing in an automatic world, and doesn't say so (melder_0's answer on
    #398).
-8. The Crystallizer doesn't follow a new link policy, so a checkpoint made afterward doesn't have it.
+8. Repaired in 0.2.8387 (#575).
 9. A bind and a notch tell the others while they are still in the middle. When one of them fails, the rest is
    skipped. For research it was repaired in 0.2.8367 (#402, D78).
 10. `unrestricted_module_mutations`, a setting of MutationResearch, is required, and nothing reads it.
@@ -626,3 +626,4 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   owner decided that a definition-only class that isn't supplied is a missing input (D93, #551).
 - 2026-12-30, draft 53, melder_architect: a class annotation takes the class it names (0.2.8384, D53, #408); the
   owner signed off what a lender blocks and whitelists, the narrower setting winning (D94, #569).
+- 2026-12-30, draft 54, melder_architect: a changed link policy is saved (0.2.8387, #575).
