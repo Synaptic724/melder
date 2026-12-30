@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 48ddf26a4035a76a92351a4f3ee0c8ec919867386d95c1a16c723dab09033f90
+SOURCE FINGERPRINT: 44abec4ed9195bdbc3ec24f1a26052a2121dff48c2547315993dca8eff5fc27b
 FILE COUNT: 447
 
 ================================================================================
@@ -75594,7 +75594,7 @@ END FILE: docs/intermediate/overrides.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/intermediate/ownership.md
-CONTENT SHA256: e25f2536687c61a01487ba3fbc4d35309f4b6b278fc39a29dccf7bb9098c3167
+CONTENT SHA256: 360bb16270ff3b29f33aec651a650e656e1c8b7b5708e5c7289c43961affab61
 SOURCE ENCODING: utf-8
 ================================================================================
 # Named conduits, ownership transfer, and severing
@@ -75632,18 +75632,19 @@ consequences.
 transfer to a child conduit is refused, and so is one to the owner itself.
 
 **What borrowers get.** A transfer decides the loans too. By default
-(`force_unshare=True`) every borrower loses the spell: a loan of a version, of a
-parked version or of the whole index ends, and the borrower has to link to the
-new owner and borrow it again. With `force_unshare=False` every borrower holds it
+(`force_unshare=True`) every loan made by hand ends: a loan of a version, of a
+parked version or of the whole index, and the borrower has to link to the new
+owner and borrow it again. With `force_unshare=False` every borrower holds it
 from the new owner afterward, with the same permission, over a link made the way
 the old one was, and what it has built stays. A borrower that the new owner
 couldn't lend to refuses the whole transfer before anything changes: the new
 owner is `block_all`, or the policies refuse the link (`inbound_only` starts no
-link, `outbound_only` takes none). The error names each such borrower. Also with
-`force_unshare=False`, a cluster lends the spell again from the new owner when
-that one is a member; otherwise its members no longer have it, and the report's
-`cluster_members_without_it` names them. In both modes the new owner keeps no
-loan of its own spell.
+link, `outbound_only` takes none). The error names each such borrower.
+
+A cluster's loan follows the spell in both modes: the cluster lends it again from
+the new owner when that one is a member, and lists it as who shares it; otherwise
+its members no longer have it, and the report's `cluster_members_without_it`
+names them. In both modes the new owner keeps no loan of its own spell.
 
 **A transfer never replaces an object.** The new owner's own `many` objects stay
 beside the ones that arrive. When both conduits have built their own object of a
@@ -85963,10 +85964,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 1fa61431eee1d1d2222839258779fdd4a226456af9eca523178f3ca3a201f2c1
+CONTENT SHA256: f640326c5d4c156c4e5160c99815e7e11a51503ac89fc3f56a5d8a2b751d5ec1
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8374
+# Melder 0.2.8375
 
 **Unreleased**
 
@@ -86951,8 +86952,10 @@ stays (GitHub issues #552 and #557).
 - A transfer that keeps the loans is now **refused** when the new owner couldn't lend to a borrower (the new owner is
   `block_all`, or the policies refuse the link). The error names each such borrower, and nothing has changed. Transfer
   with `force_unshare=True` to end the loans instead.
-- With `force_unshare=False` a cluster lends the spell again from the new owner when that one is a member; otherwise
-  its members no longer have it. The report's new `cluster_members_without_it` names those that don't.
+- A cluster's loan follows the spell in both modes: the cluster lends it again from the new owner when that one is a
+  member, and lists it as who shares it; otherwise its members no longer have it. The report's new
+  `cluster_members_without_it` names those that don't. Until now the default left the old owner on the cluster's list
+  and took the spell from the members until they joined again (GitHub issue #559).
 - The default, `force_unshare=True`, now also ends loans of a whole index and of a parked version. Their borrowers
   kept them until now, and their melds raised an `AttributeError` once the new owner had disposed the spell.
 - In both modes the new owner keeps no loan of its own spell.
@@ -86985,7 +86988,7 @@ read once it's conjured, and at the end of each later bind window.
 ## Packaging and documentation
 
 The guide "Named conduits, ownership transfer, and severing" and the docstring of
-`Conduit.transfer_spell_ownership` say what borrowers get (GitHub issues #552 and #557).
+`Conduit.transfer_spell_ownership` say what borrowers get (GitHub issues #552, #557 and #559).
 
 The docstrings of the internal `TransferOfOwnership`, `Incident`, `ConduitWard`, `CachingSystem` and
 `ManagedSpellQuantity`, and of `Conduit.scan`, say who ends what: the helpers of a transfer and of a scan end with the

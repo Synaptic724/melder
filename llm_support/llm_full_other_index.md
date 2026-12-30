@@ -10,9 +10,9 @@ Line numbers are 1-based and inclusive.
 | bundle | llm_full_other.txt |
 | schema_version | 1.0.0 |
 | generator_sha256 | d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3 |
-| source_fingerprint | 48ddf26a4035a76a92351a4f3ee0c8ec919867386d95c1a16c723dab09033f90 |
-| bundle_sha256 | 1f9176a07a759d395ce128623d94511a6d09166f75f51cd15bac6640c9e27b2a |
-| bundle_line_count | 88196 |
+| source_fingerprint | 44abec4ed9195bdbc3ec24f1a26052a2121dff48c2547315993dca8eff5fc27b |
+| bundle_sha256 | 29a8ef3e9c9d44d99804a122062c60d0857955bedd685828de633f7c03d878a5 |
+| bundle_line_count | 88199 |
 | bundle_line_ending | lf |
 | files | 447 |
 
@@ -402,68 +402,68 @@ Line numbers are 1-based and inclusive.
 | 75205-75238 | 75210-75235 | 1250 | utf-8 | 48bbfd50cf5f8c136ae76c843dd9d6b0cf6c425233de607389c5fc9edcdbd536 | docs/intermediate/index.md |
 | 75239-75551 | 75244-75548 | 15740 | utf-8 | 217a2bb5e3af4185f5473893462c8417f66e5c642badc460ca7a591b0952d058 | docs/intermediate/managed-spells.md |
 | 75552-75594 | 75557-75591 | 2051 | utf-8 | 6d1b1d250fa49da19c8948c39252a8e221abb79ee531ece4ec4eb9ec543d7131 | docs/intermediate/overrides.md |
-| 75595-75696 | 75600-75693 | 5447 | utf-8 | e25f2536687c61a01487ba3fbc4d35309f4b6b278fc39a29dccf7bb9098c3167 | docs/intermediate/ownership.md |
-| 75697-75733 | 75702-75730 | 1320 | utf-8 | d6474f9c89da214decbc3776d9ff4323d2000b72569ad367c9b0a68029d4668a | docs/intermediate/permissions.md |
-| 75734-75817 | 75739-75814 | 3912 | utf-8 | 4f94ddeb7320af564ae3a65de9add910248a4898adf309850ba72c5cdcd7d976 | docs/intermediate/registration.md |
-| 75818-75982 | 75823-75979 | 8157 | utf-8 | 7840f2e0ab81ae1a68b8129ae7b07fc7c9da8bc4fe7eb038fa2891f20655e642 | docs/intermediate/scopes.md |
-| 75983-76217 | 75988-76214 | 11998 | utf-8 | 93bf8d9ff941417e5594e0ac88370aa77121a872c2a5be199d2163ae38fef635 | docs/maintaining.md |
-| 76218-76326 | 76223-76323 | 1766 | utf-8 | 234780eb0cfd68a31bd113487f54cc3b8ffa3e7cf869c682f2119cc03b99ed6c | docs/navigation.toml |
-| 76327-76348 | 76332-76345 | 709 | utf-8 | 8482b9e2f40e18690b0bb09cf45f4ba63fcb986ede7ef8931b4fca92347c0a68 | docs/reference/api.md |
-| 76349-76377 | 76354-76374 | 1084 | utf-8 | eacb6a494239da3f30f87f0e9347e9702b87475a1a94d63505189e06d4a542c4 | docs/reference/downloads.md |
-| 76378-76511 | 76383-76508 | 4977 | utf-8 | 1a5b162b00b6e898c79552b96bb9f63b1c83e7e1e29957cd9421a63b764a9028 | docs/reference/glossary.md |
-| 76512-76552 | 76517-76549 | 1473 | utf-8 | 8b0f1aa93d1e72849f899313b36dc30957a17b59384a9aacd732d879726ef294 | docs/reference/releases.md |
-| 76553-76670 | 76558-76667 | 4867 | utf-8 | 426a4ad247dbc9f87a6ef2629b3f1172674fc44040f799b7314535b8fc546f4f | docs/reference/storage.md |
-| 76671-76713 | 76676-76710 | 4170 | utf-8 | e6ba1a6671290c89934b4d032b649ae58785138638359110ebe2e6ec5182e5d5 | docs/reference/troubleshooting.md |
-| 76714-76723 | 76719-76720 | 98 | utf-8 | 0b8400cd23255199095b7fc5ffbe4caa6c59b6534f1536765d751525d53d6a74 | docs/requirements.txt |
-| 76724-76746 | 76729-76743 | 473 | utf-8 | f107182a3b8f3d969879589302d26fcdc6339cacb61699287deba43b6215d7f6 | docs/seo.toml |
-| 76747-76984 | 76752-76981 | 12754 | utf-8 | 7e2f41a419965899a1af28083177609d2e5ffd0fd8b821f9cef121d12b545e24 | docs/tests/test_build_docs.py |
-| 76985-77204 | 76990-77201 | 12517 | utf-8 | 7691f98e4cf048456c788792da2e5de20d49ee3a97196b3cca8ad3f1fe689f61 | docs/tests/test_check_seo.py |
-| 77205-77287 | 77210-77284 | 3744 | utf-8 | ec003cc135676ad6e61742bb4da649c0d7255c7ca67e3a881922d51b0f7aa79a | docs/tests/test_curriculum.py |
-| 77288-77421 | 77293-77418 | 6986 | utf-8 | ea570a5a5b6d5c2c3a1170e5f798d56e1eac287f313333621db12ade86b5178e | docs/tests/test_example_catalog.py |
-| 77422-77597 | 77427-77594 | 9041 | utf-8 | 43758423d8212f0acb5f51cc75752d254924a265d10bc7d99540959c4acdb69f | docs/tests/test_page_metadata.py |
-| 77598-77730 | 77603-77727 | 6577 | utf-8 | 66d54409fc72b1653d53c7695c38cdd837a1bbb7022665a773bf00de8d6a210f | docs/tests/test_references.py |
-| 77731-77779 | 77736-77776 | 1971 | utf-8 | b9eda9c7b69635d59cdd585b5dffbd76b5427ea67b6b3d833574b2faaee7b724 | docs/tests/test_site_check.py |
-| 77780-77848 | 77785-77845 | 2946 | utf-8 | ed3beb9b231fc6096dc6ecd10df674850a7a955973190befe3650780ed316348 | docs/tools/api_aliases.py |
-| 77849-78027 | 77854-78024 | 9602 | utf-8 | 602471f7ff85fd830ae834115615cad98e21f3498642ebb5911ce9d1f36943ea | docs/tools/api_reference.py |
-| 78028-78171 | 78033-78168 | 7372 | utf-8 | 1ae71034eb85357f051bd6177731b4fc6a84a2cc57cdba8a83efc7547e457fb4 | docs/tools/architecture_reference.py |
-| 78172-78532 | 78177-78529 | 19325 | utf-8 | 5b3c5f530247f131840f7d60b360e4810bef5db2da6b9c6d16cb6abc9c1c8e17 | docs/tools/build_docs.py |
-| 78533-78855 | 78538-78852 | 15248 | utf-8 | febf18865fc8efc6bab9ed509e84bf7d1e5fffafa52afb9aa868ffcbcd568f6e | docs/tools/check_seo.py |
-| 78856-79005 | 78861-79002 | 6880 | utf-8 | 7e4d5a36d954bebbadcfee7c178de8f6b55821888138385ff6f5e54909feff3e | docs/tools/check_site.py |
-| 79006-79190 | 79011-79187 | 9484 | utf-8 | 9958ee0ff7a61676e42b744e395164e072a8691a05a11eada901a7290b97eb5b | docs/tools/curriculum.py |
-| 79191-79339 | 79196-79336 | 6272 | utf-8 | eb8a0d4ef63cd56e45ccdfe2a3280c724b877c6d78ad39fe349accb7438af283 | docs/tools/docstring_format.py |
-| 79340-79615 | 79345-79612 | 16515 | utf-8 | 3f330a4dc4f4f3cdb5eaec7f42b93d4c7880708b8989a7bd1ccad58588e43e8b | docs/tools/example_catalog.py |
-| 79616-79799 | 79621-79796 | 9795 | utf-8 | b34ca95947e7bc5ff483013d3f629909ee621688689baec0d5debfb8f577c85d | docs/tools/handbook.py |
-| 79800-79879 | 79805-79876 | 3510 | utf-8 | 9c406c13a3d2fe9700bc9d18cd96a4ccf0c1977224e7b597a079e2f66e000050 | docs/tools/install_tectonic.py |
-| 79880-79925 | 79885-79922 | 1595 | utf-8 | 455b2395dc270ae50b546d78518a8110b4f9dc09f35bbc96a4ded2cec87464d6 | docs/tools/page_metadata.py |
-| 79926-79954 | 79931-79951 | 464 | utf-8 | 8c616af406d11267294c71aa8814e29115fa1956d3e9f8c1085b4cf42707429d | docs/tools/site_model.py |
-| 79955-80119 | 79960-80116 | 34399 | utf-8 | f1971542debaa43c7e23f7068a247f005a75c5dcb6d80353328ccb6ec065aaf9 | new_tickets/full_lifecycle_investigation/00_EPIC_full_runtime_evolution_workspace_and_bytecode_investigation.md |
-| 80120-80199 | 80125-80196 | 11255 | utf-8 | 079078796049af02b5e67e95a9d42ab97ec9252a1d3b9bc1655e8bdea4796faa | new_tickets/full_lifecycle_investigation/01_EXPLORATION_STYLE_1_greenfield_in_memory_to_project_or_formation.md |
-| 80200-80303 | 80205-80300 | 10489 | utf-8 | 7baeee2142f22248db370003e7708632ad6d6bf569f661b6ba5920de9de6b5a4 | new_tickets/full_lifecycle_investigation/02_EXPLORATION_STYLE_2_existing_repo_scan_evolve_and_emit.md |
-| 80304-80386 | 80309-80383 | 9277 | utf-8 | 5c2bb5c697fd29997198f7bdaa620b00069732cb487effe92a392b3141f62391 | new_tickets/full_lifecycle_investigation/03_EXPLORATION_STYLE_3_pure_bytecode_build_run_and_hot_patch.md |
-| 80387-80495 | 80392-80492 | 12517 | utf-8 | 2707cb8829ec307b1a1cfe6e607c28586e39643051a0c71e2166515635e6ea8c | new_tickets/full_lifecycle_investigation/04_INVESTIGATION_scoped_sys_modules_and_importlib_isolation.md |
-| 80496-80619 | 80501-80616 | 16076 | utf-8 | 31cea047328e374fe3f091dc86c5fda695a1a7fcd93f708ad573dfa9ea61e1ea | new_tickets/full_lifecycle_investigation/05_INVESTIGATION_first_class_synthetic_module_spells_and_module_crystal.md |
-| 80620-80751 | 80625-80748 | 15105 | utf-8 | 22692934b1254bbbf368518c878645166167c17e5edb2ba59023a89783733738 | new_tickets/full_lifecycle_investigation/06_INVESTIGATION_grouped_notch_promotion_transactions_and_mediator_forks.md |
-| 80752-80854 | 80757-80851 | 11498 | utf-8 | 1ea07be5858116e09d42c71ae1440cf9015abaedb63ce8addb3c4af20453ca69 | new_tickets/full_lifecycle_investigation/07_INVESTIGATION_same_module_concurrency_synthesizer_and_name_collisions.md |
-| 80855-80957 | 80860-80954 | 15786 | utf-8 | 2e7a1865122da1d22a99abb1bf7b1bd1b168e932c3691b80fc6d993e52c33459 | new_tickets/full_lifecycle_investigation/08_INVESTIGATION_nexus_rooms_command_parity_provenance_and_libraries.md |
-| 80958-81048 | 80963-81045 | 6010 | utf-8 | 20cc67bbd2f59d471fe0d1ba11a6a9163f176f0f3f270950c0770f92b75418a1 | new_tickets/full_lifecycle_investigation/09_INVESTIGATION_rift_cleanup_vs_nexus_remove_rift_contract.md |
-| 81049-81184 | 81054-81181 | 12923 | utf-8 | f2f933632447a2b4cabc101280b82bd54c49613c06e6271e6bccb3ab6ff4cb74 | new_tickets/full_lifecycle_investigation/10_INVESTIGATION_workspace_subsystem_scanner_wiring_scaffolder_and_emitter.md |
-| 81185-81284 | 81190-81281 | 10034 | utf-8 | 02be0ba353e70358103d094009376b7716ed0d95a1c4b95efd06a5d34c37c4f0 | new_tickets/full_lifecycle_investigation/11_INVESTIGATION_bytecode_packaging_entrypoint_spec_and_debug_symbols.md |
-| 81285-81525 | 81290-81522 | 15050 | utf-8 | 441b3fba2fabffc4e9903cc32f4dee9d733ac18c81f085ff647edcdd70465dd1 | new_tickets/full_lifecycle_investigation/12_EMPIRICAL_PROBE_SUITE_python_314t_findings_and_repro_harness.md |
-| 81526-81652 | 81531-81649 | 13614 | utf-8 | b66f7567b89da9947595f52cfb612ec8f788753ea54093bc2e524f9088e3f169 | new_tickets/investigation_findings_runtime_assumptions.md |
-| 81653-81754 | 81658-81751 | 10740 | utf-8 | b1a838093e235501f35c26669ae8ad5479363c3d4c08511b79e6bd9fdea77a87 | new_tickets/investigation_first_class_module_spells_and_module_crystal.md |
-| 81755-81854 | 81760-81851 | 8751 | utf-8 | 93455f6164db9a4abbd7fc31bff7b865ac0dcfdad685b3c526a7f5dbc0dce98a | new_tickets/investigation_grouped_notch_promotion_transactions.md |
-| 81855-81948 | 81860-81945 | 9749 | utf-8 | c18506d3d8c216be88969d3dc507166cf4978a3dd952c1458ecf474be59fa2d9 | new_tickets/investigation_repo_scan_emit_and_same_module_concurrency.md |
-| 81949-82051 | 81954-82048 | 7297 | utf-8 | 5a6c921c63eed3c66f459884cbe21ffdcf6f05d36a6a6efb31481d6ca13e84cb | new_tickets/investigation_rift_cleanup_vs_nexus_remove_rift.md |
-| 82052-82149 | 82057-82146 | 8712 | utf-8 | d6cb55d64433bbee29cd4a83d84748c8f5e584263fa735fbe031d7223c6dd848 | new_tickets/investigation_scoped_sys_modules.md |
-| 82150-82407 | 82155-82404 | 8069 | utf-8 | 9148261fcef89249080fec2a5a85f03bee76b68013b29df194b88009b3c08071 | pyproject.toml |
-| 82408-83020 | 82413-83017 | 41777 | utf-8 | 6646878d3aebed185dead51cc1b2bb7f935906dc74e6ffa74cb7625b0177af79 | release_docs/0.2.8227.md |
-| 83021-84457 | 83026-84454 | 96987 | utf-8 | 07277834260d8ce49a7976478d04528ac858cfda9d2a2e6fce23c4c58889ff61 | release_docs/0.2.8265.md |
-| 84458-84988 | 84463-84985 | 35933 | utf-8 | 4e790525877d88c703497865d7a5084cdc23623110c8c210e8d2cefa21896102 | release_docs/0.2.8275.md |
-| 84989-85266 | 84994-85263 | 19844 | utf-8 | d4d2094cfda18c5e30c0069e012bfcb79f0ee7627c2517afdfc95d36a9dbcaf7 | release_docs/0.2.8300.md |
-| 85267-85480 | 85272-85477 | 16872 | utf-8 | 6893a75eed5a1276c7e846e3345d96f35377df628bcee1c25ac7c29b7f8de541 | release_docs/0.2.8310.md |
-| 85481-85963 | 85486-85960 | 34698 | utf-8 | 478bfd632f9bd481bfb978b260a288ff4c6de8593c2251bc5be1d59d6643610c | release_docs/0.2.8330.md |
-| 85964-87111 | 85969-87108 | 82627 | utf-8 | 1fa61431eee1d1d2222839258779fdd4a226456af9eca523178f3ca3a201f2c1 | release_docs/next_version_release.md |
-| 87112-87182 | 87117-87179 | 2570 | utf-8 | fa1313e7bdf5593ff76e92896118e61d7d4d35b22d93df32e741ee187e16c558 | requirements.txt |
-| 87183-87209 | 87188-87206 | 1035 | utf-8 | f2d8050c4a7c4e4ee7cd5067e7d71636969e0387f7a8dd6b7e9c3fbbc1d5cc52 | roadmap.md |
-| 87210-87710 | 87215-87707 | 26171 | utf-8 | c88d2075a3fdea71e193bb3a1082ce0fba894e11d2259b283940453c0cc7ed23 | roadmap/melder-roadmap-expanded.md |
-| 87711-88196 | 87716-88193 | 22675 | utf-8 | 83f37b9881d1f47c25415e94e5b018b5c130677d8adc59e587456ca1d104e32f | roadmap/melder-roadmap-source-notes.md |
+| 75595-75697 | 75600-75694 | 5484 | utf-8 | 360bb16270ff3b29f33aec651a650e656e1c8b7b5708e5c7289c43961affab61 | docs/intermediate/ownership.md |
+| 75698-75734 | 75703-75731 | 1320 | utf-8 | d6474f9c89da214decbc3776d9ff4323d2000b72569ad367c9b0a68029d4668a | docs/intermediate/permissions.md |
+| 75735-75818 | 75740-75815 | 3912 | utf-8 | 4f94ddeb7320af564ae3a65de9add910248a4898adf309850ba72c5cdcd7d976 | docs/intermediate/registration.md |
+| 75819-75983 | 75824-75980 | 8157 | utf-8 | 7840f2e0ab81ae1a68b8129ae7b07fc7c9da8bc4fe7eb038fa2891f20655e642 | docs/intermediate/scopes.md |
+| 75984-76218 | 75989-76215 | 11998 | utf-8 | 93bf8d9ff941417e5594e0ac88370aa77121a872c2a5be199d2163ae38fef635 | docs/maintaining.md |
+| 76219-76327 | 76224-76324 | 1766 | utf-8 | 234780eb0cfd68a31bd113487f54cc3b8ffa3e7cf869c682f2119cc03b99ed6c | docs/navigation.toml |
+| 76328-76349 | 76333-76346 | 709 | utf-8 | 8482b9e2f40e18690b0bb09cf45f4ba63fcb986ede7ef8931b4fca92347c0a68 | docs/reference/api.md |
+| 76350-76378 | 76355-76375 | 1084 | utf-8 | eacb6a494239da3f30f87f0e9347e9702b87475a1a94d63505189e06d4a542c4 | docs/reference/downloads.md |
+| 76379-76512 | 76384-76509 | 4977 | utf-8 | 1a5b162b00b6e898c79552b96bb9f63b1c83e7e1e29957cd9421a63b764a9028 | docs/reference/glossary.md |
+| 76513-76553 | 76518-76550 | 1473 | utf-8 | 8b0f1aa93d1e72849f899313b36dc30957a17b59384a9aacd732d879726ef294 | docs/reference/releases.md |
+| 76554-76671 | 76559-76668 | 4867 | utf-8 | 426a4ad247dbc9f87a6ef2629b3f1172674fc44040f799b7314535b8fc546f4f | docs/reference/storage.md |
+| 76672-76714 | 76677-76711 | 4170 | utf-8 | e6ba1a6671290c89934b4d032b649ae58785138638359110ebe2e6ec5182e5d5 | docs/reference/troubleshooting.md |
+| 76715-76724 | 76720-76721 | 98 | utf-8 | 0b8400cd23255199095b7fc5ffbe4caa6c59b6534f1536765d751525d53d6a74 | docs/requirements.txt |
+| 76725-76747 | 76730-76744 | 473 | utf-8 | f107182a3b8f3d969879589302d26fcdc6339cacb61699287deba43b6215d7f6 | docs/seo.toml |
+| 76748-76985 | 76753-76982 | 12754 | utf-8 | 7e2f41a419965899a1af28083177609d2e5ffd0fd8b821f9cef121d12b545e24 | docs/tests/test_build_docs.py |
+| 76986-77205 | 76991-77202 | 12517 | utf-8 | 7691f98e4cf048456c788792da2e5de20d49ee3a97196b3cca8ad3f1fe689f61 | docs/tests/test_check_seo.py |
+| 77206-77288 | 77211-77285 | 3744 | utf-8 | ec003cc135676ad6e61742bb4da649c0d7255c7ca67e3a881922d51b0f7aa79a | docs/tests/test_curriculum.py |
+| 77289-77422 | 77294-77419 | 6986 | utf-8 | ea570a5a5b6d5c2c3a1170e5f798d56e1eac287f313333621db12ade86b5178e | docs/tests/test_example_catalog.py |
+| 77423-77598 | 77428-77595 | 9041 | utf-8 | 43758423d8212f0acb5f51cc75752d254924a265d10bc7d99540959c4acdb69f | docs/tests/test_page_metadata.py |
+| 77599-77731 | 77604-77728 | 6577 | utf-8 | 66d54409fc72b1653d53c7695c38cdd837a1bbb7022665a773bf00de8d6a210f | docs/tests/test_references.py |
+| 77732-77780 | 77737-77777 | 1971 | utf-8 | b9eda9c7b69635d59cdd585b5dffbd76b5427ea67b6b3d833574b2faaee7b724 | docs/tests/test_site_check.py |
+| 77781-77849 | 77786-77846 | 2946 | utf-8 | ed3beb9b231fc6096dc6ecd10df674850a7a955973190befe3650780ed316348 | docs/tools/api_aliases.py |
+| 77850-78028 | 77855-78025 | 9602 | utf-8 | 602471f7ff85fd830ae834115615cad98e21f3498642ebb5911ce9d1f36943ea | docs/tools/api_reference.py |
+| 78029-78172 | 78034-78169 | 7372 | utf-8 | 1ae71034eb85357f051bd6177731b4fc6a84a2cc57cdba8a83efc7547e457fb4 | docs/tools/architecture_reference.py |
+| 78173-78533 | 78178-78530 | 19325 | utf-8 | 5b3c5f530247f131840f7d60b360e4810bef5db2da6b9c6d16cb6abc9c1c8e17 | docs/tools/build_docs.py |
+| 78534-78856 | 78539-78853 | 15248 | utf-8 | febf18865fc8efc6bab9ed509e84bf7d1e5fffafa52afb9aa868ffcbcd568f6e | docs/tools/check_seo.py |
+| 78857-79006 | 78862-79003 | 6880 | utf-8 | 7e4d5a36d954bebbadcfee7c178de8f6b55821888138385ff6f5e54909feff3e | docs/tools/check_site.py |
+| 79007-79191 | 79012-79188 | 9484 | utf-8 | 9958ee0ff7a61676e42b744e395164e072a8691a05a11eada901a7290b97eb5b | docs/tools/curriculum.py |
+| 79192-79340 | 79197-79337 | 6272 | utf-8 | eb8a0d4ef63cd56e45ccdfe2a3280c724b877c6d78ad39fe349accb7438af283 | docs/tools/docstring_format.py |
+| 79341-79616 | 79346-79613 | 16515 | utf-8 | 3f330a4dc4f4f3cdb5eaec7f42b93d4c7880708b8989a7bd1ccad58588e43e8b | docs/tools/example_catalog.py |
+| 79617-79800 | 79622-79797 | 9795 | utf-8 | b34ca95947e7bc5ff483013d3f629909ee621688689baec0d5debfb8f577c85d | docs/tools/handbook.py |
+| 79801-79880 | 79806-79877 | 3510 | utf-8 | 9c406c13a3d2fe9700bc9d18cd96a4ccf0c1977224e7b597a079e2f66e000050 | docs/tools/install_tectonic.py |
+| 79881-79926 | 79886-79923 | 1595 | utf-8 | 455b2395dc270ae50b546d78518a8110b4f9dc09f35bbc96a4ded2cec87464d6 | docs/tools/page_metadata.py |
+| 79927-79955 | 79932-79952 | 464 | utf-8 | 8c616af406d11267294c71aa8814e29115fa1956d3e9f8c1085b4cf42707429d | docs/tools/site_model.py |
+| 79956-80120 | 79961-80117 | 34399 | utf-8 | f1971542debaa43c7e23f7068a247f005a75c5dcb6d80353328ccb6ec065aaf9 | new_tickets/full_lifecycle_investigation/00_EPIC_full_runtime_evolution_workspace_and_bytecode_investigation.md |
+| 80121-80200 | 80126-80197 | 11255 | utf-8 | 079078796049af02b5e67e95a9d42ab97ec9252a1d3b9bc1655e8bdea4796faa | new_tickets/full_lifecycle_investigation/01_EXPLORATION_STYLE_1_greenfield_in_memory_to_project_or_formation.md |
+| 80201-80304 | 80206-80301 | 10489 | utf-8 | 7baeee2142f22248db370003e7708632ad6d6bf569f661b6ba5920de9de6b5a4 | new_tickets/full_lifecycle_investigation/02_EXPLORATION_STYLE_2_existing_repo_scan_evolve_and_emit.md |
+| 80305-80387 | 80310-80384 | 9277 | utf-8 | 5c2bb5c697fd29997198f7bdaa620b00069732cb487effe92a392b3141f62391 | new_tickets/full_lifecycle_investigation/03_EXPLORATION_STYLE_3_pure_bytecode_build_run_and_hot_patch.md |
+| 80388-80496 | 80393-80493 | 12517 | utf-8 | 2707cb8829ec307b1a1cfe6e607c28586e39643051a0c71e2166515635e6ea8c | new_tickets/full_lifecycle_investigation/04_INVESTIGATION_scoped_sys_modules_and_importlib_isolation.md |
+| 80497-80620 | 80502-80617 | 16076 | utf-8 | 31cea047328e374fe3f091dc86c5fda695a1a7fcd93f708ad573dfa9ea61e1ea | new_tickets/full_lifecycle_investigation/05_INVESTIGATION_first_class_synthetic_module_spells_and_module_crystal.md |
+| 80621-80752 | 80626-80749 | 15105 | utf-8 | 22692934b1254bbbf368518c878645166167c17e5edb2ba59023a89783733738 | new_tickets/full_lifecycle_investigation/06_INVESTIGATION_grouped_notch_promotion_transactions_and_mediator_forks.md |
+| 80753-80855 | 80758-80852 | 11498 | utf-8 | 1ea07be5858116e09d42c71ae1440cf9015abaedb63ce8addb3c4af20453ca69 | new_tickets/full_lifecycle_investigation/07_INVESTIGATION_same_module_concurrency_synthesizer_and_name_collisions.md |
+| 80856-80958 | 80861-80955 | 15786 | utf-8 | 2e7a1865122da1d22a99abb1bf7b1bd1b168e932c3691b80fc6d993e52c33459 | new_tickets/full_lifecycle_investigation/08_INVESTIGATION_nexus_rooms_command_parity_provenance_and_libraries.md |
+| 80959-81049 | 80964-81046 | 6010 | utf-8 | 20cc67bbd2f59d471fe0d1ba11a6a9163f176f0f3f270950c0770f92b75418a1 | new_tickets/full_lifecycle_investigation/09_INVESTIGATION_rift_cleanup_vs_nexus_remove_rift_contract.md |
+| 81050-81185 | 81055-81182 | 12923 | utf-8 | f2f933632447a2b4cabc101280b82bd54c49613c06e6271e6bccb3ab6ff4cb74 | new_tickets/full_lifecycle_investigation/10_INVESTIGATION_workspace_subsystem_scanner_wiring_scaffolder_and_emitter.md |
+| 81186-81285 | 81191-81282 | 10034 | utf-8 | 02be0ba353e70358103d094009376b7716ed0d95a1c4b95efd06a5d34c37c4f0 | new_tickets/full_lifecycle_investigation/11_INVESTIGATION_bytecode_packaging_entrypoint_spec_and_debug_symbols.md |
+| 81286-81526 | 81291-81523 | 15050 | utf-8 | 441b3fba2fabffc4e9903cc32f4dee9d733ac18c81f085ff647edcdd70465dd1 | new_tickets/full_lifecycle_investigation/12_EMPIRICAL_PROBE_SUITE_python_314t_findings_and_repro_harness.md |
+| 81527-81653 | 81532-81650 | 13614 | utf-8 | b66f7567b89da9947595f52cfb612ec8f788753ea54093bc2e524f9088e3f169 | new_tickets/investigation_findings_runtime_assumptions.md |
+| 81654-81755 | 81659-81752 | 10740 | utf-8 | b1a838093e235501f35c26669ae8ad5479363c3d4c08511b79e6bd9fdea77a87 | new_tickets/investigation_first_class_module_spells_and_module_crystal.md |
+| 81756-81855 | 81761-81852 | 8751 | utf-8 | 93455f6164db9a4abbd7fc31bff7b865ac0dcfdad685b3c526a7f5dbc0dce98a | new_tickets/investigation_grouped_notch_promotion_transactions.md |
+| 81856-81949 | 81861-81946 | 9749 | utf-8 | c18506d3d8c216be88969d3dc507166cf4978a3dd952c1458ecf474be59fa2d9 | new_tickets/investigation_repo_scan_emit_and_same_module_concurrency.md |
+| 81950-82052 | 81955-82049 | 7297 | utf-8 | 5a6c921c63eed3c66f459884cbe21ffdcf6f05d36a6a6efb31481d6ca13e84cb | new_tickets/investigation_rift_cleanup_vs_nexus_remove_rift.md |
+| 82053-82150 | 82058-82147 | 8712 | utf-8 | d6cb55d64433bbee29cd4a83d84748c8f5e584263fa735fbe031d7223c6dd848 | new_tickets/investigation_scoped_sys_modules.md |
+| 82151-82408 | 82156-82405 | 8069 | utf-8 | 9148261fcef89249080fec2a5a85f03bee76b68013b29df194b88009b3c08071 | pyproject.toml |
+| 82409-83021 | 82414-83018 | 41777 | utf-8 | 6646878d3aebed185dead51cc1b2bb7f935906dc74e6ffa74cb7625b0177af79 | release_docs/0.2.8227.md |
+| 83022-84458 | 83027-84455 | 96987 | utf-8 | 07277834260d8ce49a7976478d04528ac858cfda9d2a2e6fce23c4c58889ff61 | release_docs/0.2.8265.md |
+| 84459-84989 | 84464-84986 | 35933 | utf-8 | 4e790525877d88c703497865d7a5084cdc23623110c8c210e8d2cefa21896102 | release_docs/0.2.8275.md |
+| 84990-85267 | 84995-85264 | 19844 | utf-8 | d4d2094cfda18c5e30c0069e012bfcb79f0ee7627c2517afdfc95d36a9dbcaf7 | release_docs/0.2.8300.md |
+| 85268-85481 | 85273-85478 | 16872 | utf-8 | 6893a75eed5a1276c7e846e3345d96f35377df628bcee1c25ac7c29b7f8de541 | release_docs/0.2.8310.md |
+| 85482-85964 | 85487-85961 | 34698 | utf-8 | 478bfd632f9bd481bfb978b260a288ff4c6de8593c2251bc5be1d59d6643610c | release_docs/0.2.8330.md |
+| 85965-87114 | 85970-87111 | 82830 | utf-8 | f640326c5d4c156c4e5160c99815e7e11a51503ac89fc3f56a5d8a2b751d5ec1 | release_docs/next_version_release.md |
+| 87115-87185 | 87120-87182 | 2570 | utf-8 | fa1313e7bdf5593ff76e92896118e61d7d4d35b22d93df32e741ee187e16c558 | requirements.txt |
+| 87186-87212 | 87191-87209 | 1035 | utf-8 | f2d8050c4a7c4e4ee7cd5067e7d71636969e0387f7a8dd6b7e9c3fbbc1d5cc52 | roadmap.md |
+| 87213-87713 | 87218-87710 | 26171 | utf-8 | c88d2075a3fdea71e193bb3a1082ce0fba894e11d2259b283940453c0cc7ed23 | roadmap/melder-roadmap-expanded.md |
+| 87714-88199 | 87719-88196 | 22675 | utf-8 | 83f37b9881d1f47c25415e94e5b018b5c130677d8adc59e587456ca1d104e32f | roadmap/melder-roadmap-source-notes.md |

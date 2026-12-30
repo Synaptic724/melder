@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: f0b1784541c3ca30b6a47df8349ee544a71ae8584eedee3000caab7cf04cf2df
+SOURCE FINGERPRINT: b4339a05c667b606f457de1f52bdcd394cf7e524feb22f232266fec3c131b130
 FILE COUNT: 1356
 
 ================================================================================
@@ -10162,7 +10162,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_transfe
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_transfer_moves_every_loan.py
-CONTENT SHA256: 07879db1c2e68b1be2000d14f38b7f2e86f658d8ad019555a3ab405fcbaa6088
+CONTENT SHA256: ff34df34c9a8b90a3cc79289f8db88a08df3811eef2df991fc64625278081c99
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -10173,7 +10173,9 @@ over the refusal, so every borrower kept its loan from the old owner, which no l
 whole index or of a parked version kept it with the default `force_unshare=True` too.
 
 Now every loan moves to the new owner, or ends. A borrower that the new owner can't lend to refuses the transfer before
-anything changes, and a cluster lends the spell again from its new owner.
+anything changes, and a cluster lends the spell again from its new owner. Since #559 a cluster does so with the default
+`force_unshare=True` too: until then the old owner stayed on the cluster's list, and the members lost the spell until
+they joined again, although the new owner was a member.
 """
 import threading
 import time
@@ -10544,14 +10546,19 @@ class Cluster:
         self.cloud.get_cluster("team").elect_leader(self.lender.id)
         self.bus: str = spell_id_of(self.lender, "Bus")
 
-    def move(self) -> Dict[str, Any]:
+    def move(self, force_unshare: bool = False) -> Dict[str, Any]:
         """
-        Transfer the `Bus` to `target`, keeping the loans.
+        Transfer the `Bus` to `target`.
+
+        Args:
+            force_unshare: True for the default, which ends the loans made by hand; False keeps them.
 
         Returns:
             Dict[str, Any]: The transfer's report.
         """
-        return self.lender.transfer_spell_ownership(spell=self.bus, target_conduit=self.target, force_unshare=False)
+        return self.lender.transfer_spell_ownership(
+            spell=self.bus, target_conduit=self.target, force_unshare=force_unshare,
+        )
 
     def shared_by(self) -> List[str]:
         """
@@ -10563,12 +10570,13 @@ class Cluster:
         return sorted(owner for owner, spells in self.cloud.get_cluster("team").get_shared_spells().items() if spells)
 
 
-def test_a_cluster_lends_the_moved_spell_from_its_new_owner() -> None:
+@pytest.mark.parametrize("force_unshare", [False, True], ids=["keeping loans", "default"])
+def test_a_cluster_lends_the_moved_spell_from_its_new_owner(force_unshare: bool) -> None:
     """Members linked to the old owner only hold it from the new one, and the old owner borrows it too."""
-    team = Cluster("cluster-moved")
+    team = Cluster(f"cluster-moved-{force_unshare}")
     built = team.borrower.meld("Bus")
 
-    report = team.move()
+    report = team.move(force_unshare)
 
     assert report["cluster_members_without_it"] == []
     assert team.shared_by() == [team.target.id]
@@ -10578,12 +10586,13 @@ def test_a_cluster_lends_the_moved_spell_from_its_new_owner() -> None:
     assert team.target.meld("Bus") is built
 
 
-def test_a_cluster_ends_its_loans_when_the_new_owner_is_outside_it() -> None:
+@pytest.mark.parametrize("force_unshare", [False, True], ids=["keeping loans", "default"])
+def test_a_cluster_ends_its_loans_when_the_new_owner_is_outside_it(force_unshare: bool) -> None:
     """The members no longer have it, the cluster forgets the old owner, and the report names them."""
-    team = Cluster("cluster-outside", target_is_member=False)
+    team = Cluster(f"cluster-outside-{force_unshare}", target_is_member=False)
     team.borrower.meld("Bus")
 
-    report = team.move()
+    report = team.move(force_unshare)
 
     assert report["cluster_members_without_it"] == [team.borrower.id]
     assert team.shared_by() == []
@@ -10592,24 +10601,27 @@ def test_a_cluster_ends_its_loans_when_the_new_owner_is_outside_it() -> None:
         team.borrower.meld("Bus")
 
 
+@pytest.mark.parametrize("force_unshare", [False, True], ids=["keeping loans", "default"])
 @pytest.mark.parametrize("by_hand", [False, True], ids=["from the cluster only", "by hand too"])
-def test_a_leave_takes_back_what_the_cluster_lends_from_the_new_owner(by_hand: bool) -> None:
-    """The cluster's loan carries the new owner's mark; a loan by hand moves too, and a leave keeps it."""
-    team = Cluster(f"cluster-leave-{by_hand}")
+def test_a_leave_takes_back_what_the_cluster_lends_from_the_new_owner(by_hand: bool, force_unshare: bool) -> None:
+    """The cluster's loan carries the new owner's mark; a loan by hand moves only when the loans are kept."""
+    team = Cluster(f"cluster-leave-{by_hand}-{force_unshare}")
     if by_hand:
         pull(team.borrower, team.lender, "Bus")
-    team.move()
+    team.move(force_unshare)
     assert holders(team.borrower, team.bus, team.lender, team.target) == ["target"]
 
     team.cloud.remove_conduit_from_cluster(team.borrower, "team")
 
-    assert holders(team.borrower, team.bus, team.lender, team.target) == (["target"] if by_hand else [])
+    kept = by_hand and not force_unshare
+    assert holders(team.borrower, team.bus, team.lender, team.target) == (["target"] if kept else [])
 
 
-def test_a_member_who_joins_after_the_move_gets_it_from_the_new_owner() -> None:
+@pytest.mark.parametrize("force_unshare", [False, True], ids=["keeping loans", "default"])
+def test_a_member_who_joins_after_the_move_gets_it_from_the_new_owner(force_unshare: bool) -> None:
     """The cluster's list names the new owner, so a later join lends from there."""
-    team = Cluster("cluster-late")
-    team.move()
+    team = Cluster(f"cluster-late-{force_unshare}")
+    team.move(force_unshare)
     late = team.world.root("late")
     late.link(team.target)
     late.link(team.lender)
@@ -10621,9 +10633,12 @@ def test_a_member_who_joins_after_the_move_gets_it_from_the_new_owner() -> None:
     assert late.meld("Bus") is team.target.meld("Bus")
 
 
-def test_a_member_that_the_cluster_cannot_lend_to_is_named_and_left_unlinked(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("force_unshare", [False, True], ids=["keeping loans", "default"])
+def test_a_member_that_the_cluster_cannot_lend_to_is_named_and_left_unlinked(
+        force_unshare: bool, monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Its loan from the new owner is refused: the transfer goes through, the report names it, no new link stays."""
-    team = Cluster("cluster-unlendable")
+    team = Cluster(f"cluster-unlendable-{force_unshare}")
     lend = ConduitWard._add_spell_to_contract
 
     def refusing(self: ConduitWard, **options: Any) -> bool:
@@ -10634,7 +10649,7 @@ def test_a_member_that_the_cluster_cannot_lend_to_is_named_and_left_unlinked(mon
 
     monkeypatch.setattr(ConduitWard, "_add_spell_to_contract", refusing)
 
-    report = team.move()
+    report = team.move(force_unshare)
 
     assert report["cluster_members_without_it"] == [team.borrower.id]
     assert names_of_links(team.borrower) == ["lender"]
@@ -10713,9 +10728,12 @@ def test_a_dependency_that_the_old_owner_borrows_stays_where_it_is() -> None:
     assert holders(lender, spell_id_of(depot, "Dial"), depot) == ["depot"]
 
 
-def test_a_failed_transfer_gives_the_cluster_its_loans_back(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("force_unshare", [False, True], ids=["keeping loans", "default"])
+def test_a_failed_transfer_gives_the_cluster_its_loans_back(
+        force_unshare: bool, monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A late step fails after the cluster has lent from the new owner: every member holds it from the old one."""
-    team = Cluster("cluster-failed")
+    team = Cluster(f"cluster-failed-{force_unshare}")
     built = team.borrower.meld("Bus")
 
     def fail(self: TransferOfOwnership, **marks: Any) -> None:
@@ -10724,7 +10742,7 @@ def test_a_failed_transfer_gives_the_cluster_its_loans_back(monkeypatch: pytest.
 
     monkeypatch.setattr(TransferOfOwnership, "_gate_transfer_impacts", fail)
     with pytest.raises(RuntimeError, match="late failure"):
-        team.move()
+        team.move(force_unshare)
 
     assert team.shared_by() == [team.lender.id]
     assert holders(team.borrower, team.bus, team.lender, team.target) == ["lender"]
@@ -10732,9 +10750,12 @@ def test_a_failed_transfer_gives_the_cluster_its_loans_back(monkeypatch: pytest.
     assert team.borrower.meld("Bus") is built
 
 
-def test_a_cluster_loan_that_cannot_be_taken_back_fails_the_transfer(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("force_unshare", [False, True], ids=["keeping loans", "default"])
+def test_a_cluster_loan_that_cannot_be_taken_back_fails_the_transfer(
+        force_unshare: bool, monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The ward reports a failure: the transfer raises it and nothing has moved."""
-    team = Cluster("cluster-stuck")
+    team = Cluster(f"cluster-stuck-{force_unshare}")
 
     def stuck(self: ConduitWard, **options: Any) -> Dict[str, Any]:
         """Report that the contract couldn't be changed."""
@@ -10743,27 +10764,31 @@ def test_a_cluster_loan_that_cannot_be_taken_back_fails_the_transfer(monkeypatch
     monkeypatch.setattr(ConduitWard, "_remove_root_from_contracts", stuck)
 
     with pytest.raises(RuntimeError, match="stuck for the test"):
-        team.move()
+        team.move(force_unshare)
 
     assert team.lender.meld("Bus") is team.borrower.meld("Bus")
     assert holders(team.borrower, team.bus, team.lender, team.target) == ["lender"]
 
 
-def test_a_member_linked_to_nobody_is_named() -> None:
+@pytest.mark.parametrize("force_unshare", [False, True], ids=["keeping loans", "default"])
+def test_a_member_linked_to_nobody_is_named(force_unshare: bool) -> None:
     """The cluster lends over links only; a member without one to the new owner is named in the report."""
-    team = Cluster("cluster-lone")
+    team = Cluster(f"cluster-lone-{force_unshare}")
     lone = team.world.root("lone")
     team.cloud.add_conduit_to_cluster(lone, "team")
 
-    report = team.move()
+    report = team.move(force_unshare)
 
     assert report["cluster_members_without_it"] == [lone.id]
     assert holders(team.borrower, team.bus, team.lender, team.target) == ["target"]
 
 
-def test_a_member_whose_cleanup_waits_for_the_transfer_is_passed_over(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("force_unshare", [False, True], ids=["keeping loans", "default"])
+def test_a_member_whose_cleanup_waits_for_the_transfer_is_passed_over(
+        force_unshare: bool, monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """It's marked ended and waits for the transfer's claim to leave: the transfer goes through, and doesn't name it."""
-    team = Cluster("cluster-ends")
+    team = Cluster(f"cluster-ends-{force_unshare}")
     ending = threading.Thread(target=team.borrower.cleanup, daemon=True)
     take_back = TransferOfOwnership._take_back_cluster_loans
 
@@ -10777,7 +10802,7 @@ def test_a_member_whose_cleanup_waits_for_the_transfer_is_passed_over(monkeypatc
 
     monkeypatch.setattr(TransferOfOwnership, "_take_back_cluster_loans", held)
 
-    report = team.move()
+    report = team.move(force_unshare)
     ending.join(10)
 
     assert not ending.is_alive()
@@ -10820,6 +10845,58 @@ def test_a_failed_transfer_owes_nothing_to_a_borrower_that_has_ended(monkeypatch
 
     assert "rollback was incomplete" not in "".join(getattr(failed.value, "__notes__", []))
     assert holders(lent.borrower, lent.thing, lent.lender, lent.target) == ["lender"]
+
+
+@pytest.mark.parametrize("force_unshare", [False, True], ids=["keeping loans", "default"])
+def test_the_new_owner_leaving_takes_the_spell_off_the_cluster_list(force_unshare: bool) -> None:
+    """The list named the new owner; its leave takes it off, and the members lose the spell."""
+    team = Cluster(f"cluster-heir-leaves-{force_unshare}")
+    team.move(force_unshare)
+    assert team.shared_by() == [team.target.id]
+
+    team.cloud.remove_conduit_from_cluster(team.target, "team")
+
+    assert team.shared_by() == []
+    with pytest.raises(KeyError, match="No spell found"):
+        team.borrower.meld("Bus")
+
+
+def test_the_sharer_leaving_the_cluster_comes_off_its_list() -> None:
+    """Without a transfer, as before: what a leaver shared isn't listed any more."""
+    team = Cluster("cluster-sharer-leaves")
+
+    team.cloud.remove_conduit_from_cluster(team.lender, "team")
+
+    assert team.shared_by() == []
+
+
+def test_a_member_that_the_new_owner_cannot_reach_is_named_under_the_default() -> None:
+    """The default asks no policies before it moves: the member loses the spell, and the report names it."""
+    team = Cluster("cluster-unreachable")
+    team.borrower.set_new_policy("outbound_only")
+
+    report = team.move(force_unshare=True)
+
+    assert report["cluster_members_without_it"] == [team.borrower.id]
+    with pytest.raises(KeyError, match="No spell found"):
+        team.borrower.meld("Bus")
+    assert team.lender.meld("Bus") is team.target.meld("Bus")
+
+
+@pytest.mark.parametrize("force_unshare", [False, True], ids=["keeping loans", "default"])
+def test_a_spell_that_the_cluster_does_not_share_leaves_its_list_alone(force_unshare: bool) -> None:
+    """A member moves a spell of its own that isn't for the cluster: the list and the names stay as they were."""
+    team = Cluster(f"cluster-other-spell-{force_unshare}")
+    team.lender.bind(spell=team.world.make("Desk"), existence="unique", permissions="create")
+    desk = spell_id_of(team.lender, "Desk")
+
+    report = team.lender.transfer_spell_ownership(
+        spell=desk, target_conduit=team.target, force_unshare=force_unshare,
+    )
+
+    assert report["cluster_members_without_it"] == []
+    assert team.shared_by() == [team.lender.id]
+    assert team.borrower.meld("Bus") is team.lender.meld("Bus")
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_transfer_moves_every_loan.py
 ================================================================================
