@@ -170,9 +170,10 @@ class CircleShape(Cleanable):
         Returns:
             int: The next color that isn't used now.
         """
-        members: Dict[int, List[int]] = {}
+        # The things of each color, in a dictionary: a thing leaves its color without the others being gone through.
+        members: Dict[int, Dict[int, None]] = {}
         for node, color in colors.items():
-            members.setdefault(color, []).append(node)
+            members.setdefault(color, {})[node] = None
         while changed:
             touched = {near for node in changed for near in self._near(node) if near in colors}
             splits: Dict[int, Dict[Seen, List[int]]] = {}
@@ -186,16 +187,17 @@ class CircleShape(Cleanable):
                 left = len(members[color]) - sum(map(len, parts))
                 if left < len(parts[0]):  # the largest part keeps the color, so the rest is looked at again
                     others = [node for node in members[color] if node not in touched] if left else []
-                    members[color] = parts.pop(0)
+                    members[color] = dict.fromkeys(parts.pop(0))
                     if others:
                         parts.append(others)
                 else:
-                    gone = {node for part in parts for node in part}
-                    members[color] = [node for node in members[color] if node not in gone]
+                    for part in parts:
+                        for node in part:
+                            del members[color][node]
                 for part in parts:
                     for node in part:
                         colors[node] = top
-                    members[top] = part
+                    members[top] = dict.fromkeys(part)
                     top += 1
                     changed.extend(part)
         return top
@@ -270,12 +272,18 @@ class CircleShape(Cleanable):
         count = Counter(colors.values())
         order = sorted((node for node in nodes if count[colors[node]] == 1), key=colors.__getitem__)
         parts: List[Tuple[str, List[int]]] = []
+        outer = len(self._maps)
+        found: List[Dict[int, int]] = []
         for group in groups:
             if len(group) == 1:
                 parts.append((self._line(group[0], colors), group))
             else:
                 around = {node: colors[node] for member in group for node in (member, *self._near(member))}
                 parts.append(self._pick(group, around, top))
+                # A map found for one group says nothing about the next one, which would only have to look at it.
+                found.extend(self._maps[outer:])
+                del self._maps[outer:]
+        self._maps.extend(found)
         parts.sort()
         text = "|".join([self._line(node, colors) for node in order] + ["(" + part[0] + ")" for part in parts])
         return text, order + [node for part in parts for node in part[1]]
@@ -428,12 +436,18 @@ class CircleShape(Cleanable):
         orders: Dict[str, List[int]] = {}
         done: Set[int] = set()
         first: Optional[int] = None
+        kept: List[Dict[int, int]] = []  # the maps that keep the colors of this level
+        looked = 0
         for node in self._choices(group, colors)[1]:
-            self._spare(done, [moves for moves in self._maps
-                               if all(colors.get(at) == colors.get(to) for at, to in moves.items())])
+            if looked < len(self._maps):  # maps found since the last look
+                kept.extend(moves for moves in self._maps[looked:]
+                            if all(colors.get(at) == colors.get(to) for at, to in moves.items()))
+                looked = len(self._maps)
+                self._spare(done, list(done), kept)
             if node in done:
                 continue
             done.add(node)
+            self._spare(done, [node], kept)
             if first is not None:
                 moves = self._mirror(first, node, group, colors, top)
                 if moves is not None:  # it would read as the first one did
@@ -456,18 +470,18 @@ class CircleShape(Cleanable):
         return best
 
     @staticmethod
-    def _spare(done: Set[int], swaps: List[Dict[int, int]]) -> None:
+    def _spare(done: Set[int], more: List[int], swaps: List[Dict[int, int]]) -> None:
         """
         Add to the tried things all that the swaps found so far lead to: they would read the same.
 
         Args:
             done: The things that needn't be tried, grown in place.
+            more: The things to start from: a newly tried one, or all of them when a new map was found. Grown.
             swaps: The ways to swap that have been found.
 
         Returns:
             None.
         """
-        more = list(done)
         for node in more:  # it grows while it's walked
             for swap in swaps:
                 other = swap.get(node, node)
