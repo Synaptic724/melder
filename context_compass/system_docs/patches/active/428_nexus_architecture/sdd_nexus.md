@@ -123,14 +123,17 @@ The compiler stays the only place that turns rules into answers. It gains what i
 **A fetch.** command -> view ("is this spell open?") -> yes: the live object; no: the refusal. Nothing else is asked.
 
 **A change of rules.** commit -> every linked Rift closes its gate and waits -> new compiled answers and new views
-are swapped in together -> gate opens. A call runs wholly before or wholly after.
+are swapped in together -> each gate goes back to what it was. A call runs wholly before or wholly after. This
+happens also while Nexus is switched off. (Today an open room then keeps the old rules, and a gate that somebody
+closed by hand is opened again: `canvases/nexus_core.md`, 1 and 2.)
 
 **A call on a held object.** `execute_target_method("add")` -> view: may `add` be read? -> read -> may it be called? ->
 call. An object that the room holds stays held when its spell is closed later. (Decision 3.)
 
 **Code in a codegen room.** Code reaches the world through the same commands, so the view applies to it. The codegen
-rules (imports, builtins, dunder names) apply to the code itself. What code does with a live object that it holds
-isn't bound (#338).
+rules (imports, builtins, dunder names) apply to the code itself. A permission such as a nested run is asked by the
+command that runs code, under whatever name it's called. (Today `codegen` refuses a nested run and `command` allows
+it: `canvases/nexus_room_code.md`, 15.) What code does with a live object that it holds isn't bound (#338).
 
 **Research.** The research record is read through a reader that is given the room's reach: which versions, and whose
 code. Every research command reads through it. No command filters an answer itself. (Decision 4.)
@@ -140,7 +143,9 @@ code. Every research command reads through it. No command filters an answer itse
 - A view is made with the compiled answers, doesn't change, and is swapped with them under the Rift's gate. So many
   threads read it without a lock.
 - Records are read from a copy taken in one step, because a world changes beside the reader.
-- No lock of Nexus is held while agent code runs (as today for the target commands).
+- No lock that a command takes is held while agent code runs, and the order of the locks is written down. Today a
+  code room holds its engine lock while a script runs, and the script and a check from a second agent can stop each
+  other for good (`canvases/nexus_room_code.md`, 3; rerun by the architect on 2026-12-30).
 
 | Who | Owns, and cleans | Borrows | When |
 | --- | --- | --- | --- |
@@ -160,6 +165,8 @@ code. Every research command reads through it. No command filters an answer itse
 | The viewer reads published records directly in places | The viewer reads the view |
 | Research commands read every world of the process | They read the room's reach |
 | Each room kind is a class that repeats the call frame | A room kind is a set of commands behind one invoker |
+| A change of rules skips open rooms while Nexus is off | Every open room gets it, and gates stay as they were |
+| A script and a waiting check can stop each other for good | No command's lock is held while agent code runs |
 
 **melder_1's unshipped branch** already works out several of these answers and filters the viewer's records: that is
 the seed of the room view and of the source cutting. What would change is where its checks sit: in the view and the
@@ -189,6 +196,7 @@ Public names don't change in any step.
   comes from the sets, so a new one is covered the day it's added.
 - A sweep of every view and research answer for hidden ids, names and code.
 - Rules changed while commands run: each call is wholly old or wholly new.
+- A script calls commands while other threads check, validate and change rules: nobody waits for good.
 - Unrestricted worlds: answers as before; warm melds timed before and after.
 - Cleanup: nothing of a room is held after its Rift ends.
 
