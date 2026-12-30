@@ -163,7 +163,9 @@ code. Every research command reads through it. No command filters an answer itse
 
 - A view is made with the compiled answers, doesn't change, and is swapped with them under the Rift's gate. So many
   threads read it without a lock.
-- Records are read from a copy taken in one step, because a world changes beside the reader.
+- The list of records is copied in one step, because a world changes beside the reader. The copy holds the same
+  records, and one is cleared when it's replaced or removed, also while it's read. So a reader takes the record's own
+  lock, or treats a cleared record as gone. It never raises.
 - No lock that a command takes is held while agent code runs, and the order of the locks is written down. Today a
   code room holds its engine lock while a script runs, and the script and a check from a second agent can stop each
   other for good (`canvases/nexus_room_code.md`, 3; rerun by the architect on 2026-12-30).

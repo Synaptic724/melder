@@ -26,11 +26,11 @@ program may still call `refresh_runtime_projections()`; it just isn't needed. Th
 | --- | --- | --- |
 | Live | A spell is bound after a room linked the world. The room's next listing has it, and a capability room can fetch it. A static room shows it once it has a live object | new |
 | Live | A capability room opens a scope and takes something in it with its next call. It works | new |
-| Judged | The same as the first, with the new spell hidden or closed by a rule. It doesn't show, and fetching it is refused | new |
+| Judged | The same as the first, with the new spell hidden by a view rule: no listing shows it. With commands closed for its world or conduit: nothing fetches it. (That a hidden spell gives no live object is signed and not built, and isn't part of this change) | new |
 | Gone | A spell, or a root conduit, ends after the link. Listings succeed and leave it out; asking for it says that it isn't there | new |
 | Rules change | A rule is added while the room is open. The next call follows it, as today | stays |
 | Threads | One thread binds and ends spells while others read in the room. No read raises, and each shows the spell or doesn't | new |
-| Cost | A room call takes the same time with 10 and with 1,000 spells in the world. A warm meld outside rooms isn't slower | new |
+| Cost | A call on one spell or conduit takes the same time with 10 and with 1,000 spells in the world, and a listing grows only with what it lists. A warm meld outside rooms isn't slower | new |
 
 ## From which day it counts
 
