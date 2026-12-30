@@ -1782,20 +1782,21 @@ spell type, disposal matching and Nexus publication read it - and is no longer h
 `sys.implementation.cache_tag` and the target's encoding: a class is its module, qualname, metaclass and bases and, per
 class of its MRO, its own namespace digest (standard-library classes named, installed third-party classes named by
 distribution version - decision B - any other digested); a namespace is every entry but interpreter bookkeeping
-(`__doc__`, `__dict__`, `__weakref__`, `__firstlineno__`, `__static_attributes__`, `__annotations_cache__`;
-`__annotate_func__` while None), sorted; a function is its code digest (the deoptimized instruction stream with the
-constants it loads, in first-load order, the argument counts, flags without CO_HAS_DOCSTRING, the name tables and the
-exception table - no line numbers, docstring or file path), its defaults, its annotate function, its closure values and
-type parameters; an existing object of application code with Python-visible state is its class's digest plus its slots
-and `__dict__` by value; a bound method, partial, enum member, scalar, container or builtin is encoded as a value; an
-object of an installed third-party class is its type, distribution version and address-free repr; anything else its type
-and address-free repr. So a method body, a parameter, a default, a class-level value, a decorator's code, a captured
-value, a renamed local or a base class's code moves the id, and a docstring, a comment, a blank line, member order or
-specialization never does. Code-object digests are memoized per digest, weakly keyed; classes and objects are encoded at
-each call, as they are then. The digest never raises for a target (an unknown value is `opaque:<type>`, see below for
-depth) and runs no target code but `repr()` of a target with no Python-visible state, of a value type's object or of an
-installed third-party object. `spell_id_inspector(spell)` takes the target (its binding keywords and managed checks are
-removed), with the Aether's `InstalledPackages` as an option, and builds a fresh digest per call. Since 0.2.8374 (GitHub
+(`__doc__`, `__dict__`, `__weakref__`, `__firstlineno__`, `__static_attributes__`, `__annotations_cache__`,
+`__slotnames__`; `__annotate_func__` while None), sorted; a function is its code digest (the deoptimized instruction
+stream with the constants it loads, in first-load order, the argument counts, flags without CO_HAS_DOCSTRING, the name
+tables and the exception table - no line numbers, docstring or file path), its defaults, its annotate function, its
+closure values and type parameters; an existing object of application code with Python-visible state is its class's
+digest plus its slots and `__dict__` by value; a bound method, partial, enum member, scalar, container or builtin is
+encoded as a value; an object of an installed third-party class is its type, distribution version and address-free repr;
+anything else its type and address-free repr. So a method body, a parameter, a default, a class-level value, a
+decorator's code, a captured value, a renamed local or a base class's code moves the id, and a docstring, a comment, a
+blank line, member order or specialization never does. Code-object digests are memoized per digest, weakly keyed;
+classes and objects are encoded at each call, as they are then. The digest never raises for a target (an unknown value
+is `opaque:<type>`, see below for depth) and runs no target code but `repr()` of a target with no Python-visible state,
+of a value type's object or of an installed third-party object. `spell_id_inspector(spell)` takes the target (its
+binding keywords and managed checks are removed), with the Aether's `InstalledPackages` as an option, and builds a fresh
+digest per call. Since 0.2.8374 (GitHub
 #409, #411, #554, #555) each thing is read once (`bind/code_walk.py:CodeWalk`), one after the other, so there is no
 limit to the depth for data, enum members, descriptors, partials and type parameters; a circle is written `circle:` by
 its wiring (`CircleShape`), not `cycle:`, so two different circles get two ids; `__slotnames__` doesn't count; and at
@@ -1815,8 +1816,8 @@ requirement); each binding now has its own store key ("The store key", above). S
 the elastic pool's five retention settings, each hashed only when set, so a binding that sets none keeps its hash
 (Elastic retention settings, below).
 EVIDENCE: `src/melder/aether/spellbook/bind/spell_code_digest.py:SpellCodeDigest.spell_id`,
-`SpellCodeDigest._target_encoding`, `SpellCodeDigest._class_digest`, `SpellCodeDigest._namespace_digest`,
-`SpellCodeDigest._function_digest`, `SpellCodeDigest._code_digest`,
+`SpellCodeDigest._target_encoding`, `SpellCodeDigest._read_class`, `SpellCodeDigest._read_namespace`,
+`SpellCodeDigest._read_function`, `SpellCodeDigest._code_digest`,
 `src/melder/aether/spellbook/bind/bind.py:Bind.__init__`, `Bind.cleanup`, `Bind._bind_logic`,
 `Bind.spell_id_inspector`, `src/melder/aether/spellbook/bind/binding_manifest.py:BindingManifest.build`,
 `BindingManifest.describe` and `src/melder/aether/spellbook/spell.py:Spell.binding_manifest`, `Spell.binding_hash`.
@@ -9456,7 +9457,7 @@ Invariants/Guarantees:
   annotations.
   EVIDENCE:
   - src/melder/aether/spellbook/spell_compiler/spell_examiner/strategies/binding_profile_strategy.py:148-192
-  - `src/melder/aether/spellbook/bind/spell_code_digest.py:SpellCodeDigest._namespace_digest` (the annotate
+  - `src/melder/aether/spellbook/bind/spell_code_digest.py:SpellCodeDigest._read_namespace` (the annotate
     function since 0.2.8257; the fingerprint read the keys until then)
 - Binding profiles carried the fingerprint text beside the display text (2026-09-26; removed at 0.2.8257 with
   the fingerprint, their only reader): `fingerprint_repr` on
@@ -9472,7 +9473,7 @@ Failure Modes:
   keep names unbound at runtime. A class whose annotations cannot be read at all (not a NameError) still binds with
   `{}`.
   EVIDENCE:
-  - `src/melder/aether/spellbook/bind/spell_code_digest.py:SpellCodeDigest._function_digest` (the fingerprint's
+  - `src/melder/aether/spellbook/bind/spell_code_digest.py:SpellCodeDigest._read_function` (the fingerprint's
     repr text until 0.2.8257)
   - src/melder/aether/spellbook/spell_compiler/spell_examiner/strategies/binding_profile_strategy.py:148-192
 

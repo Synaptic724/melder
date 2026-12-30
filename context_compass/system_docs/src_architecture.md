@@ -2085,8 +2085,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `ULID_Factory.is_ulid` answers a non-str False before decoding. `|` in docstrings is not covered (left for later by
   the owner).
   EVIDENCE: `tests/unit/architecture_and_design/test_source_follows_the_code_rules.py:SourceTypingRules`,
-  `src/melder/aether/spellbook/bind/spell_code_digest.py:SpellCodeDigest._class_digest`,
-  `SpellCodeDigest._function_digest`,
+  `src/melder/aether/spellbook/bind/spell_code_digest.py:SpellCodeDigest._read_class`,
+  `SpellCodeDigest._read_function`,
   `src/melder/nexus/rift/command_system/command_catalog.py:CommandCatalog._read_text_signature` and
   `src/melder/utilities/helpers/ulid_factory.py:ULID_Factory.is_ulid`.
 
@@ -3140,7 +3140,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `typing.NamedTuple` class holds through `__orig_bases__` - and two patch releases are UNKNOWN (see Unknowns). Open:
   S3's binding-change verb and revalidation marks are parked (STORY-2026-10-18-revalidate_on_binding_change). EVIDENCE:
   `src/melder/aether/spellbook/bind/spell_code_digest.py:SpellCodeDigest.spell_id`, `SpellCodeDigest._target_encoding`,
-  `SpellCodeDigest._class_digest`, `SpellCodeDigest._code_digest`,
+  `SpellCodeDigest._read_class`, `SpellCodeDigest._code_digest`,
   `src/melder/aether/spellbook/bind/binding_manifest.py:BindingManifest.build`,
   `src/melder/aether/spellbook/bind/bind.py:Bind._bind_logic`, `Bind.spell_id_inspector`,
   `src/melder/aether/spellbook/spell.py:Spell.binding_hash`,
