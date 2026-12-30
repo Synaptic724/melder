@@ -19,9 +19,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8373"
-SOURCE_SHA256 = "06d3fcfe4bbdd8ab2fb4a7ec5f0641e728c59953f034edbfeeca42133e841504"
-MARKED_COUNT = 491
+BUILT_FOR_VERSION = "0.2.8374"
+SOURCE_SHA256 = "b2159862cd91be2e619179016ca1d04fd6ca22266022ec58c4bf4f5c08f1a71e"
+MARKED_COUNT = 493
 EXEMPT_COUNT = 142
 PENDING_COUNT = 19
 
@@ -163,6 +163,8 @@ AGENT_METADATA = {
     ('melder.aether.conduit.spell_space.spell_space_thread_state', '_SpellSpaceLocal'): ('internal', 'access: internal. Per-thread spellspace storage for one `SpellSpaceThreadState`. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.spellbook.bind.bind', 'Bind'): ('internal', 'access: internal. Spellbook registration gateway for classes, callables, and concrete objects. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.spellbook.bind.binding_manifest', 'BindingManifest'): ('public', "access: public. How a spell is bound - address, existence, disposal order, resolvable, managed settings - with its own SHA256 (`binding_hash`), separate from the spell_id, which is the object's code. Read it from `spell.binding_manifest`; `describe()` gives the fields and the hash as plain data."),
+    ('melder.aether.spellbook.bind.code_walk', 'CircleShape'): ('internal', 'access: internal. The wiring text of a circle for a spell_id: equal only for equal wiring.'),
+    ('melder.aether.spellbook.bind.code_walk', 'CodeWalk'): ('internal', 'access: internal. Reads everything behind one spell_id once, and writes circles by their wiring.'),
     ('melder.aether.spellbook.bind.installed_packages', 'InstalledPackage'): ('internal', 'access: internal. The version and the files of one installed package. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.spellbook.bind.installed_packages', 'InstalledPackages'): ('internal', 'access: internal. Which installed package a module comes from, for the spell_id of a class from a library. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.spellbook.bind.scan', 'Scan'): ('public', 'access: public. Deferred registration. Pass ONE module to Spellbook.scan(...) and it binds objects decorated with scan_bind. Module-only - no package traversal - and re-exports are rejected by __module__ check.'),
@@ -801,6 +803,8 @@ CLASS_BASES = {
     ('melder.aether.conduit.spell_space.spell_space_thread_state', 'SpellSpaceThreadState'): ('Cleanable',),
     ('melder.aether.conduit.spell_space.spell_space_thread_state', '_SpellSpaceLocal'): ('local',),
     ('melder.aether.spellbook.bind.bind', 'Bind'): ('Cleanable',),
+    ('melder.aether.spellbook.bind.code_walk', 'CircleShape'): ('Cleanable',),
+    ('melder.aether.spellbook.bind.code_walk', 'CodeWalk'): ('Cleanable',),
     ('melder.aether.spellbook.bind.installed_packages', 'InstalledPackage'): ('NamedTuple',),
     ('melder.aether.spellbook.bind.installed_packages', 'InstalledPackages'): ('Cleanable',),
     ('melder.aether.spellbook.bind.scan', 'Scan'): ('Cleanable',),

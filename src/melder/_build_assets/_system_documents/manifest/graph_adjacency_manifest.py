@@ -13,7 +13,7 @@ Regenerate with:
     python src/melder/_build_assets/_build_asset_runner.py
 """
 
-BUILT_FOR_VERSION = "0.2.8373"
+BUILT_FOR_VERSION = "0.2.8374"
 NODE_COUNT = 1271
 EDGE_COUNT = 1493
 WHY_COUNT = 1022

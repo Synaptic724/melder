@@ -14,9 +14,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8373"
-SOURCE_SHA256 = "06d3fcfe4bbdd8ab2fb4a7ec5f0641e728c59953f034edbfeeca42133e841504"
-ENTRY_COUNT = 652
+BUILT_FOR_VERSION = "0.2.8374"
+SOURCE_SHA256 = "b2159862cd91be2e619179016ca1d04fd6ca22266022ec58c4bf4f5c08f1a71e"
+ENTRY_COUNT = 654
 
 ENTRIES = (
     ('melder.aether.aether', 'Aether'),
@@ -157,6 +157,8 @@ ENTRIES = (
     ('melder.aether.conduit.spell_space.spell_space_thread_state', '_SpellSpaceLocal'),
     ('melder.aether.spellbook.bind.bind', 'Bind'),
     ('melder.aether.spellbook.bind.binding_manifest', 'BindingManifest'),
+    ('melder.aether.spellbook.bind.code_walk', 'CircleShape'),
+    ('melder.aether.spellbook.bind.code_walk', 'CodeWalk'),
     ('melder.aether.spellbook.bind.installed_packages', 'InstalledPackage'),
     ('melder.aether.spellbook.bind.installed_packages', 'InstalledPackages'),
     ('melder.aether.spellbook.bind.scan', 'Scan'),
