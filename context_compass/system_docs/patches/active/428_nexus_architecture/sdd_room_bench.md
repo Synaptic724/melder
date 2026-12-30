@@ -13,46 +13,51 @@ the next, every call costs it time, and it can't guess a signature that it wasn'
 **This is the main way in.** People will reach what they put into Melder through these rooms (the owner, 2026-12-30),
 so each room is worked out on its own: static first, then capability, then code.
 
-## Static: an endpoint that nobody had to write
+## The way in: one line in, one answer out
 
-A static room is for looking into a running system, and for calling a few methods. It's like an endpoint, except that
-no API has to be written: the rules say what answers, and they can be changed while the room is open. It's the room
-with the least risk (the owner, 2026-12-30).
+An agent works from a command line or an API: a line of names and plain values goes in, and text comes back. The room
+stays in the running program, so what it holds stays between lines. Melder's part is the verbs; the shell or the API
+on top belongs to whoever hosts the program. Only text crosses, so no object leaves the room.
+
+## Static: a small surface
+
+A static room is the room with the least risk: a restricted surface onto a running system, set by rules that can be
+changed while it's open (the owner, 2026-12-30). It can be used like an endpoint that nobody had to write, and it
+isn't only that.
 
 | Verb | What it does |
 | --- | --- |
-| `look()` | What is alive here |
-| `show(spell)` | What may be read and called, with arguments, and what isn't allowed |
-| `read(spell, attribute)` | One value |
-| `call(spell, method, ...)` | One method |
+| `look` | What is alive here, and what is held |
+| `show Oven` | What may be read and called, with arguments, and what isn't allowed |
+| `read Oven.celsius` | One value |
+| `call Oven.preheat celsius=180` | One method |
+| `take Oven as oven`, `drop oven` | Keep a name for an object that exists; `@oven` passes it to a method |
 
-- **One call in, data out.** Nothing is taken, held or targeted first.
-- **Nothing is handed out.** A result that isn't plain data is named by its type. So a rule about a member holds in
-  full: the agent never has the object to get round it.
-- **Nothing is created** (D52). A method that is allowed may change what is inside an object that exists.
-- **The rules are asked on every call,** so a change counts from the next call.
+- **The surface is what the rules allow,** and nothing else answers.
+- **Nothing is created** (D52). An allowed method may change what is inside an object that exists.
+- **The rules are asked on every line,** so a change counts from the next line.
+- **A result that isn't plain data is held under a name,** and the answer gives the name and its type.
 
-Simulated on 2026-12-30 over a real static room, with real rule changes. The four verbs were stand-ins that ask the
-member rules that are saved, which no room does today.
+Simulated on 2026-12-30: one command on each line of standard input, over a real static room with real rule changes.
+The verbs were stand-ins that ask the member rules that are saved, which no room does today. `take` wasn't simulated
+in this run.
 
 ```text
-> look()
-  alive here: Oven
-> show("Oven")
-  read: celsius
-  call: preheat(celsius: int) -> str
-  self_clean: not allowed in this room
-> call("Oven", "preheat", celsius=180)
-  ok: 'at 180 C'
-> read("Oven", "celsius")
-  ok: 180
-> call("Oven", "self_clean")
+peek> look
+  Oven
+peek> show Oven
+  read celsius
+  call preheat celsius=<int>
+  no   self_clean
+peek> call Oven.preheat celsius=180
+  ok "at 180 C"
+peek> read Oven.celsius
+  ok 180
+peek> call Oven.self_clean
   no: self_clean is not allowed in this room
-# the owner of the program denies preheat while the room is open
-> call("Oven", "preheat", celsius=220)
+# the program's owner denies preheat while the room is open
+peek> call Oven.preheat celsius=220
   no: preheat is not allowed in this room
-> read("Oven", "celsius")
-  ok: 180
 ```
 
 ## Capability: a workbench
@@ -114,13 +119,13 @@ take a potato in it again:    Potato
 
 ## How it fits what is there
 
-The verbs are added beside today's commands. Nothing is removed or renamed. A static room that hands nothing out is a
-policy that's already signed (live objects closed); only whether it's the normal way is new.
+The verbs are added beside today's commands. Nothing is removed or renamed, and a program that uses the commands from
+Python still gets live objects, as today. A rule about a member holds over the line-in way, because no object leaves.
 
 ## Open
 
-- Static: is handing nothing out the normal way? Proposed: yes.
 - Capability: does a room see at once what it creates itself? Proposed: yes. What the application adds is a separate
   question.
 - Whether several calls can be sent in one go, as a list of steps without code, stopping at the first failure.
 - The code room, after these two.
+

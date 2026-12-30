@@ -126,7 +126,7 @@ Each command is one unit: its name and arguments, and one body that works on the
 
 ### How an agent works in a static or capability room
 
-A static room is an endpoint: a call goes in and data comes out. A capability room is a workbench, where an agent holds
+A static room is a small surface that can be used like an endpoint. A capability room is a workbench, where an agent holds
 what it makes, under names. The verbs, two simulated sessions and what today's rooms can't do are in
 `sdd_room_bench.md`.
 
