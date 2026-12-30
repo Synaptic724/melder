@@ -60,11 +60,22 @@ New statements under "Promises".
 | 7 | The lender blocks two spells of an index. A borrower of the index gets the others, and those two not. | New |
 | 5 | The spell is transferred, and the world is saved and loaded. The index is still blocked. | New |
 
-## Whitelisting one spell, not designed yet
+## Whitelisting single spells
 
-There is none today: only the policy `whitelist_all`, for a whole conduit. The owner: a lender can whitelist a
-specific spell, and a spell that is both whitelisted and blocked is refused with an error. **Not settled:** what a
-whitelisted spell gets through that it couldn't otherwise.
+There is none today: only the policy `whitelist_all`, for a whole conduit. A whitelist is the other way around
+from a block: a lender that lends nothing, with exceptions.
+
+| # | It will say | Whose |
+| --- | --- | --- |
+| 8 | A lender that is `block_all` can whitelist single spells. Those can be borrowed, and nothing else of it. | the owner |
+| 9 | A spell that is both whitelisted and blocked is refused with an error. | the owner |
+| 10 | A whole index can be whitelisted the same way, by any of its ids. | *proposed* |
+| 11 | The exception only opens lending: the conduit can be linked for it, and otherwise stays `block_all`. | *proposed* |
+
+| Promise | The check that fails when it's broken, with the expected results | New, changed or gone |
+| --- | --- | --- |
+| 8 | A `block_all` lender whitelists one spell. A borrower can borrow that one, and no other. Borrow all gives it alone. | New |
+| 9 | Whitelist a blocked spell, or block a whitelisted one. Each raises, and nothing changes. | New |
 
 ## Why
 
