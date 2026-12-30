@@ -55,8 +55,8 @@
   - A borrower never gets more than the spell's own permission, except under `whitelist_all` (*published*). `block`
     is nothing that somebody can ask for, so a pull that asks for it is refused (*proposed*). *Not kept today:*
     #422, and under `default` too, for a spell whose own permission is `create` or `read` (run, #437). An index link
-    lends no version whose own permission is too small (*proposed*). While such a version is active, the borrower
-    has nothing in its place, and the error says why. *Not kept today* (canvas 2).
+    lends no version whose own permission is too small (the owner, 2026-12-30, D90). While such a version is
+    active, the borrower has nothing in its place, and the error says why. *Not kept today* (canvas 2).
   - When a conduit ends, letting go of its links takes nothing out of its store before it has been disposed
     (D11). At the end of a frame, a borrower ends before its lender, so each consumer is closed while what it
     uses is still open. In a ring of borrowers, one of them ends after what it uses (the owner, 2026-12-29,
@@ -342,7 +342,7 @@ For **"with `read`, a borrower can only use what is there"** (*published*, not k
     is refused every time. With `create`, all of it works. *Today*, all of it works with `read`, too. *Open,* until
     the owner has answered.
 
-For **"an index link lends no version whose own permission is too small"** (*proposed*):
+For **"an index link lends no version whose own permission is too small"** (D90):
 
 14. An index has an active version that was bound with `create`, and a parked one with `block`. The borrower links
     the index with `create`, and the lender notches to the second one. The borrower's next meld is refused, and the

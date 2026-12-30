@@ -468,6 +468,16 @@ A leave, join, election or unelection that meets the deletion of its cluster is 
 changes nothing. One that started first finishes first. Turned down: a leave that waits and returns quietly.
 The price: whoever leaves at that moment has to handle an error. *Not built yet.*
 
+### D90. A borrowed index hands over no version that the lender blocks
+
+2026-12-30, #565. For ConduitWard.
+
+An index link lends no version whose own permission is too small, also when the version comes later. While such
+a version is active, the borrower has nothing in its place, and the error says why. A lender that is
+`whitelist_all` still lends everything. Turned down: leaving it, by which a blocked version reaches the
+borrower. The price: a notch to a blocked version takes the spell away from the borrowers of the index until it's
+taken back. *Not built yet.*
+
 ## Marks and checks
 
 ### D34. A Book has one flag for "a check is owed"
