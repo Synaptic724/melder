@@ -22,6 +22,7 @@ canvas shows how each of its objects ends (D57). The six that are there get it w
 | Nexus, the whole | [nexus.md](nexus.md) | #430 | Not yet | | Not yet |
 | Nexus access rules | [nexus_access_rules.md](nexus_access_rules.md) | #449 | Not yet | | Not yet |
 | Nexus Rift and rooms | [nexus_rooms_and_commands.md](nexus_rooms_and_commands.md) | #450 | Not yet | | Not yet |
+| Nexus room commands | [nexus_commands.md](nexus_commands.md) | #450 | Not yet | | Not yet |
 | Nexus core and what it publishes | [nexus_core.md](nexus_core.md) | #448 | Not yet | | Not yet |
 | Nexus views | [nexus_views.md](nexus_views.md) | #451 | Not yet | | Not yet |
 | Nexus room code | [nexus_room_code.md](nexus_room_code.md) | #452 | Not yet | | Not yet |
