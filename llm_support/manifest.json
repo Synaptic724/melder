@@ -2,13 +2,13 @@
   "corpora": {
     "other": {
       "bundle": {
-        "bytes": 4108824,
-        "lines": 88395,
+        "bytes": 4109392,
+        "lines": 88404,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "778c6740a583e18ea6e5ff9d23ab011ead7724500c96243f08e5a5752e0436da"
+        "sha256": "78a7561b79461b3efb87381e123e9cb66c5a788dc88b59925d3bf0f929910171"
       },
-      "content_bytes": 3859369,
-      "content_lines": 84813,
+      "content_bytes": 3859937,
+      "content_lines": 84822,
       "file_count": 447,
       "files": {
         ".gitattributes": {
@@ -2664,9 +2664,9 @@
           "source_encoding": "utf-8"
         },
         "release_docs/next_version_release.md": {
-          "content_bytes": 91856,
-          "content_lines": 1299,
-          "content_sha256": "c1f64d0b92d116fa83be0a14d5c0e6532070bbc300c563618e98885f4157b51b",
+          "content_bytes": 92424,
+          "content_lines": 1308,
+          "content_sha256": "fb2857876cf89e82086e925ce8d5ff29687672918ba411a5e1f12ba5cb17f863",
           "source_encoding": "utf-8"
         },
         "requirements.txt": {
@@ -2698,19 +2698,19 @@
         "bytes": 75469,
         "lines": 469,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "6300fd378173ede55cf4c19e8532297523db849e7c4ba1b186c1a0151b82be58"
+        "sha256": "f408f3ab1ea156f88ab67ba04454a2256595886e5071411e7b9a711e44551128"
       },
-      "source_fingerprint": "68b30c7532c66e46e59dac1715eb6f2ea81c2488e805a1c414a4a1bb612d6a1e"
+      "source_fingerprint": "0652a03c1788d1a70da4f3df6e6bf02438338e8f69c0cdaf2000667c1afbed28"
     },
     "src": {
       "bundle": {
-        "bytes": 13104234,
-        "lines": 318542,
+        "bytes": 13109556,
+        "lines": 318655,
         "path": "llm_support/llm_full_src.txt",
-        "sha256": "027a7a946871df671c109414080198cfed8e70a1cd50b7d9e9edf6f5af85a882"
+        "sha256": "9c091c56cffd9ce929d7fb99ba42937868791050d1a96cbaf8a48671052d5b00"
       },
-      "content_bytes": 12738304,
-      "content_lines": 313696,
+      "content_bytes": 12743626,
+      "content_lines": 313809,
       "file_count": 605,
       "files": {
         "src/melder/__architecture__.py": {
@@ -2764,7 +2764,7 @@
         "src/melder/__version__.py": {
           "content_bytes": 316,
           "content_lines": 12,
-          "content_sha256": "40b064a2240d1f8d8f1b494dd38b941e3d84706db06ac9f1742b6137cfc15d62",
+          "content_sha256": "744bcc8ebb843f0f28711f0c526a69bd745a450918b4f26c0efee70fbda09c0e",
           "source_encoding": "utf-8"
         },
         "src/melder/_build_assets/_agent_documentation/_builder.py": {
@@ -3344,9 +3344,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/aether/conduit/conduit_ward/conduit_ward.py": {
-          "content_bytes": 228595,
-          "content_lines": 4946,
-          "content_sha256": "ea1e4da12938fa0d6887a341ae76568d97af70dabfb39c4c9ccd3a9df2a161e5",
+          "content_bytes": 231236,
+          "content_lines": 5009,
+          "content_sha256": "aade7a5092ed7d37c1a4af664c25992bd50a7ada93ee3b863fef47c25f7fcb36",
           "source_encoding": "utf-8"
         },
         "src/melder/aether/conduit/conduit_ward/contract/borrow_all_way.py": {
@@ -5024,9 +5024,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/crystal_loader_system/restore_engine.py": {
-          "content_bytes": 154973,
-          "content_lines": 3658,
-          "content_sha256": "9b46cc9b00d2773b024ce2676310689a911a4221959919aa42d956a12a48019a",
+          "content_bytes": 156789,
+          "content_lines": 3694,
+          "content_sha256": "0748de965d7170569a0108dee39c59b84695bc73778a58d07ddc20dbb55583fe",
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py": {
@@ -5036,9 +5036,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/crystallizer.py": {
-          "content_bytes": 133279,
-          "content_lines": 3280,
-          "content_sha256": "f6bf0364eaad774da7b5984a0400795db67a5f1f4b6cc2999822757435ee7e28",
+          "content_bytes": 133391,
+          "content_lines": 3282,
+          "content_sha256": "de89a5b475c091b71cf47ccd5a5d9eb19d30415a4adce79bd8a156c2df80fccc",
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/crystals/aether_crystal.py": {
@@ -5066,9 +5066,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/crystals/contract_crystal.py": {
-          "content_bytes": 9582,
-          "content_lines": 244,
-          "content_sha256": "5f9405d17284e354bf5e6d1c931cd40ab75a565320e1535f29f912d7eb618f6b",
+          "content_bytes": 10028,
+          "content_lines": 253,
+          "content_sha256": "f3fa0831678db7ad4bf5e6ed00d2127f8a8b1e51b9f41776102db61ab508462c",
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/crystals/crystallizer_crystal.py": {
@@ -5132,9 +5132,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/persistence/record_version.py": {
-          "content_bytes": 13101,
-          "content_lines": 260,
-          "content_sha256": "af3a404ef785b5468c623a0514689b96f9e4e9236e893b1da116904616408e76",
+          "content_bytes": 13408,
+          "content_lines": 263,
+          "content_sha256": "e52d12cad3c6e70db80f0de36d345b8df3d3cd7a15b4597e3a2ee597bde95879",
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/synthetic_module.py": {
@@ -6345,23 +6345,23 @@
         }
       },
       "index": {
-        "bytes": 118348,
+        "bytes": 118349,
         "lines": 627,
         "path": "llm_support/llm_full_src_index.md",
-        "sha256": "599fca4b343d045dd2167d476721a59e76abfabce232a607ea53d806b367273a"
+        "sha256": "a67e725bb643bef079fd8e2fb7ef7b766b0d58e8eaf92da3f50a6904259cb9ba"
       },
-      "source_fingerprint": "eaccd0ef1b31e922572c8cf4d1814d276c16368cf9f5019ffa1976fded5a6e5b"
+      "source_fingerprint": "87b2619dbe76b3d69cce2e601baded412993297123a7469755de87e273d9b10c"
     },
     "tests": {
       "bundle": {
-        "bytes": 17085980,
-        "lines": 451175,
+        "bytes": 17103145,
+        "lines": 451590,
         "path": "llm_support/llm_full_tests.txt",
-        "sha256": "41faa471e835031a5de33145565b2802fd5f6e8b5f9e4ab2d8368caaf20ccd26"
+        "sha256": "daf0a87b24ad714d05177bd6b6de5b232fb1aefb41a659d0eb55b0b98afba472"
       },
-      "content_bytes": 16246058,
-      "content_lines": 440169,
-      "file_count": 1375,
+      "content_bytes": 16262615,
+      "content_lines": 440576,
+      "file_count": 1376,
       "files": {
         "tests/_annotation_audit_support.py": {
           "content_bytes": 29598,
@@ -10050,7 +10050,7 @@
         "tests/integration/melder/crystallizer/test_nexus_config_enum_persistence_657.py": {
           "content_bytes": 3940,
           "content_lines": 99,
-          "content_sha256": "1271e6d14493d1b6cd38e07c32e3698af045327223f12e0cff2da5f6ef142603",
+          "content_sha256": "8ffadf0b04050857d0264c0840e7ea61f538502d465bcb24cd39c73ace692a47",
           "source_encoding": "utf-8"
         },
         "tests/integration/melder/crystallizer/test_one_file_program_restart_integration.py": {
@@ -10123,6 +10123,12 @@
           "content_bytes": 13561,
           "content_lines": 306,
           "content_sha256": "a1d6991139cfaced220607afad7ed52592eca515685ae2d58b88c8b115aecb51",
+          "source_encoding": "utf-8"
+        },
+        "tests/integration/melder/crystallizer/test_restore_pulled_links_integration.py": {
+          "content_bytes": 15591,
+          "content_lines": 381,
+          "content_sha256": "c091c60973bc71be521233371431bd9edd89307e04d94deb4c8dec6c9084d670",
           "source_encoding": "utf-8"
         },
         "tests/integration/melder/crystallizer/test_restore_sealed_aether_regime_integration.py": {
@@ -12682,9 +12688,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/crystallizer/persistence/test_contract_crystal.py": {
-          "content_bytes": 4368,
-          "content_lines": 127,
-          "content_sha256": "3e3c6d0d50ec538e9c91586514d59edac0239a0c88b8685dc3d9392d6466a969",
+          "content_bytes": 5232,
+          "content_lines": 153,
+          "content_sha256": "60c34c51b582bc7fcfa31e6d67d09060725c57159974cbb3148ddfe30e3c207c",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/crystallizer/persistence/test_crystallizer_cache.py": {
@@ -12754,9 +12760,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/crystallizer/persistence/test_record_version_and_json_contract.py": {
-          "content_bytes": 13876,
+          "content_bytes": 13928,
           "content_lines": 364,
-          "content_sha256": "444c64552f5e502a8f01af3d7347c560eaae708833041d642ea28a2d3991e06b",
+          "content_sha256": "834135fabbfe54b1b14a7dd401dc58458ffbb95451810e138e560c8f2fb4f202",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/crystallizer/persistence/test_restore_engine.py": {
@@ -12844,9 +12850,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/crystallizer/test_spell_crystal_managed_options.py": {
-          "content_bytes": 11244,
+          "content_bytes": 11294,
           "content_lines": 234,
-          "content_sha256": "d50d2af7391a67c3632cc9eaaddab7013e07cd0b8cbf92bf40c63bc2e395658f",
+          "content_sha256": "e70fd823141e8432e696693564bfe25238e21676043a960aa72e967274659b74",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/crystallizer/test_synthetic_module.py": {
@@ -14615,12 +14621,12 @@
         }
       },
       "index": {
-        "bytes": 271846,
-        "lines": 1397,
+        "bytes": 272044,
+        "lines": 1398,
         "path": "llm_support/llm_full_tests_index.md",
-        "sha256": "e985b26c81aad9a5977e3fb6e8d6336e80918685ebab6a31b298e8c5bb6e2ba0"
+        "sha256": "83bf0db81605eafdef0d1fa72ee4e9a96e9cd768f25df198c7ecf5ebe1c749b1"
       },
-      "source_fingerprint": "fb9c7f27a99b0751f8d9d3af987bfa4a4f1f7eb7daead5c7ade863d2d2e6ada3"
+      "source_fingerprint": "4c5ff13d0cb1a0ae1318f1a9241deb653d8b1c16632cf15cffd1231a981c6103"
     }
   },
   "generator_sha256": "d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3",

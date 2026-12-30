@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: eaccd0ef1b31e922572c8cf4d1814d276c16368cf9f5019ffa1976fded5a6e5b
+SOURCE FINGERPRINT: 87b2619dbe76b3d69cce2e601baded412993297123a7469755de87e273d9b10c
 FILE COUNT: 605
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 40b064a2240d1f8d8f1b494dd38b941e3d84706db06ac9f1742b6137cfc15d62
+CONTENT SHA256: 744bcc8ebb843f0f28711f0c526a69bd745a450918b4f26c0efee70fbda09c0e
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8387"
+__version__ = "0.2.8388"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -60773,7 +60773,7 @@ END FILE: src/melder/aether/conduit/conduit_state/conduit_state.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/conduit_ward.py
-CONTENT SHA256: ea1e4da12938fa0d6887a341ae76568d97af70dabfb39c4c9ccd3a9df2a161e5
+CONTENT SHA256: aade7a5092ed7d37c1a4af664c25992bd50a7ada93ee3b863fef47c25f7fcb36
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -64686,7 +64686,8 @@ class ConduitWard(Cleanable):
         from their owning conduits. Each dependency detail is tagged with
         DetailReason.dependency and source=root_spell_id for reversible teardown.
         A link that has to be made for that is marked as made by a pull
-        (`Contract._made_by_a_pull`).
+        (`Contract._made_by_a_pull`). What a successful pull added is recorded for a
+        saved world (`_record_a_pull`, GitHub #579).
 
         Args:
             root_spell (Spell): The spell whose dependencies are linked.
@@ -64706,6 +64707,9 @@ class ConduitWard(Cleanable):
             return
 
         visited: set[str] = set()
+        # What a saved world needs of this pull: each contract it adds to, and whether it starts a link.
+        added_to: Dict[str, Contract] = {}
+        started_a_link = False
 
         def walk(dep_id: str) -> None:
             """
@@ -64716,7 +64720,9 @@ class ConduitWard(Cleanable):
                 - Contracts only non-local dependency owners.
                 - Recurses through transitive dependency spell ids discovered
                   on each newly contracted dependency spell.
+                - Notes each contract it shares over, and a link it starts.
             """
+            nonlocal started_a_link
             if dep_id in visited:
                 return
             visited.add(dep_id)
@@ -64741,6 +64747,7 @@ class ConduitWard(Cleanable):
                 if contract is None:
                     raise RuntimeError(f"Failed to create contract to owner of dependency '{dep_id}'.")
                 contract._made_by_a_pull = True
+                started_a_link = True
 
             # The root was compiled against `dep_id`; a notch may have parked that spell since. The
             # dependency is granted at the version its index has active now, in two explicit steps:
@@ -64774,6 +64781,7 @@ class ConduitWard(Cleanable):
             added_new_detail = self._share_for_root(
                 contract, owner_conduit._conduit_ward, detail, root_spell_id, added_shares,
             )
+            added_to[contract._id] = contract
 
             if added_new_detail:
                 borrower_conduit = contract._get_peer(owner_conduit._conduit_ward)._conduit
@@ -64792,6 +64800,61 @@ class ConduitWard(Cleanable):
 
         for dep in deps:
             walk(dep)
+        # Only after the whole walk: a pull that raises is taken back by the caller, and records nothing.
+        self._record_a_pull(added_to.values(), started_a_link=started_a_link)
+
+    def _record_a_pull(self, contracts: Iterable[Contract], *, started_a_link: bool) -> None:
+        """
+        Internal
+
+        Record what one pull added, so that a saved world holds it (GitHub #579).
+
+        Contract:
+            - Records each contract the pull shared over: a pull adds loans with owners the caller never named,
+              and nothing else records those.
+            - Records this conduit again when the pull started a link, because its record names what it linked to.
+            - Records nothing unless the crystallizer is recording, like every record.
+
+        Args:
+            contracts (Iterable[Contract]): The contracts the pull shared over.
+            started_a_link (bool): Whether the pull made one of them.
+
+        Returns:
+            None.
+
+        Threading:
+            - Runs inside the change that pulls; each contract is read under its own lock.
+        """
+        if started_a_link:
+            self._conduit._emit_conduit_twin()
+        for contract in contracts:
+            self._emit_contract_record(contract)
+
+    def _mark_made_by_a_pull(self, peer_conduit: Conduit) -> None:
+        """
+        Internal
+
+        Mark the link to `peer_conduit` as one that only a pull made, as a load found it saved (GitHub #579).
+
+        Contract:
+            - Ending a cluster goes by the mark: a link that only a pull made ends once it is empty.
+            - Records the contract again, so a world saved after the load keeps the mark.
+            - Does nothing when the two are not linked: a saved contract with no loan and no link.
+
+        Args:
+            peer_conduit (Conduit): The other side of the link.
+
+        Returns:
+            None.
+
+        Threading:
+            - For the load, after the links and loans are back.
+        """
+        contract = self._find_contract(peer_conduit)
+        if contract is None:
+            return
+        contract._made_by_a_pull = True
+        self._emit_contract_record(contract)
 
     def _preflight_contract_dependency_collisions(
             self,
@@ -186860,7 +186923,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/load_plan.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/restore_engine.py
-CONTENT SHA256: 9b46cc9b00d2773b024ce2676310689a911a4221959919aa42d956a12a48019a
+CONTENT SHA256: 0748de965d7170569a0108dee39c59b84695bc73778a58d07ddc20dbb55583fe
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -190070,6 +190133,9 @@ class RestoreEngine(Cleanable):
             lends them now. Contracts are
             independent of one another; the parallel driver runs one unit
             per contract behind its endpoints' (and link's) barriers.
+            A contract with a loan whose two sides aren't linked gets its
+            link first (`_link_for_saved_loans`), and a contract saved as
+            made by a pull is marked so again (GitHub #579).
 
         Args:
             contract_id:
@@ -190096,6 +190162,7 @@ class RestoreEngine(Cleanable):
             # The link of a `block_all` conduit was left out, so there is nothing to lend over (#422).
             self._report.add_shortfall("contract", contract_id, "contract_left_out_block_all")
             return
+        relinked = self._link_for_saved_loans(side_a, side_b, payload)
         for granter, granter_key, details_key in (
                 (side_a, "conduit_a_id", "details_a"),
                 (side_b, "conduit_b_id", "details_b"),
@@ -190169,6 +190236,38 @@ class RestoreEngine(Cleanable):
                     "index_subscription_reported_not_replayed: "
                     "{0}".format(subscription.get("index_id")),
                 )
+        # A save without the key is an older one, where only a link this load had to make is a pull's for certain.
+        if bool(payload.get("made_by_a_pull", relinked)):
+            side_a._conduit_ward._mark_made_by_a_pull(side_b)
+
+    def _link_for_saved_loans(self, side_a: Conduit, side_b: Conduit, payload: Dict[str, object]) -> bool:
+        """
+        Link two conduits that have a saved loan and no saved link (GitHub #579).
+
+        Contract:
+            - The links step has made every saved link by now, so a loan without one is from a world an older version
+              saved: a pull started the link and recorded nothing, and a later borrow recorded the loan.
+            - `side_a`, which the contract names as the side that linked, links again.
+            - Does nothing for a contract with no loan and no borrow all, and for two conduits that are linked.
+
+        Args:
+            side_a: The conduit that started the saved contract's link.
+            side_b: The other side.
+            payload: The folded contract twin payload.
+
+        Returns:
+            bool: True when the link was made here.
+
+        Raises:
+            RuntimeError: As `Conduit.link` raises; the load then tears down what it built.
+        """
+        if not any(payload.get(key) for key in ("details_a", "details_b", "borrow_all_a", "borrow_all_b")):
+            return False
+        if side_b in side_a.get_links():
+            return False
+        side_a.link(side_b)
+        self._report.record_built("link")
+        return True
 
     @staticmethod
     def _hand_index_ids(payload: Dict[str, object], details_key: str) -> Set[str]:
@@ -190662,7 +190761,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystallizer.py
-CONTENT SHA256: f6bf0364eaad774da7b5984a0400795db67a5f1f4b6cc2999822757435ee7e28
+CONTENT SHA256: de89a5b475c091b71cf47ccd5a5d9eb19d30415a4adce79bd8a156c2df80fccc
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -191943,9 +192042,10 @@ class Crystallizer(Cleanable):
         Build one relationship twin from a live ward Contract.
 
         Purpose:
-            Project the contract's full truth - both conduit endpoints and
-            both sides' spell Details, SpellIndex subscriptions and borrow all
-            (#565) - into detached plain data. Callers emit the result so replace-on-emit
+            Project the contract's full truth - both conduit endpoints, both
+            sides' spell Details, SpellIndex subscriptions and borrow all
+            (#565), and whether only a pull made the link (#579) - into
+            detached plain data. Callers emit the result so replace-on-emit
             keeps exactly one snapshot per contract.
 
         Contract:
@@ -192020,6 +192120,7 @@ class Crystallizer(Cleanable):
                     {"way": way.value, "permissions": permission.name}
                     for way, permission in contract._borrow_all_b.items()
                 ],
+                made_by_a_pull=contract._made_by_a_pull,
             )
 
     def emit_cluster_removed(self, cluster_id: str) -> None:
@@ -194870,7 +194971,7 @@ END FILE: src/melder/crystallizer/crystals/conduit_crystal.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystals/contract_crystal.py
-CONTENT SHA256: 5f9405d17284e354bf5e6d1c931cd40ab75a565320e1535f29f912d7eb618f6b
+CONTENT SHA256: f3fa0831678db7ad4bf5e6ed00d2127f8a8b1e51b9f41776102db61ab508462c
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Dict, List, Optional
@@ -194895,7 +194996,9 @@ class ContractCrystal(Cleanable):
         understood. `details_a`/`details_b` describe what each ward lends to its
         peer (corrected 2026-12-30: this said borrows); index-detail rows describe
         SpellIndex subscriptions, and `borrow_all_a`/`borrow_all_b` the ways in
-        which the peer borrows all from that ward (#565). The two
+        which the peer borrows all from that ward (#565). `made_by_a_pull`
+        says that only a pull with dependencies made the link, which decides
+        what ends it (#579). The two
         projections are intentionally retained together so inspection does not
         mistake one side's view for the complete contract. Runtime endpoint and
         index ids must be translated during restore; spell SHA coordinates do
@@ -194959,6 +195062,7 @@ class ContractCrystal(Cleanable):
         "_index_details_b",
         "_borrow_all_a",
         "_borrow_all_b",
+        "_made_by_a_pull",
     ]
 
     def __init__(
@@ -194972,6 +195076,7 @@ class ContractCrystal(Cleanable):
             index_details_b: List[Dict[str, object]],
             borrow_all_a: Optional[List[Dict[str, object]]] = None,
             borrow_all_b: Optional[List[Dict[str, object]]] = None,
+            made_by_a_pull: bool = False,
     ) -> None:
         """
         Initialize one contract twin from projected live truth.
@@ -194997,6 +195102,8 @@ class ContractCrystal(Cleanable):
                 How B borrows all from A: rows of `way` and `permissions`; None when off.
             borrow_all_b:
                 How A borrows all from B, the same.
+            made_by_a_pull:
+                True when only a pull with dependencies made this link.
 
         Returns:
             None.
@@ -195011,6 +195118,7 @@ class ContractCrystal(Cleanable):
         self._index_details_b: List[Dict[str, object]] = list(index_details_b)
         self._borrow_all_a: List[Dict[str, object]] = list(borrow_all_a or [])
         self._borrow_all_b: List[Dict[str, object]] = list(borrow_all_b or [])
+        self._made_by_a_pull: bool = made_by_a_pull
 
     def cleanup(self) -> None:
         """
@@ -195041,6 +195149,7 @@ class ContractCrystal(Cleanable):
         del self._details_b
         del self._index_details_a
         del self._index_details_b
+        del self._made_by_a_pull
 
     @property
     def contract_id(self) -> str:
@@ -195097,8 +195206,8 @@ class ContractCrystal(Cleanable):
               inspection mistakes one side for the whole contract.
 
         Returns:
-            dict: twin_kind, contract identity, both conduit edges, and
-            copied per-side detail/subscription lists.
+            dict: twin_kind, contract identity, both conduit edges, copied
+            per-side detail/subscription lists and `made_by_a_pull`.
         """
         self.check_cleaned()
         return {
@@ -195116,6 +195225,7 @@ class ContractCrystal(Cleanable):
             ],
             "borrow_all_a": [dict(entry) for entry in self._borrow_all_a],
             "borrow_all_b": [dict(entry) for entry in self._borrow_all_b],
+            "made_by_a_pull": self._made_by_a_pull,
         }
 ================================================================================
 END FILE: src/melder/crystallizer/crystals/contract_crystal.py
@@ -201803,7 +201913,7 @@ END FILE: src/melder/crystallizer/persistence/persistence_system.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/persistence/record_version.py
-CONTENT SHA256: af3a404ef785b5468c623a0514689b96f9e4e9236e893b1da116904616408e76
+CONTENT SHA256: e52d12cad3c6e70db80f0de36d345b8df3d3cd7a15b4597e3a2ee597bde95879
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -201924,7 +202034,10 @@ class RecordVersion:
     # Minor 6.1 (2026-12-30, #408) adds a spell index's `served_classes`, the classes its versions have answered for,
     # so a loaded world or a graft keeps the consumers of a version that was removed; 6.0 readers ignore it, and a
     # 6.0 record loads with the classes of the versions it holds.
-    CURRENT: ClassVar[str] = "6.1.0"
+    # Minor 6.3 (2026-12-30, #579) adds a contract's `made_by_a_pull`, whether only a pull with dependencies made
+    # the link; older readers ignore it, and a record without it loads the link as made by hand, unless the load
+    # has to make it, which only a pull's unrecorded link needs. 6.2 is #569's.
+    CURRENT: ClassVar[str] = "6.3.0"
     OLDEST_READABLE_MAJOR: ClassVar[int] = 5
     WHOLE_CHECKPOINT_MAJOR: ClassVar[int] = 6
     KEY: ClassVar[str] = "record_version"

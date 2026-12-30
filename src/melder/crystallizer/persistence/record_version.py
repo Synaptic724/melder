@@ -116,7 +116,10 @@ class RecordVersion:
     # Minor 6.1 (2026-12-30, #408) adds a spell index's `served_classes`, the classes its versions have answered for,
     # so a loaded world or a graft keeps the consumers of a version that was removed; 6.0 readers ignore it, and a
     # 6.0 record loads with the classes of the versions it holds.
-    CURRENT: ClassVar[str] = "6.1.0"
+    # Minor 6.3 (2026-12-30, #579) adds a contract's `made_by_a_pull`, whether only a pull with dependencies made
+    # the link; older readers ignore it, and a record without it loads the link as made by hand, unless the load
+    # has to make it, which only a pull's unrecorded link needs. 6.2 is #569's.
+    CURRENT: ClassVar[str] = "6.3.0"
     OLDEST_READABLE_MAJOR: ClassVar[int] = 5
     WHOLE_CHECKPOINT_MAJOR: ClassVar[int] = 6
     KEY: ClassVar[str] = "record_version"

@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: fb9c7f27a99b0751f8d9d3af987bfa4a4f1f7eb7daead5c7ade863d2d2e6ada3
-FILE COUNT: 1375
+SOURCE FINGERPRINT: 4c5ff13d0cb1a0ae1318f1a9241deb653d8b1c16632cf15cffd1231a981c6103
+FILE COUNT: 1376
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -177299,7 +177299,7 @@ END FILE: tests/integration/melder/crystallizer/test_named_lesser_persistence.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_nexus_config_enum_persistence_657.py
-CONTENT SHA256: 1271e6d14493d1b6cd38e07c32e3698af045327223f12e0cff2da5f6ef142603
+CONTENT SHA256: 8ffadf0b04050857d0264c0840e7ea61f538502d465bcb24cd39c73ace692a47
 SOURCE ENCODING: utf-8
 ================================================================================
 """Real Nexus configuration checkpoint and cached reload enum contracts."""
@@ -177387,7 +177387,7 @@ def test_nexus_enum_names_remain_plain_through_checkpoint_and_cached_reload(
     profile = str(recorder.describe_checkpoint(checkpoint_id)["profile_name"])
     cache_file = cache_root / profile / f"{checkpoint_id}.json.gz"
     cached = json.loads(gzip.decompress(cache_file.read_bytes()))
-    assert cached["record_version"] == "6.1.0"
+    assert cached["record_version"] == "6.3.0"
     saved = cached["captured_payloads"]["nexus"]["root"]["configuration_payload"]
     for key, value in expected.items():
         assert saved[key] == value
@@ -180732,6 +180732,395 @@ def test_removing_a_spell_in_one_frame_keeps_the_other_frames_custody(cache_root
         crystallizer.get_spell_crystal(tenant_id, frame_name="tenant_a")
 ================================================================================
 END FILE: tests/integration/melder/crystallizer/test_restore_per_frame_spell_worlds_integration.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/integration/melder/crystallizer/test_restore_pulled_links_integration.py
+CONTENT SHA256: c091c60973bc71be521233371431bd9edd89307e04d94deb4c8dec6c9084d670
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Integration tests - a saved world keeps what a borrow with its dependencies linked and lent (#579).
+
+A pull started a link and added loans, and recorded neither. A load then lost them, or failed as a whole with
+"No contract found" once a later borrow had recorded the loan without its link. Every case runs through both load
+drivers.
+"""
+from pathlib import Path
+from typing import Dict, Iterable, List
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.conduit_ward.conduit_ward import ConduitWard
+from melder.aether.conduit.conduit_ward.contract.contract import Contract
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.aether.spellbook.spell import Spell
+from melder.crystallizer.crystallizer import Crystallizer
+from melder.crystallizer.crystal_loader_system.restore_engine import RestoreEngine
+from melder.crystallizer.crystals.contract_crystal import ContractCrystal
+from tests._linked_roots_support import spell_id_of
+from tests.integration.melder.crystallizer.test_restore_link_policies_integration import (
+    SavedWorld,
+    _activate,
+    _book,
+    _checkpointed,
+    _conduit,
+    _reboot,
+    _saved_and_loaded,
+    _state,
+    cache_root,
+    parallel,
+    reset_world_singletons,
+)
+
+
+class Part:
+    """What a third conduit owns and a pull brings along."""
+
+
+class Bolt:
+    """Another spell of that conduit, borrowed by hand."""
+
+
+class Machine:
+    """The lender's spell. It needs a `Part`, which the lender borrows."""
+
+    def __init__(self, part: Part) -> None:
+        """Keep the part, which is somebody else's to end."""
+        self._cleaned = False
+        self.part = part
+
+    def cleanup(self) -> None:
+        """Let go of the borrowed part. It can run twice."""
+        if self._cleaned:
+            return
+        del self.part
+        self._cleaned = True
+
+
+def _world(existence: str = "unique") -> Dict[str, Conduit]:
+    """`parts` owns `Part` and `Bolt`; `machines` borrows `Part` and binds `Machine`; `borrower` links `machines`."""
+    books = {"parts": _book(), "machines": _book(), "borrower": _book()}
+    world = {name: book.conjure(dynamic=True, name=name) for name, book in books.items()}
+    world["parts"].bind(spell=Part, existence=existence, permissions="create")
+    world["parts"].bind(spell=Bolt, existence="unique", permissions="create")
+    world["machines"].link(world["parts"])
+    world["machines"].add_spell_to_contract(spell_id=spell_id_of(world["parts"], "Part"), conduit=world["parts"])
+    world["machines"].bind(spell=Machine, existence="unique_per_conduit_cluster", permissions="create")
+    world["machines"].link(world["borrower"])
+    return world
+
+
+def _borrow(world: Dict[str, Conduit], owner: str, name: str, pull: bool = False) -> None:
+    """The borrower takes one spell of `owner` by hand, with its dependencies when `pull` is set."""
+    world["borrower"].add_spell_to_contract(
+        spell_id=spell_id_of(world[owner], name), conduit=world[owner], link_dependencies=pull,
+    )
+
+
+def _clustered(parts_is_a_member: bool) -> Dict[str, Conduit]:
+    """The world with `machines` and `borrower` in a cluster, whose share of `Machine` pulls `Part`."""
+    world = _world("unique_per_conduit_cluster" if parts_is_a_member else "unique")
+    cloud = Aether().get_conduit_cloud(SavedWorld.FRAME)
+    cloud.create_cluster("team")
+    members = ["parts", "machines", "borrower"] if parts_is_a_member else ["machines", "borrower"]
+    for name in members:
+        cloud.add_conduit_to_cluster(world[name], "team")
+    assert "parts" in _links("borrower")
+    return world
+
+
+def _links(name: str) -> List[str]:
+    """The names a conduit of the shared frame is linked to."""
+    return sorted(peer.name for peer in _conduit(name).get_links())
+
+
+def _delete_the_cluster() -> None:
+    """End the cluster, which cuts a link that only a pull made once it is empty."""
+    Aether().get_conduit_cloud(SavedWorld.FRAME).delete_cluster("team")
+
+
+def _load(crystallizer: Crystallizer, parallel: bool, checkpoint_id: str) -> None:
+    """Start afresh and load one checkpoint, which has to complete."""
+    rebooted = _reboot(parallel)
+    rebooted.reload_cached_checkpoint(checkpoint_id)
+    assert rebooted.load_checkpoint(checkpoint_id)["status"] == "complete"
+
+
+def _make_no_missing_link(
+        engine: RestoreEngine, side_a: Conduit, side_b: Conduit, payload: Dict[str, object],
+) -> bool:
+    """Stand in for a load without the repair, as 0.2.8387's was: it makes no link for a saved loan."""
+    return False
+
+
+def _record_nothing(ward: ConduitWard, contracts: Iterable[Contract], started_a_link: bool) -> None:
+    """Stand in for a pull that records nothing, as 0.2.8387's did."""
+
+
+def _record_pulls_as_before(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Save as 0.2.8387 did: a pull records nothing and a saved contract has no pull mark."""
+    original = ContractCrystal.describe
+
+    def without_the_mark(crystal: ContractCrystal) -> Dict[str, object]:
+        """The record without the key that older versions don't write."""
+        data = original(crystal)
+        data.pop("made_by_a_pull", None)
+        return data
+
+    monkeypatch.setattr(ContractCrystal, "describe", without_the_mark)
+    monkeypatch.setattr(ConduitWard, "_record_a_pull", _record_nothing)
+
+
+@pytest.mark.parametrize("by_hand_first", [False, True], ids=["new link", "linked by hand before"])
+def test_a_pulled_loan_and_its_link_come_back(cache_root: Path, parallel: bool, by_hand_first: bool) -> None:
+    """The load has the link the pull started, or used, and the loan it added."""
+    crystallizer = _activate(parallel)
+    world = _world()
+    if by_hand_first:
+        world["borrower"].link(world["parts"])
+    _borrow(world, "machines", "Machine", pull=True)
+    saved = _state(world)
+
+    loaded = _saved_and_loaded(crystallizer, parallel, names=tuple(world))
+
+    assert _state(loaded) == saved
+    assert loaded["borrower"].meld(spell=Part).__class__ is Part
+
+
+def test_a_save_made_now_holds_every_link_itself(
+        cache_root: Path, parallel: bool, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A load that makes no missing link, as an older version's, gets the pulled link from the save."""
+    monkeypatch.setattr(RestoreEngine, "_link_for_saved_loans", _make_no_missing_link)
+    crystallizer = _activate(parallel)
+    world = _world()
+    _borrow(world, "machines", "Machine", pull=True)
+    _borrow(world, "parts", "Bolt")
+    saved = _state(world)
+
+    loaded = _saved_and_loaded(crystallizer, parallel, names=tuple(world))
+
+    assert _state(loaded) == saved
+
+
+def test_one_more_borrow_from_the_pulled_lender_does_not_fail_the_load(cache_root: Path, parallel: bool) -> None:
+    """The later borrow records the loan with the third conduit, whose link the load needs."""
+    crystallizer = _activate(parallel)
+    world = _world()
+    _borrow(world, "machines", "Machine", pull=True)
+    _borrow(world, "parts", "Bolt")
+    saved = _state(world)
+
+    loaded = _saved_and_loaded(crystallizer, parallel, names=tuple(world))
+
+    assert _state(loaded) == saved
+    assert loaded["borrower"].meld(spell=Part).__class__ is Part
+    assert loaded["borrower"].meld(spell=Bolt).__class__ is Bolt
+
+
+def test_a_borrow_of_several_with_their_dependencies_is_saved(cache_root: Path, parallel: bool) -> None:
+    """The bulk call pulls the same way."""
+    crystallizer = _activate(parallel)
+    world = _world()
+    machine = spell_id_of(world["machines"], "Machine")
+    with world["borrower"].transaction("link", conduits=list(world.values())):
+        report = world["borrower"].add_spells_to_contract([machine], conduit=world["machines"], link_dependencies=True)
+    assert report == {machine: True}
+    saved = _state(world)
+
+    loaded = _saved_and_loaded(crystallizer, parallel, names=tuple(world))
+
+    assert _state(loaded) == saved
+    assert loaded["borrower"].meld(spell=Part).__class__ is Part
+
+
+@pytest.mark.parametrize("parts_is_a_member", [False, True], ids=["owner outside", "owner in the cluster"])
+def test_a_cluster_share_that_pulled_comes_back(cache_root: Path, parallel: bool, parts_is_a_member: bool) -> None:
+    """The links are the saved ones, whichever member the cluster served first."""
+    crystallizer = _activate(parallel)
+    world = _clustered(parts_is_a_member)
+    saved = _state(world)
+
+    loaded = _saved_and_loaded(crystallizer, parallel, names=tuple(world))
+
+    assert _state(loaded) == saved
+
+
+def test_deleting_the_cluster_after_a_load_cuts_the_pulled_link(cache_root: Path, parallel: bool) -> None:
+    """A link that only a pull made still counts as one after a load."""
+    crystallizer = _activate(parallel)
+    _clustered(parts_is_a_member=False)
+    checkpoint_id = _checkpointed(crystallizer)
+    _delete_the_cluster()
+    live = _links("borrower")
+
+    _load(crystallizer, parallel, checkpoint_id)
+    _delete_the_cluster()
+
+    assert live == ["machines"]
+    assert _links("borrower") == live
+
+
+def test_a_link_made_by_hand_after_the_pull_stays_when_the_cluster_goes(cache_root: Path, parallel: bool) -> None:
+    """Asking for the link by hand makes it the borrower's own, in the saved world too."""
+    crystallizer = _activate(parallel)
+    world = _clustered(parts_is_a_member=False)
+    world["borrower"].link(world["parts"])
+    checkpoint_id = _checkpointed(crystallizer)
+    _delete_the_cluster()
+    live = _links("borrower")
+
+    _load(crystallizer, parallel, checkpoint_id)
+    _delete_the_cluster()
+
+    assert live == ["machines", "parts"]
+    assert _links("borrower") == live
+
+
+def test_a_world_loaded_twice_keeps_its_pulled_link_and_its_mark(cache_root: Path, parallel: bool) -> None:
+    """What a loaded world records holds the pull again."""
+    crystallizer = _activate(parallel)
+    world = _clustered(parts_is_a_member=False)
+    saved = _state(world)
+    first = _state(_saved_and_loaded(crystallizer, parallel, names=tuple(world)))
+
+    again = _saved_and_loaded(Crystallizer(), parallel, names=tuple(world))
+    _delete_the_cluster()
+
+    assert first == saved
+    assert _state(again)["borrower"][1] == ["machines"]
+
+
+def test_releasing_the_root_after_a_load_ends_what_it_ended_before(cache_root: Path, parallel: bool) -> None:
+    """The loaded loans carry the root they were pulled for."""
+    crystallizer = _activate(parallel)
+    world = _world()
+    _borrow(world, "machines", "Machine", pull=True)
+    root = spell_id_of(world["machines"], "Machine")
+    checkpoint_id = _checkpointed(crystallizer)
+    with world["borrower"].transaction("link", conduits=list(world.values())):
+        world["borrower"].remove_root_from_contracts(root_spell_id=root)
+    live = _links("borrower")
+
+    _load(crystallizer, parallel, checkpoint_id)
+    loaded = {name: _conduit(name) for name in ("parts", "machines", "borrower")}
+    with loaded["borrower"].transaction("link", conduits=list(loaded.values())):
+        loaded["borrower"].remove_root_from_contracts(root_spell_id=spell_id_of(loaded["machines"], "Machine"))
+
+    assert _links("borrower") == live
+
+
+def test_a_pull_that_fails_leaves_nothing_in_the_saved_world(
+        cache_root: Path, parallel: bool, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """What was taken back was never recorded."""
+    crystallizer = _activate(parallel)
+    world = _world()
+    part = spell_id_of(world["parts"], "Part")
+    add = Spellbook._add_contracted_spell
+
+    def refuse_part(book: Spellbook, spell: Spell, conduit_id: str) -> None:
+        """Take every copy but the dependency."""
+        if spell.spell_id == part:
+            raise RuntimeError("no parts today")
+        add(book, spell, conduit_id)
+
+    # Only while the pull runs: the load lends `Part` to `machines` again, which has to work.
+    with monkeypatch.context() as refusing:
+        refusing.setattr(Spellbook, "_add_contracted_spell", refuse_part)
+        with pytest.raises(RuntimeError, match="no parts today"):
+            _borrow(world, "machines", "Machine", pull=True)
+    saved = _state(world)
+
+    loaded = _saved_and_loaded(crystallizer, parallel, names=tuple(world))
+
+    assert saved["borrower"][1] == ["machines"]
+    assert _state(loaded) == saved
+    with pytest.raises(KeyError):
+        loaded["borrower"].meld(spell=Part)
+
+
+def test_a_transfer_that_lends_a_cluster_share_again_is_saved(cache_root: Path, parallel: bool) -> None:
+    """The new owner lends to the cluster with the dependencies, as the old one did."""
+    crystallizer = _activate(parallel)
+    world = _world()
+    heir = _book()
+    cloud = Aether().get_conduit_cloud(SavedWorld.FRAME)
+    world["heir"] = heir.conjure(dynamic=True, name="heir")
+    world["heir"].link(world["parts"])
+    world["heir"].add_spell_to_contract(spell_id=spell_id_of(world["parts"], "Part"), conduit=world["parts"])
+    world["machines"].link(world["heir"])
+    cloud.create_cluster("team")
+    for name in ("machines", "heir", "borrower"):
+        cloud.add_conduit_to_cluster(world[name], "team")
+    machine = spell_id_of(world["machines"], "Machine")
+    world["machines"].transfer_spell_ownership(spell=machine, target_conduit=world["heir"])
+    saved = _state(world)
+
+    loaded = _saved_and_loaded(crystallizer, parallel, names=tuple(world))
+
+    assert _state(loaded) == saved
+
+
+def test_a_save_made_before_this_change_loads_with_the_link_it_lacks(
+        cache_root: Path, parallel: bool, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The saved loan says who was linked to whom, so the load makes the link and goes on."""
+    _record_pulls_as_before(monkeypatch)
+    crystallizer = _activate(parallel)
+    world = _world()
+    _borrow(world, "machines", "Machine", pull=True)
+    _borrow(world, "parts", "Bolt")
+    saved = _state(world)
+
+    loaded = _saved_and_loaded(crystallizer, parallel, names=tuple(world))
+
+    assert _state(loaded) == saved
+    assert loaded["borrower"].meld(spell=Part).__class__ is Part
+    assert loaded["borrower"].meld(spell=Bolt).__class__ is Bolt
+
+
+def test_a_link_the_load_has_to_make_counts_as_a_pull_s(
+        cache_root: Path, parallel: bool, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Only a pull could have left a loan without its link, so deleting the cluster still cuts it."""
+    _record_pulls_as_before(monkeypatch)
+    crystallizer = _activate(parallel)
+    world = _clustered(parts_is_a_member=False)
+    _borrow(world, "parts", "Bolt")
+    with world["borrower"].transaction("link", conduits=[world["borrower"], world["parts"]]):
+        world["borrower"].remove_spell_from_contract(
+            spell_id=spell_id_of(world["parts"], "Bolt"), conduit=world["parts"],
+        )
+    assert _links("borrower") == ["machines", "parts"]
+    checkpoint_id = _checkpointed(crystallizer)
+
+    _load(crystallizer, parallel, checkpoint_id)
+    before = _links("borrower")
+    _delete_the_cluster()
+
+    assert before == ["machines", "parts"]
+    assert _links("borrower") == ["machines"]
+
+
+def test_a_loan_that_was_never_saved_stays_lost(
+        cache_root: Path, parallel: bool, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The load invents nothing: a save made before this change, with no later borrow, has no trace of the pull."""
+    _record_pulls_as_before(monkeypatch)
+    crystallizer = _activate(parallel)
+    world = _world()
+    _borrow(world, "machines", "Machine", pull=True)
+
+    loaded = _saved_and_loaded(crystallizer, parallel, names=tuple(world))
+
+    assert _state(loaded)["borrower"][1] == ["machines"]
+    with pytest.raises(KeyError):
+        loaded["borrower"].meld(spell=Part)
+================================================================================
+END FILE: tests/integration/melder/crystallizer/test_restore_pulled_links_integration.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_restore_sealed_aether_regime_integration.py
@@ -351168,7 +351557,7 @@ END FILE: tests/unit/melder/crystallizer/persistence/test_cluster_crystal.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/persistence/test_contract_crystal.py
-CONTENT SHA256: 3e3c6d0d50ec538e9c91586514d59edac0239a0c88b8685dc3d9392d6466a969
+CONTENT SHA256: 60c34c51b582bc7fcfa31e6d67d09060725c57159974cbb3148ddfe30e3c207c
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -351298,6 +351687,32 @@ def test_subtree_sweep_takes_contracts_touching_swept_conduits():
     assert doomed_as_b.cleaned is True
     assert survivor.cleaned is False
     assert profile.describe()["contract_count"] == 1
+
+
+@pytest.mark.parametrize("made_by_a_pull", [False, True])
+def test_a_twin_says_whether_only_a_pull_made_the_link(made_by_a_pull: bool) -> None:
+    """
+    Purpose:
+        Verify the record carries the pull mark that a load sets again (GitHub #579).
+    Contract:
+        `describe()` holds `made_by_a_pull` as given, and False when the builder gave none.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If the mark is lost or defaults to True.
+    """
+    twin = ContractCrystal(
+        contract_id="ct-1",
+        conduit_a_id="conduit-a",
+        conduit_b_id="conduit-b",
+        details_a=[],
+        details_b=[],
+        index_details_a=[],
+        index_details_b=[],
+        made_by_a_pull=made_by_a_pull,
+    )
+    assert twin.describe()["made_by_a_pull"] is made_by_a_pull
+    assert _contract().describe()["made_by_a_pull"] is False
 ================================================================================
 END FILE: tests/unit/melder/crystallizer/persistence/test_contract_crystal.py
 ================================================================================
@@ -354330,7 +354745,7 @@ END FILE: tests/unit/melder/crystallizer/persistence/test_persistence_twins.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/persistence/test_record_version_and_json_contract.py
-CONTENT SHA256: 444c64552f5e502a8f01af3d7347c560eaae708833041d642ea28a2d3991e06b
+CONTENT SHA256: 834135fabbfe54b1b14a7dd401dc58458ffbb95451810e138e560c8f2fb4f202
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -354395,13 +354810,13 @@ def test_record_version_parses_and_defaults():
 def test_record_version_stamp_and_gate():
     """
     Contract: stamp writes CURRENT (6.0.0 since a checkpoint holds the whole world, #512; 6.1.0 since an index
-    records the classes it has served, #408)
+    records the classes it has served, #408; 6.3.0 since a contract records its pull mark, #579)
     under the shared key; the read gate passes the current major at any
     minor, and major 5, and refuses a NEWER major with the upgrade
     instruction. A major below 5 is refused too (next test).
     """
     stamped = RecordVersion.stamp({"anything": 1})
-    assert stamped[RecordVersion.KEY] == RecordVersion.CURRENT == "6.1.0"
+    assert stamped[RecordVersion.KEY] == RecordVersion.CURRENT == "6.3.0"
 
     RecordVersion.check_readable(stamped, "self-stamped artifact")
     RecordVersion.check_readable(
@@ -358421,7 +358836,7 @@ END FILE: tests/unit/melder/crystallizer/test_spell_crystal_binding_hash.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/test_spell_crystal_managed_options.py
-CONTENT SHA256: d50d2af7391a67c3632cc9eaaddab7013e07cd0b8cbf92bf40c63bc2e395658f
+CONTENT SHA256: e70fd823141e8432e696693564bfe25238e21676043a960aa72e967274659b74
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -358603,9 +359018,9 @@ def test_record_version_is_6_0_and_refuses_the_4_x_records_that_carried_the_opti
     options are read from 5.x records on. 5.0.1 (a patch, #327) notes the custody change of 2026-11-16, 5.1.0
     (a minor, #351) adds the elastic retention settings, and 5.2.0 (a minor, #510) a checkpoint's line of saves.
     6.0.0 (#512) lets a checkpoint hold the whole world; all 5.x records stay readable. 6.1.0 (a minor, #408) adds
-    a spell index's served classes.
+    a spell index's served classes, and 6.3.0 (a minor, #579) a contract's pull mark.
     """
-    assert RecordVersion.CURRENT == "6.1.0"
+    assert RecordVersion.CURRENT == "6.3.0"
     for older in ("4.1.0", "4.2.0", "4.3.0"):
         with pytest.raises(ValueError, match=r"older than the oldest this melder reads \(5\.0\.0\)"):
             RecordVersion.check_readable({RecordVersion.KEY: older}, "older record")
@@ -358614,7 +359029,7 @@ def test_record_version_is_6_0_and_refuses_the_4_x_records_that_carried_the_opti
     RecordVersion.check_readable({RecordVersion.KEY: "5.1.0"}, "record from before the line of saves")
     RecordVersion.check_readable({RecordVersion.KEY: "5.2.0"}, "record from before whole checkpoints")
     RecordVersion.check_readable({RecordVersion.KEY: "6.0.0"}, "current record")
-    with pytest.raises(ValueError, match="newer than this code's 6.1.0"):
+    with pytest.raises(ValueError, match="newer than this code's 6.3.0"):
         RecordVersion.check_readable({RecordVersion.KEY: "7.0.0"}, "future record")
 
 

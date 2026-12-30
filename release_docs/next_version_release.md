@@ -1,4 +1,4 @@
-# Melder 0.2.8387
+# Melder 0.2.8388
 
 **Unreleased**
 
@@ -1171,6 +1171,15 @@ A blocked spell lent under `whitelist_all` stays out of a load when the lender h
 the load names it, as it does any loan the lender no longer lends. Until now the lender could come back as
 `whitelist_all`, with the loan.
 
+## A load keeps what a borrow with its dependencies made (GitHub issue #579)
+
+A save now holds the links and loans that a borrow with `link_dependencies=True` makes, also through a cluster's
+share. Until now a load could come back without them, or failed as a whole with "No contract found for conduit ID".
+A link that only such a borrow made still counts as one after a load, so ending a cluster still cuts it.
+
+A save made by an older version that holds a loan without its link now loads: the load makes the link. A loan that
+such a save never recorded stays lost.
+
 ## Packaging and documentation
 
 The guides "Link, pull, and choose permissions", "Registration" and "Overrides" say all of the above.
@@ -1296,4 +1305,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, the Crystallizer's
 `ModuleFinder` and `BorrowAllWay` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8387.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8388.

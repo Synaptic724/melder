@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 68b30c7532c66e46e59dac1715eb6f2ea81c2488e805a1c414a4a1bb612d6a1e
+SOURCE FINGERPRINT: 0652a03c1788d1a70da4f3df6e6bf02438338e8f69c0cdaf2000667c1afbed28
 FILE COUNT: 447
 
 ================================================================================
@@ -86003,10 +86003,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: c1f64d0b92d116fa83be0a14d5c0e6532070bbc300c563618e98885f4157b51b
+CONTENT SHA256: fb2857876cf89e82086e925ce8d5ff29687672918ba411a5e1f12ba5cb17f863
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8387
+# Melder 0.2.8388
 
 **Unreleased**
 
@@ -87179,6 +87179,15 @@ A blocked spell lent under `whitelist_all` stays out of a load when the lender h
 the load names it, as it does any loan the lender no longer lends. Until now the lender could come back as
 `whitelist_all`, with the loan.
 
+## A load keeps what a borrow with its dependencies made (GitHub issue #579)
+
+A save now holds the links and loans that a borrow with `link_dependencies=True` makes, also through a cluster's
+share. Until now a load could come back without them, or failed as a whole with "No contract found for conduit ID".
+A link that only such a borrow made still counts as one after a load, so ending a cluster still cuts it.
+
+A save made by an older version that holds a loan without its link now loads: the load makes the link. A loan that
+such a save never recorded stays lost.
+
 ## Packaging and documentation
 
 The guides "Link, pull, and choose permissions", "Registration" and "Overrides" say all of the above.
@@ -87304,7 +87313,7 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, the Crystallizer's
 `ModuleFinder` and `BorrowAllWay` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8387.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8388.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

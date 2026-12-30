@@ -1276,9 +1276,10 @@ class Crystallizer(Cleanable):
         Build one relationship twin from a live ward Contract.
 
         Purpose:
-            Project the contract's full truth - both conduit endpoints and
-            both sides' spell Details, SpellIndex subscriptions and borrow all
-            (#565) - into detached plain data. Callers emit the result so replace-on-emit
+            Project the contract's full truth - both conduit endpoints, both
+            sides' spell Details, SpellIndex subscriptions and borrow all
+            (#565), and whether only a pull made the link (#579) - into
+            detached plain data. Callers emit the result so replace-on-emit
             keeps exactly one snapshot per contract.
 
         Contract:
@@ -1353,6 +1354,7 @@ class Crystallizer(Cleanable):
                     {"way": way.value, "permissions": permission.name}
                     for way, permission in contract._borrow_all_b.items()
                 ],
+                made_by_a_pull=contract._made_by_a_pull,
             )
 
     def emit_cluster_removed(self, cluster_id: str) -> None:
