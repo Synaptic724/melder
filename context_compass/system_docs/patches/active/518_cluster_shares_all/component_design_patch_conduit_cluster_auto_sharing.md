@@ -26,7 +26,7 @@ between members that were linked by hand.
 | 5 | A member that leaves loses what it got, and the others lose what it gave. A deleted cluster takes it all back. | the owner |
 | 6 | What two members had shared by hand stays. What was built with a spell that is gone isn't handed out again, and Melder doesn't close it (D48, D85). | *proposed*, as clusters do today |
 | 7 | A request that names no binding, with two to choose from, is a validation error, as today (D9). Whoever wants one names it, with a `SpellMap`. | the owner |
-| 8 | A join that leaves a member's code with two to choose from goes through, and says at once whose, naming both (D13). | *proposed* |
+| 8 | Meld catches it: when sharing leaves a member's class with two to choose from, the next meld of that class raises and names both (D9, D13). Conjure needn't. | the owner |
 | 9 | A `block_all` conduit may join, and gives only what it whitelisted. Today it can't join. | *proposed* |
 | 10 | Joining is a member's consent to be linked: `inbound_only` and `outbound_only` don't stop the cluster's links. | *proposed* |
 | 11 | A conduit is in one cluster at most, as today. | *proposed* |
@@ -52,7 +52,7 @@ need nothing new.
 | 2 | Five conduits join, none linked. A class of one that needs two others' spells builds. A spell bound later reaches all. | New |
 | 3 | A member blocks a spell. No other member can meld it. | New |
 | 5 | A member leaves. It can't meld what it got, the others can't meld what it gave, and all their own still work. | New |
-| 7 | Two members bind one Protocol under two names, and one asks for it without a name. The join says so. With a `SpellMap` that names one, it melds. | New |
+| 8 | A member's class that asks without a name was melded before the share brought a second provider. Its next meld raises. With a `SpellMap` that names one, it melds. | New |
 | 9 | A `block_all` member with one whitelisted spell joins. The others can meld that one only, and it melds theirs. | New |
 | 12 | The world is saved and loaded. Every member melds what it could before. | New |
 
