@@ -6947,7 +6947,8 @@ Unresolved inputs (2026-09-26):
   (`UnresolvedInputError._address_name`, named `_spellmap_address_name` until 0.2.8366, shared with the Phase 4
   warning), and the text asks for a
   spell at that address.
-- OVERRIDE_REQUIRED inputs keep their existing errors when omitted.
+- An omitted definition-only (OVERRIDE_REQUIRED) input raises `UnresolvedInputError` since 0.2.8386 (GitHub #551), and
+  since 0.2.8394 (#578) one refusal names every input left out.
 - Since 0.2.8367 (GitHub #532, #536) an open SpellContract (SPELL_CONTRACT without a dependency) counts as missing,
   and a value handed down by a parent's override as supplied: `SitePlanEmission._unsupplied_unresolved` decides, and
   for a class without dependencies the solo compiler's `_call_target_for`. `for_unsupplied(spell, names, melded)` only
@@ -12982,7 +12983,9 @@ or by `SpellMap`, and gets no value raises `UnresolvedInputError`, which says Me
 error. A plain default, an `override=` value, a `unique` already built with one and a child supplied whole all work as
 before. On the solo path an annotation is checked only after the constructor has failed (`_checked_after_a_failure`;
 with `override=`, in `_invoker_for`), so a warm meld costs the same, and a `TypeError` of the constructor's own body
-still comes out as that `TypeError`.
+still comes out as that `TypeError`. Since 0.2.8394 (GitHub #578), when another input is missing, the check before the
+call names it too (`solo_no_overrides_codegen_creation_compiler.py:_checked_before_the_call`), so one refusal names
+every missing input.
 
 ### Flow: Meld-Time Validation Gate
 0. `Meld._refuse_open_late_bind(spell)` first (0.2.8316, #330): MeldExecutionError when another thread holds the

@@ -208,7 +208,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `2504a6756627bc1fc581513a8db4af6295b303f6b219d62d4ba83868d80bca9e`
+- source_sha256: `6ac217b451819dbe730fd872cd1be58fea46faf3e932b5d66d482a115ef7e028`
 - nodes: 1
 
 ### Nodes
@@ -297,7 +297,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `1ed45c32a7c5aef38cf923883ff584157485f84633b0df98ca23b02daa48e4d6`
+- source_sha256: `3ea8469ece0683177f3f080f728920cb0946aff7e2579f5da64e3b8ffbb760f8`
 - nodes: 1
 
 ### Nodes
@@ -376,7 +376,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `af393329e08d57f4a2024b45a4ccc1de9220df4203e7375f6e206cdbe440023e`
+- source_sha256: `58fcdd88222d4a64370984d8c49df67dcbdc40faa6a22d70e3534fa36795d6bf`
 - nodes: 1
 
 ### Nodes
@@ -454,7 +454,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `07ea3a87521fc20f4434773622491733e0d9399d68af98eb6228e8e60e814b3b`
+- source_sha256: `aef770331e431cd68e6cd4cdbb42d039e7fa078887a6798bc376e375f1ac109b`
 - nodes: 1
 
 ### Nodes
@@ -471,7 +471,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `280d5386985132e94b3a1bcbe5dbf6386f58e4aed64094e781a0ffdd12fb0e30`
+- source_sha256: `86f6e4b63da8e4f1d2fbc957e31790980ffe9b1ce4f49d3ba776ebb4077d3d64`
 - nodes: 1
 
 ### Nodes
@@ -488,7 +488,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `b27e6669ade95246a9357e1bac25a89b643d01402aa3b6dd592ac1180fb5a46b`
+- source_sha256: `120eca3af81c3a09346d33a5aafe5a6eda3f5ae19b74e1bc3869ff422006fb1f`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `853040ed9eba60b5be0bb3c6a757242a9a2514aa1c351cd788690ce213ba08d9`
+- source_sha256: `d98c931c6a63cfa6da7539a837d764a36c425fc89fad34f89baecc26b69f180a`
 - nodes: 1
 
 ### Nodes
@@ -525,7 +525,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `79f9f86cf0230be6e2565672fccca26d9b3635b83e2f1290643f90fa840f0c8d`
+- source_sha256: `8ffae595607f26d98bd959c470a1a5aa196e72c59d319e6547e838f58f3d2fd9`
 - nodes: 1
 
 ### Nodes
@@ -542,7 +542,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `20db787bf2465f4a5268becf222d4f7b7f61f3db3996015b26caf2e3b51c891f`
+- source_sha256: `088efaae8191f5c7cbc19c6384c5cf5c4381e98a4437f45c692dd72d2da67e0e`
 - nodes: 1
 
 ### Nodes
@@ -10189,7 +10189,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/codegen_creation_system/strategies/solo/compilers/solo_no_overrides_codegen_creation_compiler.py
 
-- source_sha256: `3bd6606875a0b2751cf42285e7c3dc9b35913dc522b47798dc0078b79ba768e8`
+- source_sha256: `bccc5d6fa981912c838b1632593fc1ee98fa95bf47f2c1046821d73b48153c56`
 - nodes: 1
 
 ### Nodes
@@ -10203,7 +10203,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - emits deterministic root-only no-overrides executor source for the solo family
   - hydrates callable executors from emitted source against one root spell
   - uses the process-wide emitted-source code-object cache for solo no-overrides executors
-  - binds a decided call target only for a spell with UNRESOLVED_INPUT sockets: it raises UnresolvedInputError.for_unsupplied before calling when one is not supplied
+  - binds a decided call target for a spell with UNRESOLVED_INPUT or SpellContract sockets or a `SpellMap` definition: it raises UnresolvedInputError.for_unsupplied before calling when one is not supplied
 - phases: `runtime`
 
 ### Edges out
