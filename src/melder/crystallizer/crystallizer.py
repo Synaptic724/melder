@@ -1277,8 +1277,8 @@ class Crystallizer(Cleanable):
 
         Purpose:
             Project the contract's full truth - both conduit endpoints and
-            both sides' spell Details and SpellIndex subscriptions - into
-            detached plain data. Callers emit the result so replace-on-emit
+            both sides' spell Details, SpellIndex subscriptions and borrow all
+            (#565) - into detached plain data. Callers emit the result so replace-on-emit
             keeps exactly one snapshot per contract.
 
         Contract:
@@ -1344,6 +1344,14 @@ class Crystallizer(Cleanable):
                 index_details_b=[
                     _subscription_payload(entry)
                     for entry in contract._index_details_b.values()
+                ],
+                borrow_all_a=[
+                    {"way": way.value, "permissions": permission.name}
+                    for way, permission in contract._borrow_all_a.items()
+                ],
+                borrow_all_b=[
+                    {"way": way.value, "permissions": permission.name}
+                    for way, permission in contract._borrow_all_b.items()
                 ],
             )
 

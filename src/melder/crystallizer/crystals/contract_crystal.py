@@ -1,4 +1,4 @@
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from melder.utilities.general_base.cleanable import Cleanable
 
@@ -17,8 +17,10 @@ class ContractCrystal(Cleanable):
 
     Guidance:
         Use this twin after endpoint conduits and their link relationship are
-        understood. `details_a`/`details_b` describe what each ward borrows from
-        its peer; index-detail rows describe SpellIndex subscriptions. The two
+        understood. `details_a`/`details_b` describe what each ward lends to its
+        peer (corrected 2026-12-30: this said borrows); index-detail rows describe
+        SpellIndex subscriptions, and `borrow_all_a`/`borrow_all_b` the ways in
+        which the peer borrows all from that ward (#565). The two
         projections are intentionally retained together so inspection does not
         mistake one side's view for the complete contract. Runtime endpoint and
         index ids must be translated during restore; spell SHA coordinates do
@@ -80,6 +82,8 @@ class ContractCrystal(Cleanable):
         "_details_b",
         "_index_details_a",
         "_index_details_b",
+        "_borrow_all_a",
+        "_borrow_all_b",
     ]
 
     def __init__(
@@ -91,6 +95,8 @@ class ContractCrystal(Cleanable):
             details_b: List[Dict[str, object]],
             index_details_a: List[Dict[str, object]],
             index_details_b: List[Dict[str, object]],
+            borrow_all_a: Optional[List[Dict[str, object]]] = None,
+            borrow_all_b: Optional[List[Dict[str, object]]] = None,
     ) -> None:
         """
         Initialize one contract twin from projected live truth.
@@ -104,14 +110,18 @@ class ContractCrystal(Cleanable):
                 Ward B's conduit identity (receiver side of the link).
             details_a:
                 Plain-dict projections of ward A's spell Details
-                (what A borrows from B).
+                (what A lends to B).
             details_b:
                 Plain-dict projections of ward B's spell Details
-                (what B borrows from A).
+                (what B lends to A).
             index_details_a:
-                Plain-dict projections of ward A's SpellIndex subscriptions.
+                Plain-dict projections of the SpellIndex subscriptions on A's indexes.
             index_details_b:
-                Plain-dict projections of ward B's SpellIndex subscriptions.
+                Plain-dict projections of the SpellIndex subscriptions on B's indexes.
+            borrow_all_a:
+                How B borrows all from A: rows of `way` and `permissions`; None when off.
+            borrow_all_b:
+                How A borrows all from B, the same.
 
         Returns:
             None.
@@ -124,6 +134,8 @@ class ContractCrystal(Cleanable):
         self._details_b: List[Dict[str, object]] = list(details_b)
         self._index_details_a: List[Dict[str, object]] = list(index_details_a)
         self._index_details_b: List[Dict[str, object]] = list(index_details_b)
+        self._borrow_all_a: List[Dict[str, object]] = list(borrow_all_a or [])
+        self._borrow_all_b: List[Dict[str, object]] = list(borrow_all_b or [])
 
     def cleanup(self) -> None:
         """
@@ -143,6 +155,10 @@ class ContractCrystal(Cleanable):
         self._details_b.clear()
         self._index_details_a.clear()
         self._index_details_b.clear()
+        self._borrow_all_a.clear()
+        self._borrow_all_b.clear()
+        del self._borrow_all_a
+        del self._borrow_all_b
         del self._contract_id
         del self._conduit_a_id
         del self._conduit_b_id
@@ -223,4 +239,6 @@ class ContractCrystal(Cleanable):
             "index_details_b": [
                 dict(entry) for entry in self._index_details_b
             ],
+            "borrow_all_a": [dict(entry) for entry in self._borrow_all_a],
+            "borrow_all_b": [dict(entry) for entry in self._borrow_all_b],
         }

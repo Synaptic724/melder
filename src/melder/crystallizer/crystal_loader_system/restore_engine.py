@@ -7,6 +7,7 @@ import threading
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union, TYPE_CHECKING, cast
 
+from melder.aether.conduit.conduit_ward.contract.borrow_all_way import BorrowAllWay
 from melder.aether.conduit.conduit_ward.permissions.permissions import Permissions
 from melder.aether.conduit.conduit_ward.policies.policies import Policies
 from melder.crystallizer.crystal_analysis.conduit_hierarchy import ConduitHierarchy
@@ -3150,7 +3151,12 @@ class RestoreEngine(Cleanable):
             re-grants run borrower-called inside link-transaction windows;
             changed Spell IDs translate to the actual rebuilt bind identities;
             endpoint absence files the honest shortfall; index
-            subscriptions are reported (first cut). Contracts are
+            subscriptions are reported (first cut). A loan that the loaded
+            lender no longer lends, such as a blocked version recorded on a
+            link (D90), is left out and named. Borrow all (#565) is switched on
+            again after the loans: a loan that only borrow all had made is not
+            asked for on its own, and the lender's spells are lent again as it
+            lends them now. Contracts are
             independent of one another; the parallel driver runs one unit
             per contract behind its endpoints' (and link's) barriers.
 
@@ -3188,6 +3194,7 @@ class RestoreEngine(Cleanable):
             granter_book_id = str(
                 self._conduits.get(str(payload.get(granter_key)), {}).get("spellbook_id")
             )
+            hand_index_ids = self._hand_index_ids(payload, details_key)
             for detail in list(payload.get(details_key, [])):
                 # The map holder OWNS the spell (both detail labels);
                 # the peer borrowed it. The live verb is borrower-
@@ -3205,10 +3212,24 @@ class RestoreEngine(Cleanable):
                     )
                     continue
                 # Every reason that the loan was recorded with is asked for again, so that it's taken back as
-                # before the save (#548). A loan without a recorded reason is asked for as one made by hand.
-                recorded_reasons = [str(reason) for reason in detail.get("sources", [])] or [recorded_spell_id]
+                # before the save (#548). A loan without a recorded reason is asked for as one made by hand, and so
+                # is a version of a SpellIndex borrowed by hand. Borrow all's own loans come back when it is
+                # switched on again (#565).
+                sources = [str(reason) for reason in detail.get("sources", [])]
+                recorded_reasons = [reason for reason in sources if not BorrowAllWay.is_mark(reason)]
+                if not recorded_reasons and (not sources or str(detail.get("index_id")) in hand_index_ids):
+                    recorded_reasons = [recorded_spell_id]
                 reasons = [reason for reason in map(self._live_reason, recorded_reasons) if reason is not None]
                 if not reasons:
+                    continue
+                lent = granter._spellbook._get_owned_spell(live_spell_id)
+                if lent is not None and granter._conduit_ward._permission_for_version(
+                        lent, Permissions(permissions),
+                ) is None:
+                    self._report.add_shortfall(
+                        "contract", contract_id,
+                        "loan_blocked_left_out: {0}".format(live_spell_id),
+                    )
                     continue
                 with borrower.transaction(
                         "link", conduits=[borrower, granter]
@@ -3222,15 +3243,72 @@ class RestoreEngine(Cleanable):
                             root_spell_id=reason,
                         )
                 self._report.record_built("contract_detail")
-        for subscriptions_key in ("index_details_a", "index_details_b"):
+        for granter, borrower, borrow_key in ((side_a, side_b, "borrow_all_a"), (side_b, side_a, "borrow_all_b")):
+            for switched in list(payload.get(borrow_key, [])):
+                self._switch_borrow_all_on(contract_id, granter, borrower, switched)
+        for details_key, subscriptions_key in (("details_a", "index_details_a"), ("details_b", "index_details_b")):
             for subscription in list(
                     payload.get(subscriptions_key, [])
             ):
+                sources = [str(reason) for reason in subscription.get("sources", [])]
+                if sources and all(BorrowAllWay.is_mark(reason) for reason in sources):
+                    continue
                 self._report.add_shortfall(
                     "contract", contract_id,
                     "index_subscription_reported_not_replayed: "
                     "{0}".format(subscription.get("index_id")),
                 )
+
+    @staticmethod
+    def _hand_index_ids(payload: Dict[str, object], details_key: str) -> Set[str]:
+        """
+        The recorded ids of one side's SpellIndexes that were borrowed by hand, borrow all aside.
+
+        Args:
+            payload: The folded contract twin payload.
+            details_key: "details_a" or "details_b"; its subscriptions are read.
+
+        Returns:
+            Set[str]: The recorded index ids.
+        """
+        subscriptions = payload.get("index_{0}".format(details_key), [])
+        return {
+            str(subscription.get("index_id")) for subscription in list(subscriptions)
+            if not subscription.get("sources")
+            or any(not BorrowAllWay.is_mark(str(reason)) for reason in subscription.get("sources", []))
+        }
+
+    def _switch_borrow_all_on(
+            self,
+            contract_id: str,
+            granter: Conduit,
+            borrower: Conduit,
+            switched: Dict[str, object],
+    ) -> None:
+        """
+        Switch one recorded way of borrow all on again, lender to borrower (#565).
+
+        Args:
+            contract_id: The recorded contract, for the report.
+            granter: The rebuilt lender.
+            borrower: The rebuilt borrower.
+            switched: The recorded row: `way` and `permissions`.
+
+        Returns:
+            None. A way that can't be switched on is left out and named.
+        """
+        try:
+            with borrower.transaction("link", conduits=[borrower, granter]):
+                # Melder's own call, as for a loan: a frame that disables contract mutation still loads (#482).
+                borrower._conduit_ward._borrow_all(
+                    BorrowAllWay(str(switched.get("way"))),
+                    conduit=granter,
+                    permissions=str(switched.get("permissions")),
+                )
+        except RuntimeError as error:
+            self._report.add_shortfall("contract", contract_id, "borrow_all_left_out: {0}".format(error))
+            return
+        self._report.record_built("borrow_all")
 
     def _hydrate_target(
             self,

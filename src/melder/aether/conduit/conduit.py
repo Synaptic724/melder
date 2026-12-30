@@ -24,6 +24,7 @@ from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_req
     ChangeTransactionType,
 )
 from melder.aether.conduit.conduit_ward.policies.policies import Policies
+from melder.aether.conduit.conduit_ward.contract.borrow_all_way import BorrowAllWay
 from melder.aether.conduit.conduit_ward.contract.detail_reason import DetailReason
 from melder.aether.spellbook.configuration.system_state import SystemState
 from melder.aether.spellbook.existence.existence import Existence
@@ -4224,6 +4225,9 @@ class Conduit(Cleanable):
 
         Raises:
             RuntimeError:
+                After the bind, when a conduit that borrows all from this one
+                couldn't be given the spell; it stays bound.
+            RuntimeError:
                 If the conduit is cleaned, is not normal, no binding transaction is
                 active, or the spell collides with an existing registry entry.
             TypeError:
@@ -4330,6 +4334,8 @@ class Conduit(Cleanable):
             when it was already registered.
 
         Raises:
+            RuntimeError: After a bind, when a conduit that borrows all from this one couldn't
+                be given the spell; it stays bound.
             RuntimeError: The conduit is cleaned or not normal, or the frame posture refuses binding; or as
                 `Spellbook.ensure_bound` raises it.
             ValueError, TypeError, HookExecutionError, SpellbookValidationError: As `Spellbook.ensure_bound` raises
@@ -4496,6 +4502,9 @@ class Conduit(Cleanable):
 
         Raises:
             RuntimeError:
+                A conduit that borrows all from this one couldn't be given the
+                new version; it stays bound.
+            RuntimeError:
                 If the conduit is cleaned, is not normal, the dynamic environment
                 is not enabled, or there is no owning Spellbook; from the Spellbook,
                 if `spell_index` is another Spellbook's (nothing is registered).
@@ -4539,10 +4548,7 @@ class Conduit(Cleanable):
             managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
             **kwargs,
         )
-        # The new inactive member joined `spell_index`; if that index is shared
-        # through an index-link, propagate the member to borrowers (parked copy +
-        # per-member Detail), exactly like `add_to_spell_index` does after a move.
-        self._conduit_ward._emit_index_member_added(spell_index, new_spell_id)
+        # The Book tells the borrowers of the index of the new member (#572).
         return new_spell_id
 
     def scan(self, module: ModuleType) -> list[str]:
@@ -4577,6 +4583,8 @@ class Conduit(Cleanable):
         Returns:
             list[str]: Spell IDs bound during the scan, in module dict order.
         Raises:
+            RuntimeError: After the scan's binds, when a conduit that borrows all from this one
+                couldn't be given one of them; they stay bound.
             RuntimeError: If the Conduit is cleaned or not normal.
             RuntimeError: If an incompatible change transaction is already active.
             TypeError: If `module` is not a module or metadata is invalid.
@@ -4802,6 +4810,8 @@ class Conduit(Cleanable):
             cluster members that don't have the spell from the new owner.
 
         Raises:
+            RuntimeError: After a transfer to a conduit that others borrow all from, when
+                one of them couldn't be given what moved; the transfer stands.
             RuntimeError: When this conduit is cleaned or not a normal root,
                 when the frame posture disables ownership transfer, when the
                 world is not dynamic, or when `target_conduit` belongs to
@@ -6859,6 +6869,8 @@ class Conduit(Cleanable):
             Any: The moved Spell (the owning Spellbook's result).
 
         Raises:
+            RuntimeError: After the move, when a conduit that borrows all from this one
+                couldn't be given the version; the move stands.
             ValueError: When both or neither of `spell` and `spell_id` are given, or when
                 this conduit's Spellbook owns no spell under `spell_id`; nothing is started.
             TypeError: When `spell_id` is not a string, or a string is given as `spell`.
@@ -6920,16 +6932,17 @@ class Conduit(Cleanable):
             mediator.end_transaction(expected_type="add_to_index", success=False)
             raise
         mediator.end_transaction(expected_type="add_to_index", success=True)
-        # Eager index-link maintenance on BOTH sides. Target gains the member -> issue
-        # its per-member contract on every target index-link. Source loses it -> drop
+        # Eager index-link maintenance on BOTH sides. Source loses the member -> drop
         # its per-member contract, or destroy the source's whole index-link if the move
-        # emptied it.
-        self._conduit_ward._emit_index_member_added(target_index, moved_spell_id)
+        # emptied it. Then the target gains it -> issue its per-member contract on every
+        # target index-link. The source goes first: a borrower of both, as borrow all
+        # is (#565), holds one loan per version, which the removal would take back.
         if source_id != target_index.id:
             if source_will_empty:
                 self._conduit_ward._emit_index_destroy(source_id, source_members)
             else:
                 self._conduit_ward._emit_index_member_removed(source_id, moved_spell_id)
+        self._conduit_ward._emit_index_member_added(target_index, moved_spell_id)
         return result
 
     def remove_from_spell_index(
@@ -6975,6 +6988,8 @@ class Conduit(Cleanable):
             Any: The separated Spell (the owning Spellbook's result).
 
         Raises:
+            RuntimeError: After the split, when a conduit that borrows all from this one
+                couldn't be given the new index; the split stands.
             ValueError: When both or neither of `spell` and `spell_id` are given, or when
                 this conduit's Spellbook owns no spell under `spell_id`; nothing is started.
             TypeError: When `spell_id` is not a string, or a string is given as `spell`.
@@ -8453,6 +8468,204 @@ class Conduit(Cleanable):
 
         return result
 
+    def borrow_all_indexes(
+            self,
+            *,
+            conduit: Optional["Conduit"] = None,
+            conduit_id: Optional[str] = None,
+            permissions: str = "create",
+            aetheric_frame: str = "default",
+    ) -> bool:
+        """
+        Borrow all from a conduit this one is linked to, by SpellIndex (#565): the way for general use.
+
+        Every SpellIndex that the lender owns is borrowed with each of its versions, and so is what it gets later: a
+        bind after conjure, `bind_inactive`, a transfer in. The borrower follows the lender's notches and index
+        moves. Each spell comes with `permissions`, or with its own when that is lower; a spell bound with `block`
+        never comes, unless the lender is `whitelist_all`. A borrowed SpellIndex whose active version may not go
+        holds nothing active until an allowed one is. Borrow all is recorded on the link and saved with the world.
+
+        Args:
+            conduit: The lender, or give `conduit_id`.
+            conduit_id: The lender's id.
+            permissions: `create` (the default) or `read`.
+            aetheric_frame: The frame to resolve the lender in.
+
+        Returns:
+            bool: True, also when it was on already with the same permission.
+
+        Raises:
+            RuntimeError: Without a link to the lender; for `block`; when it is on with another permission; when the
+                frame disables contract mutation; or when one loan fails, and then borrow all stays off.
+
+        Threading:
+            Runs as a link transaction (`add_spell_or_index_to_contract`), joining an active one. A bind of the
+            lender beside it arrives exactly once.
+
+        Lifecycle:
+            `stop_borrowing_all` or the link's end takes back what it brought; what was borrowed by hand stays.
+            While it is on, single loans from that lender can't be given back.
+        """
+        return self._borrow_all(
+            BorrowAllWay.indexes, "conduit.borrow_all_indexes", conduit=conduit, conduit_id=conduit_id,
+            permissions=permissions, aetheric_frame=aetheric_frame,
+        )
+
+    def borrow_all_spell_ids(
+            self,
+            *,
+            conduit: Optional["Conduit"] = None,
+            conduit_id: Optional[str] = None,
+            permissions: str = "create",
+            aetheric_frame: str = "default",
+    ) -> bool:
+        """
+        Borrow all from a conduit this one is linked to, each version by its spell_id (#565).
+
+        Every version that the lender owns is borrowed, active or parked, and so is what it gets later: a bind after
+        conjure, a `bind_inactive`, a transfer in. A borrowed version is melded only while it is the lender's active
+        one, and a notch switches between the held copies. What is held stays held when a version moves between
+        indexes. Permissions, `block`, saving and ending are as `borrow_all_indexes`.
+
+        Args:
+            conduit: The lender, or give `conduit_id`.
+            conduit_id: The lender's id.
+            permissions: `create` (the default) or `read`.
+            aetheric_frame: The frame to resolve the lender in.
+
+        Returns:
+            bool: True, also when it was on already with the same permission.
+
+        Raises:
+            RuntimeError: As `borrow_all_indexes`.
+
+        Threading:
+            As `borrow_all_indexes`.
+        """
+        return self._borrow_all(
+            BorrowAllWay.spell_ids, "conduit.borrow_all_spell_ids", conduit=conduit, conduit_id=conduit_id,
+            permissions=permissions, aetheric_frame=aetheric_frame,
+        )
+
+    def stop_borrowing_all(
+            self,
+            *,
+            conduit: Optional["Conduit"] = None,
+            conduit_id: Optional[str] = None,
+            aetheric_frame: str = "default",
+    ) -> bool:
+        """
+        Stop borrowing all from a lender, both ways, and give back what only borrow all brought (#565).
+
+        A loan asked by hand, and a version that a hand-borrowed SpellIndex holds, stays. The link stays.
+
+        Args:
+            conduit: The lender, or give `conduit_id`.
+            conduit_id: The lender's id.
+            aetheric_frame: The frame to resolve the lender in.
+
+        Returns:
+            bool: True when borrow all was on; False when it was off already.
+
+        Raises:
+            RuntimeError: Without a link to the lender, or when the frame disables contract mutation.
+
+        Threading:
+            Runs as a link transaction (`remove_spell_or_index_from_contract`), joining an active one. Fires
+            `on_contract_removed` when something was on.
+        """
+        self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
+        mediator = self._get_required_transaction_mediator()
+        reuse_active_transaction = mediator.get_active_request() is not None
+        peer_conduit = self._resolve_peer_conduit_for_contract_hooks(conduit, conduit_id, aetheric_frame)
+        if reuse_active_transaction:
+            self._require_link_transaction_for_contract(conduit=conduit, conduit_id=conduit_id, allow_all_links=False)
+        else:
+            mediator.start_transaction(
+                identity=self._transaction_identity,
+                transaction_type=ChangeTransactionType.REMOVE_SPELL_OR_INDEX_FROM_CONTRACT,
+                metadata={
+                    "origin_surface": "conduit.stop_borrowing_all",
+                    "spellbook_id": self._spellbook._id if self._spellbook is not None else None,
+                    "owner_conduit_id": self._id,
+                    "peer_conduit_id": peer_conduit._id if peer_conduit is not None else conduit_id,
+                },
+            )
+        try:
+            stopped = self._conduit_ward._stop_borrowing_all(
+                conduit=conduit, conduit_id=conduit_id, aetheric_frame=aetheric_frame,
+            )
+        except BaseException:
+            if not reuse_active_transaction:
+                mediator.end_transaction(expected_type="remove_spell_or_index_from_contract", success=False)
+            raise
+        if not reuse_active_transaction:
+            mediator.end_transaction(expected_type="remove_spell_or_index_from_contract", success=True)
+        if stopped and peer_conduit is not None and (self._conduit_hooks or self._local_conduit_hooks):
+            self._fire_conduit_hooks("on_contract_removed", self, peer_conduit)
+        return stopped
+
+    def _borrow_all(
+            self,
+            way: BorrowAllWay,
+            origin_surface: str,
+            *,
+            conduit: Optional["Conduit"],
+            conduit_id: Optional[str],
+            permissions: str,
+            aetheric_frame: str,
+    ) -> bool:
+        """
+        Internal
+
+        Switch borrow all on inside a link transaction (`ConduitWard._borrow_all`, which records it).
+
+        Args:
+            way: The way.
+            origin_surface: The public call, for the transaction's metadata.
+            conduit: The lender, or `conduit_id`.
+            conduit_id: The lender's id.
+            permissions: What each loan asks for.
+            aetheric_frame: The frame to resolve the lender in.
+
+        Returns:
+            bool: True.
+
+        Raises:
+            RuntimeError: As `borrow_all_indexes`.
+        """
+        self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
+        mediator = self._get_required_transaction_mediator()
+        reuse_active_transaction = mediator.get_active_request() is not None
+        if reuse_active_transaction:
+            self._require_link_transaction_for_contract(conduit=conduit, conduit_id=conduit_id, allow_all_links=False)
+        else:
+            peer_conduit = self._resolve_peer_conduit_for_contract_hooks(conduit, conduit_id, aetheric_frame)
+            mediator.start_transaction(
+                identity=self._transaction_identity,
+                transaction_type=ChangeTransactionType.ADD_SPELL_OR_INDEX_TO_CONTRACT,
+                metadata={
+                    "origin_surface": origin_surface,
+                    "spellbook_id": self._spellbook._id if self._spellbook is not None else None,
+                    "owner_conduit_id": self._id,
+                    "peer_conduit_id": peer_conduit._id if peer_conduit is not None else conduit_id,
+                },
+            )
+        try:
+            result = self._conduit_ward._borrow_all(
+                way, conduit=conduit, conduit_id=conduit_id, permissions=permissions, aetheric_frame=aetheric_frame,
+            )
+        except BaseException:
+            # An interrupt ends the change as well, and goes on (0.2.8357, GitHub #483).
+            if not reuse_active_transaction:
+                mediator.end_transaction(expected_type="add_spell_or_index_to_contract", success=False)
+            raise
+        if not reuse_active_transaction:
+            mediator.end_transaction(expected_type="add_spell_or_index_to_contract", success=True)
+        return result
+
     def remove_index_from_contract(
             self,
             *,
@@ -8484,6 +8697,8 @@ class Conduit(Cleanable):
             aetheric_frame: Frame override used to locate the target conduit.
 
         Raises:
+            RuntimeError: While this conduit borrows all from that lender; call
+                `stop_borrowing_all` first (#565).
             RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If contract qualification fails (cleaned / not normal /
                 not dynamic), or -- when reusing an existing window -- no active
@@ -8498,6 +8713,9 @@ class Conduit(Cleanable):
         """
         self._qualify_contracts()
         self._refuse_disabled_contract_mutation()
+        self._conduit_ward._refuse_while_borrowing_all(
+            conduit=conduit, conduit_id=conduit_id, aetheric_frame=aetheric_frame,
+        )
         mediator = self._get_required_transaction_mediator()
         reuse_active_transaction = mediator.get_active_request() is not None
         if reuse_active_transaction:
@@ -8661,12 +8879,17 @@ class Conduit(Cleanable):
             bool | None: True if the spell was successfully removed from the contract, False otherwise. None if an internal error occurs.
 
         Raises:
+            RuntimeError: While this conduit borrows all from that lender; call
+                `stop_borrowing_all` first (#565).
             RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If the Conduit fails contract qualification checks (cleaned, not normal, not dynamic).
             RuntimeError: If no active link transaction is present for this contract mutation.
         """
         self._qualify_contracts()
         self._refuse_disabled_contract_mutation()
+        self._conduit_ward._refuse_while_borrowing_all(
+            conduit=conduit, conduit_id=conduit_id, aetheric_frame=aetheric_frame,
+        )
         self._require_link_transaction_for_contract(
             conduit=conduit,
             conduit_id=conduit_id,
@@ -8727,12 +8950,17 @@ class Conduit(Cleanable):
             dict: Dictionary of `spell_id` -> success boolean for each removal attempt.
 
         Raises:
+            RuntimeError: While this conduit borrows all from that lender; call
+                `stop_borrowing_all` first (#565).
             RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If the Conduit fails contract qualification checks (cleaned, not normal, not dynamic).
             RuntimeError: If no active link transaction is present for this contract mutation.
         """
         self._qualify_contracts()
         self._refuse_disabled_contract_mutation()
+        self._conduit_ward._refuse_while_borrowing_all(
+            conduit=conduit, conduit_id=conduit_id, aetheric_frame=aetheric_frame,
+        )
         self._require_link_transaction_for_contract(
             conduit=conduit,
             conduit_id=conduit_id,

@@ -6841,6 +6841,9 @@ class Spellbook(Cleanable):
             - Pops the window's record from `_bind_windows` first, once, before anything can raise (0.2.8335): from
               here on only this thread holds it, and a later window of the Book can neither read nor change it.
             - When `committed`, runs `_compile_committed_late_binds(window)` first; it may raise.
+            - Then, also when that raised, lends the window's late binds to every conduit that borrows all from this
+              Book's (`_lend_committed_late_binds`, #565). A borrower that can't be given one doesn't undo the bind:
+              the failures are raised here, or noted on the compile's error.
             - Then, in a `finally`, `_end_bind_window(window)`: the window's late-bind marks come off and its reason
               closes after the compile on every path, and its record is cleaned; a window that aborted or failed its
               commit runs it alone.
@@ -6863,6 +6866,7 @@ class Spellbook(Cleanable):
                 Book creates its record at its start).
             SpellbookValidationError: From `_compile_committed_late_binds`, when a late-bound spell is broken.
             RuntimeError: When research has no record of a bind of the committed window.
+            RuntimeError: When a borrower of all couldn't be given a late-bound spell; it stays bound.
             Exception: A phase execution failure, as the phase runner raises it.
 
         Threading:
@@ -6879,19 +6883,92 @@ class Spellbook(Cleanable):
             )
         # Built before the window's end, which cleans the record.
         unrecorded = self._unrecorded_binds_error(window) if committed else None
+        refused: list[str] = []
         try:
             if committed:
-                self._compile_committed_late_binds(window)
+                try:
+                    self._compile_committed_late_binds(window)
+                finally:
+                    refused = self._lend_committed_late_binds(window)
         except SpellbookValidationError as report:
             if unrecorded is not None:
                 report.add_note(str(unrecorded))
+            if refused:
+                report.add_note(self._refused_loans_line(refused))
             raise
         finally:
             self._end_bind_window(window)
             if self._conjured:
                 self._bind.forget_code_memory()
         if unrecorded is not None:
+            if refused:
+                unrecorded.add_note(self._refused_loans_line(refused))
             raise unrecorded
+        if refused:
+            raise RuntimeError(self._refused_loans_line(refused))
+
+    def _committed_late_binds(self, window: BindWindow) -> list[Spell]:
+        """
+        Internal
+
+        The spells the window late-bound that are still this Book's active versions.
+
+        Args:
+            window: The record of the committed window.
+
+        Returns:
+            list[Spell]: A spell disposed or transferred since the commit is left out; a window before conjure has
+                none.
+
+        Threading:
+            Reads the window's own record and `_spells_by_id` under the Book lock.
+        """
+        with self._lock:
+            late_bind_ids = set(window.late_bind_spell_ids)
+            return [
+                spell
+                for spell in window.staged_spells
+                if spell.spell_id in late_bind_ids and self._spells_by_id.get(spell.spell_id) is spell
+            ]
+
+    def _lend_committed_late_binds(self, window: BindWindow) -> list[str]:
+        """
+        Internal
+
+        Lend the window's late binds to every conduit that borrows all from this Book's conduit (#565).
+
+        Args:
+            window: The record of the committed window.
+
+        Returns:
+            list[str]: The loans that failed (`ConduitWard._lend_to_borrowers_of_all`); [] without a conduit.
+
+        Threading:
+            Runs on the window's thread after its claims are released, with no Book lock held while lending.
+        """
+        if self._conduit is None:
+            return []
+        late_bound = self._committed_late_binds(window)
+        if not late_bound:
+            return []
+        return self._get_required_conduit_surface()._conduit_ward._lend_to_borrowers_of_all(late_bound)
+
+    @staticmethod
+    def _refused_loans_line(refused: list[str]) -> str:
+        """
+        Internal
+
+        The error text of a late bind that some borrower of all couldn't be given.
+
+        Args:
+            refused: One line for each loan that failed.
+
+        Returns:
+            str: The text.
+        """
+        return (
+            "[SPELLBOOK] The spell is bound, but these borrowers of all weren't given it: " + "; ".join(refused)
+        )
 
     def _compile_committed_late_binds(self, window: BindWindow) -> None:
         """
@@ -6906,11 +6983,10 @@ class Spellbook(Cleanable):
             the cause or disposes it with `cleanup_spell` and binds it again.
 
         Contract:
-            - Takes, under the Book lock, the spells the window staged (`window.staged_spells`) whose spell_id it
-              late-bound (`window.late_bind_spell_ids`) and that are still this Book's active versions
-              (`_spells_by_id`); a spell disposed or transferred since the commit is left out. A window before
-              conjure late-binds nothing, and this returns at once. Since 0.2.8335 it reads the window's own record,
-              never another window's (C16 of GitHub #209).
+            - Takes the window's late binds (`_committed_late_binds`): the spells it staged whose spell_id it
+              late-bound and that are still this Book's active versions; a spell disposed or transferred since the
+              commit is left out. A window before conjure late-binds nothing, and this returns at once. Since
+              0.2.8335 it reads the window's own record, never another window's (C16 of GitHub #209).
             - Runs Phases 1-4 (`_run_post_conjure_structural_phases`) on those with no Phase-4 result; one the
               binding thread compiled inside its window - by melding it there - is not compiled again.
             - Builds SpellbookValidationError for every one of them that is broken - just compiled, or compiled
@@ -6943,13 +7019,7 @@ class Spellbook(Cleanable):
             validator called the runner. An admitted operation of the Book or a `cleanup_spell` may land between the
             commit and this; a spell it took away is not compiled.
         """
-        with self._lock:
-            late_bind_ids = set(window.late_bind_spell_ids)
-            late_bound = [
-                spell
-                for spell in window.staged_spells
-                if spell.spell_id in late_bind_ids and self._spells_by_id.get(spell.spell_id) is spell
-            ]
+        late_bound = self._committed_late_binds(window)
         if not late_bound:
             return
         compile_error: Optional[SpellbookValidationError] = None
@@ -7746,6 +7816,9 @@ class Spellbook(Cleanable):
               not refused as a collision.
             - Performs no active-map registration and claims no binding
               signature; the spell stays inactive until notched.
+            - After its transaction, borrowers that follow the target index are told
+              of the new version, a parked copy per borrower, when the lender hands
+              it over (`ConduitWard._emit_index_member_added`, #572, D90).
             - Resolves disposal metadata once using the same ordered group
               composition as active bind; staging does not change the index's selection.
             - Runs this Book's captured bind callbacks: pre on the input,
@@ -7994,7 +8067,7 @@ class Spellbook(Cleanable):
                 # posture re-check is needed here).
                 self._record_research_world_entry(new_spell, staged=True)
                 Bind.execute_post_hooks(new_spell, bind_hooks)
-                return new_spell.spell_id
+                staged_id = new_spell.spell_id
             except Exception as e:
                 if new_spell is not None and not registration_started:
                     Bind._cleanup_unpublished_spell(new_spell, new_spell.spell_index)
@@ -8002,6 +8075,11 @@ class Spellbook(Cleanable):
                     self._release_claim_not_yet_owned(new_spell.spell_id)
                 self._logger.error(f"Error while binding spell: {e}", "bind", exc_info=True)
                 raise
+        # Borrowers of the index are told of the new version from here, so the Book's own call reaches them as the
+        # Conduit's does (#572). A Book without a Conduit has no borrowers.
+        if self._conjured and self._conduit is not None:
+            self._get_required_conduit_surface()._conduit_ward._emit_index_member_added(spell_index, staged_id)
+        return staged_id
 
     def _record_research_world_entry(self, spell: Spell, *, staged: bool) -> None:
         """

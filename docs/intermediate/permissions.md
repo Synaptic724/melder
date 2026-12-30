@@ -27,3 +27,35 @@ and refusal path rather than assuming every permission produces the same result.
 
 Use [SpellContract](late-binding.md) when the object you are constructing declares
 a dependency that will arrive over this relationship.
+
+## Borrow a whole index
+
+`add_index_to_contract(index=..., conduit=owner)` borrows every version of one spell,
+and the borrower follows the owner's notches. The owner checks each version before it
+goes over the link: one bound with `block`, or with less than the link asks, is not
+handed over. While such a version is the active one, the borrower has nothing in its
+place, and the meld says so. A notch back gives the earlier version again.
+
+## Borrow all
+
+A borrower can take everything a linked conduit owns, and everything it binds later:
+
+```python
+borrower.borrow_all_indexes(conduit=owner)      # the one for general use
+borrower.borrow_all_spell_ids(conduit=owner)    # every version, each by its spell_id
+borrower.stop_borrowing_all(conduit=owner)      # gives back what borrow all brought
+```
+
+- It takes what the owner has at that moment, every version, and what it gets later: a
+  bind after conjure, `bind_inactive`, or a transfer in. Only what the owner owns is
+  lent, never what it borrowed itself.
+- Each spell comes with the permission asked for, or with its own when that is lower. A
+  blocked spell never comes, unless the owner is `whitelist_all`.
+- By index the borrower follows the owner's notches and index moves. By spell ID it
+  holds every version and melds the one that is active at the owner.
+- While it is on, single loans from that owner can't be given back. Stopping, or the
+  end of the link, takes back exactly what borrow all brought; what you borrowed by
+  hand stays.
+- It is saved with the world, and a load switches it on again.
+- A later bind that a borrower can't be given still binds, and raises an error that
+  names each borrower and why.

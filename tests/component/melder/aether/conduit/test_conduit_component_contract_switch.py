@@ -52,6 +52,9 @@ CALLS = {
     "remove_spells": lambda b, o: b.remove_spells_from_contract(spell_ids=[spell_id_of(o, "Thing")], conduit=o),
     "remove_index": lambda b, o: b.remove_index_from_contract(index_id=_index(o).id, conduit=o),
     "remove_root": lambda b, o: b.remove_root_from_contracts(root_spell_id=spell_id_of(o, "Thing"), conduit=o),
+    "borrow_all_indexes": lambda b, o: b.borrow_all_indexes(conduit=o),
+    "borrow_all_spell_ids": lambda b, o: b.borrow_all_spell_ids(conduit=o),
+    "stop_borrowing_all": lambda b, o: b.stop_borrowing_all(conduit=o),
 }
 
 
@@ -69,7 +72,7 @@ def test_the_switch_refuses_a_contract_call(name: str) -> None:
     assert borrower.get_spell_in_contracts(spell_id_of(owner, "Thing")) is None
 
 
-@pytest.mark.parametrize("name", ["add_spell", "add_index"])
+@pytest.mark.parametrize("name", ["add_spell", "add_index", "borrow_all_indexes"])
 def test_the_switch_refuses_a_contract_call_outside_a_transaction(name: str) -> None:
     """The calls that open a transaction of their own are refused before they open one."""
     _world, owner, borrower = _switched(f"switch_alone_{name}")

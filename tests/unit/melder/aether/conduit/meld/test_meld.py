@@ -523,6 +523,7 @@ class _SpellbookStub:
         # The Book's parked maps, which a meld door's spell_id miss reads to name a parked version's index (#346).
         self._inactive_spells: Dict[str, _SpellStub] = {}
         self._inactive_contracted_spells: Dict[str, Dict[str, _SpellStub]] = {}
+        self._contracted_indexes: Dict[str, Any] = {}
         self._logger = MagicMock()
 
     def _run_resolution_phases_for_target_spell(

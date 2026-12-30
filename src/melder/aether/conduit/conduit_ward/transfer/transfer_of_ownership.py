@@ -24,6 +24,7 @@ from melder.aether.spellbook.existence.existence import Existence
 from melder.utilities.helpers.ulid_factory import new_ulid
 from melder.utilities.synchronization.safeguard import SafeGuard
 from melder.aether.conduit.conduit_ward.contract.detail_reason import DetailReason
+from melder.aether.conduit.conduit_ward.contract.borrow_all_way import BorrowAllWay
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason import SpellStateChangeReason
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state import SpellState
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
@@ -894,6 +895,10 @@ class TransferOfOwnership(Cleanable):
                 # links on the target; severed links on the source).
                 self.target_conduit._emit_conduit_twin()
                 self.source_conduit._emit_conduit_twin()
+            # Borrowers of all of the new owner take what moved, as a late bind lends (#565).
+            self.target_conduit._conduit_ward._lend_moved_to_borrowers_of_all(
+                spell_obj.spell_index, summary["dependencies"],
+            )
         finally:
             self._rollback_actions.clear()
 
@@ -2789,8 +2794,13 @@ class TransferOfOwnership(Cleanable):
         index_detail = contract._get_index_detail_map(source_ward).get(index.id)
         if index_detail is not None:
             permissions, reason = index_detail.permissions, index_detail.reason
+            # A link borrow all made keeps the versions it had; at the new owner it is an ordinary link (#565).
+            lent_by_all = BorrowAllWay.indexes.mark in index_detail.sources
             self._end_index_loan(borrower_ward, borrower, index, permissions, reason, linked_by_owner)
-            self._give_index_back(borrower_ward, borrower, target, index, permissions, reason, linked_by_owner)
+            self._give_index_back(
+                borrower_ward, borrower, target, index, permissions, reason, linked_by_owner,
+                lower_allowed=lent_by_all,
+            )
             self._register_rollback(
                 partial(
                     self._take_back_unless_ended, borrower,
@@ -2845,7 +2855,9 @@ class TransferOfOwnership(Cleanable):
         self._register_share_restore(
             partial(self._restore_moved_share, borrower_ward, borrower, source, moved, spell)
         )
-        self._give_share_back(borrower_ward, target, moved, spell)
+        # Borrow all's marks stay with the old owner: at the new one the loan is an ordinary one (#565).
+        kept = tuple(root for root in own_roots if not BorrowAllWay.is_mark(root)) or (version,)
+        self._give_share_back(borrower_ward, target, dict(share, root_spell_ids=kept), spell)
         self._register_rollback(
             partial(
                 self._take_back_unless_ended, borrower,
@@ -2942,12 +2954,15 @@ class TransferOfOwnership(Cleanable):
             RuntimeError: When the ward refuses.
         """
         source = self.source_conduit
+        contract = borrower_ward._find_contract_by_id(source._id)
+        sources, member_sources = self._index_loan_reasons(contract, source._conduit_ward, index)
         borrower_ward._remove_index_from_contract(
             index_id=index.id, conduit=source, conduit_id=source._id, aetheric_frame=self._frame_name,
         )
         self._register_share_restore(
             partial(
                 self._give_index_back, borrower_ward, borrower, source, index, permissions, reason, linked_by_owner,
+                sources=sources, member_sources=member_sources,
             )
         )
 
@@ -2960,12 +2975,17 @@ class TransferOfOwnership(Cleanable):
             permissions: Permissions,
             reason: DetailReason,
             linked_by_owner: bool,
+            *,
+            lower_allowed: bool = False,
+            sources: Optional[Set[str]] = None,
+            member_sources: Optional[Dict[str, Set[str]]] = None,
     ) -> None:
         """
         Lend a borrower the whole index from an owner, linking first as the link had been made.
 
         Used to move an index loan to the new owner, and to give it back in the rollback. A borrower whose root has
-        ended is owed nothing.
+        ended is owed nothing. The active version isn't checked, since the link existed: a version that may not go
+        (D90) leaves the borrower nothing active until an allowed one is (D86).
 
         Args:
             borrower_ward: The borrower's ward, which pulls the index.
@@ -2975,6 +2995,9 @@ class TransferOfOwnership(Cleanable):
             permissions: The loan's permission.
             reason: The loan's reason.
             linked_by_owner: Whether the owner had made the link.
+            lower_allowed: Lend versions below `permissions` with their own, as borrow all had (#565).
+            sources: The reasons of the link as it was, for a rollback; None for an ordinary loan.
+            member_sources: The reasons of its versions as they were, for a rollback.
 
         Raises:
             RuntimeError: When a ward refuses the link or the loan.
@@ -2988,8 +3011,47 @@ class TransferOfOwnership(Cleanable):
                 borrower_ward._link(owner)
         borrower_ward._add_index_to_contract(
             index=index, conduit=owner, conduit_id=owner._id, permissions=permissions, reason=reason,
-            aetheric_frame=self._frame_name,
+            aetheric_frame=self._frame_name, moving=True,
+            lower_allowed=lower_allowed or any(BorrowAllWay.is_mark(source) for source in sources or ()),
+            sources=sources,
         )
+        if member_sources:
+            contract = borrower_ward._find_contract_by_id(owner._id)
+            with contract._lock:
+                lent = contract._get_detail_map(owner._conduit_ward)
+                for version, reasons in member_sources.items():
+                    if version in lent:
+                        for source in reasons:
+                            lent[version].add_source(source)
+
+    @staticmethod
+    def _index_loan_reasons(
+            contract: Optional[Contract],
+            owner_ward: ConduitWard,
+            index: SpellIndex,
+    ) -> Tuple[Set[str], Dict[str, Set[str]]]:
+        """
+        The reasons of an index loan and of its versions, as a rollback puts them back (borrow all's marks, #565).
+
+        Args:
+            contract: The borrower's contract with the owner, or None when it is gone.
+            owner_ward: The owner's ward.
+            index: The lent index.
+
+        Returns:
+            Tuple[Set[str], Dict[str, Set[str]]]: The link's reasons, and each version's that has some.
+        """
+        if contract is None:
+            return set(), {}
+        with contract._lock:
+            index_detail = contract._get_index_detail_map(owner_ward).get(index.id)
+            lent = contract._get_detail_map(owner_ward)
+            sources = set(index_detail.sources) if index_detail is not None else set()
+            members = {
+                version: set(lent[version].sources)
+                for version in index.spells_in_index() if version in lent and lent[version].sources
+            }
+        return sources, members
 
     def _version_spell(self, spell_obj: Spell, version: str) -> Spell:
         """

@@ -948,6 +948,9 @@ class FakeConduitWard:
         self.add_calls: List[Dict[str, Any]] = []
         self.remove_calls: List[Dict[str, Any]] = []
 
+    def _lend_moved_to_borrowers_of_all(self, index: Any, dependencies: Any) -> None:
+        """Nobody borrows all in these tests; the transfer tells its new owner what moved."""
+
     def _link(self, peer: Any) -> None:
         """
         Record a link attempt to a peer conduit.

@@ -1,4 +1,4 @@
-# Melder 0.2.8384
+# Melder 0.2.8385
 
 **Unreleased**
 
@@ -1128,7 +1128,32 @@ holds the plain name, bind yours under a binding name and give the parameter a
 `SpellMap(Work.Pool, binding_name=...)` default. A module that runs as a script and is also imported has two copies
 of each of its classes, and they are two classes now.
 
+## Borrow all
+
+A borrower can now take everything that a linked conduit owns, and everything it binds later, with one call:
+`borrow_all_indexes(conduit=lender)`, the one for general use, or `borrow_all_spell_ids(conduit=lender)`, and
+`stop_borrowing_all(conduit=lender)` gives it back. It takes every version, active or not, and what comes later: a bind
+after conjure, `bind_inactive`, a transfer in. Each spell comes with the permission asked for, or its own when that is
+lower, and a blocked spell never comes unless the lender is `whitelist_all`. While it is on, single loans from that
+lender can't be given back; stopping, or the end of the link, takes back exactly what it brought, and what was borrowed
+by hand stays. It is saved with the world. A later bind that a borrower can't be given still binds, and raises an error
+naming each borrower and why (GitHub issue #565).
+
+## A borrowed index hands over no version that the lender blocks
+
+- A lender checks each version before it goes over an index link: at the borrow, when a version is added later and at a
+  notch. A version bound with `block`, or with less than the link asks, isn't handed over; while it is active, the
+  borrower has nothing in its place and the meld says why. Until now only the active version was checked at the borrow,
+  so a blocked version could be melded after a notch (GitHub issue #568).
+- A transfer that keeps loans goes through while such a version is active, where it was refused. A load leaves out a
+  loan that may no longer go and names it, where it now would fail.
+- The Book's own `bind_inactive` tells the borrowers of the index, as the Conduit's does; until now they didn't list the
+  version (GitHub issue #572).
+- Severing a link also stops the borrower's Book tracking the indexes it borrowed over it.
+
 ## Packaging and documentation
+
+The guide "Link, pull, and choose permissions" says what borrowing gives.
 
 The guide "Named conduits, ownership transfer, and severing" and the docstring of
 `Conduit.transfer_spell_ownership` say what borrowers get (GitHub issues #552, #557 and #559).
@@ -1251,4 +1276,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, and the Crystallizer's
 `ModuleFinder` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8384.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8385.
