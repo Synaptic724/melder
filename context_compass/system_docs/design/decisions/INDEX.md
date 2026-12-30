@@ -440,6 +440,17 @@ changes. A cluster lends it from the new owner when the new owner is a member, a
 longer have it. Turned down: ending one borrower's loan and going on. The price: a transfer that went through
 before can be refused now. *Not built yet.*
 
+A note of 2026-12-30 (#559): what it says of a cluster holds in both modes, by D87.
+
+### D87. A cluster follows a spell to its new owner, whatever `force_unshare` says
+
+2026-12-30, #559. For ConduitWard, ConduitCluster Auto-Sharing.
+
+After a transfer, with or without `force_unshare`, a cluster lends the spell from the new owner when the new
+owner is a member, and otherwise its members no longer have it. It widens D86 to the default. Turned down:
+correcting only the cluster's list, which would name a sharer while no member has the spell. The price: the
+default no longer ends every loan. *Not built yet.*
+
 ## Marks and checks
 
 ### D34. A Book has one flag for "a check is owed"

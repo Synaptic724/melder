@@ -3,8 +3,8 @@
 
 # Design patch: ConduitWard
 
-- **Signed off:** 2026-12-30, #552 (D86): the line under "Promises" on a transfer with `force_unshare=False`.
-  The rest is a draft.
+- **Signed off:** 2026-12-30, #552 (D86) and #559 (D87): the two lines under "Promises" on what a transfer does
+  for borrowers and clusters. The rest is a draft.
 - **Worked in:** Nothing yet.
 - **Comes from:** Its canvas is `canvases/conduit_ward.md`, and the numbers below that begin with "canvas" are from
   there.
@@ -23,8 +23,10 @@
   - There are two ways to borrow, one version or a whole index. The second table below says how they differ (D33).
   - With `force_unshare=False`, whoever borrowed a spell, or its index, holds it from the new owner after a
     transfer, with the same permission. When the new owner can't lend to one of them, the transfer is refused
-    before anything changes. A cluster lends it from the new owner when the new owner is a member, and otherwise
-    its members no longer have it (the owner, 2026-12-30, D86). *Not built yet* (#552).
+    before anything changes (the owner, 2026-12-30, D86).
+  - After a transfer, with or without `force_unshare`, a cluster lends the spell from the new owner when the new
+    owner is a member, and otherwise its members no longer have it (the owner, 2026-12-30, D87). *Not built yet*
+    for the default (#559).
   - A policy says what a conduit takes part in. The first table below has all five.
   - With `create`, a borrower can build with the spell. With `read`, it can only use an object that is there already
     (*published*). *Not kept today:* `read` does the same as `create` (canvas 1).
