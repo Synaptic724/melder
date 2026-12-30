@@ -2016,6 +2016,18 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: Loaded Link Policy Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #575 (0.2.8387).
+Protects (the counts are the tests that the runner collects):
+- `tests/integration/melder/crystallizer/test_restore_link_policies_integration.py`
+  (34): a load keeps each conduit's link policy.
+Key Files (C1):
+- `tests/integration/melder/crystallizer/test_restore_link_policies_integration.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:

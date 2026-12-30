@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_loader_system/restore_engine.py",
- "source_sha256": "9ed11245b5c34f432b31f4904ce64ca0c51c4a67e5415cd76f2df011fa33ada2",
+ "source_sha256": "9b46cc9b00d2773b024ce2676310689a911a4221959919aa42d956a12a48019a",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_loader_system.restore_engine": {
@@ -97,11 +97,11 @@
     "restore"
    ],
    "shape": {
-    "method_count": 61,
+    "method_count": 62,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "ca7ca4a1b9e514a9f4961eebefa588dc49a405eaea770d09f9a2c4d74248694d",
+   "span_sha256": "e30102b0ba68f776bc511266f0fd49618a769acde19e12d03525331297aeccfd",
    "role": "Single-use world restorer: folds a checkpoint chain, preflights it and replays it through the runtime's verbs; a failed replay cleans the units it recorded, newest first.",
    "responsibilities": [
     "fold: oldest-first later-wins with tombstones and custody routing; a whole checkpoint is one window without tombstones; journal-without-payload, possible only in parts of older versions, is an honesty shortfall (0.2.8356)",
@@ -119,7 +119,8 @@
     "hydrates each crystal's spellframe before the active and staged binds (_hydrate_spellframe): imports the recorded Protocol for a contract, passes the recorded name for a category, and on an import failure binds the name as a category and files a spell_crystal shortfall naming the Protocol and the spell (0.2.8222)",
     "replays a managed spell's recorded options through the active and staged binds (SpellCrystal.managed_bind_options), so it rebinds with its own options and spell id (0.2.8242)",
     "a recorded Nexus or MutationResearch state of CLEANED (or legacy cleaned) skips that rebuild with a shortfall; disabled rebuilds it and then deactivates it",
-    "reports rather than replays: spellbook hooks, non-hydratable targets, cluster leader election and shared entries, contract index subscriptions"
+    "reports rather than replays: spellbook hooks, non-hydratable targets, cluster leader election and shared entries, contract index subscriptions",
+    "sets the one-way link policies as the last step of a load (_apply_held_policies, 0.2.8387, GitHub #575)"
    ],
    "owns_state": [
     "_report",
@@ -142,7 +143,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "ca7ca4a1b9e514a9f4961eebefa588dc49a405eaea770d09f9a2c4d74248694d"
+   "semantics_authored_against": "e30102b0ba68f776bc511266f0fd49618a769acde19e12d03525331297aeccfd"
   }
  },
  "edges_out": [
@@ -278,6 +279,7 @@
   "Path": "pathlib.Path",
   "Any": "typing.Any",
   "Callable": "typing.Callable",
+  "ClassVar": "typing.ClassVar",
   "Dict": "typing.Dict",
   "List": "typing.List",
   "Optional": "typing.Optional",

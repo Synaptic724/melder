@@ -208,7 +208,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `774e694f7c4986af8fd4c1854303e38bfc40e3ff1d46156ac1e76c6853077fc6`
+- source_sha256: `40b064a2240d1f8d8f1b494dd38b941e3d84706db06ac9f1742b6137cfc15d62`
 - nodes: 1
 
 ### Nodes
@@ -297,7 +297,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `8a932e02651a0a51032a281b6e203c4921c47aa5de4ccae996789b493373012d`
+- source_sha256: `6b651924eda1ffbb0e32340739a991af3ca74de90f6637c3a415c0554a9fb5fe`
 - nodes: 1
 
 ### Nodes
@@ -376,7 +376,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `a905d011a78b10ace3b4aab7de9c5b01e22bc9cd000af800b1b5693b1b280249`
+- source_sha256: `e28a59e6a1fff0b67d12c562b75913ce6883a13a0a369ebc7e3f809eb7ceb1d5`
 - nodes: 1
 
 ### Nodes
@@ -454,7 +454,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `c767c88492856fb4088dae3cb1c1a25dc8fecd83f1860ee695b2e38de4101cf5`
+- source_sha256: `f600276f7b548e47f6295c04752f1d17117689cdccfc3c42fb8bc0338b96bf23`
 - nodes: 1
 
 ### Nodes
@@ -471,7 +471,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `f3a10624a69812a409ed633cf82d3e1b590056bfcae30208d7be22e30659690c`
+- source_sha256: `6c7748bc88a25198b0ddabc718f64215458e2bb2d9c628f61cb5656a9f7d8829`
 - nodes: 1
 
 ### Nodes
@@ -488,7 +488,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `d9b1c398bf78b7f985d227ceff1066b51bec3ab2d640e35afb173b6cabda8226`
+- source_sha256: `38865f680facf066585ea920f429dd84173a77ae7b7578d7fae38e6f7b9ce8ca`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `406f372c58c5e6878bc5636fad03ce2ef9599817cc5bbaaa6ed87403b4514a77`
+- source_sha256: `05fc1ca6273157101fac15e371f682f18b366612cee586fcc4b65bc3ee55dbbe`
 - nodes: 1
 
 ### Nodes
@@ -525,7 +525,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `84af62b72c2a30bee5238e83064df5f9f315cbbbdc4ee2979e4956a15fc0cfeb`
+- source_sha256: `3ef6e7430fbb9dbaba3982ce12ff484cd54b80361bb071fe7ce8bcdc82816c0e`
 - nodes: 1
 
 ### Nodes
@@ -542,7 +542,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `d414f855dcef999d36de01451f545df0ffda9b4f0908299dcf405e142c2a807d`
+- source_sha256: `9b827a15c466195fabe4ec25211aeef0083d5523385814a9c57088768534b1a8`
 - nodes: 1
 
 ### Nodes
@@ -4724,7 +4724,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit.py
 
-- source_sha256: `3dea6112a82f7da2d4b838849f53fd2285edf9f5f0b0e1a65c6f7f266914978a`
+- source_sha256: `222db8051663384257c63e6b76ed32e3fe58c92260dc5dcf608a03ff2cbbe523`
 - nodes: 2
 
 ### Nodes
@@ -18843,7 +18843,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/restore_engine.py
 
-- source_sha256: `9ed11245b5c34f432b31f4904ce64ca0c51c4a67e5415cd76f2df011fa33ada2`
+- source_sha256: `9b46cc9b00d2773b024ce2676310689a911a4221959919aa42d956a12a48019a`
 - nodes: 3
 
 ### Nodes
@@ -18899,6 +18899,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - replays a managed spell's recorded options through the active and staged binds (SpellCrystal.managed_bind_options), so it rebinds with its own options and spell id (0.2.8242)
   - a recorded Nexus or MutationResearch state of CLEANED (or legacy cleaned) skips that rebuild with a shortfall; disabled rebuilds it and then deactivates it
   - reports rather than replays: spellbook hooks, non-hydratable targets, cluster leader election and shared entries, contract index subscriptions
+  - sets the one-way link policies as the last step of a load (_apply_held_policies, 0.2.8387, GitHub #575)
 - owns_state: `_report`, `_built_stack`, `_chain`, `_frames`, `_books`, `_conduits`, `_indexes`, `_contracts`, `_clusters`, `_custody_active`, `_custody_inactive`, `_spell_translation`, `_live_books`, `_live_conduits`, `_build_lock`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`, `restore`

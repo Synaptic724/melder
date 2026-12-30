@@ -1,0 +1,65 @@
+{
+ "schema_version": 1,
+ "source": "src/melder/aether/conduit/conduit_ward/contract/borrow_all_way.py",
+ "source_sha256": "d57b77e469e22d598b8c26efbd2e4fed4850c447b110970f9981994a4825630b",
+ "generator": "tools/system_documents/python/extract_graph.py",
+ "nodes": {
+  "melder.aether.conduit.conduit_ward.contract.borrow_all_way": {
+   "id": "melder.aether.conduit.conduit_ward.contract.borrow_all_way",
+   "label": "borrow_all_way",
+   "kind": "module",
+   "file": "src/melder/aether/conduit/conduit_ward/contract/borrow_all_way.py",
+   "lineno": 1,
+   "role": "Module holding BorrowAllWay, the two ways a conduit borrows all from another (0.2.8385, GitHub #565).",
+   "responsibilities": [
+    "defines BorrowAllWay and nothing else"
+   ],
+   "owns_state": [],
+   "phases": [
+    "init"
+   ],
+   "semantics_authored_against": ""
+  },
+  "melder.aether.conduit.conduit_ward.contract.borrow_all_way.BorrowAllWay": {
+   "id": "melder.aether.conduit.conduit_ward.contract.borrow_all_way.BorrowAllWay",
+   "label": "BorrowAllWay",
+   "kind": "enum",
+   "file": "src/melder/aether/conduit/conduit_ward/contract/borrow_all_way.py",
+   "lineno": 4,
+   "bases": [],
+   "markers": [
+    "StrEnum"
+   ],
+   "public_methods": [
+    "is_mark",
+    "mark"
+   ],
+   "shape": {
+    "method_count": 2,
+    "has_bases": true,
+    "trivial": false
+   },
+   "span_sha256": "35db6eb20c309998b9caab8678d5a755ab898f6fe161eb0289bc6d7638799c3f",
+   "role": "Enum of the two ways a conduit borrows all from a lender: by SpellIndex or by spell id.",
+   "responsibilities": [
+    "names the two ways",
+    "gives the reason that a way's loans carry and tells such a reason from others"
+   ],
+   "owns_state": [
+    "indexes",
+    "spell_ids"
+   ],
+   "phases": [
+    "runtime"
+   ],
+   "semantics_authored_against": "35db6eb20c309998b9caab8678d5a755ab898f6fe161eb0289bc6d7638799c3f"
+  }
+ },
+ "edges_out": [],
+ "edge_candidates": [],
+ "published_aliases": [],
+ "imports": {
+  "StrEnum": "enum.StrEnum"
+ },
+ "collapse_candidate": null
+}
