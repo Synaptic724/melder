@@ -33,12 +33,13 @@ its later versions, a pull with its dependencies, borrow all, a cluster, a trans
 
 ## The one rule
 
-What is said about one spell, or one index, wins over what is said about the whole conduit (the owner):
+The narrower setting wins (the owner): a spell's own setting beats its index's, and an index's beats the whole
+conduit's policy.
 
 - `block_all` lends nothing, except what is whitelisted.
 - `whitelist_all` lends everything, except what is blocked. Today it lends blocked spells too; that changes, also
   for borrow all (#565, row 2).
-- A spell or an index is blocked, whitelisted, or neither, never both: the second call raises.
+- The same spell, or the same index, is never both blocked and whitelisted: the second call raises.
 
 ## What changes, for a part that has an entry
 
@@ -54,7 +55,9 @@ New statements under "Promises".
 | 6 | Only the conduit that owns the spell can block its index. | *proposed* |
 | 7 | A lender can also block one spell id, or several, by a call at any time. The rest of the index is still lent. | the owner |
 
-**Stays:** blocking one version works as today. A lender's own melds are never touched by a block.
+**Stays:** blocking one version works as today. A lender's own melds are never touched by a block. Taking an index
+by hand while the lender's active version is blocked is refused, and borrow all takes it and waits (run on
+0.2.8386).
 
 ## Its checks
 
@@ -77,13 +80,14 @@ There is none today: only the policy `whitelist_all`, for a whole conduit.
 | 10 | A whole index can be whitelisted the same way, by any of its ids. | *proposed* |
 | 11 | A whitelist only opens lending: the conduit can be linked for what it lends, and otherwise stays `block_all`. | *proposed* |
 | 12 | `whitelist_all` doesn't lend what is blocked. | the owner |
-| 13 | A block on an index covers its spells: one of them can't be whitelisted until the index is unblocked. | *proposed* |
+| 13 | A whitelisted spell is lent also when its index is blocked. The rest of the index isn't: while another of its spells is active, a borrower of the index has nothing. | the owner |
 
 | Promise | The check that fails when it's broken, with the expected results | New, changed or gone |
 | --- | --- | --- |
 | 8 | A `block_all` lender whitelists one spell. A borrower can borrow that one, and no other. Borrow all gives it alone. | New |
 | 9 | Whitelist a blocked spell, or block a whitelisted one. Each raises, and nothing changes. | New |
 | 12 | A `whitelist_all` lender blocks a spell. A borrower can't borrow it, one at a time or by borrow all. | Changed |
+| 13 | Whitelist one spell and block its index. A borrower of the index has that spell while it's active, nothing while another is, and it again after a notch back. | New |
 
 ## Why
 

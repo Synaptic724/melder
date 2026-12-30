@@ -510,12 +510,13 @@ A constructor that needs a definition-only class, and isn't given it, gets Melde
 class, also when it asks with a `SpellMap`. It replaces the decision of 2026-09-19, by which Python's own
 `TypeError` came. The price: code that catches `TypeError` there misses it. *Not built yet.*
 
-### D94. What is said about one spell wins over what is said about the whole conduit
+### D94. The narrower setting wins: a spell over its index, an index over the conduit
 
 2026-12-30, #569. For ConduitWard.
 
 `block_all` lends nothing but what is whitelisted, and `whitelist_all` lends everything but what is blocked. A
-spell or an index is blocked, whitelisted or neither, and never both. It takes over from D90, D92 and the
+spell or an index is blocked, whitelisted or neither, and never both. A whitelisted spell of a blocked index
+is lent. It takes over from D90, D92 and the
 published text where they let `whitelist_all` lend a blocked spell. The price: a program that relied on that
 loses it. *Not built yet.*
 
