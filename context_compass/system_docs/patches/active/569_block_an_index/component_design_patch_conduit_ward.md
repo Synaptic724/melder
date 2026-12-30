@@ -42,7 +42,7 @@ New statements under "Promises".
 | --- | --- | --- |
 | 1 | A lender can block a whole index: no member of it is lent, by its id or by the index, also one added later. | the owner (D91) |
 | 2 | It can be said where a version is registered, and by a call on the conduit at any time. | the owner |
-| 3 | Blocking takes the access away at once from every borrower that holds it, and a meld there says that the lender blocks it. | the owner |
+| 3 | Blocking takes the access away at once from every borrower that holds it, also one that borrows all, and a meld there says that the lender blocks it. | the owner |
 | 4 | When the block is taken off, what was lent is there again. | *proposed* |
 | 5 | A blocked index stays blocked after a transfer, and in a saved world. | *proposed* |
 | 6 | Only the conduit that owns the spell can block its index. | *proposed* |
