@@ -62,6 +62,10 @@ Four layers, each using only the one under it:
 **The rule that makes it work:** commands and the viewer receive the room view and nothing else. They get no world
 records, no rule store, no research root. What a room may not have, they can't reach.
 
+**Patterns, by name.** The room view is a *protection proxy* for one world: it answers only what the room may have,
+and it protects only because nothing goes around it. The commands are *commands* in the pattern's sense: one unit
+for each action, run by one invoker. The policy side, compiler and validators, stays as it is.
+
 ## 4. The room view
 
 One view for each linked world, built from that world's records and compiled answers.
@@ -76,7 +80,7 @@ One view for each linked world, built from that world's records and compiled ans
 | A member: may it be read, may it be called | The member rules |
 | Research reach: which versions, and whose code | Linked world, spell open, source rule |
 
-- **Visible before open.** What the view rules hide is also closed to commands. (Decision 1.)
+- **One view serves looking and acting.** What is hidden is out of reach, also for commands (signed, D51).
 - **Members.** A member is asked about before it is read, because reading can run code, and again before it is
   called. A member denied in one linked world is denied for every object in the room (signed).
 - **Cost.** A check is a set lookup. A world that restricts nothing passes records through unchanged.
@@ -113,7 +117,7 @@ Each command is one unit: its name and arguments, and one body that works on the
 
 The compiler stays the only place that turns rules into answers. It gains what is stored and unused today.
 
-- Member rules, from the profile and the user's own, are part of the compiled answers. (Decision 2.)
+- Member rules, from the profile and the user's own, are part of the compiled answers. (Decision 1.)
 - The source rule is part of them.
 - A rule that names one spell hides or closes that spell and no other (signed). Closing one spell is accepted.
 - Deny wins over allow, across the profile and the user's rules, as today.
@@ -128,7 +132,7 @@ happens also while Nexus is switched off. (Today an open room then keeps the old
 closed by hand is opened again: `canvases/nexus_core.md`, 1 and 2.)
 
 **A call on a held object.** `execute_target_method("add")` -> view: may `add` be read? -> read -> may it be called? ->
-call. An object that the room holds stays held when its spell is closed later. (Decision 3.)
+call. An object that the room holds stays held when its spell is closed later. (Decision 2.)
 
 **Code in a codegen room.** Code reaches the world through the same commands, so the view applies to it. The codegen
 rules (imports, builtins, dunder names) apply to the code itself. A permission such as a nested run is asked by the
@@ -136,7 +140,7 @@ command that runs code, under whatever name it's called. (Today `codegen` refuse
 it: `canvases/nexus_room_code.md`, 15.) What code does with a live object that it holds isn't bound (#338).
 
 **Research.** The research record is read through a reader that is given the room's reach: which versions, and whose
-code. Every research command reads through it. No command filters an answer itself. (Decision 4.)
+code. Every research command reads through it. No command filters an answer itself.
 
 ## 8. Threads, lifetime and cleanup
 
@@ -162,6 +166,7 @@ code. Every research command reads through it. No command filters an answer itse
 | Commands and views look up lists by hand, each in its own place | They see only the view |
 | Member rules are stored and unused | Compiled, and asked at the view |
 | A spell hidden from view can be open to commands | Hidden means closed |
+| A world's view, command and codegen projections hold the same thing three times | One view |
 | The viewer reads published records directly in places | The viewer reads the view |
 | Research commands read every world of the process | They read the room's reach |
 | Each room kind is a class that repeats the call frame | A room kind is a set of commands behind one invoker |
@@ -202,12 +207,11 @@ Public names don't change in any step.
 
 ## 13. Decisions that are the owner's
 
-1. Is what the view rules hide also closed to commands? *Proposed: yes.*
-2. Which ready-made profiles' member rules are enforced? `safe` is decided, with method calls allowed. *Proposed: all.*
-3. Does an object that a room already holds stay usable when its spell is closed? *Proposed: yes, members still
+1. Which ready-made profiles' member rules are enforced? `safe` is decided, with method calls allowed. *Proposed: all.*
+2. Does an object that a room already holds stay usable when its spell is closed? *Proposed: yes, members still
    asked.*
-4. May the research record be read through a reader inside the research part, not filtered command by command?
-   *Proposed: yes.*
+
+Already signed, and so not asked again: what is hidden is out of reach, for commands too.
 
 ## Open, not settled here
 
