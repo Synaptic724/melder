@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 00880582f8090407e4b71e59d66819d31a9a0b5d9ed804e890214c54348982e1
+SOURCE FINGERPRINT: c11df105f2749e875b7a23718c4f35961d134b49a6716ddde927298f659849ee
 FILE COUNT: 447
 
 ================================================================================
@@ -75704,7 +75704,7 @@ END FILE: docs/intermediate/ownership.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/intermediate/permissions.md
-CONTENT SHA256: 5a28d6552a9c2aa204d9da145b2affddf5f73b1763c064bc9774a9d4fa84938d
+CONTENT SHA256: 435084dfda00c7c2431d7e79b60e364666f3fdceabb1d804cc926ed21cc08395
 SOURCE ENCODING: utf-8
 ================================================================================
 # Link, pull, and choose permissions
@@ -75762,9 +75762,9 @@ borrower.stop_borrowing_all(conduit=owner)      # gives back what borrow all bro
   blocked spell never comes, unless the owner is `whitelist_all`.
 - By index the borrower follows the owner's notches and index moves. By spell ID it
   holds every version and melds the one that is active at the owner.
-- While it is on, single loans from that owner can't be given back. Stopping, or the
-  end of the link, takes back exactly what borrow all brought; what you borrowed by
-  hand stays.
+- While it is on, single loans from that owner can't be given back. Stopping takes
+  back exactly what borrow all brought, and what you borrowed by hand stays. Ending
+  the link takes back everything.
 - It is saved with the world, and a load switches it on again.
 - A later bind that a borrower can't be given still binds, and raises an error that
   names each borrower and why.
@@ -86003,7 +86003,7 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 4c595797e8f9ea702337627742cb1664fab9c1768763ec8fa8c1a5a94042586d
+CONTENT SHA256: 2112e7fc901c824617acc5f1d3964576471cd4868e669201abd0995dce710904
 SOURCE ENCODING: utf-8
 ================================================================================
 # Melder 0.2.8386
@@ -87143,9 +87143,9 @@ A borrower can now take everything that a linked conduit owns, and everything it
 `stop_borrowing_all(conduit=lender)` gives it back. It takes every version, active or not, and what comes later: a bind
 after conjure, `bind_inactive`, a transfer in. Each spell comes with the permission asked for, or its own when that is
 lower, and a blocked spell never comes unless the lender is `whitelist_all`. While it is on, single loans from that
-lender can't be given back; stopping, or the end of the link, takes back exactly what it brought, and what was borrowed
-by hand stays. It is saved with the world. A later bind that a borrower can't be given still binds, and raises an error
-naming each borrower and why (GitHub issue #565).
+lender can't be given back; stopping takes back exactly what it brought, and what was borrowed by hand stays. Ending the
+link takes back everything, as before. It is saved with the world. A later bind that a borrower can't be given still
+binds, and raises an error naming each borrower and why (GitHub issue #565).
 
 ## A borrowed index hands over no version that the lender blocks
 
@@ -87286,12 +87286,12 @@ The guide on clusters says what goes back when a conduit leaves, or when the clu
 The README has a section on `purge`: it disposes what Melder holds for one target, it doesn't cascade, and what it leaves
 alone (GitHub issue #543).
 
-The internal-bind guard manifest holds 654 entries (639 at 0.2.8330): the new value records `ChangeRecord`
+The internal-bind guard manifest holds 655 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts`, the frame's `RunningChecks`, the Aether's
 `StorageFolders` and its error `StorageFolderError`, the loader's `LoadCollisions`, the binding pipeline's
-`InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, and the Crystallizer's
-`ModuleFinder` joined it.
+`InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, the Crystallizer's
+`ModuleFinder` and `BorrowAllWay` joined it.
 
 Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8386.
 ================================================================================

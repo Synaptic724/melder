@@ -10,8 +10,8 @@ Line numbers are 1-based and inclusive.
 | bundle | llm_full_other.txt |
 | schema_version | 1.0.0 |
 | generator_sha256 | d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3 |
-| source_fingerprint | 00880582f8090407e4b71e59d66819d31a9a0b5d9ed804e890214c54348982e1 |
-| bundle_sha256 | da21ba927c2e8dde50e8d1137b876c2df8f84c544af830e8a55b1ff1468f8fce |
+| source_fingerprint | c11df105f2749e875b7a23718c4f35961d134b49a6716ddde927298f659849ee |
+| bundle_sha256 | afba4b1be20ef2f724bf9bbb2fc42d87583b0295bd39f17c0dd80a7af1fbcf4f |
 | bundle_line_count | 88384 |
 | bundle_line_ending | lf |
 | files | 447 |
@@ -403,7 +403,7 @@ Line numbers are 1-based and inclusive.
 | 75246-75558 | 75251-75555 | 15740 | utf-8 | 217a2bb5e3af4185f5473893462c8417f66e5c642badc460ca7a591b0952d058 | docs/intermediate/managed-spells.md |
 | 75559-75601 | 75564-75598 | 2042 | utf-8 | 0bf5d22456092103c573cf606e469e7b5bdf17876702fc9acda25ddd9cb7491a | docs/intermediate/overrides.md |
 | 75602-75704 | 75607-75701 | 5484 | utf-8 | 360bb16270ff3b29f33aec651a650e656e1c8b7b5708e5c7289c43961affab61 | docs/intermediate/ownership.md |
-| 75705-75773 | 75710-75770 | 3003 | utf-8 | 5a28d6552a9c2aa204d9da145b2affddf5f73b1763c064bc9774a9d4fa84938d | docs/intermediate/permissions.md |
+| 75705-75773 | 75710-75770 | 3021 | utf-8 | 435084dfda00c7c2431d7e79b60e364666f3fdceabb1d804cc926ed21cc08395 | docs/intermediate/permissions.md |
 | 75774-75857 | 75779-75854 | 3917 | utf-8 | cdcf7c287459f8023325b6af9e9271e7fd1de2416b80241acbcc9a6a3737a89f | docs/intermediate/registration.md |
 | 75858-76022 | 75863-76019 | 8157 | utf-8 | 7840f2e0ab81ae1a68b8129ae7b07fc7c9da8bc4fe7eb038fa2891f20655e642 | docs/intermediate/scopes.md |
 | 76023-76257 | 76028-76254 | 11998 | utf-8 | 93bf8d9ff941417e5594e0ac88370aa77121a872c2a5be199d2163ae38fef635 | docs/maintaining.md |
@@ -462,7 +462,7 @@ Line numbers are 1-based and inclusive.
 | 85029-85306 | 85034-85303 | 19844 | utf-8 | d4d2094cfda18c5e30c0069e012bfcb79f0ee7627c2517afdfc95d36a9dbcaf7 | release_docs/0.2.8300.md |
 | 85307-85520 | 85312-85517 | 16872 | utf-8 | 6893a75eed5a1276c7e846e3345d96f35377df628bcee1c25ac7c29b7f8de541 | release_docs/0.2.8310.md |
 | 85521-86003 | 85526-86000 | 34698 | utf-8 | 478bfd632f9bd481bfb978b260a288ff4c6de8593c2251bc5be1d59d6643610c | release_docs/0.2.8330.md |
-| 86004-87299 | 86009-87296 | 91076 | utf-8 | 4c595797e8f9ea702337627742cb1664fab9c1768763ec8fa8c1a5a94042586d | release_docs/next_version_release.md |
+| 86004-87299 | 86009-87296 | 91116 | utf-8 | 2112e7fc901c824617acc5f1d3964576471cd4868e669201abd0995dce710904 | release_docs/next_version_release.md |
 | 87300-87370 | 87305-87367 | 2570 | utf-8 | fa1313e7bdf5593ff76e92896118e61d7d4d35b22d93df32e741ee187e16c558 | requirements.txt |
 | 87371-87397 | 87376-87394 | 1035 | utf-8 | f2d8050c4a7c4e4ee7cd5067e7d71636969e0387f7a8dd6b7e9c3fbbc1d5cc52 | roadmap.md |
 | 87398-87898 | 87403-87895 | 26171 | utf-8 | c88d2075a3fdea71e193bb3a1082ce0fba894e11d2259b283940453c0cc7ed23 | roadmap/melder-roadmap-expanded.md |
