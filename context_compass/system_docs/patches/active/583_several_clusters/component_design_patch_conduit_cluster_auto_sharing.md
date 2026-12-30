@@ -24,8 +24,8 @@ finer tools on top, and joining one gives all of its tools at once.
 | 2 | Many clusters may have leaders. A conduit is in at most one of those. Its other clusters are overlays. | the owner |
 | 3 | A spell that is unique per cluster is used only in a cluster with a leader, as today. So a conduit has at most one set of shared objects, and meld doesn't change. | the owner |
 | 4 | Joining an overlay that shares everything gives its spells, and leaving takes them back. | the owner |
-| 5 | Joining a cluster with a leader is refused to a conduit that is in another one with a leader, and says which to leave first. | *proposed* |
-| 6 | Electing a leader is refused while a member is in another cluster with a leader, and names the member. | *proposed* |
+| 5 | Joining a cluster with a leader is refused to a conduit that is in another one with a leader, and says which to leave first. | the owner |
+| 6 | Electing a leader is refused while a member is in another cluster with a leader, and names the member. | the owner |
 | 7 | An overlay doesn't lend a spell that is unique per cluster: it belongs to a cluster with a leader. | *proposed* |
 | 8 | Leaving a cluster takes back only what that cluster brought, and leaves the shared objects of the cluster with the leader alone. | *proposed* |
 | 9 | Two overlays that offer one interface raise at the next meld of a class that names none (D96). No overlay wins over another. | *proposed* |
