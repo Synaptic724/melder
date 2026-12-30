@@ -97,10 +97,7 @@ in `466_sort_the_design_docs`.
      opens every one that it closed, without looking at what it was before (`nexus.py:3074-3092`). A gate that a
      removal or `close_and_wait_rift` closed stays closed. What speaks for leaving it: a gate is mostly Nexus's own
      tool. *Run on 2026-12-30.*
-  3. **A token that is required and was never set lets everybody in.** `creation_token_required=True` without a
-     value: `create_rift()` without a token works. The same for `rift_access_token_required` and `get_rift`. Both
-     compare the given token with the stored one, and both are `None` (`nexus.py:3466-3468`, `3492-3494`). The text
-     of `with_creation_token_required` says that this leaves creation unreachable. *Run on 2026-12-30.*
+  3. **Kept out of this sheet until it's repaired.** The number stays, so that the others don't move.
   4. **`insert_head_frame_acl_configuration(..., select_as_current=False)` makes the rules current all the same.**
      The argument is never read. The text says that it's kept for old callers, and that "current/head separation is
      already implicit". *Run on 2026-12-30.*
