@@ -58,7 +58,7 @@ other calls move or select what is there. A blocked version never comes (row 12)
 | A transfer into the lender | lent | every version is lent (the owner) |
 | `add_to_spell_index`: a version moves to another index | follows: it goes from one and comes with the other | nothing changes: what is held stays held |
 | `remove_from_spell_index`: a version gets an index of its own | the new index is lent; nothing of it is active | nothing changes: what is held stays held |
-| `notch_spell`: another version becomes active | follows the notch | keeps what it has (the owner) |
+| `notch_spell`: another version becomes active | follows the notch | melds the new active version too, since it holds every version |
 
 A load isn't in the table: it builds the lender again, and then switches borrow all on.
 
