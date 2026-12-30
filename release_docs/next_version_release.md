@@ -1,4 +1,4 @@
-# Melder 0.2.8377
+# Melder 0.2.8378
 
 **Unreleased**
 
@@ -1161,4 +1161,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, and the Crystallizer's
 `ModuleFinder` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8377.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8378.
