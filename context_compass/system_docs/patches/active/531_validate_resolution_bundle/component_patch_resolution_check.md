@@ -20,3 +20,9 @@ the transaction admission parts, the incident parts)
 ## Interface and failure modes
 Changed: `validate_resolution()` no longer rechecks classes that nothing marked; it raises for faults that it only wrote
 down before; and after a second provider or a cut link, a class that works today is refused, as in a fresh world.
+
+## Two code facts (melder_0's reading, 2026-12-30)
+- The late bind's compile runs after the bind window has released its claims (`Spellbook.end_transaction`, then
+  `_finish_bind_window`), so serializing it means running it in a check transaction of its own.
+- `ChangeControlManager._default_dirty_marker` is today's commit-time marking; `cleanup_spell` never reaches it,
+  because it takes no transaction.
