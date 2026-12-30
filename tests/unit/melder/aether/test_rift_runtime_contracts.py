@@ -327,6 +327,7 @@ def test_capability_rift_spaces_expose_conduit_discovery_through_command_system(
             SimpleNamespace(
                 conduit_id="c1",
                 payload=SimpleNamespace(conduit_name="alpha"),
+                cleaned=False,
             ),
             SimpleNamespace(
                 conduit_id="c2",
@@ -336,7 +337,10 @@ def test_capability_rift_spaces_expose_conduit_discovery_through_command_system(
     )
     command._assert_frame_command_enabled = lambda frame_name: None
     command._get_required_compiled_access_surface = (
-        lambda frame_name: SimpleNamespace(enabled_conduit_ids=("c1",))
+        lambda frame_name: SimpleNamespace(
+            enabled_conduit_ids=("c1",),
+            allows_command_conduit=lambda conduit_id: conduit_id == "c1",
+        )
     )
     command._get_required_published_conduit_id_by_name = (
         lambda name, frame_name: "c1" if name == "alpha" else None

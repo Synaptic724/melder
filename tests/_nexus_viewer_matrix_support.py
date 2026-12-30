@@ -577,6 +577,7 @@ def build_multi_frame_viewer(
         *,
         descriptor_kwargs_by_frame_name: Optional[Dict[str, Dict[str, object]]] = None,
         surface_kwargs_by_frame_name: Optional[Dict[str, Dict[str, object]]] = None,
+        show_every_record: bool = False,
 ) -> FrameViewer:
     """
     Build one multi-frame `FrameViewer` fixture.
@@ -588,6 +589,8 @@ def build_multi_frame_viewer(
             Optional descriptor-builder kwargs keyed by frame name.
         surface_kwargs_by_frame_name:
             Optional compiled-surface kwargs keyed by frame name.
+        show_every_record:
+            Whether each surface shows every record of its frame; a surface shows nothing otherwise.
 
     Returns:
         FrameViewer: Multi-frame viewer fixture.
@@ -609,6 +612,12 @@ def build_multi_frame_viewer(
             if surface_kwargs_by_frame_name is not None
             else {}
         )
+        if show_every_record:
+            surface_kwargs = {
+                "visible_conduit_ids": tuple(sorted(descriptor.conduit_records_by_id)),
+                "visible_spell_keys": tuple(sorted(descriptor.spell_records_by_key)),
+                **surface_kwargs,
+            }
         compiled_surface = build_surface(
             frame_name,
             configuration,

@@ -1,6 +1,15 @@
-# Melder 0.2.8395
+# Melder 0.2.8396
 
 **Unreleased**
+
+## A room is live, and needs no refresh
+
+A room worked out what it showed once, when it linked a world: a spell bound afterwards wasn't listed, a scope that the
+room opened was refused, and after a spell ended its listings raised `ValueError: Missing SpellRecord ...`. Now every
+room, static rooms too, shows what is there when it's asked, under the same rules (GitHub issue #594). A rule that
+names one spell opens only the spell it matched when it was set. `count_spell_records` and `count_conduit_records`
+count what the room shows. **Breaking change:** they used to count everything published.
+`refresh_runtime_projections()` still works, and isn't needed.
 
 ## Melder stores in your own folders, and no longer inside the package
 
@@ -1415,4 +1424,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy` and `ValidateTransactionStrategy`
 joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8395.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8396.

@@ -4,6 +4,11 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Set, Tuple
 from melder.nexus.acl.frame_acl_compiled_access_surface import (
     CompiledFrameACLAccessSurface,
 )
+from melder.nexus.acl.frame_acl_published_access import (
+    FrameACLPublishedAccess,
+    FrameACLRecordAnswer,
+    FrameACLRuleView,
+)
 from melder.nexus.acl.frame_acl_configuration import FrameACLConfiguration
 from melder.nexus.frame_descriptor.frame_descriptor import FrameDescriptor
 from melder.utilities.helpers.general_helpers import SpellInputUtils
@@ -127,6 +132,14 @@ class FrameACLCompiler(Cleanable):
         """
         Compile one frame-local consumer-facing ACL access surface.
 
+        Contract:
+            - The answers for the whole frame (payload fields, commands, codegen controls, the conduit rules) are
+              worked out here.
+            - Spells and conduits aren't listed here: the surface asks the rules about what is published when it's
+              read, so what is bound or ended after the compile is in the next read (GitHub #594).
+            - A rule that names one spell is narrowed here to the spell it matches: it opens that spell only, and a
+              deny rule still closes every spell it matches.
+
         Args:
             frame_descriptor:
                 Descriptor truth for the target frame.
@@ -179,41 +192,35 @@ class FrameACLCompiler(Cleanable):
             view_precision_profile,
             configuration,
         )
-        visible_conduit_ids, conduit_payload_sections_by_id = (
-            self._compile_conduit_access(
-                frame_descriptor,
-                view_profile,
-                view_precision_profile,
-                configuration,
-            )
-        )
-        visible_spell_keys, visible_spell_index_ids, spell_payload_sections_by_key = (
-            self._compile_spell_access(
-                frame_descriptor,
-                view_profile,
-                view_precision_profile,
-                configuration,
-            )
-        )
-        allowed_kinds = self._compile_allowed_kinds(
-            frame_payload_fields,
-            visible_conduit_ids,
-            visible_spell_keys,
+        conduits_visible, conduit_sections = self._compile_conduit_answer(
+            view_profile,
+            view_precision_profile,
+            configuration,
         )
         allowed_commands = self._compile_allowed_commands(
             codegen_profile,
             codegen_precision_profile,
             configuration,
         )
-        (
-            command_frame_enabled,
-            enabled_conduit_ids,
-            enabled_spell_index_ids,
-        ) = self._compile_command_enablement(
-            frame_descriptor,
+        command_frame_enabled, conduits_enabled = self._compile_command_answer(
             command_profile,
             command_precision_profile,
             configuration,
+        )
+        spell_records = tuple(
+            record for record in frame_descriptor.spell_records_by_key.values() if not record.cleaned
+        )
+        view_rules = self._compile_spell_rules(
+            spell_records,
+            view_profile.spell_ruleset,
+            view_precision_profile.spell_ruleset if view_precision_profile is not None else None,
+            self._as_frame_acl_ruleset(configuration.view_configuration.spell_override_ruleset),
+        )
+        command_rules = self._compile_spell_rules(
+            spell_records,
+            command_profile.spell_ruleset,
+            command_precision_profile.spell_ruleset if command_precision_profile is not None else None,
+            self._as_frame_acl_ruleset(configuration.command_configuration.spell_override_ruleset),
         )
         (
             codegen_imports_enabled,
@@ -283,11 +290,6 @@ class FrameACLCompiler(Cleanable):
                 if command_precision_profile is not None
                 else None
             ),
-            "visible_conduit_count": len(visible_conduit_ids),
-            "visible_spell_count": len(visible_spell_keys),
-            "visible_spell_index_count": len(visible_spell_index_ids),
-            "enabled_conduit_count": len(enabled_conduit_ids),
-            "enabled_spell_index_count": len(enabled_spell_index_ids),
         }
         return CompiledFrameACLAccessSurface(
             frame_name=frame_descriptor.frame_name,
@@ -315,17 +317,24 @@ class FrameACLCompiler(Cleanable):
             codegen_dunder_access_allowed=codegen_dunder_access_allowed,
             codegen_recursive_codegen_allowed=codegen_recursive_codegen_allowed,
             command_frame_enabled=command_frame_enabled,
-            allowed_kinds=tuple(sorted(allowed_kinds)),
+            allowed_kinds=("frame",) if frame_payload_fields else tuple(),
             allowed_commands=tuple(sorted(allowed_commands)),
             frame_payload_fields=tuple(sorted(frame_payload_fields)),
-            visible_conduit_ids=tuple(sorted(visible_conduit_ids)),
-            visible_spell_keys=tuple(sorted(visible_spell_keys)),
-            visible_spell_index_ids=tuple(sorted(visible_spell_index_ids)),
-            enabled_conduit_ids=tuple(sorted(enabled_conduit_ids)),
-            enabled_spell_index_ids=tuple(sorted(enabled_spell_index_ids)),
-            conduit_payload_sections_by_id=conduit_payload_sections_by_id,
-            spell_payload_sections_by_key=spell_payload_sections_by_key,
+            visible_conduit_ids=tuple(),
+            visible_spell_keys=tuple(),
+            visible_spell_index_ids=tuple(),
+            conduit_payload_sections_by_id={},
+            spell_payload_sections_by_key={},
             metadata=metadata,
+            published=FrameACLPublishedAccess(
+                frame_descriptor=frame_descriptor,
+                judge=FrameACLCompiler._judge_spell_record,
+                view_rules=view_rules,
+                command_rules=command_rules,
+                conduits_visible=conduits_visible,
+                conduit_sections=conduit_sections,
+                conduits_enabled=conduits_enabled,
+            ),
         )
 
     @staticmethod
@@ -371,21 +380,27 @@ class FrameACLCompiler(Cleanable):
         return fields
 
     @staticmethod
-    def _compile_conduit_access(
-            frame_descriptor: FrameDescriptor,
+    def _compile_conduit_answer(
             view_profile: FrameACLViewProfile,
             precision_profile: Optional[FrameACLViewProfile],
             configuration: FrameACLConfiguration,
-    ) -> Tuple[Set[str], Dict[str, Tuple[str, ...]]]:
+    ) -> Tuple[bool, Tuple[str, ...]]:
         """
-        Derive conduit visibility and conduit payload sections for one frame.
+        Say whether the frame's conduits are shown, and which payload sections of them.
 
         Contract:
-            - Returns both the visible conduit-id set and the per-conduit
-              payload sections visible under the effective ACL.
-            - Visibility is all-or-nothing per conduit in this first cut; the
-              section tuple controls which conduit payload slices are exposed.
+            - A conduit rule names no conduit, so the answer holds for every conduit of the frame, also one opened
+              later.
             - Deny operations override allow operations.
+
+        Args:
+            view_profile: The view profile.
+            precision_profile: The precision layer over it, or None.
+            configuration: The frame's configuration, for the user's own rules.
+
+        Returns:
+            Tuple[bool, Tuple[str, ...]]: Whether conduits are visible, and the sorted visible sections; no sections
+                when they aren't.
         """
         allow_operations, deny_operations = (
             FrameACLCompiler._collect_effective_operation_effects_from_rulesets(
@@ -396,132 +411,170 @@ class FrameACLCompiler(Cleanable):
                 ),
             )
         )
-        visible_ids: Set[str] = set()
-        sections_by_id: Dict[str, Tuple[str, ...]] = {}
-        if "visible" in deny_operations:
-            return visible_ids, sections_by_id
-        if "visible" not in allow_operations:
-            return visible_ids, sections_by_id
-        for conduit_id in frame_descriptor.conduit_records_by_id.keys():
-            sections: List[str] = []
-            if "show_payload" in allow_operations and "show_payload" not in deny_operations:
-                sections.extend(["conduit_name", "conduit_state"])
-            if "show_policy" in allow_operations and "show_policy" not in deny_operations:
-                sections.append("policy")
-            if "show_peer_links" in allow_operations and "show_peer_links" not in deny_operations:
-                sections.append("peer_conduit_ids")
-            visible_ids.add(conduit_id)
-            sections_by_id[conduit_id] = tuple(sorted(sections))
-        return visible_ids, sections_by_id
+        if "visible" in deny_operations or "visible" not in allow_operations:
+            return False, tuple()
+        sections: List[str] = []
+        if "show_payload" in allow_operations and "show_payload" not in deny_operations:
+            sections.extend(["conduit_name", "conduit_state"])
+        if "show_policy" in allow_operations and "show_policy" not in deny_operations:
+            sections.append("policy")
+        if "show_peer_links" in allow_operations and "show_peer_links" not in deny_operations:
+            sections.append("peer_conduit_ids")
+        return True, tuple(sorted(sections))
 
     @staticmethod
-    def _compile_spell_access(
-            frame_descriptor: FrameDescriptor,
-            view_profile: FrameACLViewProfile,
-            precision_profile: Optional[FrameACLViewProfile],
+    def _compile_command_answer(
+            command_profile: FrameACLCommandProfile,
+            precision_profile: Optional[FrameACLCommandProfile],
             configuration: FrameACLConfiguration,
-    ) -> Tuple[
-        Set[Tuple[str, str]],
-        Set[str],
-        Dict[Tuple[str, str], Tuple[str, ...]],
-    ]:
+    ) -> Tuple[bool, bool]:
         """
-        Derive spell visibility and payload sections for one frame.
+        Say whether commands may use the frame, and its conduits.
 
         Contract:
-            - Returns both the visible spell-key set and the per-record payload
-              section tuple visible under the effective ACL.
-            - Also returns the visible stable `spell_index_id` set so later
-              runtime consumers can target spell indexes directly.
-            - Visibility is all-or-nothing per spell record in this first cut;
-              the section tuple controls which payload slices are exposed.
+            - A conduit rule names no conduit, so the conduit answer holds for every conduit of the frame.
             - Deny operations override allow operations.
+
+        Args:
+            command_profile: The command profile.
+            precision_profile: The precision layer over it, or None.
+            configuration: The frame's configuration, for the user's own rules.
+
+        Returns:
+            Tuple[bool, bool]: Frame enabled, and conduits enabled.
         """
-        visible_keys: Set[Tuple[str, str]] = set()
-        visible_spell_index_ids: Set[str] = set()
-        sections_by_key: Dict[Tuple[str, str], Tuple[str, ...]] = {}
-        operation_to_section = {
-            "show_binding_payload": "binding_payload",
-            "show_resolution_payload": "resolution_payload",
-            "show_class_profile": "class_profile",
-            "show_callable_profile": "callable_profile",
-            "show_metadata": "metadata",
-            "show_instance_members": "instance_members",
-            "show_dynamic_access": "dynamic_access",
-        }
-        spell_rulesets = (
-            view_profile.spell_ruleset,
-            precision_profile.spell_ruleset if precision_profile is not None else None,
-            FrameACLCompiler._as_frame_acl_ruleset(
-                configuration.view_configuration.spell_override_ruleset
-            ),
-        )
-        selector_visible_rules_present = (
-            FrameACLCompiler._spell_selector_rules_present_for_operation(
-                "visible",
-                *spell_rulesets,
+        frame_allows, frame_denies = (
+            FrameACLCompiler._collect_effective_operation_effects_from_rulesets(
+                command_profile.frame_ruleset,
+                precision_profile.frame_ruleset if precision_profile is not None else None,
+                FrameACLCompiler._as_frame_acl_ruleset(
+                    configuration.command_configuration.frame_override_ruleset
+                ),
             )
         )
-        for record_key, spell_record in frame_descriptor.spell_records_by_key.items():
-            if selector_visible_rules_present:
-                selector_visible_allow, selector_visible_deny = (
-                    FrameACLCompiler._collect_selector_spell_operation_effects_for_record(
-                        "visible",
-                        spell_record,
-                        *spell_rulesets,
-                    )
-                )
-                if "visible" in selector_visible_deny:
-                    continue
-                if "visible" not in selector_visible_allow:
-                    continue
-            else:
-                allow_operations, deny_operations = (
-                    FrameACLCompiler._collect_effective_spell_operation_effects_for_record(
-                        spell_record,
-                        *spell_rulesets,
-                    )
-                )
-                if "visible" in deny_operations:
-                    continue
-                if "visible" not in allow_operations:
-                    continue
+        conduit_allows, conduit_denies = (
+            FrameACLCompiler._collect_effective_operation_effects_from_rulesets(
+                command_profile.conduit_ruleset,
+                precision_profile.conduit_ruleset if precision_profile is not None else None,
+                FrameACLCompiler._as_frame_acl_ruleset(
+                    configuration.command_configuration.conduit_override_ruleset
+                ),
+            )
+        )
+        return (
+            "enable" in frame_allows and "enable" not in frame_denies,
+            "enable" in conduit_allows and "enable" not in conduit_denies,
+        )
+
+    @staticmethod
+    def _compile_spell_rules(
+            spell_records: Tuple[SpellRecord, ...],
+            *rulesets: Optional[FrameACLRuleSet],
+    ) -> Tuple[FrameACLRuleView, ...]:
+        """
+        Take one family's spell rules as plain values for later judging.
+
+        Contract:
+            - The values don't follow later edits of the rule objects; a rule change compiles anew.
+            - An allow rule that names a spell, and matches exactly one spell index now, is narrowed to that index:
+              a spell that takes the name later isn't opened by it. A deny rule keeps closing every match.
+
+        Args:
+            spell_records: The frame's published spells now.
+            *rulesets: The family's spell rulesets: profile, precision layer and the user's own; None is skipped.
+
+        Returns:
+            Tuple[FrameACLRuleView, ...]: The rules.
+        """
+        rules: List[FrameACLRuleView] = []
+        for ruleset in rulesets:
+            if ruleset is None:
+                continue
+            for rule in FrameACLCompiler._as_frame_acl_ruleset(ruleset).rules_by_name.values():
+                conditions = dict(rule.conditions)
+                if rule.effect == "allow" and FrameACLCompiler._spell_rule_has_selector(conditions):
+                    matched = {
+                        record.spell_index_id
+                        for record in spell_records
+                        if FrameACLCompiler._spell_rule_matches_record(conditions, record)
+                    }
+                    if len(matched) == 1:
+                        conditions["spell_index_id"] = next(iter(matched))
+                rules.append(FrameACLRuleView(rule.operation, rule.effect, conditions))
+        return tuple(rules)
+
+    @staticmethod
+    def _judge_spell_record(
+            spell_record: SpellRecord,
+            view_rules: Tuple[FrameACLRuleView, ...],
+            command_rules: Tuple[FrameACLRuleView, ...],
+    ) -> FrameACLRecordAnswer:
+        """
+        Say what one room's rules say about one published spell.
+
+        Contract:
+            - Visibility and payload sections come from the view rules, command use from the command rules.
+            - For one operation, once any rule names spells, only the rules that name spells decide it, and a spell
+              needs one of them to allow it.
+            - Deny operations override allow operations.
+
+        Args:
+            spell_record: The published spell.
+            view_rules: The view family's spell rules.
+            command_rules: The command family's spell rules.
+
+        Returns:
+            FrameACLRecordAnswer: Visible, sections and enabled.
+        """
+        visible = FrameACLCompiler._spell_operation_allowed("visible", spell_record, view_rules)
+        sections: List[str] = []
+        if visible:
             allow_operations, deny_operations = (
-                FrameACLCompiler._collect_effective_spell_operation_effects_for_record(
-                    spell_record,
-                    *spell_rulesets,
-                )
+                FrameACLCompiler._collect_effective_spell_operation_effects_for_record(spell_record, view_rules)
             )
-            sections: List[str] = []
-            for operation, section_name in operation_to_section.items():
+            for operation, section_name in (
+                    ("show_binding_payload", "binding_payload"),
+                    ("show_resolution_payload", "resolution_payload"),
+                    ("show_class_profile", "class_profile"),
+                    ("show_callable_profile", "callable_profile"),
+                    ("show_metadata", "metadata"),
+                    ("show_instance_members", "instance_members"),
+                    ("show_dynamic_access", "dynamic_access"),
+            ):
                 if operation in allow_operations and operation not in deny_operations:
                     sections.append(section_name)
-            visible_keys.add(record_key)
-            visible_spell_index_ids.add(spell_record.spell_index_id)
-            sections_by_key[record_key] = tuple(sorted(sections))
-        return visible_keys, visible_spell_index_ids, sections_by_key
+        return FrameACLRecordAnswer(
+            visible=visible,
+            sections=tuple(sorted(sections)),
+            enabled=FrameACLCompiler._spell_operation_allowed("enable", spell_record, command_rules),
+        )
 
     @staticmethod
-    def _compile_allowed_kinds(
-            frame_payload_fields: Set[str],
-            visible_conduit_ids: Set[str],
-            visible_spell_keys: Set[Tuple[str, str]],
-    ) -> Set[str]:
+    def _spell_operation_allowed(
+            operation: str,
+            spell_record: SpellRecord,
+            rules: Tuple[FrameACLRuleView, ...],
+    ) -> bool:
         """
-        Collapse compiled visibility sets into the high-level visible kinds set.
+        Say whether one family's rules allow one operation on one spell.
 
-        Contract:
-            Adds `"frame"`, `"conduit"`, and/or `"spell"` when the compiled
-            payload/visibility outputs show that kind is visible at all.
+        Args:
+            operation: Such as "visible" or "enable".
+            spell_record: The published spell.
+            rules: The family's spell rules.
+
+        Returns:
+            bool: True when allowed and not denied.
         """
-        allowed_kinds: Set[str] = set()
-        if len(frame_payload_fields) > 0:
-            allowed_kinds.add("frame")
-        if len(visible_conduit_ids) > 0:
-            allowed_kinds.add("conduit")
-        if len(visible_spell_keys) > 0:
-            allowed_kinds.add("spell")
-        return allowed_kinds
+        if FrameACLCompiler._spell_selector_rules_present_for_operation(operation, rules):
+            allow_operations, deny_operations = (
+                FrameACLCompiler._collect_selector_spell_operation_effects_for_record(operation, spell_record, rules)
+            )
+        else:
+            allow_operations, deny_operations = (
+                FrameACLCompiler._collect_effective_spell_operation_effects_for_record(spell_record, rules)
+            )
+        return operation in allow_operations and operation not in deny_operations
 
     @staticmethod
     def _compile_allowed_commands(
@@ -809,89 +862,6 @@ class FrameACLCompiler(Cleanable):
         )
 
     @staticmethod
-    def _compile_command_enablement(
-            frame_descriptor: FrameDescriptor,
-            command_profile: FrameACLCommandProfile,
-            precision_profile: Optional[FrameACLCommandProfile],
-            configuration: FrameACLConfiguration,
-    ) -> Tuple[bool, Set[str], Set[str]]:
-        """
-        Derive command enablement for frame/conduit/spell access paths.
-
-        Returns:
-            Tuple[bool, Set[str], Set[str]]: Frame enabled flag, enabled
-                conduit ids, and enabled spell index ids.
-        """
-        frame_allows, frame_denies = (
-            FrameACLCompiler._collect_effective_operation_effects_from_rulesets(
-                command_profile.frame_ruleset,
-                precision_profile.frame_ruleset if precision_profile is not None else None,
-                FrameACLCompiler._as_frame_acl_ruleset(
-                    configuration.command_configuration.frame_override_ruleset
-                ),
-            )
-        )
-        conduit_allows, conduit_denies = (
-            FrameACLCompiler._collect_effective_operation_effects_from_rulesets(
-                command_profile.conduit_ruleset,
-                precision_profile.conduit_ruleset if precision_profile is not None else None,
-                FrameACLCompiler._as_frame_acl_ruleset(
-                    configuration.command_configuration.conduit_override_ruleset
-                ),
-            )
-        )
-        spell_rulesets = (
-            command_profile.spell_ruleset,
-            precision_profile.spell_ruleset if precision_profile is not None else None,
-            FrameACLCompiler._as_frame_acl_ruleset(
-                configuration.command_configuration.spell_override_ruleset
-            ),
-        )
-        command_frame_enabled = (
-            "enable" in frame_allows and "enable" not in frame_denies
-        )
-        enabled_conduit_ids: Set[str] = set()
-        if "enable" in conduit_allows and "enable" not in conduit_denies:
-            enabled_conduit_ids.update(frame_descriptor.conduit_records_by_id.keys())
-        enabled_spell_index_ids: Set[str] = set()
-        selector_enable_rules_present = (
-            FrameACLCompiler._spell_selector_rules_present_for_operation(
-                "enable",
-                *spell_rulesets,
-            )
-        )
-        for spell_record in frame_descriptor.spell_records_by_key.values():
-            if selector_enable_rules_present:
-                selector_enable_allow, selector_enable_deny = (
-                    FrameACLCompiler._collect_selector_spell_operation_effects_for_record(
-                        "enable",
-                        spell_record,
-                        *spell_rulesets,
-                    )
-                )
-                if "enable" in selector_enable_deny:
-                    continue
-                if "enable" not in selector_enable_allow:
-                    continue
-            else:
-                spell_allows, spell_denies = (
-                    FrameACLCompiler._collect_effective_spell_operation_effects_for_record(
-                        spell_record,
-                        *spell_rulesets,
-                    )
-                )
-                if "enable" in spell_denies:
-                    continue
-                if "enable" not in spell_allows:
-                    continue
-            enabled_spell_index_ids.add(spell_record.spell_index_id)
-        return (
-            command_frame_enabled,
-            enabled_conduit_ids,
-            enabled_spell_index_ids,
-        )
-
-    @staticmethod
     def _collect_operation_effects(
             ruleset: FrameACLRuleSet,
     ) -> Tuple[Set[str], Set[str]]:
@@ -1036,7 +1006,7 @@ class FrameACLCompiler(Cleanable):
     @staticmethod
     def _collect_effective_spell_operation_effects_for_record(
             spell_record: SpellRecord,
-            *rulesets: Optional[FrameACLRuleSet],
+            rules: Tuple[FrameACLRuleView, ...],
     ) -> Tuple[Set[str], Set[str]]:
         """
         Merge spell operations for one record using selector-aware spell rules.
@@ -1047,19 +1017,16 @@ class FrameACLCompiler(Cleanable):
         """
         allow_operations: Set[str] = set()
         deny_operations: Set[str] = set()
-        for ruleset in rulesets:
-            if ruleset is None:
+        for rule in rules:
+            if not FrameACLCompiler._spell_rule_matches_record(
+                    rule.conditions,
+                    spell_record,
+            ):
                 continue
-            for rule in FrameACLCompiler._as_frame_acl_ruleset(ruleset).rules_by_name.values():
-                if not FrameACLCompiler._spell_rule_matches_record(
-                        rule.conditions,
-                        spell_record,
-                ):
-                    continue
-                if rule.effect == "allow":
-                    allow_operations.add(rule.operation)
-                elif rule.effect == "deny":
-                    deny_operations.add(rule.operation)
+            if rule.effect == "allow":
+                allow_operations.add(rule.operation)
+            elif rule.effect == "deny":
+                deny_operations.add(rule.operation)
         return allow_operations, deny_operations
 
     @staticmethod
@@ -1153,7 +1120,7 @@ class FrameACLCompiler(Cleanable):
     @staticmethod
     def _spell_selector_rules_present_for_operation(
             operation: str,
-            *rulesets: Optional[FrameACLRuleSet],
+            rules: Tuple[FrameACLRuleView, ...],
     ) -> bool:
         """
         Return whether any selector-aware rule exists for one spell operation.
@@ -1161,22 +1128,19 @@ class FrameACLCompiler(Cleanable):
         Returns:
             bool: True when selector-aware rules exist for the operation.
         """
-        for ruleset in rulesets:
-            if ruleset is None:
-                continue
-            for rule in FrameACLCompiler._as_frame_acl_ruleset(ruleset).rules_by_name.values():
-                if (
-                        rule.operation == operation and
-                        FrameACLCompiler._spell_rule_has_selector(rule.conditions)
-                ):
-                    return True
+        for rule in rules:
+            if (
+                    rule.operation == operation and
+                    FrameACLCompiler._spell_rule_has_selector(rule.conditions)
+            ):
+                return True
         return False
 
     @staticmethod
     def _collect_selector_spell_operation_effects_for_record(
             operation: str,
             spell_record: SpellRecord,
-            *rulesets: Optional[FrameACLRuleSet],
+            rules: Tuple[FrameACLRuleView, ...],
     ) -> Tuple[Set[str], Set[str]]:
         """
         Collect selector-aware effects for one operation and spell record only.
@@ -1187,22 +1151,19 @@ class FrameACLCompiler(Cleanable):
         """
         allow_operations: Set[str] = set()
         deny_operations: Set[str] = set()
-        for ruleset in rulesets:
-            if ruleset is None:
+        for rule in rules:
+            if rule.operation != operation:
                 continue
-            for rule in FrameACLCompiler._as_frame_acl_ruleset(ruleset).rules_by_name.values():
-                if rule.operation != operation:
-                    continue
-                if not FrameACLCompiler._spell_rule_has_selector(rule.conditions):
-                    continue
-                if not FrameACLCompiler._spell_rule_matches_record(
-                        rule.conditions,
-                        spell_record,
-                ):
-                    continue
-                if rule.effect == "allow":
-                    allow_operations.add(rule.operation)
-                elif rule.effect == "deny":
-                    deny_operations.add(rule.operation)
+            if not FrameACLCompiler._spell_rule_has_selector(rule.conditions):
+                continue
+            if not FrameACLCompiler._spell_rule_matches_record(
+                    rule.conditions,
+                    spell_record,
+            ):
+                continue
+            if rule.effect == "allow":
+                allow_operations.add(rule.operation)
+            elif rule.effect == "deny":
+                deny_operations.add(rule.operation)
         return allow_operations, deny_operations
 

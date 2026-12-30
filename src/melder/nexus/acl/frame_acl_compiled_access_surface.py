@@ -1,8 +1,12 @@
 import threading
-from typing import Dict, Optional, Tuple
+from typing import TYPE_CHECKING, Dict, Optional, Tuple
 
+from melder.nexus.acl.frame_acl_published_access import FrameACLAccessLists
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.helpers.id_builder import IDBuilder
+
+if TYPE_CHECKING:
+    from melder.nexus.acl.frame_acl_published_access import FrameACLPublishedAccess
 
 
 class CompiledFrameACLAccessSurface(Cleanable):
@@ -13,12 +17,15 @@ class CompiledFrameACLAccessSurface(Cleanable):
 
     Contract:
         - Contains only derived access answers, never raw ACL config objects.
-        - Is immutable-by-convention after construction.
+        - The frame-wide answers (payload fields, commands, codegen controls) don't change after construction.
+        - With `published` set, the conduit and spell lists are worked out from what the frame publishes each time
+          they're read, so a room shows what is there now (GitHub #594); `read()` gives them all from one copy.
+          Without it, the lists given at construction are the answers.
         - Uses an instance lock because cleanup clears grouped consumer-facing
           fields together in a nogil runtime.
 
     Lifecycle:
-        Cleanup is idempotent and clears all owned derived data.
+        Cleanup is idempotent and clears all owned derived data, and cleans the published access it owns.
 
     Registration:
         MELDER KERNEL - guarded. Produced by `FrameACLCompiler`; never
@@ -35,11 +42,11 @@ class CompiledFrameACLAccessSurface(Cleanable):
         configuration could inspect or mutate policy while answering an
         authorization question; holding only answers means the worst it can do
         is read a verdict.
-        Immutable-by-convention is the other half. Projection state is replaced
-        WHOLESALE on refresh rather than edited in place, so a consumer
-        mid-operation continues against a coherent surface instead of watching
-        permissions shift under it. That is exactly why the Nexus refresh path
-        blocks entrants and drains before applying new projections.
+        The rules are the other half. A rule change replaces the whole surface
+        rather than editing it, so a consumer mid-operation is judged by one set
+        of rules. That is why the Nexus refresh path blocks entrants and drains
+        before applying new projections. What the rules are asked about is what
+        is published now, so a new spell or conduit is judged at its first read.
 
     AGENT_ACCESS: internal
 
@@ -79,6 +86,7 @@ class CompiledFrameACLAccessSurface(Cleanable):
         "_conduit_payload_sections_by_id",
         "_spell_payload_sections_by_key",
         "_metadata",
+        "_published",
     ]
 
     def __init__(
@@ -112,6 +120,7 @@ class CompiledFrameACLAccessSurface(Cleanable):
             conduit_payload_sections_by_id: Dict[str, Tuple[str, ...]],
             spell_payload_sections_by_key: Dict[Tuple[str, str], Tuple[str, ...]],
             metadata: Optional[Dict[str, object]] = None,
+            published: Optional[FrameACLPublishedAccess] = None,
     ) -> None:
         """
         Initialize one compiled frame ACL access surface.
@@ -154,6 +163,9 @@ class CompiledFrameACLAccessSurface(Cleanable):
                 Visible spell payload sections keyed by spell record key.
             metadata:
                 Optional consumer-facing metadata map.
+            published:
+                Judges what the frame publishes, for a live surface; the surface then owns it and the list
+                arguments aren't read. None for a surface with fixed lists.
         Contract:
             - Stores only derived ACL answers, never raw config or descriptor
               objects.
@@ -231,6 +243,7 @@ class CompiledFrameACLAccessSurface(Cleanable):
             for record_key, sections in spell_payload_sections_by_key.items()
         }
         self._metadata: Dict[str, object] = dict(metadata) if metadata else {}
+        self._published: Optional[FrameACLPublishedAccess] = published
 
     def cleanup(self) -> None:
         """
@@ -253,6 +266,9 @@ class CompiledFrameACLAccessSurface(Cleanable):
             self._conduit_payload_sections_by_id.clear()
             self._spell_payload_sections_by_key.clear()
             self._metadata.clear()
+            if self._published is not None:
+                self._published.cleanup()
+            del self._published
 
             del self._frame_name
             del self._configuration_id
@@ -486,11 +502,16 @@ class CompiledFrameACLAccessSurface(Cleanable):
         """
         Return the visible high-level kinds in this compiled surface.
 
+        Contract:
+            With published access, "conduit" and "spell" are there when one is shown now.
+
         Returns:
             Tuple[str, ...]: Visible kind names such as frame/conduit/spell.
         """
         self.check_cleaned()
-        return self._allowed_kinds
+        if self._published is None:
+            return self._allowed_kinds
+        return self.read_kinds(self._published.read())
 
     @property
     def allowed_commands(self) -> Tuple[str, ...]:
@@ -523,7 +544,9 @@ class CompiledFrameACLAccessSurface(Cleanable):
             Tuple[str, ...]: Conduit ids visible under the compiled ACL.
         """
         self.check_cleaned()
-        return self._visible_conduit_ids
+        if self._published is None:
+            return self._visible_conduit_ids
+        return self._published.read_visible_conduits()[0]
 
     @property
     def visible_spell_keys(self) -> Tuple[Tuple[str, str], ...]:
@@ -534,7 +557,9 @@ class CompiledFrameACLAccessSurface(Cleanable):
             Tuple[Tuple[str, str], ...]: Visible `(spellbook_id, spell_id)` keys.
         """
         self.check_cleaned()
-        return self._visible_spell_keys
+        if self._published is None:
+            return self._visible_spell_keys
+        return self._published.read().visible_spell_keys
 
     @property
     def visible_spell_index_ids(self) -> Tuple[str, ...]:
@@ -545,7 +570,9 @@ class CompiledFrameACLAccessSurface(Cleanable):
             Tuple[str, ...]: Visible stable SpellIndex ids.
         """
         self.check_cleaned()
-        return self._visible_spell_index_ids
+        if self._published is None:
+            return self._visible_spell_index_ids
+        return self._published.read().visible_spell_index_ids
 
     @property
     def enabled_conduit_ids(self) -> Tuple[str, ...]:
@@ -556,7 +583,9 @@ class CompiledFrameACLAccessSurface(Cleanable):
             Tuple[str, ...]: Enabled conduit ids.
         """
         self.check_cleaned()
-        return self._enabled_conduit_ids
+        if self._published is None:
+            return self._enabled_conduit_ids
+        return self._published.read_enabled_conduit_ids()
 
     @property
     def enabled_spell_index_ids(self) -> Tuple[str, ...]:
@@ -567,7 +596,9 @@ class CompiledFrameACLAccessSurface(Cleanable):
             Tuple[str, ...]: Enabled SpellIndex ids.
         """
         self.check_cleaned()
-        return self._enabled_spell_index_ids
+        if self._published is None:
+            return self._enabled_spell_index_ids
+        return self._published.read().enabled_spell_index_ids
 
     @property
     def conduit_payload_sections_by_id(self) -> Dict[str, Tuple[str, ...]]:
@@ -582,7 +613,9 @@ class CompiledFrameACLAccessSurface(Cleanable):
             Dict[str, Tuple[str, ...]]: Visible conduit payload sections.
         """
         self.check_cleaned()
-        return dict(self._conduit_payload_sections_by_id)
+        if self._published is None:
+            return dict(self._conduit_payload_sections_by_id)
+        return self._published.read_visible_conduits()[1]
 
     @property
     def spell_payload_sections_by_key(self) -> Dict[Tuple[str, str], Tuple[str, ...]]:
@@ -597,7 +630,9 @@ class CompiledFrameACLAccessSurface(Cleanable):
             Dict[Tuple[str, str], Tuple[str, ...]]: Visible spell payload sections.
         """
         self.check_cleaned()
-        return dict(self._spell_payload_sections_by_key)
+        if self._published is None:
+            return dict(self._spell_payload_sections_by_key)
+        return self._published.read().spell_payload_sections_by_key
 
     @property
     def metadata(self) -> Dict[str, object]:
@@ -606,10 +641,138 @@ class CompiledFrameACLAccessSurface(Cleanable):
 
         Contract:
             Returns a detached dictionary so callers cannot mutate internal
-            metadata directly.
+            metadata directly. With published access, the visible and enabled
+            counts are those of what is published now.
 
         Returns:
             Dict[str, object]: Consumer-facing compiled-surface metadata.
         """
         self.check_cleaned()
-        return dict(self._metadata)
+        metadata = dict(self._metadata)
+        if self._published is not None:
+            lists = self._published.read()
+            metadata.update({
+                "visible_conduit_count": len(lists.visible_conduit_ids),
+                "visible_spell_count": len(lists.visible_spell_keys),
+                "visible_spell_index_count": len(lists.visible_spell_index_ids),
+                "enabled_conduit_count": len(lists.enabled_conduit_ids),
+                "enabled_spell_index_count": len(lists.enabled_spell_index_ids),
+            })
+        return metadata
+
+    def read(self) -> FrameACLAccessLists:
+        """
+        Return every per-record list at once, all as of one moment.
+
+        Contract:
+            A call that needs more than one list takes them here, so they agree with each other.
+
+        Returns:
+            FrameACLAccessLists: The lists.
+
+        Raises:
+            RuntimeError: If the surface has been cleaned.
+        """
+        self.check_cleaned()
+        if self._published is not None:
+            return self._published.read()
+        return FrameACLAccessLists(
+            visible_conduit_ids=self._visible_conduit_ids,
+            conduit_payload_sections_by_id=dict(self._conduit_payload_sections_by_id),
+            visible_spell_keys=self._visible_spell_keys,
+            visible_spell_index_ids=self._visible_spell_index_ids,
+            spell_payload_sections_by_key=dict(self._spell_payload_sections_by_key),
+            enabled_conduit_ids=self._enabled_conduit_ids,
+            enabled_spell_index_ids=self._enabled_spell_index_ids,
+        )
+
+    def read_kinds(self, lists: FrameACLAccessLists) -> Tuple[str, ...]:
+        """
+        Return the kinds that go with one reading of the lists.
+
+        Args:
+            lists: What `read()` returned.
+
+        Returns:
+            Tuple[str, ...]: Sorted kind names: "frame" when payload fields show, "conduit" and "spell" when one is
+                listed.
+        """
+        self.check_cleaned()
+        if self._published is None:
+            return self._allowed_kinds
+        kinds = set(self._allowed_kinds)
+        if lists.visible_conduit_ids:
+            kinds.add("conduit")
+        if lists.visible_spell_keys:
+            kinds.add("spell")
+        return tuple(sorted(kinds))
+
+    def allows_command_conduit(self, conduit_id: str) -> bool:
+        """
+        Say whether commands may use one conduit, without listing the others.
+
+        Args:
+            conduit_id: The conduit id.
+
+        Returns:
+            bool: True when enabled.
+        """
+        self.check_cleaned()
+        if self._published is None:
+            return conduit_id in self._enabled_conduit_ids
+        return self._published.allows_command_conduit(conduit_id)
+
+    def allows_command_spell_index(self, spell_index_id: str) -> bool:
+        """
+        Say whether commands may use one spell index, without listing the others.
+
+        Args:
+            spell_index_id: The stable spell index id.
+
+        Returns:
+            bool: True when enabled.
+        """
+        self.check_cleaned()
+        if self._published is None:
+            return spell_index_id in self._enabled_spell_index_ids
+        return self._published.allows_command_spell_index(spell_index_id)
+
+    def clone(self) -> CompiledFrameACLAccessSurface:
+        """
+        Return a copy that the caller owns, with published access of its own.
+
+        Returns:
+            CompiledFrameACLAccessSurface: The copy.
+        """
+        self.check_cleaned()
+        return CompiledFrameACLAccessSurface(
+            frame_name=self._frame_name,
+            configuration_id=self._configuration_id,
+            view_profile_name=self._view_profile_name,
+            view_profile_version=self._view_profile_version,
+            codegen_profile_name=self._codegen_profile_name,
+            codegen_profile_version=self._codegen_profile_version,
+            codegen_imports_enabled=self._codegen_imports_enabled,
+            allowed_import_module_roots=self._allowed_import_module_roots,
+            denied_import_module_roots=self._denied_import_module_roots,
+            denied_builtin_names=self._denied_builtin_names,
+            static_only_denied_builtin_names=self._static_only_denied_builtin_names,
+            generation_module_roots=self._generation_module_roots,
+            denied_generation_module_roots=self._denied_generation_module_roots,
+            codegen_unsafe_reflection_allowed=self._codegen_unsafe_reflection_allowed,
+            codegen_dunder_access_allowed=self._codegen_dunder_access_allowed,
+            codegen_recursive_codegen_allowed=self._codegen_recursive_codegen_allowed,
+            command_frame_enabled=self._command_frame_enabled,
+            allowed_kinds=self._allowed_kinds,
+            allowed_commands=self._allowed_commands,
+            frame_payload_fields=self._frame_payload_fields,
+            visible_conduit_ids=self._visible_conduit_ids,
+            visible_spell_keys=self._visible_spell_keys,
+            visible_spell_index_ids=self._visible_spell_index_ids,
+            enabled_conduit_ids=self._enabled_conduit_ids,
+            enabled_spell_index_ids=self._enabled_spell_index_ids,
+            conduit_payload_sections_by_id=self._conduit_payload_sections_by_id,
+            spell_payload_sections_by_key=self._spell_payload_sections_by_key,
+            metadata=self._metadata,
+            published=self._published.clone() if self._published is not None else None,
+        )

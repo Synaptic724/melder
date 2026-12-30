@@ -14,9 +14,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8395"
-SOURCE_SHA256 = "78172c03f17924855b0e69b714d18509a55e8aded218a11ab486e6a599556091"
-ENTRY_COUNT = 658
+BUILT_FOR_VERSION = "0.2.8396"
+SOURCE_SHA256 = "11e3cc2a6b273bf74cf73d830ad54e54c2b880c8bb7bbf7688ecb48a35225651"
+ENTRY_COUNT = 662
 
 ENTRIES = (
     ('melder.aether.aether', 'Aether'),
@@ -521,6 +521,10 @@ ENTRIES = (
     ('melder.nexus.acl.frame_acl_configuration', 'FrameACLConfiguration'),
     ('melder.nexus.acl.frame_acl_configuration_chain', 'FrameACLConfigurationChain'),
     ('melder.nexus.acl.frame_acl_container', 'FrameACLContainer'),
+    ('melder.nexus.acl.frame_acl_published_access', 'FrameACLAccessLists'),
+    ('melder.nexus.acl.frame_acl_published_access', 'FrameACLPublishedAccess'),
+    ('melder.nexus.acl.frame_acl_published_access', 'FrameACLRecordAnswer'),
+    ('melder.nexus.acl.frame_acl_published_access', 'FrameACLRuleView'),
     ('melder.nexus.acl.validator.compatibility.frame_acl_set_compatibility_report', 'FrameACLSetCompatibilityReport'),
     ('melder.nexus.acl.validator.compatibility.frame_acl_set_compatibility_validator', 'FrameACLSetCompatibilityValidator'),
     ('melder.nexus.acl.validator.frame_acl_validator', 'FrameACLValidator'),

@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 5838925998775757f5387239049cfa9f687650f7dd09665a87f30f73cd51f040
-FILE COUNT: 608
+SOURCE FINGERPRINT: bdb3cf21f44b2afc1af4cd020b8f00f75bac4b47ca55d028288b37f047e673e3
+FILE COUNT: 609
 
 ================================================================================
 BEGIN FILE: src/melder/__architecture__.py
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 7d0c5b15d2c8f9d791298f46279527092c8bd817b9b31194d50e3e8f5c6e3b02
+CONTENT SHA256: 2c1bb82b386342c11bbfe6966976a114c0385346043ed94450291891d3542db5
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8395"
+__version__ = "0.2.8396"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -232296,14 +232296,18 @@ END FILE: src/melder/nexus/acl/configurations/profiles/view/safe_profile.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/acl/frame_acl_compiled_access_surface.py
-CONTENT SHA256: 46874febd00ee67a45f1ac482ba72e7ea324caffded66035b122460a74484f57
+CONTENT SHA256: 3dd203ad093ba6bf08f16eb7cc068ef2f2966b49792bdb7a2761b89b5280a6b5
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
-from typing import Dict, Optional, Tuple
+from typing import TYPE_CHECKING, Dict, Optional, Tuple
 
+from melder.nexus.acl.frame_acl_published_access import FrameACLAccessLists
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.helpers.id_builder import IDBuilder
+
+if TYPE_CHECKING:
+    from melder.nexus.acl.frame_acl_published_access import FrameACLPublishedAccess
 
 
 class CompiledFrameACLAccessSurface(Cleanable):
@@ -232314,12 +232318,15 @@ class CompiledFrameACLAccessSurface(Cleanable):
 
     Contract:
         - Contains only derived access answers, never raw ACL config objects.
-        - Is immutable-by-convention after construction.
+        - The frame-wide answers (payload fields, commands, codegen controls) don't change after construction.
+        - With `published` set, the conduit and spell lists are worked out from what the frame publishes each time
+          they're read, so a room shows what is there now (GitHub #594); `read()` gives them all from one copy.
+          Without it, the lists given at construction are the answers.
         - Uses an instance lock because cleanup clears grouped consumer-facing
           fields together in a nogil runtime.
 
     Lifecycle:
-        Cleanup is idempotent and clears all owned derived data.
+        Cleanup is idempotent and clears all owned derived data, and cleans the published access it owns.
 
     Registration:
         MELDER KERNEL - guarded. Produced by `FrameACLCompiler`; never
@@ -232336,11 +232343,11 @@ class CompiledFrameACLAccessSurface(Cleanable):
         configuration could inspect or mutate policy while answering an
         authorization question; holding only answers means the worst it can do
         is read a verdict.
-        Immutable-by-convention is the other half. Projection state is replaced
-        WHOLESALE on refresh rather than edited in place, so a consumer
-        mid-operation continues against a coherent surface instead of watching
-        permissions shift under it. That is exactly why the Nexus refresh path
-        blocks entrants and drains before applying new projections.
+        The rules are the other half. A rule change replaces the whole surface
+        rather than editing it, so a consumer mid-operation is judged by one set
+        of rules. That is why the Nexus refresh path blocks entrants and drains
+        before applying new projections. What the rules are asked about is what
+        is published now, so a new spell or conduit is judged at its first read.
 
     AGENT_ACCESS: internal
 
@@ -232380,6 +232387,7 @@ class CompiledFrameACLAccessSurface(Cleanable):
         "_conduit_payload_sections_by_id",
         "_spell_payload_sections_by_key",
         "_metadata",
+        "_published",
     ]
 
     def __init__(
@@ -232413,6 +232421,7 @@ class CompiledFrameACLAccessSurface(Cleanable):
             conduit_payload_sections_by_id: Dict[str, Tuple[str, ...]],
             spell_payload_sections_by_key: Dict[Tuple[str, str], Tuple[str, ...]],
             metadata: Optional[Dict[str, object]] = None,
+            published: Optional[FrameACLPublishedAccess] = None,
     ) -> None:
         """
         Initialize one compiled frame ACL access surface.
@@ -232455,6 +232464,9 @@ class CompiledFrameACLAccessSurface(Cleanable):
                 Visible spell payload sections keyed by spell record key.
             metadata:
                 Optional consumer-facing metadata map.
+            published:
+                Judges what the frame publishes, for a live surface; the surface then owns it and the list
+                arguments aren't read. None for a surface with fixed lists.
         Contract:
             - Stores only derived ACL answers, never raw config or descriptor
               objects.
@@ -232532,6 +232544,7 @@ class CompiledFrameACLAccessSurface(Cleanable):
             for record_key, sections in spell_payload_sections_by_key.items()
         }
         self._metadata: Dict[str, object] = dict(metadata) if metadata else {}
+        self._published: Optional[FrameACLPublishedAccess] = published
 
     def cleanup(self) -> None:
         """
@@ -232554,6 +232567,9 @@ class CompiledFrameACLAccessSurface(Cleanable):
             self._conduit_payload_sections_by_id.clear()
             self._spell_payload_sections_by_key.clear()
             self._metadata.clear()
+            if self._published is not None:
+                self._published.cleanup()
+            del self._published
 
             del self._frame_name
             del self._configuration_id
@@ -232787,11 +232803,16 @@ class CompiledFrameACLAccessSurface(Cleanable):
         """
         Return the visible high-level kinds in this compiled surface.
 
+        Contract:
+            With published access, "conduit" and "spell" are there when one is shown now.
+
         Returns:
             Tuple[str, ...]: Visible kind names such as frame/conduit/spell.
         """
         self.check_cleaned()
-        return self._allowed_kinds
+        if self._published is None:
+            return self._allowed_kinds
+        return self.read_kinds(self._published.read())
 
     @property
     def allowed_commands(self) -> Tuple[str, ...]:
@@ -232824,7 +232845,9 @@ class CompiledFrameACLAccessSurface(Cleanable):
             Tuple[str, ...]: Conduit ids visible under the compiled ACL.
         """
         self.check_cleaned()
-        return self._visible_conduit_ids
+        if self._published is None:
+            return self._visible_conduit_ids
+        return self._published.read_visible_conduits()[0]
 
     @property
     def visible_spell_keys(self) -> Tuple[Tuple[str, str], ...]:
@@ -232835,7 +232858,9 @@ class CompiledFrameACLAccessSurface(Cleanable):
             Tuple[Tuple[str, str], ...]: Visible `(spellbook_id, spell_id)` keys.
         """
         self.check_cleaned()
-        return self._visible_spell_keys
+        if self._published is None:
+            return self._visible_spell_keys
+        return self._published.read().visible_spell_keys
 
     @property
     def visible_spell_index_ids(self) -> Tuple[str, ...]:
@@ -232846,7 +232871,9 @@ class CompiledFrameACLAccessSurface(Cleanable):
             Tuple[str, ...]: Visible stable SpellIndex ids.
         """
         self.check_cleaned()
-        return self._visible_spell_index_ids
+        if self._published is None:
+            return self._visible_spell_index_ids
+        return self._published.read().visible_spell_index_ids
 
     @property
     def enabled_conduit_ids(self) -> Tuple[str, ...]:
@@ -232857,7 +232884,9 @@ class CompiledFrameACLAccessSurface(Cleanable):
             Tuple[str, ...]: Enabled conduit ids.
         """
         self.check_cleaned()
-        return self._enabled_conduit_ids
+        if self._published is None:
+            return self._enabled_conduit_ids
+        return self._published.read_enabled_conduit_ids()
 
     @property
     def enabled_spell_index_ids(self) -> Tuple[str, ...]:
@@ -232868,7 +232897,9 @@ class CompiledFrameACLAccessSurface(Cleanable):
             Tuple[str, ...]: Enabled SpellIndex ids.
         """
         self.check_cleaned()
-        return self._enabled_spell_index_ids
+        if self._published is None:
+            return self._enabled_spell_index_ids
+        return self._published.read().enabled_spell_index_ids
 
     @property
     def conduit_payload_sections_by_id(self) -> Dict[str, Tuple[str, ...]]:
@@ -232883,7 +232914,9 @@ class CompiledFrameACLAccessSurface(Cleanable):
             Dict[str, Tuple[str, ...]]: Visible conduit payload sections.
         """
         self.check_cleaned()
-        return dict(self._conduit_payload_sections_by_id)
+        if self._published is None:
+            return dict(self._conduit_payload_sections_by_id)
+        return self._published.read_visible_conduits()[1]
 
     @property
     def spell_payload_sections_by_key(self) -> Dict[Tuple[str, str], Tuple[str, ...]]:
@@ -232898,7 +232931,9 @@ class CompiledFrameACLAccessSurface(Cleanable):
             Dict[Tuple[str, str], Tuple[str, ...]]: Visible spell payload sections.
         """
         self.check_cleaned()
-        return dict(self._spell_payload_sections_by_key)
+        if self._published is None:
+            return dict(self._spell_payload_sections_by_key)
+        return self._published.read().spell_payload_sections_by_key
 
     @property
     def metadata(self) -> Dict[str, object]:
@@ -232907,19 +232942,147 @@ class CompiledFrameACLAccessSurface(Cleanable):
 
         Contract:
             Returns a detached dictionary so callers cannot mutate internal
-            metadata directly.
+            metadata directly. With published access, the visible and enabled
+            counts are those of what is published now.
 
         Returns:
             Dict[str, object]: Consumer-facing compiled-surface metadata.
         """
         self.check_cleaned()
-        return dict(self._metadata)
+        metadata = dict(self._metadata)
+        if self._published is not None:
+            lists = self._published.read()
+            metadata.update({
+                "visible_conduit_count": len(lists.visible_conduit_ids),
+                "visible_spell_count": len(lists.visible_spell_keys),
+                "visible_spell_index_count": len(lists.visible_spell_index_ids),
+                "enabled_conduit_count": len(lists.enabled_conduit_ids),
+                "enabled_spell_index_count": len(lists.enabled_spell_index_ids),
+            })
+        return metadata
+
+    def read(self) -> FrameACLAccessLists:
+        """
+        Return every per-record list at once, all as of one moment.
+
+        Contract:
+            A call that needs more than one list takes them here, so they agree with each other.
+
+        Returns:
+            FrameACLAccessLists: The lists.
+
+        Raises:
+            RuntimeError: If the surface has been cleaned.
+        """
+        self.check_cleaned()
+        if self._published is not None:
+            return self._published.read()
+        return FrameACLAccessLists(
+            visible_conduit_ids=self._visible_conduit_ids,
+            conduit_payload_sections_by_id=dict(self._conduit_payload_sections_by_id),
+            visible_spell_keys=self._visible_spell_keys,
+            visible_spell_index_ids=self._visible_spell_index_ids,
+            spell_payload_sections_by_key=dict(self._spell_payload_sections_by_key),
+            enabled_conduit_ids=self._enabled_conduit_ids,
+            enabled_spell_index_ids=self._enabled_spell_index_ids,
+        )
+
+    def read_kinds(self, lists: FrameACLAccessLists) -> Tuple[str, ...]:
+        """
+        Return the kinds that go with one reading of the lists.
+
+        Args:
+            lists: What `read()` returned.
+
+        Returns:
+            Tuple[str, ...]: Sorted kind names: "frame" when payload fields show, "conduit" and "spell" when one is
+                listed.
+        """
+        self.check_cleaned()
+        if self._published is None:
+            return self._allowed_kinds
+        kinds = set(self._allowed_kinds)
+        if lists.visible_conduit_ids:
+            kinds.add("conduit")
+        if lists.visible_spell_keys:
+            kinds.add("spell")
+        return tuple(sorted(kinds))
+
+    def allows_command_conduit(self, conduit_id: str) -> bool:
+        """
+        Say whether commands may use one conduit, without listing the others.
+
+        Args:
+            conduit_id: The conduit id.
+
+        Returns:
+            bool: True when enabled.
+        """
+        self.check_cleaned()
+        if self._published is None:
+            return conduit_id in self._enabled_conduit_ids
+        return self._published.allows_command_conduit(conduit_id)
+
+    def allows_command_spell_index(self, spell_index_id: str) -> bool:
+        """
+        Say whether commands may use one spell index, without listing the others.
+
+        Args:
+            spell_index_id: The stable spell index id.
+
+        Returns:
+            bool: True when enabled.
+        """
+        self.check_cleaned()
+        if self._published is None:
+            return spell_index_id in self._enabled_spell_index_ids
+        return self._published.allows_command_spell_index(spell_index_id)
+
+    def clone(self) -> CompiledFrameACLAccessSurface:
+        """
+        Return a copy that the caller owns, with published access of its own.
+
+        Returns:
+            CompiledFrameACLAccessSurface: The copy.
+        """
+        self.check_cleaned()
+        return CompiledFrameACLAccessSurface(
+            frame_name=self._frame_name,
+            configuration_id=self._configuration_id,
+            view_profile_name=self._view_profile_name,
+            view_profile_version=self._view_profile_version,
+            codegen_profile_name=self._codegen_profile_name,
+            codegen_profile_version=self._codegen_profile_version,
+            codegen_imports_enabled=self._codegen_imports_enabled,
+            allowed_import_module_roots=self._allowed_import_module_roots,
+            denied_import_module_roots=self._denied_import_module_roots,
+            denied_builtin_names=self._denied_builtin_names,
+            static_only_denied_builtin_names=self._static_only_denied_builtin_names,
+            generation_module_roots=self._generation_module_roots,
+            denied_generation_module_roots=self._denied_generation_module_roots,
+            codegen_unsafe_reflection_allowed=self._codegen_unsafe_reflection_allowed,
+            codegen_dunder_access_allowed=self._codegen_dunder_access_allowed,
+            codegen_recursive_codegen_allowed=self._codegen_recursive_codegen_allowed,
+            command_frame_enabled=self._command_frame_enabled,
+            allowed_kinds=self._allowed_kinds,
+            allowed_commands=self._allowed_commands,
+            frame_payload_fields=self._frame_payload_fields,
+            visible_conduit_ids=self._visible_conduit_ids,
+            visible_spell_keys=self._visible_spell_keys,
+            visible_spell_index_ids=self._visible_spell_index_ids,
+            enabled_conduit_ids=self._enabled_conduit_ids,
+            enabled_spell_index_ids=self._enabled_spell_index_ids,
+            conduit_payload_sections_by_id=self._conduit_payload_sections_by_id,
+            spell_payload_sections_by_key=self._spell_payload_sections_by_key,
+            metadata=self._metadata,
+            published=self._published.clone() if self._published is not None else None,
+        )
 ================================================================================
 END FILE: src/melder/nexus/acl/frame_acl_compiled_access_surface.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/acl/frame_acl_compiler.py
-CONTENT SHA256: 1b2c5d70ba9735f5fbea7f84abba4bb5d9e2d324ce2302f445cf7729e0afdc8a
+CONTENT SHA256: 9781b16e1c520bf9765a96a085323dc26385432e3e0d5d3060f916f1b169e004
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -232927,6 +233090,11 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Set, Tuple
 
 from melder.nexus.acl.frame_acl_compiled_access_surface import (
     CompiledFrameACLAccessSurface,
+)
+from melder.nexus.acl.frame_acl_published_access import (
+    FrameACLPublishedAccess,
+    FrameACLRecordAnswer,
+    FrameACLRuleView,
 )
 from melder.nexus.acl.frame_acl_configuration import FrameACLConfiguration
 from melder.nexus.frame_descriptor.frame_descriptor import FrameDescriptor
@@ -233051,6 +233219,14 @@ class FrameACLCompiler(Cleanable):
         """
         Compile one frame-local consumer-facing ACL access surface.
 
+        Contract:
+            - The answers for the whole frame (payload fields, commands, codegen controls, the conduit rules) are
+              worked out here.
+            - Spells and conduits aren't listed here: the surface asks the rules about what is published when it's
+              read, so what is bound or ended after the compile is in the next read (GitHub #594).
+            - A rule that names one spell is narrowed here to the spell it matches: it opens that spell only, and a
+              deny rule still closes every spell it matches.
+
         Args:
             frame_descriptor:
                 Descriptor truth for the target frame.
@@ -233103,41 +233279,35 @@ class FrameACLCompiler(Cleanable):
             view_precision_profile,
             configuration,
         )
-        visible_conduit_ids, conduit_payload_sections_by_id = (
-            self._compile_conduit_access(
-                frame_descriptor,
-                view_profile,
-                view_precision_profile,
-                configuration,
-            )
-        )
-        visible_spell_keys, visible_spell_index_ids, spell_payload_sections_by_key = (
-            self._compile_spell_access(
-                frame_descriptor,
-                view_profile,
-                view_precision_profile,
-                configuration,
-            )
-        )
-        allowed_kinds = self._compile_allowed_kinds(
-            frame_payload_fields,
-            visible_conduit_ids,
-            visible_spell_keys,
+        conduits_visible, conduit_sections = self._compile_conduit_answer(
+            view_profile,
+            view_precision_profile,
+            configuration,
         )
         allowed_commands = self._compile_allowed_commands(
             codegen_profile,
             codegen_precision_profile,
             configuration,
         )
-        (
-            command_frame_enabled,
-            enabled_conduit_ids,
-            enabled_spell_index_ids,
-        ) = self._compile_command_enablement(
-            frame_descriptor,
+        command_frame_enabled, conduits_enabled = self._compile_command_answer(
             command_profile,
             command_precision_profile,
             configuration,
+        )
+        spell_records = tuple(
+            record for record in frame_descriptor.spell_records_by_key.values() if not record.cleaned
+        )
+        view_rules = self._compile_spell_rules(
+            spell_records,
+            view_profile.spell_ruleset,
+            view_precision_profile.spell_ruleset if view_precision_profile is not None else None,
+            self._as_frame_acl_ruleset(configuration.view_configuration.spell_override_ruleset),
+        )
+        command_rules = self._compile_spell_rules(
+            spell_records,
+            command_profile.spell_ruleset,
+            command_precision_profile.spell_ruleset if command_precision_profile is not None else None,
+            self._as_frame_acl_ruleset(configuration.command_configuration.spell_override_ruleset),
         )
         (
             codegen_imports_enabled,
@@ -233207,11 +233377,6 @@ class FrameACLCompiler(Cleanable):
                 if command_precision_profile is not None
                 else None
             ),
-            "visible_conduit_count": len(visible_conduit_ids),
-            "visible_spell_count": len(visible_spell_keys),
-            "visible_spell_index_count": len(visible_spell_index_ids),
-            "enabled_conduit_count": len(enabled_conduit_ids),
-            "enabled_spell_index_count": len(enabled_spell_index_ids),
         }
         return CompiledFrameACLAccessSurface(
             frame_name=frame_descriptor.frame_name,
@@ -233239,17 +233404,24 @@ class FrameACLCompiler(Cleanable):
             codegen_dunder_access_allowed=codegen_dunder_access_allowed,
             codegen_recursive_codegen_allowed=codegen_recursive_codegen_allowed,
             command_frame_enabled=command_frame_enabled,
-            allowed_kinds=tuple(sorted(allowed_kinds)),
+            allowed_kinds=("frame",) if frame_payload_fields else tuple(),
             allowed_commands=tuple(sorted(allowed_commands)),
             frame_payload_fields=tuple(sorted(frame_payload_fields)),
-            visible_conduit_ids=tuple(sorted(visible_conduit_ids)),
-            visible_spell_keys=tuple(sorted(visible_spell_keys)),
-            visible_spell_index_ids=tuple(sorted(visible_spell_index_ids)),
-            enabled_conduit_ids=tuple(sorted(enabled_conduit_ids)),
-            enabled_spell_index_ids=tuple(sorted(enabled_spell_index_ids)),
-            conduit_payload_sections_by_id=conduit_payload_sections_by_id,
-            spell_payload_sections_by_key=spell_payload_sections_by_key,
+            visible_conduit_ids=tuple(),
+            visible_spell_keys=tuple(),
+            visible_spell_index_ids=tuple(),
+            conduit_payload_sections_by_id={},
+            spell_payload_sections_by_key={},
             metadata=metadata,
+            published=FrameACLPublishedAccess(
+                frame_descriptor=frame_descriptor,
+                judge=FrameACLCompiler._judge_spell_record,
+                view_rules=view_rules,
+                command_rules=command_rules,
+                conduits_visible=conduits_visible,
+                conduit_sections=conduit_sections,
+                conduits_enabled=conduits_enabled,
+            ),
         )
 
     @staticmethod
@@ -233295,21 +233467,27 @@ class FrameACLCompiler(Cleanable):
         return fields
 
     @staticmethod
-    def _compile_conduit_access(
-            frame_descriptor: FrameDescriptor,
+    def _compile_conduit_answer(
             view_profile: FrameACLViewProfile,
             precision_profile: Optional[FrameACLViewProfile],
             configuration: FrameACLConfiguration,
-    ) -> Tuple[Set[str], Dict[str, Tuple[str, ...]]]:
+    ) -> Tuple[bool, Tuple[str, ...]]:
         """
-        Derive conduit visibility and conduit payload sections for one frame.
+        Say whether the frame's conduits are shown, and which payload sections of them.
 
         Contract:
-            - Returns both the visible conduit-id set and the per-conduit
-              payload sections visible under the effective ACL.
-            - Visibility is all-or-nothing per conduit in this first cut; the
-              section tuple controls which conduit payload slices are exposed.
+            - A conduit rule names no conduit, so the answer holds for every conduit of the frame, also one opened
+              later.
             - Deny operations override allow operations.
+
+        Args:
+            view_profile: The view profile.
+            precision_profile: The precision layer over it, or None.
+            configuration: The frame's configuration, for the user's own rules.
+
+        Returns:
+            Tuple[bool, Tuple[str, ...]]: Whether conduits are visible, and the sorted visible sections; no sections
+                when they aren't.
         """
         allow_operations, deny_operations = (
             FrameACLCompiler._collect_effective_operation_effects_from_rulesets(
@@ -233320,132 +233498,170 @@ class FrameACLCompiler(Cleanable):
                 ),
             )
         )
-        visible_ids: Set[str] = set()
-        sections_by_id: Dict[str, Tuple[str, ...]] = {}
-        if "visible" in deny_operations:
-            return visible_ids, sections_by_id
-        if "visible" not in allow_operations:
-            return visible_ids, sections_by_id
-        for conduit_id in frame_descriptor.conduit_records_by_id.keys():
-            sections: List[str] = []
-            if "show_payload" in allow_operations and "show_payload" not in deny_operations:
-                sections.extend(["conduit_name", "conduit_state"])
-            if "show_policy" in allow_operations and "show_policy" not in deny_operations:
-                sections.append("policy")
-            if "show_peer_links" in allow_operations and "show_peer_links" not in deny_operations:
-                sections.append("peer_conduit_ids")
-            visible_ids.add(conduit_id)
-            sections_by_id[conduit_id] = tuple(sorted(sections))
-        return visible_ids, sections_by_id
+        if "visible" in deny_operations or "visible" not in allow_operations:
+            return False, tuple()
+        sections: List[str] = []
+        if "show_payload" in allow_operations and "show_payload" not in deny_operations:
+            sections.extend(["conduit_name", "conduit_state"])
+        if "show_policy" in allow_operations and "show_policy" not in deny_operations:
+            sections.append("policy")
+        if "show_peer_links" in allow_operations and "show_peer_links" not in deny_operations:
+            sections.append("peer_conduit_ids")
+        return True, tuple(sorted(sections))
 
     @staticmethod
-    def _compile_spell_access(
-            frame_descriptor: FrameDescriptor,
-            view_profile: FrameACLViewProfile,
-            precision_profile: Optional[FrameACLViewProfile],
+    def _compile_command_answer(
+            command_profile: FrameACLCommandProfile,
+            precision_profile: Optional[FrameACLCommandProfile],
             configuration: FrameACLConfiguration,
-    ) -> Tuple[
-        Set[Tuple[str, str]],
-        Set[str],
-        Dict[Tuple[str, str], Tuple[str, ...]],
-    ]:
+    ) -> Tuple[bool, bool]:
         """
-        Derive spell visibility and payload sections for one frame.
+        Say whether commands may use the frame, and its conduits.
 
         Contract:
-            - Returns both the visible spell-key set and the per-record payload
-              section tuple visible under the effective ACL.
-            - Also returns the visible stable `spell_index_id` set so later
-              runtime consumers can target spell indexes directly.
-            - Visibility is all-or-nothing per spell record in this first cut;
-              the section tuple controls which payload slices are exposed.
+            - A conduit rule names no conduit, so the conduit answer holds for every conduit of the frame.
             - Deny operations override allow operations.
+
+        Args:
+            command_profile: The command profile.
+            precision_profile: The precision layer over it, or None.
+            configuration: The frame's configuration, for the user's own rules.
+
+        Returns:
+            Tuple[bool, bool]: Frame enabled, and conduits enabled.
         """
-        visible_keys: Set[Tuple[str, str]] = set()
-        visible_spell_index_ids: Set[str] = set()
-        sections_by_key: Dict[Tuple[str, str], Tuple[str, ...]] = {}
-        operation_to_section = {
-            "show_binding_payload": "binding_payload",
-            "show_resolution_payload": "resolution_payload",
-            "show_class_profile": "class_profile",
-            "show_callable_profile": "callable_profile",
-            "show_metadata": "metadata",
-            "show_instance_members": "instance_members",
-            "show_dynamic_access": "dynamic_access",
-        }
-        spell_rulesets = (
-            view_profile.spell_ruleset,
-            precision_profile.spell_ruleset if precision_profile is not None else None,
-            FrameACLCompiler._as_frame_acl_ruleset(
-                configuration.view_configuration.spell_override_ruleset
-            ),
-        )
-        selector_visible_rules_present = (
-            FrameACLCompiler._spell_selector_rules_present_for_operation(
-                "visible",
-                *spell_rulesets,
+        frame_allows, frame_denies = (
+            FrameACLCompiler._collect_effective_operation_effects_from_rulesets(
+                command_profile.frame_ruleset,
+                precision_profile.frame_ruleset if precision_profile is not None else None,
+                FrameACLCompiler._as_frame_acl_ruleset(
+                    configuration.command_configuration.frame_override_ruleset
+                ),
             )
         )
-        for record_key, spell_record in frame_descriptor.spell_records_by_key.items():
-            if selector_visible_rules_present:
-                selector_visible_allow, selector_visible_deny = (
-                    FrameACLCompiler._collect_selector_spell_operation_effects_for_record(
-                        "visible",
-                        spell_record,
-                        *spell_rulesets,
-                    )
-                )
-                if "visible" in selector_visible_deny:
-                    continue
-                if "visible" not in selector_visible_allow:
-                    continue
-            else:
-                allow_operations, deny_operations = (
-                    FrameACLCompiler._collect_effective_spell_operation_effects_for_record(
-                        spell_record,
-                        *spell_rulesets,
-                    )
-                )
-                if "visible" in deny_operations:
-                    continue
-                if "visible" not in allow_operations:
-                    continue
+        conduit_allows, conduit_denies = (
+            FrameACLCompiler._collect_effective_operation_effects_from_rulesets(
+                command_profile.conduit_ruleset,
+                precision_profile.conduit_ruleset if precision_profile is not None else None,
+                FrameACLCompiler._as_frame_acl_ruleset(
+                    configuration.command_configuration.conduit_override_ruleset
+                ),
+            )
+        )
+        return (
+            "enable" in frame_allows and "enable" not in frame_denies,
+            "enable" in conduit_allows and "enable" not in conduit_denies,
+        )
+
+    @staticmethod
+    def _compile_spell_rules(
+            spell_records: Tuple[SpellRecord, ...],
+            *rulesets: Optional[FrameACLRuleSet],
+    ) -> Tuple[FrameACLRuleView, ...]:
+        """
+        Take one family's spell rules as plain values for later judging.
+
+        Contract:
+            - The values don't follow later edits of the rule objects; a rule change compiles anew.
+            - An allow rule that names a spell, and matches exactly one spell index now, is narrowed to that index:
+              a spell that takes the name later isn't opened by it. A deny rule keeps closing every match.
+
+        Args:
+            spell_records: The frame's published spells now.
+            *rulesets: The family's spell rulesets: profile, precision layer and the user's own; None is skipped.
+
+        Returns:
+            Tuple[FrameACLRuleView, ...]: The rules.
+        """
+        rules: List[FrameACLRuleView] = []
+        for ruleset in rulesets:
+            if ruleset is None:
+                continue
+            for rule in FrameACLCompiler._as_frame_acl_ruleset(ruleset).rules_by_name.values():
+                conditions = dict(rule.conditions)
+                if rule.effect == "allow" and FrameACLCompiler._spell_rule_has_selector(conditions):
+                    matched = {
+                        record.spell_index_id
+                        for record in spell_records
+                        if FrameACLCompiler._spell_rule_matches_record(conditions, record)
+                    }
+                    if len(matched) == 1:
+                        conditions["spell_index_id"] = next(iter(matched))
+                rules.append(FrameACLRuleView(rule.operation, rule.effect, conditions))
+        return tuple(rules)
+
+    @staticmethod
+    def _judge_spell_record(
+            spell_record: SpellRecord,
+            view_rules: Tuple[FrameACLRuleView, ...],
+            command_rules: Tuple[FrameACLRuleView, ...],
+    ) -> FrameACLRecordAnswer:
+        """
+        Say what one room's rules say about one published spell.
+
+        Contract:
+            - Visibility and payload sections come from the view rules, command use from the command rules.
+            - For one operation, once any rule names spells, only the rules that name spells decide it, and a spell
+              needs one of them to allow it.
+            - Deny operations override allow operations.
+
+        Args:
+            spell_record: The published spell.
+            view_rules: The view family's spell rules.
+            command_rules: The command family's spell rules.
+
+        Returns:
+            FrameACLRecordAnswer: Visible, sections and enabled.
+        """
+        visible = FrameACLCompiler._spell_operation_allowed("visible", spell_record, view_rules)
+        sections: List[str] = []
+        if visible:
             allow_operations, deny_operations = (
-                FrameACLCompiler._collect_effective_spell_operation_effects_for_record(
-                    spell_record,
-                    *spell_rulesets,
-                )
+                FrameACLCompiler._collect_effective_spell_operation_effects_for_record(spell_record, view_rules)
             )
-            sections: List[str] = []
-            for operation, section_name in operation_to_section.items():
+            for operation, section_name in (
+                    ("show_binding_payload", "binding_payload"),
+                    ("show_resolution_payload", "resolution_payload"),
+                    ("show_class_profile", "class_profile"),
+                    ("show_callable_profile", "callable_profile"),
+                    ("show_metadata", "metadata"),
+                    ("show_instance_members", "instance_members"),
+                    ("show_dynamic_access", "dynamic_access"),
+            ):
                 if operation in allow_operations and operation not in deny_operations:
                     sections.append(section_name)
-            visible_keys.add(record_key)
-            visible_spell_index_ids.add(spell_record.spell_index_id)
-            sections_by_key[record_key] = tuple(sorted(sections))
-        return visible_keys, visible_spell_index_ids, sections_by_key
+        return FrameACLRecordAnswer(
+            visible=visible,
+            sections=tuple(sorted(sections)),
+            enabled=FrameACLCompiler._spell_operation_allowed("enable", spell_record, command_rules),
+        )
 
     @staticmethod
-    def _compile_allowed_kinds(
-            frame_payload_fields: Set[str],
-            visible_conduit_ids: Set[str],
-            visible_spell_keys: Set[Tuple[str, str]],
-    ) -> Set[str]:
+    def _spell_operation_allowed(
+            operation: str,
+            spell_record: SpellRecord,
+            rules: Tuple[FrameACLRuleView, ...],
+    ) -> bool:
         """
-        Collapse compiled visibility sets into the high-level visible kinds set.
+        Say whether one family's rules allow one operation on one spell.
 
-        Contract:
-            Adds `"frame"`, `"conduit"`, and/or `"spell"` when the compiled
-            payload/visibility outputs show that kind is visible at all.
+        Args:
+            operation: Such as "visible" or "enable".
+            spell_record: The published spell.
+            rules: The family's spell rules.
+
+        Returns:
+            bool: True when allowed and not denied.
         """
-        allowed_kinds: Set[str] = set()
-        if len(frame_payload_fields) > 0:
-            allowed_kinds.add("frame")
-        if len(visible_conduit_ids) > 0:
-            allowed_kinds.add("conduit")
-        if len(visible_spell_keys) > 0:
-            allowed_kinds.add("spell")
-        return allowed_kinds
+        if FrameACLCompiler._spell_selector_rules_present_for_operation(operation, rules):
+            allow_operations, deny_operations = (
+                FrameACLCompiler._collect_selector_spell_operation_effects_for_record(operation, spell_record, rules)
+            )
+        else:
+            allow_operations, deny_operations = (
+                FrameACLCompiler._collect_effective_spell_operation_effects_for_record(spell_record, rules)
+            )
+        return operation in allow_operations and operation not in deny_operations
 
     @staticmethod
     def _compile_allowed_commands(
@@ -233733,89 +233949,6 @@ class FrameACLCompiler(Cleanable):
         )
 
     @staticmethod
-    def _compile_command_enablement(
-            frame_descriptor: FrameDescriptor,
-            command_profile: FrameACLCommandProfile,
-            precision_profile: Optional[FrameACLCommandProfile],
-            configuration: FrameACLConfiguration,
-    ) -> Tuple[bool, Set[str], Set[str]]:
-        """
-        Derive command enablement for frame/conduit/spell access paths.
-
-        Returns:
-            Tuple[bool, Set[str], Set[str]]: Frame enabled flag, enabled
-                conduit ids, and enabled spell index ids.
-        """
-        frame_allows, frame_denies = (
-            FrameACLCompiler._collect_effective_operation_effects_from_rulesets(
-                command_profile.frame_ruleset,
-                precision_profile.frame_ruleset if precision_profile is not None else None,
-                FrameACLCompiler._as_frame_acl_ruleset(
-                    configuration.command_configuration.frame_override_ruleset
-                ),
-            )
-        )
-        conduit_allows, conduit_denies = (
-            FrameACLCompiler._collect_effective_operation_effects_from_rulesets(
-                command_profile.conduit_ruleset,
-                precision_profile.conduit_ruleset if precision_profile is not None else None,
-                FrameACLCompiler._as_frame_acl_ruleset(
-                    configuration.command_configuration.conduit_override_ruleset
-                ),
-            )
-        )
-        spell_rulesets = (
-            command_profile.spell_ruleset,
-            precision_profile.spell_ruleset if precision_profile is not None else None,
-            FrameACLCompiler._as_frame_acl_ruleset(
-                configuration.command_configuration.spell_override_ruleset
-            ),
-        )
-        command_frame_enabled = (
-            "enable" in frame_allows and "enable" not in frame_denies
-        )
-        enabled_conduit_ids: Set[str] = set()
-        if "enable" in conduit_allows and "enable" not in conduit_denies:
-            enabled_conduit_ids.update(frame_descriptor.conduit_records_by_id.keys())
-        enabled_spell_index_ids: Set[str] = set()
-        selector_enable_rules_present = (
-            FrameACLCompiler._spell_selector_rules_present_for_operation(
-                "enable",
-                *spell_rulesets,
-            )
-        )
-        for spell_record in frame_descriptor.spell_records_by_key.values():
-            if selector_enable_rules_present:
-                selector_enable_allow, selector_enable_deny = (
-                    FrameACLCompiler._collect_selector_spell_operation_effects_for_record(
-                        "enable",
-                        spell_record,
-                        *spell_rulesets,
-                    )
-                )
-                if "enable" in selector_enable_deny:
-                    continue
-                if "enable" not in selector_enable_allow:
-                    continue
-            else:
-                spell_allows, spell_denies = (
-                    FrameACLCompiler._collect_effective_spell_operation_effects_for_record(
-                        spell_record,
-                        *spell_rulesets,
-                    )
-                )
-                if "enable" in spell_denies:
-                    continue
-                if "enable" not in spell_allows:
-                    continue
-            enabled_spell_index_ids.add(spell_record.spell_index_id)
-        return (
-            command_frame_enabled,
-            enabled_conduit_ids,
-            enabled_spell_index_ids,
-        )
-
-    @staticmethod
     def _collect_operation_effects(
             ruleset: FrameACLRuleSet,
     ) -> Tuple[Set[str], Set[str]]:
@@ -233960,7 +234093,7 @@ class FrameACLCompiler(Cleanable):
     @staticmethod
     def _collect_effective_spell_operation_effects_for_record(
             spell_record: SpellRecord,
-            *rulesets: Optional[FrameACLRuleSet],
+            rules: Tuple[FrameACLRuleView, ...],
     ) -> Tuple[Set[str], Set[str]]:
         """
         Merge spell operations for one record using selector-aware spell rules.
@@ -233971,19 +234104,16 @@ class FrameACLCompiler(Cleanable):
         """
         allow_operations: Set[str] = set()
         deny_operations: Set[str] = set()
-        for ruleset in rulesets:
-            if ruleset is None:
+        for rule in rules:
+            if not FrameACLCompiler._spell_rule_matches_record(
+                    rule.conditions,
+                    spell_record,
+            ):
                 continue
-            for rule in FrameACLCompiler._as_frame_acl_ruleset(ruleset).rules_by_name.values():
-                if not FrameACLCompiler._spell_rule_matches_record(
-                        rule.conditions,
-                        spell_record,
-                ):
-                    continue
-                if rule.effect == "allow":
-                    allow_operations.add(rule.operation)
-                elif rule.effect == "deny":
-                    deny_operations.add(rule.operation)
+            if rule.effect == "allow":
+                allow_operations.add(rule.operation)
+            elif rule.effect == "deny":
+                deny_operations.add(rule.operation)
         return allow_operations, deny_operations
 
     @staticmethod
@@ -234077,7 +234207,7 @@ class FrameACLCompiler(Cleanable):
     @staticmethod
     def _spell_selector_rules_present_for_operation(
             operation: str,
-            *rulesets: Optional[FrameACLRuleSet],
+            rules: Tuple[FrameACLRuleView, ...],
     ) -> bool:
         """
         Return whether any selector-aware rule exists for one spell operation.
@@ -234085,22 +234215,19 @@ class FrameACLCompiler(Cleanable):
         Returns:
             bool: True when selector-aware rules exist for the operation.
         """
-        for ruleset in rulesets:
-            if ruleset is None:
-                continue
-            for rule in FrameACLCompiler._as_frame_acl_ruleset(ruleset).rules_by_name.values():
-                if (
-                        rule.operation == operation and
-                        FrameACLCompiler._spell_rule_has_selector(rule.conditions)
-                ):
-                    return True
+        for rule in rules:
+            if (
+                    rule.operation == operation and
+                    FrameACLCompiler._spell_rule_has_selector(rule.conditions)
+            ):
+                return True
         return False
 
     @staticmethod
     def _collect_selector_spell_operation_effects_for_record(
             operation: str,
             spell_record: SpellRecord,
-            *rulesets: Optional[FrameACLRuleSet],
+            rules: Tuple[FrameACLRuleView, ...],
     ) -> Tuple[Set[str], Set[str]]:
         """
         Collect selector-aware effects for one operation and spell record only.
@@ -234111,23 +234238,20 @@ class FrameACLCompiler(Cleanable):
         """
         allow_operations: Set[str] = set()
         deny_operations: Set[str] = set()
-        for ruleset in rulesets:
-            if ruleset is None:
+        for rule in rules:
+            if rule.operation != operation:
                 continue
-            for rule in FrameACLCompiler._as_frame_acl_ruleset(ruleset).rules_by_name.values():
-                if rule.operation != operation:
-                    continue
-                if not FrameACLCompiler._spell_rule_has_selector(rule.conditions):
-                    continue
-                if not FrameACLCompiler._spell_rule_matches_record(
-                        rule.conditions,
-                        spell_record,
-                ):
-                    continue
-                if rule.effect == "allow":
-                    allow_operations.add(rule.operation)
-                elif rule.effect == "deny":
-                    deny_operations.add(rule.operation)
+            if not FrameACLCompiler._spell_rule_has_selector(rule.conditions):
+                continue
+            if not FrameACLCompiler._spell_rule_matches_record(
+                    rule.conditions,
+                    spell_record,
+            ):
+                continue
+            if rule.effect == "allow":
+                allow_operations.add(rule.operation)
+            elif rule.effect == "deny":
+                deny_operations.add(rule.operation)
         return allow_operations, deny_operations
 
 ================================================================================
@@ -236899,6 +237023,308 @@ class FrameACLContainer(Cleanable):
             ) from error
 ================================================================================
 END FILE: src/melder/nexus/acl/frame_acl_container.py
+================================================================================
+================================================================================
+BEGIN FILE: src/melder/nexus/acl/frame_acl_published_access.py
+CONTENT SHA256: 83cb2ba58c62d0699b4cf414534cd721f4a5357fdd32d850a92c902910dde8ce
+SOURCE ENCODING: utf-8
+================================================================================
+import weakref
+from typing import TYPE_CHECKING, Callable, Dict, NamedTuple, Tuple
+
+from melder.utilities.general_base.cleanable import Cleanable
+
+if TYPE_CHECKING:
+    from melder.nexus.frame_descriptor.frame_descriptor import FrameDescriptor
+    from melder.nexus.frame_descriptor.spell_record import SpellRecord
+
+
+class FrameACLRuleView(NamedTuple):
+    """
+    One spell rule as the judge reads it: its operation, its effect and its conditions, as plain values.
+
+    Attributes:
+        operation: What the rule is about, such as "visible" or "enable".
+        effect: "allow" or "deny".
+        conditions: Which spells it names; empty names them all. Nobody changes it after it was taken.
+    """
+
+    operation: str
+    effect: str
+    conditions: Dict[str, object]
+
+
+class FrameACLRecordAnswer(NamedTuple):
+    """
+    What one room's rules say about one published spell.
+
+    Attributes:
+        visible: Whether the room's viewer shows it.
+        sections: The payload sections it shows, sorted; empty when it isn't visible.
+        enabled: Whether commands may use it.
+    """
+
+    visible: bool
+    sections: Tuple[str, ...]
+    enabled: bool
+
+
+class FrameACLAccessLists(NamedTuple):
+    """
+    The per-record lists of one frame as published at one moment, all from one copy of the records.
+
+    Attributes:
+        visible_conduit_ids: Sorted ids of the conduits the viewer shows.
+        conduit_payload_sections_by_id: Their visible payload sections.
+        visible_spell_keys: Sorted keys of the spells the viewer shows.
+        visible_spell_index_ids: Sorted ids of their spell indexes.
+        spell_payload_sections_by_key: Their visible payload sections.
+        enabled_conduit_ids: Sorted ids of the conduits commands may use.
+        enabled_spell_index_ids: Sorted ids of the spell indexes commands may use.
+    """
+
+    visible_conduit_ids: Tuple[str, ...]
+    conduit_payload_sections_by_id: Dict[str, Tuple[str, ...]]
+    visible_spell_keys: Tuple[Tuple[str, str], ...]
+    visible_spell_index_ids: Tuple[str, ...]
+    spell_payload_sections_by_key: Dict[Tuple[str, str], Tuple[str, ...]]
+    enabled_conduit_ids: Tuple[str, ...]
+    enabled_spell_index_ids: Tuple[str, ...]
+
+
+class FrameACLPublishedAccess(Cleanable):
+    """
+
+    Purpose:
+        Answer, for one frame and one set of rules, about whatever is published in the frame now: a room is live
+        (GitHub #594), so its lists are worked out when they're read and not once when it linked the world.
+
+    Contract:
+        - The rules are fixed values taken at compile; a rule change makes a new compile and a new object of this kind.
+        - Conduit rules name no conduit, so one answer holds for every conduit of the frame.
+        - A spell's answer is judged once for its record and kept until the record is replaced (records are
+          replaced, never edited) or this object goes. A record that was removed or replaced meanwhile is treated as
+          gone, and no read fails for it.
+
+    Lifecycle / Cleanup:
+        Owns the rule values and the kept answers; borrows the descriptor and the judge. Cleanup is idempotent.
+
+    Threading:
+        Read by many threads without a lock. Each read copies the record map in one step; two threads may judge the
+        same record at once and keep the same answer.
+
+    Registration:
+        MELDER KERNEL - guarded. Made by `FrameACLCompiler`; never user-constructed.
+
+    AGENT_ACCESS: internal
+
+    AGENT_PURPOSE:
+        access: internal. FrameACLPublishedAccess runtime object. Melder kernel machinery: read it to understand the
+        runtime, do not drive it directly.
+    """
+
+    __slots__ = Cleanable.__slots__ + [
+        "_frame_descriptor",
+        "_judge",
+        "_view_rules",
+        "_command_rules",
+        "_conduits_visible",
+        "_conduit_sections",
+        "_conduits_enabled",
+        "_answers",
+    ]
+
+    def __init__(
+            self,
+            *,
+            frame_descriptor: FrameDescriptor,
+            judge: Callable[
+                [SpellRecord, Tuple[FrameACLRuleView, ...], Tuple[FrameACLRuleView, ...]], FrameACLRecordAnswer,
+            ],
+            view_rules: Tuple[FrameACLRuleView, ...],
+            command_rules: Tuple[FrameACLRuleView, ...],
+            conduits_visible: bool,
+            conduit_sections: Tuple[str, ...],
+            conduits_enabled: bool,
+    ) -> None:
+        """
+        Keep one frame's rules, to be judged against what the frame publishes.
+
+        Args:
+            frame_descriptor: The frame's published records; borrowed.
+            judge: Judges one record: `judge(record, view_rules, command_rules)`. The one the link uses.
+            view_rules: The spell rules of the view family.
+            command_rules: The spell rules of the command family.
+            conduits_visible: Whether the frame's conduits are shown.
+            conduit_sections: Their visible payload sections.
+            conduits_enabled: Whether commands may use them.
+
+        Returns:
+            None.
+        """
+        super().__init__()
+        self._frame_descriptor: FrameDescriptor = frame_descriptor
+        self._judge: Callable[
+            [SpellRecord, Tuple[FrameACLRuleView, ...], Tuple[FrameACLRuleView, ...]], FrameACLRecordAnswer,
+        ] = judge
+        self._view_rules: Tuple[FrameACLRuleView, ...] = view_rules
+        self._command_rules: Tuple[FrameACLRuleView, ...] = command_rules
+        self._conduits_visible: bool = conduits_visible
+        self._conduit_sections: Tuple[str, ...] = conduit_sections
+        self._conduits_enabled: bool = conduits_enabled
+        # Kept per record object: an entry goes with its record, so ended spells leave nothing behind.
+        self._answers: weakref.WeakKeyDictionary[SpellRecord, FrameACLRecordAnswer] = weakref.WeakKeyDictionary()
+
+    def cleanup(self) -> None:
+        """
+        Let the borrowed descriptor and judge go, and drop the rules and kept answers. Safe to call twice.
+
+        Returns:
+            None.
+        """
+        if self._cleaned:
+            return
+        self._cleaned = True
+        self._answers.clear()
+        del self._answers
+        del self._view_rules
+        del self._command_rules
+        del self._conduit_sections
+        del self._conduits_visible
+        del self._conduits_enabled
+        del self._judge
+        del self._frame_descriptor
+
+    def clone(self) -> FrameACLPublishedAccess:
+        """
+        Return access with the same rules over the same frame, with answers of its own.
+
+        Returns:
+            FrameACLPublishedAccess: The copy; the caller cleans it up.
+        """
+        self.check_cleaned()
+        return FrameACLPublishedAccess(
+            frame_descriptor=self._frame_descriptor,
+            judge=self._judge,
+            view_rules=self._view_rules,
+            command_rules=self._command_rules,
+            conduits_visible=self._conduits_visible,
+            conduit_sections=self._conduit_sections,
+            conduits_enabled=self._conduits_enabled,
+        )
+
+    def read(self) -> FrameACLAccessLists:
+        """
+        Work out the lists from what is published now.
+
+        Returns:
+            FrameACLAccessLists: All lists, from one copy of the conduit and spell maps.
+
+        Raises:
+            RuntimeError: If this object or the descriptor has been cleaned.
+        """
+        self.check_cleaned()
+        visible_conduit_ids, conduit_sections = self.read_visible_conduits()
+        visible_keys: Dict[Tuple[str, str], Tuple[str, ...]] = {}
+        visible_index_ids = set()
+        enabled_index_ids = set()
+        for record_key, record in self._frame_descriptor.spell_records_by_key.items():
+            if record.cleaned:
+                continue
+            answer = self._answer(record)
+            if answer.visible:
+                visible_keys[record_key] = answer.sections
+                visible_index_ids.add(record.spell_index_id)
+            if answer.enabled:
+                enabled_index_ids.add(record.spell_index_id)
+        return FrameACLAccessLists(
+            visible_conduit_ids=visible_conduit_ids,
+            conduit_payload_sections_by_id=conduit_sections,
+            visible_spell_keys=tuple(sorted(visible_keys)),
+            visible_spell_index_ids=tuple(sorted(visible_index_ids)),
+            spell_payload_sections_by_key=visible_keys,
+            enabled_conduit_ids=self.read_enabled_conduit_ids(),
+            enabled_spell_index_ids=tuple(sorted(enabled_index_ids)),
+        )
+
+    def read_visible_conduits(self) -> Tuple[Tuple[str, ...], Dict[str, Tuple[str, ...]]]:
+        """
+        List the conduits the viewer shows now, without judging a spell.
+
+        Returns:
+            Tuple[Tuple[str, ...], Dict[str, Tuple[str, ...]]]: Sorted conduit ids, and their payload sections.
+
+        Raises:
+            RuntimeError: If this object or the descriptor has been cleaned.
+        """
+        self.check_cleaned()
+        if not self._conduits_visible:
+            return tuple(), {}
+        conduit_ids = tuple(sorted(self._frame_descriptor.conduit_records_by_id))
+        return conduit_ids, {conduit_id: self._conduit_sections for conduit_id in conduit_ids}
+
+    def read_enabled_conduit_ids(self) -> Tuple[str, ...]:
+        """
+        List the conduits commands may use now, without judging a spell.
+
+        Returns:
+            Tuple[str, ...]: Sorted conduit ids.
+
+        Raises:
+            RuntimeError: If this object or the descriptor has been cleaned.
+        """
+        self.check_cleaned()
+        if not self._conduits_enabled:
+            return tuple()
+        return tuple(sorted(self._frame_descriptor.conduit_records_by_id))
+
+    def allows_command_conduit(self, conduit_id: str) -> bool:
+        """
+        Say whether commands may use one published conduit, without reading the others.
+
+        Args:
+            conduit_id: The conduit id.
+
+        Returns:
+            bool: False when conduits are closed, or no such conduit is published.
+        """
+        self.check_cleaned()
+        return self._conduits_enabled and self._frame_descriptor.find_conduit_record(conduit_id) is not None
+
+    def allows_command_spell_index(self, spell_index_id: str) -> bool:
+        """
+        Say whether commands may use one published spell index, judging its records only.
+
+        Args:
+            spell_index_id: The stable spell index id.
+
+        Returns:
+            bool: True when a published version of the index is enabled.
+        """
+        self.check_cleaned()
+        return any(
+            self._answer(record).enabled
+            for record in self._frame_descriptor.spell_records_with_index_id(spell_index_id)
+            if not record.cleaned
+        )
+
+    def _answer(self, record: SpellRecord) -> FrameACLRecordAnswer:
+        """
+        Return the kept answer for one record, judging it the first time.
+
+        Args:
+            record: A published spell record.
+
+        Returns:
+            FrameACLRecordAnswer: The rules' answer.
+        """
+        answer = self._answers.get(record)
+        if answer is None:
+            answer = self._judge(record, self._view_rules, self._command_rules)
+            self._answers[record] = answer
+        return answer
+================================================================================
+END FILE: src/melder/nexus/acl/frame_acl_published_access.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/acl/validator/compatibility/frame_acl_set_compatibility_report.py
@@ -243904,7 +244330,7 @@ END FILE: src/melder/nexus/frame_acl_manager.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/frame_descriptor/conduit_descriptor_payload.py
-CONTENT SHA256: 6f9549c40b23fac28b740df92dd4707d9601664169821a1c7d87e10cd02df379
+CONTENT SHA256: 080466c815898e3f43e0e72332ba211ddc429a1d1adb0df332179bc2ed0e7ab6
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -244039,11 +244465,12 @@ class ConduitDescriptorPayload(Cleanable):
 
     def cleanup(self) -> None:
         """
-        Idempotently clear the payload.
+        Idempotently mark the payload cleaned.
 
         Contract:
             - Safe to call more than once.
-            - Clears all stored descriptor-facing conduit posture fields.
+            - Keeps the published values readable, for a read that started before its record was cleared
+              (GitHub #594); only the lock is let go.
             - Leaves future callers to fail through `check_cleaned()`.
             - Runs grouped teardown under the payload-owned instance lock.
 
@@ -244056,21 +244483,13 @@ class ConduitDescriptorPayload(Cleanable):
             if self._cleaned:
                 return
             self._cleaned = True
-
-            del self.payload_version
-            del self.conduit_name
-            del self.conduit_state
-            del self.policy
-            del self.peer_conduit_ids
-            del self.parent_conduit_id
-            del self.lineage_depth
             del self._lock
 ================================================================================
 END FILE: src/melder/nexus/frame_descriptor/conduit_descriptor_payload.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/frame_descriptor/conduit_record.py
-CONTENT SHA256: 5c674dee90f912a020162a66c42a1924b7e28029687f94a7ba7c8668ae4b8a16
+CONTENT SHA256: 70221484284a1145360e273607ea5e5e8f60d6586705c675bc337f189ee694eb
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -244204,13 +244623,13 @@ class ConduitRecord(Cleanable):
 
     def cleanup(self) -> None:
         """
-        Idempotently clear the record and its owned payload.
+        Idempotently mark the record and its owned payload cleaned.
 
         Contract:
             - Safe to call more than once.
-            - Clears every stored publication field.
-            - Cleans the owned descriptor payload before dropping the payload
-              reference.
+            - Keeps the published values readable, so a read that started before this record was replaced
+              or removed finishes with them (GitHub #594); only the lock and the record id are let go.
+            - Marks the owned descriptor payload cleaned as well.
             - Leaves future callers to fail through `check_cleaned()`.
             - Runs grouped teardown under the record-owned instance lock.
 
@@ -244226,13 +244645,6 @@ class ConduitRecord(Cleanable):
             if self.payload is not None:
                 self.payload.cleanup()
 
-            del self.nexus_label
-            del self.nexus_version
-            del self.conduit_id
-            del self.root_conduit_id
-            del self.frame_name
-            del self.origin_spellbook_id
-            del self.payload
             del self._id
         del self._lock
 ================================================================================
@@ -244240,7 +244652,7 @@ END FILE: src/melder/nexus/frame_descriptor/conduit_record.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/frame_descriptor/frame_descriptor.py
-CONTENT SHA256: 6e17af312a51ae864d58d9b7fd97fa6a59526777f8afe3cc659df8ba7585aeb7
+CONTENT SHA256: d25caec5e214aba503f781c1c4f518552fdfcb981f35cc9d0b30930e7810bee9
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -244323,6 +244735,8 @@ class FrameDescriptor(Cleanable):
         "_spell_records_by_key",
         "_spell_keys_by_conduit_id",
         "_spell_keys_by_spellbook_id",
+        "_spell_keys_by_spell_id",
+        "_spell_keys_by_spell_index_id",
     ]
 
     def __init__(self, frame_name: str) -> None:
@@ -244357,6 +244771,9 @@ class FrameDescriptor(Cleanable):
         self._spell_records_by_key: Dict[Tuple[str, str], SpellRecord] = {}
         self._spell_keys_by_conduit_id: Dict[str, Set[Tuple[str, str]]] = {}
         self._spell_keys_by_spellbook_id: Dict[str, Set[Tuple[str, str]]] = {}
+        # One spell's record is found without reading the others (GitHub #594).
+        self._spell_keys_by_spell_id: Dict[str, Set[Tuple[str, str]]] = {}
+        self._spell_keys_by_spell_index_id: Dict[str, Set[Tuple[str, str]]] = {}
 
     def cleanup(self) -> None:
         """
@@ -244394,6 +244811,8 @@ class FrameDescriptor(Cleanable):
             self._spell_records_by_key.clear()
             self._spell_keys_by_conduit_id.clear()
             self._spell_keys_by_spellbook_id.clear()
+            self._spell_keys_by_spell_id.clear()
+            self._spell_keys_by_spell_index_id.clear()
             del self._frame_handle
             del self._frame_configuration
             del self._frame_overview
@@ -244401,6 +244820,8 @@ class FrameDescriptor(Cleanable):
             del self._spell_records_by_key
             del self._spell_keys_by_conduit_id
             del self._spell_keys_by_spellbook_id
+            del self._spell_keys_by_spell_id
+            del self._spell_keys_by_spell_index_id
             del self._frame_name
         del self._lock
 
@@ -244653,6 +245074,66 @@ class FrameDescriptor(Cleanable):
             self._spell_records_by_key.clear()
             self._spell_keys_by_conduit_id.clear()
             self._spell_keys_by_spellbook_id.clear()
+            self._spell_keys_by_spell_id.clear()
+            self._spell_keys_by_spell_index_id.clear()
+
+    def find_conduit_record(self, conduit_id: str) -> Optional[ConduitRecord]:
+        """
+        Return the published record of one conduit, without copying the map.
+
+        Args:
+            conduit_id: The conduit id.
+
+        Returns:
+            Optional[ConduitRecord]: The record, or None when the conduit isn't published.
+        """
+        self.check_cleaned()
+        with self._lock:
+            return self._conduit_records_by_id.get(conduit_id)
+
+    def find_spell_record(self, record_key: Tuple[str, str]) -> Optional[SpellRecord]:
+        """
+        Return the published record of one spell, without copying the map.
+
+        Args:
+            record_key: The `(spellbook_id, spell_id)` key.
+
+        Returns:
+            Optional[SpellRecord]: The record, or None when it isn't published.
+        """
+        self.check_cleaned()
+        with self._lock:
+            return self._spell_records_by_key.get(record_key)
+
+    def spell_records_with_spell_id(self, spell_id: str) -> Tuple[SpellRecord, ...]:
+        """
+        Return the published records of one spell id, from every book, without reading the others.
+
+        Args:
+            spell_id: The spell id.
+
+        Returns:
+            Tuple[SpellRecord, ...]: The records; empty when none is published.
+        """
+        self.check_cleaned()
+        with self._lock:
+            keys = self._spell_keys_by_spell_id.get(spell_id, ())
+            return tuple(self._spell_records_by_key[key] for key in keys)
+
+    def spell_records_with_index_id(self, spell_index_id: str) -> Tuple[SpellRecord, ...]:
+        """
+        Return the published records of one spell index, without reading the others.
+
+        Args:
+            spell_index_id: The stable spell index id.
+
+        Returns:
+            Tuple[SpellRecord, ...]: The records; empty when none is published.
+        """
+        self.check_cleaned()
+        with self._lock:
+            keys = self._spell_keys_by_spell_index_id.get(spell_index_id, ())
+            return tuple(self._spell_records_by_key[key] for key in keys)
 
     def upsert_conduit_record(self, conduit_record: ConduitRecord) -> None:
         """
@@ -244741,6 +245222,8 @@ class FrameDescriptor(Cleanable):
             self._ensure_spellbook_spell_index(spell_record.origin_spellbook_id).add(
                 record_key
             )
+            self._spell_keys_by_spell_id.setdefault(spell_record.spell_id, set()).add(record_key)
+            self._spell_keys_by_spell_index_id.setdefault(spell_record.spell_index_id, set()).add(record_key)
             if spell_record.owner_conduit_id:
                 self._ensure_conduit_spell_index(spell_record.owner_conduit_id).add(
                     record_key
@@ -244843,14 +245326,23 @@ class FrameDescriptor(Cleanable):
             spell_record:
                 Spell record whose index memberships should be removed.
         Contract:
-            - Removes the spell key from both spellbook-level and conduit-level
-              secondary indexes when present.
+            - Removes the spell key from the spellbook, conduit, spell id and
+              spell index secondary indexes when present.
             - Deletes empty secondary-index buckets after the key is removed so
               the descriptor does not retain dead index shells.
             - Does not clean the spell record; caller-owned removal paths decide
               record lifecycle separately.
         """
         record_key = spell_record.record_key
+        for index, index_key in (
+                (self._spell_keys_by_spell_id, spell_record.spell_id),
+                (self._spell_keys_by_spell_index_id, spell_record.spell_index_id),
+        ):
+            keys = index.get(index_key)
+            if keys is not None:
+                keys.discard(record_key)
+                if not keys:
+                    index.pop(index_key, None)
         spellbook_spell_keys = self._spell_keys_by_spellbook_id.get(
             spell_record.origin_spellbook_id
         )
@@ -244880,7 +245372,7 @@ END FILE: src/melder/nexus/frame_descriptor/frame_descriptor.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/frame_descriptor/frame_descriptor_payload.py
-CONTENT SHA256: 7763282ca4673f7c092b1ee6feb601a18e9e700f8b748c68f87b9fd601f308f7
+CONTENT SHA256: 33f222e5595f12d687aadf89f4d63eff23c88ccfb10046d9b81f9508fc215c28
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -245021,11 +245513,12 @@ class FrameDescriptorPayload(Cleanable):
 
     def cleanup(self) -> None:
         """
-        Idempotently clear the payload.
+        Idempotently mark the payload cleaned.
 
         Contract:
             - Safe to call more than once.
-            - Clears all stored descriptor-facing posture fields.
+            - Keeps the published values readable, for a read that started before its record was cleared
+              (GitHub #594); only the lock is let go.
             - Leaves future callers to fail through `check_cleaned()`.
             - Runs grouped teardown under the payload-owned instance lock.
 
@@ -245038,24 +245531,13 @@ class FrameDescriptorPayload(Cleanable):
             if self._cleaned:
                 return
             self._cleaned = True
-            del self.payload_version
-            del self.system_state
-            del self.ai_native_enabled
-            del self.rift_enabled
-            del self.root_conduit_count
-            del self.root_conduit_ids
-            del self.named_root_conduits
-            del self.conduit_cloud_entry_count
-            del self.conduit_cloud_names
-            del self.cluster_count
-            del self.cluster_names
             del self._lock
 ================================================================================
 END FILE: src/melder/nexus/frame_descriptor/frame_descriptor_payload.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/frame_descriptor/frame_record.py
-CONTENT SHA256: 5286d40bc34e5b11f3cff886cd7fd2b9889394527152eb1749da6e8e40ae04cd
+CONTENT SHA256: 7f9131ce0f26a6f4ba06627754bcbaa9efbe25772ad67c35fcf440b25263fc26
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -245186,13 +245668,13 @@ class FrameRecord(Cleanable):
 
     def cleanup(self) -> None:
         """
-        Idempotently clear the record and its owned payload.
+        Idempotently mark the record and its owned payload cleaned.
 
         Contract:
             - Safe to call more than once.
-            - Clears every stored publication field.
-            - Cleans the owned descriptor payload before dropping the payload
-              reference.
+            - Keeps the published values readable, so a read that started before this record was replaced
+              or removed finishes with them (GitHub #594); only the lock and the record id are let go.
+            - Marks the owned descriptor payload cleaned as well.
             - Leaves future callers to fail through `check_cleaned()`.
             - Runs grouped teardown under the record-owned instance lock.
 
@@ -245208,12 +245690,6 @@ class FrameRecord(Cleanable):
             if self.payload is not None:
                 self.payload.cleanup()
 
-            del self.nexus_label
-            del self.nexus_version
-            del self.frame_name
-            del self.frame_id
-            del self.config_origin_spellbook_id
-            del self.payload
             del self._id
             del self._lock
 ================================================================================
@@ -245221,7 +245697,7 @@ END FILE: src/melder/nexus/frame_descriptor/frame_record.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/frame_descriptor/spell_descriptor_payload.py
-CONTENT SHA256: 960028e3e19638a4d12d859a48401c825a0df614c669bf5c93829c00ae9b70e9
+CONTENT SHA256: 36f722579e3a7828676662f84ad03eaf4cddf11b24b22bad29b90075cebc94a7
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -245512,11 +245988,12 @@ class SpellDescriptorPayload(Cleanable):
 
     def cleanup(self) -> None:
         """
-        Idempotently clear the payload.
+        Idempotently mark the payload cleaned.
 
         Contract:
             - Safe to call more than once.
-            - Clears owned mapping payloads before dropping field references.
+            - Keeps the published values readable, for a read that started before its record was cleared
+              (GitHub #594); only the lock is let go.
             - Leaves future callers to fail through `check_cleaned()`.
             - Runs grouped teardown under the payload-owned instance lock.
 
@@ -245529,33 +246006,13 @@ class SpellDescriptorPayload(Cleanable):
             if self._cleaned:
                 return
             self._cleaned = True
-            if isinstance(self.binding_payload, dict):
-                self.binding_payload.clear()
-            if isinstance(self.metadata, dict):
-                self.metadata.clear()
-            if isinstance(self.instance_members, dict):
-                self.instance_members.clear()
-            if isinstance(self.dynamic_access, dict):
-                self.dynamic_access.clear()
-
-            del self.payload_type
-            del self.payload_version
-            del self.source_profile_name
-            del self.source_profile_version
-            del self.binding_payload
-            del self.resolution_payload
-            del self.class_profile
-            del self.callable_profile
-            del self.metadata
-            del self.instance_members
-            del self.dynamic_access
             del self._lock
 ================================================================================
 END FILE: src/melder/nexus/frame_descriptor/spell_descriptor_payload.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/frame_descriptor/spell_record.py
-CONTENT SHA256: d9623d9bb775c012e40de24e909e6c5e9450fddbe333d8d1ee1e59dbb781dcbe
+CONTENT SHA256: 023c95ac880f5329c009bc78ea543867cab0f4feb8f6280b5420600e1d8cccf9
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -245627,6 +246084,7 @@ class SpellRecord(Cleanable):
         "permissions",
         "existence",
         "payload",
+        "__weakref__",
     ]
 
     def __init__(
@@ -245728,20 +246186,20 @@ class SpellRecord(Cleanable):
 
         Contract:
             - Keys the record by originating spellbook plus current spell id.
+            - Readable also after cleanup, for a read that started before it.
             - Uses the published spell_id, not the stable SpellIndex id.
         """
-        self.check_cleaned()
         return self.origin_spellbook_id, self.spell_id
 
     def cleanup(self) -> None:
         """
-        Idempotently clear the record and its owned payload.
+        Idempotently mark the record and its owned payload cleaned.
 
         Contract:
             - Safe to call more than once.
-            - Clears every stored publication field.
-            - Cleans the owned descriptor payload before dropping the payload
-              reference.
+            - Keeps the published values readable, so a read that started before this record was replaced
+              or removed finishes with them (GitHub #594); only the lock and the record id are let go.
+            - Marks the owned descriptor payload cleaned as well.
             - Leaves future callers to fail through `check_cleaned()`.
             - Runs grouped teardown under the record-owned instance lock.
 
@@ -245757,19 +246215,6 @@ class SpellRecord(Cleanable):
             if self.payload is not None:
                 self.payload.cleanup()
 
-            del self.nexus_label
-            del self.nexus_version
-            del self.origin_spellbook_id
-            del self.frame_name
-            del self.owner_conduit_id
-            del self.spell_id
-            del self.spell_index_id
-            del self.spell_name
-            del self.spellframe
-            del self.binding_name
-            del self.permissions
-            del self.existence
-            del self.payload
             del self._id
             del self._lock
 ================================================================================
@@ -246656,7 +247101,7 @@ END FILE: src/melder/nexus/frame_descriptor_manager.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/nexus.py
-CONTENT SHA256: e6b23144363c3aa10237b55a392aa97389ca17d621f2db1232e03545f0d41942
+CONTENT SHA256: 1d1d51b87881e5a3cb4ebb69447b4892b87002d9178dc0aa0af4dfbc0d1ad75d
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -249184,54 +249629,7 @@ class Nexus(Cleanable):
         Returns:
             CompiledFrameACLAccessSurface: Detached compiled ACL surface clone.
         """
-        return CompiledFrameACLAccessSurface(
-            frame_name=compiled_access_surface.frame_name,
-            configuration_id=compiled_access_surface.configuration_id,
-            view_profile_name=compiled_access_surface.view_profile_name,
-            view_profile_version=compiled_access_surface.view_profile_version,
-            codegen_profile_name=compiled_access_surface.codegen_profile_name,
-            codegen_profile_version=compiled_access_surface.codegen_profile_version,
-            codegen_imports_enabled=compiled_access_surface.codegen_imports_enabled,
-            allowed_import_module_roots=(
-                compiled_access_surface.allowed_import_module_roots
-            ),
-            denied_import_module_roots=(
-                compiled_access_surface.denied_import_module_roots
-            ),
-            denied_builtin_names=compiled_access_surface.denied_builtin_names,
-            static_only_denied_builtin_names=(
-                compiled_access_surface.static_only_denied_builtin_names
-            ),
-            generation_module_roots=compiled_access_surface.generation_module_roots,
-            denied_generation_module_roots=(
-                compiled_access_surface.denied_generation_module_roots
-            ),
-            codegen_unsafe_reflection_allowed=(
-                compiled_access_surface.codegen_unsafe_reflection_allowed
-            ),
-            codegen_dunder_access_allowed=(
-                compiled_access_surface.codegen_dunder_access_allowed
-            ),
-            codegen_recursive_codegen_allowed=(
-                compiled_access_surface.codegen_recursive_codegen_allowed
-            ),
-            command_frame_enabled=compiled_access_surface.command_frame_enabled,
-            allowed_kinds=compiled_access_surface.allowed_kinds,
-            allowed_commands=compiled_access_surface.allowed_commands,
-            frame_payload_fields=compiled_access_surface.frame_payload_fields,
-            visible_conduit_ids=compiled_access_surface.visible_conduit_ids,
-            visible_spell_keys=compiled_access_surface.visible_spell_keys,
-            visible_spell_index_ids=compiled_access_surface.visible_spell_index_ids,
-            enabled_conduit_ids=compiled_access_surface.enabled_conduit_ids,
-            enabled_spell_index_ids=compiled_access_surface.enabled_spell_index_ids,
-            conduit_payload_sections_by_id=(
-                compiled_access_surface.conduit_payload_sections_by_id
-            ),
-            spell_payload_sections_by_key=(
-                compiled_access_surface.spell_payload_sections_by_key
-            ),
-            metadata=compiled_access_surface.metadata,
-        )
+        return compiled_access_surface.clone()
 
     def _create_frame_projection_set(
             self,
@@ -259209,7 +259607,7 @@ END FILE: src/melder/nexus/rift/codegen_system/validation/strategies/codegen_ref
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/rift/command_system/capability_command_system.py
-CONTENT SHA256: 9f38cfbcc639e0d3c917a1d6706fc4014de41d026be5795a1bd07f7fb2dc3f66
+CONTENT SHA256: 347f7810aa46c1d9c5671220709172ba47ae18c76f162c8d0deb627555ecd991
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Optional, Tuple, Union
@@ -259634,7 +260032,7 @@ class CapabilityCommandSystem(CommandSystem):
             compiled_access_surface = self._get_required_compiled_access_surface(
                 resolved_frame_name
             )
-            if conduit_id in compiled_access_surface.enabled_conduit_ids:
+            if compiled_access_surface.allows_command_conduit(conduit_id):
                 return conduit_id
             return None
 
@@ -260931,7 +261329,7 @@ END FILE: src/melder/nexus/rift/command_system/capability_command_system.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/rift/command_system/codegen_command_system.py
-CONTENT SHA256: 1f4d933d59b3a8de444968007064d13c07be1a4a93c63437cd0622ceb629e1e3
+CONTENT SHA256: aaec2d55a2a78e6f675fce0bb2d87d52b9002348852e2edef1f79a484e411930
 SOURCE ENCODING: utf-8
 ================================================================================
 import hashlib
@@ -261369,7 +261767,7 @@ class CodegenCommandSystem(CommandSystem):
             compiled_access_surface = self._get_required_compiled_access_surface(
                 resolved_frame_name
             )
-            if conduit_id in compiled_access_surface.enabled_conduit_ids:
+            if compiled_access_surface.allows_command_conduit(conduit_id):
                 return conduit_id
             return None
 
@@ -264010,7 +264408,7 @@ END FILE: src/melder/nexus/rift/command_system/command_catalog.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/rift/command_system/command_system.py
-CONTENT SHA256: aca17e462f6d6661223cc12bf1e40554f5d667d5a3656c4660259ba406968b44
+CONTENT SHA256: 3012014abaf31fe4eeb2f450dd519dc44ac49082dc41bc8d9ac7671bbf143b24
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -265980,7 +266378,7 @@ class CommandSystem(Cleanable):
                 If the conduit is not command-enabled in the target frame.
         """
         compiled_access_surface = self._get_required_compiled_access_surface(frame_name)
-        if conduit_id in compiled_access_surface.enabled_conduit_ids:
+        if compiled_access_surface.allows_command_conduit(conduit_id):
             return
         raise ValueError(
             "Command access to conduit '{0}' is disabled in frame '{1}'.".format(
@@ -266013,7 +266411,7 @@ class CommandSystem(Cleanable):
                 frame.
         """
         compiled_access_surface = self._get_required_compiled_access_surface(frame_name)
-        if spell_index_id in compiled_access_surface.enabled_spell_index_ids:
+        if compiled_access_surface.allows_command_spell_index(spell_index_id):
             return
         raise ValueError(
             "Command access to spell index '{0}' is disabled in frame '{1}'.".format(
@@ -266050,7 +266448,7 @@ class CommandSystem(Cleanable):
         return tuple(
             conduit_record
             for conduit_record in descriptor.conduit_records_by_id.values()
-            if conduit_record.conduit_id in enabled_conduit_ids
+            if not conduit_record.cleaned and conduit_record.conduit_id in enabled_conduit_ids
         )
 
     def _get_required_published_conduit_id_by_name(
@@ -266088,7 +266486,7 @@ class CommandSystem(Cleanable):
         matching_conduit_ids = [
             conduit_record.conduit_id
             for conduit_record in descriptor.conduit_records_by_id.values()
-            if conduit_record.payload.conduit_name == conduit_name
+            if not conduit_record.cleaned and conduit_record.payload.conduit_name == conduit_name
         ]
         if len(matching_conduit_ids) == 0:
             raise ValueError(
@@ -266142,8 +266540,8 @@ class CommandSystem(Cleanable):
         ).frame_descriptor
         matching_spell_index_ids = {
             spell_record.spell_index_id
-            for spell_record in descriptor.spell_records_by_key.values()
-            if spell_record.spell_id == spell_id
+            for spell_record in descriptor.spell_records_with_spell_id(spell_id)
+            if not spell_record.cleaned
         }
         if len(matching_spell_index_ids) == 0:
             raise ValueError(
@@ -266191,11 +266589,8 @@ class CommandSystem(Cleanable):
         ).frame_descriptor
         matching_spell_records = [
             spell_record
-            for spell_record in descriptor.spell_records_by_key.values()
-            if (
-                spell_record.origin_spellbook_id == origin_spellbook_id
-                and spell_record.spell_id == spell_id
-            )
+            for spell_record in descriptor.spell_records_with_spell_id(spell_id)
+            if not spell_record.cleaned and spell_record.origin_spellbook_id == origin_spellbook_id
         ]
         if len(matching_spell_records) == 0:
             raise ValueError(
@@ -266338,7 +266733,7 @@ END FILE: src/melder/nexus/rift/command_system/command_system.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/rift/command_system/static_command_system.py
-CONTENT SHA256: b6b7e17468242da19c9039e5194b971f88ff5c3479574b6062f96a989db852b5
+CONTENT SHA256: 90811ca59b6ca8768dbb095abb3461f31553f14e5c4415c460301ed17c6c44f1
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Optional
@@ -266543,8 +266938,8 @@ class StaticCommandSystem(CommandSystem):
         ).frame_descriptor
         matching_spell_records = [
             spell_record
-            for spell_record in descriptor.spell_records_by_key.values()
-            if spell_record.spell_index_id == spell_index_id
+            for spell_record in descriptor.spell_records_with_index_id(spell_index_id)
+            if not spell_record.cleaned
         ]
         if len(matching_spell_records) == 0:
             raise ValueError(
@@ -266741,11 +267136,8 @@ class StaticCommandSystem(CommandSystem):
             ).frame_descriptor
             matching_spell_records = [
                 spell_record
-                for spell_record in descriptor.spell_records_by_key.values()
-                if (
-                    spell_record.origin_spellbook_id == spellbook_id
-                    and spell_record.spell_id == spell_id
-                )
+                for spell_record in descriptor.spell_records_with_spell_id(spell_id)
+                if not spell_record.cleaned and spell_record.origin_spellbook_id == spellbook_id
             ]
             if len(matching_spell_records) == 0:
                 return {
@@ -266803,8 +267195,8 @@ class StaticCommandSystem(CommandSystem):
             ).frame_descriptor
             matching_spell_records = [
                 spell_record
-                for spell_record in descriptor.spell_records_by_key.values()
-                if spell_record.spell_id == spell_id
+                for spell_record in descriptor.spell_records_with_spell_id(spell_id)
+                if not spell_record.cleaned
             ]
             if len(matching_spell_records) == 0:
                 return {
@@ -266862,8 +267254,8 @@ class StaticCommandSystem(CommandSystem):
             ).frame_descriptor
             matching_spell_records = [
                 spell_record
-                for spell_record in descriptor.spell_records_by_key.values()
-                if spell_record.spell_index_id == spell_index_id
+                for spell_record in descriptor.spell_records_with_index_id(spell_index_id)
+                if not spell_record.cleaned
             ]
             if len(matching_spell_records) == 0:
                 return {
@@ -266982,8 +267374,8 @@ class StaticCommandSystem(CommandSystem):
             ).frame_descriptor
             matching_spell_records = [
                 spell_record
-                for spell_record in descriptor.spell_records_by_key.values()
-                if spell_record.spell_id == spell_id
+                for spell_record in descriptor.spell_records_with_spell_id(spell_id)
+                if not spell_record.cleaned
             ]
             return self._meld_live_spell_from_records_locked(
                 matching_spell_records,
@@ -267729,7 +268121,7 @@ END FILE: src/melder/nexus/rift/frame_link/frame_link_contract.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/rift/frame_viewer/frame_viewer.py
-CONTENT SHA256: eb524919b83be689179fd1dd337eb011501c4408713235eff093cfa75b8a7eee
+CONTENT SHA256: 0e02c3e7289e45cf683bc30feaf062cb6aa00bde7297101e9c7836275a9a678b
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -270270,8 +270662,9 @@ class FrameViewer(Cleanable):
         """
         for current_frame_name in self._get_frame_names_for_query(frame_name):
             descriptor = self._get_required_frame_descriptor(current_frame_name)
-            for conduit_id in sorted(descriptor.conduit_records_by_id.keys()):
-                yield descriptor.conduit_records_by_id[conduit_id]
+            conduit_records = descriptor.conduit_records_by_id
+            for conduit_id in sorted(conduit_records):
+                yield conduit_records[conduit_id]
 
     def _iter_spell_records(
             self,
@@ -270290,8 +270683,9 @@ class FrameViewer(Cleanable):
         """
         for current_frame_name in self._get_frame_names_for_query(frame_name):
             descriptor = self._get_required_frame_descriptor(current_frame_name)
-            for record_key in sorted(descriptor.spell_records_by_key.keys()):
-                yield descriptor.spell_records_by_key[record_key]
+            spell_records = descriptor.spell_records_by_key
+            for record_key in sorted(spell_records):
+                yield spell_records[record_key]
 
     @staticmethod
     def _build_spell_source_id(spell_record: SpellRecord) -> str:
@@ -270392,7 +270786,7 @@ class FrameViewer(Cleanable):
         matching_records: List[Tuple[str, SpellRecord]] = []
         for current_frame_name in self._get_frame_names_for_query(frame_name):
             descriptor = self._get_required_frame_descriptor(current_frame_name)
-            record = descriptor.spell_records_by_key.get((spellbook_id, spell_id))
+            record = descriptor.find_spell_record((spellbook_id, spell_id))
             if record is None:
                 continue
             matching_records.append((current_frame_name, record))
@@ -270431,7 +270825,7 @@ class FrameViewer(Cleanable):
         matching_records: List[ConduitRecord] = []
         for current_frame_name in self._get_frame_names_for_query(frame_name):
             descriptor = self._get_required_frame_descriptor(current_frame_name)
-            conduit_record = descriptor.conduit_records_by_id.get(conduit_id)
+            conduit_record = descriptor.find_conduit_record(conduit_id)
             if conduit_record is None:
                 continue
             matching_records.append(conduit_record)
@@ -274454,7 +274848,7 @@ END FILE: src/melder/nexus/rift/frame_viewer/frame_viewer.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/rift/frame_viewer/static_frame_viewer.py
-CONTENT SHA256: 8a908b66e59ebef66a7feeb8c8c106b73404a7ff0399c32b042418c2ca9a214f
+CONTENT SHA256: 318c0dae8ec9365f6765012348a1ada91d3dd57b33f3a806f47e2c1234c29311
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Any, Iterator, List, Optional, Tuple
@@ -274657,9 +275051,11 @@ class StaticFrameViewer(FrameViewer):
         )
         live_spell_records = self._iter_live_spell_records_for_frame(frame_name)
         live_record_keys = {spell_record.record_key for spell_record in live_spell_records}
+        # One reading of what is published now, so the filtered lists agree with each other.
+        lists = base_compiled_access_surface.read()
         filtered_visible_spell_keys = tuple(
             record_key
-            for record_key in base_compiled_access_surface.visible_spell_keys
+            for record_key in lists.visible_spell_keys
             if record_key in live_record_keys
         )
         live_spell_index_ids = {
@@ -274667,7 +275063,7 @@ class StaticFrameViewer(FrameViewer):
         }
         filtered_visible_spell_index_ids = tuple(
             spell_index_id
-            for spell_index_id in base_compiled_access_surface.visible_spell_index_ids
+            for spell_index_id in lists.visible_spell_index_ids
             if spell_index_id in live_spell_index_ids
         )
         return CompiledFrameACLAccessSurface(
@@ -274702,20 +275098,16 @@ class StaticFrameViewer(FrameViewer):
                 base_compiled_access_surface.codegen_recursive_codegen_allowed
             ),
             command_frame_enabled=base_compiled_access_surface.command_frame_enabled,
-            allowed_kinds=base_compiled_access_surface.allowed_kinds,
+            allowed_kinds=base_compiled_access_surface.read_kinds(lists),
             allowed_commands=base_compiled_access_surface.allowed_commands,
             frame_payload_fields=base_compiled_access_surface.frame_payload_fields,
-            visible_conduit_ids=base_compiled_access_surface.visible_conduit_ids,
+            visible_conduit_ids=lists.visible_conduit_ids,
             visible_spell_keys=filtered_visible_spell_keys,
             visible_spell_index_ids=filtered_visible_spell_index_ids,
-            enabled_conduit_ids=base_compiled_access_surface.enabled_conduit_ids,
-            enabled_spell_index_ids=base_compiled_access_surface.enabled_spell_index_ids,
-            conduit_payload_sections_by_id=(
-                base_compiled_access_surface.conduit_payload_sections_by_id
-            ),
-            spell_payload_sections_by_key=(
-                base_compiled_access_surface.spell_payload_sections_by_key
-            ),
+            enabled_conduit_ids=lists.enabled_conduit_ids,
+            enabled_spell_index_ids=lists.enabled_spell_index_ids,
+            conduit_payload_sections_by_id=lists.conduit_payload_sections_by_id,
+            spell_payload_sections_by_key=lists.spell_payload_sections_by_key,
             metadata=base_compiled_access_surface.metadata,
         )
 
@@ -274736,8 +275128,9 @@ class StaticFrameViewer(FrameViewer):
             frame_name
         )
         live_spell_records: List[SpellRecord] = []
-        for record_key in base_compiled_access_surface.visible_spell_keys:
-            spell_record = descriptor.spell_records_by_key.get(record_key)
+        spell_records = descriptor.spell_records_by_key
+        for record_key in base_compiled_access_surface.read().visible_spell_keys:
+            spell_record = spell_records.get(record_key)
             if spell_record is None:
                 continue
             if self._is_spell_record_live(frame_name, spell_record):
@@ -274775,10 +275168,15 @@ class StaticFrameViewer(FrameViewer):
         owner_conduit = self._get_owner_conduit(frame_name, owner_conduit_id)
         if owner_conduit is None:
             return False
+        # A spell or its conduit can end between the listing and this probe; then there's no live object.
         try:
             return owner_conduit.has_live_creation(spell=spell_record.spell_id)
-        except ValueError:
+        except (KeyError, ValueError):
             return False
+        except RuntimeError:
+            if owner_conduit.cleaned:
+                return False
+            raise
 
     def _get_owner_conduit(
             self,
@@ -274892,7 +275290,7 @@ END FILE: src/melder/nexus/rift/frame_viewer/view_action_hooks.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/rift/frame_viewer/view_conduit.py
-CONTENT SHA256: 943f47636d68b13e6529534f47135d40041a022b56d88e7197768c6ea891dd6f
+CONTENT SHA256: 1c711d519c534f8151e646047ce3e3ebeccfbf1113e593de7c509a4710601deb
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -275121,7 +275519,9 @@ class ViewConduit(Cleanable):
         frame_view = self._get_required_frame_view()
         descriptor = frame_view._get_required_frame_descriptor()
         compiled_access_surface = frame_view._get_required_compiled_access_surface()
-        conduit_record = descriptor.conduit_records_by_id[conduit_id]
+        conduit_record = descriptor.find_conduit_record(conduit_id)
+        if conduit_record is None:
+            raise ValueError("Conduit id '{0}' was not found.".format(conduit_id))
         visible_sections = self._get_required_string_tuple(
             compiled_access_surface.conduit_payload_sections_by_id.get(
                 conduit_id,
@@ -275196,12 +275596,13 @@ class ViewConduit(Cleanable):
         )
         descriptor = self._get_required_frame_view()._get_required_frame_descriptor()
         filtered_links: List[FrameLink] = []
+        spell_records = descriptor.spell_records_by_key
         for spell_link in spell_links:
             record_key = self._get_required_record_key(
                 spell_link.metadata["record_key"]
             )
-            spell_record = descriptor.spell_records_by_key[record_key]
-            if spell_record.owner_conduit_id == conduit_id:
+            spell_record = spell_records.get(record_key)
+            if spell_record is not None and spell_record.owner_conduit_id == conduit_id:
                 filtered_links.append(spell_link)
         return filtered_links
 
@@ -276272,6 +276673,7 @@ class ViewConduit(Cleanable):
         frame_view = self._get_required_frame_view()
         descriptor = frame_view._get_required_frame_descriptor()
         binding_names: List[str] = []
+        spell_records = descriptor.spell_records_by_key
         for spell_link in self.list_conduit_spells(
                 conduit_id,
                 frame_name=frame_name,
@@ -276279,10 +276681,10 @@ class ViewConduit(Cleanable):
             record_key = self._get_required_record_key(
                 spell_link.metadata["record_key"]
             )
-            binding_name = descriptor.spell_records_by_key[record_key].binding_name
-            if binding_name is None:
+            spell_record = spell_records.get(record_key)
+            if spell_record is None or spell_record.binding_name is None:
                 continue
-            binding_names.append(binding_name)
+            binding_names.append(spell_record.binding_name)
         return tuple(binding_names)
 
     def list_spell_names_for_conduit(
@@ -276332,17 +276734,16 @@ class ViewConduit(Cleanable):
         self.check_cleaned()
         frame_view = self._get_required_frame_view()
         descriptor = frame_view._get_required_frame_descriptor()
-        return tuple(
-            descriptor.spell_records_by_key[
-                self._get_required_record_key(
-                    spell_link.metadata["record_key"]
-                )
-            ].spell_name
+        spell_records = descriptor.spell_records_by_key
+        record_keys = (
+            self._get_required_record_key(spell_link.metadata["record_key"])
             for spell_link in self.list_conduit_spells(
                 conduit_id,
                 frame_name=frame_name,
             )
         )
+        # A spell that ends between the listing and the lookup is left out.
+        return tuple(spell_records[key].spell_name for key in record_keys if key in spell_records)
 
     def describe_conduit_access_summary(
             self,
@@ -276756,7 +277157,10 @@ class ViewConduit(Cleanable):
         """
         self.get_required_conduit(conduit_id, frame_name=frame_name)
         descriptor = self._get_required_frame_view()._get_required_frame_descriptor()
-        return descriptor.conduit_records_by_id[conduit_id]
+        conduit_record = descriptor.find_conduit_record(conduit_id)
+        if conduit_record is None:
+            raise ValueError("Conduit id '{0}' was not found.".format(conduit_id))
+        return conduit_record
 
     @staticmethod
     def _normalize_policy_name(policy: Optional[Policies]) -> Optional[str]:
@@ -276829,7 +277233,7 @@ END FILE: src/melder/nexus/rift/frame_viewer/view_conduit.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/rift/frame_viewer/view_frame.py
-CONTENT SHA256: 56c93550b268ad0f9bee4746049159663f2c97e14250e3ea8fdbaf43e446f32c
+CONTENT SHA256: acb2d7e770305d8e1052a26bd2a2306d555d9bca42aa814137bd5809448fcfd7
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -277457,6 +277861,12 @@ class ViewFrame(Cleanable):
         self._assert_optional_frame_name(frame_name)
         descriptor = self._get_required_frame_descriptor()
         compiled_access_surface = self._get_required_compiled_access_surface()
+        # One reading of the lists, and one copy of each map, so the parts agree with each other.
+        lists = compiled_access_surface.read()
+        conduit_records = descriptor.conduit_records_by_id
+        spell_records = descriptor.spell_records_by_key
+        visible_conduit_ids = set(lists.visible_conduit_ids)
+        visible_spell_keys = set(lists.visible_spell_keys)
         frame_overview = descriptor.frame_overview
         all_frame_payload_fields: tuple[str, ...] = tuple()
         if frame_overview is not None:
@@ -277472,27 +277882,25 @@ class ViewFrame(Cleanable):
         hidden_conduit_ids = tuple(
             sorted(
                 conduit_id
-                for conduit_id in descriptor.conduit_records_by_id.keys()
-                if conduit_id not in compiled_access_surface.visible_conduit_ids
+                for conduit_id in conduit_records
+                if conduit_id not in visible_conduit_ids
             )
         )
         hidden_spell_source_ids = tuple(
             sorted(
-                self._build_spell_source_id(
-                    descriptor.spell_records_by_key[record_key]
-                )
-                for record_key in descriptor.spell_records_by_key.keys()
-                if record_key not in compiled_access_surface.visible_spell_keys
+                self._build_spell_source_id(spell_record)
+                for record_key, spell_record in spell_records.items()
+                if record_key not in visible_spell_keys
             )
         )
         hidden_conduit_sections_by_id: Dict[str, Tuple[str, ...]] = {}
-        for conduit_id, conduit_record in descriptor.conduit_records_by_id.items():
+        for conduit_id, conduit_record in conduit_records.items():
             all_sections = self._payload_field_names(
                 conduit_record.payload,
                 excluded_fields=("payload_version",),
             )
             visible_sections = tuple(
-                compiled_access_surface.conduit_payload_sections_by_id.get(
+                lists.conduit_payload_sections_by_id.get(
                     conduit_id,
                     tuple(),
                 )
@@ -277503,7 +277911,7 @@ class ViewFrame(Cleanable):
                 if current_section not in visible_sections
             )
         hidden_spell_sections_by_source_id: Dict[str, Tuple[str, ...]] = {}
-        for record_key, spell_record in descriptor.spell_records_by_key.items():
+        for record_key, spell_record in spell_records.items():
             all_sections = self._payload_field_names(
                 spell_record.payload,
                 excluded_fields=(
@@ -277514,7 +277922,7 @@ class ViewFrame(Cleanable):
                 ),
             )
             visible_sections = tuple(
-                compiled_access_surface.spell_payload_sections_by_key.get(
+                lists.spell_payload_sections_by_key.get(
                     record_key,
                     tuple(),
                 )
@@ -278061,11 +278469,14 @@ class ViewFrame(Cleanable):
         self._assert_optional_frame_name(frame_name)
         descriptor = self._get_required_frame_descriptor()
         root_conduits: List[FrameLink] = []
+        conduit_records = descriptor.conduit_records_by_id
         for conduit_link in self.list_targets(
                 frame_name=frame_name,
                 source_kind="conduit",
         ):
-            conduit_record = descriptor.conduit_records_by_id[conduit_link.source_id]
+            conduit_record = conduit_records.get(conduit_link.source_id)
+            if conduit_record is None:
+                continue
             if conduit_record.root_conduit_id == conduit_record.conduit_id:
                 root_conduits.append(conduit_link)
         return root_conduits
@@ -278115,6 +278526,7 @@ class ViewFrame(Cleanable):
         self.check_cleaned()
         self._assert_optional_frame_name(frame_name)
         descriptor = self._get_required_frame_descriptor()
+        spell_records = descriptor.spell_records_by_key
         binding_names: List[str] = []
         for spell_link in self.list_targets(
                 frame_name=frame_name,
@@ -278123,10 +278535,10 @@ class ViewFrame(Cleanable):
             record_key = self._get_required_record_key(
                 spell_link.metadata["record_key"]
             )
-            binding_name = descriptor.spell_records_by_key[record_key].binding_name
-            if binding_name is None:
+            spell_record = spell_records.get(record_key)
+            if spell_record is None or spell_record.binding_name is None:
                 continue
-            binding_names.append(binding_name)
+            binding_names.append(spell_record.binding_name)
         return binding_names
 
     def list_visible_spell_names(
@@ -278173,17 +278585,16 @@ class ViewFrame(Cleanable):
         self.check_cleaned()
         self._assert_optional_frame_name(frame_name)
         descriptor = self._get_required_frame_descriptor()
-        return [
-            descriptor.spell_records_by_key[
-                self._get_required_record_key(
-                    spell_link.metadata["record_key"]
-                )
-            ].spell_name
+        spell_records = descriptor.spell_records_by_key
+        record_keys = (
+            self._get_required_record_key(spell_link.metadata["record_key"])
             for spell_link in self.list_targets(
                 frame_name=frame_name,
                 source_kind="spell",
             )
-        ]
+        )
+        # A spell that ends between the listing and the lookup is left out.
+        return [spell_records[key].spell_name for key in record_keys if key in spell_records]
 
     def list_visible_spellframes(
             self,
@@ -278231,6 +278642,7 @@ class ViewFrame(Cleanable):
         self.check_cleaned()
         self._assert_optional_frame_name(frame_name)
         descriptor = self._get_required_frame_descriptor()
+        spell_records = descriptor.spell_records_by_key
         spellframes = []
         seen_spellframes = set()
         for spell_link in self.list_targets(
@@ -278240,9 +278652,10 @@ class ViewFrame(Cleanable):
             record_key = self._get_required_record_key(
                 spell_link.metadata["record_key"]
             )
-            spellframe_name = self._normalize_spellframe_value(
-                descriptor.spell_records_by_key[record_key].spellframe
-            )
+            spell_record = spell_records.get(record_key)
+            if spell_record is None:
+                continue
+            spellframe_name = self._normalize_spellframe_value(spell_record.spellframe)
             if spellframe_name is None or spellframe_name in seen_spellframes:
                 continue
             spellframes.append(spellframe_name)
@@ -278294,17 +278707,16 @@ class ViewFrame(Cleanable):
         self.check_cleaned()
         self._assert_optional_frame_name(frame_name)
         descriptor = self._get_required_frame_descriptor()
-        return [
-            descriptor.spell_records_by_key[
-                self._get_required_record_key(
-                    spell_link.metadata["record_key"]
-                )
-            ].spell_index_id
+        spell_records = descriptor.spell_records_by_key
+        record_keys = (
+            self._get_required_record_key(spell_link.metadata["record_key"])
             for spell_link in self.list_targets(
                 frame_name=frame_name,
                 source_kind="spell",
             )
-        ]
+        )
+        # A spell that ends between the listing and the lookup is left out.
+        return [spell_records[key].spell_index_id for key in record_keys if key in spell_records]
 
     def describe_visible_spell_ownership(
             self,
@@ -278353,6 +278765,7 @@ class ViewFrame(Cleanable):
         self.check_cleaned()
         self._assert_optional_frame_name(frame_name)
         descriptor = self._get_required_frame_descriptor()
+        spell_records = descriptor.spell_records_by_key
         spells_by_conduit_id: Dict[str, List[str]] = {}
         for spell_link in self.list_targets(
                 frame_name=frame_name,
@@ -278361,7 +278774,10 @@ class ViewFrame(Cleanable):
             record_key = self._get_required_record_key(
                 spell_link.metadata["record_key"]
             )
-            owner_conduit_id = descriptor.spell_records_by_key[record_key].owner_conduit_id
+            spell_record = spell_records.get(record_key)
+            if spell_record is None:
+                continue
+            owner_conduit_id = spell_record.owner_conduit_id
             if owner_conduit_id is None:
                 continue
             spells_by_conduit_id.setdefault(owner_conduit_id, []).append(
@@ -278425,7 +278841,9 @@ class ViewFrame(Cleanable):
                 frame_name=frame_name,
                 source_kind="conduit",
         ):
-            conduit_record = descriptor.conduit_records_by_id[conduit_link.source_id]
+            conduit_record = descriptor.find_conduit_record(conduit_link.source_id)
+            if conduit_record is None:
+                continue
             conduit_ids_by_root_id.setdefault(
                 conduit_record.root_conduit_id,
                 [],
@@ -278682,7 +279100,9 @@ class ViewFrame(Cleanable):
                 ),
             }
         if source_kind == "conduit":
-            conduit_record = descriptor.conduit_records_by_id[source_id]
+            conduit_record = descriptor.find_conduit_record(source_id)
+            if conduit_record is None:
+                raise ValueError("Conduit id '{0}' was not found.".format(source_id))
             return {
                 "frame_name": self._get_required_frame_name(),
                 "target_id": frame_link.link_id,
@@ -278697,7 +279117,9 @@ class ViewFrame(Cleanable):
         record_key = self._get_required_record_key(
             frame_link.metadata["record_key"]
         )
-        spell_record = descriptor.spell_records_by_key[record_key]
+        spell_record = descriptor.find_spell_record(record_key)
+        if spell_record is None:
+            raise ValueError("Spell source id '{0}' was not found.".format(source_id))
         return {
             "frame_name": self._get_required_frame_name(),
             "target_id": frame_link.link_id,
@@ -279020,8 +279442,7 @@ class ViewFrame(Cleanable):
         Contract:
             - Uses the bound `FrameDescriptor` and compiled ACL surface only.
             - Preserves Nexus-contract metadata on the emitted links.
-            - Raises when compiled ACL output references missing descriptor
-              records.
+            - A record that ends between the listing and the lookup is left out.
 
         Returns:
             List[FrameLink]: ACL-filtered frame/conduit/spell links.
@@ -279031,7 +279452,9 @@ class ViewFrame(Cleanable):
         frame_name = self._get_required_frame_name()
         links: List[FrameLink] = []
         frame_overview = descriptor.frame_overview
-        if "frame" in compiled_access_surface.allowed_kinds:
+        lists = compiled_access_surface.read()
+        allowed_kinds = compiled_access_surface.read_kinds(lists)
+        if "frame" in allowed_kinds:
             if frame_overview is None:
                 raise ValueError(
                     "FrameDescriptor must expose frame_overview for frame links."
@@ -279057,19 +279480,12 @@ class ViewFrame(Cleanable):
                 )
             )
         conduit_records_by_id = descriptor.conduit_records_by_id
-        conduit_sections_by_id = (
-            compiled_access_surface.conduit_payload_sections_by_id
-        )
-        if "conduit" in compiled_access_surface.allowed_kinds:
-            for conduit_id in sorted(compiled_access_surface.visible_conduit_ids):
-                try:
-                    conduit_record = conduit_records_by_id[conduit_id]
-                except KeyError as exc:
-                    raise ValueError(
-                        "Missing ConduitRecord for compiled conduit id '{0}'.".format(
-                            conduit_id
-                        )
-                    ) from exc
+        conduit_sections_by_id = lists.conduit_payload_sections_by_id
+        if "conduit" in allowed_kinds:
+            for conduit_id in sorted(lists.visible_conduit_ids):
+                conduit_record = conduit_records_by_id.get(conduit_id)
+                if conduit_record is None:
+                    continue
                 links.append(
                     FrameLink.from_view_subject(
                         frame_name=frame_name,
@@ -279090,17 +279506,12 @@ class ViewFrame(Cleanable):
                     )
                 )
         spell_records_by_key = descriptor.spell_records_by_key
-        spell_sections_by_key = compiled_access_surface.spell_payload_sections_by_key
-        if "spell" in compiled_access_surface.allowed_kinds:
-            for record_key in sorted(compiled_access_surface.visible_spell_keys):
-                try:
-                    spell_record = spell_records_by_key[record_key]
-                except KeyError as exc:
-                    raise ValueError(
-                        "Missing SpellRecord for compiled spell key '{0}'.".format(
-                            record_key
-                        )
-                    ) from exc
+        spell_sections_by_key = lists.spell_payload_sections_by_key
+        if "spell" in allowed_kinds:
+            for record_key in sorted(lists.visible_spell_keys):
+                spell_record = spell_records_by_key.get(record_key)
+                if spell_record is None:
+                    continue
                 links.append(
                     FrameLink.from_view_subject(
                         frame_name=frame_name,
@@ -279426,20 +279837,16 @@ class ViewFrame(Cleanable):
             spell records.
         """
         descriptor = self._get_required_frame_descriptor()
-        return [
-            (
-                spell_link,
-                descriptor.spell_records_by_key[
-                    self._get_required_record_key(
-                        spell_link.metadata["record_key"]
-                    )
-                ],
-            )
-            for spell_link in self.list_targets(
+        spell_records = descriptor.spell_records_by_key
+        pairs: List[Tuple[FrameLink, SpellRecord]] = []
+        for spell_link in self.list_targets(
                 frame_name=frame_name,
                 source_kind="spell",
-            )
-        ]
+        ):
+            spell_record = spell_records.get(self._get_required_record_key(spell_link.metadata["record_key"]))
+            if spell_record is not None:
+                pairs.append((spell_link, spell_record))
+        return pairs
 
     @staticmethod
     def _filter_grouped_collisions(
@@ -279484,7 +279891,7 @@ END FILE: src/melder/nexus/rift/frame_viewer/view_frame.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/rift/frame_viewer/view_multiframe.py
-CONTENT SHA256: 6a87d4f053088cff3ea449663804b70d494759998a099807a92e9686bc858cdf
+CONTENT SHA256: 09c5b2bac261dd09aa2e9666c957a38a7a6f8c48d4ceea4c039bc32cb0a95cc3
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -280303,8 +280710,9 @@ class ViewMultiFrame(Cleanable):
         frame_names = [frame_name] if frame_name is not None else self.list_frame_names()
         total_count = 0
         for current_frame_name in frame_names:
-            descriptor = self._get_required_frame_descriptor(current_frame_name)
-            total_count += len(descriptor.spell_records_by_key)
+            # What the room shows: its rules' answer about what is published now.
+            compiled_access_surface = self._viewer._get_required_compiled_access_surface(current_frame_name)
+            total_count += len(compiled_access_surface.read().visible_spell_keys)
         return total_count
 
     def describe_frame(self, frame_name: str) -> Dict[str, object]:
@@ -281386,9 +281794,10 @@ class ViewMultiFrame(Cleanable):
         """
         self.check_cleaned()
         descriptor = self._get_required_frame_descriptor(frame_name)
+        spell_records = descriptor.spell_records_by_key
         return [
-            self._build_spell_source_id(descriptor.spell_records_by_key[record_key])
-            for record_key in sorted(descriptor.spell_records_by_key.keys())
+            self._build_spell_source_id(spell_records[record_key])
+            for record_key in sorted(spell_records)
         ]
 
     def list_frame_ids(
@@ -281511,7 +281920,11 @@ class ViewMultiFrame(Cleanable):
             int: Published conduit-record count.
         """
         self.check_cleaned()
-        return len(self.list_conduit_record_ids(frame_name=frame_name))
+        frame_names = [frame_name] if frame_name is not None else self.list_frame_names()
+        return sum(
+            len(self._viewer._get_required_compiled_access_surface(current_frame_name).visible_conduit_ids)
+            for current_frame_name in frame_names
+        )
 
     def list_conduit_record_ids(
             self,
@@ -282145,9 +282558,12 @@ class ViewMultiFrame(Cleanable):
                 [],
             ).append(conduit_record.conduit_id)
         spell_source_ids_by_conduit_id: Dict[str, List[str]] = {}
+        spell_records = descriptor.spell_records_by_key
         for conduit_id, record_keys in descriptor.spell_keys_by_conduit_id.items():
             for record_key in sorted(record_keys):
-                spell_record = descriptor.spell_records_by_key[record_key]
+                spell_record = spell_records.get(record_key)
+                if spell_record is None:
+                    continue
                 spell_source_ids_by_conduit_id.setdefault(conduit_id, []).append(
                     self._build_spell_source_id(spell_record)
                 )
@@ -282626,7 +283042,7 @@ END FILE: src/melder/nexus/rift/frame_viewer/view_multiframe.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/rift/frame_viewer/view_spell.py
-CONTENT SHA256: b7798b21e8ca9e25261b7820dab40e8832742ad4722a2cf0abf9df6548a60f3b
+CONTENT SHA256: e3e64ad6252b0030debee02ce5065562fc45a7aec320ae1d6bdd22f68945d1ef
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -282867,21 +283283,25 @@ class ViewSpell(Cleanable):
         record_key = self._get_required_record_key(
             spell_link.metadata["record_key"]
         )
-        spell_record = descriptor.spell_records_by_key[record_key]
+        spell_record = descriptor.find_spell_record(record_key)
+        if spell_record is None:
+            raise ValueError("Spell source id '{0}' was not found.".format(spell_source_id))
+        lists = compiled_access_surface.read()
         visible_sections = self._get_required_visible_sections(
-            compiled_access_surface.spell_payload_sections_by_key.get(
+            lists.spell_payload_sections_by_key.get(
                 record_key,
                 tuple(),
             )
         )
         filtered_payload = self._filter_spell_payload(spell_record.payload, visible_sections)
+        visible_spell_keys = set(lists.visible_spell_keys)
         binding = filtered_payload.get("binding_payload")
         if isinstance(binding, dict) and "relationships" in binding:
             # Filtering operates on the detached normalized payload, never on the published record.
             binding["relationships"] = tuple(
                 relationship for relationship in binding["relationships"]
                 if tuple(relationship["target_source_id"].split(":", 1))
-                in compiled_access_surface.visible_spell_keys
+                in visible_spell_keys
             )
         return {
             "target_id": spell_link.link_id,
@@ -284161,12 +284581,13 @@ class ViewSpell(Cleanable):
         matching_spells: List[FrameLink] = []
         frame_view = self._get_required_frame_view()
         descriptor = frame_view._get_required_frame_descriptor()
+        spell_records = descriptor.spell_records_by_key
         for spell_link in self.list_spells(frame_name=frame_name):
             record_key = self._get_required_record_key(
                 spell_link.metadata["record_key"]
             )
-            spell_record = descriptor.spell_records_by_key[record_key]
-            if spell_record.payload.payload_type == payload_type:
+            spell_record = spell_records.get(record_key)
+            if spell_record is not None and spell_record.payload.payload_type == payload_type:
                 matching_spells.append(spell_link)
         return matching_spells
 
@@ -284954,8 +285375,10 @@ class ViewSpell(Cleanable):
         owner_conduit_id = spell_record.owner_conduit_id
         root_conduit_id = None
         peer_conduit_ids: tuple[str, ...] = tuple()
-        if owner_conduit_id is not None:
-            conduit_record = descriptor.conduit_records_by_id[owner_conduit_id]
+        conduit_record = (
+            descriptor.find_conduit_record(owner_conduit_id) if owner_conduit_id is not None else None
+        )
+        if conduit_record is not None:
             root_conduit_id = conduit_record.root_conduit_id
             peer_conduit_ids = tuple(conduit_record.payload.peer_conduit_ids)
         return {
@@ -285329,7 +285752,10 @@ class ViewSpell(Cleanable):
         record_key = self._get_required_record_key(
             spell_link.metadata["record_key"]
         )
-        return descriptor.spell_records_by_key[record_key]
+        spell_record = descriptor.find_spell_record(record_key)
+        if spell_record is None:
+            raise ValueError("Spell source id '{0}' was not found.".format(spell_source_id))
+        return spell_record
 
     def _iter_visible_spell_links_and_records(
             self,
@@ -285349,17 +285775,13 @@ class ViewSpell(Cleanable):
             their backing spell records.
         """
         descriptor = self._get_required_frame_view()._get_required_frame_descriptor()
-        return [
-            (
-                spell_link,
-                descriptor.spell_records_by_key[
-                    self._get_required_record_key(
-                        spell_link.metadata["record_key"]
-                    )
-                ],
-            )
-            for spell_link in self.list_spells(frame_name=frame_name)
-        ]
+        spell_records = descriptor.spell_records_by_key
+        pairs: List[Tuple[FrameLink, SpellRecord]] = []
+        for spell_link in self.list_spells(frame_name=frame_name):
+            spell_record = spell_records.get(self._get_required_record_key(spell_link.metadata["record_key"]))
+            if spell_record is not None:
+                pairs.append((spell_link, spell_record))
+        return pairs
 
     def _describe_detail_section(
             self,

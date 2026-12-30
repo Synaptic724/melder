@@ -1965,7 +1965,7 @@ class CommandSystem(Cleanable):
                 If the conduit is not command-enabled in the target frame.
         """
         compiled_access_surface = self._get_required_compiled_access_surface(frame_name)
-        if conduit_id in compiled_access_surface.enabled_conduit_ids:
+        if compiled_access_surface.allows_command_conduit(conduit_id):
             return
         raise ValueError(
             "Command access to conduit '{0}' is disabled in frame '{1}'.".format(
@@ -1998,7 +1998,7 @@ class CommandSystem(Cleanable):
                 frame.
         """
         compiled_access_surface = self._get_required_compiled_access_surface(frame_name)
-        if spell_index_id in compiled_access_surface.enabled_spell_index_ids:
+        if compiled_access_surface.allows_command_spell_index(spell_index_id):
             return
         raise ValueError(
             "Command access to spell index '{0}' is disabled in frame '{1}'.".format(
@@ -2035,7 +2035,7 @@ class CommandSystem(Cleanable):
         return tuple(
             conduit_record
             for conduit_record in descriptor.conduit_records_by_id.values()
-            if conduit_record.conduit_id in enabled_conduit_ids
+            if not conduit_record.cleaned and conduit_record.conduit_id in enabled_conduit_ids
         )
 
     def _get_required_published_conduit_id_by_name(
@@ -2073,7 +2073,7 @@ class CommandSystem(Cleanable):
         matching_conduit_ids = [
             conduit_record.conduit_id
             for conduit_record in descriptor.conduit_records_by_id.values()
-            if conduit_record.payload.conduit_name == conduit_name
+            if not conduit_record.cleaned and conduit_record.payload.conduit_name == conduit_name
         ]
         if len(matching_conduit_ids) == 0:
             raise ValueError(
@@ -2127,8 +2127,8 @@ class CommandSystem(Cleanable):
         ).frame_descriptor
         matching_spell_index_ids = {
             spell_record.spell_index_id
-            for spell_record in descriptor.spell_records_by_key.values()
-            if spell_record.spell_id == spell_id
+            for spell_record in descriptor.spell_records_with_spell_id(spell_id)
+            if not spell_record.cleaned
         }
         if len(matching_spell_index_ids) == 0:
             raise ValueError(
@@ -2176,11 +2176,8 @@ class CommandSystem(Cleanable):
         ).frame_descriptor
         matching_spell_records = [
             spell_record
-            for spell_record in descriptor.spell_records_by_key.values()
-            if (
-                spell_record.origin_spellbook_id == origin_spellbook_id
-                and spell_record.spell_id == spell_id
-            )
+            for spell_record in descriptor.spell_records_with_spell_id(spell_id)
+            if not spell_record.cleaned and spell_record.origin_spellbook_id == origin_spellbook_id
         ]
         if len(matching_spell_records) == 0:
             raise ValueError(

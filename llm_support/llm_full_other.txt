@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 2f2b9464b7d9781e8e9373ed731e6a4bc35487c9de92afbc32c046155cfea17e
+SOURCE FINGERPRINT: 0700c27c33d12e7e98a38db3318b33f0ebc666cfc13bdc41a1c2bff7b24511db
 FILE COUNT: 447
 
 ================================================================================
@@ -34758,7 +34758,7 @@ END FILE: agents.md
 ================================================================================
 ================================================================================
 BEGIN FILE: agents/MELDER_AGENT_OPERATIONS.md
-CONTENT SHA256: aea8b7f05d08a137735b82cb8fa6982ac8c9ea0cd5dbe18457d1ac34f71bc05c
+CONTENT SHA256: 0ddaee02fd8af822cd666a531d19d9fd048ebb08e5a2b792e6dbd4e9ffd404da
 SOURCE ENCODING: utf-8
 ================================================================================
 # Melder — Agent Operating Cheat Sheet
@@ -35125,7 +35125,7 @@ conduit_view = viewer.get_view_conduit(frame_name=FRAME)
 spell_view = viewer.get_view_spell(frame_name=FRAME)
 ```
 
-Frame-local viewer operations require an explicit frame; `get_view_multiframe()` is host-scoped. The helpers read current Rift projection truth, **not necessarily all newly published runtime IDs**. An empty view can mean unattached, unauthorized, unpublished, or not-yet-live—not that the application has no definitions. Ask the viewer's missing-surface/description APIs through its advertised surface before escalating. [VIEWER], [C]
+Frame-local viewer operations require an explicit frame; `get_view_multiframe()` is host-scoped. The helpers read what is published now, under the room's rules: a room is live, and needs no refresh. An empty view can mean unattached, unauthorized, unpublished, or not-yet-live—not that the application has no definitions. Ask the viewer's missing-surface/description APIs through its advertised surface before escalating. [VIEWER], [C]
 
 **When supported and authorized**, acquire a normal root through the command boundary:
 
@@ -35137,11 +35137,10 @@ That raw handle is meaningful authority; use it only for the host-approved task.
 
 ```python
 job = commands.create_lesser_conduit(root_handle.id, frame_name=FRAME, name="job-42")
-rift.refresh_runtime_projections(frame_names=(FRAME,))  # outside the creation command
 assert commands.get_conduit_by_name("job-42", frame_name=FRAME) is job
 ```
 
-New/deleted IDs require explicit projection refresh. Same-ID named pool reuse replaces descriptor values and can retain already-compiled membership; reacquire/verify the current name and ownership. Never assume descriptor and Cloud reads form one atomic snapshot. [NAMED]
+New and deleted IDs show at the next call. Same-ID named pool reuse replaces descriptor values; reacquire/verify the current name and ownership. Never assume descriptor and Cloud reads form one atomic snapshot. [NAMED]
 
 **Workstation:** store only approved handles. `bind_object(name, value)` does not register a Spell. `set_target(name)` selects a handle; `call_target(...)` requires a callable target. For a method, keep the method handle alive or use the discovered method-binding surface—not `call_target()` on an arbitrary service instance. Strong bindings retain objects; weak bindings can disappear. `workstation.cleanup()` drops its bindings, **not the lifetime of the underlying objects**. [C: Workstation][C]
 
@@ -73921,7 +73920,7 @@ END FILE: docs/examples/index.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/expert/agent-rooms.md
-CONTENT SHA256: 2f9f920c8c46d5db8f36b36ac64f438f0d0127205301f81fffc6ff5153defcd6
+CONTENT SHA256: 1b2a446afd6d7e4261a32bb0a639040a76cf7caf6ba2535d249e10c761dfce2d
 SOURCE ENCODING: utf-8
 ================================================================================
 # Give each agent an explicit room and target
@@ -74004,24 +74003,24 @@ shows the complete public setup. Capability rooms can create a named child direc
 
 ```python
 job = commands.create_lesser_conduit(root.id, frame_name="jobs", name="job-42")
-rift.refresh_runtime_projections(frame_names=("jobs",))
 assert commands.get_conduit_by_name("job-42", frame_name="jobs") is job
 ```
 
-The refresh admits a new published ID into the room's compiled access set. Named
-getters in capability and codegen rooms still enforce the selected ID's command
-ACL. Naming never grants normal-root bind/link/cluster rights, and static rooms
-still do not expose raw conduit objects.
+A room is live: what is bound, linked or ended in a world that it links shows at
+its next call, under the room's rules, with no refresh. Named getters in
+capability and codegen rooms still enforce the command rules. Naming never grants
+normal-root bind/link/cluster rights, and static rooms still do not expose raw
+conduit objects; a static room shows a spell once it has a live object.
 
 Named cleanup clears its Nexus name and parent metadata while retaining a pooled
-record for the reusable ID. Named reuse updates that record. A projection that
-already admitted the ID can read those replacement values without recompiling.
-Anonymous pool cycles retain their existing local-only publication behavior.
+record for the reusable ID. Named reuse updates that record, and the room reads
+the new values at its next call. Anonymous pool cycles retain their existing
+local-only publication behavior.
 
-A new ID or permanent record deletion still uses explicit projection refresh.
-A stale view of a permanently deleted record can raise until refreshed. Creation
-commands do not synchronously refresh while inside their own Rift gate. Neither
-published records nor raw lookup results are leases on a scope's lifetime.
+A record that has been deleted leaves the listings at once, and asking for it
+says that it isn't there. `refresh_runtime_projections()` still works, and isn't
+needed. Neither published records nor raw lookup results are leases on a scope's
+lifetime.
 
 ## Hold objects deliberately
 
@@ -86057,12 +86056,21 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: d938dbb0b7b9ee35c78549eabe567154ec0e89af8da7966c223a8f61e6eef97e
+CONTENT SHA256: 1088a93d56c1e930d0505fc36367b8fa4fb7a3f7b40d68eabf363d59f806e0a9
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8395
+# Melder 0.2.8396
 
 **Unreleased**
+
+## A room is live, and needs no refresh
+
+A room worked out what it showed once, when it linked a world: a spell bound afterwards wasn't listed, a scope that the
+room opened was refused, and after a spell ended its listings raised `ValueError: Missing SpellRecord ...`. Now every
+room, static rooms too, shows what is there when it's asked, under the same rules (GitHub issue #594). A rule that
+names one spell opens only the spell it matched when it was set. `count_spell_records` and `count_conduit_records`
+count what the room shows. **Breaking change:** they used to count everything published.
+`refresh_runtime_projections()` still works, and isn't needed.
 
 ## Melder stores in your own folders, and no longer inside the package
 
@@ -87477,7 +87485,7 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy` and `ValidateTransactionStrategy`
 joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8395.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8396.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

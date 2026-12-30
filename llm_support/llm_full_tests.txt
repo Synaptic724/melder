@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 7ee6a9d853ec53057444c1a328bbd0ff1ff2be99bcc1fbb7bfb9940edd16b2d9
-FILE COUNT: 1388
+SOURCE FINGERPRINT: 49541bfc9fc3aa99a0d92a1db6e8cd6bbcebea58a1d78acb159d96979d264af4
+FILE COUNT: 1390
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -1893,7 +1893,7 @@ END FILE: tests/_made_up_programs_support.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/_nexus_viewer_matrix_support.py
-CONTENT SHA256: 27dc3bad53d1ee0187e989767c740f481ae8de7b788bf77580620cd55e181890
+CONTENT SHA256: 182741e26d7781ab8a921ea976716d25ef31e487b86f927b9963a7c4669e7d9b
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Dict, Optional, Sequence, Tuple
@@ -2475,6 +2475,7 @@ def build_multi_frame_viewer(
         *,
         descriptor_kwargs_by_frame_name: Optional[Dict[str, Dict[str, object]]] = None,
         surface_kwargs_by_frame_name: Optional[Dict[str, Dict[str, object]]] = None,
+        show_every_record: bool = False,
 ) -> FrameViewer:
     """
     Build one multi-frame `FrameViewer` fixture.
@@ -2486,6 +2487,8 @@ def build_multi_frame_viewer(
             Optional descriptor-builder kwargs keyed by frame name.
         surface_kwargs_by_frame_name:
             Optional compiled-surface kwargs keyed by frame name.
+        show_every_record:
+            Whether each surface shows every record of its frame; a surface shows nothing otherwise.
 
     Returns:
         FrameViewer: Multi-frame viewer fixture.
@@ -2507,6 +2510,12 @@ def build_multi_frame_viewer(
             if surface_kwargs_by_frame_name is not None
             else {}
         )
+        if show_every_record:
+            surface_kwargs = {
+                "visible_conduit_ids": tuple(sorted(descriptor.conduit_records_by_id)),
+                "visible_spell_keys": tuple(sorted(descriptor.spell_records_by_key)),
+                **surface_kwargs,
+            }
         compiled_surface = build_surface(
             frame_name,
             configuration,
@@ -60043,6 +60052,391 @@ def test_component_viewer_route_matrix(
         assert expected_key in result
 ================================================================================
 END FILE: tests/component/melder/aether/test_nexus_viewer_general_helper_component_matrix.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/test_rift_component_a_room_is_live.py
+CONTENT SHA256: 67ea5965abc8a83fad35e382e9c7c6b50afb5386a8212ea68fc9a690dcc8fc99
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: a room is live, static rooms too (GitHub #594).
+
+What is in a world that a room links shows in the room and can be used there, under the room's rules, with no refresh by
+anybody. What has gone leaves the room, and no read fails because it went. Until this change a room worked its lists out
+once, when it linked a world, and again on a rule change or `refresh_runtime_projections()`: a spell bound afterwards
+wasn't listed, a scope that the room opened was refused, and after a spell ended the listings raised. Rooms are asked
+through their own viewer and commands, as an agent would ask.
+"""
+import threading
+from typing import Iterator, Optional, Set, Tuple
+
+import pytest
+
+import melder as md
+from melder.aether.conduit.conduit import Conduit
+from melder.nexus.rift.rift import Rift
+from tests._codegen_system_support import reset_runtime_singletons
+from tests._rooms_support import Rooms
+from tests._threads_beside_changes_support import Threads, make_class
+
+
+@pytest.fixture(autouse=True)
+def fresh_runtime() -> Iterator[None]:
+    """Give each test an Aether and a Nexus of its own."""
+    reset_runtime_singletons()
+    yield
+    reset_runtime_singletons()
+
+
+def open_room(kind: str) -> Tuple[Rooms, Conduit, Rift]:
+    """
+    Make one dynamic world with `Store` and `Vault`, and open a room of one kind on it.
+
+    Args:
+        kind: "static", "capability" or "codegen".
+
+    Returns:
+        Tuple[Rooms, Conduit, Rift]: The rooms helper, the world's root and the open room.
+    """
+    rooms = Rooms("kitchen")
+    rift = rooms.open("agent", "kitchen", kind=kind)
+    return rooms, rooms.roots["kitchen"], rift
+
+
+def bind_late(root: Conduit, kind: str, name: str, binding_name: Optional[str] = None) -> str:
+    """
+    Bind a new spell after the room was linked. A static room shows live objects only, so build it once for one.
+
+    Args:
+        root: The world's root.
+        kind: The room's kind.
+        name: The spell's name.
+        binding_name: Its binding name, for a second spell of a name.
+
+    Returns:
+        str: The new spell id.
+    """
+    # A class of its own content, or a second spell of a name would collide with the first one's id.
+    root.bind(
+        spell=make_class(name, frame="kitchen", binding=binding_name or ""), existence="unique", permissions="create",
+        binding_name=binding_name,
+    )
+    spell_id = root.find_spell_id(name, None, binding_name)
+    if kind == "static":
+        root.meld(spell_id=spell_id)
+    return spell_id
+
+
+def shown_spells(rift: Rift) -> Set[str]:
+    """
+    Return the spell ids that the room's viewer lists.
+
+    Args:
+        rift: The room.
+
+    Returns:
+        Set[str]: Spell ids.
+    """
+    listed = rift.space.frame_viewer.list_visible_target_ids(frame_name="kitchen", source_kind="spell")
+    # A listed id ends with the spell id, which holds no colon.
+    return {source_id.rsplit(":", 1)[1] for source_id in listed}
+
+
+def shown_conduits(rift: Rift) -> Set[str]:
+    """
+    Return the conduit ids that the room's viewer lists.
+
+    Args:
+        rift: The room.
+
+    Returns:
+        Set[str]: Conduit ids.
+    """
+    listed = rift.space.frame_viewer.list_visible_target_ids(frame_name="kitchen", source_kind="conduit")
+    return {source_id.rsplit(":", 1)[1] for source_id in listed}
+
+
+def counted(rift: Rift) -> Tuple[int, int]:
+    """
+    Return the viewer's spell count and conduit count.
+
+    Args:
+        rift: The room.
+
+    Returns:
+        Tuple[int, int]: Spells, then conduits.
+    """
+    viewer = rift.space.frame_viewer
+    return viewer.count_spell_records(frame_name="kitchen"), viewer.count_conduit_records(frame_name="kitchen")
+
+
+def fetched(rift: Rift, spell_id: str) -> str:
+    """
+    Ask the room for a spell by its id, and return the id of what it hands out.
+
+    Args:
+        rift: The room.
+        spell_id: The spell id.
+
+    Returns:
+        str: The id of the handed-out spell.
+    """
+    return rift.space.command_system.get_spell_by_spell_id(spell_id, frame_name="kitchen").spell_id
+
+
+def second_root() -> Conduit:
+    """
+    Add a second root, with one spell, to the world of the rooms.
+
+    Returns:
+        Conduit: The second root.
+    """
+    book = md.Spellbook(aetheric_frame="kitchen")
+    book.bind(spell=make_class("Other", frame="kitchen"), existence="unique", permissions="create")
+    return book.conjure(name="second-root")
+
+
+# --- live: what comes after the link
+
+
+@pytest.mark.parametrize("kind", ["static", "capability", "codegen"])
+def test_a_spell_bound_after_the_link_was_not_listed(kind: str) -> None:
+    """The room lists it and hands it out at once."""
+    _, root, rift = open_room(kind)
+
+    spell_id = bind_late(root, kind, "Late")
+
+    assert spell_id in shown_spells(rift)
+    if kind == "static":
+        # A static room hands out the live object itself.
+        assert rift.space.command_system.get_spell_by_spell_id(spell_id, frame_name="kitchen") is root.meld(
+            spell_id=spell_id,
+        )
+    else:
+        assert fetched(rift, spell_id) == spell_id
+
+
+def test_a_static_room_shows_a_late_spell_only_once_it_has_a_live_object() -> None:
+    """A static room shows live objects only, also for what comes later."""
+    _, root, rift = open_room("static")
+    root.bind(spell=make_class("Late", frame="kitchen"), existence="unique", permissions="create")
+    spell_id = root.find_spell_id("Late", None, None)
+
+    assert spell_id not in shown_spells(rift)
+    root.meld(spell_id=spell_id)
+    assert spell_id in shown_spells(rift)
+
+
+@pytest.mark.parametrize("kind", ["static", "capability", "codegen"])
+def test_a_scope_opened_after_the_link_was_not_listed(kind: str) -> None:
+    """A lesser conduit that the program opens shows, and the room hands it out."""
+    _, root, rift = open_room(kind)
+
+    scope = root.create_lesser_conduit()
+
+    assert scope.id in shown_conduits(rift)
+    if kind != "static":  # a static room hands out no conduit
+        assert rift.space.command_system.get_conduit_by_id(scope.id, frame_name="kitchen") is scope
+
+
+def test_a_scope_that_the_room_opened_was_refused_to_it() -> None:
+    """A capability room takes something in the scope that it opened, with its next call."""
+    _, root, rift = open_room("capability")
+    commands = rift.space.command_system
+
+    scope = commands.create_lesser_conduit(root.id, frame_name="kitchen")
+
+    assert commands.meld(scope.id, "Store", frame_name="kitchen") is not None
+    assert scope.id in shown_conduits(rift)
+
+
+@pytest.mark.parametrize("kind", ["static", "capability", "codegen"])
+def test_a_notched_spell_was_listed_under_its_old_version(kind: str) -> None:
+    """A notch publishes the new version, and the room shows that one."""
+    _, root, rift = open_room(kind)
+    first = root.find_spell_id("Store", None, None)
+    if kind == "static":
+        root.meld(spell_id=first)
+    index = root.get_spell_by_spell_id(first).spell_index
+    second = root.bind_inactive(
+        spell=make_class("Store", frame="kitchen", version=2), spell_index=index, existence="unique",
+    )
+
+    root.notch_spell(spell_index=index, spell_id=second)
+    if kind == "static":
+        root.meld(spell_id=second)
+
+    assert second in shown_spells(rift)
+    assert first not in shown_spells(rift)
+
+
+# --- judged: the rules apply to what comes later
+
+
+@pytest.mark.parametrize("kind", ["static", "capability", "codegen"])
+def test_a_late_spell_under_a_rule_that_hides_spells_stays_hidden(kind: str) -> None:
+    """No listing and no count shows it."""
+    rooms, root, rift = open_room(kind)
+    rooms.show_spells("kitchen", False)
+
+    spell_id = bind_late(root, kind, "Late")
+
+    assert spell_id not in shown_spells(rift)
+    assert shown_spells(rift) == set()
+    assert counted(rift)[0] == 0
+
+
+@pytest.mark.parametrize("kind", ["capability", "codegen"])
+def test_nothing_fetches_a_late_spell_from_a_world_closed_to_commands(kind: str) -> None:
+    """The world's command rule holds for what comes later."""
+    rooms, root, rift = open_room(kind)
+    rooms.rules("kitchen").begin_command_change().deny_frame_enable().commit_change()
+
+    spell_id = bind_late(root, kind, "Late")
+
+    with pytest.raises(ValueError):
+        fetched(rift, spell_id)
+
+
+def test_a_late_scope_under_a_conduit_rule_refuses_to_build() -> None:
+    """A conduit rule that closes conduits closes the ones opened later too."""
+    rooms, root, rift = open_room("capability")
+    rooms.rules("kitchen").begin_command_change().deny_conduit_enable().commit_change()
+
+    scope = root.create_lesser_conduit()
+
+    with pytest.raises(ValueError, match="disabled"):
+        rift.space.command_system.meld(scope.id, "Store", frame_name="kitchen")
+
+
+@pytest.mark.parametrize("kind", ["static", "capability", "codegen"])
+def test_a_rule_naming_one_spell_opens_no_second_one_of_its_name_to_the_viewer(kind: str) -> None:
+    """A spell that takes the name later isn't opened by the rule."""
+    rooms, root, rift = open_room(kind)
+    store = root.find_spell_id("Store", None, None)
+    if kind == "static":
+        root.meld(spell_id=store)
+    rooms.rules("kitchen").begin_view_change().set_spell_operation(
+        "visible", allow=True, rule_name="only_store", conditions={"spell_name": "Store"},
+    ).commit_change()
+
+    bind_late(root, kind, "Store", binding_name="second")
+
+    assert shown_spells(rift) == {store}
+
+
+@pytest.mark.parametrize("kind", ["capability", "codegen"])
+def test_a_rule_naming_one_spell_opens_no_second_one_of_its_name_to_commands(kind: str) -> None:
+    """Commands hand out the spell that the rule named, and not its namesake."""
+    rooms, root, rift = open_room(kind)
+    store = root.find_spell_id("Store", None, None)
+    rooms.rules("kitchen").begin_command_change().set_spell_operation(
+        "enable", allow=True, rule_name="only_store", conditions={"spell_name": "Store"},
+    ).commit_change()
+
+    namesake = bind_late(root, kind, "Store", binding_name="second")
+
+    assert fetched(rift, store) == store
+    with pytest.raises(ValueError, match="disabled"):
+        fetched(rift, namesake)
+
+
+@pytest.mark.parametrize("kind", ["static", "capability", "codegen"])
+def test_a_rule_added_while_the_room_is_open_applies_to_what_came_later(kind: str) -> None:
+    """A rule change holds for every spell, however new."""
+    rooms, root, rift = open_room(kind)
+    spell_id = bind_late(root, kind, "Late")
+    assert spell_id in shown_spells(rift)
+
+    rooms.show_spells("kitchen", False)
+    assert shown_spells(rift) == set()
+
+    rooms.show_spells("kitchen", True)
+    assert spell_id in shown_spells(rift)
+
+
+# --- gone: what ends after the link
+
+
+@pytest.mark.parametrize("kind", ["static", "capability", "codegen"])
+def test_listing_failed_after_a_spell_ended(kind: str) -> None:
+    """The listings leave it out, and asking for it says that it isn't there."""
+    _, root, rift = open_room(kind)
+    vault = root.find_spell_id("Vault", None, None)
+    if kind == "static":
+        root.meld(spell_id=vault)
+
+    root.cleanup_spell(spell_id=vault)
+
+    assert vault not in shown_spells(rift)
+    rift.space.frame_viewer.get_view_spell(frame_name="kitchen").list_spells()
+    assert counted(rift)[0] == len(shown_spells(rift))
+    with pytest.raises(ValueError, match="not found"):
+        fetched(rift, vault)
+
+
+@pytest.mark.parametrize("kind", ["static", "capability", "codegen"])
+def test_listing_failed_after_a_root_conduit_ended(kind: str) -> None:
+    """A second root that ends leaves the room with its spell."""
+    rooms = Rooms("kitchen")
+    second = second_root()
+    rift = rooms.open("agent", "kitchen", kind=kind)
+    second_id = second.id
+
+    second.cleanup()
+
+    assert second_id not in shown_conduits(rift)
+    rift.space.frame_viewer.get_view_conduit(frame_name="kitchen").list_conduits()
+    shown_spells(rift)
+    assert counted(rift)[1] == len(shown_conduits(rift))
+    if kind != "static":  # a static room hands out no conduit
+        with pytest.raises(ValueError):
+            rift.space.command_system.get_conduit_by_id(second_id, frame_name="kitchen")
+
+
+# --- counts, and reads beside changes
+
+
+@pytest.mark.parametrize("kind", ["static", "capability", "codegen"])
+def test_the_counts_counted_what_the_room_did_not_show(kind: str) -> None:
+    """The counts say what the lists show, also for a spell that a static room doesn't show yet."""
+    rooms, root, rift = open_room(kind)
+    root.bind(spell=make_class("Late", frame="kitchen"), existence="unique", permissions="create")
+
+    assert counted(rift) == (len(shown_spells(rift)), len(shown_conduits(rift)))
+
+    rooms.show_spells("kitchen", False)
+    assert counted(rift) == (0, len(shown_conduits(rift)))
+
+
+@pytest.mark.parametrize("kind", ["static", "capability", "codegen"])
+def test_a_read_beside_binds_and_ends_never_failed(kind: str) -> None:
+    """One thread binds, builds and ends spells while another reads and refreshes the room."""
+    _, root, rift = open_room(kind)
+    stop = threading.Event()
+
+    def churn() -> None:
+        """Bind a spell, build it and end it, until the reads are done."""
+        number = 0
+        while not stop.is_set():
+            number += 1
+            name = "Churn{0}".format(number)
+            root.bind(spell=make_class(name, frame="kitchen"), existence="unique", permissions="create")
+            root.meld(name)
+            root.cleanup_spell(spell_id=root.find_spell_id(name, None, None))
+
+    with Threads() as threads:
+        threads.start(churn, name="churn")
+        try:
+            for _ in range(60):
+                shown_spells(rift)
+                counted(rift)
+                rift.space.frame_viewer.get_view_spell(frame_name="kitchen").list_spells()
+                rift.refresh_runtime_projections()
+        finally:
+            stop.set()
+================================================================================
+END FILE: tests/component/melder/aether/test_rift_component_a_room_is_live.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/test_rift_component_a_rule_change_that_fails.py
@@ -152635,7 +153029,7 @@ END FILE: tests/integration/melder/aether/test_frame_acl_compiler_integration.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/aether/test_named_lesser_nexus_commands.py
-CONTENT SHA256: 4d949b7711b0073d2657e2d31813ca65ea83155a05d9083a5ab264999ab3f340
+CONTENT SHA256: bb9e3450b780b25a3f7768e02aeb9847760fcd5604db3e3646cfa883ff78e455
 SOURCE ENCODING: utf-8
 ================================================================================
 """Real Rift projections and commands must follow named lesser identity through pool transitions."""
@@ -152674,13 +153068,10 @@ def _world(room: str = "capability") -> tuple[Rift, Conduit]:
 
 @pytest.mark.parametrize("room", ["capability", "codegen"])
 def test_named_getter_resolves_authorized_lesser_and_preserves_root_lookup(room: str) -> None:
-    """Both raw-object postures return the named lesser after the normal explicit refresh."""
+    """Both raw-object postures return the named lesser at once, with no refresh (GitHub #594)."""
     rift, root = _world(room)
     child = root.create_lesser_conduit(name="request")
     commands = rift.space.command_system
-    with pytest.raises(ValueError, match="disabled"):
-        commands.get_conduit_by_name("request", frame_name="named-scopes")
-    rift.refresh_runtime_projections(frame_names=("named-scopes",))
     assert commands.get_conduit_by_name("request", frame_name="named-scopes") is child
     assert commands.get_conduit_by_name(root.name, frame_name="named-scopes") is root
     assert commands.get_conduit_by_id(child.id, frame_name="named-scopes") is child
@@ -152772,16 +153163,17 @@ def test_promotion_replaces_published_role_without_changing_visible_identity(rep
     assert rift.space.command_system.get_conduit_by_name(replacement_name, frame_name="named-scopes") is child
 
 
-def test_permanent_removal_uses_existing_explicit_projection_refresh() -> None:
-    """Deleted IDs leave descriptor truth immediately and compiled membership on explicit refresh."""
+def test_permanent_removal_leaves_the_listings_at_once() -> None:
+    """A deleted id leaves the listings with no refresh, and stays gone after one (GitHub #594)."""
     rift, root = _world()
     child = root.create_lesser_conduit(name="request")
     child_id = child.id
     rift.refresh_runtime_projections(frame_names=("named-scopes",))
     child.permanent_cleanup()
     assert not rift.space.command_system.has_conduit_name("request", frame_name="named-scopes")
-    with pytest.raises(ValueError, match="Missing ConduitRecord"):
-        rift.space.frame_viewer.list_conduits(frame_name="named-scopes")
+    assert child_id not in {
+        link.source_id for link in rift.space.frame_viewer.list_conduits(frame_name="named-scopes")
+    }
     rift.refresh_runtime_projections(frame_names=("named-scopes",))
     assert child_id not in {
         link.source_id for link in rift.space.frame_viewer.list_conduits(frame_name="named-scopes")
@@ -222392,6 +222784,117 @@ def install_unit_case(
     return imported_module, modules_by_name
 ================================================================================
 END FILE: tests/mocks/crystallizer/synthetic_module_harness.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/mocks/nexus/room_doubles.py
+CONTENT SHA256: b69efb58ba860ba66e78fc89a18c84f6f97e5312c9cad87ba6e73e5ad17257f7
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Stand-ins for the frame descriptor and the compiled access surface, for command-system tests that build a room by hand.
+
+A room asks about one conduit or spell at a time (GitHub #594). These answer such a question the way the real objects
+do, from the plain maps and lists that a test sets, so a test that changes them is answered by what it set.
+"""
+from typing import Any, Dict, Optional, Tuple
+
+
+class FrameDescriptorDouble:
+    """
+    Stands in for a frame descriptor: the record maps, and the one-record lookups beside them.
+
+    A spell record is found by what it holds, as the real indexes find it, whatever key the test filed it under. Every
+    record has `cleaned`, as a published record does.
+    """
+
+    def __init__(self, *, frame_overview: Optional[Any] = None, frame_handle: Optional[Any] = None) -> None:
+        """
+        Start with no conduit and no spell records.
+
+        Args:
+            frame_overview: The frame overview a test wants, or None.
+            frame_handle: The live frame a test wants, or None.
+
+        Returns:
+            None.
+        """
+        self.frame_overview: Optional[Any] = frame_overview
+        self.frame_handle: Optional[Any] = frame_handle
+        self.conduit_records_by_id: Dict[str, Any] = {}
+        self.spell_records_by_key: Dict[Any, Any] = {}
+
+    def find_conduit_record(self, conduit_id: str) -> Optional[Any]:
+        """
+        Return the record of one conduit.
+
+        Args:
+            conduit_id: The conduit id.
+
+        Returns:
+            Optional[Any]: The record, or None.
+        """
+        return self.conduit_records_by_id.get(conduit_id)
+
+    def find_spell_record(self, record_key: Tuple[str, str]) -> Optional[Any]:
+        """
+        Return the record of one `(spellbook_id, spell_id)`.
+
+        Args:
+            record_key: The key.
+
+        Returns:
+            Optional[Any]: The record, or None.
+        """
+        return next(
+            (
+                record for record in self.spell_records_by_key.values()
+                if (record.origin_spellbook_id, record.spell_id) == record_key
+            ),
+            None,
+        )
+
+    def spell_records_with_spell_id(self, spell_id: str) -> Tuple[Any, ...]:
+        """
+        Return every record of one spell id.
+
+        Args:
+            spell_id: The spell id.
+
+        Returns:
+            Tuple[Any, ...]: The records.
+        """
+        return tuple(record for record in self.spell_records_by_key.values() if record.spell_id == spell_id)
+
+    def spell_records_with_index_id(self, spell_index_id: str) -> Tuple[Any, ...]:
+        """
+        Return every record of one spell index.
+
+        Args:
+            spell_index_id: The spell index id.
+
+        Returns:
+            Tuple[Any, ...]: The records.
+        """
+        return tuple(
+            record for record in self.spell_records_by_key.values() if record.spell_index_id == spell_index_id
+        )
+
+
+def answer_one_record_checks(surface: Any) -> Any:
+    """
+    Give a surface stand-in the two one-record checks, answered from the enabled lists that the test sets.
+
+    Args:
+        surface: A stand-in with `enabled_conduit_ids` and `enabled_spell_index_ids`.
+
+    Returns:
+        Any: The same stand-in.
+    """
+    surface.allows_command_conduit = lambda conduit_id: conduit_id in surface.enabled_conduit_ids
+    surface.allows_command_spell_index = lambda spell_index_id: spell_index_id in surface.enabled_spell_index_ids
+    return surface
+================================================================================
+END FILE: tests/mocks/nexus/room_doubles.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/mocks/spellbook/codegen_signature_reference.py
@@ -312155,7 +312658,7 @@ END FILE: tests/unit/melder/aether/test_command_catalog_unit.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/test_command_system_devops_commands.py
-CONTENT SHA256: 302543b0a57d89d156d9770e9d079215dc1177b401cb149cf74eccf7464aedf1
+CONTENT SHA256: fdf03c2a351f8f41a07d2c94f1de94bdd021bc379d27c28742a225c32df5c51b
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -312291,6 +312794,14 @@ class _AccessSurfaceDouble:
         self.command_frame_enabled: bool = True
         self.enabled_conduit_ids: Tuple[str, ...] = ("ops-conduit",)
         self.enabled_spell_index_ids: Tuple[str, ...] = ()
+
+    def allows_command_conduit(self, conduit_id: str) -> bool:
+        """Answer as the compiled surface does: whether the conduit is among the enabled ones."""
+        return conduit_id in self.enabled_conduit_ids
+
+    def allows_command_spell_index(self, spell_index_id: str) -> bool:
+        """Answer as the compiled surface does: whether the index is among the enabled ones."""
+        return spell_index_id in self.enabled_spell_index_ids
 
 
 class _CommandProjectionDouble:
@@ -313069,7 +313580,7 @@ END FILE: tests/unit/melder/aether/test_command_system_devops_commands.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/test_command_system_direct.py
-CONTENT SHA256: 9fed5bb0132a98dddcaff3428c588c94232686090c0aefc87ab29db9497c6cad
+CONTENT SHA256: 737b6da0232a351c378bdfce290d83b5560bf461d4a19eada76eafcd9cf21bef
 SOURCE ENCODING: utf-8
 ================================================================================
 from types import SimpleNamespace
@@ -313085,6 +313596,7 @@ from melder.nexus.rift.command_system.command_system import (
 from melder.nexus.rift.rift_space.memory_system.rift_memory_system import (
     RiftMemorySystem,
 )
+from tests.mocks.nexus.room_doubles import FrameDescriptorDouble, answer_one_record_checks
 
 
 def _make_conduit_record(
@@ -313094,6 +313606,7 @@ def _make_conduit_record(
     return SimpleNamespace(
         conduit_id=conduit_id,
         payload=SimpleNamespace(conduit_name=conduit_name),
+        cleaned=False,
     )
 
 
@@ -313111,27 +313624,23 @@ def _make_spell_record(
         spell_index_id=spell_index_id,
         spell_name="OpsSpell",
         binding_name="ops_spell",
+        cleaned=False,
     )
 
 
-def _make_descriptor() -> object:
-    return SimpleNamespace(
-        frame_overview=SimpleNamespace(frame_name="ops"),
-        frame_handle=None,
-        conduit_records_by_id={},
-        spell_records_by_key={},
-    )
+def _make_descriptor() -> FrameDescriptorDouble:
+    return FrameDescriptorDouble(frame_overview=SimpleNamespace(frame_name="ops"))
 
 
 class _Viewer:
     def __init__(self) -> None:
         self.default_view_frame_name = "ops"
         self.descriptor = _make_descriptor()
-        self.compiled_access_surface = SimpleNamespace(
+        self.compiled_access_surface = answer_one_record_checks(SimpleNamespace(
             command_frame_enabled=True,
             enabled_conduit_ids=tuple(),
             enabled_spell_index_ids=tuple(),
-        )
+        ))
         self.frame_links = []
 
     def execute_method(self, method_name: str, *, frame_name: str = None):
@@ -313554,7 +314063,7 @@ END FILE: tests/unit/melder/aether/test_command_system_direct.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/test_command_system_spell_id_lookups.py
-CONTENT SHA256: 25de07ef152c9cbb27a2e15cb5bdd1b9e86bc74c14081eddb021567e73292d85
+CONTENT SHA256: f2750df4a996f13dd4fdcf53e9092ea7cd404c18b46d366742239919559d5adc
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -313583,6 +314092,7 @@ from melder.aether.spellbook.existence.existence import Existence
 from melder.nexus.rift.command_system.capability_command_system import CapabilityCommandSystem
 from melder.nexus.rift.command_system.command_system import CommandSystem
 from melder.nexus.rift.command_system.static_command_system import StaticCommandSystem
+from tests.mocks.nexus.room_doubles import FrameDescriptorDouble, answer_one_record_checks
 
 
 def _make_spell_record(
@@ -313602,6 +314112,7 @@ def _make_spell_record(
         spell_name="OpsSpell",
         binding_name="ops_spell",
         existence=existence,
+        cleaned=False,
     )
 
 
@@ -313615,18 +314126,16 @@ class _Projection:
 
     def __init__(self) -> None:
         """Publish both versions of `lineage-1` and open the frame, the index and the owner conduit."""
-        self.frame_descriptor = SimpleNamespace(
-            spell_records_by_key={
-                "ops-spellbook:sha-new": _make_spell_record(spell_id="sha-new"),
-                "ops-spellbook:sha-old": _make_spell_record(spell_id="sha-old"),
-            },
-            conduit_records_by_id={},
-        )
-        self.compiled_access_surface = SimpleNamespace(
+        self.frame_descriptor = FrameDescriptorDouble()
+        self.frame_descriptor.spell_records_by_key.update({
+            "ops-spellbook:sha-new": _make_spell_record(spell_id="sha-new"),
+            "ops-spellbook:sha-old": _make_spell_record(spell_id="sha-old"),
+        })
+        self.compiled_access_surface = answer_one_record_checks(SimpleNamespace(
             command_frame_enabled=True,
             enabled_conduit_ids=("ops-conduit",),
             enabled_spell_index_ids=("lineage-1",),
-        )
+        ))
 
 
 def _make_room_doubles(projection: _Projection) -> dict[str, Any]:
@@ -324734,7 +325243,7 @@ END FILE: tests/unit/melder/aether/test_frame_record.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/test_frame_viewer_projection.py
-CONTENT SHA256: cfec12d1dde841db32ee8d7e3eba594b336f547bc11007364d4187122389e29e
+CONTENT SHA256: 8705d06abaf397a8f27883d8856ee9bd94134c26336690134e1d2c2aadba731c
 SOURCE ENCODING: utf-8
 ================================================================================
 import json
@@ -326219,15 +326728,16 @@ def test_view_frame_guardrails_and_missing_record_paths_work() -> None:
     view_frame = viewer.get_view_frame(frame_name="ops")
     descriptor = viewer._get_required_frame_descriptor("ops")
     descriptor._conduit_records_by_id.pop("ops-conduit")
-    with pytest.raises(ValueError, match="Missing ConduitRecord for compiled conduit id 'ops-conduit'."):
-        view_frame.list_targets(source_kind="conduit")
+    # A record that has gone is left out of the listing (GitHub #594).
+    assert "ops-conduit" not in {link.source_id for link in view_frame.list_targets(source_kind="conduit")}
 
     viewer = _build_viewer(("ops",))
     view_frame = viewer.get_view_frame(frame_name="ops")
     descriptor = viewer._get_required_frame_descriptor("ops")
     descriptor._spell_records_by_key.pop(("ops-spellbook", "ops-spell"))
-    with pytest.raises(ValueError, match="Missing SpellRecord for compiled spell key"):
-        view_frame.list_targets(source_kind="spell")
+    assert "ops-spellbook:ops-spell" not in {
+        link.source_id for link in view_frame.list_targets(source_kind="spell")
+    }
 
     assert ViewFrame._normalize_value(("a", Permissions.create)) == ("a", "create")
     assert ViewFrame._find_spell_record_key_by_source_id("ops-spellbook:ops-spell") == (
@@ -338443,7 +338953,7 @@ END FILE: tests/unit/melder/aether/test_nexus_singleton_init_once_only_regressio
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/test_nexus_viewer_descriptor_host_matrix.py
-CONTENT SHA256: 41825fa8691099eb3ced69f2186d0e04613ace89d78327992aeb1fe7591cec5b
+CONTENT SHA256: a2f7bffa12aa3258841a2ca77395be88eb90d5c64ddce2a7f6e7888ab56c0707
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Optional
@@ -338458,6 +338968,8 @@ from tests._nexus_viewer_matrix_support import build_multi_frame_viewer
 def _build_host_viewer():
     return build_multi_frame_viewer(
         ("ops", "finance"),
+        # The counts say what the room shows (GitHub #594), so this host shows every record.
+        show_every_record=True,
         descriptor_kwargs_by_frame_name={
             "ops": {
                 "spell_payload_types": ("general", "detailed"),
@@ -341682,7 +342194,7 @@ END FILE: tests/unit/melder/aether/test_rift_memory_system.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/test_rift_runtime_contracts.py
-CONTENT SHA256: 96c0bc5f6d6749786cbbf44b91ccef5889253ede0896cd14fd4e50f2e98afdd6
+CONTENT SHA256: b3b82c17622ccd81d4a7b2848fb578e5a1ca0a1d950a4b03249876859511c6cb
 SOURCE ENCODING: utf-8
 ================================================================================
 from types import SimpleNamespace
@@ -342014,6 +342526,7 @@ def test_capability_rift_spaces_expose_conduit_discovery_through_command_system(
             SimpleNamespace(
                 conduit_id="c1",
                 payload=SimpleNamespace(conduit_name="alpha"),
+                cleaned=False,
             ),
             SimpleNamespace(
                 conduit_id="c2",
@@ -342023,7 +342536,10 @@ def test_capability_rift_spaces_expose_conduit_discovery_through_command_system(
     )
     command._assert_frame_command_enabled = lambda frame_name: None
     command._get_required_compiled_access_surface = (
-        lambda frame_name: SimpleNamespace(enabled_conduit_ids=("c1",))
+        lambda frame_name: SimpleNamespace(
+            enabled_conduit_ids=("c1",),
+            allows_command_conduit=lambda conduit_id: conduit_id == "c1",
+        )
     )
     command._get_required_published_conduit_id_by_name = (
         lambda name, frame_name: "c1" if name == "alpha" else None
@@ -343180,7 +343696,7 @@ END FILE: tests/unit/melder/aether/test_spell_record.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/test_static_command_system_direct.py
-CONTENT SHA256: 88f35b46af8bf397d40ea7b65ecb943c132a51e687315fedd8cb8f6f846357aa
+CONTENT SHA256: c443eb1640fd040ab124f24d46b7200ccb278dda2f9d175532f9477fdb0e947c
 SOURCE ENCODING: utf-8
 ================================================================================
 from types import SimpleNamespace
@@ -343191,6 +343707,7 @@ from melder.nexus.rift.command_system.static_command_system import (
     StaticCommandSystem,
 )
 from melder.aether.spellbook.existence.existence import Existence
+from tests.mocks.nexus.room_doubles import FrameDescriptorDouble, answer_one_record_checks
 
 
 def _make_spell_record(
@@ -343209,19 +343726,18 @@ def _make_spell_record(
         spell_name="OpsSpell",
         binding_name="ops_spell",
         existence=existence,
+        cleaned=False,
     )
 
 
 class _Viewer:
     def __init__(self) -> None:
         self.default_view_frame_name = "ops"
-        self.descriptor = SimpleNamespace(
-            spell_records_by_key={},
-        )
-        self.compiled_access_surface = SimpleNamespace(
+        self.descriptor = FrameDescriptorDouble()
+        self.compiled_access_surface = answer_one_record_checks(SimpleNamespace(
             command_frame_enabled=True,
             enabled_spell_index_ids=tuple(),
-        )
+        ))
 
     def _get_required_frame_descriptor(self, frame_name: str) -> object:
         return self.descriptor
@@ -343374,7 +343890,7 @@ END FILE: tests/unit/melder/aether/test_static_command_system_direct.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/test_static_frame_viewer.py
-CONTENT SHA256: fa853691a5e5aee977efefeca4bf0c9d1b64e80eaaf7d4eae976c250d7c9674e
+CONTENT SHA256: 7b0e0dab6c9f7d12e909c847888dc2a0bf98778503aba9aa8d9da1aad345d9cd
 SOURCE ENCODING: utf-8
 ================================================================================
 from contextlib import contextmanager
@@ -343535,6 +344051,8 @@ def test_static_frame_viewer_live_projection_filters_and_owner_resolution_work(m
         spell_payload_sections_by_key={},
         metadata={},
     )
+    base_surface.read = lambda: base_surface  # a fixed surface's lists are its own
+    base_surface.read_kinds = lambda lists: base_surface.allowed_kinds
     monkeypatch.setattr(
         FrameViewer,
         "_get_required_compiled_access_surface",

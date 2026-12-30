@@ -34,13 +34,10 @@ def _world(room: str = "capability") -> tuple[Rift, Conduit]:
 
 @pytest.mark.parametrize("room", ["capability", "codegen"])
 def test_named_getter_resolves_authorized_lesser_and_preserves_root_lookup(room: str) -> None:
-    """Both raw-object postures return the named lesser after the normal explicit refresh."""
+    """Both raw-object postures return the named lesser at once, with no refresh (GitHub #594)."""
     rift, root = _world(room)
     child = root.create_lesser_conduit(name="request")
     commands = rift.space.command_system
-    with pytest.raises(ValueError, match="disabled"):
-        commands.get_conduit_by_name("request", frame_name="named-scopes")
-    rift.refresh_runtime_projections(frame_names=("named-scopes",))
     assert commands.get_conduit_by_name("request", frame_name="named-scopes") is child
     assert commands.get_conduit_by_name(root.name, frame_name="named-scopes") is root
     assert commands.get_conduit_by_id(child.id, frame_name="named-scopes") is child
@@ -132,16 +129,17 @@ def test_promotion_replaces_published_role_without_changing_visible_identity(rep
     assert rift.space.command_system.get_conduit_by_name(replacement_name, frame_name="named-scopes") is child
 
 
-def test_permanent_removal_uses_existing_explicit_projection_refresh() -> None:
-    """Deleted IDs leave descriptor truth immediately and compiled membership on explicit refresh."""
+def test_permanent_removal_leaves_the_listings_at_once() -> None:
+    """A deleted id leaves the listings with no refresh, and stays gone after one (GitHub #594)."""
     rift, root = _world()
     child = root.create_lesser_conduit(name="request")
     child_id = child.id
     rift.refresh_runtime_projections(frame_names=("named-scopes",))
     child.permanent_cleanup()
     assert not rift.space.command_system.has_conduit_name("request", frame_name="named-scopes")
-    with pytest.raises(ValueError, match="Missing ConduitRecord"):
-        rift.space.frame_viewer.list_conduits(frame_name="named-scopes")
+    assert child_id not in {
+        link.source_id for link in rift.space.frame_viewer.list_conduits(frame_name="named-scopes")
+    }
     rift.refresh_runtime_projections(frame_names=("named-scopes",))
     assert child_id not in {
         link.source_id for link in rift.space.frame_viewer.list_conduits(frame_name="named-scopes")

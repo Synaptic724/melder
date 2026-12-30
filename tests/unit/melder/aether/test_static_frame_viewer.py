@@ -156,6 +156,8 @@ def test_static_frame_viewer_live_projection_filters_and_owner_resolution_work(m
         spell_payload_sections_by_key={},
         metadata={},
     )
+    base_surface.read = lambda: base_surface  # a fixed surface's lists are its own
+    base_surface.read_kinds = lambda lists: base_surface.allowed_kinds
     monkeypatch.setattr(
         FrameViewer,
         "_get_required_compiled_access_surface",

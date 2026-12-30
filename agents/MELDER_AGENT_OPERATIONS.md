@@ -362,7 +362,7 @@ conduit_view = viewer.get_view_conduit(frame_name=FRAME)
 spell_view = viewer.get_view_spell(frame_name=FRAME)
 ```
 
-Frame-local viewer operations require an explicit frame; `get_view_multiframe()` is host-scoped. The helpers read current Rift projection truth, **not necessarily all newly published runtime IDs**. An empty view can mean unattached, unauthorized, unpublished, or not-yet-live—not that the application has no definitions. Ask the viewer's missing-surface/description APIs through its advertised surface before escalating. [VIEWER], [C]
+Frame-local viewer operations require an explicit frame; `get_view_multiframe()` is host-scoped. The helpers read what is published now, under the room's rules: a room is live, and needs no refresh. An empty view can mean unattached, unauthorized, unpublished, or not-yet-live—not that the application has no definitions. Ask the viewer's missing-surface/description APIs through its advertised surface before escalating. [VIEWER], [C]
 
 **When supported and authorized**, acquire a normal root through the command boundary:
 
@@ -374,11 +374,10 @@ That raw handle is meaningful authority; use it only for the host-approved task.
 
 ```python
 job = commands.create_lesser_conduit(root_handle.id, frame_name=FRAME, name="job-42")
-rift.refresh_runtime_projections(frame_names=(FRAME,))  # outside the creation command
 assert commands.get_conduit_by_name("job-42", frame_name=FRAME) is job
 ```
 
-New/deleted IDs require explicit projection refresh. Same-ID named pool reuse replaces descriptor values and can retain already-compiled membership; reacquire/verify the current name and ownership. Never assume descriptor and Cloud reads form one atomic snapshot. [NAMED]
+New and deleted IDs show at the next call. Same-ID named pool reuse replaces descriptor values; reacquire/verify the current name and ownership. Never assume descriptor and Cloud reads form one atomic snapshot. [NAMED]
 
 **Workstation:** store only approved handles. `bind_object(name, value)` does not register a Spell. `set_target(name)` selects a handle; `call_target(...)` requires a callable target. For a method, keep the method handle alive or use the discovered method-binding surface—not `call_target()` on an arbitrary service instance. Strong bindings retain objects; weak bindings can disappear. `workstation.cleanup()` drops its bindings, **not the lifetime of the underlying objects**. [C: Workstation][C]
 

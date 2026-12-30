@@ -19,11 +19,11 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8395"
-SOURCE_SHA256 = "78172c03f17924855b0e69b714d18509a55e8aded218a11ab486e6a599556091"
-MARKED_COUNT = 496
+BUILT_FOR_VERSION = "0.2.8396"
+SOURCE_SHA256 = "11e3cc2a6b273bf74cf73d830ad54e54c2b880c8bb7bbf7688ecb48a35225651"
+MARKED_COUNT = 497
 EXEMPT_COUNT = 142
-PENDING_COUNT = 20
+PENDING_COUNT = 23
 
 AGENT_METADATA = {
     ('melder.aether.aether', 'Aether'): ('public', 'access: public. The global singleton root. `Aether()` returns the process-wide instance and boots the hidden substrate (utility system, Crystallizer, Nexus, LoadGate). Creates ZERO frames - the first Spellbook births the frame it names. Use create_configuration()/configure()/activate() for root logger policy, attach_logger(...) to install one directly.'),
@@ -381,6 +381,7 @@ AGENT_METADATA = {
     ('melder.nexus.acl.frame_acl_configuration', 'FrameACLConfiguration'): ('internal', 'access: internal. FrameACLConfiguration runtime object. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.nexus.acl.frame_acl_configuration_chain', 'FrameACLConfigurationChain'): ('internal', 'access: internal. FrameACLConfigurationChain runtime object. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.nexus.acl.frame_acl_container', 'FrameACLContainer'): ('internal', 'access: internal. FrameACLContainer runtime object. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
+    ('melder.nexus.acl.frame_acl_published_access', 'FrameACLPublishedAccess'): ('internal', 'access: internal. FrameACLPublishedAccess runtime object. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.nexus.acl.validator.compatibility.frame_acl_set_compatibility_report', 'FrameACLSetCompatibilityReport'): ('internal', 'access: internal. FrameACLSetCompatibilityReport runtime object. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.nexus.acl.validator.compatibility.frame_acl_set_compatibility_validator', 'FrameACLSetCompatibilityValidator'): ('internal', 'access: internal. FrameACLSetCompatibilityValidator runtime object. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.nexus.acl.validator.frame_acl_validator', 'FrameACLValidator'): ('internal', 'access: internal. FrameACLValidator runtime object. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
@@ -675,6 +676,9 @@ PENDING = (
     ('melder.aether.spellbook.spellframe_kind.spellframe_kind', 'SpellframeKind'),
     ('melder.crystallizer.crystal_analysis.conduit_hierarchy', 'ConduitHierarchy'),
     ('melder.crystallizer.crystal_analysis.preflight.conduit_hierarchy_strategy', 'ConduitHierarchyStrategy'),
+    ('melder.nexus.acl.frame_acl_published_access', 'FrameACLAccessLists'),
+    ('melder.nexus.acl.frame_acl_published_access', 'FrameACLRecordAnswer'),
+    ('melder.nexus.acl.frame_acl_published_access', 'FrameACLRuleView'),
     ('melder.nexus.configuration.nexus_configuration_builder', 'NexusConfigurationBuilder'),
     ('melder.nexus.rift.rift_gate.rift_gate', '_RiftGateHolder'),
     ('melder.utilities.caching_system.asset_cache', 'AssetCachePolicy'),
@@ -1101,6 +1105,10 @@ CLASS_BASES = {
     ('melder.nexus.acl.frame_acl_configuration', 'FrameACLConfiguration'): ('Cleanable',),
     ('melder.nexus.acl.frame_acl_configuration_chain', 'FrameACLConfigurationChain'): ('Cleanable',),
     ('melder.nexus.acl.frame_acl_container', 'FrameACLContainer'): ('Cleanable',),
+    ('melder.nexus.acl.frame_acl_published_access', 'FrameACLAccessLists'): ('NamedTuple',),
+    ('melder.nexus.acl.frame_acl_published_access', 'FrameACLPublishedAccess'): ('Cleanable',),
+    ('melder.nexus.acl.frame_acl_published_access', 'FrameACLRecordAnswer'): ('NamedTuple',),
+    ('melder.nexus.acl.frame_acl_published_access', 'FrameACLRuleView'): ('NamedTuple',),
     ('melder.nexus.acl.validator.compatibility.frame_acl_set_compatibility_report', 'FrameACLSetCompatibilityReport'): ('Cleanable',),
     ('melder.nexus.acl.validator.compatibility.frame_acl_set_compatibility_validator', 'FrameACLSetCompatibilityValidator'): ('Cleanable',),
     ('melder.nexus.acl.validator.frame_acl_validator', 'FrameACLValidator'): ('Cleanable',),

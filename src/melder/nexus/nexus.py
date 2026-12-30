@@ -2523,54 +2523,7 @@ class Nexus(Cleanable):
         Returns:
             CompiledFrameACLAccessSurface: Detached compiled ACL surface clone.
         """
-        return CompiledFrameACLAccessSurface(
-            frame_name=compiled_access_surface.frame_name,
-            configuration_id=compiled_access_surface.configuration_id,
-            view_profile_name=compiled_access_surface.view_profile_name,
-            view_profile_version=compiled_access_surface.view_profile_version,
-            codegen_profile_name=compiled_access_surface.codegen_profile_name,
-            codegen_profile_version=compiled_access_surface.codegen_profile_version,
-            codegen_imports_enabled=compiled_access_surface.codegen_imports_enabled,
-            allowed_import_module_roots=(
-                compiled_access_surface.allowed_import_module_roots
-            ),
-            denied_import_module_roots=(
-                compiled_access_surface.denied_import_module_roots
-            ),
-            denied_builtin_names=compiled_access_surface.denied_builtin_names,
-            static_only_denied_builtin_names=(
-                compiled_access_surface.static_only_denied_builtin_names
-            ),
-            generation_module_roots=compiled_access_surface.generation_module_roots,
-            denied_generation_module_roots=(
-                compiled_access_surface.denied_generation_module_roots
-            ),
-            codegen_unsafe_reflection_allowed=(
-                compiled_access_surface.codegen_unsafe_reflection_allowed
-            ),
-            codegen_dunder_access_allowed=(
-                compiled_access_surface.codegen_dunder_access_allowed
-            ),
-            codegen_recursive_codegen_allowed=(
-                compiled_access_surface.codegen_recursive_codegen_allowed
-            ),
-            command_frame_enabled=compiled_access_surface.command_frame_enabled,
-            allowed_kinds=compiled_access_surface.allowed_kinds,
-            allowed_commands=compiled_access_surface.allowed_commands,
-            frame_payload_fields=compiled_access_surface.frame_payload_fields,
-            visible_conduit_ids=compiled_access_surface.visible_conduit_ids,
-            visible_spell_keys=compiled_access_surface.visible_spell_keys,
-            visible_spell_index_ids=compiled_access_surface.visible_spell_index_ids,
-            enabled_conduit_ids=compiled_access_surface.enabled_conduit_ids,
-            enabled_spell_index_ids=compiled_access_surface.enabled_spell_index_ids,
-            conduit_payload_sections_by_id=(
-                compiled_access_surface.conduit_payload_sections_by_id
-            ),
-            spell_payload_sections_by_key=(
-                compiled_access_surface.spell_payload_sections_by_key
-            ),
-            metadata=compiled_access_surface.metadata,
-        )
+        return compiled_access_surface.clone()
 
     def _create_frame_projection_set(
             self,

@@ -433,7 +433,7 @@ class CodegenCommandSystem(CommandSystem):
             compiled_access_surface = self._get_required_compiled_access_surface(
                 resolved_frame_name
             )
-            if conduit_id in compiled_access_surface.enabled_conduit_ids:
+            if compiled_access_surface.allows_command_conduit(conduit_id):
                 return conduit_id
             return None
 

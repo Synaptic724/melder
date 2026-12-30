@@ -132,6 +132,14 @@ class _AccessSurfaceDouble:
         self.enabled_conduit_ids: Tuple[str, ...] = ("ops-conduit",)
         self.enabled_spell_index_ids: Tuple[str, ...] = ()
 
+    def allows_command_conduit(self, conduit_id: str) -> bool:
+        """Answer as the compiled surface does: whether the conduit is among the enabled ones."""
+        return conduit_id in self.enabled_conduit_ids
+
+    def allows_command_spell_index(self, spell_index_id: str) -> bool:
+        """Answer as the compiled surface does: whether the index is among the enabled ones."""
+        return spell_index_id in self.enabled_spell_index_ids
+
 
 class _CommandProjectionDouble:
     """
