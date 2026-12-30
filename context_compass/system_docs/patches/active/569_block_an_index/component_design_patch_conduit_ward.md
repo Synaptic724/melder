@@ -60,10 +60,11 @@ New statements under "Promises".
 | 7 | The lender blocks two spells of an index. A borrower of the index gets the others, and those two not. | New |
 | 5 | The spell is transferred, and the world is saved and loaded. The index is still blocked. | New |
 
-## Not in this design
+## Whitelisting one spell, not designed yet
 
-A whitelist for one spell or one index. There is none today: only the policy `whitelist_all`, for a whole conduit.
-The owner wants it looked into; nothing is decided.
+There is none today: only the policy `whitelist_all`, for a whole conduit. The owner: a lender can whitelist a
+specific spell, and a spell that is both whitelisted and blocked is refused with an error. **Not settled:** what a
+whitelisted spell gets through that it couldn't otherwise.
 
 ## Why
 
