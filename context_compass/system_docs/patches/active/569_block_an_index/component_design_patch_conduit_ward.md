@@ -4,7 +4,7 @@
 # Design patch: ConduitWard and Contracts, what a lender blocks
 
 - **Signed off:** 2026-12-30, #569, by the owner in the architect's chat. Lines marked (the owner) are answers of
-  that day; lines marked (signed) were the architect's proposals. Row 16 came after the sign-off, and is a draft.
+  that day; lines marked (signed) were the architect's proposals. Rows 15 and 16 were agreed after the sign-off, the same day.
 - **Worked in:** Nothing yet.
 - **Comes from:** #569, D90, D91, and the owner's answers of 2026-12-30.
 - **Builds on:** `565_borrow_all` and the repair of #568.
@@ -84,7 +84,7 @@ There is none today: only the policy `whitelist_all`, for a whole conduit.
 | 12 | `whitelist_all` doesn't lend what is blocked. | the owner |
 | 13 | A whitelisted spell is lent also when its index is blocked. The rest of the index isn't: while another of its spells is active, a borrower of the index has nothing. | the owner |
 | 15 | A whitelist is saved with the world, as a block is. | the owner |
-| 16 | A whitelist moves with a transfer, as a block does. | *proposed* |
+| 16 | A whitelist moves with a transfer, as a block does. | the owner |
 
 | Promise | The check that fails when it's broken, with the expected results | New, changed or gone |
 | --- | --- | --- |
