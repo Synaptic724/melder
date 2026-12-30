@@ -124,10 +124,17 @@ take a potato in it again:    Potato
 The verbs are added beside today's commands. Nothing is removed or renamed, and a program that uses the commands from
 Python still gets live objects, as today. A rule about a member holds over the line-in way, because no object leaves.
 
+## Agreed
+
+- **A room can use what it creates itself at once,** under its rules, with no refresh (the owner, 2026-12-30, #428).
+  *Why:* a room works from a list of what's allowed that's made when it links a world, or when the rules change. What
+  is made later isn't on it, also when the room itself made it, so a scope that an agent opens is refused (tried on
+  2026-12-30). Not built.
+
 ## Open
 
-- Capability: does a room see at once what it creates itself? Proposed: yes. What the application adds is a separate
-  question.
+- What the application adds from outside: does a room see it at once, or after a refresh? And what ends: a view can
+  fail after a spell ends, until a refresh (`canvases/nexus_views.md`, 9).
 - Whether several calls can be sent in one go, as a list of steps without code, stopping at the first failure.
 - The code room, after these two.
 

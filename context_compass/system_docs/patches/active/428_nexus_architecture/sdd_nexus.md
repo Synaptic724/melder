@@ -240,8 +240,9 @@ Already signed, and so not asked again: what is hidden is out of reach, for comm
 
 - What a live conduit from a capability room may do: agreed today as unbound.
 - Whether commands become classes of their own or stay small functions in one module for each set.
-- Whether something new shows in a room without a refresh. The work of 2026-09-06 on named lesser conduits wrote
-  down that new and deleted ids need one; answering on read would change that.
+- What a room creates, it can use at once (agreed by the owner on 2026-12-30; `sdd_room_bench.md`). Whether what the
+  application adds shows without a refresh is still open. The work of 2026-09-06 on named lesser conduits wrote down
+  that new and deleted ids need one.
 - Not checked: that every change of those five fields publishes a new record. And where the check goes that a rule
   naming one spell matches exactly one, which today runs when the lists are made.
 - The sheets on views and room code are in; their other finds aren't worked into this design yet.
