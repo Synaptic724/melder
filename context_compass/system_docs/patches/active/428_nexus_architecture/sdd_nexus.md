@@ -126,8 +126,8 @@ Each command is one unit: its name and arguments, and one body that works on the
 
 ### How an agent works in a static or capability room
 
-A static room is a small surface that can be used like an endpoint. A capability room is a workbench, where an agent holds
-what it makes, under names. The verbs, two simulated sessions and what today's rooms can't do are in
+A static room is a small surface that can be used like an endpoint. A capability room is a workbench, where an agent
+holds what it makes, under names. The verbs, two simulated sessions and what today's rooms can't do are in
 `sdd_room_bench.md`.
 
 ## 6. Policy
@@ -245,3 +245,31 @@ Already signed, and so not asked again: what is hidden is out of reach, for comm
 - Not checked: that every change of those five fields publishes a new record. And where the check goes that a rule
   naming one spell matches exactly one, which today runs when the lists are made.
 - The sheets on views and room code are in; their other finds aren't worked into this design yet.
+
+## Where this comes from
+
+Older documents that say what rooms were meant to be. Where they differ from the owner's later decisions (D51, D52 and
+2026-12-30), the later ones count.
+
+- In the archived private repository `Synaptic724/melder_private`, branch `prod`, under `context_compass/artifacts/`:
+  - `2026-04-26_ar_codegen_capability_surface_philosophy.md`
+  - in `Archived/2026-03-15_aethericrift_engineer_context_bundle/utilized_ticket_artifacts/`:
+    `Ticket - AethericRift Philosophical Context and End-State Model.md`,
+    `Ticket - AethericRift Implementation Contract.md` and
+    `Ticket - Workstation Codegen Guardrails and Capability Manifest.md`
+- Here, in `context_compass/tickets/epics/completed/`:
+  `2026-04-02_rift_profile_surface_and_access_model_epic.md`,
+  `2026-04-10_rift_access_modes_static_capability_dynamic_epic.md` and
+  `2026-04-12_capability_rift_space_runtime_model_epic.md`
+- The users' guide, `docs/expert/agent-rooms.md`.
+
+What this design takes from them: a room is a surface for what may be done, and no sandbox; objects that are handed
+out aren't wrapped in proxies; a code room is where an agent builds things.
+
+## What each room is for, as the owner describes it (2026-12-30)
+
+- **Static:** a restricted surface onto a running system, to look and to call a little. The lowest risk.
+- **Capability:** more open, with creating objects and scopes.
+- **Code:** the rich way to work with objects, as from a shell, and the layer between several worlds. A world separates
+  concerns, and what is bound in it fences what can be created there.
+- **All of them** are live, and are used from a command line or an API, with an agent inside.
