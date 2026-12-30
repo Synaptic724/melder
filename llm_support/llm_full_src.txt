@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 826fcfbcb37fa3898ad002e54396ac92a2d3c5388afa2b18ea28288d7bd930c9
+SOURCE FINGERPRINT: 2b1e94b9a122ac715e55704f4573bbb746d94edaaa6ad316b06f150e181edc9a
 FILE COUNT: 607
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 92cbd10ff918689a8cb93b05234538479d5d51545b649ac6103c4ffefc0efaf9
+CONTENT SHA256: 2504a6756627bc1fc581513a8db4af6295b303f6b219d62d4ba83868d80bca9e
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8392"
+__version__ = "0.2.8393"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -12145,7 +12145,7 @@ END FILE: src/melder/aether/aetheric_frame/aetheric_frame_configuration.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/conduit_cloud.py
-CONTENT SHA256: 3f2a1f646fd24f2b7e562818eaea45d7ac719ad6889fd3532892ec3154414d4e
+CONTENT SHA256: c595a6e7580946ff09d283a0270f6888d7dd6bce467a58436c0475a750a7e2ff
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -12951,12 +12951,19 @@ class ConduitCloud(Cleanable):
             conduit = self._named_conduits.get(name)
             return None if conduit is None else conduit._id
 
-    def create_cluster(self, cluster_name: str) -> None:
+    def create_cluster(self, cluster_name: str, *, share_everything: bool = False) -> None:
         """
         Create one frame-local conduit cluster.
 
+        Contract:
+            - A default cluster shares each member's `unique_per_conduit_cluster` spells, and what they need.
+            - With `share_everything`, every member has everything that each other member owns, and later spells,
+              without linking them: a join links them and borrows all by index both ways, and a leave takes it back
+              (#584). `add_and_share_spell` and `remove_and_strip_spell` are refused on it; block a spell instead.
+
         Args:
             cluster_name (str): New cluster name.
+            share_everything (bool): Whether the members share everything they own.
 
         Raises:
             ValueError: If the cluster already exists.
@@ -12977,6 +12984,7 @@ class ConduitCloud(Cleanable):
                 self._name,
                 self._devops_information_registry,
                 leave_register=self._leave_register,
+                share_everything=share_everything,
             )
             self._conduit_clusters[cluster_name] = cluster
             self._cluster_names_by_id[cluster.id] = cluster_name
@@ -13105,6 +13113,10 @@ class ConduitCloud(Cleanable):
             - Refused by frame posture when cluster operations are disabled, and
               refused for any conduit that is not NORMAL - lesser and pooled conduits
               cannot join.
+            - A `block_all` conduit joins only a cluster that shares everything: it
+              lends what it whitelists and gets what the others give (#584).
+            - A join of a sharing cluster that can't give something still adds the
+              member, and raises at its end, naming who didn't get what.
 
         Threading:
             Reserves the conduit id under `self._lock` after checking pending
@@ -13120,21 +13132,49 @@ class ConduitCloud(Cleanable):
         Raises:
             RuntimeError: If the cloud has been cleaned, frame posture refuses
                 clusters, or the conduit is not normal, or the cluster is being
-                deleted (GitHub #549), with nothing changed.
+                deleted (GitHub #549), with nothing changed; or, with the member
+                added, when a sharing cluster couldn't give it something (#584).
             ValueError: If the cluster does not exist or the conduit is already
                 in a cluster, including the target cluster.
 
         Returns:
             None.
         """
+        refused = self._add_conduit_to_cluster(conduit, cluster_name, link_members=True)
+        if refused:
+            raise RuntimeError(
+                f"Conduit '{conduit.name}' joined cluster '{cluster_name}', but not everything was shared: "
+                + "; ".join(refused) + "."
+            )
+
+    def _add_conduit_to_cluster(self, conduit: Conduit, cluster_name: str, *, link_members: bool) -> List[str]:
+        """
+        Internal
+
+        Join one conduit to one cluster, as `add_conduit_to_cluster` promises, and say what a sharing cluster
+        couldn't give.
+
+        Args:
+            conduit (Conduit): Conduit to add.
+            cluster_name (str): Target cluster.
+            link_members (bool): Whether a sharing cluster links the joiner with the members. A load passes False,
+                since it has replayed the saved links and makes no other (#584).
+
+        Returns:
+            List[str]: One line for each thing that wasn't shared; [] when all was, and for a default cluster.
+
+        Raises:
+            RuntimeError, ValueError: As `add_conduit_to_cluster` raises before anything changes.
+        """
         self.check_cleaned()
         self._assert_cluster_operations_allowed()
         with self._lock:
             cluster = self._get_cluster(cluster_name)
             self._assert_normal_conduit(conduit)
-            # A `block_all` conduit takes part in no contract, so it joins no cluster (#422). Read under the
-            # Cloud lock, which `set_new_policy("block_all")` holds while it looks for a membership.
-            if conduit.policy is Policies.block_all:
+            # A `block_all` conduit takes part in no contract, so it joins no default cluster (#422). Read under the
+            # Cloud lock, which `set_new_policy("block_all")` holds while it looks for a membership. A cluster that
+            # shares everything takes it (#584).
+            if conduit.policy is Policies.block_all and not cluster.share_everything:
                 raise RuntimeError(
                     f"Conduit {conduit.id} has policy block_all, which takes part in no contract, so it joins "
                     f"no cluster. Set another policy first."
@@ -13155,7 +13195,7 @@ class ConduitCloud(Cleanable):
             # One counted change: a deletion waits for the whole join, and a later one is refused (GitHub #549).
             with cluster._change("join the cluster"):
                 cluster.add_member(conduit.id)
-                cluster.handle_join(conduit)
+                return cluster.handle_join(conduit, link_members=link_members)
         finally:
             with self._lock:
                 self._pending_cluster_admissions.discard(conduit.id)
@@ -36410,7 +36450,7 @@ END FILE: src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_sys
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py
-CONTENT SHA256: 0a29481e95cdfe9a2539a045d63213fc146646b561537cdc5ff71f3cd6d28b2c
+CONTENT SHA256: cc7b1a66ce2f286e2a8722ea0c60ee30d990472fc173204c376cc97be5723ae1
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -36585,6 +36625,13 @@ class SpellSystemStates(Cleanable):
         "_non_resolvable_index_ids",
         "_late_bind_thread_by_spell_id",
     ]
+
+    # The watch key prefix of a single need that one provider answers: only a borrowed copy, which may give it a second
+    # one, announces it (#581). The NUL keeps it apart from every frame key.
+    _single_need_watch: ClassVar[str] = "\x00single:"
+    # The watch key prefix of a need that two providers make ambiguous: a borrowed copy that leaves announces only
+    # this, so that no other consumer is checked again for it (#581).
+    _ambiguous_need_watch: ClassVar[str] = "\x00ambiguous:"
 
     def __init__(
             self,
@@ -38447,6 +38494,8 @@ class SpellSystemStates(Cleanable):
             spellbook_id: str,
             frame_keys: Iterable[str],
             change_reason: Optional[SpellStateChangeReason] = None,
+            borrowed_copy: bool = False,
+            departed_copy: bool = False,
     ) -> Set[str]:
         """
         Mark collection and OVERRIDE_REQUIRED consumers dirty within one Spellbook.
@@ -38467,6 +38516,13 @@ class SpellSystemStates(Cleanable):
                 Frame keys whose collection memberships changed.
             change_reason:
                 Optional change reason override; defaults to dependencies_changed.
+            borrowed_copy:
+                A borrowed copy arrived under these keys. It may give a single need a second provider, so the consumers
+                whose single need one provider answers are marked too, and their next meld raises for two (#581). A
+                member's own late bind doesn't: a need that works keeps its provider.
+            departed_copy:
+                A borrowed copy under these keys left. Only the consumers that two providers made ambiguous are marked,
+                so that one of them works again (#581).
         Contract:
             - Fan-out is limited to the owning spellbook scope.
             - Each impacted spell index is marked through
@@ -38482,6 +38538,10 @@ class SpellSystemStates(Cleanable):
         frame_key_set = {key for key in frame_keys if key}
         if not frame_key_set:
             return impacted
+        if borrowed_copy:
+            frame_key_set |= {self._single_need_watch + key for key in frame_key_set}
+        if departed_copy:
+            frame_key_set = {self._ambiguous_need_watch + key for key in frame_key_set}
 
         if change_reason is None:
             change_reason = SpellStateChangeReason.dependencies_changed
@@ -38873,6 +38933,12 @@ class SpellSystemStates(Cleanable):
         Contract:
             - NORMAL collection sockets, OVERRIDE_REQUIRED inputs and
               UNRESOLVED_INPUT inputs participate.
+            - A NORMAL single socket is watched under its expected type's frame key
+              behind the single-need prefix, which only a borrowed copy announces
+              (`mark_collection_dependents_dirty(borrowed_copy=True)`, #581).
+            - An AMBIGUOUS_INPUT socket is watched behind the ambiguous-need prefix as
+              well, which only a departing borrowed copy announces
+              (`departed_copy=True`, #581).
             - Required and unresolved inputs are watched without creating
               construction dependency edges.
             - An UNRESOLVED_INPUT socket is watched under its expected type's frame
@@ -38897,6 +38963,10 @@ class SpellSystemStates(Cleanable):
         if topology is None:
             return frames
         for socket in topology.iter_sockets():
+            if socket.socket_kind is SocketKind.NORMAL and not socket.is_collection:
+                if socket.dependency_key is not None:
+                    frames.add(self._single_need_watch + socket.dependency_key[0])
+                continue
             if (
                     socket.socket_kind is not SocketKind.OVERRIDE_REQUIRED
                     and socket.socket_kind is not SocketKind.UNRESOLVED_INPUT
@@ -38907,6 +38977,8 @@ class SpellSystemStates(Cleanable):
             if socket.dependency_key is None:
                 continue
             frames.add(socket.dependency_key[0])
+            if socket.socket_kind is SocketKind.AMBIGUOUS_INPUT:
+                frames.add(self._ambiguous_need_watch + socket.dependency_key[0])
             if socket.socket_kind is SocketKind.UNRESOLVED_INPUT:
                 frames.update(socket.hidden_frame_keys)
         return frames
@@ -59111,7 +59183,7 @@ END FILE: src/melder/aether/conduit/conduit.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_cluster.py
-CONTENT SHA256: 3cc3b211f2da2604b33b5663d13829d7711a740b834ab549fedc7f4270f5d1a5
+CONTENT SHA256: 011447e8e9cfaa6e4f6735462d3b6cdc41e7e3752911bcba8eb8ef4b5468e66b
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -59193,6 +59265,21 @@ class ConduitCluster(Cleanable):
     A share that is on its way while a conduit leaves, or while the cluster ends,
     looks inside its own change whether both are still members, and lends nothing
     when they aren't.
+
+    ==================================================================
+    A CLUSTER THAT SHARES EVERYTHING (`share_everything=True`, #584)
+    ==================================================================
+    Its members get every spell that each other member owns, and later ones,
+    without anybody linking them: a join links the newcomer with each member,
+    in a direction that both link policies allow, and switches borrow all by
+    index on both ways, as the cluster's own switch. So late binds, notches,
+    transfers and blocks reach members as borrow all does, what a member
+    borrows by hand stays its own, and `stop_borrowing_all` doesn't end the
+    cluster's. A join that can't give something still adds the member, and
+    says what it couldn't give. A leave, and the cluster's end, take back
+    what it brought, let go of what was built with that, and end the links the
+    cluster made once nothing is left on them. Sharing or stripping one spell
+    is refused: block it instead. Root sharing (layer 1) is not used.
 
     ==================================================================
     LAYER 2 - The cluster's team store, served through an elected leader
@@ -59348,6 +59435,7 @@ class ConduitCluster(Cleanable):
         "_team_store",
         "_state_changed",
         "_changing_threads",
+        "share_everything",
     ]
 
     def __init__(
@@ -59358,6 +59446,7 @@ class ConduitCluster(Cleanable):
             devops_information_registry: DevopsInformationRegistry,
             auto_link_dependencies: bool = True,
             leave_register: Optional[Callable[[ConduitCluster], bool]] = None,
+            share_everything: bool = False,
     ):
         """
         Initialize a cluster container.
@@ -59374,6 +59463,8 @@ class ConduitCluster(Cleanable):
                 What takes this cluster off the cloud that lists it, borrowed from
                 that cloud. It returns False when that cloud has ended. None for a
                 cluster that no cloud lists.
+            share_everything:
+                Whether the members have everything that each other member owns (#584).
 
         Contract:
             - Builds the cluster's team store (owner and scope id = the cluster
@@ -59403,6 +59494,7 @@ class ConduitCluster(Cleanable):
         self.members: Set[str] = set()
         self.shared_spells: Dict[str, Set[SpellIndex]] = {}
         self.auto_link_dependencies: bool = auto_link_dependencies
+        self.share_everything: bool = share_everything
         self._devops_identity: DevopsIdentity = DevopsIdentity(
             owner_kind="conduit_cluster",
             owner_id=self._id,
@@ -59610,6 +59702,8 @@ class ConduitCluster(Cleanable):
             - Holds every member in one CLUSTER_LEAVE transaction, as a leave does.
             - Each member gives back whatever carries this cluster's mark, over all its
               links (`ConduitWard._give_back_shares`).
+            - A sharing cluster also lets go of what each member built with what goes back,
+              and ends the links it made once they're empty (#584).
             - Afterward, nobody is a member, neither here nor in the DevOps index. So a
               share that has waited for this change lends nothing (`share_to_borrower`).
             - A member that has ended meanwhile has left by itself, and is passed over.
@@ -59643,10 +59737,15 @@ class ConduitCluster(Cleanable):
             # Looked up again: until this change was admitted, a member may have left, or ended.
             with self._lock:
                 member_ids = tuple(sorted(self.members))
-            for member_id in member_ids:
-                member = self._registry.get(member_id)
-                if member is not None:
-                    member._conduit_ward._give_back_shares(self._mark())
+            members = [member for member in map(self._registry.get, member_ids) if member is not None]
+            for member in members:
+                gone = member._conduit_ward._give_back_shares(self._mark())
+                if self.share_everything:
+                    member._conduit_ward._drop_built_with(gone)
+            if self.share_everything:
+                for position, member in enumerate(members):
+                    for peer in members[position + 1:]:
+                        member._conduit_ward._end_cluster_link(peer, self._name)
             with self._lock:
                 self.shared_spells.clear()
                 for member_id in tuple(self.members):
@@ -59724,6 +59823,7 @@ class ConduitCluster(Cleanable):
             self._devops_identity.cleanup()
             del self.master_conduit_id
             del self.auto_link_dependencies
+            del self.share_everything
             del self._devops_information_registry
             del self._devops_identity
             del self._registry
@@ -59776,6 +59876,7 @@ class ConduitCluster(Cleanable):
                     frame_name=self._aetheric_frame_name,
                     member_conduit_ids=sorted(self.members),
                     leader_conduit_id=self.master_conduit_id,
+                    share_everything=self.share_everything,
                     shared_spells=[
                         {
                             "owner_conduit_id": owner_id,
@@ -59914,7 +60015,7 @@ class ConduitCluster(Cleanable):
     # ------------------------------------------------------------------
     # Share helpers (operate on live conduit objects)
     # ------------------------------------------------------------------
-    def handle_join(self, conduit: Conduit) -> None:
+    def handle_join(self, conduit: Conduit, *, link_members: bool = True) -> List[str]:
         """
         Add a member and auto-share all roots between the new member and existing peers.
 
@@ -59924,12 +60025,17 @@ class ConduitCluster(Cleanable):
               new member.
             - Shares roots in both directions between the joiner and each
               existing peer.
+            - A sharing cluster instead links the joiner with each peer and has the two
+              borrow all of each other (`_share_everything_with`, #584).
 
         Args:
             conduit: The conduit joining the cluster.
+            link_members: Whether a sharing cluster links the joiner; a load passes
+                False, since the saved links are there already.
 
         Returns:
-            None
+            List[str]: One line for each thing that a sharing cluster couldn't give;
+                [] for a default cluster.
         """
         self.check_cleaned()
         self._assert_normal_conduit(conduit)
@@ -59948,10 +60054,21 @@ class ConduitCluster(Cleanable):
             },
         )
         succeeded = False
+        refused: List[str] = []
         try:
             with self._lock:
                 self.members.add(conduit._id)
                 member_ids = set(self.members)
+
+            if self.share_everything:
+                peers = [
+                    peer for peer in map(self._resolve_conduit_by_id, sorted(member_ids - {conduit._id}))
+                    if peer is not None
+                ]
+                refused = self._share_everything_with(conduit, peers, link_members=link_members)
+                self.bind_member(conduit)
+                succeeded = True
+                return refused
 
             # Refresh registry for all members (including the new one).
             for member_id in member_ids:
@@ -59977,11 +60094,50 @@ class ConduitCluster(Cleanable):
             # an elected leader (join INTO a live cluster). No-op while inert.
             self.bind_member(conduit)
             succeeded = True
+            return refused
         finally:
             mediator.end_transaction(
                 expected_type=ChangeTransactionType.CLUSTER_JOIN,
                 success=succeeded,
             )
+
+    def _share_everything_with(
+            self,
+            conduit: Conduit,
+            peers: List[Conduit],
+            *,
+            link_members: bool,
+    ) -> List[str]:
+        """
+        Internal
+
+        Link a joiner of a sharing cluster with each member, and have the two borrow all of each other (#584).
+
+        Args:
+            conduit: The joiner.
+            peers: The other members.
+            link_members: Whether to link pairs that aren't linked; a load passes False.
+
+        Returns:
+            List[str]: One line for each thing that couldn't be given.
+
+        Threading:
+            Runs inside the join's held window over every member.
+        """
+        refused: List[str] = []
+        ward = conduit._conduit_ward
+        for peer in peers:
+            if link_members and not ward._link_for_cluster(peer, self._name):
+                refused.append(
+                    f"'{conduit._name}' and '{peer._name}' can't be linked, since their link policies allow neither "
+                    "direction, so neither gets the other's spells"
+                )
+                continue
+            if ward._find_contract(peer) is None:
+                continue
+            refused += ward._share_all(peer, self._name)
+            refused += peer._conduit_ward._share_all(conduit, self._name)
+        return refused
 
     def handle_leave(self, conduit: Conduit) -> None:
         """
@@ -60053,6 +60209,12 @@ class ConduitCluster(Cleanable):
                 if peer is not None:
                     peers.append(peer)
 
+            if self.share_everything:
+                self._take_back_from_leaver(conduit, peers)
+                self.unbind_member(conduit)
+                succeeded = True
+                return
+
             # Tear down shared roots in both directions. The unshares run WITHOUT
             # their own cluster_link transactions: the CLUSTER_LEAVE seal already
             # holds every involved conduit, so a nested cluster_link (a different
@@ -60077,6 +60239,39 @@ class ConduitCluster(Cleanable):
                 expected_type=ChangeTransactionType.CLUSTER_LEAVE,
                 success=succeeded,
             )
+
+    def _take_back_from_leaver(self, conduit: Conduit, peers: List[Conduit]) -> None:
+        """
+        Internal
+
+        Take back both ways what a sharing cluster lent between a leaver and the other members (#584).
+
+        Contract:
+            - Each peer gives back what the leaver's spells brought it, and the leaver everything the cluster lent it.
+            - Each lets go of what it built with that (row 6 of the design), also in the cluster's team store.
+            - A link the cluster made between the leaver and a peer ends once nothing is left on it; one made by hand
+              stays.
+
+        Args:
+            conduit: The leaver.
+            peers: The members that stay.
+
+        Returns:
+            None.
+
+        Threading:
+            Runs inside the leave's held window over every member.
+        """
+        built: Set[str] = set()
+        for peer in peers:
+            built |= peer._conduit_ward._drop_built_with(
+                peer._conduit_ward._give_back_shares(self._mark(conduit._id))
+            )
+        built |= conduit._conduit_ward._drop_built_with(conduit._conduit_ward._give_back_shares(self._mark()))
+        for spell_id in built:
+            self._team_store.let_go_of_spell_creations(spell_id)
+        for peer in peers:
+            conduit._conduit_ward._end_cluster_link(peer, self._name)
 
     def release_member(self, conduit: Conduit) -> None:
         """
@@ -60561,6 +60756,9 @@ class ConduitCluster(Cleanable):
         with self._change("refresh its shares"):
             self.check_cleaned()
             self._assert_normal_conduit(conduit)
+            if self.share_everything:
+                # Borrow all lends what a member gets as it gets it, and what a lifted block opens (#584).
+                return
             with self._lock:
                 member_ids = set(self.members)
             self.refresh_shareable_roots(conduit)
@@ -60598,6 +60796,7 @@ class ConduitCluster(Cleanable):
             None.
         """
         self.check_cleaned()
+        self._assert_shares_one_spell_at_a_time()
         self._assert_normal_conduit(owner)
         owner_id = owner._id
         self.add_shared_spell(owner_id, spell.spell_index)
@@ -60649,6 +60848,7 @@ class ConduitCluster(Cleanable):
             None.
         """
         self.check_cleaned()
+        self._assert_shares_one_spell_at_a_time()
         self._assert_normal_conduit(owner)
         owner_id = owner._id
         self.remove_shared_spell(owner_id, spell.spell_index)
@@ -60691,6 +60891,21 @@ class ConduitCluster(Cleanable):
                         )
                 except Exception:
                     continue
+
+    def _assert_shares_one_spell_at_a_time(self) -> None:
+        """
+        Internal
+
+        Refuse sharing or stripping one spell in a cluster that shares everything (#584).
+
+        Raises:
+            RuntimeError: When the cluster shares everything.
+        """
+        if self.share_everything:
+            raise RuntimeError(
+                f"Cluster '{self._name}' shares everything its members own, so one spell is neither shared nor "
+                "stripped by itself. Block it on the conduit that owns it instead (Conduit.block_spells)."
+            )
 
     def share_to_borrower(
             self,
@@ -60936,6 +61151,7 @@ class ConduitCluster(Cleanable):
             }
             return {
                 "name": self._name,
+                "share_everything": self.share_everything,
                 "auto_link_dependencies": self.auto_link_dependencies,
                 "members": list(self.members),
                 "shared_spells": shared_summary,
@@ -61246,7 +61462,7 @@ END FILE: src/melder/aether/conduit/conduit_state/conduit_state.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/conduit_ward.py
-CONTENT SHA256: 6b7cbbb1d5b12fb11b2e95f51e1bdbc99e3bc6eba7bd3fcfcf4211d0800c52a2
+CONTENT SHA256: 16b7027441fbe7737d47c5b6ef18270e527056c4ebe73b468fb5da0f5bc7ac70
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -62200,6 +62416,7 @@ class ConduitWard(Cleanable):
             linked = self._find_contract(target_conduit)
             if linked is not None:
                 linked._made_by_a_pull = False
+                linked._made_by_cluster = None
                 return True
             return self._create_new_contract(target_conduit)
 
@@ -62212,7 +62429,7 @@ class ConduitWard(Cleanable):
         return False
 
 
-    def _create_new_contract(self, target_conduit: Conduit) -> bool:
+    def _create_new_contract(self, target_conduit: Conduit, *, for_cluster: bool = False) -> bool:
         """
         Internal
 
@@ -62222,6 +62439,7 @@ class ConduitWard(Cleanable):
 
         Args:
             target_conduit (Conduit): The conduit to link with.
+            for_cluster (bool): A sharing cluster links its members, so a `block_all` one is linked too (#584).
 
         Returns:
             bool: True if the contract was created successfully.
@@ -62254,7 +62472,9 @@ class ConduitWard(Cleanable):
             # A `block_all` conduit takes part in no contract (#422) unless it whitelists something, which it then lends
             # over the link (#569). Read under both ward locks, so that no `set_new_policy` comes between this and the
             # publication.
-            for ward in (ward_a, ward_b):
+            # A sharing cluster links every member: a `block_all` one lends what it whitelists and borrows what the
+            # others give, over such a link (#584).
+            for ward in (() if for_cluster else (ward_a, ward_b)):
                 if ward._policy == Policies.block_all and not ward._lends_something_whitelisted():
                     self._logger.error(
                         "link: a side has policy block_all",
@@ -64114,9 +64334,11 @@ class ConduitWard(Cleanable):
         # window, so the mediator does not order it against them (cross_object_lock_gaps, 0.2.8231).
         with self._lock:
             for contract in self._contracts.values():
-                borrowers_of_all = borrowers_of_all or bool(contract._get_borrow_all_map(self))
+                borrowers_of_all = borrowers_of_all or bool(
+                    contract._get_borrow_all_map(self) or contract._get_cluster_all_map(self)
+                )
                 index_detail = contract._get_index_detail_map(self).get(index_id)
-                if index_detail is None or BorrowAllWay.indexes.mark in index_detail.sources:
+                if index_detail is None or any(map(BorrowAllWay.is_mark, index_detail.sources)):
                     continue
                 granted = self._permission_for_version(member_spell, index_detail.permissions)
                 if granted is not None:
@@ -64640,7 +64862,8 @@ class ConduitWard(Cleanable):
         """
         Internal
 
-        Refuse giving a loan back by hand while borrow all is on for its lender (#565).
+        Refuse giving a loan back by hand while borrow all is on for its lender (#565), or while a sharing cluster
+        shares all of the lender with this conduit (#584).
 
         Args:
             conduit: The lender, or give `conduit_id`.
@@ -64648,18 +64871,24 @@ class ConduitWard(Cleanable):
             aetheric_frame: The frame to resolve the lender in.
 
         Raises:
-            RuntimeError: While a way is on; the message says to stop borrowing all first. A missing link is left
-                to the removal, which reports it.
+            RuntimeError: While a way is on; the message says to stop borrowing all first, or for a sharing cluster to
+                leave it or to block the spell. A missing link is left to the removal, which reports it.
         """
         conduit_id, conduit = self._check_conduit_id_and_conduit(conduit, conduit_id, aetheric_frame)
         contract = self._find_contract_by_id(conduit_id)
         if contract is None:
             return
         with contract._lock:
+            clusters = list(contract._get_cluster_all_map(conduit._conduit_ward))
             switched = contract._get_borrow_all_map(conduit._conduit_ward)
-            if not switched:
+            if not switched and not clusters:
                 return
             ways = ", ".join(way.value for way in switched)
+        if clusters:
+            raise RuntimeError(
+                f"Cluster '{clusters[0]}' shares all of conduit '{conduit_id}' with this one, so nothing of it can be "
+                "given back on its own. Leave the cluster, or block it on the conduit that owns it."
+            )
         raise RuntimeError(
             f"This conduit borrows all from conduit '{conduit_id}' (by {ways}), so nothing of it can be given back "
             "on its own. Call stop_borrowing_all first."
@@ -64687,7 +64916,8 @@ class ConduitWard(Cleanable):
         """
         Internal
 
-        Lend versions that this conduit has just got to every conduit that borrows all from it (#565).
+        Lend versions that this conduit has just got to every conduit that borrows all from it (#565), by hand or
+        for a sharing cluster (#584).
 
         Each borrower takes them the way it borrows all: the version's SpellIndex, or the version by its own id. A
         loan that fails is reported and the others go on, as the versions are this conduit's already.
@@ -64708,7 +64938,7 @@ class ConduitWard(Cleanable):
             borrowers = [
                 (contract, contract._get_peer(self))
                 for contract in self._contracts.values()
-                if contract._get_borrow_all_map(self)
+                if contract._get_borrow_all_map(self) or contract._get_cluster_all_map(self)
             ]
         refused: List[str] = []
         for contract, borrower_ward in borrowers:
@@ -64760,7 +64990,8 @@ class ConduitWard(Cleanable):
         """
         Internal
 
-        Take a version that the lender has, under each way that this ward borrows all from it (#565).
+        Take a version that the lender has, under each way that this ward borrows all from it (#565), by hand or for a
+        sharing cluster (#584).
 
         Args:
             contract: The link to the lender.
@@ -64776,8 +65007,11 @@ class ConduitWard(Cleanable):
             if contract._cleaned:
                 return
             switched = dict(contract._get_borrow_all_map(lender_ward))
+            clusters = dict(contract._get_cluster_all_map(lender_ward))
         for way, permission in switched.items():
             self._lend_under_way(contract, lender_ward, spell, way, permission)
+        for cluster_name, permission in clusters.items():
+            self._lend_under_way(contract, lender_ward, spell, BorrowAllWay.indexes, permission, cluster_name)
 
     def _lend_under_way(
             self,
@@ -64786,6 +65020,7 @@ class ConduitWard(Cleanable):
             spell: Spell,
             way: BorrowAllWay,
             permission: Permissions,
+            cluster_name: Optional[str] = None,
     ) -> None:
         """
         Internal
@@ -64798,13 +65033,42 @@ class ConduitWard(Cleanable):
             spell: A version that the lender owns.
             way: The way.
             permission: The permission that way asks for.
+            cluster_name: The sharing cluster that the way is on for; None for a switch by hand.
         """
         if way is BorrowAllWay.indexes:
-            self._lend_index_under_all(contract, lender_ward, spell.spell_index, permission)
+            self._lend_index_under_all(contract, lender_ward, spell.spell_index, permission, cluster_name)
             return
         granted = lender_ward._permission_for_version(spell, permission, lower_allowed=True)
         if granted is not None:
-            self._lend_version(contract, lender_ward, spell, granted, way)
+            self._lend_version(contract, lender_ward, spell, granted, way, cluster_name)
+
+    @staticmethod
+    def _switched_mark(contract: Contract, lender_ward: "ConduitWard", way: BorrowAllWay,
+                       cluster_name: Optional[str]) -> Optional[str]:
+        """
+        Internal
+
+        Return the reason that a loan under one switch carries, while that switch is on.
+
+        Args:
+            contract: The link to the lender.
+            lender_ward: The lender's ward.
+            way: The way.
+            cluster_name: The sharing cluster that the way is on for; None for a switch by hand.
+
+        Returns:
+            Optional[str]: The mark, or None when the switch is off or the link has ended.
+
+        Threading:
+            The caller holds the contract lock.
+        """
+        if contract._cleaned:
+            return None
+        if cluster_name is None:
+            return way.mark if way in contract._get_borrow_all_map(lender_ward) else None
+        if cluster_name not in contract._get_cluster_all_map(lender_ward):
+            return None
+        return BorrowAllWay.cluster_mark(cluster_name, lender_ward._conduit._id)
 
     def _lend_index_under_all(
             self,
@@ -64812,6 +65076,7 @@ class ConduitWard(Cleanable):
             lender_ward: "ConduitWard",
             index: SpellIndex,
             permission: Permissions,
+            cluster_name: Optional[str] = None,
     ) -> None:
         """
         Internal
@@ -64826,17 +65091,19 @@ class ConduitWard(Cleanable):
             lender_ward: The lender's ward.
             index: The lender's SpellIndex.
             permission: The permission borrow all asks for.
+            cluster_name: The sharing cluster that borrow all is on for; None for a switch by hand.
         """
         way = BorrowAllWay.indexes
         with self._lock:
             if self._cleaned:
                 return
             with contract._lock:
-                if contract._cleaned or way not in contract._get_borrow_all_map(lender_ward):
+                mark = self._switched_mark(contract, lender_ward, way, cluster_name)
+                if mark is None:
                     return
                 held = contract._get_index_detail_map(lender_ward).get(index.id)
                 if held is not None:
-                    held.add_source(way.mark)
+                    held.add_source(mark)
                 else:
                     contract._add_index(lender_ward, IndexDetail(
                         spell_index=index,
@@ -64844,7 +65111,7 @@ class ConduitWard(Cleanable):
                         permissions=permission,
                         contract_type=ContractTypes.received,
                         reason=DetailReason.manual,
-                        sources={way.mark},
+                        sources={mark},
                     ))
             self._conduit._spellbook._add_contracted_index(index)
         lender_book = lender_ward._conduit._spellbook
@@ -64854,7 +65121,7 @@ class ConduitWard(Cleanable):
                 continue
             granted = lender_ward._permission_for_version(member, permission, lower_allowed=True)
             if granted is not None:
-                self._lend_version(contract, lender_ward, member, granted, way)
+                self._lend_version(contract, lender_ward, member, granted, way, cluster_name)
 
     def _lend_version(
             self,
@@ -64863,6 +65130,7 @@ class ConduitWard(Cleanable):
             spell: Spell,
             permission: Permissions,
             way: BorrowAllWay,
+            cluster_name: Optional[str] = None,
     ) -> None:
         """
         Internal
@@ -64878,6 +65146,7 @@ class ConduitWard(Cleanable):
             spell: The version.
             permission: What the loan grants.
             way: The way it comes by.
+            cluster_name: The sharing cluster that the way is on for; None for a switch by hand.
 
         Raises:
             RuntimeError: When the Book refuses the copy; the Detail is taken back.
@@ -64891,14 +65160,15 @@ class ConduitWard(Cleanable):
             if self._cleaned:
                 return
             with contract._lock:
-                if contract._cleaned or way not in contract._get_borrow_all_map(lender_ward):
+                mark = self._switched_mark(contract, lender_ward, way, cluster_name)
+                if mark is None:
                     return
                 held = contract._get_detail_map(lender_ward).get(spell.spell_id)
                 if held is not None:
-                    held.add_source(way.mark)
+                    held.add_source(mark)
                     return
                 detail = self._create_detail(
-                    spell, permission, ContractTypes.received, reason=DetailReason.manual, root_spell_id=way.mark,
+                    spell, permission, ContractTypes.received, reason=DetailReason.manual, root_spell_id=mark,
                 )
                 contract._add(lender_ward, detail)
             book = self._conduit._spellbook
@@ -65143,7 +65413,10 @@ class ConduitWard(Cleanable):
         """
         Determine if a contract has any remaining details, or borrow all on, on either side.
         """
-        return not (contract._details_a or contract._details_b or contract._borrow_all_a or contract._borrow_all_b)
+        return not (
+            contract._details_a or contract._details_b or contract._borrow_all_a or contract._borrow_all_b
+            or contract._cluster_all_a or contract._cluster_all_b
+        )
 
     def _remove_root_from_contracts(
             self,
@@ -65314,7 +65587,166 @@ class ConduitWard(Cleanable):
             "failed": failed_contract_ids,
         }
 
-    def _give_back_shares(self, mark: str, cut_from: Collection[str] = ()) -> None:
+    def _link_for_cluster(self, target_conduit: Conduit, cluster_name: str) -> bool:
+        """
+        Internal
+
+        Link this conduit and another one for a sharing cluster, in a direction that both link policies allow (#584).
+
+        Contract:
+            - A link that exists stays as it is, made by whoever made it.
+            - A new link starts from this conduit when it may start one and the other accepts it, else from the other;
+              it is marked as the cluster's, and ends once a leave or the cluster's end has emptied it.
+            - A `block_all` conduit is linked too: it lends what it whitelists and borrows what the others give.
+            - A new link is recorded and published as `Conduit.link` records one; the link hooks don't fire, as they
+              don't for a link that a pull makes.
+
+        Args:
+            target_conduit (Conduit): The other member.
+            cluster_name (str): The cluster.
+
+        Returns:
+            bool: False when neither direction is allowed, and nothing changed.
+
+        Raises:
+            RuntimeError: As `_create_new_contract` raises.
+
+        Threading:
+            The caller holds the cluster's change window over both conduits.
+        """
+        self.check_cleaned()
+        if self._find_contract(target_conduit) is not None:
+            return True
+        target_ward = target_conduit._conduit_ward
+        for start, end in ((self, target_ward), (target_ward, self)):
+            if start._policy != Policies.inbound_only and end._policy != Policies.outbound_only:
+                start._create_new_contract(end._conduit, for_cluster=True)
+                contract = start._find_contract(end._conduit)
+                contract._made_by_cluster = cluster_name
+                start._conduit._emit_conduit_twin()
+                start._emit_contract_record(contract)
+                start._conduit._publish_conduit_record_to_nexus()
+                end._conduit._publish_conduit_record_to_nexus()
+                return True
+        return False
+
+    def _share_all(self, lender_conduit: Conduit, cluster_name: str) -> List[str]:
+        """
+        Internal
+
+        Borrow all of a linked member by index, as the sharing cluster's own switch (#584).
+
+        Contract:
+            - Every index that the lender owns is lent with `create`, and later ones as borrow all does; a blocked
+              version stays out, and a `read` spell comes as `read`.
+            - Beside a borrow all by hand, which `stop_borrowing_all` ends and this switch doesn't.
+            - A spell that can't be lent doesn't stop the others.
+
+        Args:
+            lender_conduit (Conduit): A member that this conduit is linked to.
+            cluster_name (str): The cluster.
+
+        Returns:
+            List[str]: One line for each spell that couldn't be lent; [] when all went.
+
+        Raises:
+            RuntimeError: Without a link to the member.
+
+        Threading:
+            The caller holds the cluster's change window over both conduits.
+        """
+        self.check_cleaned()
+        contract = self._find_contract(lender_conduit)
+        if contract is None:
+            raise RuntimeError(f"No link to conduit '{lender_conduit._name}' to share over.")
+        lender_ward = lender_conduit._conduit_ward
+        with self._lock:
+            with contract._lock:
+                contract._get_cluster_all_map(lender_ward)[cluster_name] = Permissions.create
+        refused: List[str] = []
+        for spell in {spell.spell_index.id: spell for spell in lender_ward._owned_versions()}.values():
+            try:
+                self._lend_index_under_all(contract, lender_ward, spell.spell_index, Permissions.create, cluster_name)
+            except (RuntimeError, ValueError, KeyError) as error:
+                refused.append(
+                    f"'{spell.spell_name}' of conduit '{lender_conduit._name}' to conduit "
+                    f"'{self._conduit._name}': {error}"
+                )
+        self._emit_contract_record(contract)
+        return refused
+
+    def _end_cluster_link(self, peer_conduit: Conduit, cluster_name: str) -> None:
+        """
+        Internal
+
+        Once a leave or the cluster's end has taken back what a sharing cluster lent over a link, end the link if the
+        cluster made it and nothing is left on it, else make it an ordinary link (#584).
+
+        Args:
+            peer_conduit (Conduit): The other side.
+            cluster_name (str): The cluster.
+
+        Returns:
+            None.
+
+        Threading:
+            The caller holds the cluster's change window over both conduits.
+        """
+        contract = self._find_contract(peer_conduit)
+        if contract is None:
+            return
+        with contract._lock:
+            if contract._made_by_cluster != cluster_name:
+                return
+            empty = self._is_contract_empty(contract)
+            if not empty:
+                contract._made_by_cluster = None
+        if empty:
+            self._remove_contract(peer_conduit)
+            self._conduit._publish_conduit_record_to_nexus()
+            peer_conduit._publish_conduit_record_to_nexus()
+        else:
+            self._emit_contract_record(contract)
+
+    def _drop_built_with(self, index_ids: Collection[str]) -> Set[str]:
+        """
+        Internal
+
+        Have everything built with spells that this conduit has given back checked again, and let go of what it holds
+        of it, undisposed (design `518_cluster_shares_all` row 6, D48).
+
+        Contract:
+            - Marks what stands on the indexes for revalidation, so the next meld says what is missing.
+            - Drops this conduit's own stored objects of the classes that took one of them; what is further down stays.
+            - Does nothing when this conduit is ending, or its whole frame, as `_invalidate_contract_consumers`
+              does: its store disposes those objects a moment later, and couldn't for one let go of here (GitHub
+              #403).
+
+        Args:
+            index_ids (Collection[str]): The SpellIndex ids that went back.
+
+        Returns:
+            Set[str]: The spell ids whose stored objects were dropped, for the cluster's team store.
+        """
+        dropped: Set[str] = set()
+        conduit = self._conduit
+        if not index_ids or conduit._cleaned or conduit._aetheric_frame._cleaned:
+            return dropped
+        states = conduit._aetheric_frame.spell_system_states
+        consumers: Set[str] = set()
+        for index_id in index_ids:
+            state = states.get_by_index_id(index_id)
+            if state is not None:
+                consumers.update(state.direct_dependents)
+        states.mark_dependents_for_revalidation(index_ids)
+        for consumer_index_id in consumers:
+            state = states.get_by_index_id(consumer_index_id)
+            if state is not None and state.current_spell_id is not None:
+                conduit._creations.let_go_of_spell_creations(state.current_spell_id)
+                dropped.add(state.current_spell_id)
+        return dropped
+
+    def _give_back_shares(self, mark: str, cut_from: Collection[str] = ()) -> Set[str]:
         """
         Internal
 
@@ -65327,7 +65759,8 @@ class ConduitWard(Cleanable):
             lends (0.2.8370, GitHub #527).
 
         Contract:
-            - Goes over every link of this conduit, and looks only at what the other side lends.
+            - Goes over every link of this conduit, and looks only at what the other side lends: its loans, the
+              SpellIndex links, and a sharing cluster's switch with that mark (#584).
             - What another root needs as well stays, and only loses the mark.
             - This conduit's store lets go of what was built with it, undisposed, as after any other
               removal (`_invalidate_contract_consumers`, D48). A conduit that is ending keeps its
@@ -65342,7 +65775,7 @@ class ConduitWard(Cleanable):
                 None of them, when left out.
 
         Returns:
-            None.
+            Set[str]: The ids of the SpellIndexes that left this conduit's Book.
 
         Threading:
             The caller holds a change window over this conduit. A link to a conduit that isn't in that
@@ -65351,16 +65784,19 @@ class ConduitWard(Cleanable):
         with self._lock:
             contracts = list(self._contracts.values())
         addresses: Set[Tuple[str, str]] = set()
+        gone: Set[str] = set()
         for contract in contracts:
-            addresses.update(self._give_back_over_link(contract, mark, cut_from))
+            addresses.update(self._give_back_over_link(contract, mark, cut_from, gone))
         if addresses:
             self._invalidate_contract_consumers(addresses)
+        return gone
 
     def _give_back_over_link(
             self,
             contract: Contract,
             mark: str,
             cut_from: Collection[str],
+            gone: Set[str],
     ) -> Set[Tuple[str, str]]:
         """
         Internal
@@ -65381,6 +65817,7 @@ class ConduitWard(Cleanable):
             contract (Contract): The link.
             mark (str): What the root ids begin with.
             cut_from (Collection[str]): The ids of the conduits whose link to this one ends with the last share.
+            gone (Set[str]): Gets the ids of the SpellIndexes that have left this conduit's Book.
 
         Returns:
             Set[Tuple[str, str]]: The addresses of what has gone back.
@@ -65395,6 +65832,16 @@ class ConduitWard(Cleanable):
                 return addresses
             lender = contract._get_peer(self)
             lent = contract._get_detail_map(lender)
+            # A sharing cluster's switch with this mark, and the SpellIndex links that only it keeps (#584).
+            for cluster_name in list(contract._get_cluster_all_map(lender)):
+                switched = BorrowAllWay.cluster_mark(cluster_name, lender._conduit._id)
+                if not switched.startswith(mark):
+                    continue
+                changed = True
+                for index_detail in contract._end_cluster_all(lender, cluster_name, switched):
+                    gone.add(index_detail.index_id)
+                    self._conduit._spellbook._remove_contracted_index(index_detail.index_id)
+                    index_detail.cleanup()
             for spell_id, detail in list(lent.items()):
                 marked = {root_id for root_id in detail.sources if root_id.startswith(mark)}
                 if not marked:
@@ -65404,6 +65851,7 @@ class ConduitWard(Cleanable):
                     for root_id in marked:
                         detail.remove_source(root_id)
                     continue
+                gone.add(detail.spell_index.id)
                 signature = detail.spell_index.binding_signature
                 if signature is not None:
                     addresses.add((signature[1], signature[2]))
@@ -66601,7 +67049,7 @@ END FILE: src/melder/aether/conduit/conduit_ward/conduit_ward.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/contract/borrow_all_way.py
-CONTENT SHA256: d57b77e469e22d598b8c26efbd2e4fed4850c447b110970f9981994a4825630b
+CONTENT SHA256: 71952d58d27cd2e1372fa7a766fdee54ee827d867a03b6555766a7c817447e58
 SOURCE ENCODING: utf-8
 ================================================================================
 from enum import StrEnum
@@ -66616,6 +67064,8 @@ class BorrowAllWay(StrEnum):
         - `spell_ids` borrows every version the lender owns, each by its own id, so what is held stays held.
         - `mark` is the reason that the loans made under a way carry, beside any reason of their own. It holds no
           ids, so it reads the same after a load.
+        - A cluster that shares everything borrows all by index as a switch of its own (#584): its loans carry
+          `cluster_mark`, which begins with the cluster's share mark, so that its leave finds them.
     """
 
     indexes = "indexes"
@@ -66632,23 +67082,41 @@ class BorrowAllWay(StrEnum):
         return f"borrow_all:{self.value}"
 
     @staticmethod
+    def cluster_mark(cluster_name: str, lender_id: str) -> str:
+        """
+        The reason that the loans of a sharing cluster carry, from one lender (#584).
+
+        Args:
+            cluster_name: The cluster.
+            lender_id: The lending conduit's id.
+
+        Returns:
+            str: "cluster:<name>:<lender_id>:all".
+        """
+        return f"cluster:{cluster_name}:{lender_id}:all"
+
+    @staticmethod
     def is_mark(reason: str) -> bool:
         """
-        Tell whether a loan's reason is one that borrow all gave it.
+        Tell whether a loan's reason is one that borrow all gave it, by hand or as a sharing cluster's.
+
+        Contract:
+            - Such a loan comes back when borrow all is switched on again, so it is not asked for one by one.
+            - A root share of a default cluster ends in a spell_id, so it never reads as a sharing cluster's mark.
 
         Args:
             reason: A reason of a contract detail.
 
         Returns:
-            bool: True for a mark of either way.
+            bool: True for a mark of either way, or of a sharing cluster.
         """
-        return reason.startswith("borrow_all:")
+        return reason.startswith("borrow_all:") or (reason.startswith("cluster:") and reason.endswith(":all"))
 ================================================================================
 END FILE: src/melder/aether/conduit/conduit_ward/contract/borrow_all_way.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/contract/contract.py
-CONTENT SHA256: c1bfb7da537235a4d3609c322ddfafd6f68811b7c9554ff369a366d0714d4c8c
+CONTENT SHA256: 199af2acf77d99f94d507e3392a3eb36a150658fa9fe6fa3b4a795e244062f2a
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Optional, Any, Dict, ClassVar, Collection, List
@@ -66752,6 +67220,9 @@ class Contract(Cleanable):
         "_borrow_all_a",
         "_borrow_all_b",
         "_made_by_a_pull",
+        "_made_by_cluster",
+        "_cluster_all_a",
+        "_cluster_all_b",
     ]
 
     def __init__(self, ward_a: "ConduitWard", ward_b: "ConduitWard"):
@@ -66793,6 +67264,12 @@ class Contract(Cleanable):
         # Whether only a pull with its dependencies has asked for this link (0.2.8370, GitHub #527). Such a link ends
         # with what a cluster has lent over it. Any other one only does when a conduit leaves the cluster.
         self._made_by_a_pull: bool = False
+        # The sharing cluster that made this link and nobody has asked for since (#584); it ends when a leave or the
+        # cluster's end has emptied it.
+        self._made_by_cluster: Optional[str] = None
+        # Sharing clusters whose members borrow all of a side by index (#584): per cluster name, the permission.
+        self._cluster_all_a: Dict[str, Permissions] = {}  # Ward b borrows all from ward a for the cluster
+        self._cluster_all_b: Dict[str, Permissions] = {}  # Ward a borrows all from ward b for the cluster
 
     #region Cleanup
     def cleanup(self) -> None:
@@ -66820,6 +67297,9 @@ class Contract(Cleanable):
             del self._index_details_b
             del self._borrow_all_a
             del self._borrow_all_b
+            del self._cluster_all_a
+            del self._cluster_all_b
+            del self._made_by_cluster
 
     def _clean_up(self) -> None:
         """
@@ -66842,6 +67322,8 @@ class Contract(Cleanable):
         self._index_details_b.clear()
         self._borrow_all_a.clear()
         self._borrow_all_b.clear()
+        self._cluster_all_a.clear()
+        self._cluster_all_b.clear()
     #endregion Cleanup
 
 
@@ -67135,6 +67617,60 @@ class Contract(Cleanable):
                 continue
             for mark in held:
                 index_detail.remove_source(mark)
+            if not index_detail.sources:
+                del index_map[index_id]
+                ended.append(index_detail)
+        return ended
+
+    def _get_cluster_all_map(self, ward: ConduitWard) -> Dict[str, Permissions]:
+        """
+        Internal
+
+        The sharing clusters for which the peer of `ward` borrows all from it, each with the permission (#584).
+
+        Args:
+            ward: The lender's ward.
+
+        Returns:
+            Dict[str, Permissions]: The live map, keyed by cluster name; empty when no cluster shares that way round.
+
+        Raises:
+            ValueError: If the ward is not one of this contract's.
+
+        Threading:
+            Read and write it under the contract lock.
+        """
+        if ward is self._ward_a:
+            return self._cluster_all_a
+        if ward is self._ward_b:
+            return self._cluster_all_b
+        raise ValueError("Invalid ward for contract access.")
+
+    def _end_cluster_all(self, ward: ConduitWard, cluster_name: str, mark: str) -> List[IndexDetail]:
+        """
+        Internal
+
+        Switch one sharing cluster's borrow all from `ward` off and take its mark off the index links (#584).
+
+        Args:
+            ward: The lender's ward.
+            cluster_name: The cluster.
+            mark: The cluster's mark for this lender (`BorrowAllWay.cluster_mark`).
+
+        Returns:
+            List[IndexDetail]: The index links that had no reason left, taken out of the map. The caller stops the
+                borrower's Book tracking them and cleans them.
+
+        Threading:
+            The caller holds the contract lock.
+        """
+        self._get_cluster_all_map(ward).pop(cluster_name, None)
+        index_map = self._get_index_detail_map(ward)
+        ended: List[IndexDetail] = []
+        for index_id, index_detail in list(index_map.items()):
+            if mark not in index_detail.sources:
+                continue
+            index_detail.remove_source(mark)
             if not index_detail.sources:
                 del index_map[index_id]
                 ended.append(index_detail)
@@ -149252,7 +149788,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/validation/spell_validation
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/validation/strategies/ambiguous_provider_strategy.py
-CONTENT SHA256: 3114cef4826d631f5194032c894073d5d2429250ce7e68896cc95df76c8b0304
+CONTENT SHA256: 6ef68d2fe3058f1c8e54859249ef14c7d47c66e46bdada6e97e9f345c4ec20e8
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
@@ -149411,6 +149947,7 @@ class AmbiguousProviderStrategy(SpellValidationStrategy):
               spell_name; None sorts first): `{spell_id, spell_name, spellframe, binding_name}`;
               `spellframe` is the frame's display name (a string category as itself, a Protocol by
               `__name__`) or None, `binding_name` the bound name or None.
+            - A borrowed candidate is named too, as this Book resolves it (#581).
             - A candidate the spellbook cannot find renders with `spell_name` None and no address.
 
         Args:
@@ -149423,9 +149960,12 @@ class AmbiguousProviderStrategy(SpellValidationStrategy):
         described: List[Dict[str, Any]] = []
         spellbook = context.spellbook
         for candidate_id in socket.referenced_spell_ids:
-            candidate: "Optional[Spell]" = (
-                spellbook.find_spell_by_spell_id(candidate_id) if spellbook is not None else None
-            )
+            candidate: "Optional[Spell]" = None
+            if spellbook is not None:
+                # The pool holds what this Book resolves, borrowed copies too; a parked owned version only its maps.
+                candidate = spellbook._spell_id_pool.get(candidate_id)
+                if candidate is None:
+                    candidate = spellbook.find_spell_by_spell_id(candidate_id)
             if candidate is None:
                 described.append({"spell_id": candidate_id, "spell_name": None, "spellframe": None, "binding_name": None})
                 continue
@@ -154136,7 +154676,7 @@ END FILE: src/melder/aether/spellbook/spellbinder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook.py
-CONTENT SHA256: c12f029a1a1005ea82b5be0409dfc2322b3f392452e8145cf2861dec344c6db5
+CONTENT SHA256: 6b6cec2805993d7cd53b4e50cc6ce18e6c5e9afe0fad1bb333c1730b2b3ebb3d
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -156213,7 +156753,9 @@ class Spellbook(Cleanable):
         # A consumer refused while the copy was parked waits under its frame key (and a framed copy's type key), not as
         # a contract consumer: announce them as `_add_contracted_spell` does (C14 of GitHub #209, 0.2.8336).
         if conjured and frame_key:
-            self._mark_collection_dependents_dirty({frame_key} if type_key is None else {frame_key, type_key})
+            self._mark_collection_dependents_dirty(
+                {frame_key} if type_key is None else {frame_key, type_key}, borrowed_copy=True,
+            )
         # Rule 2: this key's consumers resolve the reactivated copy now - they rebuild at their next meld.
         if conjured:
             self._mark_contract_dependents_dirty({binding_key})
@@ -157780,7 +158322,7 @@ class Spellbook(Cleanable):
 
         if should_mark and frame_key:
             announced = {frame_key} if type_key is None else {frame_key, type_key}
-            self._mark_collection_dependents_dirty(announced)
+            self._mark_collection_dependents_dirty(announced, borrowed_copy=True)
         if should_mark:
             # Rule 2: a new active copy for this key - its consumers rebuild against it at their next meld.
             self._mark_contract_dependents_dirty({spell_key})
@@ -157974,8 +158516,9 @@ class Spellbook(Cleanable):
         its key for revalidation after the Book lock is released, once the Book
         has conjured (`_mark_contract_dependents_dirty`; rule 2): their next meld
         asks for the value (`UnresolvedInputError`, 0.2.8367, GitHub #532), unless
-        its override has it. A parked copy is dropped without a mark - no consumer
-        resolves it.
+        its override has it. It announces that the copy left under its frame key too,
+        so that what two providers made ambiguous works again (#581). A parked copy
+        is dropped without a mark - no consumer resolves it.
 
         Args:
             spell_id (str): The version SHA of the spell to remove.
@@ -158084,9 +158627,10 @@ class Spellbook(Cleanable):
                 if hold_back:
                     self._held_back_contracted_spells.setdefault(conduit_id, {})[spell_id] = spell
         # Rule 2: the active copy for this key is gone - its consumers rebuild at their next meld, and ask for the value
-        # then (0.2.8367, GitHub #532).
+        # then (0.2.8367, GitHub #532). What two providers made ambiguous works again (#581).
         if removed_key is not None and conjured:
             self._mark_contract_dependents_dirty({removed_key})
+            self._mark_collection_dependents_dirty({removed_key[0]}, departed_copy=True)
         self._try_update_staged_contract_keys(conduit_id)
         if removed_spell is not None and self._conjured and self._conduit is not None:
             self._unregister_spell_with_risk_manager(self._conduit._id, removed_spell)
@@ -158209,7 +158753,8 @@ class Spellbook(Cleanable):
         active copy's key are marked for revalidation after the Book lock is
         released (`_mark_contract_dependents_dirty`; rule 2) - the keys the
         copies were filed under (`_make_spell_key`, as `_add_contracted_spell`
-        files them), so the mark names exactly the keys the clear drops.
+        files them), so the mark names exactly the keys the clear drops. Under
+        their frame keys, what two providers made ambiguous is marked too (#581).
 
         Args:
             conduit_id (str): The ID of the peer conduit whose contracted spells are to be cleared
@@ -158261,6 +158806,8 @@ class Spellbook(Cleanable):
         # Rule 2: every active copy this clear dropped leaves its key's consumers without a provider.
         if cleared_keys and conjured:
             self._mark_contract_dependents_dirty(cleared_keys)
+            # What two providers made ambiguous works again (#581).
+            self._mark_collection_dependents_dirty({key[0] for key in cleared_keys}, departed_copy=True)
         self._try_update_staged_contract_keys(conduit_id)
         if removed_spells and self._conjured and self._conduit is not None:
             for spell in removed_spells:
@@ -158478,6 +159025,8 @@ class Spellbook(Cleanable):
               observes the shrunken contract scope.
             - Risk-manager unregistration runs only when this book is
               conjured (parked copies never registered there).
+            - On a conjured book, marks what two providers made ambiguous under the
+              removed copies' frame keys, so that it works again (#581).
 
         Args:
             conduit_id (str): The peer conduit id the payload belonged to.
@@ -158497,6 +159046,13 @@ class Spellbook(Cleanable):
         if removed_spells and self._conjured and self._conduit is not None:
             for spell in removed_spells:
                 self._unregister_spell_with_risk_manager(self._conduit._id, spell)
+            self._mark_collection_dependents_dirty(
+                {
+                    self._make_spell_key(spell.spellframe, spell.spell_name, spell.binding_name)[0]
+                    for spell in removed_spells
+                },
+                departed_copy=True,
+            )
 
     def _refresh_devops_identity_state(self) -> None:
         """
@@ -161834,7 +162390,13 @@ class Spellbook(Cleanable):
             contract_keys=filtered_keys,
         )
 
-    def _mark_collection_dependents_dirty(self, frame_keys: set[str]) -> None:
+    def _mark_collection_dependents_dirty(
+            self,
+            frame_keys: set[str],
+            *,
+            borrowed_copy: bool = False,
+            departed_copy: bool = False,
+    ) -> None:
         """
         Internal
 
@@ -161842,6 +162404,10 @@ class Spellbook(Cleanable):
 
         Args:
             frame_keys: Frame keys whose collection membership changed.
+            borrowed_copy: Whether a borrowed copy arrived under them, which marks the consumers of a single need too,
+                since it may give them a second provider (#581).
+            departed_copy: Whether a borrowed copy under them left, which marks only the consumers that two providers
+                made ambiguous (#581).
         Returns:
             None.
         Raises:
@@ -161856,6 +162422,8 @@ class Spellbook(Cleanable):
             self._spell_system_states.mark_collection_dependents_dirty(
                 spellbook_id=self._id,
                 frame_keys=frame_keys,
+                borrowed_copy=borrowed_copy,
+                departed_copy=departed_copy,
             )
         except Exception as e:
             self._logger.error(
@@ -188140,7 +188708,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/load_plan.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/restore_engine.py
-CONTENT SHA256: 818f9b356e2899a9d151a23de09677558e52a2c2e119328809c448b2b3ef7f68
+CONTENT SHA256: 4f398900affa4c85b84079ad9a30c3aa4d70a3c21f38ef7d2c756daf62dcd7e6
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -189239,6 +189807,12 @@ class RestoreEngine(Cleanable):
                             "book:{0}".format(owner_book),
                             cluster_key,
                         )
+                # A sharing cluster borrows over its members' saved links, so they're replayed first (#584).
+                if cluster_payload.get("share_everything", False):
+                    members = set(map(str, cluster_payload.get("member_conduit_ids", [])))
+                    for edge, link_key in link_keys.items():
+                        if edge[0] in members and edge[1] in members:
+                            graph.add_dependency(link_key, cluster_key)
             for contract_id, contract_payload in self._contracts.items():
                 contract_key = "contract:{0}".format(contract_id)
                 graph.add_node(
@@ -191118,7 +191692,9 @@ class RestoreEngine(Cleanable):
         Stage 7: re-establish links from each initiator's outbound edges.
 
         Contract:
-            - Every edge replays through the PUBLIC link verb; the live ward
+            - Every edge replays through the PUBLIC link verb, except one that
+              a sharing cluster made (`made_by_cluster`, #584), which replays
+              through the cluster's own linking; either way the live ward
               mints a fresh Contract (fresh ULID) for each re-established
               edge, exactly like a user-initiated link.
             - Link identity mapping (S1, parallel_restore_ulid_identity
@@ -191191,6 +191767,9 @@ class RestoreEngine(Cleanable):
             - Missing initiator: silent skip (its book unit already
               reported the build failure surface); missing target files
               the honest `link_target_not_rebuilt` shortfall.
+            - A link that a sharing cluster made (#584) is made again by
+              `ConduitWard._link_for_cluster`, also for a `block_all` member,
+              and keeps the cluster's name, so that a leave ends it.
             - S1 identity law: the recorded contract ULID (when the folded
               contract twin exists for this edge) maps onto the fresh
               contract the live ward minted; legacy edges rebuild without
@@ -191220,15 +191799,27 @@ class RestoreEngine(Cleanable):
                 ),
             )
             return
+        recorded = self._contracts.get(recorded_edge_contracts.get((conduit_id, target_recorded_id), ""), {})
+        cluster_name = recorded.get("made_by_cluster")
+        if cluster_name is not None:
+            # A sharing cluster made it, so it's linked again whatever a member's policy says (#584).
+            with initiator.transaction("link", conduits=[initiator, target]):
+                if not initiator._conduit_ward._link_for_cluster(target, str(cluster_name)):
+                    self._report.add_shortfall(
+                        "conduit", conduit_id,
+                        "cluster_link_left_out: {0}".format(target_recorded_id),
+                    )
+                    return
         # A `block_all` conduit takes part in no contract (#422) unless it whitelists something (#569). A load is
         # all-or-nothing, so a link that an older version let through is left out and named, rather than failing it.
-        if self._takes_no_contract(initiator) or self._takes_no_contract(target):
+        elif self._takes_no_contract(initiator) or self._takes_no_contract(target):
             self._report.add_shortfall(
                 "conduit", conduit_id,
                 "link_left_out_block_all: {0}".format(target_recorded_id),
             )
             return
-        initiator.link(target)
+        else:
+            initiator.link(target)
         self._report.record_built("link")
         # S1 identity surface: translate the recorded contract ULID
         # onto the fresh contract this link just minted, so links
@@ -191278,8 +191869,13 @@ class RestoreEngine(Cleanable):
             existence + membership restore through the frame ConduitCloud,
             recorded leaders and explicit share entries REPORTED, and the
             S1 skip lane reuses an existing same-name cluster honestly.
+            A cluster that shares everything (#584) is made so again, takes a
+            `block_all` member, and joins its members over the links already
+            replayed, making none; what it can't share is reported as
+            `not_shared`.
             Clusters are independent of one another; the parallel driver
-            runs one unit per cluster behind its member books' barriers.
+            runs one unit per cluster behind its member books' barriers, and a
+            sharing cluster's behind its members' links.
 
         Args:
             cluster_id:
@@ -191315,8 +191911,9 @@ class RestoreEngine(Cleanable):
                 "cluster", cluster_id, "cluster_existed_members_joined"
             )
         else:
-            cloud.create_cluster(str(cluster_name))
+            cloud.create_cluster(str(cluster_name), share_everything=bool(payload.get("share_everything", False)))
             self._report.record_built("cluster")
+        share_everything = cloud.get_cluster(str(cluster_name)).share_everything
         for member_recorded_id in list(
                 payload.get("member_conduit_ids", [])
         ):
@@ -191329,14 +191926,16 @@ class RestoreEngine(Cleanable):
                     ),
                 )
                 continue
-            if member.policy is Policies.block_all:
-                # A `block_all` conduit joins no cluster (#422); an older version could record one as a member.
+            if member.policy is Policies.block_all and not share_everything:
+                # A `block_all` conduit joins no default cluster (#422); an older version could record one as a member.
                 self._report.add_shortfall(
                     "cluster", cluster_id,
                     "member_left_out_block_all: {0}".format(member_recorded_id),
                 )
                 continue
-            cloud.add_conduit_to_cluster(member, str(cluster_name))
+            # A sharing cluster borrows all again over the saved links and makes no other (#584).
+            for line in cloud._add_conduit_to_cluster(member, str(cluster_name), link_members=False):
+                self._report.add_shortfall("cluster", cluster_id, "not_shared: {0}".format(line))
             self._report.record_built("cluster_member")
         if payload.get("leader_conduit_id") is not None:
             self._report.add_shortfall(
@@ -192070,7 +192669,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystallizer.py
-CONTENT SHA256: ba64d7c41985b7fb44f7d224c5a4c8fba78dcb4dda216a697d65c5a5af260e13
+CONTENT SHA256: 70c4efb854fe7079558a4621a65db054a910fbcc5009950f35466b861437eab5
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -193353,8 +193952,10 @@ class Crystallizer(Cleanable):
         Purpose:
             Project the contract's full truth - both conduit endpoints, both
             sides' spell Details, SpellIndex subscriptions and borrow all
-            (#565), and whether only a pull made the link (#579) - into
-            detached plain data. Callers emit the result so replace-on-emit
+            (#565), whether only a pull made the link (#579) or a sharing
+            cluster did (#584) - into detached plain data. A sharing
+            cluster's own switches aren't recorded: the load's rejoin makes
+            them again. Callers emit the result so replace-on-emit
             keeps exactly one snapshot per contract.
 
         Contract:
@@ -193430,6 +194031,7 @@ class Crystallizer(Cleanable):
                     for way, permission in contract._borrow_all_b.items()
                 ],
                 made_by_a_pull=contract._made_by_a_pull,
+                made_by_cluster=contract._made_by_cluster,
             )
 
     def emit_cluster_removed(self, cluster_id: str) -> None:
@@ -195765,7 +196367,7 @@ END FILE: src/melder/crystallizer/crystals/aetheric_frame_crystal.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystals/cluster_crystal.py
-CONTENT SHA256: fc22cef61de4760f13d2a8a96b8e090fc4262b133f4cb6e4621c5ea80db6e4b9
+CONTENT SHA256: 67cebf7b299068675560684e2a51dc175bcb69f572ba96a5f5d982a78221c7e0
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Dict, List, Optional
@@ -195845,6 +196447,7 @@ class ClusterCrystal(Cleanable):
         "_member_conduit_ids",
         "_leader_conduit_id",
         "_shared_spells",
+        "_share_everything",
     ]
 
     def __init__(
@@ -195855,6 +196458,7 @@ class ClusterCrystal(Cleanable):
             member_conduit_ids: List[str],
             leader_conduit_id: Optional[str],
             shared_spells: List[Dict[str, str]],
+            share_everything: bool = False,
     ) -> None:
         """
         Initialize one cluster twin from live cluster truth.
@@ -195872,6 +196476,8 @@ class ClusterCrystal(Cleanable):
                 Elected leader's conduit id, or None when inert.
             shared_spells:
                 Plain-dict share entries ({owner_conduit_id, index_id}).
+            share_everything:
+                Whether the members have everything that each other member owns (#584).
 
         Returns:
             None.
@@ -195883,6 +196489,7 @@ class ClusterCrystal(Cleanable):
         self._member_conduit_ids: List[str] = list(member_conduit_ids)
         self._leader_conduit_id: Optional[str] = leader_conduit_id
         self._shared_spells: List[Dict[str, str]] = list(shared_spells)
+        self._share_everything: bool = share_everything
 
     def cleanup(self) -> None:
         """
@@ -195906,6 +196513,7 @@ class ClusterCrystal(Cleanable):
         del self._member_conduit_ids
         del self._leader_conduit_id
         del self._shared_spells
+        del self._share_everything
 
     @property
     def cluster_id(self) -> str:
@@ -195946,8 +196554,8 @@ class ClusterCrystal(Cleanable):
               FULL membership/leadership/share snapshot (replace-on-emit).
 
         Returns:
-            dict: twin_kind, identities, membership, leadership, and copied
-            share entries.
+            dict: twin_kind, identities, membership, leadership, copied
+            share entries and `share_everything`.
         """
         self.check_cleaned()
         return {
@@ -195958,6 +196566,7 @@ class ClusterCrystal(Cleanable):
             "member_conduit_ids": list(self._member_conduit_ids),
             "leader_conduit_id": self._leader_conduit_id,
             "shared_spells": [dict(entry) for entry in self._shared_spells],
+            "share_everything": self._share_everything,
         }
 ================================================================================
 END FILE: src/melder/crystallizer/crystals/cluster_crystal.py
@@ -196281,7 +196890,7 @@ END FILE: src/melder/crystallizer/crystals/conduit_crystal.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystals/contract_crystal.py
-CONTENT SHA256: f3fa0831678db7ad4bf5e6ed00d2127f8a8b1e51b9f41776102db61ab508462c
+CONTENT SHA256: 4c1368f6a84d32510ae288d4b4dae4e1aa765471f68682fbf86dc009270c0e72
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Dict, List, Optional
@@ -196373,6 +196982,7 @@ class ContractCrystal(Cleanable):
         "_borrow_all_a",
         "_borrow_all_b",
         "_made_by_a_pull",
+        "_made_by_cluster",
     ]
 
     def __init__(
@@ -196387,6 +196997,7 @@ class ContractCrystal(Cleanable):
             borrow_all_a: Optional[List[Dict[str, object]]] = None,
             borrow_all_b: Optional[List[Dict[str, object]]] = None,
             made_by_a_pull: bool = False,
+            made_by_cluster: Optional[str] = None,
     ) -> None:
         """
         Initialize one contract twin from projected live truth.
@@ -196414,6 +197025,8 @@ class ContractCrystal(Cleanable):
                 How A borrows all from B, the same.
             made_by_a_pull:
                 True when only a pull with dependencies made this link.
+            made_by_cluster:
+                The sharing cluster that made this link and nobody has asked for since (#584); None for any other.
 
         Returns:
             None.
@@ -196429,6 +197042,7 @@ class ContractCrystal(Cleanable):
         self._borrow_all_a: List[Dict[str, object]] = list(borrow_all_a or [])
         self._borrow_all_b: List[Dict[str, object]] = list(borrow_all_b or [])
         self._made_by_a_pull: bool = made_by_a_pull
+        self._made_by_cluster: Optional[str] = made_by_cluster
 
     def cleanup(self) -> None:
         """
@@ -196460,6 +197074,7 @@ class ContractCrystal(Cleanable):
         del self._index_details_a
         del self._index_details_b
         del self._made_by_a_pull
+        del self._made_by_cluster
 
     @property
     def contract_id(self) -> str:
@@ -196517,7 +197132,7 @@ class ContractCrystal(Cleanable):
 
         Returns:
             dict: twin_kind, contract identity, both conduit edges, copied
-            per-side detail/subscription lists and `made_by_a_pull`.
+            per-side detail/subscription lists, `made_by_a_pull` and `made_by_cluster`.
         """
         self.check_cleaned()
         return {
@@ -196536,6 +197151,7 @@ class ContractCrystal(Cleanable):
             "borrow_all_a": [dict(entry) for entry in self._borrow_all_a],
             "borrow_all_b": [dict(entry) for entry in self._borrow_all_b],
             "made_by_a_pull": self._made_by_a_pull,
+            "made_by_cluster": self._made_by_cluster,
         }
 ================================================================================
 END FILE: src/melder/crystallizer/crystals/contract_crystal.py
@@ -203237,7 +203853,7 @@ END FILE: src/melder/crystallizer/persistence/persistence_system.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/persistence/record_version.py
-CONTENT SHA256: 89b02d29b7736e14228cdebb66c10198ddd32ab4b6364b9a803eda632db29b29
+CONTENT SHA256: b384372290819223592b0aa1c028b0bf7445aaa41925df50b441c25ebc6f6cda
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -203364,7 +203980,10 @@ class RecordVersion:
     # Minor 6.3 (2026-12-30, #579) adds a contract's `made_by_a_pull`, whether only a pull with dependencies made
     # the link; older readers ignore it, and a record without it loads the link as made by hand, unless the load
     # has to make it, which only a pull's unrecorded link needs.
-    CURRENT: ClassVar[str] = "6.3.0"
+    # Minor 6.4 (2026-12-30, #584) adds a cluster's `share_everything` and a contract's `made_by_cluster`; a record
+    # without them loads a cluster of the default kind and the link as made by hand. An older reader loads a sharing
+    # cluster as a default one.
+    CURRENT: ClassVar[str] = "6.4.0"
     OLDEST_READABLE_MAJOR: ClassVar[int] = 5
     WHOLE_CHECKPOINT_MAJOR: ClassVar[int] = 6
     KEY: ClassVar[str] = "record_version"

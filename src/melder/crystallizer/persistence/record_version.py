@@ -122,7 +122,10 @@ class RecordVersion:
     # Minor 6.3 (2026-12-30, #579) adds a contract's `made_by_a_pull`, whether only a pull with dependencies made
     # the link; older readers ignore it, and a record without it loads the link as made by hand, unless the load
     # has to make it, which only a pull's unrecorded link needs.
-    CURRENT: ClassVar[str] = "6.3.0"
+    # Minor 6.4 (2026-12-30, #584) adds a cluster's `share_everything` and a contract's `made_by_cluster`; a record
+    # without them loads a cluster of the default kind and the link as made by hand. An older reader loads a sharing
+    # cluster as a default one.
+    CURRENT: ClassVar[str] = "6.4.0"
     OLDEST_READABLE_MAJOR: ClassVar[int] = 5
     WHOLE_CHECKPOINT_MAJOR: ClassVar[int] = 6
     KEY: ClassVar[str] = "record_version"

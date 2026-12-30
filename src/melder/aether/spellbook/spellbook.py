@@ -2072,7 +2072,9 @@ class Spellbook(Cleanable):
         # A consumer refused while the copy was parked waits under its frame key (and a framed copy's type key), not as
         # a contract consumer: announce them as `_add_contracted_spell` does (C14 of GitHub #209, 0.2.8336).
         if conjured and frame_key:
-            self._mark_collection_dependents_dirty({frame_key} if type_key is None else {frame_key, type_key})
+            self._mark_collection_dependents_dirty(
+                {frame_key} if type_key is None else {frame_key, type_key}, borrowed_copy=True,
+            )
         # Rule 2: this key's consumers resolve the reactivated copy now - they rebuild at their next meld.
         if conjured:
             self._mark_contract_dependents_dirty({binding_key})
@@ -3639,7 +3641,7 @@ class Spellbook(Cleanable):
 
         if should_mark and frame_key:
             announced = {frame_key} if type_key is None else {frame_key, type_key}
-            self._mark_collection_dependents_dirty(announced)
+            self._mark_collection_dependents_dirty(announced, borrowed_copy=True)
         if should_mark:
             # Rule 2: a new active copy for this key - its consumers rebuild against it at their next meld.
             self._mark_contract_dependents_dirty({spell_key})
@@ -3833,8 +3835,9 @@ class Spellbook(Cleanable):
         its key for revalidation after the Book lock is released, once the Book
         has conjured (`_mark_contract_dependents_dirty`; rule 2): their next meld
         asks for the value (`UnresolvedInputError`, 0.2.8367, GitHub #532), unless
-        its override has it. A parked copy is dropped without a mark - no consumer
-        resolves it.
+        its override has it. It announces that the copy left under its frame key too,
+        so that what two providers made ambiguous works again (#581). A parked copy
+        is dropped without a mark - no consumer resolves it.
 
         Args:
             spell_id (str): The version SHA of the spell to remove.
@@ -3943,9 +3946,10 @@ class Spellbook(Cleanable):
                 if hold_back:
                     self._held_back_contracted_spells.setdefault(conduit_id, {})[spell_id] = spell
         # Rule 2: the active copy for this key is gone - its consumers rebuild at their next meld, and ask for the value
-        # then (0.2.8367, GitHub #532).
+        # then (0.2.8367, GitHub #532). What two providers made ambiguous works again (#581).
         if removed_key is not None and conjured:
             self._mark_contract_dependents_dirty({removed_key})
+            self._mark_collection_dependents_dirty({removed_key[0]}, departed_copy=True)
         self._try_update_staged_contract_keys(conduit_id)
         if removed_spell is not None and self._conjured and self._conduit is not None:
             self._unregister_spell_with_risk_manager(self._conduit._id, removed_spell)
@@ -4068,7 +4072,8 @@ class Spellbook(Cleanable):
         active copy's key are marked for revalidation after the Book lock is
         released (`_mark_contract_dependents_dirty`; rule 2) - the keys the
         copies were filed under (`_make_spell_key`, as `_add_contracted_spell`
-        files them), so the mark names exactly the keys the clear drops.
+        files them), so the mark names exactly the keys the clear drops. Under
+        their frame keys, what two providers made ambiguous is marked too (#581).
 
         Args:
             conduit_id (str): The ID of the peer conduit whose contracted spells are to be cleared
@@ -4120,6 +4125,8 @@ class Spellbook(Cleanable):
         # Rule 2: every active copy this clear dropped leaves its key's consumers without a provider.
         if cleared_keys and conjured:
             self._mark_contract_dependents_dirty(cleared_keys)
+            # What two providers made ambiguous works again (#581).
+            self._mark_collection_dependents_dirty({key[0] for key in cleared_keys}, departed_copy=True)
         self._try_update_staged_contract_keys(conduit_id)
         if removed_spells and self._conjured and self._conduit is not None:
             for spell in removed_spells:
@@ -4337,6 +4344,8 @@ class Spellbook(Cleanable):
               observes the shrunken contract scope.
             - Risk-manager unregistration runs only when this book is
               conjured (parked copies never registered there).
+            - On a conjured book, marks what two providers made ambiguous under the
+              removed copies' frame keys, so that it works again (#581).
 
         Args:
             conduit_id (str): The peer conduit id the payload belonged to.
@@ -4356,6 +4365,13 @@ class Spellbook(Cleanable):
         if removed_spells and self._conjured and self._conduit is not None:
             for spell in removed_spells:
                 self._unregister_spell_with_risk_manager(self._conduit._id, spell)
+            self._mark_collection_dependents_dirty(
+                {
+                    self._make_spell_key(spell.spellframe, spell.spell_name, spell.binding_name)[0]
+                    for spell in removed_spells
+                },
+                departed_copy=True,
+            )
 
     def _refresh_devops_identity_state(self) -> None:
         """
@@ -7693,7 +7709,13 @@ class Spellbook(Cleanable):
             contract_keys=filtered_keys,
         )
 
-    def _mark_collection_dependents_dirty(self, frame_keys: set[str]) -> None:
+    def _mark_collection_dependents_dirty(
+            self,
+            frame_keys: set[str],
+            *,
+            borrowed_copy: bool = False,
+            departed_copy: bool = False,
+    ) -> None:
         """
         Internal
 
@@ -7701,6 +7723,10 @@ class Spellbook(Cleanable):
 
         Args:
             frame_keys: Frame keys whose collection membership changed.
+            borrowed_copy: Whether a borrowed copy arrived under them, which marks the consumers of a single need too,
+                since it may give them a second provider (#581).
+            departed_copy: Whether a borrowed copy under them left, which marks only the consumers that two providers
+                made ambiguous (#581).
         Returns:
             None.
         Raises:
@@ -7715,6 +7741,8 @@ class Spellbook(Cleanable):
             self._spell_system_states.mark_collection_dependents_dirty(
                 spellbook_id=self._id,
                 frame_keys=frame_keys,
+                borrowed_copy=borrowed_copy,
+                departed_copy=departed_copy,
             )
         except Exception as e:
             self._logger.error(

@@ -87,6 +87,7 @@ class ContractCrystal(Cleanable):
         "_borrow_all_a",
         "_borrow_all_b",
         "_made_by_a_pull",
+        "_made_by_cluster",
     ]
 
     def __init__(
@@ -101,6 +102,7 @@ class ContractCrystal(Cleanable):
             borrow_all_a: Optional[List[Dict[str, object]]] = None,
             borrow_all_b: Optional[List[Dict[str, object]]] = None,
             made_by_a_pull: bool = False,
+            made_by_cluster: Optional[str] = None,
     ) -> None:
         """
         Initialize one contract twin from projected live truth.
@@ -128,6 +130,8 @@ class ContractCrystal(Cleanable):
                 How A borrows all from B, the same.
             made_by_a_pull:
                 True when only a pull with dependencies made this link.
+            made_by_cluster:
+                The sharing cluster that made this link and nobody has asked for since (#584); None for any other.
 
         Returns:
             None.
@@ -143,6 +147,7 @@ class ContractCrystal(Cleanable):
         self._borrow_all_a: List[Dict[str, object]] = list(borrow_all_a or [])
         self._borrow_all_b: List[Dict[str, object]] = list(borrow_all_b or [])
         self._made_by_a_pull: bool = made_by_a_pull
+        self._made_by_cluster: Optional[str] = made_by_cluster
 
     def cleanup(self) -> None:
         """
@@ -174,6 +179,7 @@ class ContractCrystal(Cleanable):
         del self._index_details_a
         del self._index_details_b
         del self._made_by_a_pull
+        del self._made_by_cluster
 
     @property
     def contract_id(self) -> str:
@@ -231,7 +237,7 @@ class ContractCrystal(Cleanable):
 
         Returns:
             dict: twin_kind, contract identity, both conduit edges, copied
-            per-side detail/subscription lists and `made_by_a_pull`.
+            per-side detail/subscription lists, `made_by_a_pull` and `made_by_cluster`.
         """
         self.check_cleaned()
         return {
@@ -250,4 +256,5 @@ class ContractCrystal(Cleanable):
             "borrow_all_a": [dict(entry) for entry in self._borrow_all_a],
             "borrow_all_b": [dict(entry) for entry in self._borrow_all_b],
             "made_by_a_pull": self._made_by_a_pull,
+            "made_by_cluster": self._made_by_cluster,
         }

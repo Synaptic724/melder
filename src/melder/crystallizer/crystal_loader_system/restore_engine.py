@@ -1094,6 +1094,12 @@ class RestoreEngine(Cleanable):
                             "book:{0}".format(owner_book),
                             cluster_key,
                         )
+                # A sharing cluster borrows over its members' saved links, so they're replayed first (#584).
+                if cluster_payload.get("share_everything", False):
+                    members = set(map(str, cluster_payload.get("member_conduit_ids", [])))
+                    for edge, link_key in link_keys.items():
+                        if edge[0] in members and edge[1] in members:
+                            graph.add_dependency(link_key, cluster_key)
             for contract_id, contract_payload in self._contracts.items():
                 contract_key = "contract:{0}".format(contract_id)
                 graph.add_node(
@@ -2973,7 +2979,9 @@ class RestoreEngine(Cleanable):
         Stage 7: re-establish links from each initiator's outbound edges.
 
         Contract:
-            - Every edge replays through the PUBLIC link verb; the live ward
+            - Every edge replays through the PUBLIC link verb, except one that
+              a sharing cluster made (`made_by_cluster`, #584), which replays
+              through the cluster's own linking; either way the live ward
               mints a fresh Contract (fresh ULID) for each re-established
               edge, exactly like a user-initiated link.
             - Link identity mapping (S1, parallel_restore_ulid_identity
@@ -3046,6 +3054,9 @@ class RestoreEngine(Cleanable):
             - Missing initiator: silent skip (its book unit already
               reported the build failure surface); missing target files
               the honest `link_target_not_rebuilt` shortfall.
+            - A link that a sharing cluster made (#584) is made again by
+              `ConduitWard._link_for_cluster`, also for a `block_all` member,
+              and keeps the cluster's name, so that a leave ends it.
             - S1 identity law: the recorded contract ULID (when the folded
               contract twin exists for this edge) maps onto the fresh
               contract the live ward minted; legacy edges rebuild without
@@ -3075,15 +3086,27 @@ class RestoreEngine(Cleanable):
                 ),
             )
             return
+        recorded = self._contracts.get(recorded_edge_contracts.get((conduit_id, target_recorded_id), ""), {})
+        cluster_name = recorded.get("made_by_cluster")
+        if cluster_name is not None:
+            # A sharing cluster made it, so it's linked again whatever a member's policy says (#584).
+            with initiator.transaction("link", conduits=[initiator, target]):
+                if not initiator._conduit_ward._link_for_cluster(target, str(cluster_name)):
+                    self._report.add_shortfall(
+                        "conduit", conduit_id,
+                        "cluster_link_left_out: {0}".format(target_recorded_id),
+                    )
+                    return
         # A `block_all` conduit takes part in no contract (#422) unless it whitelists something (#569). A load is
         # all-or-nothing, so a link that an older version let through is left out and named, rather than failing it.
-        if self._takes_no_contract(initiator) or self._takes_no_contract(target):
+        elif self._takes_no_contract(initiator) or self._takes_no_contract(target):
             self._report.add_shortfall(
                 "conduit", conduit_id,
                 "link_left_out_block_all: {0}".format(target_recorded_id),
             )
             return
-        initiator.link(target)
+        else:
+            initiator.link(target)
         self._report.record_built("link")
         # S1 identity surface: translate the recorded contract ULID
         # onto the fresh contract this link just minted, so links
@@ -3133,8 +3156,13 @@ class RestoreEngine(Cleanable):
             existence + membership restore through the frame ConduitCloud,
             recorded leaders and explicit share entries REPORTED, and the
             S1 skip lane reuses an existing same-name cluster honestly.
+            A cluster that shares everything (#584) is made so again, takes a
+            `block_all` member, and joins its members over the links already
+            replayed, making none; what it can't share is reported as
+            `not_shared`.
             Clusters are independent of one another; the parallel driver
-            runs one unit per cluster behind its member books' barriers.
+            runs one unit per cluster behind its member books' barriers, and a
+            sharing cluster's behind its members' links.
 
         Args:
             cluster_id:
@@ -3170,8 +3198,9 @@ class RestoreEngine(Cleanable):
                 "cluster", cluster_id, "cluster_existed_members_joined"
             )
         else:
-            cloud.create_cluster(str(cluster_name))
+            cloud.create_cluster(str(cluster_name), share_everything=bool(payload.get("share_everything", False)))
             self._report.record_built("cluster")
+        share_everything = cloud.get_cluster(str(cluster_name)).share_everything
         for member_recorded_id in list(
                 payload.get("member_conduit_ids", [])
         ):
@@ -3184,14 +3213,16 @@ class RestoreEngine(Cleanable):
                     ),
                 )
                 continue
-            if member.policy is Policies.block_all:
-                # A `block_all` conduit joins no cluster (#422); an older version could record one as a member.
+            if member.policy is Policies.block_all and not share_everything:
+                # A `block_all` conduit joins no default cluster (#422); an older version could record one as a member.
                 self._report.add_shortfall(
                     "cluster", cluster_id,
                     "member_left_out_block_all: {0}".format(member_recorded_id),
                 )
                 continue
-            cloud.add_conduit_to_cluster(member, str(cluster_name))
+            # A sharing cluster borrows all again over the saved links and makes no other (#584).
+            for line in cloud._add_conduit_to_cluster(member, str(cluster_name), link_members=False):
+                self._report.add_shortfall("cluster", cluster_id, "not_shared: {0}".format(line))
             self._report.record_built("cluster_member")
         if payload.get("leader_conduit_id") is not None:
             self._report.add_shortfall(

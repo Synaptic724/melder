@@ -19,7 +19,8 @@ the name.
 Bind a spell with `block` to keep it in: no policy lends it. Give a conduit
 `block_all` to keep it out of every contract: it then has no link and joins no
 cluster, unless it [whitelists](../intermediate/permissions.md) spells, which it
-can then be linked for.
+can then be linked for. A [cluster that shares everything](clusters.md) takes it,
+and it gets what the others give.
 
 ## Diagnose the refusal boundary
 

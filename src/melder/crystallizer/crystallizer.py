@@ -1278,8 +1278,10 @@ class Crystallizer(Cleanable):
         Purpose:
             Project the contract's full truth - both conduit endpoints, both
             sides' spell Details, SpellIndex subscriptions and borrow all
-            (#565), and whether only a pull made the link (#579) - into
-            detached plain data. Callers emit the result so replace-on-emit
+            (#565), whether only a pull made the link (#579) or a sharing
+            cluster did (#584) - into detached plain data. A sharing
+            cluster's own switches aren't recorded: the load's rejoin makes
+            them again. Callers emit the result so replace-on-emit
             keeps exactly one snapshot per contract.
 
         Contract:
@@ -1355,6 +1357,7 @@ class Crystallizer(Cleanable):
                     for way, permission in contract._borrow_all_b.items()
                 ],
                 made_by_a_pull=contract._made_by_a_pull,
+                made_by_cluster=contract._made_by_cluster,
             )
 
     def emit_cluster_removed(self, cluster_id: str) -> None:
