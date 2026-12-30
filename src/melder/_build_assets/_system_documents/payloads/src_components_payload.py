@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16991
-CONTENT_SHA256 = '78e8bcd9a2ed0b55b3ed5e0ab0c75ca1dc7b84dff458f4edf5c6e14ab9aefa66'
+LINE_COUNT = 17002
+CONTENT_SHA256 = 'd66b18be444ceb6c1771eb2d580529e9be08d09813b7156e66bc39af0e7aa89a'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -207,7 +207,7 @@ Each item must include:
     it or refuses it; `get_selected_contract_names` stays untagged because Nexus calls it while it builds a refresh's
     sets with the gate disabled, and the refresh holds no ticket a removal would wait for, so this race stays open
     through the refresh. Evidence: `src/melder/nexus/rift/rift.py:303-503`, `:580-675`;
-    `src/melder/nexus/nexus.py:1372-1429`, `:2784-2845`.
+    `src/melder/nexus/nexus.py:1372-1429`, `:2737-2798`.
   - R4's early window: an attach reserves its budget slot (`Nexus._reserve_target_frame`, which must not be called
     under a Rift lock) without the Rift lock, so a removal that lands before the reservation meets the attach's
     unlocked reads of the Rift's fields (AttributeError once the teardown ran), as R2's reads do. The public
@@ -215,13 +215,13 @@ Each item must include:
     has published and refreshed, and one already closing the gate refuses it at once
     (`test_attach_through_create_frame_link_holds_a_removal_started_inside_it_until_it_finished`); the window stays
     for the untagged `_create_frame_link` and for a teardown that does not wait. Evidence:
-    `src/melder/nexus/rift/rift.py:677-832`, `:419-449`; `src/melder/nexus/nexus.py:1497-1519`, `:3882-3940`,
-    `:3957-3997` (the ref counts); `src/melder/nexus/rift/command_system/command_system.py:1253-1269`.
+    `src/melder/nexus/rift/rift.py:677-832`, `:419-449`; `src/melder/nexus/nexus.py:1497-1519`, `:3835-3893`,
+    `:3910-3950` (the ref counts); `src/melder/nexus/rift/command_system/command_system.py:1253-1269`.
   - R5's early window: a removal before Nexus builds a refresh's sets meets `refresh_runtime_projections`' unlocked
     reads of `_nexus` and `_id` - AttributeError once the cleanup ran, or ValueError "Rift with id '<id>' was not
     found." from `Nexus._get_required_rift` once only the registry phase ran - the same class as R2. The refresh is
     untagged - Nexus drives it with the gate disabled - so a removal's drain does not wait for it. Evidence:
-    `src/melder/nexus/rift/rift.py:855-969`; `src/melder/nexus/nexus.py:1497-1519`, `:2784-2845`, `:3809-3829`.
+    `src/melder/nexus/rift/rift.py:855-969`; `src/melder/nexus/nexus.py:1497-1519`, `:2737-2798`, `:3762-3782`.
   - A teardown that does not wait: every agent door holds the calling thread's `RiftGate` ticket, and `remove_rift`
     and `Nexus.cleanup` drain the gate before they tear a Rift down (0.2.8301), but a teardown that runs with threads
     still inside - `Nexus.cleanup` past its deadline, which logs a WARNING and cleans anyway, or, until
@@ -237,7 +237,7 @@ Each item must include:
     that changes the ACL of a frame R has attached starts the refresh on its own thread: Nexus disables R's gate and
     waits until it holds no ticket (`_wait_until_rift_gate_is_idle`, which counts the caller's own), so the refresh
     times out after `projection_refresh_gate_timeout_seconds`, raises RuntimeError "Timeout waiting for Rift gate
-    '<id>' to drain." and reopens the gate without refreshing. Evidence: `src/melder/nexus/nexus.py:2980-3094`.
+    '<id>' to drain." and reopens the gate without refreshing. Evidence: `src/melder/nexus/nexus.py:2933-3047`.
   - Open, GitHub #285 (read from the code): the room's action hooks misfire with concurrent agents.
     `RiftSpace._entered_action_hook_scope` counts its nesting depth per room and category, not per thread, so a
     second agent's command entering while another's runs is not top-level (its pre-hooks do not fire), and the post
@@ -267,7 +267,7 @@ Each item must include:
     Nexus lock in the Rift lock's place. The cleanup first drains every gate with no Nexus lock held (0.2.8301), and
     an attach holds a ticket through the `create_frame_link` door, so the attach finishes before the teardown; the
     shape needs an attach still inside past the drain deadline. Evidence: `src/melder/nexus/nexus.py:319-487`,
-    `:3882-3912`; `src/melder/nexus/rift/command_system/command_system.py:1253-1269`.
+    `:3835-3865`; `src/melder/nexus/rift/command_system/command_system.py:1253-1269`.
   Why it matters: a reader holding a frame link or a Rift sees an undocumented AttributeError (or a misleading
   ValueError, or empty metadata) instead of the cleaned RuntimeError, and a room's agents still take turns on the
   engine and the locked commands. Where to investigate: the evidence above, with a test per item that overtakes the
@@ -3872,7 +3872,7 @@ Lifecycle/Cleanup:
   first: it snapshots every Rift's gate under the Nexus lock, closes them all (`RiftGate.close_terminally`), then
   waits for each with what remains of ONE deadline, logging a WARNING per Rift whose threads outstay it and
   cleaning that Rift anyway with them inside.
-  EVIDENCE: `src/melder/nexus/nexus.py:319-487`, `:1372-1591`, `:2934-2978`;
+  EVIDENCE: `src/melder/nexus/nexus.py:319-487`, `:1372-1591`, `:2887-2931`;
   `src/melder/nexus/rift/rift_gate/rift_gate.py:506-628`.
 - `RiftSpace` cleanup clears room-local state and its event system: since 0.2.8291 (GitHub #274, W4 and W6) it marks
   the room cleaned under the room lock and then, after releasing it, cleans its viewer, command system,
@@ -3946,7 +3946,7 @@ Concurrency/Threading:
   - `src/melder/nexus/rift/rift.py:79-126` (the class Threading), `:580-643` (`get_frame_link_contract`,
     `_get_frame_link_contract`), `:677-832` (`create_frame_link`, `_create_frame_link`), `:1127-1156`
     (`get_frame_viewer`), `:1327-1479` (the Nexus-frame doors, the two listings, `_entered_door`)
-  - `src/melder/nexus/rift/frame_viewer/frame_viewer.py:6669-6716` (`_entered_view_action`)
+  - `src/melder/nexus/rift/frame_viewer/frame_viewer.py:6671-6718` (`_entered_view_action`)
 - `RiftSpace` owns an `RLock` and uses it for grouped room mutation and cleanup - since 0.2.8291 only to mark
   itself cleaned: its children are cleaned after the lock is released, because agent paths take a child's lock and
   then the room's - a weak workstation binding's collection event (`_publish_runtime_event`), a command entering or
@@ -3971,7 +3971,7 @@ Concurrency/Threading:
   - `src/melder/nexus/rift/rift.py:303-503` (`cleanup`, the two marks, `_clean_owned_state`; it read 278-424)
   - `src/melder/nexus/nexus.py:143` (the class-level `_lock`; it read 135)
   - `src/melder/nexus/nexus.py:1372-1429` (`remove_rift`; it read 1266-1334)
-  - `src/melder/nexus/nexus.py:3882-3940` (`_reserve_target_frame`, `_release_target_frame`; it read 3499-3557, and
+  - `src/melder/nexus/nexus.py:3835-3893` (`_reserve_target_frame`, `_release_target_frame`; it read 3499-3557, and
     3477-3535 before)
   - `src/melder/nexus/rift/rift_space/rift_space.py:277-342`, `:344-432`, `:623-923` (its cleanup; the hook
     registration doors and `_entered_door`; the room-lock entries of agent paths, which read 741-850; the cleanup
@@ -4159,7 +4159,7 @@ Failure Modes:
 - RuntimeError "Timeout waiting for Rift gate '<id>' to drain." from an ACL refresh started from inside a door of
   a Rift that has the changed frame attached: the refresh waits for every ticket, the caller's own included, so it
   times out and reopens the gate unrefreshed (open; Unknowns, GitHub #284).
-  EVIDENCE: `src/melder/nexus/nexus.py:2980-3094`.
+  EVIDENCE: `src/melder/nexus/nexus.py:2933-3047`.
 
 Observability:
 - `Nexus` and `Rift` log lifecycle events through the provider-based
@@ -4626,6 +4626,17 @@ Key Files (C1):
 - `src/melder/nexus/rift/codegen_system/observability/codegen_event_publisher.py`
 
 ### Component: Nexus Descriptor And ACL Managers
+A room is live (0.2.8396, GitHub #594): what a room shows and allows is judged when it's read, from what is published
+then and by the rules taken at the compile. `FrameACLCompiler` judges one record with the same function at the link and
+at every read; `FrameACLPublishedAccess` (`acl/frame_acl_published_access.py`), owned by the compiled access surface and
+borrowing the frame descriptor, works the lists out on read and keeps a spell's answer until its record is replaced or
+the rules change. A published record keeps its values after cleanup, an exception to the cleanup rule, so no read takes
+a record lock, and a removed or replaced record is left out. A command check for one conduit or spell asks about that
+one (`allows_command_conduit`, `allows_command_spell_index`); views take a list once, and `count_spell_records` /
+`count_conduit_records` count what the room shows. A rule naming one spell opens only the spell it matched when set, and
+closes every one it matches. So a room shows what is bound, linked or ended in its world at the next read, static rooms
+too; `refresh_runtime_projections()` still works and is no longer needed.
+
 Purpose:
 - Own the frame-scoped descriptor publication and ACL registry layers beneath
   the public `Nexus` facade.
@@ -4635,9 +4646,9 @@ Named scope publication (2026-09-23):
   Named soft return publishes an unnamed pooled payload for an existing record only; it does not
   invent a record for failed unpublished acquisition. Frame overviews refresh Cloud names/counts
   without broadening root counts. Publication is named-only at pool boundaries.
-- Retaining a cleared ID avoids dangling compiled membership during soft return. Same-ID named
-  reuse replaces the live payload; fresh IDs and permanent removal retain explicit Rift refresh.
-  Anonymous cycles keep their existing local-only publication policy. No name flag or lease is added.
+- Retaining a cleared ID avoids dangling compiled membership during soft return. Same-ID named reuse replaces the live
+  payload; since 0.2.8396 fresh IDs and permanent removal show at the next read, with no Rift refresh (#594). Anonymous
+  cycles keep their existing local-only publication policy. No name flag or lease is added.
 - Capability and codegen named getters resolve the published authorized ID through Aether's
   live-conduit lookup (`Aether.get_conduit_by_id`: root map, then root wards; 0.2.79), then refuse
   changed live names. Capability create_lesser_conduit forwards
@@ -4798,7 +4809,7 @@ Failure Modes:
   RuntimeError "Timeout waiting for Rift gate '<id>' to drain." after `projection_refresh_gate_timeout_seconds` and
   reopens the gates unrefreshed (read from the code; open, Unknowns, GitHub #284). An agent inside a Rift that the
   refresh drains from another thread passes the disabled gate by re-entry, so its nested calls finish (0.2.8301).
-  EVIDENCE: `src/melder/nexus/nexus.py:2980-3163` (`_wait_until_rift_gate_is_idle`,
+  EVIDENCE: `src/melder/nexus/nexus.py:2933-3116` (`_wait_until_rift_gate_is_idle`,
   `_refresh_rift_projection_sets_for_frames`, `_on_frame_acl_changed`).
 
 Observability:
@@ -12668,7 +12679,7 @@ are new; steps 3-7 were 1-5.)
    advances or changes current selection.
 2. The frame ACL container emits a frame-level ACL change callback.
 3. `FrameACLManager` forwards that through
-   `Nexus._on_frame_acl_changed(frame_name)` (`src/melder/nexus/nexus.py:3152`),
+   `Nexus._on_frame_acl_changed(frame_name)` (`src/melder/nexus/nexus.py:3105`),
    the single entry point for the whole fan-out below.
 4. `Nexus` finds impacted Rifts by checking whether the changed frame is
    present in each Rift's assigned frame-contract set.
@@ -12681,7 +12692,7 @@ are new; steps 3-7 were 1-5.)
      impacted Rift waits on its own and times out (Unknowns, GitHub #284)
    - delegate the single-frame callback into the batch refresh primitive
      `Nexus._refresh_rift_projection_sets_for_frames(...)`
-     (`src/melder/nexus/nexus.py:3013`) - the single-frame path and the batch
+     (`src/melder/nexus/nexus.py:2966`) - the single-frame path and the batch
      path share this ONE primitive rather than each carrying its own refresh
    - refresh each impacted Rift once for its changed-frame subset via
      `Rift.refresh_runtime_projections(...)`

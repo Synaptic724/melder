@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 29966
-CONTENT_SHA256 = 'f0a20d8a57ac585a4accbd7ca8cd17d90ce597b7d9cd6176bb556079dcd79124'
+LINE_COUNT = 30049
+CONTENT_SHA256 = '2a5ad0d4eaf7cd6c0f13527d7d7615c3a185f85d68853e5e5fb433f51459a2c0'
 
 TEXT = """# src_graph
 
@@ -227,7 +227,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `7d0c5b15d2c8f9d791298f46279527092c8bd817b9b31194d50e3e8f5c6e3b02`
+- source_sha256: `2c1bb82b386342c11bbfe6966976a114c0385346043ed94450291891d3542db5`
 - nodes: 1
 
 ### Nodes
@@ -316,7 +316,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `6541a55b12419606ee4b48c0ab968d34fa8f7a0fb5d894033725c9454c52ee2b`
+- source_sha256: `777d8725132d10593744d4780e3bd677d83eba119f8fb061981c70356ce51a5c`
 - nodes: 1
 
 ### Nodes
@@ -395,7 +395,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `60a9a86a51e35dc9e7d8878fd00d9237de42aaf0e51d9e0b2327968d5f591e07`
+- source_sha256: `46f81fb02a3de0cb15a2be837302bf39d0ed63769434ac9326c4274d73bd7795`
 - nodes: 1
 
 ### Nodes
@@ -473,7 +473,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `9ebc1f8bb6f982c82195052907553d70fd744f2d44944d36cfa1c0c998272ece`
+- source_sha256: `db7a76ec20e29c35c803679a32975566eca20d0ff12ddb2eee0a3343b51adffb`
 - nodes: 1
 
 ### Nodes
@@ -490,7 +490,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `4c3fcacc0fc5b648768e26ffde18632329d873209e3286ebe41a12038caa6410`
+- source_sha256: `77f78cd51d75ac7ec8b73fc948a0bd803e685d4ba81a44296a0452d7f4d1c9ab`
 - nodes: 1
 
 ### Nodes
@@ -507,7 +507,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `c6faa869c5ac0dc275a6680132836d67b4e9cf45e7fbee281967fe712290449b`
+- source_sha256: `f6aa7c8baae804ee32d8be5228007c75e05bdd736f54df47006421d8639ebaab`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `d98c931c6a63cfa6da7539a837d764a36c425fc89fad34f89baecc26b69f180a`
+- source_sha256: `beea9aef64ec2d5c286bfa8eb05528ddaa2f7e87a0b180a5f403b959a4e48ad9`
 - nodes: 1
 
 ### Nodes
@@ -544,7 +544,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `02adc108fc91b28ecfe6ea44278e1c63fe2b075ec5cd29a63cd6146facebd59b`
+- source_sha256: `b09c16470183e0f5a84187272e0a4839d54ba2e71dc55c8f94bb97962258cb30`
 - nodes: 1
 
 ### Nodes
@@ -561,7 +561,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `53023659ae378561eb4e6c7f90ccade9e2ad924ae07699c5d35384d3b01e0551`
+- source_sha256: `8ff081dbc7d15827ff01c3aa2fc3bb52c51a59790d698d235b69b32fb52bd7b4`
 - nodes: 1
 
 ### Nodes
@@ -22728,7 +22728,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/acl/frame_acl_compiled_access_surface.py
 
-- source_sha256: `46874febd00ee67a45f1ac482ba72e7ea324caffded66035b122460a74484f57`
+- source_sha256: `3dd203ad093ba6bf08f16eb7cc068ef2f2966b49792bdb7a2761b89b5280a6b5`
 - nodes: 2
 
 ### Nodes
@@ -22742,7 +22742,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `CompiledFrameACLAccessSurface` (class)
 
 - id: `melder.nexus.acl.frame_acl_compiled_access_surface.CompiledFrameACLAccessSurface`
-- defined at: `src/melder/nexus/acl/frame_acl_compiled_access_surface.py:8`
+- defined at: `src/melder/nexus/acl/frame_acl_compiled_access_surface.py:12`
 - extends: `Cleanable`
 - role: Derived consumer-facing ACL access surface for one frame.
 - responsibilities:
@@ -22751,9 +22751,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - carries the compiled profile/config identity for one frame
   - carries `static_only_denied_builtin_names`, the import-gate names denied at validation only and never stripped from the runtime builtins, beside `denied_builtin_names` (D-11, 0.2.8271)
   - carries the frame's generation namespace for materialize_codegen - `generation_module_roots` (None when undeclared) and `denied_generation_module_roots` (D-20, 0.2.8272)
+  - answers from what is published when read (0.2.8396, GitHub #594)
 - owns_state: `_allowed_kinds`, `_allowed_commands`, `_frame_payload_fields`, `_visible_conduit_ids`, `_visible_spell_keys`, `_enabled_conduit_ids`, `_enabled_spell_index_ids`
 - phases: `refresh`, `runtime`, `cleanup`
-- public methods: `allowed_commands`, `allowed_import_module_roots`, `allowed_kinds`, `cleanup`, `codegen_dunder_access_allowed`, `codegen_imports_enabled`, `codegen_profile_name`, `codegen_profile_version`, `codegen_recursive_codegen_allowed`, `codegen_unsafe_reflection_allowed`, `command_frame_enabled`, `conduit_payload_sections_by_id` (+17 more)
+- public methods: `allowed_commands`, `allowed_import_module_roots`, `allowed_kinds`, `allows_command_conduit`, `allows_command_spell_index`, `cleanup`, `clone`, `codegen_dunder_access_allowed`, `codegen_imports_enabled`, `codegen_profile_name`, `codegen_profile_version`, `codegen_recursive_codegen_allowed` (+22 more)
 
 ### Edges out
 
@@ -22761,11 +22762,13 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | --- | --- | --- | --- | --- | --- |
 | `melder.nexus.acl.frame_acl_compiled_access_surface.CompiledFrameACLAccessSurface` | specializes | `melder.utilities.general_base.cleanable.Cleanable` | - | - | derived |
 
-### Edge candidates (1, unconfirmed)
+### Edge candidates (3, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
 - `melder.nexus.acl.frame_acl_compiled_access_surface.CompiledFrameACLAccessSurface` creates `RLock`
+- `melder.nexus.acl.frame_acl_compiled_access_surface.CompiledFrameACLAccessSurface` creates `FrameACLAccessLists`
+- `melder.nexus.acl.frame_acl_compiled_access_surface.CompiledFrameACLAccessSurface` creates `CompiledFrameACLAccessSurface`
 
 <!-- END FILE: src/melder/nexus/acl/frame_acl_compiled_access_surface.py -->
 
@@ -22773,7 +22776,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/acl/frame_acl_compiler.py
 
-- source_sha256: `1b2c5d70ba9735f5fbea7f84abba4bb5d9e2d324ce2302f445cf7729e0afdc8a`
+- source_sha256: `9781b16e1c520bf9765a96a085323dc26385432e3e0d5d3060f916f1b169e004`
 - nodes: 2
 
 ### Nodes
@@ -22787,7 +22790,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `FrameACLCompiler` (class)
 
 - id: `melder.nexus.acl.frame_acl_compiler.FrameACLCompiler`
-- defined at: `src/melder/nexus/acl/frame_acl_compiler.py:25`
+- defined at: `src/melder/nexus/acl/frame_acl_compiler.py:30`
 - extends: `Cleanable`
 - role: Compiler from descriptor truth and typed ACL config into a consumer-facing access surface.
 - responsibilities:
@@ -22796,6 +22799,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - creates the consumer-facing compiled access surface
   - compiles `static_only_denied_builtin_names` - `set(IMPORT_BUILTIN_NAMES)` when imports are on and an allow or deny list applies, empty otherwise - onto the compiled surface, so a `__import__` call or reference is refused at validation while import statements keep `__import__` (D-11, 0.2.8271)
   - compiles `materialize_modules` rules into `generation_module_roots` (None when no allow rule; else the allow roots intersected across allow-bearing rulesets minus the denied union) and `denied_generation_module_roots` (D-20, 0.2.8272)
+  - judges one record the same way at the link and at every read (0.2.8396, GitHub #594)
 - owns_state: `_profile_builder`
 - phases: `refresh`, `runtime`, `cleanup`
 - public methods: `cleanup`, `compile_frame_access_surface`
@@ -22815,13 +22819,16 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.nexus.acl.frame_acl_compiler.FrameACLCompiler` -> `melder.nexus.frame_descriptor.frame_descriptor.FrameDescriptor`: FrameACLCompiler reads descriptor truth while compiling ACL access surfaces.
 - `melder.nexus.acl.frame_acl_compiler.FrameACLCompiler` -> `melder.nexus.acl.configurations.profiles.codegen.stdlib_import_sets`: FrameACLCompiler reads IMPORT_BUILTIN_NAMES to mark the `__import__` name static-only denied on the compiled surface wherever a preset enables imports with a list.
 
-### Edge candidates (3, unconfirmed)
+### Edge candidates (6, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
 - `melder.nexus.acl.frame_acl_compiler.FrameACLCompiler` creates `RLock`
 - `melder.nexus.acl.frame_acl_compiler.FrameACLCompiler` creates `CompiledFrameACLAccessSurface`
+- `melder.nexus.acl.frame_acl_compiler.FrameACLCompiler` creates `FrameACLRecordAnswer`
 - `melder.nexus.acl.frame_acl_compiler.FrameACLCompiler` creates `TypeError`
+- `melder.nexus.acl.frame_acl_compiler.FrameACLCompiler` creates `FrameACLPublishedAccess`
+- `melder.nexus.acl.frame_acl_compiler.FrameACLCompiler` creates `FrameACLRuleView`
 
 <!-- END FILE: src/melder/nexus/acl/frame_acl_compiler.py -->
 
@@ -22984,6 +22991,83 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.nexus.acl.frame_acl_container.FrameACLContainer` creates `KeyError`
 
 <!-- END FILE: src/melder/nexus/acl/frame_acl_container.py -->
+
+<!-- BEGIN FILE: src/melder/nexus/acl/frame_acl_published_access.py -->
+
+## src/melder/nexus/acl/frame_acl_published_access.py
+
+- source_sha256: `83cb2ba58c62d0699b4cf414534cd721f4a5357fdd32d850a92c902910dde8ce`
+- nodes: 5
+
+### Nodes
+
+#### `frame_acl_published_access` (module)
+
+- id: `melder.nexus.acl.frame_acl_published_access`
+- defined at: `src/melder/nexus/acl/frame_acl_published_access.py:1`
+- role: Module holding FrameACLPublishedAccess and its value types (0.2.8396, GitHub #594).
+- responsibilities:
+  - defines the live-room access types
+- phases: `init`
+
+#### `FrameACLRuleView` (record)
+
+- id: `melder.nexus.acl.frame_acl_published_access.FrameACLRuleView`
+- defined at: `src/melder/nexus/acl/frame_acl_published_access.py:11`
+- markers: `NamedTuple`
+- role: One spell rule as the judge reads it, as plain values.
+- responsibilities:
+  - carries operation, effect and conditions
+- phases: `runtime`
+
+#### `FrameACLRecordAnswer` (record)
+
+- id: `melder.nexus.acl.frame_acl_published_access.FrameACLRecordAnswer`
+- defined at: `src/melder/nexus/acl/frame_acl_published_access.py:26`
+- markers: `NamedTuple`
+- role: What one room's rules say about one published spell.
+- responsibilities:
+  - carries visible, sections and enabled
+- phases: `runtime`
+
+#### `FrameACLAccessLists` (record)
+
+- id: `melder.nexus.acl.frame_acl_published_access.FrameACLAccessLists`
+- defined at: `src/melder/nexus/acl/frame_acl_published_access.py:41`
+- markers: `NamedTuple`
+- role: The per-record lists of one frame as published at one moment.
+- responsibilities:
+  - carries the visible and enabled lists from one copy of the records
+- phases: `runtime`
+
+#### `FrameACLPublishedAccess` (class)
+
+- id: `melder.nexus.acl.frame_acl_published_access.FrameACLPublishedAccess`
+- defined at: `src/melder/nexus/acl/frame_acl_published_access.py:64`
+- extends: `Cleanable`
+- role: Answers for one frame and one set of rules about whatever is published now (0.2.8396, GitHub #594).
+- responsibilities:
+  - judges each spell record once and keeps the answer until the record is replaced
+  - owns the rule values and kept answers; borrows the descriptor and the judge
+- owns_state: `_answers`
+- phases: `runtime`
+- public methods: `allows_command_conduit`, `allows_command_spell_index`, `cleanup`, `clone`, `read`, `read_enabled_conduit_ids`, `read_visible_conduits`
+
+### Edges out
+
+| from | relation | to | cardinality | phase | origin |
+| --- | --- | --- | --- | --- | --- |
+| `melder.nexus.acl.frame_acl_published_access.FrameACLPublishedAccess` | specializes | `melder.utilities.general_base.cleanable.Cleanable` | - | - | derived |
+
+### Edge candidates (3, unconfirmed)
+
+Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
+
+- `melder.nexus.acl.frame_acl_published_access.FrameACLPublishedAccess` creates `WeakKeyDictionary`
+- `melder.nexus.acl.frame_acl_published_access.FrameACLPublishedAccess` creates `FrameACLPublishedAccess`
+- `melder.nexus.acl.frame_acl_published_access.FrameACLPublishedAccess` creates `FrameACLAccessLists`
+
+<!-- END FILE: src/melder/nexus/acl/frame_acl_published_access.py -->
 
 <!-- BEGIN FILE: src/melder/nexus/acl/validator/compatibility/frame_acl_set_compatibility_report.py -->
 
@@ -23707,7 +23791,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/frame_descriptor/conduit_descriptor_payload.py
 
-- source_sha256: `6f9549c40b23fac28b740df92dd4707d9601664169821a1c7d87e10cd02df379`
+- source_sha256: `080466c815898e3f43e0e72332ba211ddc429a1d1adb0df332179bc2ed0e7ab6`
 - nodes: 2
 
 ### Nodes
@@ -23753,7 +23837,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/frame_descriptor/conduit_record.py
 
-- source_sha256: `5c674dee90f912a020162a66c42a1924b7e28029687f94a7ba7c8668ae4b8a16`
+- source_sha256: `70221484284a1145360e273607ea5e5e8f60d6586705c675bc337f189ee694eb`
 - nodes: 2
 
 ### Nodes
@@ -23804,7 +23888,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/frame_descriptor/frame_descriptor.py
 
-- source_sha256: `6e17af312a51ae864d58d9b7fd97fa6a59526777f8afe3cc659df8ba7585aeb7`
+- source_sha256: `d25caec5e214aba503f781c1c4f518552fdfcb981f35cc9d0b30930e7810bee9`
 - nodes: 2
 
 ### Nodes
@@ -23831,7 +23915,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - holds non-owned references to the runtime frame and frame configuration
 - owns_state: `_frame_overview`, `_conduit_records_by_id`, `_spell_records_by_key`, `_spell_keys_by_conduit_id`, `_spell_keys_by_spellbook_id`
 - phases: `runtime`, `refresh`, `cleanup`
-- public methods: `cleanup`, `clear_runtime_publication_state`, `conduit_records_by_id`, `frame_configuration`, `frame_handle`, `frame_name`, `frame_overview`, `remove_conduit_record`, `remove_spell_record`, `set_frame_configuration`, `set_frame_handle`, `set_frame_overview` (+5 more)
+- public methods: `cleanup`, `clear_runtime_publication_state`, `conduit_records_by_id`, `find_conduit_record`, `find_spell_record`, `frame_configuration`, `frame_handle`, `frame_name`, `frame_overview`, `remove_conduit_record`, `remove_spell_record`, `set_frame_configuration` (+9 more)
 
 ### Edges out
 
@@ -23858,7 +23942,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/frame_descriptor/frame_descriptor_payload.py
 
-- source_sha256: `7763282ca4673f7c092b1ee6feb601a18e9e700f8b748c68f87b9fd601f308f7`
+- source_sha256: `33f222e5595f12d687aadf89f4d63eff23c88ccfb10046d9b81f9508fc215c28`
 - nodes: 2
 
 ### Nodes
@@ -23903,7 +23987,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/frame_descriptor/frame_record.py
 
-- source_sha256: `5286d40bc34e5b11f3cff886cd7fd2b9889394527152eb1749da6e8e40ae04cd`
+- source_sha256: `7f9131ce0f26a6f4ba06627754bcbaa9efbe25772ad67c35fcf440b25263fc26`
 - nodes: 2
 
 ### Nodes
@@ -23953,7 +24037,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/frame_descriptor/spell_descriptor_payload.py
 
-- source_sha256: `960028e3e19638a4d12d859a48401c825a0df614c669bf5c93829c00ae9b70e9`
+- source_sha256: `36f722579e3a7828676662f84ad03eaf4cddf11b24b22bad29b90075cebc94a7`
 - nodes: 2
 
 ### Nodes
@@ -23998,7 +24082,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/frame_descriptor/spell_record.py
 
-- source_sha256: `d9623d9bb775c012e40de24e909e6c5e9450fddbe333d8d1ee1e59dbb781dcbe`
+- source_sha256: `023c95ac880f5329c009bc78ea543867cab0f4feb8f6280b5420600e1d8cccf9`
 - nodes: 2
 
 ### Nodes
@@ -24116,7 +24200,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/nexus.py
 
-- source_sha256: `e6b23144363c3aa10237b55a392aa97389ca17d621f2db1232e03545f0d41942`
+- source_sha256: `1d1d51b87881e5a3cb4ebb69447b4892b87002d9178dc0aa0af4dfbc0d1ad75d`
 - nodes: 2
 
 ### Nodes
@@ -24179,14 +24263,13 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.nexus.nexus.Nexus` -> `melder.nexus.rift.rift_gate_controller.rift_gate_controller.RiftGateController`: Nexus owns the central Rift gate control plane for live AR sessions.
 - `melder.nexus.nexus.Nexus` -> `melder.nexus.rift.rift_gate.rift_gate.RiftGate`: Nexus drives each Rift's gate without owning it: close_and_wait_until_free before a removal, close_terminally and wait_until_free under one deadline before its cleanup, disable, an idle wait and reopen around an ACL refresh; the Rift and the controller clean the gates.
 
-### Edge candidates (18, unconfirmed)
+### Edge candidates (17, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
 - `melder.nexus.nexus.Nexus` creates `RLock`
 - `melder.nexus.nexus.Nexus` creates `NexusConfiguration`
 - `melder.nexus.nexus.Nexus` creates `NexusConfigurationBuilder`
-- `melder.nexus.nexus.Nexus` creates `CompiledFrameACLAccessSurface`
 - `melder.nexus.nexus.Nexus` creates `FrameACLCompiler`
 - `melder.nexus.nexus.Nexus` creates `FrameProjectionSet`
 - `melder.nexus.nexus.Nexus` creates `ValueError`
@@ -25766,7 +25849,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/command_system/capability_command_system.py
 
-- source_sha256: `9f38cfbcc639e0d3c917a1d6706fc4014de41d026be5795a1bd07f7fb2dc3f66`
+- source_sha256: `347f7810aa46c1d9c5671220709172ba47ae18c76f162c8d0deb627555ecd991`
 - nodes: 2
 
 ### Nodes
@@ -25816,7 +25899,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/command_system/codegen_command_system.py
 
-- source_sha256: `1f4d933d59b3a8de444968007064d13c07be1a4a93c63437cd0622ceb629e1e3`
+- source_sha256: `aaec2d55a2a78e6f675fce0bb2d87d52b9002348852e2edef1f79a484e411930`
 - nodes: 2
 
 ### Nodes
@@ -25920,7 +26003,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/command_system/command_system.py
 
-- source_sha256: `aca17e462f6d6661223cc12bf1e40554f5d667d5a3656c4660259ba406968b44`
+- source_sha256: `3012014abaf31fe4eeb2f450dd519dc44ac49082dc41bc8d9ac7671bbf143b24`
 - nodes: 2
 
 ### Nodes
@@ -25991,7 +26074,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/command_system/static_command_system.py
 
-- source_sha256: `b6b7e17468242da19c9039e5194b971f88ff5c3479574b6062f96a989db852b5`
+- source_sha256: `90811ca59b6ca8768dbb095abb3461f31553f14e5c4415c460301ed17c6c44f1`
 - nodes: 2
 
 ### Nodes
@@ -26131,7 +26214,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/frame_viewer/frame_viewer.py
 
-- source_sha256: `eb524919b83be689179fd1dd337eb011501c4408713235eff093cfa75b8a7eee`
+- source_sha256: `0e02c3e7289e45cf683bc30feaf062cb6aa00bde7297101e9c7836275a9a678b`
 - nodes: 2
 
 ### Nodes
@@ -26203,7 +26286,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/frame_viewer/static_frame_viewer.py
 
-- source_sha256: `8a908b66e59ebef66a7feeb8c8c106b73404a7ff0399c32b042418c2ca9a214f`
+- source_sha256: `318c0dae8ec9365f6765012348a1ada91d3dd57b33f3a806f47e2c1234c29311`
 - nodes: 2
 
 ### Nodes
@@ -26274,7 +26357,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/frame_viewer/view_conduit.py
 
-- source_sha256: `943f47636d68b13e6529534f47135d40041a022b56d88e7197768c6ea891dd6f`
+- source_sha256: `1c711d519c534f8151e646047ce3e3ebeccfbf1113e593de7c509a4710601deb`
 - nodes: 2
 
 ### Nodes
@@ -26323,7 +26406,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/frame_viewer/view_frame.py
 
-- source_sha256: `56c93550b268ad0f9bee4746049159663f2c97e14250e3ea8fdbaf43e446f32c`
+- source_sha256: `acb2d7e770305d8e1052a26bd2a2306d555d9bca42aa814137bd5809448fcfd7`
 - nodes: 2
 
 ### Nodes
@@ -26374,7 +26457,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/frame_viewer/view_multiframe.py
 
-- source_sha256: `6a87d4f053088cff3ea449663804b70d494759998a099807a92e9686bc858cdf`
+- source_sha256: `09c5b2bac261dd09aa2e9666c957a38a7a6f8c48d4ceea4c039bc32cb0a95cc3`
 - nodes: 2
 
 ### Nodes
@@ -26422,7 +26505,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/frame_viewer/view_spell.py
 
-- source_sha256: `b7798b21e8ca9e25261b7820dab40e8832742ad4722a2cf0abf9df6548a60f3b`
+- source_sha256: `e3e64ad6252b0030debee02ce5065562fc45a7aec320ae1d6bdd22f68945d1ef`
 - nodes: 2
 
 ### Nodes

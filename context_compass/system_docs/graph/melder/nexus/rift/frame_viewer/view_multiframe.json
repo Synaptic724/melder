@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/rift/frame_viewer/view_multiframe.py",
- "source_sha256": "6a87d4f053088cff3ea449663804b70d494759998a099807a92e9686bc858cdf",
+ "source_sha256": "09c5b2bac261dd09aa2e9666c957a38a7a6f8c48d4ceea4c039bc32cb0a95cc3",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.rift.frame_viewer.view_multiframe": {
@@ -82,7 +82,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "93bf31b92afdbb2198bbd228ca04da68af250dd19e35825c6c20e0b4448e7de2",
+   "span_sha256": "5efe4e77fc552990e051d76960c85e760ff4d17d1a1f8cf235278564568e97a4",
    "role": "Cross-frame descriptor helper surface for FrameViewer.",
    "responsibilities": [
     "reuses FrameViewer utilities for multi-frame inventory and comparison behavior",
@@ -93,7 +93,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "93bf31b92afdbb2198bbd228ca04da68af250dd19e35825c6c20e0b4448e7de2"
+   "semantics_authored_against": "5efe4e77fc552990e051d76960c85e760ff4d17d1a1f8cf235278564568e97a4"
   }
  },
  "edges_out": [

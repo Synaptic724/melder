@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/rift/frame_viewer/static_frame_viewer.py",
- "source_sha256": "8a908b66e59ebef66a7feeb8c8c106b73404a7ff0399c32b042418c2ca9a214f",
+ "source_sha256": "318c0dae8ec9365f6765012348a1ada91d3dd57b33f3a806f47e2c1234c29311",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.rift.frame_viewer.static_frame_viewer": {
@@ -34,7 +34,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "8a038753e3888c08e863f545e8b975fe41cc669405c2f651f4f2a5ae60dd4904",
+   "span_sha256": "15760a046a1f03a16b52e6dd73d27f57478cbf8e11f2fb9e7cfc08e7f8a66680",
    "role": "Static-room viewer specialization.",
    "responsibilities": [
     "filters spell-facing visibility down to already-live spells: overrides spell iteration, source-id listing and record lookup",
@@ -49,7 +49,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "8a038753e3888c08e863f545e8b975fe41cc669405c2f651f4f2a5ae60dd4904"
+   "semantics_authored_against": "15760a046a1f03a16b52e6dd73d27f57478cbf8e11f2fb9e7cfc08e7f8a66680"
   }
  },
  "edges_out": [

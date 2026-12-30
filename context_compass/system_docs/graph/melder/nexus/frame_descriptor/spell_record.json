@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/frame_descriptor/spell_record.py",
- "source_sha256": "d9623d9bb775c012e40de24e909e6c5e9450fddbe333d8d1ee1e59dbb781dcbe",
+ "source_sha256": "023c95ac880f5329c009bc78ea543867cab0f4feb8f6280b5420600e1d8cccf9",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.frame_descriptor.spell_record": {
@@ -39,7 +39,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "1c0075b67ba9cfe35ba489efd0307e894bb16805c09d0071a1a8af4d557c8b32",
+   "span_sha256": "3a65f38ee9ff7d949283862180a062ed2908436169c2a034352efb1d49231869",
    "role": "Canonical Nexus record for one published spell.",
    "responsibilities": [
     "stores published spell identity, lineage, and provenance",
@@ -58,7 +58,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "1c0075b67ba9cfe35ba489efd0307e894bb16805c09d0071a1a8af4d557c8b32"
+   "semantics_authored_against": "3a65f38ee9ff7d949283862180a062ed2908436169c2a034352efb1d49231869"
   }
  },
  "edges_out": [

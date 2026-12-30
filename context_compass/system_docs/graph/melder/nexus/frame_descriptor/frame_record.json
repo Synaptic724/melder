@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/frame_descriptor/frame_record.py",
- "source_sha256": "5286d40bc34e5b11f3cff886cd7fd2b9889394527152eb1749da6e8e40ae04cd",
+ "source_sha256": "7f9131ce0f26a6f4ba06627754bcbaa9efbe25772ad67c35fcf440b25263fc26",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.frame_descriptor.frame_record": {
@@ -38,7 +38,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "6baf44121834d57f4fd079a7559db57d844d74c6a386e3b5e0b0bb690a40db55",
+   "span_sha256": "2d1483d85caf60801a25e486f6cbf1760212e2ff936fd406b400d94c686f21f9",
    "role": "Canonical Nexus record for one published frame.",
    "responsibilities": [
     "stores published frame identity and frame-level posture",
@@ -54,7 +54,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "6baf44121834d57f4fd079a7559db57d844d74c6a386e3b5e0b0bb690a40db55"
+   "semantics_authored_against": "2d1483d85caf60801a25e486f6cbf1760212e2ff936fd406b400d94c686f21f9"
   }
  },
  "edges_out": [

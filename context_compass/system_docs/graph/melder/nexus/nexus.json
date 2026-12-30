@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/nexus.py",
- "source_sha256": "e6b23144363c3aa10237b55a392aa97389ca17d621f2db1232e03545f0d41942",
+ "source_sha256": "1d1d51b87881e5a3cb4ebb69447b4892b87002d9178dc0aa0af4dfbc0d1ad75d",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.nexus": {
@@ -97,7 +97,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "67dd3f2fa8742e9c69efada6b4dc0f79e37c6e9db96e7730f3dfebe60ee33897",
+   "span_sha256": "5192fd390ec349508186e42d866385721c7df0234b042448452862a10df1d12f",
    "role": "Public AR root.",
    "responsibilities": [
     "creates and registers live Rift instances",
@@ -127,7 +127,7 @@
     "refresh",
     "cleanup"
    ],
-   "semantics_authored_against": "67dd3f2fa8742e9c69efada6b4dc0f79e37c6e9db96e7730f3dfebe60ee33897"
+   "semantics_authored_against": "5192fd390ec349508186e42d866385721c7df0234b042448452862a10df1d12f"
   }
  },
  "edges_out": [
@@ -154,12 +154,6 @@
   {
    "from": "melder.nexus.nexus.Nexus",
    "to_label": "NexusConfigurationBuilder",
-   "relation": "creates",
-   "confidence": "candidate"
-  },
-  {
-   "from": "melder.nexus.nexus.Nexus",
-   "to_label": "CompiledFrameACLAccessSurface",
    "relation": "creates",
    "confidence": "candidate"
   },

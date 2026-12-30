@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/rift/frame_viewer/view_spell.py",
- "source_sha256": "b7798b21e8ca9e25261b7820dab40e8832742ad4722a2cf0abf9df6548a60f3b",
+ "source_sha256": "e3e64ad6252b0030debee02ce5065562fc45a7aec320ae1d6bdd22f68945d1ef",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.rift.frame_viewer.view_spell": {
@@ -74,7 +74,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "41523b9db1102362f5fc15211a11f8504ac265235b16ae1f915f796a3d7c7bdc",
+   "span_sha256": "38c7922b86016f2c15a22ad48e26a30e128e3e3588c7c3161a053a523ee790c3",
    "role": "Spell-scoped helper surface for one selected frame view.",
    "responsibilities": [
     "returns ACL-filtered spell links and spell descriptions; describe_spell_index's related_source_ids also lists hidden records of the same index (visible_related_source_ids is the filtered list)",
@@ -86,7 +86,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "41523b9db1102362f5fc15211a11f8504ac265235b16ae1f915f796a3d7c7bdc"
+   "semantics_authored_against": "38c7922b86016f2c15a22ad48e26a30e128e3e3588c7c3161a053a523ee790c3"
   }
  },
  "edges_out": [

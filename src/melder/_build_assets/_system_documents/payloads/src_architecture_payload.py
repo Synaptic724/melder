@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 7580
-CONTENT_SHA256 = '2a6aaea4be9c6685a629fd415869c4ce9c24aa9b12c3e4b5df7e2c7708b2968e'
+LINE_COUNT = 7587
+CONTENT_SHA256 = '6463c4f96b103a6065bd6b9c817c483e8bf4e845563a356384f8cecf123e4822'
 
 TEXT = """# Src Architecture (C4)
 
@@ -2745,6 +2745,13 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `CodegenBuiltinsStrategy._build_guarded_import` and
   `src/melder/nexus/rift/codegen_system/codegen_system.py:CodegenSystem._build_default_namespace_configuration`.
 
+### A room is live
+
+- Since 0.2.8396 (GitHub #594) a room shows and allows what is published now: what is bound, linked or ended in its
+  world is seen at the next read, in static rooms too, with no refresh. The lists are made when read and judged by the
+  rules compiled at the link or the last rule change; something new is judged as something that was there. Details:
+  src_components, Nexus Descriptor And ACL Managers.
+
 ### Codegen room code: the contract from the agent's side
 
 - Codegen room code's contract from the agent's side (0.2.8311-0.2.8313, #337). Name resolution counts every Python
@@ -2825,7 +2832,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
     `devops_validate_pending`)
   - `src/melder/nexus/rift/command_system/capability_command_system.py:1674-1697`,
     `src/melder/nexus/rift/command_system/codegen_command_system.py:2192-2218` and
-    `src/melder/nexus/rift/command_system/static_command_system.py:774-794` (the three lists)
+    `src/melder/nexus/rift/command_system/static_command_system.py:771-791` (the three lists)
   - `src/melder/nexus/rift/rift_space/capability_rift_space.py:129-133`, `:135-154` and
     `src/melder/nexus/rift/rift_space/codegen_rift_space.py:129-133`, `:171-188` (built, attached, cleaned)
   - `src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:14-334` (`RiftDevOpsSystem`)
@@ -4414,7 +4421,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
     (`remove_rift`, `_drain_rift_gate_for_removal`)
   - `src/melder/nexus/rift/command_system/command_system.py:1642-1776` (`_entered_command_action`,
     `_begin_command_action`, `_finish_command_action`)
-  - `src/melder/nexus/rift/frame_viewer/frame_viewer.py:6669-6716` (`_entered_view_action`)
+  - `src/melder/nexus/rift/frame_viewer/frame_viewer.py:6671-6718` (`_entered_view_action`)
   - `src/melder/nexus/rift/rift_space/workstation.py:763-793` (`_entered_door`)
   - `src/melder/nexus/rift/rift_space/rift_space.py:774-888` (`_entered_door`, `_entered_action_hook_scope`)
 

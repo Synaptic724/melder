@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/acl/frame_acl_compiler.py",
- "source_sha256": "1b2c5d70ba9735f5fbea7f84abba4bb5d9e2d324ce2302f445cf7729e0afdc8a",
+ "source_sha256": "9781b16e1c520bf9765a96a085323dc26385432e3e0d5d3060f916f1b169e004",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.acl.frame_acl_compiler": {
@@ -19,7 +19,7 @@
    "label": "FrameACLCompiler",
    "kind": "class",
    "file": "src/melder/nexus/acl/frame_acl_compiler.py",
-   "lineno": 25,
+   "lineno": 30,
    "bases": [
     "Cleanable"
    ],
@@ -29,18 +29,19 @@
     "compile_frame_access_surface"
    ],
    "shape": {
-    "method_count": 25,
+    "method_count": 26,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "0e9522634b5238157a85a076f94768175705bd703d0c82ce4afa845e1d341029",
+   "span_sha256": "5c130d88d51f74242aef86aae495e4ae54ed1167cb644e33ee4534ae6d03d74f",
    "role": "Compiler from descriptor truth and typed ACL config into a consumer-facing access surface.",
    "responsibilities": [
     "compiles typed ACL configuration against descriptor truth",
     "derives visible and enabled access sets",
     "creates the consumer-facing compiled access surface",
     "compiles `static_only_denied_builtin_names` - `set(IMPORT_BUILTIN_NAMES)` when imports are on and an allow or deny list applies, empty otherwise - onto the compiled surface, so a `__import__` call or reference is refused at validation while import statements keep `__import__` (D-11, 0.2.8271)",
-    "compiles `materialize_modules` rules into `generation_module_roots` (None when no allow rule; else the allow roots intersected across allow-bearing rulesets minus the denied union) and `denied_generation_module_roots` (D-20, 0.2.8272)"
+    "compiles `materialize_modules` rules into `generation_module_roots` (None when no allow rule; else the allow roots intersected across allow-bearing rulesets minus the denied union) and `denied_generation_module_roots` (D-20, 0.2.8272)",
+    "judges one record the same way at the link and at every read (0.2.8396, GitHub #594)"
    ],
    "owns_state": [
     "_profile_builder"
@@ -50,7 +51,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "0e9522634b5238157a85a076f94768175705bd703d0c82ce4afa845e1d341029"
+   "semantics_authored_against": "5c130d88d51f74242aef86aae495e4ae54ed1167cb644e33ee4534ae6d03d74f"
   }
  },
  "edges_out": [
@@ -76,7 +77,25 @@
   },
   {
    "from": "melder.nexus.acl.frame_acl_compiler.FrameACLCompiler",
+   "to_label": "FrameACLRecordAnswer",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.nexus.acl.frame_acl_compiler.FrameACLCompiler",
    "to_label": "TypeError",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.nexus.acl.frame_acl_compiler.FrameACLCompiler",
+   "to_label": "FrameACLPublishedAccess",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.nexus.acl.frame_acl_compiler.FrameACLCompiler",
+   "to_label": "FrameACLRuleView",
    "relation": "creates",
    "confidence": "candidate"
   }
@@ -91,6 +110,9 @@
   "Set": "typing.Set",
   "Tuple": "typing.Tuple",
   "CompiledFrameACLAccessSurface": "melder.nexus.acl.frame_acl_compiled_access_surface.CompiledFrameACLAccessSurface",
+  "FrameACLPublishedAccess": "melder.nexus.acl.frame_acl_published_access.FrameACLPublishedAccess",
+  "FrameACLRecordAnswer": "melder.nexus.acl.frame_acl_published_access.FrameACLRecordAnswer",
+  "FrameACLRuleView": "melder.nexus.acl.frame_acl_published_access.FrameACLRuleView",
   "FrameACLConfiguration": "melder.nexus.acl.frame_acl_configuration.FrameACLConfiguration",
   "FrameDescriptor": "melder.nexus.frame_descriptor.frame_descriptor.FrameDescriptor",
   "SpellInputUtils": "melder.utilities.helpers.general_helpers.SpellInputUtils",

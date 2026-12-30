@@ -2109,6 +2109,18 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: Live Room Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #594 (0.2.8396).
+Protects (the counts are the tests that the runner collects):
+- `tests/component/melder/aether/test_rift_component_a_room_is_live.py`
+  (37): a room shows what is published now.
+Key Files (C1):
+- `tests/component/melder/aether/test_rift_component_a_room_is_live.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:
@@ -4325,7 +4337,7 @@ Key Files (C1):
    - src/melder/nexus/rift/rift.py:677-832 (remapped 2026-11-09 at 0.2.8301, the door and its untagged body
      `_create_frame_link`; it read 559-678, and 456-572 before 0.2.8292)
    - src/melder/nexus/rift/rift.py:901-969 (it read 786-854, and 680-748 before 0.2.8292)
-   - src/melder/nexus/nexus.py:3882-3940 (it read 3499-3557, and 3477-3535 before 0.2.8292)
+   - src/melder/nexus/nexus.py:3835-3893 (it read 3499-3557, and 3477-3535 before 0.2.8292)
 
 ### Flow: Rift Agents And Teardown Handshakes
 1. the autouse `_isolated_runtime` fixture resets the utility system, Nexus and Aether and binds a fresh Aether to

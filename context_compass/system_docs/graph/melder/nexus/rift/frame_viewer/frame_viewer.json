@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/rift/frame_viewer/frame_viewer.py",
- "source_sha256": "eb524919b83be689179fd1dd337eb011501c4408713235eff093cfa75b8a7eee",
+ "source_sha256": "0e02c3e7289e45cf683bc30feaf062cb6aa00bde7297101e9c7836275a9a678b",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.rift.frame_viewer.frame_viewer": {
@@ -187,7 +187,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "c310727e7803d654a4decdcb00ba8e7ed3d186ffc9989619eb34f37d3fa161f3",
+   "span_sha256": "2d3eecda2659ab85a0428f8a414a2965069b0ce2debd43e46ec15ecc181ee842",
    "role": "Projection-backed room viewer asset.",
    "responsibilities": [
     "reads current view projections from its borrowed Rift on demand, caching no projection and no helper",
@@ -206,7 +206,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "c310727e7803d654a4decdcb00ba8e7ed3d186ffc9989619eb34f37d3fa161f3"
+   "semantics_authored_against": "2d3eecda2659ab85a0428f8a414a2965069b0ce2debd43e46ec15ecc181ee842"
   }
  },
  "edges_out": [

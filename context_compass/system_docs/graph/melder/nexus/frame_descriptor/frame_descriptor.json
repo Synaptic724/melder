@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/frame_descriptor/frame_descriptor.py",
- "source_sha256": "6e17af312a51ae864d58d9b7fd97fa6a59526777f8afe3cc659df8ba7585aeb7",
+ "source_sha256": "d25caec5e214aba503f781c1c4f518552fdfcb981f35cc9d0b30930e7810bee9",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.frame_descriptor.frame_descriptor": {
@@ -36,6 +36,8 @@
     "cleanup",
     "clear_runtime_publication_state",
     "conduit_records_by_id",
+    "find_conduit_record",
+    "find_spell_record",
     "frame_configuration",
     "frame_handle",
     "frame_name",
@@ -48,15 +50,17 @@
     "spell_keys_by_conduit_id",
     "spell_keys_by_spellbook_id",
     "spell_records_by_key",
+    "spell_records_with_index_id",
+    "spell_records_with_spell_id",
     "upsert_conduit_record",
     "upsert_spell_record"
    ],
    "shape": {
-    "method_count": 20,
+    "method_count": 24,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "66cdff68399d5fcc640403a586c15690a667745e8b16840d5052259322fdec5c",
+   "span_sha256": "060af3cb2c2ff88cdbc0e0143671a0a1dc4a60a96c405ad806e56b4cd3da6404",
    "role": "Per-frame Nexus metadata aggregate.",
    "responsibilities": [
     "owns frame, conduit, and spell records for one frame",
@@ -75,7 +79,7 @@
     "refresh",
     "cleanup"
    ],
-   "semantics_authored_against": "66cdff68399d5fcc640403a586c15690a667745e8b16840d5052259322fdec5c"
+   "semantics_authored_against": "060af3cb2c2ff88cdbc0e0143671a0a1dc4a60a96c405ad806e56b4cd3da6404"
   }
  },
  "edges_out": [

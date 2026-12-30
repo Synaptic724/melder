@@ -150,6 +150,7 @@ The viewer is being changed on another branch for #419, which isn't pushed. This
   `deny_member_pattern` hide nothing. #428, the other open points about rooms.
 - **What looks odd:**
   9. **When a conduit or a spell of the frame ends, the views of the frame stop working.** A second root is linked
+      **Changed in 0.2.8396 (#594): rooms are live, so this no longer happens.** The text above is how it was at 0.2.8393.
      with the room and then cleaned up. `list_targets`, `list_spells` and `list_conduits` now raise "Missing
      ConduitRecord for compiled conduit id". `cleanup_spell` in a capability room does the same, with "Missing
      SpellRecord". The record is gone at once, and the compiled rules still name it. It lasts until
@@ -158,6 +159,7 @@ The viewer is being changed on another branch for #419, which isn't pushed. This
   10. **What is published after the room was linked doesn't show.** A spell bound later, or a new lesser conduit,
       isn't in any helper's list until a refresh. `viewer.count_spell_records` and `count_conduit_records` count it
       already. So "3 spells" and a list of 2 come from the same viewer. *Run.*
+      **Changed in 0.2.8396 (#594): rooms are live, so this no longer happens.** The text above is how it was at 0.2.8393.
   11. **A held helper isn't a stable picture.** `get_view_frame` says to hold it for one consistent view. After a
       rule change, the held `ViewFrame` and `ViewSpell` raise "CompiledFrameACLAccessSurface has already been
       cleaned." The descriptor under it isn't a snapshot either, so 9 reaches a held helper too. *Run.*
@@ -241,6 +243,9 @@ The viewer is being changed on another branch for #419, which isn't pushed. This
       the reference to `None` and keeps the lock, and no text says who needs the `None`. *From reading.*
 
 ## The life of a view
+
+This table is as of 0.2.8393. Since 0.2.8396 (#594) a room is live: what is added or ended shows at the next read, and
+no refresh is needed. Not read again for this sheet.
 
 The room is linked to a frame. Then:
 
