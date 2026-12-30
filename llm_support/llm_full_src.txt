@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 7e3467c5835343630d7ff6718897ea1cc342c36c2425ddbf2a53b7cac6020f88
+SOURCE FINGERPRINT: 826fcfbcb37fa3898ad002e54396ac92a2d3c5388afa2b18ea28288d7bd930c9
 FILE COUNT: 607
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: e7125e16cdded3ca79f54d608126a72a5e985e6924aae3441e130ae967806c22
+CONTENT SHA256: 92cbd10ff918689a8cb93b05234538479d5d51545b649ac6103c4ffefc0efaf9
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8391"
+__version__ = "0.2.8392"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -79757,7 +79757,7 @@ END FILE: src/melder/aether/conduit/meld/creation_context/creation_context_rebui
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/meld.py
-CONTENT SHA256: 0fe3cc0c8c428a0c7e21843307d02a30f5f1c7776f2bc9c2a50650fcb08f1865
+CONTENT SHA256: 2b6e1d9000bb7c2d00a11bc4c4092d771cf7448f518f9a22bc283b4fa65ced85
 SOURCE ENCODING: utf-8
 ================================================================================
 from abc import ABC, abstractmethod
@@ -82680,6 +82680,10 @@ class Meld(Cleanable, ABC):
         exact current spell_id and do not need logical frame/binding
         normalization.
 
+        Threading:
+            Takes no lock. The borrowed maps are walked as a one-step copy, so a link or a sever on another thread,
+            which adds or removes a peer's map, can't fail the walk (#589).
+
         Args:
             spell_id:
                 The spell's spell_id - the SHA256 of the registered object's code.
@@ -82702,8 +82706,8 @@ class Meld(Cleanable, ABC):
         if spell_id in self._spells_by_id:
             return self._spells_by_id[spell_id]
 
-        # Contracted spells (per-conduit maps)
-        for spell_map in self._contracted_spells_by_id.values():
+        # Contracted spells (per-conduit maps), copied in one step: a link or a sever may change the map of them.
+        for spell_map in list(self._contracted_spells_by_id.values()):
             if spell_id in spell_map:
                 return spell_map[spell_id]
 
@@ -83060,10 +83064,14 @@ class Meld(Cleanable, ABC):
                 If a contracted lookup map resolves a SpellIndex but:
                   * the spell map does not contain a spell object for
                      the resolved SpellIndex.
+
+        Threading:
+            Takes no lock. The borrowed maps are walked as a one-step copy, so a link or a sever on another thread,
+            which adds or removes a peer's map, can't fail the walk (#589).
         """
         # If contracted lookup maps exist, we expect contracted spell maps
         # to exist as well. We only enforce this when we actually find a hit.
-        for conduit_id, lookup_map in self._lookup_contracted_spells.items():
+        for conduit_id, lookup_map in list(self._lookup_contracted_spells.items()):
             spell_index = lookup_map.get(lookup_key)
             if spell_index is None:
                 continue

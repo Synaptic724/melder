@@ -1,4 +1,4 @@
-# Melder 0.2.8391
+# Melder 0.2.8392
 
 **Unreleased**
 
@@ -1216,6 +1216,13 @@ walks in Melder called themselves once or more for every link; they now keep the
   default limit. A longer one conjures, and its first meld raises `RecursionError`.
 - Conjure time still grows with the square of a chain's length (GitHub issue #587).
 
+## A meld no longer fails while links change
+
+The first meld of a borrowed spell, and a meld of a name that the conduit doesn't have, look through the conduit's
+links. While another thread linked or cut a link of the same conduit, that could raise `RuntimeError: dictionary changed
+size during iteration`; in a trial of 3,000 links and cuts beside melds, it did 170 times (GitHub issue #589). A meld
+that has found its spell once doesn't look again, and its time is unchanged.
+
 ## Packaging and documentation
 
 The guides "Link, pull, and choose permissions", "Registration" and "Overrides" say all of the above.
@@ -1341,4 +1348,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, the Crystallizer's
 `ModuleFinder`, `BorrowAllWay`, `LendingRule` and `ChangeLendingTransactionStrategy` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8391.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8392.
