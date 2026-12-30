@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 29803
-CONTENT_SHA256 = '67a0ed451fc385df9e1254c7881f68c0947027280bf5e554fe4f5e466b555eef'
+LINE_COUNT = 29804
+CONTENT_SHA256 = 'a6d8f3d17ceb33093b1814c5673941984a861123783270c88976e2cd105635c4'
 
 TEXT = """# src_graph
 
@@ -13877,6 +13877,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - preserves ordinary explicit Python defaults as PLAIN while retaining explicit descriptor and no-default DI precedence
   - builds and caches one SpellRequirements artifact for a spell version
   - resolves a constructor's annotation names where the constructor is written (_constructor_of, 0.2.8381, GitHub #390)
+  - resolves a dataclass's inherited field annotations where each field is declared (_resolve_field_annotations, 0.2.8382, GitHub #573)
 - owns_state: `_spell`, `_requirements`
 - phases: `validation`, `runtime`, `cleanup`
 - public methods: `build_requirements`, `cleanup`, `spell`

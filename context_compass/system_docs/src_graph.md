@@ -13858,6 +13858,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - preserves ordinary explicit Python defaults as PLAIN while retaining explicit descriptor and no-default DI precedence
   - builds and caches one SpellRequirements artifact for a spell version
   - resolves a constructor's annotation names where the constructor is written (_constructor_of, 0.2.8381, GitHub #390)
+  - resolves a dataclass's inherited field annotations where each field is declared (_resolve_field_annotations, 0.2.8382, GitHub #573)
 - owns_state: `_spell`, `_requirements`
 - phases: `validation`, `runtime`, `cleanup`
 - public methods: `build_requirements`, `cleanup`, `spell`

@@ -2369,7 +2369,7 @@ Protects:
   stay text and count as a dependency, builtins that stay plain, an unreadable signature that gives no parameters,
   cancellation and cleanup. A constructor inherited from another module (GitHub #390, 0.2.8381):
   `tests/component/melder/spellbook/spell_crafter/spell_requirements_finder/test_spellbook_component_constructor_names.py`
-  (10).
+  (16; a dataclass's inherited fields too, #573).
 - `*args` and `**kwargs` in Phase 4 (`test_parameter_policy_strategy.py`): an injectable annotation is refused with
   VARIADIC_DI_UNSUPPORTED, `typing.Any` and builtins are not
 - key-set plan lowering (`test_site_plan_lowering.py`): demand, placement, guard
