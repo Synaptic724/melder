@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_architecture_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-30T09:47:42Z |
-| line_count | 263 |
+| generated_at | 2026-12-30T10:56:05Z |
+| line_count | 262 |
 | line_ending | lf |
-| content_sha256 | `f33d9345cf68385c70719650a57162bd511a27f224d6ac83479677a6e25b1304` |
+| content_sha256 | `5ab3b668fb3eafcee7ba1aabfcf2522b60d56f27aa6735bd02857fd3731909e8` |
 | sections | 19 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -33,7 +33,7 @@ which you did.
 | 24-95 | 3 | What holds everywhere > Where Melder stores things |
 | 96-106 | 3 | What holds everywhere > Loading what was saved |
 | 107-110 | 2 | Methods and structure |
-| 111-263 | 2 | Open questions |
+| 111-262 | 2 | Open questions |
 | 118-134 | 3 | Open questions > Open questions: the whole |
 | 135-142 | 3 | Open questions > Open questions: SpellCompiler |
 | 143-169 | 3 | Open questions > Open questions: Binding Pipeline |
@@ -43,6 +43,6 @@ which you did.
 | 209-223 | 3 | Open questions > Open questions: Meld |
 | 224-241 | 3 | Open questions > Open questions: Creations |
 | 242-246 | 3 | Open questions > Open questions: Nexus |
-| 247-252 | 3 | Open questions > Open questions: Ownership Transfer |
-| 253-256 | 3 | Open questions > Open questions: ConduitCluster Auto-Sharing |
-| 257-263 | 3 | Open questions > Open questions: Crystallizer |
+| 247-251 | 3 | Open questions > Open questions: Ownership Transfer |
+| 252-255 | 3 | Open questions > Open questions: ConduitCluster Auto-Sharing |
+| 256-262 | 3 | Open questions > Open questions: Crystallizer |

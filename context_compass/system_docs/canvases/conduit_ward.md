@@ -214,7 +214,8 @@ belong to. **Decided, so that nobody repairs it by accident:** none of the numbe
       - A cluster goes on listing the spell under the old owner, and its members have lost it. The README says that
         a transfer repoints clusters. *From reading.*
 
-      Whoever stays with the old owner doesn't hear of the new owner's notches.
+      Whoever stays with the old owner doesn't hear of the new owner's notches. *Repaired in 0.2.8373 and 0.2.8375
+      (added 2026-12-30, #552, #557, #559).*
   17. **After a transfer, the DevOps records don't know the address of the spell.** Later, something changes that
       the spell is built on. Then the classes that borrow the spell aren't marked for a check, until it's notched or
       bound again. Known since 2026-10-16. The repair was named then: hand the address over with the index, forward

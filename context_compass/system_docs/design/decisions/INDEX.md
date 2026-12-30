@@ -438,7 +438,7 @@ With `force_unshare=False`, whoever borrowed the spell, or its index, holds it f
 with the same permission. When the new owner can't lend to one of them, the transfer is refused before anything
 changes. A cluster lends it from the new owner when the new owner is a member, and otherwise its members no
 longer have it. Turned down: ending one borrower's loan and going on. The price: a transfer that went through
-before can be refused now. *Not built yet.*
+before can be refused now. Built in Melder 0.2.8373.
 
 A note of 2026-12-30 (#559): what it says of a cluster holds in both modes, by D87.
 
@@ -449,7 +449,7 @@ A note of 2026-12-30 (#559): what it says of a cluster holds in both modes, by D
 After a transfer, with or without `force_unshare`, a cluster lends the spell from the new owner when the new
 owner is a member, and otherwise its members no longer have it. It widens D86 to the default. Turned down:
 correcting only the cluster's list, which would name a sharer while no member has the spell. The price: the
-default no longer ends every loan. *Not built yet.*
+default no longer ends every loan. Built in Melder 0.2.8375.
 
 ## Marks and checks
 

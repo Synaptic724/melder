@@ -198,7 +198,7 @@ For **"everything releases its references"** (D64):
    both are built.
 ### Component: ConduitWard and Contracts
 
-**Signed off:** by the owner on 2026-12-29 (#519).
+**Signed off:** by the owner on 2026-12-29 (#519) and 2026-12-30 (#552).
 
 1. Transfer a managed spell without its objects while one is out. It's refused, and nothing has changed.
 2. Give the object back, and transfer again. It goes through.
@@ -216,6 +216,15 @@ For wave 3 of #497, with D71 and D72:
 8. Transfer a spell to a root that holds one of its objects already. It's refused, and nothing has changed.
 9. Transfer a managed spell back to a root whose pool was left behind and can't be leased from. It works, the idle
    objects of that pool are closed, and the arriving pool is used.
+
+For what borrowers get after a transfer, with D86. One has pulled the active version, one a parked version, and one
+has linked the index:
+
+10. Transfer with `force_unshare=False`. All three hold it from the new owner, with the same permission, and hear
+    of its next notch. What they had built stays.
+11. The same, when the new owner can't lend to one of them. It's refused, that one is named, and nothing has
+    changed.
+12. Transfer with the default. None of the three has the spell any more.
 
 
 ### Component: Creations and SpellSpace
@@ -251,7 +260,7 @@ For wave 3 of #497, with D71 and D72:
 
 ### Component: ConduitCluster Auto-Sharing
 
-**Signed off:** by the owner on 2026-12-29 (#494) and 2026-12-30 (#527).
+**Signed off:** by the owner on 2026-12-29 (#494) and 2026-12-30 (#527, #559).
 
 1. End a cluster with `cluster.cleanup()`. Its members meld, its name is free, and nothing is left listed.
 2. Call `delete_cluster` from inside a meld. It's refused, and the cluster is as before.
@@ -261,6 +270,10 @@ For wave 3 of #497, with D71 and D72:
    leaves it. With something lent by hand over it, it stays in both.
 5. A member is linked by hand to a conduit outside the cluster. That link stays after a leave and a deletion. A
    link that the cluster made itself is gone once it's empty, after either.
+6. Transfer a shared spell to another member, with and without `force_unshare`. The members meld it from the new
+   owner, and the cluster lists that one as who shares it.
+7. Transfer it to a conduit outside the cluster. The members no longer have it, the old owner is off the list, and
+   the report names them.
 
 ### Component: Aether Singleton (Global Runtime)
 

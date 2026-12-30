@@ -5,7 +5,8 @@
 
 - **Signed off:** 2026-12-30, #552 (D86) and #559 (D87): the two lines under "Promises" on what a transfer does
   for borrowers and clusters. The rest is a draft.
-- **Worked in:** Nothing yet.
+- **Worked in:** 2026-12-30, at 0.2.8375 (8cff9f0b9): the two lines on transfers (D86, D87). They stand in the
+  design docs now, with their checks. The rest of this file is still a draft.
 - **Comes from:** Its canvas is `canvases/conduit_ward.md`, and the numbers below that begin with "canvas" are from
   there.
 - **Builds on:** Nothing.
@@ -21,12 +22,6 @@
   - Two root conduits of the same dynamic world can link (*published*). Linking the same two once more changes
     nothing (*recovered*).
   - There are two ways to borrow, one version or a whole index. The second table below says how they differ (D33).
-  - With `force_unshare=False`, whoever borrowed a spell, or its index, holds it from the new owner after a
-    transfer, with the same permission. When the new owner can't lend to one of them, the transfer is refused
-    before anything changes (the owner, 2026-12-30, D86).
-  - After a transfer, with or without `force_unshare`, a cluster lends the spell from the new owner when the new
-    owner is a member, and otherwise its members no longer have it (the owner, 2026-12-30, D87). *Not built yet*
-    for the default (#559).
   - A policy says what a conduit takes part in. The first table below has all five.
   - With `create`, a borrower can build with the spell. With `read`, it can only use an object that is there already
     (*published*). *Not kept today:* `read` does the same as `create` (canvas 1).
@@ -392,19 +387,7 @@ For **"when a parent ends, all its children end, and all failures are raised tog
     has both failures. *Today*, the call says nothing, and only the log has them. When the parent itself ends, both
     are raised, as today.
 
-For **what the borrowers get after a transfer** (with `force_unshare=False`, signed on 2026-12-30, D86; by
-default, it's #557). Three borrowers: one has pulled the active version, one a parked version, and one has linked
-the index:
-
-23. Hand the spell over. None of the three borrows it any more, the next meld of each is refused, and the call names
-    all three. *Today*, the second and the third stay with the old owner.
-24. The same with `force_unshare=False`. All three borrow from the new owner now, in the same way and with the same
-    permission, and hear of its next notch. A borrower that the new owner can't lend to makes the call refuse
-    before anything changes. *Today*, all three stay with the old owner.
-25. The spell is shared in a cluster that both owners are in. With `force_unshare=False`, the members have it from
-    the new owner afterward. When the new owner isn't a member, they no longer have it. *Today*, they stay with
-    the old owner. Without that option, they've lost it, and the
-    cluster still lists it under the old owner.
+Cases 23 to 25, on what borrowers get after a transfer, are built and stand in the design docs (D86, D87).
 
 For **"after a failed transfer, everything is as it was"** (D16) and **"the call says what it has done"**
 (*proposed*):

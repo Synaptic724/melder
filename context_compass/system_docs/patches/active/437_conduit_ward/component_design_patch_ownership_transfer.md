@@ -112,8 +112,8 @@ one of those points, as the canvas `canvases/conduit_ward.md` numbers them.
   about it in the guide "Named conduits, ownership transfer, and severing". DevOps gets the change, and the incident
   when it fails.
 - **What looks odd:**
-  16. **What the borrowers get after a transfer was never decided.** *Decided on 2026-12-30 for
-      `force_unshare=False` (D86, #552), not built.* The question went to the owner on 2026-10-16.
+  16. **What the borrowers get after a transfer was never decided.** *Decided on 2026-12-30 and repaired in
+      0.2.8373 and 0.2.8375 (D86, D87; #552, #557, #559).* The question went to the owner on 2026-10-16.
       Until then, it depends on how they borrow:
       - Whoever has pulled the active version loses it. That is written down, as `force_unshare`.
       - Whoever has an index link goes on borrowing from the old owner, who doesn't own the spell any more. The

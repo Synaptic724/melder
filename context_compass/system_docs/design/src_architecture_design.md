@@ -246,9 +246,8 @@ They stand on #398 in full, under "Next questions".
 
 ### Open questions: Ownership Transfer
 
-1. Canvas 16: what do the borrowers get after a transfer? With `force_unshare=False`, it's decided (D86, #552). By
-   default, every borrower loses the spell, whichever way it borrows (#557, planned with #552, not built).
-   *Proposed:* the call names who has lost it.
+1. Canvas 16: what borrowers get after a transfer is decided (D86, D87). Still open: under the default, should the
+   call name the borrowers by hand that have lost the spell? *Proposed:* yes.
 
 ### Open questions: ConduitCluster Auto-Sharing
 

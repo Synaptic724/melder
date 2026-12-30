@@ -232,8 +232,9 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
 
 ### Component: ConduitWard and Contracts
 
-- **Signed off:** 2026-12-29: D71, D72, D74 (#519) and the plan of wave 3 of #497, the lines below. The rest of the
-  entry is a draft in `system_docs/patches/active/437_conduit_ward/`, and isn't signed off yet.
+- **Signed off:** 2026-12-29: D71, D72, D74 (#519) and the plan of wave 3 of #497. 2026-12-30: D86 (#552, with
+  #557). These are the lines below. The rest of the entry is a draft in
+  `system_docs/patches/active/437_conduit_ward/`, and isn't signed off yet.
 - **Promises:**
   - The end of a link, by a sever, by the end of its lender or by taking back a version, drops only what was
     borrowed through that link (#405). A managed spell keeps its pool (#404).
@@ -243,6 +244,11 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
     uses is still open. In a ring, one of them closes after what it uses (#403).
   - A link that was there before a failed pull stays (#414).
   - A transfer's target has to be a root, and anything else is refused (#478).
+  - A transfer leaves no borrower with the spell from the old owner. With `force_unshare=False`, whoever
+    borrowed it, or its index, holds it from the new owner afterward, with the same permission. When the new
+    owner can't lend to one of them, the transfer is refused before anything changes (D86).
+  - With the default, every loan of the spell that was made by hand ends, also one of a whole index or of a
+    parked version (#557).
   - A transfer in which an arriving object's place is taken raises before anything changes (D71). One exception: a
     managed pool that was left behind, and that nobody can lease from, is ended when the spell comes back. Its idle
     objects are closed, and the arriving pool takes its place. An object that is still lent out then belongs to
@@ -252,10 +258,10 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
     ended, or after its spell was cleaned up and bound elsewhere, can still go into another pool, and so can one
     that the caller built.
 - **What people see:** a refused transfer raises before anything changes. For an object that is out, it says how many
-  are out.
+  are out. For borrowers that the new owner can't lend to, it names each of them.
 - **Known differences:** none for these lines.
-- **Why:** `decisions/INDEX.md`, D43, D48, D71, D72 and D74, and the plan of wave 3 on #497. Built in Melder
-  0.2.8360.
+- **Why:** `decisions/INDEX.md`, D43, D48, D71, D72, D74 and D86, and the plan of wave 3 on #497. Built in Melder
+  0.2.8360, and 0.2.8373 for the borrowers of a transfer.
 
 ### Component: Creations and SpellSpace
 
@@ -311,19 +317,23 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
 ### Component: ConduitCluster Auto-Sharing
 
 - **Signed off:** 2026-12-29, #494 (D79), the lines on ending a cluster, approved with the plan of wave 5 of
-  #497. 2026-12-30, #527 (D85), the line on what goes back. The rest is a draft in
-  `system_docs/patches/active/436_conduit/`, and isn't signed off yet.
+  #497. 2026-12-30, #527 (D85), the line on what goes back, and #559 (D87), the line on a transfer. The rest is
+  a draft in `system_docs/patches/active/436_conduit/`, and isn't signed off yet.
 - **Promises:**
   - Whoever leaves a cluster gives back everything that the cluster has lent it, and everybody does when it's
     deleted. What two conduits have shared by themselves stays. A leave ends every link to another member that
     it has emptied, also one that you made yourself. A link that the cluster made itself ends once it's empty,
     by a leave or a deletion. A deletion ends no other link.
+  - After a transfer, with or without `force_unshare`, the cluster lends the spell from the new owner when the
+    new owner is a member, and lists it as who shares it. Otherwise its members no longer have it, and the
+    call's report names them (D87).
   - `cluster.cleanup()` does all that `delete_cluster` does. A call that is refused changes nothing.
   - Only one thread ends a cluster: another cleanup or delete returns meanwhile.
 - **Known differences:** after a load from a checkpoint, what a cluster had lent counts as lent by hand, so a
   leave and a deletion don't take it back (#548).
-- **Why:** `decisions/INDEX.md`, D79 and D85. After a leave, an object that was built with a shared spell isn't
-  handed out again, and Melder doesn't close it (D48, accepted on #527). Built in Melder 0.2.8367 and 0.2.8372.
+- **Why:** `decisions/INDEX.md`, D79, D85 and D87. After a leave, an object that was built with a shared spell isn't
+  handed out again, and Melder doesn't close it (D48, accepted on #527).
+  Built in Melder 0.2.8367, 0.2.8372 and 0.2.8375.
 
 ### Component: Aether Singleton (Global Runtime)
 

@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 48, of 2026-12-30.
+**Signed off:** Not yet. This is a draft. It's draft 49, of 2026-12-30.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 48. Not signed off |
+| Status | Draft 49. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -455,10 +455,7 @@ it has what it knows and what it decides.
 22. What a borrower gets isn't always what the texts say (canvas of ConduitWard, 1, 2 and 10). With `read`, it can
     build like with `create`. An index link can lend a version that was bound with `block`. And after a notch at the
     lender, the calls that look at contracts answer wrongly about a version that was pulled before.
-23. The README and the API reference say that a transfer can lead borrowers and clusters over to the new owner. It
-    never does. Whoever borrows by an index link stays with the old owner, who doesn't own the spell any more, and
-    what the call gives back doesn't say so (canvas of ConduitWard, 16 and 18). Decided on 2026-12-30 (D86,
-    #552), not built.
+23. Repaired in 0.2.8373 and 0.2.8375 (#552, #557, #559).
 24. `disable_all_transactions_after_conjure` says that it refuses every new change once a world is live. A notch and
     the two index moves go through all the same (canvas of Conduit, 2).
 25. A pause doesn't hold everything. `disable_meld()` doesn't stop the children and the spell spaces of a conduit,
@@ -622,3 +619,5 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   shares (D86, #552).
 - 2026-12-30, draft 48, melder_architect: the owner decided that a cluster follows a spell to its new owner
   after any transfer (D87, #559).
+- 2026-12-30, draft 49, melder_architect: D86 and D87 are built (0.2.8373, 0.2.8375) and worked into the
+  component design.
