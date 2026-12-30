@@ -5,8 +5,8 @@
 
 - **Signed off:** 2026-12-30, #419, #421, #425 and #428 (points 1 to 4), by the owner to melder_1: the access rules,
   which are everything here but the lines on threads and cleanup, and check 17. The same day, #419: the cleanup lines
-  and check 17. The lines on threads are still a draft. The line on the `safe` profile and check 19 were agreed the
-  same day (#419).
+  and check 17. The lines on threads are still a draft. The line on the ready-made command profiles and check 19 were
+  agreed the same day (#419): first for `safe`, then for every profile, by the owner to melder_1 as the ticket records.
 - **Worked in:** Nothing yet.
 - **Comes from:** Only the access rules are worked out here, for #419, #421, #423 and #425. The rest of this entry
   comes with the talk about rooms, question 6 on #398. The README, the docs, the owner's decisions, and what was run
@@ -49,9 +49,11 @@
     member stands in no list, and no command reaches it. *Not kept today:* #425.
   - A member that's denied for commands in one linked world is denied for every object in the room (signed;
     the owner's choice with the plan of #419).
-  - The ready-made command profile `safe` does what it says: under it, no command writes an object's attribute or
-    reaches a dunder member (the owner, 2026-12-30, #419). Method calls stay allowed, because a static room uses the
-    objects that exist already (D52, check 16), and the profile says so.
+  - A ready-made command profile does what it says: what it denies on a member is refused to every command, beside
+    the world's own member rules (the owner, 2026-12-30, #419). Under `safe`, `hybrid` and `precision`, no command
+    writes an object's attribute or reaches a dunder member. Under `permissive`, none reaches a dunder member. No
+    ready-made profile refuses a method call, because a static room uses the objects that exist already (D52,
+    check 16), and each profile says so.
 - **What people see:** A read leaves out what is hidden, and doesn't say so. Whoever wants to know asks what is
   missing (*published*). A call for code that is withheld says that it's withheld. Setting a policy takes one call.
   When it can't take hold, the call raises, and says what to do.
@@ -131,8 +133,10 @@ reaches only the worlds that it's linked to"** (*published*). The answers of *to
 18. Hide one spell of a world by its name. The others still show, and can still be used. *Today*,
     none shows (#428).
 
-19. Under `safe`, a command that writes an attribute or reads a dunder member is refused, in every kind of room,
-    and a command that calls a method works. *Today*, nothing enforces the member rules.
+19. Under each ready-made command profile, in every kind of room: a command that does what the profile denies on a
+    member is refused (under `safe`, `hybrid` and `precision`, writing an attribute or reading a dunder member; under
+    `permissive`, reading a dunder member), and a command that calls a method works. *Today*, nothing enforces the
+    member rules.
 
 For **"everything releases its references"** (D64), signed:
 
