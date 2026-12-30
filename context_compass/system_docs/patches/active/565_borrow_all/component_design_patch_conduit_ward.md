@@ -1,0 +1,51 @@
+<!-- Structure only: no hostnames, passwords or other private details. Use the name of a private detail, never its
+     value. -->
+
+# Design patch: ConduitWard and Contracts, borrow all
+
+- **Signed off:** Not yet. This is a draft. Lines marked (the owner) are answers of 2026-12-30 (#565); lines marked
+  (*proposed*) are the architect's, and nobody has agreed to them.
+- **Worked in:** Nothing yet.
+- **Comes from:** #565, and the owner's answers there of 2026-12-30.
+- **Builds on:** Nothing. The same option for a cluster is #518, and comes after this.
+
+## What changes, for a part that has an entry
+
+All of these are new statements under "Promises". No line that is there today changes.
+
+| # | It will say | Whose |
+| --- | --- | --- |
+| 1 | A borrower can **borrow all** from a conduit that it's linked to: every spell that the lender has, and every spell that it gets later. The borrower asks. A lender can't switch it on. | the owner |
+| 2 | Borrow all gives what asking for each spell would give. A spell that the lender blocks stays out. A lender that is `whitelist_all` lends its blocked spells as well, as today. | the owner |
+| 3 | Each spell comes with the permission that was asked for, or with its own when that one is lower. | *proposed* |
+| 4 | A borrowed spell follows its index, as with a borrowed index: at a notch, the borrower gets the new version (D33). | *proposed* |
+| 5 | Only what the lender owns is lent, not what it has borrowed itself. | *proposed* |
+| 6 | A spell that the lender binds after conjure is lent before the bind returns, and a class of the borrower that waits for it is told. | *proposed* |
+| 7 | When a borrower can't be given such a spell, the bind stands, and its error says who didn't get it. | *proposed* |
+| 8 | Only a late bind of a conduit that somebody borrows all from does extra work. No other bind changes, and no warm meld. | the owner (late binds); D18 |
+| 9 | When the borrower ends borrow all, or the link ends, everything that came by it goes back. What was asked for one at a time stays. | *proposed* |
+| 10 | A spell that is transferred to such a lender is lent like a late bind. One that is transferred away follows D86 and D87, like any loan. | *proposed* |
+
+**Stays:** a link by itself lends nothing. Borrowing one spell, a list or an index works as today. An address still
+has one active spell in a world (D84), so what arrives can't clash with a name.
+
+## Its checks
+
+| Promise | The check that fails when it's broken, with the expected results | New, changed or gone |
+| --- | --- | --- |
+| 1 | The lender has two spells. After borrow all, the borrower melds both. It binds a third after conjure, and the borrower melds that one too. | New |
+| 2 | The lender has a spell bound with `block`. The borrower can't meld it. With a `whitelist_all` lender, it can. | New |
+| 4 | The lender notches. The borrower's next meld gives the new version. | New |
+| 5 | The lender has borrowed a spell from a third conduit. The borrower of all doesn't get it. | New |
+| 6 | A class of the borrower needs a spell that isn't bound yet. The lender binds it. The next meld of the class works. | New |
+| 9 | Ask for one spell by hand, then borrow all, then end borrow all. The one asked for by hand still melds; the others don't. | New |
+
+## From which day it counts
+
+Nothing that exists changes: a link without borrow all behaves as today.
+
+## Why
+
+- A root that registers things while it runs can't be shared with today, unless somebody lends each new one by hand.
+- The borrower asks, because sharing is a pull: a conduit holds only what it asked for (the owner, 2026-12-30).
+- Turned down: the lender switching it on, which would give a conduit spells that it never asked for.
