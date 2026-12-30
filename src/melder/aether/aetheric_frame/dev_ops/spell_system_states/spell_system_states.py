@@ -2033,6 +2033,88 @@ class SpellSystemStates(Cleanable):
             return
         state.clear_dirty(validated_at)
 
+    def mark_readers_of_change(
+            self,
+            *,
+            spellbook_id: str,
+            arrived_keys: Iterable[str],
+            departed_keys: Iterable[str],
+            changed_index_ids: Iterable[str],
+            visible_spell_ids: Container[str],
+    ) -> Set[str]:
+        """
+        Mark every class of one Book that a class arriving or leaving can break or free, and what is built on it.
+
+        Purpose:
+            One place works out what a change touches, from what arrived and what left, so that no operation picks its
+            own marks and misses a reader (GitHub #385, #386, #210, #541; design #531).
+
+        Contract:
+            - The readers are the Book's watchers of an arrived address name (collections, waiting inputs and classes
+              resolved to one provider) and of a departed one (classes refused over several providers, collections),
+              and the classes the Book sees built on a changed class itself, by edge or SpellContract.
+            - Above a reader the Book owns, everything built on it is marked too, in any Book; above a borrowed
+              reader, only what the Book sees: a borrower's change doesn't re-judge its lender's classes.
+            - A reader that this Book owns is gated, so it runs its structural phases again, unless it is one of the
+              changed classes itself, which was just compiled; every reader's verdicts are retired, in every conduit
+              that holds one, so its next meld or check judges it anew.
+
+        Args:
+            spellbook_id:
+                The Book that saw the change.
+            arrived_keys:
+                Address names (frame names, class names under a frame) that gained a class.
+            departed_keys:
+                Address names that lost one.
+            changed_index_ids:
+                The indexes of the classes that arrived or left.
+            visible_spell_ids:
+                The spell_ids that the Book sees, its own and borrowed.
+
+        Returns:
+            Set[str]:
+                The indexes marked.
+
+        Raises:
+            RuntimeError: If the registry has been cleaned.
+
+        Threading:
+            Runs under the registry lock; the walk reads each state's reverse edges under that state's lock.
+        """
+        self.check_cleaned()
+        arrived = {key for key in arrived_keys if key}
+        departed = {key for key in departed_keys if key}
+        changed = {index_id for index_id in changed_index_ids if index_id}
+        with self._lock:
+            self.check_cleaned()
+            book_index = self._collection_dependents_by_spellbook.get(spellbook_id, {})
+            readers: Set[str] = set()
+            for key in arrived:
+                readers.update(book_index.get(key, ()))
+                readers.update(book_index.get(self._single_need_watch + key, ()))
+            for key in departed:
+                readers.update(book_index.get(key, ()))
+                readers.update(book_index.get(self._ambiguous_need_watch + key, ()))
+            edge_reached, contract_reached = self._walk_dependents_locked(changed, visible_spell_ids)
+            readers.update(edge_reached, contract_reached)
+            owned = {index_id for index_id in readers
+                     if self._index_owner_spellbook_id.get(index_id) == spellbook_id}
+            above_owned_edges, above_owned_contracts = self._walk_dependents_locked(owned)
+            above_edges, above_contracts = self._walk_dependents_locked(readers - owned, visible_spell_ids)
+            marked: Set[str] = set()
+            for index_id in readers | above_owned_edges | above_owned_contracts | above_edges | above_contracts:
+                state = self._states_by_index_id.get(index_id)
+                if state is None:
+                    continue
+                if (index_id in readers and index_id not in changed
+                        and self._index_owner_spellbook_id.get(index_id) == spellbook_id):
+                    state.mark_dependency_change(change_reason=SpellStateChangeReason.dependencies_changed)
+                self._forget_resolution_verdicts_locked(
+                    state.current_spell_id, lineage_id=index_id,
+                    change_reason=SpellStateChangeReason.dependencies_changed)
+                marked.add(index_id)
+            return marked
+
     def mark_collection_dependents_dirty(
             self,
             *,

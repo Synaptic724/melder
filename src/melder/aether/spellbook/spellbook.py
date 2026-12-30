@@ -354,6 +354,7 @@ class Spellbook(Cleanable):
                 "bind",
                 "scan",
                 "conjure",
+                "validate",
             ),
         )
         # SpellbookConfiguration state
@@ -835,9 +836,9 @@ class Spellbook(Cleanable):
               Nexus record go (`_unregister_owned_spell_id`), the index ends in
               `_destroy_spell_index` (the Book maps, the frame's address claim,
               the index's frame registration - the frame's link to this Book's
-              spell ids stays -, the lineage state, the index's creation gate,
-              the index crystal, the wait for the checks that may still hold
-              the spell, the index), and the spell's local teardown runs
+              spell ids stays -, the lineage state, the wait for the checks that
+              may still hold the spell, the index's creation gate, the index
+              crystal, the index), and the spell's local teardown runs
               last. Until 0.2.8318 this method removed the index from the frame
               with the root-wide verb, which dropped the frame's link to the
               Book's spell ids with the Book's last index, and left the index's
@@ -944,6 +945,8 @@ class Spellbook(Cleanable):
             self._unregister_spell_with_risk_manager(owner_conduit_id, target_spell)
 
         self._unregister_owned_spell_id(target_spell_id, target_spell)
+        # Announced while the class is still whole, so what waits for its names is judged anew (GitHub #531).
+        self._mark_for_change(departed=[target_spell])
 
         # The lineage ends in `_destroy_spell_index`, the routine every lineage end runs
         # (spell_cleanup_route_2026_11_30, 0.2.8318): the Book maps; the FRAMEWIDE binding-signature claim, released
@@ -1969,6 +1972,8 @@ class Spellbook(Cleanable):
         if conjured:
             self._mark_contract_dependents_dirty({binding_key})
 
+        self._mark_for_change(departed=[spell])
+
     def _reactivate_contracted_spell(self, conduit_id: str, spell: Spell) -> None:
         """
         Internal
@@ -2083,6 +2088,8 @@ class Spellbook(Cleanable):
         # next meld compiles it through the gate (C9 of GitHub #209, 0.2.8333).
         if conjured and self._conduit is not None:
             self._register_spell_with_risk_manager(self._conduit._id, spell)
+
+        self._mark_for_change(arrived=[spell])
 
     def _inactivate_contract_spell(self, conduit_id: str, spell_id: str) -> None:
         """
@@ -3645,6 +3652,7 @@ class Spellbook(Cleanable):
         if should_mark:
             # Rule 2: a new active copy for this key - its consumers rebuild against it at their next meld.
             self._mark_contract_dependents_dirty({spell_key})
+        self._mark_for_change(arrived=[spell])
         self._try_update_staged_contract_keys(conduit_id)
         if self._conjured and self._conduit is not None:
             self._register_spell_with_risk_manager(self._conduit._id, spell)
@@ -3950,6 +3958,8 @@ class Spellbook(Cleanable):
         if removed_key is not None and conjured:
             self._mark_contract_dependents_dirty({removed_key})
             self._mark_collection_dependents_dirty({removed_key[0]}, departed_copy=True)
+        if removed_spell is not None:
+            self._mark_for_change(departed=[removed_spell])
         self._try_update_staged_contract_keys(conduit_id)
         if removed_spell is not None and self._conjured and self._conduit is not None:
             self._unregister_spell_with_risk_manager(self._conduit._id, removed_spell)
@@ -4127,6 +4137,7 @@ class Spellbook(Cleanable):
             self._mark_contract_dependents_dirty(cleared_keys)
             # What two providers made ambiguous works again (#581).
             self._mark_collection_dependents_dirty({key[0] for key in cleared_keys}, departed_copy=True)
+            self._mark_for_change(departed=removed_spells)
         self._try_update_staged_contract_keys(conduit_id)
         if removed_spells and self._conjured and self._conduit is not None:
             for spell in removed_spells:
@@ -4372,6 +4383,8 @@ class Spellbook(Cleanable):
                 },
                 departed_copy=True,
             )
+
+        self._mark_for_change(departed=removed_spells)
 
     def _refresh_devops_identity_state(self) -> None:
         """
@@ -4997,6 +5010,8 @@ class Spellbook(Cleanable):
                 SpellValidity.gated,
                 change_reason=change_reason,
             )
+        # The index now points at the incoming version: announced with the Book lock free (GitHub #531).
+        self._mark_for_change(arrived=[spell], departed=[] if outgoing is None else [outgoing])
         return dependents_marked
 
     def _refuse_unparked_incoming(self, *, spell_index: SpellIndex, spell: Spell, outgoing: Optional[Spell]) -> None:
@@ -5536,6 +5551,7 @@ class Spellbook(Cleanable):
             if not tracked:
                 self._unregister_spell_with_risk_manager(self._get_required_conduit_surface()._id, refused)
             self._remove_spell_record_from_nexus(refused.spell_id)
+        self._mark_for_change(departed=[refused])
 
     def _restore_binding_key(
             self,
@@ -5792,16 +5808,17 @@ class Spellbook(Cleanable):
                no-op when it holds none, as a parked version claims no signature)
                + unregister the index from the spell registry.
             3. SpellSystemStates: `unregister_index` (states, closure, risk).
-            4. The creation gate: when the Book is conjured, unregister and clean
-               the gate registered under the index's id (`_release_unwound_gate`;
-               a no-op when none is, as in an automatic world).
-            5. The index crystal, when the Crystallizer is activated.
-            6. For an index whose version was active, with `wait_until` given: the
+            4. For an index whose version was active, with `wait_until` given: the
                wait for the checks that were running by now
-               (`_wait_for_running_checks`). One of them can hold the index, and
-               its spell, from the copy it made. An index that only ever held
+               (`_wait_for_running_checks`). One of them can hold the index, its
+               spell and its creation gate, from the copy it made, so this comes
+               before the gate goes (GitHub #503). An index that only ever held
                parked versions is in no such copy, so an index move and
                `bind_inactive` don't wait (0.2.8351, GitHub #391).
+            5. The creation gate: when the Book is conjured, unregister and clean
+               the gate registered under the index's id (`_release_unwound_gate`;
+               a no-op when none is, as in an automatic world).
+            6. The index crystal, when the Crystallizer is activated.
             7. The index object: `cleanup()`.
 
         Args:
@@ -5841,6 +5858,9 @@ class Spellbook(Cleanable):
                 self._aetheric_frame_name,
             )
         self._spell_system_states.unregister_index(spell_index)
+        if wait_until is not None:
+            # Before the gate goes: a check that picked the class earlier may still be about to hold it (#503).
+            self._wait_for_running_checks(spell_id, until=wait_until)
         # The index takes its creation gate with it (C2 of #209, 0.2.8318). Gates exist only once the Book is
         # conjured - the owner stamp registers them through the root conduit's controller - so an unconjured
         # Book has none to release.
@@ -5850,8 +5870,6 @@ class Spellbook(Cleanable):
         # the index never recorded).
         if self._crystallizer.activated:
             self._crystallizer.emit_spell_index_removed(spell_index.id)
-        if wait_until is not None:
-            self._wait_for_running_checks(spell_id, until=wait_until)
         spell_index.cleanup()
 
     def _wait_for_running_checks(self, spell_id: str, *, until: float, whole_book_only: bool = False) -> None:
@@ -7035,6 +7053,8 @@ class Spellbook(Cleanable):
                     self._compile_committed_late_binds(window)
                 finally:
                     refused = self._lend_committed_late_binds(window)
+                    # After the compile, so a reader marked here meets the new classes compiled (GitHub #531).
+                    self._mark_for_change(arrived=self._committed_late_binds(window))
         except SpellbookValidationError as report:
             if unrecorded is not None:
                 report.add_note(str(unrecorded))
@@ -7171,7 +7191,9 @@ class Spellbook(Cleanable):
         uncompiled = [spell for spell in late_bound if spell.validation_result_phase4 is None]
         if uncompiled:
             try:
-                self._run_post_conjure_structural_phases(uncompiled)
+                # Serialized with a check and a conjure of this Book, beside other binds (GitHub #531, #503).
+                with self._check_window(beside_binds=True):
+                    self._run_post_conjure_structural_phases(uncompiled)
             except SpellbookValidationError as error:
                 compile_error = error
         broken = [spell for spell in late_bound if spell.validation_result_phase4 is not None and spell.is_broken]
@@ -7708,6 +7730,78 @@ class Spellbook(Cleanable):
             transaction_type=ChangeTransactionType.LINK,
             contract_keys=filtered_keys,
         )
+
+    def _mark_for_change(self, *, arrived: Iterable[Spell] = (), departed: Iterable[Spell] = ()) -> None:
+        """
+        Internal
+
+        Mark every class of this Book that classes arriving or leaving can break or free (GitHub #531).
+
+        Purpose:
+            The one announcement of a change: every way a class comes into or goes out of this Book's view ends here,
+            so no operation picks its own marks and misses a reader.
+
+        Contract:
+            - Only after conjure, and only while the registry lives; an arriving parked version isn't announced.
+            - Called by the operation that changed the maps, once they and the index are settled, with the Book lock
+              free; a failure is logged and raised.
+            - The registry marks the readers of the classes' address names, of the classes themselves and everything
+              built on those, and retires their verdicts (`SpellSystemStates.mark_readers_of_change`).
+
+        Args:
+            arrived: Classes now in view.
+            departed: Classes that left view, still whole enough to name.
+
+        Returns:
+            None.
+
+        Raises:
+            Exception: Whatever the registry raises, logged first.
+
+        Threading:
+            Takes the registry lock.
+        """
+        if not self._conjured:
+            return
+        states = self._spell_system_states
+        # The frame's registry, which a frame's teardown can end before this Book.
+        if states.cleaned:
+            return
+        came = [spell for spell in arrived if spell.spell_index.selected_spell_id == spell.spell_id]
+        gone = list(departed)
+        if not came and not gone:
+            return
+        try:
+            states.mark_readers_of_change(
+                spellbook_id=self._id,
+                arrived_keys=self._address_names(came),
+                departed_keys=self._address_names(gone),
+                changed_index_ids={spell.spell_index.id for spell in came + gone},
+                visible_spell_ids=self._spell_id_pool,
+            )
+        except Exception as error:
+            self._logger.error(f"Failed to mark what reads a change: {error}", "_mark_for_change", exc_info=True)
+            raise
+
+    @staticmethod
+    def _address_names(spells: Iterable[Spell]) -> set[str]:
+        """
+        Return the names under which these classes are taken: each one's frame name, and a framed class's own name.
+
+        Args:
+            spells: The classes.
+
+        Returns:
+            set[str]: The names that readers watch.
+        """
+        names: set[str] = set()
+        for spell in spells:
+            if spell.key[0]:
+                names.add(spell.key[0])
+            type_key = CompilerPhase3._hidden_type_key(spell)
+            if type_key is not None:
+                names.add(type_key)
+        return names
 
     def _mark_collection_dependents_dirty(
             self,
@@ -10885,6 +10979,98 @@ class Spellbook(Cleanable):
                 # Default: clear any prior flags
                 self._block_all_spells = False
                 self._whitelist_all_spells = False
+
+    @contextmanager
+    def _check_window(self, *, beside_binds: bool = False) -> Generator[None, None, None]:
+        """
+        Internal
+
+        Hold this Book's `VALIDATE` transaction around a check, or around a late bind's compile (GitHub #531).
+
+        Purpose:
+            A check judges classes that a bind, a notch, a transfer or another check of this Book would change under
+            it. The transaction claims the Book exclusively, so they wait for each other through the mediator.
+
+        Contract:
+            - Opens none where nothing can change beside the check: once conjured, in a frame that isn't dynamic or
+              that sets `disable_all_transactions_after_conjure`.
+            - Opens none where the calling thread's newest open session already claims this Book, such as a check
+              inside a bind window: that claim keeps other checks and other threads' changes out.
+            - Otherwise admits `VALIDATE`, waiting for the Book like any change, and ends it on every way out.
+            - A check claims the Book exclusively; with `beside_binds`, a late bind's compile claims only the Book's
+              check scope, so binds, staging and index moves go on and only a check waits.
+
+        Args:
+            beside_binds: True for a late bind's compile.
+
+        Returns:
+            Generator[None, None, None]: The held window.
+
+        Raises:
+            RuntimeError: When the mediator can't admit the check within its wait.
+
+        Threading:
+            Takes no Book lock while it waits for admission.
+        """
+        if not self._changes_possible() or self._thread_holds_this_book():
+            yield
+            return
+        mediator = self._get_required_transaction_mediator()
+        mediator.start_transaction(
+            identity=self._transaction_identity,
+            transaction_type=ChangeTransactionType.VALIDATE,
+            metadata={"spellbook_id": self._id, "origin_surface": "spellbook.check", "beside_binds": beside_binds},
+        )
+        try:
+            yield
+        finally:
+            mediator.end_transaction_for_identity(
+                identity=self._transaction_identity,
+                transaction_type=ChangeTransactionType.VALIDATE,
+            )
+
+    def _changes_possible(self) -> bool:
+        """
+        Internal
+
+        Say whether this Book can still change, as the frame's posture decides.
+
+        Returns:
+            bool: False once conjured in a frame that isn't dynamic or that disables transactions after conjure.
+        """
+        frame_configuration = self._aetheric_frame_configuration
+        return (not self._conjured or frame_configuration is None
+                or (frame_configuration.system_state is SystemState.dynamic
+                    and not frame_configuration.disable_all_transactions_after_conjure))
+
+    def _thread_holds_this_book(self) -> bool:
+        """
+        Internal
+
+        Say whether the calling thread's newest open transaction session claims this Book.
+
+        Returns:
+            bool: True when that session's scopes include this Book's or its check scope.
+        """
+        session = self._get_required_transaction_mediator().get_active_session()
+        if session is None:
+            return False
+        transaction_manager = self._aether._get_change_control_manager(self._aetheric_frame_name).transaction_manager()
+        scope_keys = session.request.scope_keys
+        return (transaction_manager.make_scope_key_spellbook(self._id) in scope_keys
+                or transaction_manager.make_scope_key_spellbook_check(self._id) in scope_keys)
+
+    def _invalid_index_ids(self) -> list[str]:
+        """
+        Internal
+
+        Name the SpellIndexes of this Book whose structure is broken, for `validate_resolution` to mark what stands on
+        them (GitHub #535, #531).
+
+        Returns:
+            list[str]: The index ids, as `SpellbookCreationSystem._invalid_index_ids` reads them.
+        """
+        return SpellbookCreationSystem._invalid_index_ids(self)
 
     def _run_structural_phases(self) -> dict[str, Sequence[UnitOfWork]]:
         """

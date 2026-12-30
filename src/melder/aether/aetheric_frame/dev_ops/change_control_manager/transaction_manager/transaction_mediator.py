@@ -80,7 +80,8 @@ class TransactionMediator(Cleanable):
           (patch incidents_and_change_records_2026_12_15): written through the
           injected `record_change_fn` after the strategy's `on_end`, on every
           exit path, with outcome `committed`, `aborted` or `failed`. A refused
-          admission, a nested leave and a session that never ends write none.
+          admission, a nested leave and a session that never ends write none,
+          and neither does a check (`VALIDATE`), which changes nothing.
 
     Threading:
         - Shared mediator state is guarded by an internal `RLock`.
@@ -1134,7 +1135,7 @@ class TransactionMediator(Cleanable):
             try:
                 self._dispatch_strategy_on_end(session)
             finally:
-                # Runs even when on_end raises: every root end leaves its record.
+                # Runs even when on_end raises: every root end of a change leaves its record.
                 self._write_change_record(session, outcome)
 
     def _write_change_record(self, session: TransactionSession, outcome: str) -> None:
@@ -1148,6 +1149,9 @@ class TransactionMediator(Cleanable):
 
         Contract:
             - No writer (`record_change_fn=None`): writes nothing.
+            - A check (`VALIDATE`) writes nothing: a record stands for a change,
+              and a check of the Book, or a late bind's compile inside one,
+              changes nothing.
             - Otherwise builds the record from the session
               (`_change_record_for`) and hands it to the writer; whatever the
               writer raises propagates.
@@ -1170,6 +1174,9 @@ class TransactionMediator(Cleanable):
                 cleaned ChangeControlManager raises RuntimeError).
         """
         if self._record_change is None:
+            return
+        # A check changes nothing, so it leaves no change record (GitHub #531).
+        if session.request.request_type is ChangeTransactionType.VALIDATE:
             return
         self._record_change(self._change_record_for(session, outcome))
 

@@ -319,6 +319,26 @@ class ChangeControlTransactionManager(Cleanable):
             raise ValueError("spellbook_id cannot be empty")
         return f"scope:spellbook:{spellbook_id}"
 
+    def make_scope_key_spellbook_check(self, spellbook_id: str) -> str:
+        """
+        Build the scope key that keeps a Book's checks and its late binds' compiles apart (GitHub #531).
+
+        A check claims it exclusively and a late bind's compile shares it, so neither runs beside the other, while the
+        changes that claim only the Book go on beside a compile.
+
+        Args:
+            spellbook_id: The Book's id.
+
+        Returns:
+            str: Scope key in the form `"scope:check:spellbook:<id>"`.
+
+        Raises:
+            ValueError: If the id is empty.
+        """
+        if not spellbook_id:
+            raise ValueError("spellbook_id cannot be empty")
+        return f"scope:check:spellbook:{spellbook_id}"
+
     def make_scope_key_identity(
             self,
             *,

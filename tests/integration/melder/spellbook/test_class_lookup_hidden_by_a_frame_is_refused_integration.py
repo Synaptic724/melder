@@ -13,15 +13,14 @@ framed version, nothing bound), which keep their earlier behaviour; the re-gate 
 notch of the hidden provider's index) and 6c with the ORDER cases (a provider bound after the consumer compiled, D1 =
 B); UnresolvedInputError's naming text on a stale plan; and the departure paths of the patch's UNKNOWN as measured at
 0.2.8281. A notch re-gates a refused consumer. The contract and link departures - `remove_spell_from_contract`,
-`remove_index_from_contract`, `sever_link` - announce no frame key, so the refused consumer keeps a refusal its fresh
-twin no longer gives: strict xfails on EPIC-2026-10-25-dependency_watchers_listen_for_names (GitHub #210) until a
-departure announces. `cleanup_spell` of the only hidden provider - in the consumer's Book, or by the lender of a
-granted copy - leaves the consumer refused in the same way while a fresh twin melds as an unresolved input, and that
-is accepted behaviour: the owner's ruling (chat 2026-11-07, recorded on #221 as cell D3) leaves what a cleaned spell's
-consumers meet to the agent using the meld, so two passing tests pin it, not tied to #210. Two more strict xfails on
-#210 pin the intended LIVE = FRESH outcome of findings a and d (STEP 3 of the patch): a consumer waiting in the root a
-`transfer_spell_ownership` brings its class into, framed (S1 matrix cell H2), and a dependent melded while its
-dependency was refused, once the refusal lifts.
+`remove_index_from_contract`, `sever_link` - release it too since GitHub #531, which announces every departure (until
+then they kept a refusal the fresh twin no longer gave, EPIC-2026-10-25-dependency_watchers_listen_for_names, #210).
+`cleanup_spell` of the only hidden provider - in the consumer's Book, or by the lender of a granted copy - marks the
+consumer too since GitHub #531, so its next meld finds nothing providing it, as a fresh twin does (until then it kept
+the refusal naming the disposed provider: the owner's ruling of 2026-11-07, cell D3 of #221). Two more tests pin the
+intended LIVE = FRESH outcome of findings a and d (STEP 3 of the patch, strict xfails on #210 until #531): a consumer
+waiting in the root a `transfer_spell_ownership` brings its class into, framed (S1 matrix cell H2), and a dependent
+melded while its dependency was refused, once the refusal lifts.
 
 Every world is a fresh Aether (autouse fixture) with creation caching off; preconditions raise RuntimeError
 (`_given`), so a strict xfail never absorbs a world that was not set up as the test says.
@@ -726,33 +725,21 @@ def _transferred_into_a_waiting_root(frame: str) -> Conduit:
     return target
 
 
-def test_consumer_a_transfer_leaves_ungated_raises_an_error_naming_where_its_class_is_bound() -> None:
+def test_consumer_a_transfer_re_gates_stays_refused_with_an_override() -> None:
     """
-    UnresolvedInputError's safety net on a production arrival path that does not announce English's name (S1 matrix
-    cell H2, finding a, measured 0.2.8281): SingleClass waits in the target root, and the owner root moves English,
-    filed under Greeter, into it with `transfer_spell_ownership`. The transfer's commit resolves its staged binding
-    keys in the source Book, which no longer holds English, so it announces only the frame key and the waiting
-    consumer is not re-gated: it melds as an unresolved input while its fresh twin is refused at bind. Its error names
-    where English now is instead of "nothing registered provides it". The intended answer - refused like its twin - is
-    the strict xfail `test_consumer_waiting_in_the_target_is_refused_once_a_transfer_brings_its_class_in_framed`;
-    when the transfer announces the class name, that xfail passes and this test changes with it.
+    After the transfer of S1 cell H2 brings English into the root where SingleClass waits, SingleClass is refused like
+    its fresh twin at every meld, also one that supplies the class itself (GitHub #210, #531). Until #531 the transfer
+    announced only the frame key, and the waiting consumer melded as an unresolved input.
     """
     target = _transferred_into_a_waiting_root("transfer-arrival")
-    assert _unsupplied(target, SingleClass) == _names_where_english_is_bound("SingleClass")
+    report = _cell_report("protocol_named", "class")
+    assert _incident_refusal(lambda: target.meld(SingleClass), SingleClass) == report
+    assert _refusal(lambda: target.meld(SingleClass, override={"greeter": English()})) == report
 
 
-TRANSFER_ARRIVAL_GAP = (
-    "EPIC-2026-10-25-dependency_watchers_listen_for_names (GitHub #210): transfer_spell_ownership announces only the "
-    "arriving spell's frame key - its commit resolves the staged binding keys in the source Book, which no longer "
-    "holds the spell - so the waiting consumer is never re-gated and melds as an unresolved input where its fresh twin "
-    "is refused (measured 0.2.8281; finding a of patch hidden_provider_2026_11_07, S1 matrix cell H2)"
-)
-
-
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=TRANSFER_ARRIVAL_GAP)
 def test_consumer_waiting_in_the_target_is_refused_once_a_transfer_brings_its_class_in_framed() -> None:
     """
-    Finding a, the intended outcome (LIVE = FRESH): after the transfer of S1 cell H2 brings English, filed under
+    Finding a (LIVE = FRESH): after the transfer of S1 cell H2 brings English, filed under
     Greeter, into the root where SingleClass waits, SingleClass is refused at its next meld with the HIDDEN_PROVIDER
     report its fresh twin got at its bind - as it is when English arrives by bind, notch or contract grant (D1 = B).
     Since 0.2.8335 that meld reruns SingleClass's structure and records its incident (P3), so the refusal is read
@@ -765,15 +752,7 @@ def test_consumer_waiting_in_the_target_is_refused_once_a_transfer_brings_its_cl
     )
 
 
-DEPENDENT_GAP = (
-    "EPIC-2026-10-25-dependency_watchers_listen_for_names (GitHub #210): a dependent melded while its dependency was "
-    "refused is left invalid (broken_spell_in_dag) and nothing re-gates it when the refusal lifts, so it keeps a "
-    "refusal its fresh twin no longer gives - after AMBIGUOUS_PROVIDER as after HIDDEN_PROVIDER, and before this "
-    "patch (measured 0.2.8281 and on 0733b3b65; finding d of patch hidden_provider_2026_11_07)"
-)
 
-
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=DEPENDENT_GAP)
 def test_dependent_melded_during_a_refusal_melds_as_its_fresh_twin_once_the_refusal_lifts() -> None:
     """
     Finding d, the intended outcome (LIVE = FRESH): SingleClass is refused once English arrives under Greeter
@@ -798,29 +777,18 @@ def test_dependent_melded_during_a_refusal_melds_as_its_fresh_twin_once_the_refu
     assert _unsupplied(root, Upper) == fresh, "Upper keeps the refusal its fresh twin no longer gives"
 
 
-DEPARTURE_GAP = (
-    "EPIC-2026-10-25-dependency_watchers_listen_for_names (GitHub #210): this departure announces no frame key, so the "
-    "refused consumer is never re-gated and keeps a refusal its fresh twin no longer gives (measured 0.2.8281; the "
-    "departure UNKNOWN of patch hidden_provider_2026_11_07)"
-)
 
-
-def test_refused_consumer_keeps_its_refusal_after_cleanup_spell_disposes_its_only_hidden_provider() -> None:
+def test_refused_consumer_is_a_missing_input_after_cleanup_spell_disposes_its_only_hidden_provider() -> None:
     """
-    Accepted behaviour, pinned as such - the owner's ruling (chat 2026-11-07, recorded on #221 as cell D3): a spell
-    that is cleaned up is gone, and what its consumers meet afterwards is not a defect but the meld user's - an
-    agent's - to handle. Not tied to #210.
-
     SingleClass is refused once English arrives under Greeter (`_refused_by_arrival`); English is then disposed with
-    `cleanup_spell`, which announces nothing. SingleClass keeps its HIDDEN_PROVIDER refusal - the report it was refused
-    with, still naming the disposed English - at every meld, with an override as well, while a fresh twin bound after
-    the cleanup binds and melds as an unresolved input (the agent's way out: dispose the consumer and bind it again).
+    `cleanup_spell`. The departure marks SingleClass (GitHub #531), so its next meld judges it as a world built fresh:
+    nothing provides its greeter, and an override supplies it, as for a fresh twin bound after the cleanup. Until then
+    it kept the refusal naming the disposed English (the owner's ruling of 2026-11-07, cell D3 of #221).
     """
     root, (english_id,) = _refused_by_arrival("cleanup-own-book")
-    report = _cell_report("protocol_named", "class")
     root.cleanup_spell(spell=root.get_spell_by_spell_id(english_id, "cleanup-own-book"))
-    assert _refusal(lambda: root.meld(SingleClass)) == report, "SingleClass lost its refusal at the cleanup"
-    assert _refusal(lambda: root.meld(SingleClass, override={"greeter": English()})) == report
+    assert _unsupplied(root, SingleClass) == _nothing_provides("SingleClass"), "SingleClass kept its refusal"
+    assert isinstance(root.meld(SingleClass, override={"greeter": English()}), SingleClass)
     root.bind(spell=LateSingleClass, existence="many", permissions="create")
     assert _unsupplied(root, LateSingleClass) == _nothing_provides("LateSingleClass"), (
         "the fresh twin bound after the cleanup does not meld as an unresolved input"
@@ -883,7 +851,6 @@ def _depart(departure: str, owner: Conduit, borrower: Conduit, english_id: str, 
         _given(owner.sever_link(borrower), True, departure)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=DEPARTURE_GAP)
 @pytest.mark.parametrize(("departure", "index_link"), [
     ("remove_spell_from_contract", False),
     ("remove_index_from_contract", True),
@@ -895,8 +862,7 @@ def test_refused_borrower_is_released_when_its_only_hidden_provider_leaves_the_c
     The borrower's SingleClass is refused once English, filed under Greeter, is lent to it; the lent English then
     leaves the borrower - its grant or index link removed, or the link severed. A fresh twin then binds and melds as an
     unresolved input; the refused consumer should give that answer (LIVE = FRESH, #210). English disposed by its lender
-    is the accepted behaviour of
-    `test_refused_borrower_keeps_its_refusal_after_the_lender_cleans_up_its_only_hidden_provider`.
+    is `test_refused_borrower_is_a_missing_input_after_the_lender_cleans_up_its_only_hidden_provider`.
     """
     frame = f"departure-{departure}"
     owner, borrower, english_id, index = _refused_borrower(frame, index_link=index_link)
@@ -906,24 +872,19 @@ def test_refused_borrower_is_released_when_its_only_hidden_provider_leaves_the_c
     assert _unsupplied(borrower, SingleClass) == _nothing_provides("SingleClass"), "the refusal outlived the lending"
 
 
-def test_refused_borrower_keeps_its_refusal_after_the_lender_cleans_up_its_only_hidden_provider() -> None:
+def test_refused_borrower_is_a_missing_input_after_the_lender_cleans_up_its_only_hidden_provider() -> None:
     """
-    Accepted behaviour, pinned as such - the owner's ruling (chat 2026-11-07, recorded on #221 as cell D3): a spell
-    that is cleaned up is gone, and what its consumers meet afterwards is not a defect but the meld user's - an
-    agent's - to handle. Not tied to #210.
-
     The borrower's SingleClass is refused once English, filed under Greeter, is granted to it; the lender then disposes
-    English with `cleanup_spell`, which first releases every contract holding the version and announces nothing. The
-    borrower's SingleClass keeps its HIDDEN_PROVIDER refusal - the report naming the lent English's address - at every
-    meld, with an override as well, while a fresh twin bound in the borrower after the cleanup melds as an unresolved
-    input (the agent's way out: dispose the consumer and bind it again).
+    English with `cleanup_spell`, which first releases every contract holding the version. The departure marks the
+    borrower's SingleClass (GitHub #531), so its next meld finds nothing providing its greeter, which an override
+    supplies, as for a fresh twin bound in the borrower after the cleanup (until then it kept the refusal naming the
+    lent English: the owner's ruling of 2026-11-07, cell D3 of #221).
     """
     frame = "cleanup-lender"
     owner, borrower, english_id, _ = _refused_borrower(frame, index_link=False)
-    report = _cell_report("protocol_named", "class")
     owner.cleanup_spell(spell=owner.get_spell_by_spell_id(english_id, frame))
-    assert _refusal(lambda: borrower.meld(SingleClass)) == report, "SingleClass lost its refusal at the cleanup"
-    assert _refusal(lambda: borrower.meld(SingleClass, override={"greeter": English()})) == report
+    assert _unsupplied(borrower, SingleClass) == _nothing_provides("SingleClass"), "SingleClass kept its refusal"
+    assert isinstance(borrower.meld(SingleClass, override={"greeter": English()}), SingleClass)
     borrower.bind(spell=LateSingleClass, existence="many", permissions="create")
     assert _unsupplied(borrower, LateSingleClass) == _nothing_provides("LateSingleClass"), (
         "the fresh twin bound in the borrower after the cleanup does not meld as an unresolved input"

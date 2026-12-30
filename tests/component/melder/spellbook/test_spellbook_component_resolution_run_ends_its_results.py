@@ -94,6 +94,26 @@ def fresh_world() -> Iterator[None]:
     _reset_world()
 
 
+def _bound_report_book(frame: str) -> Tuple[Spellbook, str, str]:
+    """
+    Bind Report, Printer and a Settings object in a dynamic Book, not conjured.
+
+    Args:
+        frame: The frame's name; the Book sets it dynamic with caching off.
+
+    Returns:
+        Tuple[Spellbook, str, str]: The Book, and the spell ids of Report and of the object.
+    """
+    book = Spellbook(aetheric_frame=frame)
+    book.configure_aether_frame(
+        system_state="dynamic", disposal=None, disposal_method_names=None, system_caching_enabled=False,
+    )
+    report_id = book.bind(spell=Report, existence=Existence.many)
+    book.bind(spell=Printer, existence=Existence.many)
+    settings_id = book.bind(spell=Settings(), existence=Existence.unique)
+    return book, report_id, settings_id
+
+
 def _conjure_report_world(frame: str) -> Tuple[Spellbook, Conduit, str, str]:
     """
     Bind Report, Printer and a Settings object in a dynamic Book, and conjure it.
@@ -104,13 +124,7 @@ def _conjure_report_world(frame: str) -> Tuple[Spellbook, Conduit, str, str]:
     Returns:
         Tuple[Spellbook, Conduit, str, str]: The Book, its root, and the spell ids of Report and of the object.
     """
-    book = Spellbook(aetheric_frame=frame)
-    book.configure_aether_frame(
-        system_state="dynamic", disposal=None, disposal_method_names=None, system_caching_enabled=False,
-    )
-    report_id = book.bind(spell=Report, existence=Existence.many)
-    book.bind(spell=Printer, existence=Existence.many)
-    settings_id = book.bind(spell=Settings(), existence=Existence.unique)
+    book, report_id, settings_id = _bound_report_book(frame)
     return book, book.conjure(dynamic=True, name=f"{frame}-root"), report_id, settings_id
 
 
@@ -122,15 +136,15 @@ def test_a_finished_run_cleans_its_index_and_the_blueprints_no_spell_keeps(monke
         - After conjure, the run's index is cleaned, and so is the blueprint of the existing object, a root no spell
           keeps a blueprint for.
         - Report's blueprint, which its spell took, is live and is the one its spell holds.
-        - The next whole-Book run, `validate_resolution()`, builds its own pair and ends it the same way.
+        - Conjure is the whole-Book run: since GitHub #531 `validate_resolution()` checks class by class,
+          as a meld does.
     """
     built = BuiltByPhaseFive(monkeypatch)
     book, root, report_id, settings_id = _conjure_report_world("a_finished_run")
-    root.validate_resolution()
 
-    assert len(built.indexes) == 2
-    assert [index.cleaned for index in built.indexes] == [True, True]
-    assert [roots[settings_id].cleaned for roots in built.root_maps] == [True, True]
+    assert len(built.indexes) == 1
+    assert [index.cleaned for index in built.indexes] == [True]
+    assert [roots[settings_id].cleaned for roots in built.root_maps] == [True]
     kept = book._spells_by_id[report_id]._compiler_artifact._root_blueprint_phase5
     assert kept is built.root_maps[-1][report_id]
     assert not kept.cleaned
@@ -141,23 +155,20 @@ def test_a_finished_run_cleans_its_index_and_the_blueprints_no_spell_keeps(monke
 def test_a_failed_run_cleans_what_it_built_and_leaves_the_spells_working(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     Contract:
-        - When Phase 6 raises, the run's index and the blueprint no spell keeps are cleaned all the same.
-        - A spell keeps the blueprint the failed run gave it, live, and the next whole-Book run and meld work.
+        - When Phase 6 raises in conjure's run, its index and the blueprint no spell keeps are cleaned all the same.
+        - A spell keeps the blueprint the failed run gave it, live.
     """
-    book, root, report_id, settings_id = _conjure_report_world("a_failed_run")
+    book, report_id, settings_id = _bound_report_book("a_failed_run")
     built = BuiltByPhaseFive(monkeypatch)
 
     def _fail(phase: CompilerPhase6, *args: Any, **kwargs: Any) -> None:
         raise RuntimeError("phase 6 failed")
 
-    with monkeypatch.context() as failing:
-        failing.setattr(CompilerPhase6, "run_frame_wide", _fail)
-        with pytest.raises(PhaseExecutionError, match="phase 6 failed"):
-            root.validate_resolution()
+    monkeypatch.setattr(CompilerPhase6, "run_frame_wide", _fail)
+    with pytest.raises(PhaseExecutionError, match="phase 6 failed"):
+        book.conjure(dynamic=True, name="a_failed_run-root")
 
     assert [index.cleaned for index in built.indexes] == [True]
     assert built.root_maps[0][settings_id].cleaned
     assert not book._spells_by_id[report_id]._compiler_artifact._root_blueprint_phase5.cleaned
-    root.validate_resolution()
-    assert isinstance(root.meld(spell_id=report_id).printer, Printer)
-    root.cleanup()
+    book.cleanup()

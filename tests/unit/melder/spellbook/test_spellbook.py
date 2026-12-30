@@ -5,7 +5,7 @@ import time
 import types
 import threading
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, List, MutableMapping, Optional, Tuple, cast
+from typing import TYPE_CHECKING, Any, Iterable, List, MutableMapping, Optional, Tuple, cast
 
 if TYPE_CHECKING:
     from melder.aether.spellbook.bind.bind import BindLifecycleHooks
@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 import pytest
 
 import melder.aether.spellbook.spellbook as spellbook_module
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states import SpellSystemStates
 from melder.aether.aether import Aether
 from melder.aether.aether_utility_system import AetherUtilitySystem
 from melder.aether.aetheric_frame.aetheric_frame_configuration import AethericFrameConfiguration
@@ -37,6 +38,7 @@ from melder.aether.spellbook.spell_compiler.spell_compiler_system import (
     SpellCompilerSystem,
 )
 from melder.aether.spellbook.spellbook import Spellbook
+from melder.utilities.helpers.general_helpers import SpellInputUtils
 from melder.aether.spellbook.spellbook_creation_system import SpellbookCreationSystem
 from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
 from melder.utilities.synchronization.creation_gate_controller import (
@@ -99,6 +101,9 @@ class DummySpell:
         self.permissions = Permissions.read
         self.spellframe = spellframe
         self.binding_name = binding_name
+        # The address the Book files the spell under, as `Spell.key` is (GitHub #531 announces it).
+        self.key = SpellInputUtils.make_spell_key_from_parts(
+            spellframe=spellframe, spell_name=self.spell_name, binding_name=binding_name)
         self.existence = existence
         self.resolvable = resolvable
         self._compiler_artifact = SpellCompilerArtifact(spell_id)
@@ -2533,6 +2538,9 @@ class _RecordingContractRegistry:
         self.error = error
         self.calls: list[tuple[str, frozenset[tuple[str, str]], bool]] = []
         self.borrowed_calls: list[tuple[str, frozenset[tuple[str, str]], bool, bool]] = []
+        # The change announcements (GitHub #531): Book id, arrived names, departed names, Book lock held.
+        self.change_calls: list[tuple[str, frozenset[str], frozenset[str], bool]] = []
+        self.cleaned = False
 
     def mark_dependents_on_borrowed_consumers(
             self,
@@ -2546,6 +2554,20 @@ class _RecordingContractRegistry:
             spellbook_id, frozenset(contract_keys), self.book._lock._is_owned(),
             visible_spell_ids is self.book._spell_id_pool,
         ))
+        return set()
+
+    def mark_readers_of_change(
+            self,
+            *,
+            spellbook_id: str,
+            arrived_keys: Iterable[str],
+            departed_keys: Iterable[str],
+            changed_index_ids: Iterable[str],
+            visible_spell_ids: Iterable[str],
+    ) -> set[str]:
+        """Record one change announcement."""
+        self.change_calls.append((spellbook_id, frozenset(arrived_keys), frozenset(departed_keys),
+                                  self.book._lock._is_owned()))
         return set()
 
     def mark_contract_dependents_dirty(
@@ -2577,6 +2599,13 @@ def test_contract_marks_run_with_the_book_lock_free() -> None:
 
     assert registry.calls == [(sb._id, frozenset({_COPY_KEY}), False)] * 6
     assert registry.borrowed_calls == [(sb._id, frozenset({_COPY_KEY}), False, True)] * 6
+    # Each arrival and departure is announced once (GitHub #531), also with the Book lock free.
+    # The copy is framed, so its class's own name is announced with its frame name.
+    names = frozenset({_COPY_KEY[0], "spellname"})
+    assert [(arrived, departed, held) for _book, arrived, departed, held in registry.change_calls] == [
+        (names, frozenset(), False), (frozenset(), names, False), (names, frozenset(), False),
+        (frozenset(), names, False), (names, frozenset(), False), (frozenset(), names, False),
+    ]
 
 
 def test_contract_mark_failure_is_logged_and_propagates_after_the_map_change() -> None:
@@ -2590,6 +2619,36 @@ def test_contract_mark_failure_is_logged_and_propagates_after_the_map_change() -
 
     assert sb._contracted_spells["peer"][spell.spell_index] is spell
     assert any("Failed to mark contract dependents dirty" in str(message) for message, _ in sb._logger.error_calls)
+
+
+def test_a_failed_change_announcement_is_logged_and_raised() -> None:
+    """A registry that fails to mark what reads a change: the failure is logged and raised (GitHub #531)."""
+    sb = _contracted_book()
+    registry = _RecordingContractRegistry(sb)
+
+    def fail(**kwargs: object) -> None:
+        """Fail every announcement."""
+        raise RuntimeError("registry gone")
+
+    registry.mark_readers_of_change = fail
+    sb._spell_system_states = cast(SpellSystemStates, registry)
+
+    with pytest.raises(RuntimeError, match="registry gone"):
+        sb._mark_for_change(departed=[_contracted_copy()])
+
+    assert any("Failed to mark what reads a change" in str(message) for message, _ in sb._logger.error_calls)
+
+
+def test_a_cleaned_registry_takes_no_change_announcement() -> None:
+    """A frame's teardown can end the registry before the Book: nothing is announced then."""
+    sb = _contracted_book()
+    registry = _RecordingContractRegistry(sb)
+    registry.cleaned = True
+    sb._spell_system_states = cast(SpellSystemStates, registry)
+
+    sb._mark_for_change(departed=[_contracted_copy()])
+
+    assert registry.change_calls == []
 
 
 def test_reactivating_a_parked_copy_announces_the_keys_its_add_announced() -> None:

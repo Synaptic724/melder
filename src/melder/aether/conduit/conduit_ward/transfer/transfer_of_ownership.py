@@ -825,8 +825,13 @@ class TransferOfOwnership(Cleanable):
             # After successful transfer, move the SpellIndex back to gated/dirty so validation can clear it.
             if self.invalidate_after_transfer:
                 self._gate_transfer_impacts(spell_obj=spell_obj, conduit_ids=concerned)
+                # The arrival, for the target Book: who waits there, and what takes the class, is judged anew
+                # (GitHub #210, #531).
+                self._target_spellbook._mark_for_change(arrived=[spell_obj])
             else:
                 self._lift_disable(spell_obj.spell_index, gated=True)
+            # The departure, for the source Book, with its lock free: what took the class is judged anew (#531).
+            self._source_spellbook._mark_for_change(departed=[spell_obj])
         except Exception as exc:
             # On failure, lift the hard-disable but leave it gated for safety. Every undo step runs, and what the
             # rollback could not undo is kept and reported, never dropped (C11 of GitHub #209, 0.2.8332).

@@ -340,11 +340,14 @@ def test_p4_a_consumer_with_no_open_reason_in_its_book_is_not_named(world: GateW
     """
     Only Mid's structure and Top's root-level verdict are gated (the reasons a change of each leaves); Side waits for
     nothing. Top's meld refreshes Mid, which fails: Top is named, Side - downstream of Mid but with no open reason in
-    its Book - is not, and opens no incident.
+    its Book - is not, and opens no incident. Spanish's late bind in the world's setup marked what takes Greeter and
+    what is built on it (GitHub #531), so Side's verdicts are set valid first.
     """
+    resolution_state = world.states.get_conduit_resolution_state(world.root._id)
+    resolution_state.set_spell_validity(world.ids["Side"], SpellValidity.valid)
+    resolution_state.set_root_validity(world.ids["Side"], SpellValidity.valid)
     mid_state = world.states.get_by_index_id(world.lineage("Mid"))
     mid_state.set_validity(SpellValidity.gated)
-    resolution_state = world.states.get_conduit_resolution_state(world.root._id)
     resolution_state.set_root_validity(world.ids["Top"], SpellValidity.gated)
 
     world.meld_error("Top")

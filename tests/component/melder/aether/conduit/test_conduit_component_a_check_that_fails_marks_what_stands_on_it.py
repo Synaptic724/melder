@@ -262,7 +262,7 @@ def test_a_repaired_class_frees_what_stands_on_it_although_another_one_still_fai
 
 @pytest.mark.parametrize("own_check", [False, True], ids=["it_only_melds", "it_checks_too"])
 def test_a_borrowers_class_above_the_broken_one_is_refused_until_the_owners_check_passes(own_check: bool) -> None:
-    """The borrower's own check doesn't look into the owner's classes. The owner's does, and frees all of them."""
+    """The borrower's own check refuses what it can't build; the owner's check frees all of them."""
     shapes = Shapes(f"borrower-{own_check}")
 
     class App:
@@ -283,7 +283,8 @@ def test_a_borrowers_class_above_the_broken_one_is_refused_until_the_owners_chec
         shapes.root.validate_resolution()
     shapes.refused(borrower, "App")
     if own_check:
-        borrower.validate_resolution()
+        with pytest.raises(SpellbookValidationError):
+            borrower.validate_resolution()
         shapes.refused(borrower, "App")
     shapes.root.cleanup_spell(spell_id=spell_id_of(shapes.root, "Two"))
     shapes.root.validate_resolution()

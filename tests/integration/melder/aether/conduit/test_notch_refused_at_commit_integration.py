@@ -30,6 +30,7 @@ from typing import Any, Iterator, List, Optional, Protocol, Set, Tuple
 
 import pytest
 
+from melder.aether.spellbook.spell import Spell
 from melder.aether.aether import Aether
 from melder.aether.aether_utility_system import AetherUtilitySystem
 from melder.aether.conduit.conduit import Conduit
@@ -723,3 +724,27 @@ def test_a_standing_notch_journals_its_promotion_once() -> None:
             world.lender.notch_spell(spell_index=world.index, spell_id=french_id)
 
             assert _research_acts(french_id) == before + ["promoted"]
+
+
+def test_an_activation_whose_commit_fails_is_undone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    A version split into its own index is activated by a notch; when its check can't run inside the window, the
+    activation is undone and the index keeps no active version (0.2.8357, GitHub #483). The departure is announced
+    (GitHub #531).
+    """
+    with _world("undone_activation") as world:
+        french_id = world.stage(French)
+        world.lender.remove_from_spell_index(spell_id=french_id, source_index=world.index)
+        minted = world.book.find_spell_by_spell_id(french_id).spell_index
+        world.lender.cleanup_spell(spell=world.book.find_spell_by_spell_id(world.english_id))
+
+        def interrupt(book: Spellbook, spell: Spell) -> None:
+            """Fail the check of the version just switched in."""
+            raise KeyboardInterrupt("forced")
+
+        with monkeypatch.context() as failing:
+            failing.setattr(Spellbook, "_check_notched_version", interrupt)
+            with pytest.raises(KeyboardInterrupt, match="forced"):
+                world.lender.notch_spell(spell_index=minted, spell_id=french_id)
+
+        assert french_id not in world.book._spells_by_id

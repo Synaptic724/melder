@@ -10,9 +10,9 @@ Line numbers are 1-based and inclusive.
 | bundle | llm_full_other.txt |
 | schema_version | 1.0.0 |
 | generator_sha256 | d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3 |
-| source_fingerprint | 9413e047e8660cd0e425578a7304a1bc51904559721378f26c3c6dbdbe5f7038 |
-| bundle_sha256 | 6026bc4ec3f008c9f485d4dccdb6abb7a25e8003aa1d467520f825f06475c1c5 |
-| bundle_line_count | 88539 |
+| source_fingerprint | 2f2b9464b7d9781e8e9373ed731e6a4bc35487c9de92afbc32c046155cfea17e |
+| bundle_sha256 | 5556133e9d2fc19f02f12c0ca22d48bab9b440884338a9b996094dc1bc393357 |
+| bundle_line_count | 88568 |
 | bundle_line_ending | lf |
 | files | 447 |
 
@@ -386,7 +386,7 @@ Line numbers are 1-based and inclusive.
 | 74242-74276 | 74247-74273 | 1427 | utf-8 | c5508ffc37f6f82e7446992345921592e48cf48ce8479a446fc328ac8fdeb9bd | docs/expert/compositions.md |
 | 74277-74307 | 74282-74304 | 1171 | utf-8 | 46b53aa3d6d07ded650b3a0fe326a76864a5f9a17e9a112c74e05ef6f8131127 | docs/expert/concurrency.md |
 | 74308-74356 | 74313-74353 | 2117 | utf-8 | 4223a9605c6b2b9a58db3ffb42c84fee2ed94146e6b87936a26eb15024b069d3 | docs/expert/external-storage.md |
-| 74357-74435 | 74362-74432 | 4616 | utf-8 | fca4d6b41653bb63e0ae8d02e16660e2e0043bf444a3d93be7688bdf1774506e | docs/expert/governed-change.md |
+| 74357-74435 | 74362-74432 | 4623 | utf-8 | 5ee2aa8b3d37ced0a7c3d2054078028c3fe7d5523829ac01d3ee19bfefe76ac2 | docs/expert/governed-change.md |
 | 74436-74470 | 74441-74467 | 1291 | utf-8 | 220ae5a44e83e95d5843062714164c4a57c6a2b126aebee4aaf7d4180c4402be | docs/expert/index.md |
 | 74471-74518 | 74476-74515 | 2041 | utf-8 | 32622254bf02d6b48db4d63fb107d743ff8304cc1ab5ea748eaab322c1732c21 | docs/expert/persistence.md |
 | 74519-74562 | 74524-74559 | 1794 | utf-8 | b42fa8bf1670c230c992b9f36db28ed1b08e91b597e512bdba030a430274be17 | docs/expert/research.md |
@@ -462,8 +462,8 @@ Line numbers are 1-based and inclusive.
 | 85083-85360 | 85088-85357 | 19844 | utf-8 | d4d2094cfda18c5e30c0069e012bfcb79f0ee7627c2517afdfc95d36a9dbcaf7 | release_docs/0.2.8300.md |
 | 85361-85574 | 85366-85571 | 16872 | utf-8 | 6893a75eed5a1276c7e846e3345d96f35377df628bcee1c25ac7c29b7f8de541 | release_docs/0.2.8310.md |
 | 85575-86057 | 85580-86054 | 34698 | utf-8 | 478bfd632f9bd481bfb978b260a288ff4c6de8593c2251bc5be1d59d6643610c | release_docs/0.2.8330.md |
-| 86058-87454 | 86063-87451 | 98450 | utf-8 | cde96fa8014738c526400911025308486007c3c5fc3588cd6c259751923efdea | release_docs/next_version_release.md |
-| 87455-87525 | 87460-87522 | 2570 | utf-8 | fa1313e7bdf5593ff76e92896118e61d7d4d35b22d93df32e741ee187e16c558 | requirements.txt |
-| 87526-87552 | 87531-87549 | 1035 | utf-8 | f2d8050c4a7c4e4ee7cd5067e7d71636969e0387f7a8dd6b7e9c3fbbc1d5cc52 | roadmap.md |
-| 87553-88053 | 87558-88050 | 26171 | utf-8 | c88d2075a3fdea71e193bb3a1082ce0fba894e11d2259b283940453c0cc7ed23 | roadmap/melder-roadmap-expanded.md |
-| 88054-88539 | 88059-88536 | 22675 | utf-8 | 83f37b9881d1f47c25415e94e5b018b5c130677d8adc59e587456ca1d104e32f | roadmap/melder-roadmap-source-notes.md |
+| 86058-87483 | 86063-87480 | 100643 | utf-8 | d938dbb0b7b9ee35c78549eabe567154ec0e89af8da7966c223a8f61e6eef97e | release_docs/next_version_release.md |
+| 87484-87554 | 87489-87551 | 2570 | utf-8 | fa1313e7bdf5593ff76e92896118e61d7d4d35b22d93df32e741ee187e16c558 | requirements.txt |
+| 87555-87581 | 87560-87578 | 1035 | utf-8 | f2d8050c4a7c4e4ee7cd5067e7d71636969e0387f7a8dd6b7e9c3fbbc1d5cc52 | roadmap.md |
+| 87582-88082 | 87587-88079 | 26171 | utf-8 | c88d2075a3fdea71e193bb3a1082ce0fba894e11d2259b283940453c0cc7ed23 | roadmap/melder-roadmap-expanded.md |
+| 88083-88568 | 88088-88565 | 22675 | utf-8 | 83f37b9881d1f47c25415e94e5b018b5c130677d8adc59e587456ca1d104e32f | roadmap/melder-roadmap-source-notes.md |

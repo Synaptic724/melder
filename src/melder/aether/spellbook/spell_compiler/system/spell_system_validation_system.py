@@ -117,6 +117,7 @@ class SpellSystemValidationSystem(Cleanable):
             conduit_id: Optional[str] = None,
             spell_lookup: Optional[Mapping[str, Spell]] = None,
             cancel_event: Optional[CancellationEvent] = None,
+            judged_spell_id: Optional[str] = None,
     ) -> SpellSystemValidationState:
         """
         Run system-level validation and record per-conduit resolution validity.
@@ -129,7 +130,8 @@ class SpellSystemValidationSystem(Cleanable):
             - Collects diagnostics across strategies into a single list.
             - Auto-populates diagnostic source attribution when missing.
             - When conduit_id is provided, marks per-conduit resolution validity
-              VALID on success or INVALID on error diagnostics.
+              VALID on success or INVALID on error diagnostics; with
+              `judged_spell_id`, a failure marks that class alone and keeps why.
             - Returns a validation state containing all diagnostics and nodes.
         Args:
             index: Frame-level spell system index to validate.
@@ -144,6 +146,9 @@ class SpellSystemValidationSystem(Cleanable):
                 modified here.
             spell_lookup: Optional mapping of visible spell_ids to spell objects.
             cancel_event: Optional cancellation signal for long-running validation.
+            judged_spell_id:
+                The one class a pass is for, or None for a pass over the whole
+                Book. Only that class is refused when the pass fails.
         Returns:
             SpellSystemValidationState: Aggregated diagnostics and validity.
         Raises:
@@ -202,6 +207,7 @@ class SpellSystemValidationSystem(Cleanable):
                 blueprints=blueprints,
                 diagnostics=diagnostics,
                 has_error=has_error,
+                judged_spell_id=judged_spell_id,
             )
 
         errors = [
@@ -235,11 +241,13 @@ class SpellSystemValidationSystem(Cleanable):
             blueprints: Mapping[str, RootResolutionBlueprint],
             diagnostics: Sequence[SystemDiagnostic],
             has_error: bool,
+            judged_spell_id: Optional[str] = None,
     ) -> None:
         """
         Record per-conduit resolution validity and diagnostics.
 
-        When errors exist, all spells/roots are marked invalid for this conduit.
+        When errors exist, all spells/roots are marked invalid for this conduit,
+        or only the judged class when `judged_spell_id` names one.
         On success, all spells/roots are marked valid and the conduit state is
         marked clean with a validation timestamp.
 
@@ -260,6 +268,9 @@ class SpellSystemValidationSystem(Cleanable):
             blueprints: The root blueprints; their keys are the root-level ids.
             diagnostics: The pass's diagnostics, recorded on the conduit state.
             has_error: Whether any diagnostic is an error.
+            judged_spell_id: The one class the pass is for; on an error only it
+                is marked invalid, and its error findings are kept. None marks
+                every node and root.
 
         Returns:
             None.
@@ -282,6 +293,14 @@ class SpellSystemValidationSystem(Cleanable):
 
         spell_ids = list(index.nodes.keys())
         root_ids = list(blueprints.keys())
+        if has_error and judged_spell_id is not None:
+            # A failed check of one class refuses that class alone, and keeps why (GitHub #522).
+            spell_ids = [judged_spell_id]
+            root_ids = [root_id for root_id in root_ids if root_id == judged_spell_id]
+            spell_system_states.get_or_create_conduit_resolution_state(conduit_id).record_spell_reasons(
+                judged_spell_id,
+                [diag for diag in diagnostics if diag.severity is SystemDiagnosticSeverity.ERROR],
+            )
 
         # The recording propagates its errors (0.2.8335): a verdict lost here would leave the
         # RiskManager's reasons and the meld gate reading a stale verdict, while the caller is

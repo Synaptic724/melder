@@ -13,6 +13,7 @@ from typing import Any, Callable, Dict, List, Protocol
 
 import pytest
 
+from melder.aether.spellbook.spell import Spell
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
 from melder.aether.spellbook.spellbook import Spellbook
@@ -467,28 +468,35 @@ def test_a_borrowers_provider_leaves_the_owners_plans_alone() -> None:
 
 
 # --- beside a whole check ---------------------------------------------------------------------------------------------
-def test_a_meld_beside_a_whole_check_is_refused_too(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The check has gone through the structure, and hasn't come to the plans yet, when another thread melds the top."""
+def test_a_meld_beside_a_check_of_the_class_below_is_refused_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    The check holds ByContract, whose provider was just given back, while another thread melds Top, which is built on
+    it: the meld builds nothing and is refused, before the check ends or after it (GitHub #531).
+    """
     chain = Chain("beside")
     root = chain.root("root", *Chain.CLASSES)
-    half_way: List[bool] = []
+    lender = chain.fill(root)
+    root.meld("Top")
+    chain.open_again(root, lender)
+    built_before = list(chain.built)
+    holding: List[bool] = []
     go_on: List[bool] = []
-    original = Spellbook._run_resolution_phases_for_conduit
+    original = Spellbook._run_resolution_phases_for_target_spell
 
-    def stopped(book: Spellbook, *args: Any, **kwargs: Any) -> Any:
-        """Stop the check here until the meld is over."""
-        half_way.append(True)
-        wait_until(lambda: bool(go_on), "the meld beside the check")
-        return original(book, *args, **kwargs)
+    def held(book: Spellbook, conduit_id: str, spell: Spell) -> object:
+        """Stop the check at ByContract until the meld above it has had its turn."""
+        if spell.spell_name == "ByContract" and not go_on:
+            holding.append(True)
+            wait_until(lambda: bool(go_on), "the meld beside the check")
+        return original(book, conduit_id, spell)
 
-    monkeypatch.setattr(Spellbook, "_run_resolution_phases_for_conduit", stopped)
+    monkeypatch.setattr(Spellbook, "_run_resolution_phases_for_target_spell", held)
     with Threads() as threads:
-        threads.start(root.validate_resolution)
-        wait_until(lambda: bool(half_way), "the check to get half way")
-        try:
-            refused(lambda: root.meld("Top"))
-        finally:
-            go_on.append(True)
+        threads.start(root.validate_resolution, "check")
+        wait_until(lambda: bool(holding), "the check to reach ByContract")
+        meld = threads.start(lambda: refused(lambda: root.meld("Top")), "meld")
+        meld.join(0.5)
+        go_on.append(True)
 
-    assert chain.built == []
+    assert chain.built == built_before
     refused(lambda: root.meld("Top"))

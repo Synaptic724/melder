@@ -19,9 +19,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8394"
-SOURCE_SHA256 = "6eb19f0564d66464c2894d9007dc947669f9c2a82f5872913d3e0ba95bbbabee"
-MARKED_COUNT = 495
+BUILT_FOR_VERSION = "0.2.8395"
+SOURCE_SHA256 = "78172c03f17924855b0e69b714d18509a55e8aded218a11ab486e6a599556091"
+MARKED_COUNT = 496
 EXEMPT_COUNT = 142
 PENDING_COUNT = 20
 
@@ -60,6 +60,7 @@ AGENT_METADATA = {
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.transfer_ownership_transaction_strategy', 'TransferOwnershipTransactionStrategy'): ('internal', 'access: internal. Ownership-transfer transaction resolver (DevOps scope isolation only). Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.unelect_conduit_cluster_leader_transaction_strategy', 'UnelectConduitClusterLeaderTransactionStrategy'): ('internal', 'access: internal. Unelect-cluster-leader transaction resolver (freeze envelope; no domain effect). Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.unlink_transaction_strategy', 'UnlinkTransactionStrategy'): ('internal', 'access: internal. Unlink (sever-link) transaction resolver. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
+    ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.validate_transaction_strategy', 'ValidateTransactionStrategy'): ('internal', 'access: internal. Validate transaction resolver (the check of one Spellbook). Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_manager', 'ChangeControlTransactionManager'): ('internal', 'access: internal. Transaction-bookkeeping root for change-control admission. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_mediator', 'TransactionMediator'): ('internal', 'access: internal. Frame-local live transaction session mediator. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_session', 'TransactionSession'): ('internal', 'access: internal. Live transaction session rooted at one admitted change-control request. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
@@ -721,6 +722,7 @@ CLASS_BASES = {
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.transfer_ownership_transaction_strategy', 'TransferOwnershipTransactionStrategy'): ('TransactionStrategy',),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.unelect_conduit_cluster_leader_transaction_strategy', 'UnelectConduitClusterLeaderTransactionStrategy'): ('TransactionStrategy',),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.unlink_transaction_strategy', 'UnlinkTransactionStrategy'): ('TransactionStrategy',),
+    ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.validate_transaction_strategy', 'ValidateTransactionStrategy'): ('TransactionStrategy',),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_manager', 'ChangeControlTransactionManager'): ('Cleanable',),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_mediator', 'TransactionMediator'): ('Cleanable',),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_session', 'TransactionSession'): ('Cleanable',),

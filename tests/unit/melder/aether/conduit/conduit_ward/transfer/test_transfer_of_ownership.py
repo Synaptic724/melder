@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import threading
 from types import SimpleNamespace
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 import pytest
 
@@ -916,6 +916,8 @@ class FakeSpellbook:
         )
         self._risk_register_calls: List[Dict[str, Any]] = []
         self._risk_unregister_calls: List[Dict[str, Any]] = []
+        # What the transfer announced as arrived or departed, as the real Book is told (GitHub #531).
+        self.change_announcements: List[Tuple[List[object], List[object]]] = []
         self._nexus_publish_enabled: bool = True
         self._nexus_publish_calls: List[Dict[str, Any]] = []
         self._configuration = self._ConfigurationStub()
@@ -926,6 +928,16 @@ class FakeSpellbook:
         # but not recording" (activated=False) makes the record seam skip,
         # matching a world where the crystallizer was never activated.
         self._crystallizer = SimpleNamespace(cleaned=False, activated=False)
+
+    def _mark_for_change(self, *, arrived: Iterable[object] = (), departed: Iterable[object] = ()) -> None:
+        """
+        Record a change announcement.
+
+        Args:
+            arrived: Classes now in this Book.
+            departed: Classes that left it.
+        """
+        self.change_announcements.append((list(arrived), list(departed)))
 
     def _register_spell_with_risk_manager(self, conduit_id: str, spell_obj: Any) -> None:
         """
@@ -1889,6 +1901,9 @@ def test_execute_moves_registry_and_spellbook_and_clears_change_intent() -> None
     assert env.spell._owner_conduit_id == TARGET_ID
     assert env.change_control_manager.get_pending_change(env.spell_index.id) is None
     assert any(call["spell_index"] == env.spell_index for call in env.states_system.mark_calls)
+    # The target Book is told of the arrival, so what waits there is judged anew (GitHub #210, #531).
+    assert env.target._spellbook.change_announcements == [([env.spell], [])]
+    assert env.source._spellbook.change_announcements == [([], [env.spell])]
 
 
 def test_execute_move_creations_transfers_creations() -> None:

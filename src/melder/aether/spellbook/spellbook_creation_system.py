@@ -1669,11 +1669,13 @@ class SpellbookCreationSystem(Cleanable):
         compiler_system = SpellCompilerSystem()
         try:
             for spell in spells:
-                compiler_system.run_structural_phases(
-                    spellbook,
-                    spell,
-                    cancel_event=cancel_event,
-                )
+                # Held as a meld holds it, so a check of the class never runs its phases beside this compile (#503).
+                with spell._lock:
+                    compiler_system.run_structural_phases(
+                        spellbook,
+                        spell,
+                        cancel_event=cancel_event,
+                    )
 
             broken_spells = SpellbookCreationSystem._collect_broken_spells(spells)
             if broken_spells:

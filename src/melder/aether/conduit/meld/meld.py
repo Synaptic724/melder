@@ -22,6 +22,7 @@ from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.helpers.general_helpers import SpellInputUtils
 from melder.utilities.custom_exceptions.hook_execution_error import HookExecutionError
 from melder.utilities.custom_exceptions.meld_execution_error import MeldExecutionError
+from melder.utilities.custom_exceptions.phase_execution_error import PhaseExecutionError
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
 from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state import SpellState
@@ -1266,6 +1267,122 @@ class Meld(Cleanable, ABC):
             return False
         return not self._get_spell_compiler_system().is_current_spell_phase5_root(spell)
 
+    def _check_for_validation(self, spell: Spell, book: Spellbook, *, refresh_structural: bool) -> None:
+        """
+        Internal
+
+        Judge one class for `Conduit.validate_resolution`: held as a meld holds it, and resolved in `book`.
+
+        Purpose:
+            The check of a Book takes one class at a time through the meld's own gates (GitHub #531): the
+            dependencies it plans on are refreshed, its structure reruns when stale (or when asked), and its full target
+            pass runs in the conduit's Book, so that what a borrower lacks is found, as the check of the whole Book
+            found it. Incidents are the check's to record, so nothing is reported here.
+
+        Contract:
+            - Under the spell's rebuild window, then `spell._lock`; a class that was cleaned, or has left `book`
+              meanwhile (a link cut, a lender ending, a contract removed), is left alone. When classes leave `book`
+              while this one is judged, its verdict is forgotten and no failure is raised: it stays owed.
+            - With `refresh_structural`, a class of `book` runs its structural phases again; any class that a change
+              made stale runs them in its own Book.
+            - The conduit's verdicts of the class are forgotten before the pass, so the pass publishes each anew.
+
+        Args:
+            spell: The class.
+            book: The conduit's Spellbook, which the class is resolved in.
+            refresh_structural: Whether a class of `book` reruns its structural phases even when not stale.
+
+        Raises:
+            SpellbookValidationError: When the class fails its structural phases or its resolution.
+            MeldExecutionError: With `late_bind_open` True when the class reaches another thread's open late bind.
+            RuntimeError: When the meld has no resolution conduit id or the class no owning Book.
+
+        Threading:
+            Holds the class's window and lock, so a meld of it waits while melds of other classes go on.
+        """
+        conduit_id = self._resolution_conduit_id
+        if not conduit_id:
+            raise RuntimeError("A check requires a resolution conduit id.")
+        if spell._spellbook is None:
+            raise RuntimeError("Spell has no owning Spellbook surface.")
+        self._refuse_open_late_bind(spell)
+        # Only a cleanup or a lender's end, which take no transaction, can take classes off the Book during a check.
+        visible = len(book._spell_id_pool)
+        try:
+            self._judge_for_validation(spell, book, conduit_id, refresh_structural=refresh_structural)
+        except (PhaseExecutionError, SpellbookValidationError):
+            if len(book._spell_id_pool) == visible:
+                raise
+        if len(book._spell_id_pool) != visible:
+            # What this class was judged on may be gone, so it stays owed; the departure marked what it breaks.
+            resolution_state = spell._spell_system_states.get_conduit_resolution_state(conduit_id)
+            if resolution_state is not None:
+                resolution_state.forget_spell(spell.spell_id)
+
+    def _judge_for_validation(self, spell: Spell, book: Spellbook, conduit_id: str, *,
+                              refresh_structural: bool) -> None:
+        """
+        Internal
+
+        Refresh what a class plans on, then judge the class in its window: structure when stale, then its full pass.
+
+        Args:
+            spell: The class.
+            book: The conduit's Spellbook, which the class is resolved in.
+            conduit_id: The conduit whose verdicts are written.
+            refresh_structural: Whether a class of `book` reruns its structural phases even when not stale.
+
+        Raises:
+            SpellbookValidationError: When the class fails its structural phases or its resolution.
+            MeldExecutionError: With `late_bind_open` True when the class reaches another thread's open late bind.
+
+        Threading:
+            Holds the class's rebuild window and lock while it judges it.
+        """
+        self._refresh_stale_dependencies(spell)
+        spell_system_states = spell._spell_system_states
+        with self._rebuild_window(spell), spell._lock:
+            if spell.cleaned or book._spell_id_pool.get(spell.spell_id) is not spell:
+                return
+            owner_book = spell._spellbook
+            if refresh_structural and owner_book is book:
+                spell_system_states.mark_structural_change(spell.spell_index)
+            if self._is_stale(spell):
+                self._check_structure(spell, owner_book)
+            self._refuse_planned_late_binds(spell)
+            resolution_state = spell_system_states.get_conduit_resolution_state(conduit_id)
+            if resolution_state is not None:
+                resolution_state.forget_spell(spell.spell_id)
+            book._run_resolution_phases_for_target_spell(conduit_id, spell)
+            if book._spell_id_pool.get(spell.spell_id) is not spell:
+                return
+            resolution_state = spell_system_states.get_conduit_resolution_state(conduit_id)
+            if self._get_resolution_validity(spell, resolution_state) is not SpellValidity.valid:
+                raise SpellbookValidationError(
+                    [spell], system_diagnostics=self._recorded_diagnostics(spell, conduit_id))
+
+    def _check_structure(self, spell: Spell, owner_book: Spellbook) -> None:
+        """
+        Internal
+
+        Run a class's structural phases in its own Book, and raise when the class fails them.
+
+        Args:
+            spell: The class; its caller holds its window and lock.
+            owner_book: The class's Spellbook.
+
+        Raises:
+            SpellbookValidationError: When the class is broken, or its structure isn't valid afterwards.
+        """
+        self._get_spell_compiler_system().run_structural_phases(owner_book, spell)
+        state = spell.system_state
+        if spell.is_broken:
+            if state is not None:
+                state.set_validity(SpellValidity.invalid)
+            raise SpellbookValidationError([spell])
+        if state is None or state.validity is not SpellValidity.valid:
+            raise SpellbookValidationError([spell])
+
     def _raise_unless_resolution_valid(self, spell: Spell, conduit_id: str) -> None:
         """
         Confirm that a spell's own full target pass left it resolution-valid
@@ -1421,6 +1538,22 @@ class Meld(Cleanable, ABC):
 
 
 
+    @staticmethod
+    def _refusal_with_reasons(spell: Spell, resolution_state: Optional[ConduitResolutionState]
+                              ) -> SpellbookValidationError:
+        """
+        Build the refusal of a class whose verdict is already invalid, with the reasons kept beside it (#522).
+
+        Args:
+            spell: The refused class.
+            resolution_state: The conduit's verdicts, or None when the conduit has none.
+
+        Returns:
+            SpellbookValidationError: The refusal; it names the reasons when some were kept.
+        """
+        reasons = [] if resolution_state is None else resolution_state.spell_reasons(spell.spell_id)
+        return SpellbookValidationError([spell], system_diagnostics=reasons or None)
+
     def _ensure_resolution_resolvable(self, spell: Spell) -> None:
         """
         Ensure the spell is resolution-valid for the active conduit.
@@ -1461,7 +1594,7 @@ class Meld(Cleanable, ABC):
             or resolution_validity is SpellValidity.disabled
             or resolution_validity is SpellValidity.CLEANED
         ):
-            raise SpellbookValidationError([spell])
+            raise self._refusal_with_reasons(spell, resolution_state)
 
         if resolution_validity is SpellValidity.unknown or resolution_validity is SpellValidity.gated:
             # Rebuild window first (dynamic only), then the spell lock: Phase 5
@@ -1477,7 +1610,7 @@ class Meld(Cleanable, ABC):
                         or resolution_validity is SpellValidity.disabled
                         or resolution_validity is SpellValidity.CLEANED
                 ):
-                    raise SpellbookValidationError([spell])
+                    raise self._refusal_with_reasons(spell, resolution_state)
 
                 spellbook = spell._spellbook
                 if spellbook is None:
@@ -1701,6 +1834,8 @@ class Meld(Cleanable, ABC):
               (a `cleanup_spell` may have cleaned it).
             - `consumer` names the spell being melded when `spell` is a dependency its compile reaches; the error
               then names both, the consumer as the meld's root.
+            - The error's `late_bind_open` is True, so `validate_resolution()` can tell this refusal from a failure
+              and pass the class over (GitHub #531).
 
         Args:
             spell: The spell melded, or a dependency the meld's compile reaches.
@@ -1728,6 +1863,7 @@ class Meld(Cleanable, ABC):
                     f"resolves. Meld again once that bind finishes; if the check fails, '{spell.spell_name}' stays "
                     f"bound and broken, and its melds raise SpellbookValidationError."
                 ),
+                late_bind_open=True,
             )
         raise MeldExecutionError(
             spell_id=consumer.spell_id,
@@ -1737,6 +1873,7 @@ class Meld(Cleanable, ABC):
                 f"{spell.spell_id}), which is being late-bound by another thread: that bind has not committed yet, "
                 f"so nothing is built from it until the bind resolves. Meld again once that bind finishes."
             ),
+            late_bind_open=True,
         )
 
     def _iter_planned_dependencies(

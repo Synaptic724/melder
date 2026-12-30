@@ -1,3 +1,4 @@
+import threading
 import types
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
@@ -896,6 +897,7 @@ def test_run_post_conjure_structural_phases_handles_empty_and_failure_cleanup(
     assert spellbook.check_cleaned_calls == 1
 
     failing_spell = types.SimpleNamespace(
+        _lock=threading.RLock(),
         run_structural_phases=lambda cancel_event=None: (_ for _ in ()).throw(
             RuntimeError("boom")
         ),
@@ -956,6 +958,7 @@ def test_run_post_conjure_structural_phases_logs_broken_spell_cleanup_fallbacks(
     )
 
     healthy_spell = types.SimpleNamespace(
+        _lock=threading.RLock(),
         run_structural_phases=lambda cancel_event=None: None,
     )
 

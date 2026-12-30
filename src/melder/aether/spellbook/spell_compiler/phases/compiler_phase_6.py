@@ -388,6 +388,8 @@ class CompilerPhase6:
         Contract:
             - Uses the same validation strategy set as frame-wide Phase 6.
             - Returns early after recording visibility-gap diagnostics.
+            - A failure refuses the target class alone and keeps why (GitHub #522); what it is built on is walked,
+              not refused. A success marks every class of the walk valid.
             - Publishes phase-6 state only on scoped spell artifacts.
         Args:
             spell:
@@ -441,14 +443,18 @@ class CompilerPhase6:
         )
         # Stage 2: fail fast when visibility gaps are detected.
         if visibility_gap_diagnostics:
+            # A check of one class refuses that class alone, and keeps why (GitHub #522); the reasons first, so
+            # nobody reads the refusal without them.
+            spell_system_states.get_or_create_conduit_resolution_state(conduit_id).record_spell_reasons(
+                spell.spell_id, visibility_gap_diagnostics)
             spell_system_states.bulk_set_conduit_spell_validity(
                 conduit_id,
-                {spell_id: SpellValidity.invalid for spell_id in index.nodes.keys()},
+                {spell.spell_id: SpellValidity.invalid},
                 change_reason=SpellStateChangeReason.validation_failed,
             )
             spell_system_states.bulk_set_conduit_root_validity(
                 conduit_id,
-                {root_id: SpellValidity.invalid for root_id in blueprints.keys()},
+                {root_id: SpellValidity.invalid for root_id in blueprints.keys() if root_id == spell.spell_id},
                 change_reason=SpellStateChangeReason.validation_failed,
             )
             spell_system_states.record_conduit_diagnostics(
@@ -470,6 +476,18 @@ class CompilerPhase6:
             return
 
         # Stage 3: run scoped system validation and propagate state.
+        # The checks also see the classes a class list couldn't gather, so an empty list's warning can name where
+        # they are bound, as the whole Book's check does (GitHub #531). Nothing is stamped on them.
+        validation_lookup = dict(scoped_spell_lookup)
+        for spell_id in scoped_spell_lookup:
+            topology = spell_system_states.get_local_topology_by_id(spell_id)
+            if topology is None:
+                continue
+            for socket in topology.iter_sockets():
+                for candidate_id in socket.hidden_spell_ids:
+                    candidate = spell_lookup_pool.get(candidate_id)
+                    if candidate is not None:
+                        validation_lookup[candidate_id] = candidate
         validator = SpellSystemValidationSystem(strategies=self._build_strategies())
         validation_state = validator.validate(
             index=index,
@@ -478,8 +496,9 @@ class CompilerPhase6:
             broken_spell_ids=broken_spell_ids,
             spell_system_states=spell_system_states,
             conduit_id=conduit_id,
-            spell_lookup=scoped_spell_lookup,
+            spell_lookup=validation_lookup,
             cancel_event=cancel_event,
+            judged_spell_id=spell.spell_id,
         )
 
         artifact._validation_result_phase6 = validation_state

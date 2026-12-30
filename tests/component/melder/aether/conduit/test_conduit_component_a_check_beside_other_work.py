@@ -1,13 +1,18 @@
 """
 Component tests: `validate_resolution()` beside melds and binds of the same Book breaks neither.
 
-The validate_resolution bundle (GitHub #531 and #533). Today the check rebuilds every class while it holds none, so it
-collides with whatever runs beside it. Each test forces one ticket's interleaving, seen on 0.2.8393, rather than hoping
-for it, and is a strict xfail until the repair lands:
+The validate_resolution bundle (GitHub #531 and #533). Until #531 the check rebuilt every class while it held none, so
+it collided with whatever ran beside it. Each test forces one ticket's interleaving, seen on 0.2.8393, rather than
+hoping for it:
 
     - #392: a check that lands while a meld builds a class's context leaves every later meld of the class waiting.
     - #502: a check and a first meld each wait for what the other holds, until the check's barrier gives up.
     - #503: a late bind's compile and a check over the same new class fail each other.
+
+    - a check while a class is being late-bound passes over it, and over what waits for it.
+    - #503: a cleanup, which takes no transaction, retires a class between the check picking and holding it.
+
+A last test runs checks, melds, late binds and link changes on four threads at once, without forcing an order.
 
 The forced order holds one step with an event and lets it go after a bounded wait, so code that keeps the two apart
 passes with no step left held. The steps held are melder's own: the context builder, the phases' `run` methods and the
@@ -25,6 +30,7 @@ from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_state
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.conduit.meld.creation_context import creation_context_factory
 from melder.aether.conduit.meld.creation_context.creation_context import CreationContext
+from melder.aether.conduit.meld.meld import Meld
 from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spell import Spell
@@ -32,7 +38,9 @@ from melder.aether.spellbook.spell_compiler.phases.compiler_phase_1 import Compi
 from melder.aether.spellbook.spell_compiler.phases.compiler_phase_2 import CompilerPhase2
 from melder.aether.spellbook.spell_compiler.phases.compiler_phase_3 import CompilerPhase3
 from melder.aether.spellbook.spell_compiler.spell_compiler_artifact import SpellCompilerArtifact
+from melder.aether.spellbook.bind_window import BindWindow
 from melder.aether.spellbook.spellbook import Spellbook
+from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
 from melder.utilities.synchronization.cancellation_event_signal import CancellationEvent
 
 
@@ -199,15 +207,13 @@ def _given(observed: object, expected: object, what: str) -> None:
         what: The precondition, for the message.
 
     Raises:
-        RuntimeError: When `observed` is not `expected` - never AssertionError, so a strict xfail cannot absorb it.
+        RuntimeError: When `observed` is not `expected` - never AssertionError, so it reads apart from a broken contract.
     """
     if observed != expected:
         raise RuntimeError(f"precondition failed - {what}: expected {expected!r}, got {observed!r}")
 
 
 @pytest.mark.parametrize("posture", ["dynamic", "automatic"])
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="GitHub #392: the check resets the class's build switch while a meld builds it")
 def test_392_a_later_meld_returns_after_a_check_lands_while_a_meld_builds(
         posture: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """A meld is held between building Show's context and publishing it; a check runs; every meld still returns."""
@@ -239,8 +245,6 @@ def test_392_a_later_meld_returns_after_a_check_lands_while_a_meld_builds(
     )
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="GitHub #502: the check and the first meld take the run lock and Late in opposite order")
 def test_502_a_check_and_a_first_meld_both_finish(monkeypatch: pytest.MonkeyPatch) -> None:
     """A first meld of a late-bound class meets a check at that class's phase 3; both finish."""
     book = _book("beside-502", barrier_milliseconds=3000)
@@ -283,8 +287,6 @@ def test_502_a_check_and_a_first_meld_both_finish(monkeypatch: pytest.MonkeyPatc
     assert (check[1], meld[1]) == (["passed"], ["passed"]), "the check and the first meld wait for each other"
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="GitHub #503: the check and the late bind's compile reset each other's phases of one class")
 def test_503_a_late_bind_and_a_check_that_meet_both_pass(monkeypatch: pytest.MonkeyPatch) -> None:
     """A check reaches a new class's phase 3 while the bind that brought it compiles it; both pass."""
     book = _book("beside-503")
@@ -347,3 +349,167 @@ def test_503_a_late_bind_and_a_check_that_meet_both_pass(monkeypatch: pytest.Mon
     assert (binder[1], check[1], meld[1]) == (["passed"], ["passed"], ["passed"]), (
         "the check and the bind's compile broke each other's work on Late"
     )
+
+
+def _new_class(name: str) -> type:
+    """
+    Return a class of its own that takes nothing, so every late bind brings a new one.
+
+    Args:
+        name: The class's name.
+
+    Returns:
+        type: The class.
+    """
+    return type(name, (), {"__module__": __name__})
+
+
+def test_503_a_class_cleaned_up_after_a_check_picked_it_does_not_fail_the_check(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    A cleanup that began before the check takes a class the check has picked but doesn't hold yet. The cleanup waits
+    for the check before it releases the class's creation gate, and the check passes over the class.
+    """
+    book = _book("beside-cleanup")
+    book.bind(spell=Early, existence=Existence.many)
+    root = book.conjure(dynamic=True, name="beside-cleanup")
+    late_id = root.bind(spell=Late, existence=Existence.many, permissions="create")
+    first_wait_done = threading.Event()
+    class_picked = threading.Event()
+    cleanup_waits = threading.Event()
+    real_wait = Spellbook._wait_for_running_checks
+    real_refresh = Meld._refresh_stale_dependencies
+    errors: List[BaseException] = []
+
+    def wait(own_book: Spellbook, spell_id: str, *, until: float, whole_book_only: bool = False) -> None:
+        """Hold the cleanup after its first wait until the check has picked the class; note its second wait."""
+        if not whole_book_only:
+            cleanup_waits.set()
+        real_wait(own_book, spell_id, until=until, whole_book_only=whole_book_only)
+        if whole_book_only:
+            first_wait_done.set()
+            class_picked.wait(10)
+
+    def refresh(meld: Meld, spell: Spell) -> None:
+        """Hold the check between picking Late and holding it, until the cleanup waits for it."""
+        if spell.spell is Late and threading.current_thread().name == "checker":
+            class_picked.set()
+            cleanup_waits.wait(10)
+        real_refresh(meld, spell)
+
+    def check() -> None:
+        """Run the check and keep what it raises."""
+        try:
+            root.validate_resolution()
+        except BaseException as error:
+            errors.append(error)
+
+    monkeypatch.setattr(Spellbook, "_wait_for_running_checks", wait)
+    monkeypatch.setattr(Meld, "_refresh_stale_dependencies", refresh)
+    cleaner = threading.Thread(target=root.cleanup_spell, kwargs={"spell_id": late_id}, name="cleaner", daemon=True)
+    cleaner.start()
+    assert first_wait_done.wait(10), "the cleanup never passed its first wait"
+    checker = threading.Thread(target=check, name="checker", daemon=True)
+    checker.start()
+    checker.join(30)
+    cleaner.join(30)
+
+    assert not checker.is_alive() and not cleaner.is_alive(), "the check and the cleanup never finished"
+    assert class_picked.is_set(), "the check never picked the class"
+    assert errors == []
+    with pytest.raises(ValueError, match="not found"):
+        root.get_spell_by_spell_id(late_id, "beside-cleanup")
+
+
+def test_531_checks_beside_melds_late_binds_and_link_changes_all_finish() -> None:
+    """Twenty checks run beside melds, late binds and a link that comes and goes: nothing raises or waits for good."""
+    lender = _book("beside-531-race")
+    lent = lender.bind(spell=Early, existence=Existence.many)
+    borrower = Spellbook(aetheric_frame="beside-531-race")
+    borrower.bind(spell=Greeter, existence=Existence.many)
+    borrower.bind(spell=Speaker, existence=Existence.many)
+    borrower.bind(spell=Show, existence=Existence.many)
+    lender_root = lender.conjure(name="beside-531-race-lender")
+    root = borrower.conjure(name="beside-531-race-borrower")
+
+    def checks() -> None:
+        """Check the borrower's Book again and again."""
+        for _ in range(20):
+            root.validate_resolution()
+
+    def melds() -> None:
+        """Meld a class that takes two more, again and again."""
+        for _ in range(200):
+            root.meld(Show)
+
+    def late_binds() -> None:
+        """Bind new classes after conjure and meld each one."""
+        for number in range(10):
+            extra = _new_class(f"Extra{number}")
+            root.bind(spell=extra, existence=Existence.many, permissions="create")
+            root.meld(extra)
+
+    def link_changes() -> None:
+        """Link the lender, borrow a class and cut the link, again and again."""
+        for _ in range(10):
+            root.link(lender_root)
+            root.add_spell_to_contract(spell_id=lent, conduit=lender_root)
+            root.sever_link(lender_root)
+
+    runs = [_on_thread(action, action.__name__) for action in (checks, melds, late_binds, link_changes)]
+    for thread, _outcome in runs:
+        thread.join(timeout=60)
+
+    ends = {thread.name: outcome for thread, outcome in runs}
+    assert ends == {name: ["passed"] for name in ends}, ends
+
+
+class Arrival:
+    """Bound after conjure, while Waiter waits for it."""
+
+
+class Waiter:
+    """Takes Arrival, which isn't bound yet when Waiter is."""
+
+    def __init__(self, arrival: Arrival) -> None:
+        """
+        Keep the arrival's class name.
+
+        Args:
+            arrival: The class that is bound later.
+        """
+        self.got = type(arrival).__name__
+
+
+def test_531_a_check_passes_over_a_class_that_is_still_being_late_bound(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A check between a late bind's commit and its compile passes, and the class that waits is built afterwards."""
+    book = _book("beside-531-open")
+    book.bind(spell=Early, existence=Existence.many)
+    root = book.conjure(name="beside-531-open")
+    try:
+        root.bind(spell=Waiter, existence=Existence.many, permissions="create")
+    except SpellbookValidationError:
+        pass
+    committed = threading.Event()
+    checked = threading.Event()
+    real_compile = Spellbook._compile_committed_late_binds
+
+    def compile_late(self: Spellbook, window: BindWindow) -> None:
+        """Hold the bind of Arrival between its commit and its compile until the check has run."""
+        if threading.current_thread().name == "binder":
+            committed.set()
+            checked.wait(5)
+        real_compile(self, window)
+
+    monkeypatch.setattr(Spellbook, "_compile_committed_late_binds", compile_late)
+    binder, bound = _on_thread(lambda: root.bind(spell=Arrival, existence=Existence.many, permissions="create"),
+                               "binder")
+    _given(committed.wait(5), True, "the bind of Arrival reaches its compile")
+    check, checked_outcome = _on_thread(root.validate_resolution, "checker")
+    check.join(timeout=5)
+    checked.set()
+    binder.join(timeout=10)
+
+    ends = (checked_outcome, bound)
+    assert ends == (["passed"], ["passed"]), ends
+    assert root.meld(Waiter).got == "Arrival"

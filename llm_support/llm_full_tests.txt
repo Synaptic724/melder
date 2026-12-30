@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 395b737020347fd10df9302824606ee535eb13dcbfc964926d8787d966d1bc64
+SOURCE FINGERPRINT: 7ee6a9d853ec53057444c1a328bbd0ff1ff2be99bcc1fbb7bfb9940edd16b2d9
 FILE COUNT: 1388
 
 ================================================================================
@@ -8530,7 +8530,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_change_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_change_reaches_what_it_affects.py
-CONTENT SHA256: 3a7d933d2bba3cfaf88b0e523e29e54a1e71104135d076c8bb55175601ebc97c
+CONTENT SHA256: f9ef8de9b17a1399b71841f800795e2944c5b9201ceea5187ff6045e57e38d63
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -8538,7 +8538,7 @@ Component tests: a change reaches everything that it affects, however far above,
 
 The validate_resolution bundle (GitHub #531 and #533): a bind, a cleanup, a transfer or a borrow changes what a consumer
 would be built with, and every consumer of it, and what is built on those, is judged again at its next meld. Each test
-pins one ticket's symptom, seen on 0.2.8393, as a strict xfail until the repair lands:
+pins one ticket's symptom, seen on 0.2.8393 and repaired with #531:
 
     - #385: a provider that arrives reaches only the class that waits for it or collects it, not what is built on that.
     - #386: cleaning up one of two providers leaves the class refused over both refused for good.
@@ -8546,8 +8546,8 @@ pins one ticket's symptom, seen on 0.2.8393, as a strict xfail until the repair 
     - #541: a borrower gets what a borrowed class lacked, and what stands on that class stays refused.
 
 Each test first shows that its world can give the answer asserted: the class that takes the arrival directly, or a late
-twin with the same annotation, is built with it. Preconditions raise RuntimeError, so a strict xfail
-(raises=AssertionError) never hides a world that was not set up as the test says. Every DI class keeps only names, plain
+twin with the same annotation, is built with it. Preconditions raise RuntimeError, apart from the assertions, so a
+world that was not set up as the test says reads apart from a broken contract. Every DI class keeps only names, plain
 values, so none needs a cleanup.
 """
 
@@ -8859,7 +8859,7 @@ def _given(observed: object, expected: object, what: str) -> None:
         what: The precondition, for the message.
 
     Raises:
-        RuntimeError: When `observed` is not `expected` - never AssertionError, so a strict xfail cannot absorb it.
+        RuntimeError: When `observed` is not `expected` - never AssertionError, so it reads apart from a broken contract.
     """
     if observed != expected:
         raise RuntimeError(f"precondition failed - {what}: expected {expected!r}, got {observed!r}")
@@ -8879,8 +8879,6 @@ def _bind_refused(root: Conduit, consumer: type) -> None:
         return
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="GitHub #385: the arrival marks Choir, not Stage above it, so Stage keeps its old plan")
 def test_385_a_class_above_a_collection_gets_the_provider_bound_after_it() -> None:
     """A greeter bound after conjure reaches Stage, above the collecting Choir, as it reaches Choir."""
     book = _book("change-385-list")
@@ -8896,8 +8894,6 @@ def test_385_a_class_above_a_collection_gets_the_provider_bound_after_it() -> No
     assert _melded(root, Stage) == ["English", "Spanish"], "Stage keeps the plan it compiled with one greeter"
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="GitHub #385: the arrival marks Mine, not Over and Summit above it")
 def test_385_classes_above_a_waiting_class_are_built_once_its_input_arrives() -> None:
     """Summit, two classes above Mine that waits for High, is built once High is bound."""
     book = _book("change-385-wait")
@@ -8912,8 +8908,6 @@ def test_385_classes_above_a_waiting_class_are_built_once_its_input_arrives() ->
     assert _melded(root, Summit) == "High", "Summit keeps the plan it compiled without High"
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="GitHub #386: the cleanup announces nothing, so the refused class is never judged again")
 def test_386_a_class_refused_over_two_providers_works_once_one_is_cleaned_up() -> None:
     """Wheel, refused while two gears fit, is built with the gear that stays, and so is Car on it."""
     book = _book("change-386")
@@ -8931,8 +8925,6 @@ def test_386_a_class_refused_over_two_providers_works_once_one_is_cleaned_up() -
     assert built == ("SteelGear", "SteelGear"), "the refusal outlives the provider that caused it"
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="GitHub #210: a transfer tells no class of the target Book that a provider arrived")
 def test_210_classes_waiting_in_the_target_are_built_with_what_a_transfer_brings() -> None:
     """Cart and Rack wait in the target Book; a transfer brings a Rail, and they, and Depot above, get it."""
     lender = _book("change-210")
@@ -8953,8 +8945,6 @@ def test_210_classes_waiting_in_the_target_are_built_with_what_a_transfer_brings
     assert built == ("SteelRail", "SteelRail", ["SteelRail"]), "the transfer's arrival reaches no waiting class"
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="GitHub #541: the borrowed Part marks nothing that stands on the borrowed Mid")
 def test_541_a_borrower_class_works_once_what_the_borrowed_class_lacked_is_lent() -> None:
     """App, on a borrowed Mid without Part, is built once Part is lent too."""
     lender = _book("change-541")
@@ -8977,19 +8967,24 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_change_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_check_beside_other_work.py
-CONTENT SHA256: fb9f3bec12a0033eb635b5d018a39dd69911bd8e6f4093623c60d7b6f2a6b8ee
+CONTENT SHA256: d718a4adc5ee7944a7cabc3839556ef390f1a9ea228d43d639a77eaaefce50dd
 SOURCE ENCODING: utf-8
 ================================================================================
 """
 Component tests: `validate_resolution()` beside melds and binds of the same Book breaks neither.
 
-The validate_resolution bundle (GitHub #531 and #533). Today the check rebuilds every class while it holds none, so it
-collides with whatever runs beside it. Each test forces one ticket's interleaving, seen on 0.2.8393, rather than hoping
-for it, and is a strict xfail until the repair lands:
+The validate_resolution bundle (GitHub #531 and #533). Until #531 the check rebuilt every class while it held none, so
+it collided with whatever ran beside it. Each test forces one ticket's interleaving, seen on 0.2.8393, rather than
+hoping for it:
 
     - #392: a check that lands while a meld builds a class's context leaves every later meld of the class waiting.
     - #502: a check and a first meld each wait for what the other holds, until the check's barrier gives up.
     - #503: a late bind's compile and a check over the same new class fail each other.
+
+    - a check while a class is being late-bound passes over it, and over what waits for it.
+    - #503: a cleanup, which takes no transaction, retires a class between the check picking and holding it.
+
+A last test runs checks, melds, late binds and link changes on four threads at once, without forcing an order.
 
 The forced order holds one step with an event and lets it go after a bounded wait, so code that keeps the two apart
 passes with no step left held. The steps held are melder's own: the context builder, the phases' `run` methods and the
@@ -9007,6 +9002,7 @@ from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_state
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.conduit.meld.creation_context import creation_context_factory
 from melder.aether.conduit.meld.creation_context.creation_context import CreationContext
+from melder.aether.conduit.meld.meld import Meld
 from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spell import Spell
@@ -9014,7 +9010,9 @@ from melder.aether.spellbook.spell_compiler.phases.compiler_phase_1 import Compi
 from melder.aether.spellbook.spell_compiler.phases.compiler_phase_2 import CompilerPhase2
 from melder.aether.spellbook.spell_compiler.phases.compiler_phase_3 import CompilerPhase3
 from melder.aether.spellbook.spell_compiler.spell_compiler_artifact import SpellCompilerArtifact
+from melder.aether.spellbook.bind_window import BindWindow
 from melder.aether.spellbook.spellbook import Spellbook
+from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
 from melder.utilities.synchronization.cancellation_event_signal import CancellationEvent
 
 
@@ -9181,15 +9179,13 @@ def _given(observed: object, expected: object, what: str) -> None:
         what: The precondition, for the message.
 
     Raises:
-        RuntimeError: When `observed` is not `expected` - never AssertionError, so a strict xfail cannot absorb it.
+        RuntimeError: When `observed` is not `expected` - never AssertionError, so it reads apart from a broken contract.
     """
     if observed != expected:
         raise RuntimeError(f"precondition failed - {what}: expected {expected!r}, got {observed!r}")
 
 
 @pytest.mark.parametrize("posture", ["dynamic", "automatic"])
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="GitHub #392: the check resets the class's build switch while a meld builds it")
 def test_392_a_later_meld_returns_after_a_check_lands_while_a_meld_builds(
         posture: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """A meld is held between building Show's context and publishing it; a check runs; every meld still returns."""
@@ -9221,8 +9217,6 @@ def test_392_a_later_meld_returns_after_a_check_lands_while_a_meld_builds(
     )
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="GitHub #502: the check and the first meld take the run lock and Late in opposite order")
 def test_502_a_check_and_a_first_meld_both_finish(monkeypatch: pytest.MonkeyPatch) -> None:
     """A first meld of a late-bound class meets a check at that class's phase 3; both finish."""
     book = _book("beside-502", barrier_milliseconds=3000)
@@ -9265,8 +9259,6 @@ def test_502_a_check_and_a_first_meld_both_finish(monkeypatch: pytest.MonkeyPatc
     assert (check[1], meld[1]) == (["passed"], ["passed"]), "the check and the first meld wait for each other"
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="GitHub #503: the check and the late bind's compile reset each other's phases of one class")
 def test_503_a_late_bind_and_a_check_that_meet_both_pass(monkeypatch: pytest.MonkeyPatch) -> None:
     """A check reaches a new class's phase 3 while the bind that brought it compiles it; both pass."""
     book = _book("beside-503")
@@ -9329,36 +9321,201 @@ def test_503_a_late_bind_and_a_check_that_meet_both_pass(monkeypatch: pytest.Mon
     assert (binder[1], check[1], meld[1]) == (["passed"], ["passed"], ["passed"]), (
         "the check and the bind's compile broke each other's work on Late"
     )
+
+
+def _new_class(name: str) -> type:
+    """
+    Return a class of its own that takes nothing, so every late bind brings a new one.
+
+    Args:
+        name: The class's name.
+
+    Returns:
+        type: The class.
+    """
+    return type(name, (), {"__module__": __name__})
+
+
+def test_503_a_class_cleaned_up_after_a_check_picked_it_does_not_fail_the_check(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    A cleanup that began before the check takes a class the check has picked but doesn't hold yet. The cleanup waits
+    for the check before it releases the class's creation gate, and the check passes over the class.
+    """
+    book = _book("beside-cleanup")
+    book.bind(spell=Early, existence=Existence.many)
+    root = book.conjure(dynamic=True, name="beside-cleanup")
+    late_id = root.bind(spell=Late, existence=Existence.many, permissions="create")
+    first_wait_done = threading.Event()
+    class_picked = threading.Event()
+    cleanup_waits = threading.Event()
+    real_wait = Spellbook._wait_for_running_checks
+    real_refresh = Meld._refresh_stale_dependencies
+    errors: List[BaseException] = []
+
+    def wait(own_book: Spellbook, spell_id: str, *, until: float, whole_book_only: bool = False) -> None:
+        """Hold the cleanup after its first wait until the check has picked the class; note its second wait."""
+        if not whole_book_only:
+            cleanup_waits.set()
+        real_wait(own_book, spell_id, until=until, whole_book_only=whole_book_only)
+        if whole_book_only:
+            first_wait_done.set()
+            class_picked.wait(10)
+
+    def refresh(meld: Meld, spell: Spell) -> None:
+        """Hold the check between picking Late and holding it, until the cleanup waits for it."""
+        if spell.spell is Late and threading.current_thread().name == "checker":
+            class_picked.set()
+            cleanup_waits.wait(10)
+        real_refresh(meld, spell)
+
+    def check() -> None:
+        """Run the check and keep what it raises."""
+        try:
+            root.validate_resolution()
+        except BaseException as error:
+            errors.append(error)
+
+    monkeypatch.setattr(Spellbook, "_wait_for_running_checks", wait)
+    monkeypatch.setattr(Meld, "_refresh_stale_dependencies", refresh)
+    cleaner = threading.Thread(target=root.cleanup_spell, kwargs={"spell_id": late_id}, name="cleaner", daemon=True)
+    cleaner.start()
+    assert first_wait_done.wait(10), "the cleanup never passed its first wait"
+    checker = threading.Thread(target=check, name="checker", daemon=True)
+    checker.start()
+    checker.join(30)
+    cleaner.join(30)
+
+    assert not checker.is_alive() and not cleaner.is_alive(), "the check and the cleanup never finished"
+    assert class_picked.is_set(), "the check never picked the class"
+    assert errors == []
+    with pytest.raises(ValueError, match="not found"):
+        root.get_spell_by_spell_id(late_id, "beside-cleanup")
+
+
+def test_531_checks_beside_melds_late_binds_and_link_changes_all_finish() -> None:
+    """Twenty checks run beside melds, late binds and a link that comes and goes: nothing raises or waits for good."""
+    lender = _book("beside-531-race")
+    lent = lender.bind(spell=Early, existence=Existence.many)
+    borrower = Spellbook(aetheric_frame="beside-531-race")
+    borrower.bind(spell=Greeter, existence=Existence.many)
+    borrower.bind(spell=Speaker, existence=Existence.many)
+    borrower.bind(spell=Show, existence=Existence.many)
+    lender_root = lender.conjure(name="beside-531-race-lender")
+    root = borrower.conjure(name="beside-531-race-borrower")
+
+    def checks() -> None:
+        """Check the borrower's Book again and again."""
+        for _ in range(20):
+            root.validate_resolution()
+
+    def melds() -> None:
+        """Meld a class that takes two more, again and again."""
+        for _ in range(200):
+            root.meld(Show)
+
+    def late_binds() -> None:
+        """Bind new classes after conjure and meld each one."""
+        for number in range(10):
+            extra = _new_class(f"Extra{number}")
+            root.bind(spell=extra, existence=Existence.many, permissions="create")
+            root.meld(extra)
+
+    def link_changes() -> None:
+        """Link the lender, borrow a class and cut the link, again and again."""
+        for _ in range(10):
+            root.link(lender_root)
+            root.add_spell_to_contract(spell_id=lent, conduit=lender_root)
+            root.sever_link(lender_root)
+
+    runs = [_on_thread(action, action.__name__) for action in (checks, melds, late_binds, link_changes)]
+    for thread, _outcome in runs:
+        thread.join(timeout=60)
+
+    ends = {thread.name: outcome for thread, outcome in runs}
+    assert ends == {name: ["passed"] for name in ends}, ends
+
+
+class Arrival:
+    """Bound after conjure, while Waiter waits for it."""
+
+
+class Waiter:
+    """Takes Arrival, which isn't bound yet when Waiter is."""
+
+    def __init__(self, arrival: Arrival) -> None:
+        """
+        Keep the arrival's class name.
+
+        Args:
+            arrival: The class that is bound later.
+        """
+        self.got = type(arrival).__name__
+
+
+def test_531_a_check_passes_over_a_class_that_is_still_being_late_bound(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A check between a late bind's commit and its compile passes, and the class that waits is built afterwards."""
+    book = _book("beside-531-open")
+    book.bind(spell=Early, existence=Existence.many)
+    root = book.conjure(name="beside-531-open")
+    try:
+        root.bind(spell=Waiter, existence=Existence.many, permissions="create")
+    except SpellbookValidationError:
+        pass
+    committed = threading.Event()
+    checked = threading.Event()
+    real_compile = Spellbook._compile_committed_late_binds
+
+    def compile_late(self: Spellbook, window: BindWindow) -> None:
+        """Hold the bind of Arrival between its commit and its compile until the check has run."""
+        if threading.current_thread().name == "binder":
+            committed.set()
+            checked.wait(5)
+        real_compile(self, window)
+
+    monkeypatch.setattr(Spellbook, "_compile_committed_late_binds", compile_late)
+    binder, bound = _on_thread(lambda: root.bind(spell=Arrival, existence=Existence.many, permissions="create"),
+                               "binder")
+    _given(committed.wait(5), True, "the bind of Arrival reaches its compile")
+    check, checked_outcome = _on_thread(root.validate_resolution, "checker")
+    check.join(timeout=5)
+    checked.set()
+    binder.join(timeout=10)
+
+    ends = (checked_outcome, bound)
+    assert ends == (["passed"], ["passed"]), ends
+    assert root.meld(Waiter).got == "Arrival"
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_check_beside_other_work.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_check_judges_each_class.py
-CONTENT SHA256: 95523f4dba0d6b05d4a3bc2594446cbaad6b27f5a059166b1df40875836a392f
+CONTENT SHA256: 782db6d0eab77a99900cb72a93377c3e8a3360520ade0c111e8fe4c09655469a
 SOURCE ENCODING: utf-8
 ================================================================================
 """
 Component tests: a check judges each class by itself and writes down what it finds.
 
-The validate_resolution bundle (GitHub #531 and #533). Today a check that fails writes its verdict for every class it
-looked at, keeps one list of reasons for each conduit, and leaves older verdicts standing. Each test pins one ticket's
-symptom, seen on 0.2.8393, as a strict xfail until the repair lands:
+The validate_resolution bundle (GitHub #531 and #533). Until #531 a failed check wrote its verdict for every class it
+looked at, kept one list of reasons for each conduit, and left older verdicts standing. Each test pins one ticket's
+symptom, seen on 0.2.8393 and repaired with #531:
 
-    - #522: a healthy class is refused together with a faulty one, and a refused class names its reason only once.
-    - #528: a late-bound faulty class passes `validate_resolution()` without a raise and without its incident.
-    - #544: a class refused once stays refused after its fault is repaired and the check passes.
+    - #522: a healthy class was refused together with a faulty one, and a refused class named its reason once.
+    - #528: a late-bound faulty class passed `validate_resolution()` without a raise and without its incident.
+    - #544: a class refused once stayed refused after its fault is repaired and the check passes.
 
 The faulty class is a unique that needs a unique_per_conduit, which only the full check finds. Preconditions raise
-RuntimeError, so a strict xfail (raises=AssertionError) never hides a world that was not set up as the test says.
+RuntimeError, so a world that was not set up as the test says reads apart from a broken contract.
 """
 
 import re
 from collections.abc import Iterator
-from typing import List
+from typing import List, Protocol, Set
 
 import pytest
 
 from melder.aether.aether import Aether
+from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status import IncidentStatus
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spellbook import Spellbook
@@ -9509,7 +9666,7 @@ def _given(observed: object, expected: object, what: str) -> None:
         what: The precondition, for the message.
 
     Raises:
-        RuntimeError: When `observed` is not `expected` - never AssertionError, so a strict xfail cannot absorb it.
+        RuntimeError: When `observed` is not `expected` - never AssertionError, so it reads apart from a broken contract.
     """
     if observed != expected:
         raise RuntimeError(f"precondition failed - {what}: expected {expected!r}, got {observed!r}")
@@ -9533,8 +9690,6 @@ def _faulty_world(frame: str) -> Conduit:
     return root
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="GitHub #522: a failed full check writes its verdict for every class it looked at")
 def test_522_a_healthy_class_melds_after_the_faulty_one_beside_it_is_refused() -> None:
     """Shelf, taken by Both beside the faulty Wide, is built after Both is refused."""
     root = _faulty_world("judge-522-meld")
@@ -9547,8 +9702,7 @@ def test_522_a_healthy_class_melds_after_a_check_of_a_faulty_book() -> None:
     """
     Shelf is built after `validate_resolution()` has checked the Book with the faulty Wide in it.
 
-    Passes on 0.2.8393, where the check writes this fault down without raising. A repair that raises over Wide must
-    keep it passing.
+    The check raises over Wide (#528), and Shelf, which has no fault, still melds.
     """
     root = _faulty_world("judge-522-check")
     try:
@@ -9559,8 +9713,6 @@ def test_522_a_healthy_class_melds_after_a_check_of_a_faulty_book() -> None:
     assert _refusal("meld Shelf", root, Shelf) == "built", "the check refused a healthy class"
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="GitHub #522: a refused class's reasons are kept once for each conduit, not with its verdict")
 def test_522_a_refused_class_names_its_reason_at_every_meld() -> None:
     """The second refusal of Wide names the reason the first one named."""
     root = _faulty_world("judge-522-reason")
@@ -9572,8 +9724,6 @@ def test_522_a_refused_class_names_its_reason_at_every_meld() -> None:
     assert set(_codes(first)) <= set(_codes(second)), f"the second refusal gives no reason: {second[:200]}"
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="GitHub #528: the check writes a fault's verdict without raising or recording its incident")
 def test_528_the_check_raises_for_a_late_bound_faulty_class_and_records_its_incident() -> None:
     """`validate_resolution()` raises over Wide, bound after conjure, and Wide gets its broken-spell incident."""
     root = _root("judge-528")
@@ -9590,8 +9740,6 @@ def test_528_the_check_raises_for_a_late_bound_faulty_class_and_records_its_inci
     assert (raised, "spell_broken" in kinds) == (True, True), f"raised={raised}, incidents of Wide={kinds}"
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="GitHub #544: a check writes no new verdict for a refused class that others stand on")
 def test_544_a_class_refused_at_a_meld_works_after_its_fault_is_repaired_and_checked() -> None:
     """Wide, refused over a unique_per_conduit part, and Top on it are built once the part is bound as a unique."""
     root = _root("judge-544")
@@ -9605,12 +9753,100 @@ def test_544_a_class_refused_at_a_meld_works_after_its_fault_is_repaired_and_che
 
     built = (_refusal("meld Wide", root, Wide), _refusal("meld Top", root, Top))
     assert built == ("built", "built"), "the refusal outlives the repair and the check that passed"
+
+
+def test_531_a_check_resolves_the_incident_of_a_class_that_passes_again() -> None:
+    """Wide's broken-spell incident, opened by a failed check, is resolved by the check that passes after a repair."""
+    root = _root("judge-531-incident")
+    narrow = _late(root, Narrow, Existence.unique_per_conduit)
+    wide = _late(root, Wide, Existence.unique)
+    lineage = root._spellbook.find_spell_by_spell_id(wide).spell_index.id
+    with pytest.raises(SpellbookValidationError):
+        root.validate_resolution()
+    opened = [record.kind for record in root._list_incidents(IncidentStatus.open) if record.spell_index_id == lineage]
+    _given("spell_broken" in opened, True, "the failed check opens Wide's incident")
+    root.cleanup_spell(spell_id=narrow)
+    _late(root, Narrow, Existence.unique)
+
+    root.validate_resolution()
+
+    left = [record.kind for record in root._list_incidents(IncidentStatus.open) if record.spell_index_id == lineage]
+    assert left == [], f"incidents still open after the check that passed: {left}"
+
+
+class Unfilled(Protocol):
+    """A contract that nothing provides."""
+
+
+class Gathers:
+    """Takes a list of Unfilled, which stays empty."""
+
+    def __init__(self, parts: List[Unfilled]) -> None:
+        """
+        Keep how many parts came.
+
+        Args:
+            parts: The providers of Unfilled.
+        """
+        self.count = len(parts)
+
+
+class Bystander:
+    """Bound late, and read by nothing."""
+
+
+def test_531_a_check_keeps_the_findings_of_classes_it_did_not_check() -> None:
+    """Gathers' warning from conjure stays on the conduit's state after a check that judges only another class."""
+    book = Spellbook(aetheric_frame="judge-531-findings")
+    book.configure_aether_frame(system_state="dynamic", system_caching_enabled=False,
+                                disposal=None, disposal_method_names=None)
+    book.bind(spell=Gathers, existence=Existence.many)
+    root = book.conjure(name="judge-531-findings")
+    _given("collection_socket_no_providers" in _finding_codes(root), True, "conjure warns about the empty list")
+    _late(root, Bystander, Existence.many)
+
+    root.validate_resolution()
+
+    assert "collection_socket_no_providers" in _finding_codes(root), "the check dropped an unchecked class's finding"
+
+
+def test_531_a_check_leaves_a_definition_alone() -> None:
+    """A definition, which nothing builds, takes no check: Wide bound as one raises nothing."""
+    root = _root("judge-531-definition")
+    _late(root, Narrow, Existence.unique_per_conduit)
+    root.bind(spell=Wide, existence=Existence.unique, permissions="create", resolvable=False)
+
+    root.validate_resolution()
+
+
+def test_531_a_check_inside_a_bind_window_runs_in_that_window() -> None:
+    """The thread that holds the Book's bind window checks in it, instead of waiting for its own claim."""
+    root = _root("judge-531-window")
+
+    with root._spellbook.transaction("bind"):
+        state = root.validate_resolution()
+
+    assert state is root.get_resolution_state()
+
+
+def _finding_codes(root: Conduit) -> Set[str]:
+    """
+    Return the codes of the findings on the conduit's resolution state.
+
+    Args:
+        root: The conduit.
+
+    Returns:
+        Set[str]: The codes.
+    """
+    state = root.get_resolution_state()
+    return set() if state is None else {diagnostic.code for diagnostic in state.list_diagnostics()}
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_check_judges_each_class.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_check_that_fails_marks_what_stands_on_it.py
-CONTENT SHA256: 6d1089160f61faff6c28d253285bbfd2ad2afa95b2a71abf8f41c883d0cc4ba3
+CONTENT SHA256: b6723331856e9f6f1d724d34ddfaea4c3f59de243a5998fc4e738ed8adc7af54
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -9877,7 +10113,7 @@ def test_a_repaired_class_frees_what_stands_on_it_although_another_one_still_fai
 
 @pytest.mark.parametrize("own_check", [False, True], ids=["it_only_melds", "it_checks_too"])
 def test_a_borrowers_class_above_the_broken_one_is_refused_until_the_owners_check_passes(own_check: bool) -> None:
-    """The borrower's own check doesn't look into the owner's classes. The owner's does, and frees all of them."""
+    """The borrower's own check refuses what it can't build; the owner's check frees all of them."""
     shapes = Shapes(f"borrower-{own_check}")
 
     class App:
@@ -9898,7 +10134,8 @@ def test_a_borrowers_class_above_the_broken_one_is_refused_until_the_owners_chec
         shapes.root.validate_resolution()
     shapes.refused(borrower, "App")
     if own_check:
-        borrower.validate_resolution()
+        with pytest.raises(SpellbookValidationError):
+            borrower.validate_resolution()
         shapes.refused(borrower, "App")
     shapes.root.cleanup_spell(spell_id=spell_id_of(shapes.root, "Two"))
     shapes.root.validate_resolution()
@@ -9909,7 +10146,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_check_t
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_cluster_shares_everything.py
-CONTENT SHA256: 6f18ef7a13bb932b2eda15407d351f657344ee8ea61d935d6c370ac5bf5953fa
+CONTENT SHA256: de8156c0b39675ddf5a578a66128d210ed485b8848ddb90d23da5bae29e44a25
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -10225,15 +10462,20 @@ def test_any_borrowed_copy_that_gives_a_second_provider_raises(way: str) -> None
     assert isinstance(b.meld(Painter).shape, Circle)
 
 
-def test_a_late_bind_of_its_own_keeps_the_provider_a_class_already_picked() -> None:
-    """Only a borrowed copy re-checks a single need: a member's own late bind changes nothing that works (D96)."""
+def test_a_late_bind_of_its_own_refuses_a_class_that_had_picked_a_provider() -> None:
+    """
+    A second provider of a single need refuses the class at its next meld, a member's own late bind too, as in a world
+    built fresh (GitHub #531). Until then only a borrowed copy re-checked a single need (D96).
+    """
     b = root("b", Painter, existence="many")
     b._spellbook.bind(spell=Circle, spellframe=Shape, existence="unique", permissions="create")
     assert isinstance(b.meld(Painter).shape, Circle)
 
     b.bind(spell=Square, spellframe=Shape, binding_name="square", existence="unique", permissions="create")
 
-    assert isinstance(b.meld(Painter).shape, Circle)
+    with pytest.raises(SpellbookValidationError) as raised:
+        b.meld(Painter)
+    assert "AMBIGUOUS_PROVIDER" in str(raised.value)
 
 
 def test_a_block_all_member_gives_what_it_whitelists_and_gets_what_the_others_give() -> None:
@@ -15556,7 +15798,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_an_ended_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_an_open_contract_is_a_missing_input.py
-CONTENT SHA256: 28e7265e8c5858cfb8e1c59bc558db779c3ec7ea50bbdb1154437c337f4174b2
+CONTENT SHA256: 1934a126c227956a2b3875ab01f204e56a9077819a3375d6fd0dae1c9318f5a5
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -15574,6 +15816,7 @@ from typing import Any, Callable, Dict, List, Protocol
 
 import pytest
 
+from melder.aether.spellbook.spell import Spell
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
 from melder.aether.spellbook.spellbook import Spellbook
@@ -16028,30 +16271,37 @@ def test_a_borrowers_provider_leaves_the_owners_plans_alone() -> None:
 
 
 # --- beside a whole check ---------------------------------------------------------------------------------------------
-def test_a_meld_beside_a_whole_check_is_refused_too(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The check has gone through the structure, and hasn't come to the plans yet, when another thread melds the top."""
+def test_a_meld_beside_a_check_of_the_class_below_is_refused_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    The check holds ByContract, whose provider was just given back, while another thread melds Top, which is built on
+    it: the meld builds nothing and is refused, before the check ends or after it (GitHub #531).
+    """
     chain = Chain("beside")
     root = chain.root("root", *Chain.CLASSES)
-    half_way: List[bool] = []
+    lender = chain.fill(root)
+    root.meld("Top")
+    chain.open_again(root, lender)
+    built_before = list(chain.built)
+    holding: List[bool] = []
     go_on: List[bool] = []
-    original = Spellbook._run_resolution_phases_for_conduit
+    original = Spellbook._run_resolution_phases_for_target_spell
 
-    def stopped(book: Spellbook, *args: Any, **kwargs: Any) -> Any:
-        """Stop the check here until the meld is over."""
-        half_way.append(True)
-        wait_until(lambda: bool(go_on), "the meld beside the check")
-        return original(book, *args, **kwargs)
+    def held(book: Spellbook, conduit_id: str, spell: Spell) -> object:
+        """Stop the check at ByContract until the meld above it has had its turn."""
+        if spell.spell_name == "ByContract" and not go_on:
+            holding.append(True)
+            wait_until(lambda: bool(go_on), "the meld beside the check")
+        return original(book, conduit_id, spell)
 
-    monkeypatch.setattr(Spellbook, "_run_resolution_phases_for_conduit", stopped)
+    monkeypatch.setattr(Spellbook, "_run_resolution_phases_for_target_spell", held)
     with Threads() as threads:
-        threads.start(root.validate_resolution)
-        wait_until(lambda: bool(half_way), "the check to get half way")
-        try:
-            refused(lambda: root.meld("Top"))
-        finally:
-            go_on.append(True)
+        threads.start(root.validate_resolution, "check")
+        wait_until(lambda: bool(holding), "the check to reach ByContract")
+        meld = threads.start(lambda: refused(lambda: root.meld("Top")), "meld")
+        meld.join(0.5)
+        go_on.append(True)
 
-    assert chain.built == []
+    assert chain.built == built_before
     refused(lambda: root.meld("Top"))
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_an_open_contract_is_a_missing_input.py
@@ -17983,7 +18233,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_cleanup_f
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_cleanup_spell_beside_running_checks.py
-CONTENT SHA256: 5f8c479609da64f34d69a11df263f307e4136079532ede173608ba309022f646
+CONTENT SHA256: ea38bd7ab7d6ac6d644a54e78b7973c6514e27e878da96f30584f05b017ce3bc
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -18589,7 +18839,7 @@ class _HeldBind:
 
 
 def test_nobody_waits_for_a_cleanup_that_waits() -> None:
-    """While a cleanup waits for one check, binds, first melds, warm melds and a check of the whole Book go through."""
+    """While a cleanup waits for one check, binds and melds go through, and a check of the Book takes its turn."""
     world = _World()
     warm = world.scope.meld(Early, override={"marker": 0})
     held = _HeldBind(world)
@@ -18600,10 +18850,12 @@ def test_nobody_waits_for_a_cleanup_that_waits() -> None:
     assert isinstance(world.scope.meld(UnusedToo), UnusedToo)
     child_id = world.root.bind(spell=EarlyChild, existence=Existence.many)
     assert isinstance(world.scope.meld(spell_id=child_id), EarlyChild)
-    world.root.validate_resolution()
+    # A check of the Book takes its turn after the late bind's check (GitHub #531), and doesn't wait for the cleanup.
+    checking = _on_another_thread(world.root.validate_resolution)
     assert world.cleanup_waits(), "the cleanup went on before the check had ended"
 
     assert held.finish() is None
+    assert checking.exception(timeout=20) is None
     world.assert_cleaned_up()
 
 
@@ -29692,7 +29944,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_meld_cach
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_meld_gate_incidents.py
-CONTENT SHA256: f830819e6caf888e177c820f1f6171c5ff3723d4aefbd2762daea86b5eeda4ba
+CONTENT SHA256: 118c358f6363b03b555f230d9af19c2ff70b3f69ff6fbb9355e7f48483e07d5d
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -30037,11 +30289,14 @@ def test_p4_a_consumer_with_no_open_reason_in_its_book_is_not_named(world: GateW
     """
     Only Mid's structure and Top's root-level verdict are gated (the reasons a change of each leaves); Side waits for
     nothing. Top's meld refreshes Mid, which fails: Top is named, Side - downstream of Mid but with no open reason in
-    its Book - is not, and opens no incident.
+    its Book - is not, and opens no incident. Spanish's late bind in the world's setup marked what takes Greeter and
+    what is built on it (GitHub #531), so Side's verdicts are set valid first.
     """
+    resolution_state = world.states.get_conduit_resolution_state(world.root._id)
+    resolution_state.set_spell_validity(world.ids["Side"], SpellValidity.valid)
+    resolution_state.set_root_validity(world.ids["Side"], SpellValidity.valid)
     mid_state = world.states.get_by_index_id(world.lineage("Mid"))
     mid_state.set_validity(SpellValidity.gated)
-    resolution_state = world.states.get_conduit_resolution_state(world.root._id)
     resolution_state.set_root_validity(world.ids["Top"], SpellValidity.gated)
 
     world.meld_error("Top")
@@ -36595,7 +36850,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_refused_c
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_resolution_validation.py
-CONTENT SHA256: 3d22fdc4d845298db9fcfe22c8a80e6ec34d7ef56bc15e028a935f9448c1355d
+CONTENT SHA256: c4dbd052551135352cd2d51ce2f8a637e69dadf682b188d528daa2eb21186e2d
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -36604,6 +36859,7 @@ from typing import Iterable
 
 import pytest
 
+from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
 from melder.aether.aether import Aether
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.conduit_resolution_state import (
@@ -36754,6 +37010,7 @@ def test_component_conduit_validate_resolution_reports_missing_dependencies() ->
     Contract:
         - Contracting only a root spell without dependencies emits visibility gap errors.
         - ConduitResolutionState records error diagnostics for the conduit.
+        - The check raises for them (GitHub #531).
     Returns:
         None.
     Raises:
@@ -36786,7 +37043,9 @@ def test_component_conduit_validate_resolution_reports_missing_dependencies() ->
                 link_dependencies=False,
             )
 
-        state = borrower.validate_resolution()
+        with pytest.raises(SpellbookValidationError):
+            borrower.validate_resolution()
+        state = borrower.get_resolution_state()
         assert state is not None
         assert state.has_errors() is True
         codes = _diagnostic_codes(state)
@@ -43144,7 +43403,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_validate_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_validate_resolution_incidents.py
-CONTENT SHA256: b7d55106c70623ce983d135fb46bd770f2dc392dca2334c4def5f5ae5470af08
+CONTENT SHA256: 3732d6834c921241f521c7dc79a762ccacd33ca435964ffd86b09fed9c42fde9
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -43345,7 +43604,7 @@ def test_validate_resolution_opens_spell_broken_for_the_spell_its_run_finds_brok
     assert record.spellbook_id == world.book._id
     assert record.root_cause_code == "AMBIGUOUS_PROVIDER"
     assert record.summary.startswith(
-        f"'Mid' (spell_id {world.ids['Mid']}) is broken: validate_resolution() found it failing its structural check; "
+        f"'Mid' (spell_id {world.ids['Mid']}) is broken: validate_resolution() found it failing its check; "
     )
 
 
@@ -92307,7 +92566,7 @@ END FILE: tests/component/melder/spellbook/test_spellbook_component_index_keeps_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_late_bind_and_notch_incidents.py
-CONTENT SHA256: 9b689167a1d97af2c513929fe8f5e29028dfad8255575b7a9c6278fd794ee1e3
+CONTENT SHA256: 4630cb30d85793126d4072e406aa98b56651daf0175171c1ce70689d7aa5911d
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -93189,16 +93448,17 @@ def test_a_passing_notch_keeps_both_verdicts_gated_until_its_direct_meld_resolve
     assert (record.status, record.resolved_by) == ("resolved", "validated")
 
 
-def test_validate_resolution_leaves_the_root_level_mark_of_a_notched_non_root_and_its_incident_open() -> None:
+def test_validate_resolution_passes_a_notched_non_root_and_resolves_its_incident() -> None:
     """
     Purpose:
-        The owner's choice pinned: `validate_resolution()` publishes root-level verdicts only for the structural roots
-        of the Book's graph, so it leaves the root-level mark of a notched version that has consumers gated, and the
-        version's `validation_required` incident open.
+        A check judges each marked class by itself, one that has consumers too, so it passes the notched version and
+        resolves its `validation_required` incident (GitHub #531). Until then the check wrote root-level verdicts for
+        the structural roots only, and left the version marked and its incident open (the owner's choice of
+        2026-12-15).
 
     Contract:
-        - After the notch and `lender.validate_resolution()`, Spanish's root-level verdict is still gated and its
-          incident still open.
+        - After the notch and `lender.validate_resolution()`, Spanish's spell and root verdicts are valid and its
+          incident is resolved as validated.
 
     Returns:
         None.
@@ -93211,8 +93471,10 @@ def test_validate_resolution_leaves_the_root_level_mark_of_a_notched_non_root_an
 
     verdicts = world.lender_book._spell_system_states.get_conduit_resolution_state(world.lender._id)
     assert verdicts is not None
-    assert verdicts.get_root_validity(spanish.spell_id) is SpellValidity.gated
-    assert _records(world.lender_book)[world.index.id].status == "open"
+    assert verdicts.get_spell_validity(spanish.spell_id) is SpellValidity.valid
+    assert verdicts.get_root_validity(spanish.spell_id) is SpellValidity.valid
+    record = _records(world.lender_book)[world.index.id]
+    assert (record.status, record.resolved_by) == ("resolved", "validated")
 
 
 def test_a_failed_incident_recording_becomes_a_note_on_the_broken_notchs_report(
@@ -95324,7 +95586,7 @@ END FILE: tests/component/melder/spellbook/test_spellbook_component_positional_c
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_resolution_run_ends_its_results.py
-CONTENT SHA256: 775dea126d6fb3f7f94f3541cfb1e7b8cdc7d255ddf4ce7a2da2f84bd9c7a36b
+CONTENT SHA256: 532cd3aa90300b580bfe71a3f4ca6e69e1582d851208a21a9bd59aa4e731605c
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -95423,6 +95685,26 @@ def fresh_world() -> Iterator[None]:
     _reset_world()
 
 
+def _bound_report_book(frame: str) -> Tuple[Spellbook, str, str]:
+    """
+    Bind Report, Printer and a Settings object in a dynamic Book, not conjured.
+
+    Args:
+        frame: The frame's name; the Book sets it dynamic with caching off.
+
+    Returns:
+        Tuple[Spellbook, str, str]: The Book, and the spell ids of Report and of the object.
+    """
+    book = Spellbook(aetheric_frame=frame)
+    book.configure_aether_frame(
+        system_state="dynamic", disposal=None, disposal_method_names=None, system_caching_enabled=False,
+    )
+    report_id = book.bind(spell=Report, existence=Existence.many)
+    book.bind(spell=Printer, existence=Existence.many)
+    settings_id = book.bind(spell=Settings(), existence=Existence.unique)
+    return book, report_id, settings_id
+
+
 def _conjure_report_world(frame: str) -> Tuple[Spellbook, Conduit, str, str]:
     """
     Bind Report, Printer and a Settings object in a dynamic Book, and conjure it.
@@ -95433,13 +95715,7 @@ def _conjure_report_world(frame: str) -> Tuple[Spellbook, Conduit, str, str]:
     Returns:
         Tuple[Spellbook, Conduit, str, str]: The Book, its root, and the spell ids of Report and of the object.
     """
-    book = Spellbook(aetheric_frame=frame)
-    book.configure_aether_frame(
-        system_state="dynamic", disposal=None, disposal_method_names=None, system_caching_enabled=False,
-    )
-    report_id = book.bind(spell=Report, existence=Existence.many)
-    book.bind(spell=Printer, existence=Existence.many)
-    settings_id = book.bind(spell=Settings(), existence=Existence.unique)
+    book, report_id, settings_id = _bound_report_book(frame)
     return book, book.conjure(dynamic=True, name=f"{frame}-root"), report_id, settings_id
 
 
@@ -95451,15 +95727,15 @@ def test_a_finished_run_cleans_its_index_and_the_blueprints_no_spell_keeps(monke
         - After conjure, the run's index is cleaned, and so is the blueprint of the existing object, a root no spell
           keeps a blueprint for.
         - Report's blueprint, which its spell took, is live and is the one its spell holds.
-        - The next whole-Book run, `validate_resolution()`, builds its own pair and ends it the same way.
+        - Conjure is the whole-Book run: since GitHub #531 `validate_resolution()` checks class by class,
+          as a meld does.
     """
     built = BuiltByPhaseFive(monkeypatch)
     book, root, report_id, settings_id = _conjure_report_world("a_finished_run")
-    root.validate_resolution()
 
-    assert len(built.indexes) == 2
-    assert [index.cleaned for index in built.indexes] == [True, True]
-    assert [roots[settings_id].cleaned for roots in built.root_maps] == [True, True]
+    assert len(built.indexes) == 1
+    assert [index.cleaned for index in built.indexes] == [True]
+    assert [roots[settings_id].cleaned for roots in built.root_maps] == [True]
     kept = book._spells_by_id[report_id]._compiler_artifact._root_blueprint_phase5
     assert kept is built.root_maps[-1][report_id]
     assert not kept.cleaned
@@ -95470,26 +95746,23 @@ def test_a_finished_run_cleans_its_index_and_the_blueprints_no_spell_keeps(monke
 def test_a_failed_run_cleans_what_it_built_and_leaves_the_spells_working(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     Contract:
-        - When Phase 6 raises, the run's index and the blueprint no spell keeps are cleaned all the same.
-        - A spell keeps the blueprint the failed run gave it, live, and the next whole-Book run and meld work.
+        - When Phase 6 raises in conjure's run, its index and the blueprint no spell keeps are cleaned all the same.
+        - A spell keeps the blueprint the failed run gave it, live.
     """
-    book, root, report_id, settings_id = _conjure_report_world("a_failed_run")
+    book, report_id, settings_id = _bound_report_book("a_failed_run")
     built = BuiltByPhaseFive(monkeypatch)
 
     def _fail(phase: CompilerPhase6, *args: Any, **kwargs: Any) -> None:
         raise RuntimeError("phase 6 failed")
 
-    with monkeypatch.context() as failing:
-        failing.setattr(CompilerPhase6, "run_frame_wide", _fail)
-        with pytest.raises(PhaseExecutionError, match="phase 6 failed"):
-            root.validate_resolution()
+    monkeypatch.setattr(CompilerPhase6, "run_frame_wide", _fail)
+    with pytest.raises(PhaseExecutionError, match="phase 6 failed"):
+        book.conjure(dynamic=True, name="a_failed_run-root")
 
     assert [index.cleaned for index in built.indexes] == [True]
     assert built.root_maps[0][settings_id].cleaned
     assert not book._spells_by_id[report_id]._compiler_artifact._root_blueprint_phase5.cleaned
-    root.validate_resolution()
-    assert isinstance(root.meld(spell_id=report_id).printer, Printer)
-    root.cleanup()
+    book.cleanup()
 ================================================================================
 END FILE: tests/component/melder/spellbook/test_spellbook_component_resolution_run_ends_its_results.py
 ================================================================================
@@ -100573,7 +100846,7 @@ END FILE: tests/component/melder/spellbook/test_spellbook_component_spell_index.
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_spell_map_races.py
-CONTENT SHA256: 158ffa6cc2ec3cdd460569035e6cd5ff6e94ced4860249df64068a4d5756eb4b
+CONTENT SHA256: b23364f7afd1fbf8dad90e40a1990bec3218e1fc4d15c122235373f83267a775
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -100588,7 +100861,6 @@ test thread binds. The last test locks the miss contract `Conduit.get_spell_by_s
 `get_conduit_by_spell_id` now document: an id no conduit claims raises ValueError, as it always did.
 """
 
-import sys
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -100596,13 +100868,13 @@ from typing import Any
 
 import pytest
 
+from melder.aether.spellbook.spell import Spell
 from melder.aether.aether import Aether
 from melder.aether.aetheric_frame.aetheric_frame import AethericFrame
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.spellbook.bind.spell_index import SpellIndex
 from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
 from melder.aether.spellbook.existence.existence import Existence
-from melder.aether.spellbook.spell_compiler.spell_compiler_system import SpellCompilerSystem
 from melder.aether.spellbook.spellbook import Spellbook
 
 from tests._frame_posture_test_support import (
@@ -100770,38 +101042,35 @@ def test_bind_publishes_only_after_a_book_locked_walk_finishes(monkeypatch: pyte
         book.cleanup()
 
 
-def test_validate_resolution_cleanup_pass_survives_a_concurrent_bind(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_validate_resolution_and_a_concurrent_bind_take_turns(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     Purpose:
-        Pin the snapshot walk of the book-wide resolution pass that public `validate_resolution` runs.
+        A bind that lands while `validate_resolution` checks a class waits for the check, and both finish.
+
     Contract:
-        `Conduit.validate_resolution` runs the book-wide phases with no Book lock, so a bind can land while
-        its artifact-cleanup pass walks the Book's spells; the pass walks a snapshot and the call returns the
-        conduit's resolution state, with the late spell registered. Before 0.2.8230 the pass walked the live
-        map and raised "dictionary changed size during iteration".
+        Since GitHub #531 the check holds the Book's transaction, so a bind can't change the Book's maps under it.
+        Before 0.2.8230 the check's walk over the live maps raised "dictionary changed size during iteration".
+
     Raises:
-        AssertionError: If validation raises, never reaches its cleanup pass, or the bind is lost.
+        AssertionError: If validation raises, the bind doesn't wait, or the bind is lost.
     """
     book = Spellbook(configuration=_dynamic_configuration())
-    _bind(book, _ServiceA, "a")
+    id_a = _bind(book, _ServiceA, "a")
     _bind(book, _ServiceB, "b")
     conduit = book.conjure(dynamic=True, name="validate")
+    # A change's mark, so the check has a class to judge.
+    book._spell_system_states.mark_structural_change(book._spells_by_id[id_a].spell_index)
     pass_paused = threading.Event()
     release_pass = threading.Event()
     outcome: dict[str, Any] = {}
-    original_cleanup = SpellCompilerSystem.cleanup_phase_artifacts
+    original_pass = Spellbook._run_resolution_phases_for_target_spell
 
-    def paused_cleanup(compiler_system: SpellCompilerSystem, spell: Any) -> Any:
-        """Park the validating thread inside the resolution cleanup pass, after its first spell."""
-        result = original_cleanup(compiler_system, spell)
-        if (
-                threading.current_thread() is validator
-                and sys._getframe(1).f_code.co_name == "cleanup_phase_artifacts_after_resolution"
-                and not pass_paused.is_set()
-        ):
+    def paused_pass(own_book: Spellbook, conduit_id: str, spell: Spell) -> object:
+        """Park the validating thread inside its check of a class."""
+        if threading.current_thread() is validator and not pass_paused.is_set():
             pass_paused.set()
-            assert release_pass.wait(timeout=30), "the test never released the cleanup pass"
-        return result
+            assert release_pass.wait(timeout=30), "the test never released the check"
+        return original_pass(own_book, conduit_id, spell)
 
     def validate() -> None:
         """Run the public validation hook from another thread."""
@@ -100810,21 +101079,33 @@ def test_validate_resolution_cleanup_pass_survives_a_concurrent_bind(monkeypatch
         except BaseException as exc:
             outcome["validate_error"] = exc
 
-    monkeypatch.setattr(SpellCompilerSystem, "cleanup_phase_artifacts", paused_cleanup)
+    def bind_late() -> None:
+        """Bind a third service while the check is parked."""
+        try:
+            outcome["id_c"] = _bind(book, _ServiceC, "c")
+        except BaseException as exc:
+            outcome["bind_error"] = exc
+
+    monkeypatch.setattr(Spellbook, "_run_resolution_phases_for_target_spell", paused_pass)
     validator = threading.Thread(target=validate, name="spell-map-validator")
+    binder = threading.Thread(target=bind_late, name="spell-map-binder")
     try:
         validator.start()
-        assert pass_paused.wait(timeout=60), "validate_resolution never reached its cleanup pass"
-        id_c = _bind(book, _ServiceC, "c")
+        assert pass_paused.wait(timeout=60), "validate_resolution never checked a class"
+        binder.start()
+        binder.join(timeout=0.5)
+        assert binder.is_alive(), "the bind didn't wait for the check"
     finally:
         release_pass.set()
         validator.join(timeout=60)
+        binder.join(timeout=60)
 
     try:
-        assert not validator.is_alive()
+        assert not validator.is_alive() and not binder.is_alive()
         assert "validate_error" not in outcome, outcome.get("validate_error")
+        assert "bind_error" not in outcome, outcome.get("bind_error")
         assert outcome["state"] is not None
-        assert book.find_spell_by_spell_id(id_c) is not None
+        assert book.find_spell_by_spell_id(outcome["id_c"]) is not None
     finally:
         conduit.permanent_cleanup()
 
@@ -133930,7 +134211,7 @@ END FILE: tests/integration/melder/aether/conduit/test_meld_unhashable_input_cac
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/aether/conduit/test_notch_refused_at_commit_integration.py
-CONTENT SHA256: aa50e3ff041738a08703eba4531603dd648a063898df734e4a5b088ceacee2fc
+CONTENT SHA256: 2af00c2f5383c806716d9a8ea1e68e65d6aee312c81dc274c965c6c9e33beaee
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -133965,6 +134246,7 @@ from typing import Any, Iterator, List, Optional, Protocol, Set, Tuple
 
 import pytest
 
+from melder.aether.spellbook.spell import Spell
 from melder.aether.aether import Aether
 from melder.aether.aether_utility_system import AetherUtilitySystem
 from melder.aether.conduit.conduit import Conduit
@@ -134658,6 +134940,30 @@ def test_a_standing_notch_journals_its_promotion_once() -> None:
             world.lender.notch_spell(spell_index=world.index, spell_id=french_id)
 
             assert _research_acts(french_id) == before + ["promoted"]
+
+
+def test_an_activation_whose_commit_fails_is_undone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    A version split into its own index is activated by a notch; when its check can't run inside the window, the
+    activation is undone and the index keeps no active version (0.2.8357, GitHub #483). The departure is announced
+    (GitHub #531).
+    """
+    with _world("undone_activation") as world:
+        french_id = world.stage(French)
+        world.lender.remove_from_spell_index(spell_id=french_id, source_index=world.index)
+        minted = world.book.find_spell_by_spell_id(french_id).spell_index
+        world.lender.cleanup_spell(spell=world.book.find_spell_by_spell_id(world.english_id))
+
+        def interrupt(book: Spellbook, spell: Spell) -> None:
+            """Fail the check of the version just switched in."""
+            raise KeyboardInterrupt("forced")
+
+        with monkeypatch.context() as failing:
+            failing.setattr(Spellbook, "_check_notched_version", interrupt)
+            with pytest.raises(KeyboardInterrupt, match="forced"):
+                world.lender.notch_spell(spell_index=minted, spell_id=french_id)
+
+        assert french_id not in world.book._spells_by_id
 ================================================================================
 END FILE: tests/integration/melder/aether/conduit/test_notch_refused_at_commit_integration.py
 ================================================================================
@@ -166639,7 +166945,7 @@ END FILE: tests/integration/melder/conduit/test_conduit_integration_release_mana
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/conduit/test_conduit_integration_resolution_validation.py
-CONTENT SHA256: 1d1052a34a2f3f73b6eac116dd5326f09f7b5d623b029abc976a6fb79cc2bd71
+CONTENT SHA256: dcd72c80164f483d2d75b270b202b4080d1fa8755e8852e11389fe105f44c586
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -166648,6 +166954,7 @@ from typing import Iterable
 
 import pytest
 
+from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
 from melder.aether.aether import Aether
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.conduit_resolution_state import (
@@ -166758,6 +167065,7 @@ def test_conduit_validate_resolution_reports_missing_contract_dependencies() -> 
     Contract:
         - Contracting only a root spell without dependencies emits visibility gap errors.
         - ConduitResolutionState records error diagnostics for the conduit.
+        - The check raises for them (GitHub #531).
     Returns:
         None.
     Raises:
@@ -166790,7 +167098,9 @@ def test_conduit_validate_resolution_reports_missing_contract_dependencies() -> 
                 link_dependencies=False,
             )
 
-        state = borrower.validate_resolution()
+        with pytest.raises(SpellbookValidationError):
+            borrower.validate_resolution()
+        state = borrower.get_resolution_state()
         assert state is not None
         assert state.has_errors() is True
         assert "visibility_gap_dependency_filtered" in _diagnostic_codes(state)
@@ -166808,6 +167118,7 @@ def test_conduit_validate_resolution_recovers_after_contract_changes() -> None:
         - Initial validation passes with full dependencies.
         - Removing a dependency causes visibility gap errors.
         - Re-adding the dependency restores valid resolution state.
+        - A check over the removed dependency raises (GitHub #531).
     Returns:
         None.
     Raises:
@@ -166851,7 +167162,9 @@ def test_conduit_validate_resolution_recovers_after_contract_changes() -> None:
                 conduit=owner,
             )
 
-        broken_state = borrower.validate_resolution()
+        with pytest.raises(SpellbookValidationError):
+            borrower.validate_resolution()
+        broken_state = borrower.get_resolution_state()
         assert broken_state is not None
         assert broken_state.has_errors() is True
         assert "visibility_gap_dependency_filtered" in _diagnostic_codes(broken_state)
@@ -193764,7 +194077,7 @@ END FILE: tests/integration/melder/spellbook/test_cache_schema_version_integrati
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py
-CONTENT SHA256: a462ab593302e41a2ab7dde0758e54d495653fa418c252bfaca0c8c8cf39cd5a
+CONTENT SHA256: 2f48b494024ec1f58e0c229a5071cc7001179c30758e640b6a94b8139f16a0c8
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -193782,15 +194095,14 @@ framed version, nothing bound), which keep their earlier behaviour; the re-gate 
 notch of the hidden provider's index) and 6c with the ORDER cases (a provider bound after the consumer compiled, D1 =
 B); UnresolvedInputError's naming text on a stale plan; and the departure paths of the patch's UNKNOWN as measured at
 0.2.8281. A notch re-gates a refused consumer. The contract and link departures - `remove_spell_from_contract`,
-`remove_index_from_contract`, `sever_link` - announce no frame key, so the refused consumer keeps a refusal its fresh
-twin no longer gives: strict xfails on EPIC-2026-10-25-dependency_watchers_listen_for_names (GitHub #210) until a
-departure announces. `cleanup_spell` of the only hidden provider - in the consumer's Book, or by the lender of a
-granted copy - leaves the consumer refused in the same way while a fresh twin melds as an unresolved input, and that
-is accepted behaviour: the owner's ruling (chat 2026-11-07, recorded on #221 as cell D3) leaves what a cleaned spell's
-consumers meet to the agent using the meld, so two passing tests pin it, not tied to #210. Two more strict xfails on
-#210 pin the intended LIVE = FRESH outcome of findings a and d (STEP 3 of the patch): a consumer waiting in the root a
-`transfer_spell_ownership` brings its class into, framed (S1 matrix cell H2), and a dependent melded while its
-dependency was refused, once the refusal lifts.
+`remove_index_from_contract`, `sever_link` - release it too since GitHub #531, which announces every departure (until
+then they kept a refusal the fresh twin no longer gave, EPIC-2026-10-25-dependency_watchers_listen_for_names, #210).
+`cleanup_spell` of the only hidden provider - in the consumer's Book, or by the lender of a granted copy - marks the
+consumer too since GitHub #531, so its next meld finds nothing providing it, as a fresh twin does (until then it kept
+the refusal naming the disposed provider: the owner's ruling of 2026-11-07, cell D3 of #221). Two more tests pin the
+intended LIVE = FRESH outcome of findings a and d (STEP 3 of the patch, strict xfails on #210 until #531): a consumer
+waiting in the root a `transfer_spell_ownership` brings its class into, framed (S1 matrix cell H2), and a dependent
+melded while its dependency was refused, once the refusal lifts.
 
 Every world is a fresh Aether (autouse fixture) with creation caching off; preconditions raise RuntimeError
 (`_given`), so a strict xfail never absorbs a world that was not set up as the test says.
@@ -194495,33 +194807,21 @@ def _transferred_into_a_waiting_root(frame: str) -> Conduit:
     return target
 
 
-def test_consumer_a_transfer_leaves_ungated_raises_an_error_naming_where_its_class_is_bound() -> None:
+def test_consumer_a_transfer_re_gates_stays_refused_with_an_override() -> None:
     """
-    UnresolvedInputError's safety net on a production arrival path that does not announce English's name (S1 matrix
-    cell H2, finding a, measured 0.2.8281): SingleClass waits in the target root, and the owner root moves English,
-    filed under Greeter, into it with `transfer_spell_ownership`. The transfer's commit resolves its staged binding
-    keys in the source Book, which no longer holds English, so it announces only the frame key and the waiting
-    consumer is not re-gated: it melds as an unresolved input while its fresh twin is refused at bind. Its error names
-    where English now is instead of "nothing registered provides it". The intended answer - refused like its twin - is
-    the strict xfail `test_consumer_waiting_in_the_target_is_refused_once_a_transfer_brings_its_class_in_framed`;
-    when the transfer announces the class name, that xfail passes and this test changes with it.
+    After the transfer of S1 cell H2 brings English into the root where SingleClass waits, SingleClass is refused like
+    its fresh twin at every meld, also one that supplies the class itself (GitHub #210, #531). Until #531 the transfer
+    announced only the frame key, and the waiting consumer melded as an unresolved input.
     """
     target = _transferred_into_a_waiting_root("transfer-arrival")
-    assert _unsupplied(target, SingleClass) == _names_where_english_is_bound("SingleClass")
+    report = _cell_report("protocol_named", "class")
+    assert _incident_refusal(lambda: target.meld(SingleClass), SingleClass) == report
+    assert _refusal(lambda: target.meld(SingleClass, override={"greeter": English()})) == report
 
 
-TRANSFER_ARRIVAL_GAP = (
-    "EPIC-2026-10-25-dependency_watchers_listen_for_names (GitHub #210): transfer_spell_ownership announces only the "
-    "arriving spell's frame key - its commit resolves the staged binding keys in the source Book, which no longer "
-    "holds the spell - so the waiting consumer is never re-gated and melds as an unresolved input where its fresh twin "
-    "is refused (measured 0.2.8281; finding a of patch hidden_provider_2026_11_07, S1 matrix cell H2)"
-)
-
-
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=TRANSFER_ARRIVAL_GAP)
 def test_consumer_waiting_in_the_target_is_refused_once_a_transfer_brings_its_class_in_framed() -> None:
     """
-    Finding a, the intended outcome (LIVE = FRESH): after the transfer of S1 cell H2 brings English, filed under
+    Finding a (LIVE = FRESH): after the transfer of S1 cell H2 brings English, filed under
     Greeter, into the root where SingleClass waits, SingleClass is refused at its next meld with the HIDDEN_PROVIDER
     report its fresh twin got at its bind - as it is when English arrives by bind, notch or contract grant (D1 = B).
     Since 0.2.8335 that meld reruns SingleClass's structure and records its incident (P3), so the refusal is read
@@ -194534,15 +194834,7 @@ def test_consumer_waiting_in_the_target_is_refused_once_a_transfer_brings_its_cl
     )
 
 
-DEPENDENT_GAP = (
-    "EPIC-2026-10-25-dependency_watchers_listen_for_names (GitHub #210): a dependent melded while its dependency was "
-    "refused is left invalid (broken_spell_in_dag) and nothing re-gates it when the refusal lifts, so it keeps a "
-    "refusal its fresh twin no longer gives - after AMBIGUOUS_PROVIDER as after HIDDEN_PROVIDER, and before this "
-    "patch (measured 0.2.8281 and on 0733b3b65; finding d of patch hidden_provider_2026_11_07)"
-)
 
-
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=DEPENDENT_GAP)
 def test_dependent_melded_during_a_refusal_melds_as_its_fresh_twin_once_the_refusal_lifts() -> None:
     """
     Finding d, the intended outcome (LIVE = FRESH): SingleClass is refused once English arrives under Greeter
@@ -194567,29 +194859,18 @@ def test_dependent_melded_during_a_refusal_melds_as_its_fresh_twin_once_the_refu
     assert _unsupplied(root, Upper) == fresh, "Upper keeps the refusal its fresh twin no longer gives"
 
 
-DEPARTURE_GAP = (
-    "EPIC-2026-10-25-dependency_watchers_listen_for_names (GitHub #210): this departure announces no frame key, so the "
-    "refused consumer is never re-gated and keeps a refusal its fresh twin no longer gives (measured 0.2.8281; the "
-    "departure UNKNOWN of patch hidden_provider_2026_11_07)"
-)
 
-
-def test_refused_consumer_keeps_its_refusal_after_cleanup_spell_disposes_its_only_hidden_provider() -> None:
+def test_refused_consumer_is_a_missing_input_after_cleanup_spell_disposes_its_only_hidden_provider() -> None:
     """
-    Accepted behaviour, pinned as such - the owner's ruling (chat 2026-11-07, recorded on #221 as cell D3): a spell
-    that is cleaned up is gone, and what its consumers meet afterwards is not a defect but the meld user's - an
-    agent's - to handle. Not tied to #210.
-
     SingleClass is refused once English arrives under Greeter (`_refused_by_arrival`); English is then disposed with
-    `cleanup_spell`, which announces nothing. SingleClass keeps its HIDDEN_PROVIDER refusal - the report it was refused
-    with, still naming the disposed English - at every meld, with an override as well, while a fresh twin bound after
-    the cleanup binds and melds as an unresolved input (the agent's way out: dispose the consumer and bind it again).
+    `cleanup_spell`. The departure marks SingleClass (GitHub #531), so its next meld judges it as a world built fresh:
+    nothing provides its greeter, and an override supplies it, as for a fresh twin bound after the cleanup. Until then
+    it kept the refusal naming the disposed English (the owner's ruling of 2026-11-07, cell D3 of #221).
     """
     root, (english_id,) = _refused_by_arrival("cleanup-own-book")
-    report = _cell_report("protocol_named", "class")
     root.cleanup_spell(spell=root.get_spell_by_spell_id(english_id, "cleanup-own-book"))
-    assert _refusal(lambda: root.meld(SingleClass)) == report, "SingleClass lost its refusal at the cleanup"
-    assert _refusal(lambda: root.meld(SingleClass, override={"greeter": English()})) == report
+    assert _unsupplied(root, SingleClass) == _nothing_provides("SingleClass"), "SingleClass kept its refusal"
+    assert isinstance(root.meld(SingleClass, override={"greeter": English()}), SingleClass)
     root.bind(spell=LateSingleClass, existence="many", permissions="create")
     assert _unsupplied(root, LateSingleClass) == _nothing_provides("LateSingleClass"), (
         "the fresh twin bound after the cleanup does not meld as an unresolved input"
@@ -194652,7 +194933,6 @@ def _depart(departure: str, owner: Conduit, borrower: Conduit, english_id: str, 
         _given(owner.sever_link(borrower), True, departure)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=DEPARTURE_GAP)
 @pytest.mark.parametrize(("departure", "index_link"), [
     ("remove_spell_from_contract", False),
     ("remove_index_from_contract", True),
@@ -194664,8 +194944,7 @@ def test_refused_borrower_is_released_when_its_only_hidden_provider_leaves_the_c
     The borrower's SingleClass is refused once English, filed under Greeter, is lent to it; the lent English then
     leaves the borrower - its grant or index link removed, or the link severed. A fresh twin then binds and melds as an
     unresolved input; the refused consumer should give that answer (LIVE = FRESH, #210). English disposed by its lender
-    is the accepted behaviour of
-    `test_refused_borrower_keeps_its_refusal_after_the_lender_cleans_up_its_only_hidden_provider`.
+    is `test_refused_borrower_is_a_missing_input_after_the_lender_cleans_up_its_only_hidden_provider`.
     """
     frame = f"departure-{departure}"
     owner, borrower, english_id, index = _refused_borrower(frame, index_link=index_link)
@@ -194675,24 +194954,19 @@ def test_refused_borrower_is_released_when_its_only_hidden_provider_leaves_the_c
     assert _unsupplied(borrower, SingleClass) == _nothing_provides("SingleClass"), "the refusal outlived the lending"
 
 
-def test_refused_borrower_keeps_its_refusal_after_the_lender_cleans_up_its_only_hidden_provider() -> None:
+def test_refused_borrower_is_a_missing_input_after_the_lender_cleans_up_its_only_hidden_provider() -> None:
     """
-    Accepted behaviour, pinned as such - the owner's ruling (chat 2026-11-07, recorded on #221 as cell D3): a spell
-    that is cleaned up is gone, and what its consumers meet afterwards is not a defect but the meld user's - an
-    agent's - to handle. Not tied to #210.
-
     The borrower's SingleClass is refused once English, filed under Greeter, is granted to it; the lender then disposes
-    English with `cleanup_spell`, which first releases every contract holding the version and announces nothing. The
-    borrower's SingleClass keeps its HIDDEN_PROVIDER refusal - the report naming the lent English's address - at every
-    meld, with an override as well, while a fresh twin bound in the borrower after the cleanup melds as an unresolved
-    input (the agent's way out: dispose the consumer and bind it again).
+    English with `cleanup_spell`, which first releases every contract holding the version. The departure marks the
+    borrower's SingleClass (GitHub #531), so its next meld finds nothing providing its greeter, which an override
+    supplies, as for a fresh twin bound in the borrower after the cleanup (until then it kept the refusal naming the
+    lent English: the owner's ruling of 2026-11-07, cell D3 of #221).
     """
     frame = "cleanup-lender"
     owner, borrower, english_id, _ = _refused_borrower(frame, index_link=False)
-    report = _cell_report("protocol_named", "class")
     owner.cleanup_spell(spell=owner.get_spell_by_spell_id(english_id, frame))
-    assert _refusal(lambda: borrower.meld(SingleClass)) == report, "SingleClass lost its refusal at the cleanup"
-    assert _refusal(lambda: borrower.meld(SingleClass, override={"greeter": English()})) == report
+    assert _unsupplied(borrower, SingleClass) == _nothing_provides("SingleClass"), "SingleClass kept its refusal"
+    assert isinstance(borrower.meld(SingleClass, override={"greeter": English()}), SingleClass)
     borrower.bind(spell=LateSingleClass, existence="many", permissions="create")
     assert _unsupplied(borrower, LateSingleClass) == _nothing_provides("LateSingleClass"), (
         "the fresh twin bound in the borrower after the cleanup does not meld as an unresolved input"
@@ -244676,14 +244950,14 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/test_permission_policy_s
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership.py
-CONTENT SHA256: 52391c0c2168fd0c449a7955a30685067837569ddf562f8873a4a217a6ac6692
+CONTENT SHA256: e35c505585d2d294c657ad689a7c1af62779c26dc53a76bd351be465d4aa3185
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
 
 import threading
 from types import SimpleNamespace
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 import pytest
 
@@ -245597,6 +245871,8 @@ class FakeSpellbook:
         )
         self._risk_register_calls: List[Dict[str, Any]] = []
         self._risk_unregister_calls: List[Dict[str, Any]] = []
+        # What the transfer announced as arrived or departed, as the real Book is told (GitHub #531).
+        self.change_announcements: List[Tuple[List[object], List[object]]] = []
         self._nexus_publish_enabled: bool = True
         self._nexus_publish_calls: List[Dict[str, Any]] = []
         self._configuration = self._ConfigurationStub()
@@ -245607,6 +245883,16 @@ class FakeSpellbook:
         # but not recording" (activated=False) makes the record seam skip,
         # matching a world where the crystallizer was never activated.
         self._crystallizer = SimpleNamespace(cleaned=False, activated=False)
+
+    def _mark_for_change(self, *, arrived: Iterable[object] = (), departed: Iterable[object] = ()) -> None:
+        """
+        Record a change announcement.
+
+        Args:
+            arrived: Classes now in this Book.
+            departed: Classes that left it.
+        """
+        self.change_announcements.append((list(arrived), list(departed)))
 
     def _register_spell_with_risk_manager(self, conduit_id: str, spell_obj: Any) -> None:
         """
@@ -246570,6 +246856,9 @@ def test_execute_moves_registry_and_spellbook_and_clears_change_intent() -> None
     assert env.spell._owner_conduit_id == TARGET_ID
     assert env.change_control_manager.get_pending_change(env.spell_index.id) is None
     assert any(call["spell_index"] == env.spell_index for call in env.states_system.mark_calls)
+    # The target Book is told of the arrival, so what waits there is judged anew (GitHub #210, #531).
+    assert env.target._spellbook.change_announcements == [([env.spell], [])]
+    assert env.source._spellbook.change_announcements == [([], [env.spell])]
 
 
 def test_execute_move_creations_transfers_creations() -> None:
@@ -250126,14 +250415,14 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_o
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership_contracts.py
-CONTENT SHA256: 92db693344f2227e2eef7cce8835b1de4dc15159b5d63e47b700a7a685562c09
+CONTENT SHA256: 5d234a2523f4121adca8f187caab3ac6aa96590c47197e1fd6e9d10b82cec0fa
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
 
 import threading
 from types import SimpleNamespace
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 import pytest
 
@@ -250968,6 +251257,8 @@ class FakeSpellbook:
         )
         self._risk_register_calls: List[Dict[str, Any]] = []
         self._risk_unregister_calls: List[Dict[str, Any]] = []
+        # What the transfer announced as arrived or departed, as the real Book is told (GitHub #531).
+        self.change_announcements: List[Tuple[List[object], List[object]]] = []
         self._nexus_publish_enabled: bool = True
         self._nexus_publish_calls: List[Any] = []
         self._configuration = self._ConfigurationStub()
@@ -250978,6 +251269,16 @@ class FakeSpellbook:
         # but not recording" (activated=False) makes the record seam skip,
         # matching a world where the crystallizer was never activated.
         self._crystallizer = SimpleNamespace(cleaned=False, activated=False)
+
+    def _mark_for_change(self, *, arrived: Iterable[object] = (), departed: Iterable[object] = ()) -> None:
+        """
+        Record a change announcement.
+
+        Args:
+            arrived: Classes now in this Book.
+            departed: Classes that left it.
+        """
+        self.change_announcements.append((list(arrived), list(departed)))
 
     def _register_spell_with_risk_manager(self, conduit_id: str, spell_obj: Any) -> None:
         """
@@ -262001,18 +262302,20 @@ END FILE: tests/unit/melder/aether/conduit/meld/test_concrete_meld_subclasses.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/meld/test_meld.py
-CONTENT SHA256: 593268969f86eff754a9970607b5bffd06cfb2b991a4af718e5be3df7e1192ce
+CONTENT SHA256: 114cf53c7337ba9ef4e43b03071189a109e1fa861769bea1ce86608c085bbe64
 SOURCE ENCODING: utf-8
 ================================================================================
 """Contract tests for Meld resolution, gating, and activation flow."""
 from contextlib import contextmanager
 from threading import RLock
 from types import SimpleNamespace
-from typing import Any, Callable, Iterable, Iterator, Dict, Sequence, TYPE_CHECKING
+from typing import Any, Callable, Iterable, Iterator, Dict, Optional, Sequence, TYPE_CHECKING
 from unittest.mock import MagicMock
 
 import pytest
 
+from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
+from melder.utilities.custom_exceptions.phase_execution_error import PhaseExecutionError
 from melder.aether.conduit.conduit_state.conduit_state import ConduitState
 from melder.aether.conduit.creations.conduit_creations import ConduitCreations
 from melder.aether.conduit.creations.creations import Creations
@@ -262126,6 +262429,7 @@ class _ResolutionStateStub:
         self._spell_validity: Dict[str, SpellValidity] = {}
         self.root_set_calls: list[tuple[str, SpellValidity, Any]] = []
         self.spell_set_calls: list[tuple[str, SpellValidity, Any]] = []
+        self.forgotten: list[str] = []
 
     def get_root_validity(self, root_id: str) -> SpellValidity:
         """
@@ -262138,6 +262442,29 @@ class _ResolutionStateStub:
         Return the stored spell validity, defaulting to valid.
         """
         return self._spell_validity.get(spell_id, SpellValidity.valid)
+
+    def forget_spell(
+            self, spell_id: str, *, change_reason: Optional[SpellStateChangeReason] = None,
+    ) -> bool:
+        """
+        Retire the verdicts of one spell id, and record that it was retired.
+        """
+        self.forgotten.append(spell_id)
+        root = self._root_validity.pop(spell_id, None)
+        spell = self._spell_validity.pop(spell_id, None)
+        return root is not None or spell is not None
+
+    def list_diagnostics(self) -> list[object]:
+        """
+        Return the findings of the last pass; this stub keeps none.
+        """
+        return []
+
+    def spell_reasons(self, spell_id: str) -> list[object]:
+        """
+        Return the reasons a check kept for a refused spell; this stub keeps none.
+        """
+        return []
 
     def set_root_validity(self, root_id: str, validity: SpellValidity, *, change_reason: Any = None) -> None:
         """
@@ -265284,6 +265611,118 @@ def test_spellspace_meld_describe_live_creation_status_reports_spellspace_scope(
     }
 
 
+
+
+
+def _check_world(
+        *, system_validity: SpellValidity = SpellValidity.valid, validity_after_run: Optional[SpellValidity] = None,
+) -> tuple[ConduitMeld, _SpellStub, _SpellbookStub, _ResolutionStateStub]:
+    """
+    Build a meld, one class of its Book and the conduit's resolution state for `_check_for_validation`.
+
+    Args:
+        system_validity: The class's structural validity before the check.
+        validity_after_run: Its validity once its structural phases rerun.
+
+    Returns:
+        tuple[ConduitMeld, _SpellStub, _SpellbookStub, _ResolutionStateStub]: The meld, the class, its Book and the
+        conduit's resolution state. The pass does nothing until a test sets the Book's.
+    """
+    resolution_state = _ResolutionStateStub()
+    book = _SpellbookStub()
+    spell = _SpellStub(spell_id="spell-1", system_state=_SystemStateStub(validity=system_validity),
+                       spell_system_states=_SpellSystemStatesStub(resolution_state), spellbook=book,
+                       validity_after_run=validity_after_run)
+    spell.cleaned = False
+    book._spell_id_pool = {spell.spell_id: spell}
+    book._run_resolution_phases_for_target_spell = lambda conduit_id, target: None
+    return _make_meld(spellbook=book), spell, book, resolution_state
+
+
+def _failing_pass(book: _SpellbookStub, *, leaving: list[str]) -> None:
+    """
+    Make the Book's one-class pass take the named classes off the Book and then fail.
+
+    Args:
+        book: The Book.
+        leaving: The spell_ids that leave while the pass runs.
+    """
+    def run(conduit_id: str, target: _SpellStub) -> None:
+        """Take the classes off the Book, then fail as a pass over a missing class does."""
+        for spell_id in leaving:
+            book._spell_id_pool.pop(spell_id, None)
+        raise PhaseExecutionError("system_validation_local", [KeyError("gone")])
+
+    book._run_resolution_phases_for_target_spell = run
+
+
+def test_check_for_validation_raises_when_the_pass_fails_and_nothing_left() -> None:
+    """A failing pass is the check's failure when the Book kept every class."""
+    meld, spell, book, _state = _check_world()
+    _failing_pass(book, leaving=[])
+
+    with pytest.raises(PhaseExecutionError):
+        meld._check_for_validation(spell, book, refresh_structural=False)
+
+
+def test_check_for_validation_leaves_a_class_owed_when_others_leave_during_its_pass() -> None:
+    """When a lender's end takes classes away mid-pass, the class keeps no verdict and nothing is raised."""
+    meld, spell, book, state = _check_world()
+    book._spell_id_pool["lent-1"] = object()
+    _failing_pass(book, leaving=["lent-1"])
+
+    meld._check_for_validation(spell, book, refresh_structural=False)
+
+    assert state.forgotten[-1] == "spell-1"
+
+
+def test_check_for_validation_passes_over_a_class_that_leaves_during_its_own_pass() -> None:
+    """A class taken off the Book while it is judged is neither refused nor given a verdict."""
+    meld, spell, book, state = _check_world()
+
+    def run(conduit_id: str, target: _SpellStub) -> None:
+        """Take the judged class off the Book."""
+        book._spell_id_pool.pop(target.spell_id)
+
+    book._run_resolution_phases_for_target_spell = run
+
+    meld._check_for_validation(spell, book, refresh_structural=False)
+
+    assert state.get_spell_validity("spell-1") is SpellValidity.valid
+    assert state.forgotten == ["spell-1", "spell-1"]
+
+
+def test_check_for_validation_refuses_a_class_whose_verdict_stays_invalid() -> None:
+    """A pass that returns but leaves the class invalid is a refusal."""
+    meld, spell, book, state = _check_world()
+    book._run_resolution_phases_for_target_spell = (
+        lambda conduit_id, target: state.set_spell_validity(target.spell_id, SpellValidity.invalid))
+
+    with pytest.raises(SpellbookValidationError):
+        meld._check_for_validation(spell, book, refresh_structural=False)
+
+
+def test_check_for_validation_refuses_a_class_whose_stale_structure_stays_invalid() -> None:
+    """A stale class whose structural rerun doesn't come out valid is refused before its pass."""
+    meld, spell, book, state = _check_world(system_validity=SpellValidity.gated,
+                                            validity_after_run=SpellValidity.invalid)
+
+    with pytest.raises(SpellbookValidationError):
+        meld._check_for_validation(spell, book, refresh_structural=False)
+
+    assert state.forgotten == []
+
+
+def test_check_for_validation_needs_a_conduit_and_a_book() -> None:
+    """Without a conduit for its verdicts, or a Book for the class, a check can't run."""
+    meld, spell, book, _state = _check_world()
+    spell._spellbook = None
+    with pytest.raises(RuntimeError, match="owning Spellbook"):
+        meld._check_for_validation(spell, book, refresh_structural=False)
+    spell._spellbook = book
+    meld._resolution_conduit_id = None
+    with pytest.raises(RuntimeError, match="resolution conduit id"):
+        meld._check_for_validation(spell, book, refresh_structural=False)
 ================================================================================
 END FILE: tests/unit/melder/aether/conduit/meld/test_meld.py
 ================================================================================
@@ -277470,14 +277909,18 @@ END FILE: tests/unit/melder/aether/conduit/test_conduit_pool_multithreaded.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/test_conduit_resolution_validation.py
-CONTENT SHA256: cb238914d40fcfd989a0551e862bac2bc9aaa3b73f91f342591b653bdf4d5556
+CONTENT SHA256: 31304cf3651c76ddad7a5f434bd39239bfe53d72c479d5be937effa4e4ace988
 SOURCE ENCODING: utf-8
 ================================================================================
+from types import SimpleNamespace
+from typing import Tuple
 from unittest.mock import MagicMock
 
 import pytest
 
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
 from melder.aether.conduit.conduit import Conduit
+from melder.utilities.custom_exceptions.meld_execution_error import MeldExecutionError
 
 
 def test_get_resolution_state_returns_state_for_normal(
@@ -277547,102 +277990,102 @@ def test_get_resolution_state_uses_root_for_lesser(
     )
 
 
-def test_validate_resolution_runs_phases_for_normal(
-    conduit_normal: Conduit,
-) -> None:
+def _owed_spell(spell_id: str) -> SimpleNamespace:
     """
-    Purpose:
-        Ensure validate_resolution runs structural and resolution phases.
-    Contract:
-        - Calls structural phases when refresh_structural is True.
-        - Runs resolution phases for the conduit id.
-        - Returns the resulting resolution state.
+    Return a class double that `validate_resolution` owes a check: its structure isn't known to be valid.
+
     Args:
-        conduit_normal: Normal conduit fixture.
+        spell_id: Its spell_id.
+
     Returns:
-        None.
-    Raises:
-        AssertionError: If phase calls or return values are incorrect.
+        SimpleNamespace: The double.
     """
-    resolution_state = object()
-    spell_system_states = MagicMock()
-    spell_system_states.get_conduit_resolution_state.return_value = resolution_state
-    spellbook = conduit_normal._spellbook
-    spellbook._spell_system_states = spell_system_states
-    spellbook._run_structural_phases = MagicMock()
-    spellbook._run_resolution_phases_for_conduit = MagicMock()
+    return SimpleNamespace(spell_id=spell_id, spell_name=spell_id, cleaned=False, resolvable=True, dependencies=[],
+                           spell_index=SimpleNamespace(id=f"lin-{spell_id}", selected_spell_id=spell_id),
+                           system_state=None)
+
+
+def _wire_check(conduit: Conduit, spell: SimpleNamespace) -> Tuple[MagicMock, MagicMock, MagicMock]:
+    """
+    Give the conduit's Book one owed class, and its meld and registry doubles.
+
+    Args:
+        conduit: The conduit under test.
+        spell: The class the Book holds.
+
+    Returns:
+        Tuple[MagicMock, MagicMock, MagicMock]: The meld, the registry, and the conduit's resolution state.
+    """
+    state = MagicMock()
+    state.copy_diagnostics.return_value = []
+    state.get_spell_validity.return_value = None
+    state.get_root_validity.return_value = None
+    registry = MagicMock()
+    registry.get_conduit_resolution_state.return_value = state
+    registry.late_bind_thread_ids = {}
+    spellbook = conduit._spellbook
+    spellbook._spell_system_states = registry
+    spellbook._spell_id_pool = {spell.spell_id: spell}
+    spellbook._invalid_index_ids = MagicMock(return_value=[])
+    meld = MagicMock()
+    meld._get_resolution_validity.return_value = SpellValidity.unknown
+    meld._recorded_diagnostics.return_value = []
+    conduit._meld = meld
+    return meld, registry, state
+
+
+def test_validate_resolution_checks_an_owed_class_and_returns_the_state(conduit_normal: Conduit) -> None:
+    """An owed class is checked through the meld, with its structure rerun, and the conduit's state comes back."""
+    spell = _owed_spell("a-1")
+    meld, registry, state = _wire_check(conduit_normal, spell)
 
     result = conduit_normal.validate_resolution()
 
-    assert result is resolution_state
-    spellbook._run_structural_phases.assert_called_once_with()
-    spellbook._run_resolution_phases_for_conduit.assert_called_once_with(conduit_normal._id)
-    spell_system_states.get_conduit_resolution_state.assert_called_once_with(conduit_normal._id)
+    assert result is state
+    meld._check_for_validation.assert_called_once_with(spell, conduit_normal._spellbook, refresh_structural=True)
+    registry.get_conduit_resolution_state.assert_called_with(conduit_normal._id)
 
 
-def test_validate_resolution_skips_structural_when_disabled(
-    conduit_normal: Conduit,
-) -> None:
-    """
-    Purpose:
-        Confirm validate_resolution can skip structural phases.
-    Contract:
-        - Does not call structural phases when refresh_structural is False.
-    Args:
-        conduit_normal: Normal conduit fixture.
-    Returns:
-        None.
-    Raises:
-        AssertionError: If structural phases are executed.
-    """
-    resolution_state = object()
-    spell_system_states = MagicMock()
-    spell_system_states.get_conduit_resolution_state.return_value = resolution_state
-    spellbook = conduit_normal._spellbook
-    spellbook._spell_system_states = spell_system_states
-    spellbook._run_structural_phases = MagicMock()
-    spellbook._run_resolution_phases_for_conduit = MagicMock()
+def test_validate_resolution_skips_structural_when_disabled(conduit_normal: Conduit) -> None:
+    """With `refresh_structural=False` no class reruns its structure and nothing is marked for it."""
+    spell = _owed_spell("a-1")
+    meld, _registry, _state = _wire_check(conduit_normal, spell)
 
-    result = conduit_normal.validate_resolution(refresh_structural=False)
+    conduit_normal.validate_resolution(refresh_structural=False)
 
-    assert result is resolution_state
-    spellbook._run_structural_phases.assert_not_called()
-    spellbook._run_resolution_phases_for_conduit.assert_called_once_with(conduit_normal._id)
+    meld._check_for_validation.assert_called_once_with(spell, conduit_normal._spellbook, refresh_structural=False)
+    conduit_normal._spellbook._invalid_index_ids.assert_not_called()
 
 
 def test_validate_resolution_uses_root_for_lesser(
     conduit_dynamic_lesser: Conduit,
     conduit_dynamic_normal: Conduit,
 ) -> None:
-    """
-    Purpose:
-        Ensure validate_resolution uses the root conduit id for lesser conduits.
-    Contract:
-        - Runs resolution phases against the root conduit id.
-    Args:
-        conduit_dynamic_lesser: Lesser conduit fixture.
-        conduit_dynamic_normal: Root conduit fixture.
-    Returns:
-        None.
-    Raises:
-        AssertionError: If root conduit id is not used.
-    """
+    """A lesser conduit's check reads and writes its root conduit's verdicts."""
     conduit_dynamic_lesser._conduit_ward._root_conduit = conduit_dynamic_normal
-    resolution_state = object()
-    spell_system_states = MagicMock()
-    spell_system_states.get_conduit_resolution_state.return_value = resolution_state
-    spellbook = conduit_dynamic_lesser._spellbook
-    spellbook._spell_system_states = spell_system_states
-    spellbook._run_structural_phases = MagicMock()
-    spellbook._run_resolution_phases_for_conduit = MagicMock()
+    spell = _owed_spell("a-1")
+    meld, registry, state = _wire_check(conduit_dynamic_lesser, spell)
 
     result = conduit_dynamic_lesser.validate_resolution(refresh_structural=False)
 
-    assert result is resolution_state
-    spellbook._run_structural_phases.assert_not_called()
-    spellbook._run_resolution_phases_for_conduit.assert_called_once_with(
-        conduit_dynamic_normal._id
-    )
+    assert result is state
+    meld._check_for_validation.assert_called_once()
+    assert {call.args for call in registry.get_conduit_resolution_state.call_args_list} == {
+        (conduit_dynamic_normal._id,)}
+
+
+def test_validate_resolution_passes_over_a_class_that_reaches_an_open_late_bind(conduit_normal: Conduit) -> None:
+    """A refusal over another thread's open late bind isn't a failure of the check; any other refusal is."""
+    spell = _owed_spell("a-1")
+    meld, _registry, state = _wire_check(conduit_normal, spell)
+    meld._check_for_validation.side_effect = MeldExecutionError(
+        spell_id="a-1", spell_name="a-1", message="being late-bound", late_bind_open=True)
+
+    assert conduit_normal.validate_resolution() is state
+
+    meld._check_for_validation.side_effect = MeldExecutionError(spell_id="a-1", spell_name="a-1", message="broken")
+    with pytest.raises(MeldExecutionError, match="broken"):
+        conduit_normal.validate_resolution()
 
 
 def test_get_resolution_state_raises_when_lesser_has_no_ward(
@@ -278674,25 +279117,25 @@ END FILE: tests/unit/melder/aether/conduit/test_conduit_validate_pending.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/test_conduit_validate_resolution_incidents.py
-CONTENT SHA256: 57ee0382c7c42210449cebf3b1b7a620866199f0277165383aaa355d13d2aadd
+CONTENT SHA256: bbd3b661653fe9733adc899e71215fa3e2a52497a4d3e1b4c001c783f334af10
 SOURCE ENCODING: utf-8
 ================================================================================
 """
-Unit tests: `Conduit.validate_resolution()` records the broken spells its structural run finds (producer P7; patch
+Unit tests: `Conduit.validate_resolution()` records the broken classes its check finds (producer P7; patch
 incidents_and_change_records_2026_12_15, component_patch_conduit_runtime.md section E; Settled Choice 8; story #372,
-melder 0.2.8335).
+melder 0.2.8335; the check taken class by class by GitHub #531).
 
-WHY THIS EXISTS. `validate_resolution()` runs what it ran before - the Book's structural phases, then the conduit's
-resolution phases - and when the structural run raises SpellbookValidationError it now records, in a dynamic frame,
-one `spell_broken` incident per broken spell of that error, in order: pinned to the lineage's owner Book (the spell's
-own Book when the registry records no owner), found by "validate_resolution", no change id, the resolution conduit,
-the root cause from the spell's Phase-4 errors, and the dependents that have an open reason in their Book (their owner
-Book, or the pinned one when none is recorded); then the post-open check. The same error object is re-raised
-with no first line added; a recording failure is a note on it and the next spell still records. An automatic frame
-records nothing.
+WHY THIS EXISTS. `validate_resolution()` checks each class owed a check through the meld's gates and, in a dynamic
+frame, records one `spell_broken` incident per cause of its refusal, in order: pinned to the lineage's owner Book (the
+spell's own Book when the registry records no owner), found by "validate_resolution", no change id, the resolution
+conduit, the root cause from the spell's Phase-4 errors or its pass's findings, and the dependents that have an open
+reason in their Book (their owner Book, or the pinned one when none is recorded); then the post-open check. One cause
+raises its own error; several raise one report naming them all. A class refused only for what it
+is built on records none of its own and is named in a note. A recording failure is a note on the error and the next
+cause still records. An automatic frame records nothing.
 
-The conduits are the conftest's, over a stub Book whose structural run raises the error each test builds, and a stub
-frame whose DevOps plane holds a recording IncidentManager double and a RiskManager double.
+The conduits are the conftest's, over a stub Book whose classes a meld double refuses with the errors each test
+builds, and a stub frame whose DevOps plane holds a recording IncidentManager double and a RiskManager double.
 """
 from types import SimpleNamespace
 from typing import ClassVar, Dict, Iterable, List, Optional, Set, Tuple
@@ -278700,6 +279143,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
 from melder.aether.conduit.conduit import Conduit
 from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
 
@@ -278772,8 +279216,22 @@ class _RiskManagerDouble:
         return (spellbook_id, lineage_id) in self.open_lineages
 
 
+class _State:
+    """A conduit's resolution state with no findings and no verdict for any class."""
+
+    def copy_diagnostics(self) -> list:
+        """Return no findings."""
+        return []
+
+    def get_spell_validity(self, spell_id: str) -> None:
+        """Return no spell verdict."""
+
+    def get_root_validity(self, root_id: str) -> None:
+        """Return no root verdict."""
+
+
 class _Registry:
-    """The registry reads P7 makes: owner Books and the dependents walk."""
+    """The registry reads the check and P7 make: verdicts, owner Books and the dependents walk."""
 
     def __init__(self, owners: Dict[str, str], dependents: Dict[str, Set[str]]) -> None:
         """
@@ -278783,6 +279241,16 @@ class _Registry:
         """
         self.owners = owners
         self.dependents = dependents
+        self.state = _State()
+        self.late_bind_thread_ids: Dict[str, int] = {}
+        self.marked: List[List[str]] = []
+
+    def mark_dependents_for_revalidation(self, index_ids: Iterable[str]) -> None:
+        """Record what the check marks above broken classes."""
+        self.marked.append(list(index_ids))
+
+    def record_conduit_diagnostics(self, conduit_id: str, diagnostics: list) -> None:
+        """Keep nothing: the check's findings aren't under test here."""
 
     def owner_spellbook_id(self, index_id: str) -> Optional[str]:
         """Return the owner Book, or None."""
@@ -278795,18 +279263,19 @@ class _Registry:
             result |= self.dependents.get(index_id, set())
         return result
 
-    def get_conduit_resolution_state(self, conduit_id: str) -> str:
+    def get_conduit_resolution_state(self, conduit_id: str) -> _State:
         """The state `validate_resolution` returns when nothing is broken."""
-        return f"state-of-{conduit_id}"
+        return self.state
 
 
 class _Check:
     """
-    One `validate_resolution()` whose structural run finds `broken` spells.
+    One `validate_resolution()` whose per-class checks refuse the `broken` classes.
 
     Contract:
-        - Spells `<name lower>-1` of lineage `lin-<name lower>`, with one Phase-4 error ("CODE_<NAME>").
-        - `error` is the structural run's SpellbookValidationError over the broken spells.
+        - Spells `<name lower>-1` of lineage `lin-<name lower>`, with one Phase-4 error ("CODE_<NAME>"), each owed a
+          check; a class in `restated` is refused for what it is built on.
+        - `errors` maps each spell_id to the error its check raises.
     """
 
     TAIL: ClassVar[str] = (
@@ -278824,38 +279293,53 @@ class _Check:
             dependents: Optional[Dict[str, Set[str]]] = None,
             open_lineages: Iterable[Tuple[str, str]] = (),
             open_errors: Optional[Dict[str, Exception]] = None,
+            restated: Iterable[str] = (),
     ) -> None:
         """
-        Wire the doubles into the stub Book and the conduit's stub frame.
+        Wire the doubles into the stub Book, the conduit's meld and its stub frame.
 
         Args:
             spellbook_stub: The conftest's Book double.
             conduit: The conduit under test.
-            broken: The names of the broken spells, in the error's order.
+            broken: The names of the refused classes, in the order they are checked.
             owners: Lineage id -> owner Book id.
             dependents: Lineage id -> downstream lineages.
             open_lineages: The pairs with an open reason.
             open_errors: Spell id -> the error its open raises.
+            restated: The names refused only for what they are built on.
         """
         self.registry = _Registry(owners, dependents if dependents is not None else {})
         self.spells = [self._spell(name) for name in broken]
-        self.error = SpellbookValidationError(list(self.spells))
+        self.errors = {spell.spell_id: SpellbookValidationError([spell]) for spell in self.spells}
+        restated_ids = {f"{name.lower()}-1" for name in restated}
         self.incidents = _IncidentManagerDouble(open_errors)
         spellbook_stub._spell_system_states = self.registry
-        spellbook_stub._run_structural_phases = MagicMock(side_effect=self.error)
-        spellbook_stub._run_resolution_phases_for_conduit = MagicMock()
+        spellbook_stub._spell_id_pool = {spell.spell_id: spell for spell in self.spells}
+        spellbook_stub._invalid_index_ids = MagicMock(return_value=[])
+        self.meld = MagicMock()
+        self.meld._get_resolution_validity.return_value = SpellValidity.invalid
+        self.meld._recorded_diagnostics.return_value = []
+        self.meld._restates_broken_dependency.side_effect = lambda spell, _found: spell.spell_id in restated_ids
+        self.meld._check_for_validation.side_effect = self._judge
+        conduit._meld = self.meld
         dev_ops_manager = conduit._aetheric_frame.dev_ops_manager
         dev_ops_manager.incident_manager = self.incidents
         dev_ops_manager.risk_manager = _RiskManagerDouble(open_lineages)
 
+    def _judge(self, spell: SimpleNamespace, book: MagicMock, *, refresh_structural: bool) -> None:
+        """Refuse a class with its error."""
+        raise self.errors[spell.spell_id]
+
     def _spell(self, name: str) -> SimpleNamespace:
         """
         Returns:
-            SimpleNamespace: A broken spell double named `name`, whose own Book's id is `book-own`.
+            SimpleNamespace: A broken class double named `name`, whose own Book's id is `book-own`.
         """
         key = name.lower()
         return SimpleNamespace(
-            spell_name=name, spell_id=f"{key}-1", spell_index=SimpleNamespace(id=f"lin-{key}"),
+            spell_name=name, spell_id=f"{key}-1", spell_index=SimpleNamespace(id=f"lin-{key}",
+                                                                              selected_spell_id=f"{key}-1"),
+            cleaned=False, resolvable=True, system_state=None, dependencies=[],
             _spell_system_states=self.registry, _spellbook=SimpleNamespace(id="book-own"),
             validation_result_phase4=SimpleNamespace(
                 errors=[SimpleNamespace(code=f"CODE_{name.upper()}", message=f"{name} is broken")],
@@ -278863,16 +279347,15 @@ class _Check:
         )
 
 
-def test_validate_resolution_opens_one_root_per_broken_spell_and_reraises_the_same_error(
+def test_validate_resolution_opens_one_root_per_broken_spell_and_reports_them_together(
         spellbook_stub: MagicMock,
         conduit_dynamic_normal: Conduit,
 ) -> None:
     """
-    Each broken spell of the structural run's error opens `spell_broken` on its owner Book, in order, found by
-    "validate_resolution", with the conduit, its Phase-4 root cause and its filtered dependents - each paired with its
-    owner Book or, with none recorded, the incident's pinned Book, and kept only with an open reason there (lin-w and
-    lin-x are named; lin-y and lin-z are not); the error raised is that very error with no first line added and no
-    note, and the resolution run does not start.
+    Each cause opens `spell_broken` on its owner Book, in order, found by "validate_resolution", with the conduit, its
+    Phase-4 root cause and its filtered dependents - each paired with its owner Book or, with none recorded, the
+    incident's pinned Book, and kept only with an open reason there (lin-w and lin-x are named; lin-y and lin-z are
+    not); the two causes raise one report naming both, with no note.
     """
     check = _Check(
         spellbook_stub, conduit_dynamic_normal, broken=["Alpha", "Beta"],
@@ -278884,14 +279367,14 @@ def test_validate_resolution_opens_one_root_per_broken_spell_and_reraises_the_sa
     with pytest.raises(SpellbookValidationError) as raised:
         conduit_dynamic_normal.validate_resolution()
 
-    assert raised.value is check.error
     assert str(raised.value).splitlines()[0] == "Spellbook validation failed. Broken spells: Alpha, Beta."
     assert _notes(raised.value) == []
+    assert [spell.spell_name for spell in raised.value.broken_spells] == ["Alpha", "Beta"]
     assert check.incidents.opened == [
         {
             "spellbook_id": "book-1", "spell_index_id": "lin-alpha", "spell_id": "alpha-1", "spell_name": "Alpha",
             "summary": (
-                "'Alpha' (spell_id alpha-1) is broken: validate_resolution() found it failing its structural check; "
+                "'Alpha' (spell_id alpha-1) is broken: validate_resolution() found it failing its check; "
                 + _Check.TAIL
             ),
             "root_cause_code": "CODE_ALPHA", "root_cause_details": "Alpha is broken",
@@ -278901,7 +279384,7 @@ def test_validate_resolution_opens_one_root_per_broken_spell_and_reraises_the_sa
         {
             "spellbook_id": "book-1", "spell_index_id": "lin-beta", "spell_id": "beta-1", "spell_name": "Beta",
             "summary": (
-                "'Beta' (spell_id beta-1) is broken: validate_resolution() found it failing its structural check; "
+                "'Beta' (spell_id beta-1) is broken: validate_resolution() found it failing its check; "
                 + _Check.TAIL
             ),
             "root_cause_code": "CODE_BETA", "root_cause_details": "Beta is broken",
@@ -278910,7 +279393,6 @@ def test_validate_resolution_opens_one_root_per_broken_spell_and_reraises_the_sa
         },
     ]
     assert check.incidents.settled == []
-    spellbook_stub._run_resolution_phases_for_conduit.assert_not_called()
 
 
 def test_a_recording_failure_is_a_note_on_the_error_and_the_next_spell_still_records(
@@ -278918,8 +279400,8 @@ def test_a_recording_failure_is_a_note_on_the_error_and_the_next_spell_still_rec
         conduit_dynamic_normal: Conduit,
 ) -> None:
     """
-    Invariant 9: one spell's recording failing becomes one note on the re-raised error, naming that spell; the
-    following spell is still recorded.
+    Invariant 9: one cause's recording failing becomes one more note on the raised error, naming that class; the
+    following cause is still recorded.
     """
     check = _Check(
         spellbook_stub, conduit_dynamic_normal, broken=["Alpha", "Beta"],
@@ -278931,10 +279413,8 @@ def test_a_recording_failure_is_a_note_on_the_error_and_the_next_spell_still_rec
     with pytest.raises(SpellbookValidationError) as raised:
         conduit_dynamic_normal.validate_resolution()
 
-    assert raised.value is check.error
-    assert raised.value.__notes__ == [
-        "The incident for 'Alpha' (spell_id alpha-1) could not be recorded: RuntimeError: boom",
-    ]
+    assert _notes(raised.value)[-1] == (
+        "The incident for 'Alpha' (spell_id alpha-1) could not be recorded: RuntimeError: boom")
     assert [opened["spell_id"] for opened in check.incidents.opened] == ["beta-1"]
 
 
@@ -278965,7 +279445,7 @@ def test_a_broken_spell_with_no_recorded_owner_is_pinned_to_its_own_book(
     with pytest.raises(SpellbookValidationError) as raised:
         conduit_dynamic_normal.validate_resolution()
 
-    assert raised.value is check.error
+    assert raised.value is check.errors["alpha-1"]
     assert [(opened["spellbook_id"], opened["spell_index_id"]) for opened in check.incidents.opened] == [
         ("book-own", "lin-alpha"),
     ]
@@ -278985,22 +279465,38 @@ def test_an_automatic_frame_records_nothing_and_reraises_the_same_error(
     with pytest.raises(SpellbookValidationError) as raised:
         conduit_normal.validate_resolution()
 
-    assert raised.value is check.error
+    assert raised.value is check.errors["alpha-1"]
     assert check.incidents.opened == []
 
 
-def test_a_clean_structural_run_records_nothing_and_runs_the_resolution_phases(
+def test_a_class_refused_for_what_it_is_built_on_records_no_incident_of_its_own(
         spellbook_stub: MagicMock,
         conduit_dynamic_normal: Conduit,
 ) -> None:
-    """With nothing broken, `validate_resolution()` runs and returns what it did before, and records nothing."""
+    """The cause raises its own error and opens its incident; the class above it is named in a note."""
+    check = _Check(spellbook_stub, conduit_dynamic_normal, broken=["Alpha", "Beta"], restated=["Beta"],
+                   owners={"lin-alpha": "book-1", "lin-beta": "book-1"},
+                   open_lineages={("book-1", "lin-alpha")})
+
+    with pytest.raises(SpellbookValidationError) as raised:
+        conduit_dynamic_normal.validate_resolution()
+
+    assert raised.value is check.errors["alpha-1"]
+    assert _notes(raised.value) == ["Also refused, for what they are built on: Beta."]
+    assert [opened["spell_id"] for opened in check.incidents.opened] == ["alpha-1"]
+
+
+def test_a_check_with_nothing_broken_records_nothing_and_returns_the_state(
+        spellbook_stub: MagicMock,
+        conduit_dynamic_normal: Conduit,
+) -> None:
+    """With nothing owed, `validate_resolution()` checks no class, returns the state and records nothing."""
     check = _Check(spellbook_stub, conduit_dynamic_normal, broken=[], owners={})
-    spellbook_stub._run_structural_phases = MagicMock(return_value={})
 
     result = conduit_dynamic_normal.validate_resolution()
 
-    assert result == f"state-of-{conduit_dynamic_normal._id}"
-    spellbook_stub._run_resolution_phases_for_conduit.assert_called_once_with(conduit_dynamic_normal._id)
+    assert result is check.registry.state
+    check.meld._check_for_validation.assert_not_called()
     assert check.incidents.opened == []
 ================================================================================
 END FILE: tests/unit/melder/aether/conduit/test_conduit_validate_resolution_incidents.py
@@ -382781,7 +383277,7 @@ END FILE: tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_phase_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_phase_6_local.py
-CONTENT SHA256: ae994b048620d8d29a3450da3c5722c2d691d7a044503a7bccf1ad333bb70d2c
+CONTENT SHA256: c9dc45c32b817b90dc1377ead4c916e7205954dfcab0c3fb1c3f865f9e713e93
 SOURCE ENCODING: utf-8
 ================================================================================
 """Unit tests for current-surface compiler phase 6 local validation behavior."""
@@ -382828,6 +383324,7 @@ class _SpellSystemStatesStub:
         self.bulk_spell_validity_calls: list[tuple[str, dict[str, Any], Any]] = []
         self.bulk_root_validity_calls: list[tuple[str, dict[str, Any], Any]] = []
         self.recorded_conduit_diagnostics: list[tuple[str, list[Any]]] = []
+        self.recorded_reasons: list[tuple[str, str, list[object]]] = []
 
     def set_local_topology_for_id(self, spell_id: str, topology: Any) -> None:
         """Record topology for one spell id."""
@@ -382854,6 +383351,11 @@ class _SpellSystemStatesStub:
     ) -> None:
         """Record a bulk root-validity update."""
         self.bulk_root_validity_calls.append((conduit_id, values, change_reason))
+
+    def get_or_create_conduit_resolution_state(self, conduit_id: str) -> SimpleNamespace:
+        """Return a state double that records the reasons a check keeps for a refused class."""
+        return SimpleNamespace(record_spell_reasons=lambda spell_id, reasons: self.recorded_reasons.append(
+            (conduit_id, spell_id, list(reasons))))
 
     def record_conduit_diagnostics(self, conduit_id: str, diagnostics: list[Any]) -> None:
         """Record conduit diagnostics."""
@@ -383082,6 +383584,8 @@ def test_run_local_marks_invalid_on_visibility_gap() -> None:
         )
     ]
     assert len(states.recorded_conduit_diagnostics) == 1
+    # The refused class keeps why (GitHub #522).
+    assert states.recorded_reasons == [("cid", "root", validation_state.errors)]
 
 
 def test_run_local_uses_scoped_lookup_and_broken_ids(
@@ -429952,7 +430456,7 @@ END FILE: tests/unit/melder/spellbook/test_spellbinder_managed_options.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/test_spellbook.py
-CONTENT SHA256: c3015ad5ae56975c27ec48e8f92d2b48429148f89142be60fe27eecc027daff5
+CONTENT SHA256: d805c6f206550a5b84f7f1655e3b5c4d3d8be909793c243c85436bdd9389c255
 SOURCE ENCODING: utf-8
 ================================================================================
 import ast
@@ -429962,7 +430466,7 @@ import time
 import types
 import threading
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, List, MutableMapping, Optional, Tuple, cast
+from typing import TYPE_CHECKING, Any, Iterable, List, MutableMapping, Optional, Tuple, cast
 
 if TYPE_CHECKING:
     from melder.aether.spellbook.bind.bind import BindLifecycleHooks
@@ -429970,6 +430474,7 @@ if TYPE_CHECKING:
 import pytest
 
 import melder.aether.spellbook.spellbook as spellbook_module
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states import SpellSystemStates
 from melder.aether.aether import Aether
 from melder.aether.aether_utility_system import AetherUtilitySystem
 from melder.aether.aetheric_frame.aetheric_frame_configuration import AethericFrameConfiguration
@@ -429994,6 +430499,7 @@ from melder.aether.spellbook.spell_compiler.spell_compiler_system import (
     SpellCompilerSystem,
 )
 from melder.aether.spellbook.spellbook import Spellbook
+from melder.utilities.helpers.general_helpers import SpellInputUtils
 from melder.aether.spellbook.spellbook_creation_system import SpellbookCreationSystem
 from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
 from melder.utilities.synchronization.creation_gate_controller import (
@@ -430056,6 +430562,9 @@ class DummySpell:
         self.permissions = Permissions.read
         self.spellframe = spellframe
         self.binding_name = binding_name
+        # The address the Book files the spell under, as `Spell.key` is (GitHub #531 announces it).
+        self.key = SpellInputUtils.make_spell_key_from_parts(
+            spellframe=spellframe, spell_name=self.spell_name, binding_name=binding_name)
         self.existence = existence
         self.resolvable = resolvable
         self._compiler_artifact = SpellCompilerArtifact(spell_id)
@@ -432490,6 +432999,9 @@ class _RecordingContractRegistry:
         self.error = error
         self.calls: list[tuple[str, frozenset[tuple[str, str]], bool]] = []
         self.borrowed_calls: list[tuple[str, frozenset[tuple[str, str]], bool, bool]] = []
+        # The change announcements (GitHub #531): Book id, arrived names, departed names, Book lock held.
+        self.change_calls: list[tuple[str, frozenset[str], frozenset[str], bool]] = []
+        self.cleaned = False
 
     def mark_dependents_on_borrowed_consumers(
             self,
@@ -432503,6 +433015,20 @@ class _RecordingContractRegistry:
             spellbook_id, frozenset(contract_keys), self.book._lock._is_owned(),
             visible_spell_ids is self.book._spell_id_pool,
         ))
+        return set()
+
+    def mark_readers_of_change(
+            self,
+            *,
+            spellbook_id: str,
+            arrived_keys: Iterable[str],
+            departed_keys: Iterable[str],
+            changed_index_ids: Iterable[str],
+            visible_spell_ids: Iterable[str],
+    ) -> set[str]:
+        """Record one change announcement."""
+        self.change_calls.append((spellbook_id, frozenset(arrived_keys), frozenset(departed_keys),
+                                  self.book._lock._is_owned()))
         return set()
 
     def mark_contract_dependents_dirty(
@@ -432534,6 +433060,13 @@ def test_contract_marks_run_with_the_book_lock_free() -> None:
 
     assert registry.calls == [(sb._id, frozenset({_COPY_KEY}), False)] * 6
     assert registry.borrowed_calls == [(sb._id, frozenset({_COPY_KEY}), False, True)] * 6
+    # Each arrival and departure is announced once (GitHub #531), also with the Book lock free.
+    # The copy is framed, so its class's own name is announced with its frame name.
+    names = frozenset({_COPY_KEY[0], "spellname"})
+    assert [(arrived, departed, held) for _book, arrived, departed, held in registry.change_calls] == [
+        (names, frozenset(), False), (frozenset(), names, False), (names, frozenset(), False),
+        (frozenset(), names, False), (names, frozenset(), False), (frozenset(), names, False),
+    ]
 
 
 def test_contract_mark_failure_is_logged_and_propagates_after_the_map_change() -> None:
@@ -432547,6 +433080,36 @@ def test_contract_mark_failure_is_logged_and_propagates_after_the_map_change() -
 
     assert sb._contracted_spells["peer"][spell.spell_index] is spell
     assert any("Failed to mark contract dependents dirty" in str(message) for message, _ in sb._logger.error_calls)
+
+
+def test_a_failed_change_announcement_is_logged_and_raised() -> None:
+    """A registry that fails to mark what reads a change: the failure is logged and raised (GitHub #531)."""
+    sb = _contracted_book()
+    registry = _RecordingContractRegistry(sb)
+
+    def fail(**kwargs: object) -> None:
+        """Fail every announcement."""
+        raise RuntimeError("registry gone")
+
+    registry.mark_readers_of_change = fail
+    sb._spell_system_states = cast(SpellSystemStates, registry)
+
+    with pytest.raises(RuntimeError, match="registry gone"):
+        sb._mark_for_change(departed=[_contracted_copy()])
+
+    assert any("Failed to mark what reads a change" in str(message) for message, _ in sb._logger.error_calls)
+
+
+def test_a_cleaned_registry_takes_no_change_announcement() -> None:
+    """A frame's teardown can end the registry before the Book: nothing is announced then."""
+    sb = _contracted_book()
+    registry = _RecordingContractRegistry(sb)
+    registry.cleaned = True
+    sb._spell_system_states = cast(SpellSystemStates, registry)
+
+    sb._mark_for_change(departed=[_contracted_copy()])
+
+    assert registry.change_calls == []
 
 
 def test_reactivating_a_parked_copy_announces_the_keys_its_add_announced() -> None:
@@ -436751,9 +437314,10 @@ END FILE: tests/unit/melder/spellbook/test_spellbook_creation_system_parked_vers
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/test_spellbook_creation_system_resolution_fastpath.py
-CONTENT SHA256: a6291a4a52993f1c9e39d7e6a8ab17533e52cd15c6a240a274f76f819ca215de
+CONTENT SHA256: 40edca9b42178f5af9871d037ddc7438eda94bb3145ccfb5b86fb0353827d486
 SOURCE ENCODING: utf-8
 ================================================================================
+import threading
 import types
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
@@ -437652,6 +438216,7 @@ def test_run_post_conjure_structural_phases_handles_empty_and_failure_cleanup(
     assert spellbook.check_cleaned_calls == 1
 
     failing_spell = types.SimpleNamespace(
+        _lock=threading.RLock(),
         run_structural_phases=lambda cancel_event=None: (_ for _ in ()).throw(
             RuntimeError("boom")
         ),
@@ -437712,6 +438277,7 @@ def test_run_post_conjure_structural_phases_logs_broken_spell_cleanup_fallbacks(
     )
 
     healthy_spell = types.SimpleNamespace(
+        _lock=threading.RLock(),
         run_structural_phases=lambda cancel_event=None: None,
     )
 

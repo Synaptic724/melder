@@ -1,4 +1,4 @@
-# Melder 0.2.8394
+# Melder 0.2.8395
 
 **Unreleased**
 
@@ -1260,6 +1260,30 @@ them one meld after the other. Now the first refusal names both, in the order of
 a class with dependencies. The same holds for an open `SpellContract` or a `SpellMap` beside a definition asked by
 annotation. Only the error changes: a meld that builds runs nothing more (GitHub issue #578).
 
+## `validate_resolution()` checks what changed, beside other work
+
+`Conduit.validate_resolution()` rebuilt every class of a Spellbook while it held none. Beside a meld or a late bind it
+could leave a later meld waiting for good, hang, or fail both. It now runs as a transaction, as a conjure does: binds,
+notches, links and other checks take their turn with it, and it takes its turn after a late bind's own check. It checks
+one class at a time, holding that class as a meld does, and melds of other classes go on (GitHub issues #392, #502 and
+#503). A `cleanup_spell` that lands while a check is on its class waits for the check instead of failing it.
+
+It checks only the classes that a change marked, or that it refused before. What changes for you:
+
+- A class that arrives in a Spellbook or leaves it now marks every class that takes it, and everything built on
+  those: after a bind, a contract, a transfer, a cleanup, a notch or a park (GitHub issues #385, #386, #210 and #541).
+  After a second provider, or a cut link, a class that worked before can be refused, as in a world built fresh. A
+  class refused over a provider that you have since cleaned up is judged again, and melds as a missing input.
+- It raises for every fault it finds, also for one it only recorded before, such as a part that a borrower lacks
+  (GitHub issue #528).
+- A class refused only for what it is built on gets no incident of its own; the error names it in a note. One cause
+  raises its own error, several raise one report of them all.
+- A refused class keeps its reason, and each later meld of it names it. Once it passes a check, it builds again and
+  its incident is resolved, a notched version that other classes use too (GitHub issues #522 and #544).
+
+The new `MeldExecutionError.late_bind_open` is True when a meld reached a class that another thread is still
+late-binding. A check passes such a class over, and its bind checks it.
+
 ## Packaging and documentation
 
 The guides "Link, pull, and choose permissions", "Registration" and "Overrides" say all of the above.
@@ -1379,11 +1403,16 @@ and how a cluster shares everything (GitHub issue #584).
 The README has a section on `purge`: it disposes what Melder holds for one target, it doesn't cascade, and what it leaves
 alone (GitHub issue #543).
 
-The internal-bind guard manifest holds 657 entries (639 at 0.2.8330): the new value records `ChangeRecord`
+The docstrings of `Conduit.validate_resolution`, of `MeldExecutionError` and of the internal marks, verdicts and
+`ValidateTransactionStrategy` say what a check looks at now, and so does the guide on governed change (GitHub issue
+#531).
+
+The internal-bind guard manifest holds 658 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts`, the frame's `RunningChecks`, the Aether's
 `StorageFolders` and its error `StorageFolderError`, the loader's `LoadCollisions`, the binding pipeline's
 `InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, the Crystallizer's
-`ModuleFinder`, `BorrowAllWay`, `LendingRule` and `ChangeLendingTransactionStrategy` joined it.
+`ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy` and `ValidateTransactionStrategy`
+joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8394.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8395.

@@ -196,7 +196,7 @@ def test_validate_resolution_opens_spell_broken_for_the_spell_its_run_finds_brok
     assert record.spellbook_id == world.book._id
     assert record.root_cause_code == "AMBIGUOUS_PROVIDER"
     assert record.summary.startswith(
-        f"'Mid' (spell_id {world.ids['Mid']}) is broken: validate_resolution() found it failing its structural check; "
+        f"'Mid' (spell_id {world.ids['Mid']}) is broken: validate_resolution() found it failing its check; "
     )
 
 

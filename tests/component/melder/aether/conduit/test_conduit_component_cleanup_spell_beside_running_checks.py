@@ -601,7 +601,7 @@ class _HeldBind:
 
 
 def test_nobody_waits_for_a_cleanup_that_waits() -> None:
-    """While a cleanup waits for one check, binds, first melds, warm melds and a check of the whole Book go through."""
+    """While a cleanup waits for one check, binds and melds go through, and a check of the Book takes its turn."""
     world = _World()
     warm = world.scope.meld(Early, override={"marker": 0})
     held = _HeldBind(world)
@@ -612,10 +612,12 @@ def test_nobody_waits_for_a_cleanup_that_waits() -> None:
     assert isinstance(world.scope.meld(UnusedToo), UnusedToo)
     child_id = world.root.bind(spell=EarlyChild, existence=Existence.many)
     assert isinstance(world.scope.meld(spell_id=child_id), EarlyChild)
-    world.root.validate_resolution()
+    # A check of the Book takes its turn after the late bind's check (GitHub #531), and doesn't wait for the cleanup.
+    checking = _on_another_thread(world.root.validate_resolution)
     assert world.cleanup_waits(), "the cleanup went on before the check had ended"
 
     assert held.finish() is None
+    assert checking.exception(timeout=20) is None
     world.assert_cleaned_up()
 
 

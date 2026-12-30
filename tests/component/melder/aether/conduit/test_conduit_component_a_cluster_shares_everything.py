@@ -311,15 +311,20 @@ def test_any_borrowed_copy_that_gives_a_second_provider_raises(way: str) -> None
     assert isinstance(b.meld(Painter).shape, Circle)
 
 
-def test_a_late_bind_of_its_own_keeps_the_provider_a_class_already_picked() -> None:
-    """Only a borrowed copy re-checks a single need: a member's own late bind changes nothing that works (D96)."""
+def test_a_late_bind_of_its_own_refuses_a_class_that_had_picked_a_provider() -> None:
+    """
+    A second provider of a single need refuses the class at its next meld, a member's own late bind too, as in a world
+    built fresh (GitHub #531). Until then only a borrowed copy re-checked a single need (D96).
+    """
     b = root("b", Painter, existence="many")
     b._spellbook.bind(spell=Circle, spellframe=Shape, existence="unique", permissions="create")
     assert isinstance(b.meld(Painter).shape, Circle)
 
     b.bind(spell=Square, spellframe=Shape, binding_name="square", existence="unique", permissions="create")
 
-    assert isinstance(b.meld(Painter).shape, Circle)
+    with pytest.raises(SpellbookValidationError) as raised:
+        b.meld(Painter)
+    assert "AMBIGUOUS_PROVIDER" in str(raised.value)
 
 
 def test_a_block_all_member_gives_what_it_whitelists_and_gets_what_the_others_give() -> None:

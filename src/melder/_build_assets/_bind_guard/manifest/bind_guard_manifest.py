@@ -14,9 +14,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8394"
-SOURCE_SHA256 = "6eb19f0564d66464c2894d9007dc947669f9c2a82f5872913d3e0ba95bbbabee"
-ENTRY_COUNT = 657
+BUILT_FOR_VERSION = "0.2.8395"
+SOURCE_SHA256 = "78172c03f17924855b0e69b714d18509a55e8aded218a11ab486e6a599556091"
+ENTRY_COUNT = 658
 
 ENTRIES = (
     ('melder.aether.aether', 'Aether'),
@@ -53,6 +53,7 @@ ENTRIES = (
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.transfer_ownership_transaction_strategy', 'TransferOwnershipTransactionStrategy'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.unelect_conduit_cluster_leader_transaction_strategy', 'UnelectConduitClusterLeaderTransactionStrategy'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.unlink_transaction_strategy', 'UnlinkTransactionStrategy'),
+    ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.validate_transaction_strategy', 'ValidateTransactionStrategy'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_manager', 'ChangeControlTransactionManager'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_mediator', 'TransactionMediator'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_session', 'TransactionSession'),

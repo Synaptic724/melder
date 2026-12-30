@@ -877,16 +877,17 @@ def test_a_passing_notch_keeps_both_verdicts_gated_until_its_direct_meld_resolve
     assert (record.status, record.resolved_by) == ("resolved", "validated")
 
 
-def test_validate_resolution_leaves_the_root_level_mark_of_a_notched_non_root_and_its_incident_open() -> None:
+def test_validate_resolution_passes_a_notched_non_root_and_resolves_its_incident() -> None:
     """
     Purpose:
-        The owner's choice pinned: `validate_resolution()` publishes root-level verdicts only for the structural roots
-        of the Book's graph, so it leaves the root-level mark of a notched version that has consumers gated, and the
-        version's `validation_required` incident open.
+        A check judges each marked class by itself, one that has consumers too, so it passes the notched version and
+        resolves its `validation_required` incident (GitHub #531). Until then the check wrote root-level verdicts for
+        the structural roots only, and left the version marked and its incident open (the owner's choice of
+        2026-12-15).
 
     Contract:
-        - After the notch and `lender.validate_resolution()`, Spanish's root-level verdict is still gated and its
-          incident still open.
+        - After the notch and `lender.validate_resolution()`, Spanish's spell and root verdicts are valid and its
+          incident is resolved as validated.
 
     Returns:
         None.
@@ -899,8 +900,10 @@ def test_validate_resolution_leaves_the_root_level_mark_of_a_notched_non_root_an
 
     verdicts = world.lender_book._spell_system_states.get_conduit_resolution_state(world.lender._id)
     assert verdicts is not None
-    assert verdicts.get_root_validity(spanish.spell_id) is SpellValidity.gated
-    assert _records(world.lender_book)[world.index.id].status == "open"
+    assert verdicts.get_spell_validity(spanish.spell_id) is SpellValidity.valid
+    assert verdicts.get_root_validity(spanish.spell_id) is SpellValidity.valid
+    record = _records(world.lender_book)[world.index.id]
+    assert (record.status, record.resolved_by) == ("resolved", "validated")
 
 
 def test_a_failed_incident_recording_becomes_a_note_on_the_broken_notchs_report(

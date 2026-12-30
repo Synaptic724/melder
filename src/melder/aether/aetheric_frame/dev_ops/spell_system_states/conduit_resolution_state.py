@@ -65,6 +65,9 @@ class ConduitResolutionState(Cleanable):
     -----------
     - diagnostics:
         System-level validation diagnostics scoped to this conduit.
+    - refusal reasons:
+        Why each refused spell is refused, keyed by spell_id. Copies that this state owns: they end with the
+        spell's verdict (valid, or forgotten) and with this state's cleanup.
 
     Dirty Tracking
     --------------
@@ -127,6 +130,7 @@ class ConduitResolutionState(Cleanable):
         "_spell_validity",
         "_root_validity",
         "_diagnostics",
+        "_spell_reasons",
         "_dirty",
         "_last_validated_at",
         "_last_change_reason",
@@ -176,6 +180,8 @@ class ConduitResolutionState(Cleanable):
         self._spell_validity: Dict[str, SpellValidity] = {}
         self._root_validity: Dict[str, SpellValidity] = {}
         self._diagnostics: List[SystemDiagnostic] = []
+        # Why each refused spell was refused: copies, kept with the verdict and ended with it.
+        self._spell_reasons: Dict[str, List[SystemDiagnostic]] = {}
         self._dirty: bool = False
         self._last_validated_at: Optional[float] = None
         self._last_change_reason: Optional[SpellStateChangeReason] = None
@@ -212,11 +218,14 @@ class ConduitResolutionState(Cleanable):
             self._spell_validity.clear()
             self._root_validity.clear()
             self._cleanup_diagnostics_locked()
+            for spell_id in list(self._spell_reasons):
+                self._drop_reasons_locked(spell_id)
             self._dirty = False
 
             del self._spell_validity
             del self._root_validity
             del self._diagnostics
+            del self._spell_reasons
             del self._last_validated_at
             del self._last_change_reason
             del self._conduit_id
@@ -314,6 +323,8 @@ class ConduitResolutionState(Cleanable):
 
         changed = False
         with self._lock:
+            if validity is SpellValidity.valid:
+                self._drop_reasons_locked(spell_id)
             had_entry = spell_id in self._spell_validity
             previous = self._spell_validity.get(spell_id, self._initial_validity)
             self._spell_validity[spell_id] = validity
@@ -371,6 +382,8 @@ class ConduitResolutionState(Cleanable):
             for spell_id, validity in validity_map.items():
                 if not spell_id or validity is None:
                     continue
+                if validity is SpellValidity.valid:
+                    self._drop_reasons_locked(spell_id)
                 previous = self._spell_validity.get(spell_id, self._initial_validity)
                 if spell_id not in self._spell_validity or previous is not validity:
                     changed = True
@@ -623,6 +636,7 @@ class ConduitResolutionState(Cleanable):
         if not spell_id:
             raise ValueError("spell_id cannot be empty.")
         with self._lock:
+            self._drop_reasons_locked(spell_id)
             had_spell_verdict = self._spell_validity.pop(spell_id, None) is not None
             had_root_verdict = self._root_validity.pop(spell_id, None) is not None
             forgotten = had_spell_verdict or had_root_verdict
@@ -633,6 +647,55 @@ class ConduitResolutionState(Cleanable):
     # ------------------------------------------------------------------ #
     # Diagnostics                                                        #
     # ------------------------------------------------------------------ #
+    def record_spell_reasons(self, spell_id: str, diagnostics: Sequence[SystemDiagnostic]) -> None:
+        """
+        Keep why one spell is refused, beside its verdict (GitHub #522).
+
+        Contract:
+            - Replaces the reasons kept for the spell with copies of `diagnostics`; a diagnostic is text, so a copy
+              holds no exception and no object of the program.
+            - They end with the verdict: a valid verdict, `forget_spell` and this state's cleanup drop them.
+
+        Args:
+            spell_id: The refused spell.
+            diagnostics: The error findings that refuse it.
+
+        Returns:
+            None.
+        """
+        self.check_cleaned()
+        clones = self._clone_diagnostics(diagnostics)
+        with self._lock:
+            self._drop_reasons_locked(spell_id)
+            self._spell_reasons[spell_id] = clones
+
+    def spell_reasons(self, spell_id: str) -> List[SystemDiagnostic]:
+        """
+        Return copies of why one spell is refused.
+
+        Args:
+            spell_id: The spell.
+
+        Returns:
+            List[SystemDiagnostic]: Copies of its kept reasons, the caller's to keep; empty when none are kept.
+        """
+        self.check_cleaned()
+        with self._lock:
+            return self._clone_diagnostics(self._spell_reasons.get(spell_id, ()))
+
+    def _drop_reasons_locked(self, spell_id: str) -> None:
+        """
+        Clean and forget the reasons kept for one spell. The caller holds this state's lock.
+
+        Args:
+            spell_id: The spell.
+
+        Returns:
+            None.
+        """
+        for diagnostic in self._spell_reasons.pop(spell_id, ()):
+            diagnostic.cleanup()
+
     def record_diagnostics(self, diagnostics: Sequence[SystemDiagnostic]) -> None:
         """
         Replace diagnostics if the incoming set differs by signature.
@@ -671,6 +734,26 @@ class ConduitResolutionState(Cleanable):
             self._cleanup_diagnostics_locked()
             self._diagnostics = self._clone_diagnostics(diagnostics)
             self.mark_dirty()
+
+    def copy_diagnostics(self) -> List[SystemDiagnostic]:
+        """
+        Return copies of the recorded diagnostics, which stay usable after a later pass replaces the originals.
+
+        Contract:
+            - The caller owns the copies and cleans them up.
+
+        Returns:
+            List[SystemDiagnostic]: A copy of each diagnostic, in order.
+
+        Raises:
+            RuntimeError: If the state is cleaned.
+
+        Threading:
+            Holds the state's lock while copying.
+        """
+        self.check_cleaned()
+        with self._lock:
+            return self._clone_diagnostics(self._diagnostics)
 
     def clear_diagnostics(self) -> None:
         """

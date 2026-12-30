@@ -1,25 +1,26 @@
 """
 Component tests: a check judges each class by itself and writes down what it finds.
 
-The validate_resolution bundle (GitHub #531 and #533). Today a check that fails writes its verdict for every class it
-looked at, keeps one list of reasons for each conduit, and leaves older verdicts standing. Each test pins one ticket's
-symptom, seen on 0.2.8393, as a strict xfail until the repair lands:
+The validate_resolution bundle (GitHub #531 and #533). Until #531 a failed check wrote its verdict for every class it
+looked at, kept one list of reasons for each conduit, and left older verdicts standing. Each test pins one ticket's
+symptom, seen on 0.2.8393 and repaired with #531:
 
-    - #522: a healthy class is refused together with a faulty one, and a refused class names its reason only once.
-    - #528: a late-bound faulty class passes `validate_resolution()` without a raise and without its incident.
-    - #544: a class refused once stays refused after its fault is repaired and the check passes.
+    - #522: a healthy class was refused together with a faulty one, and a refused class named its reason once.
+    - #528: a late-bound faulty class passed `validate_resolution()` without a raise and without its incident.
+    - #544: a class refused once stayed refused after its fault is repaired and the check passes.
 
 The faulty class is a unique that needs a unique_per_conduit, which only the full check finds. Preconditions raise
-RuntimeError, so a strict xfail (raises=AssertionError) never hides a world that was not set up as the test says.
+RuntimeError, so a world that was not set up as the test says reads apart from a broken contract.
 """
 
 import re
 from collections.abc import Iterator
-from typing import List
+from typing import List, Protocol, Set
 
 import pytest
 
 from melder.aether.aether import Aether
+from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status import IncidentStatus
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spellbook import Spellbook
@@ -170,7 +171,7 @@ def _given(observed: object, expected: object, what: str) -> None:
         what: The precondition, for the message.
 
     Raises:
-        RuntimeError: When `observed` is not `expected` - never AssertionError, so a strict xfail cannot absorb it.
+        RuntimeError: When `observed` is not `expected` - never AssertionError, so it reads apart from a broken contract.
     """
     if observed != expected:
         raise RuntimeError(f"precondition failed - {what}: expected {expected!r}, got {observed!r}")
@@ -194,8 +195,6 @@ def _faulty_world(frame: str) -> Conduit:
     return root
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="GitHub #522: a failed full check writes its verdict for every class it looked at")
 def test_522_a_healthy_class_melds_after_the_faulty_one_beside_it_is_refused() -> None:
     """Shelf, taken by Both beside the faulty Wide, is built after Both is refused."""
     root = _faulty_world("judge-522-meld")
@@ -208,8 +207,7 @@ def test_522_a_healthy_class_melds_after_a_check_of_a_faulty_book() -> None:
     """
     Shelf is built after `validate_resolution()` has checked the Book with the faulty Wide in it.
 
-    Passes on 0.2.8393, where the check writes this fault down without raising. A repair that raises over Wide must
-    keep it passing.
+    The check raises over Wide (#528), and Shelf, which has no fault, still melds.
     """
     root = _faulty_world("judge-522-check")
     try:
@@ -220,8 +218,6 @@ def test_522_a_healthy_class_melds_after_a_check_of_a_faulty_book() -> None:
     assert _refusal("meld Shelf", root, Shelf) == "built", "the check refused a healthy class"
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="GitHub #522: a refused class's reasons are kept once for each conduit, not with its verdict")
 def test_522_a_refused_class_names_its_reason_at_every_meld() -> None:
     """The second refusal of Wide names the reason the first one named."""
     root = _faulty_world("judge-522-reason")
@@ -233,8 +229,6 @@ def test_522_a_refused_class_names_its_reason_at_every_meld() -> None:
     assert set(_codes(first)) <= set(_codes(second)), f"the second refusal gives no reason: {second[:200]}"
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="GitHub #528: the check writes a fault's verdict without raising or recording its incident")
 def test_528_the_check_raises_for_a_late_bound_faulty_class_and_records_its_incident() -> None:
     """`validate_resolution()` raises over Wide, bound after conjure, and Wide gets its broken-spell incident."""
     root = _root("judge-528")
@@ -251,8 +245,6 @@ def test_528_the_check_raises_for_a_late_bound_faulty_class_and_records_its_inci
     assert (raised, "spell_broken" in kinds) == (True, True), f"raised={raised}, incidents of Wide={kinds}"
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="GitHub #544: a check writes no new verdict for a refused class that others stand on")
 def test_544_a_class_refused_at_a_meld_works_after_its_fault_is_repaired_and_checked() -> None:
     """Wide, refused over a unique_per_conduit part, and Top on it are built once the part is bound as a unique."""
     root = _root("judge-544")
@@ -266,3 +258,91 @@ def test_544_a_class_refused_at_a_meld_works_after_its_fault_is_repaired_and_che
 
     built = (_refusal("meld Wide", root, Wide), _refusal("meld Top", root, Top))
     assert built == ("built", "built"), "the refusal outlives the repair and the check that passed"
+
+
+def test_531_a_check_resolves_the_incident_of_a_class_that_passes_again() -> None:
+    """Wide's broken-spell incident, opened by a failed check, is resolved by the check that passes after a repair."""
+    root = _root("judge-531-incident")
+    narrow = _late(root, Narrow, Existence.unique_per_conduit)
+    wide = _late(root, Wide, Existence.unique)
+    lineage = root._spellbook.find_spell_by_spell_id(wide).spell_index.id
+    with pytest.raises(SpellbookValidationError):
+        root.validate_resolution()
+    opened = [record.kind for record in root._list_incidents(IncidentStatus.open) if record.spell_index_id == lineage]
+    _given("spell_broken" in opened, True, "the failed check opens Wide's incident")
+    root.cleanup_spell(spell_id=narrow)
+    _late(root, Narrow, Existence.unique)
+
+    root.validate_resolution()
+
+    left = [record.kind for record in root._list_incidents(IncidentStatus.open) if record.spell_index_id == lineage]
+    assert left == [], f"incidents still open after the check that passed: {left}"
+
+
+class Unfilled(Protocol):
+    """A contract that nothing provides."""
+
+
+class Gathers:
+    """Takes a list of Unfilled, which stays empty."""
+
+    def __init__(self, parts: List[Unfilled]) -> None:
+        """
+        Keep how many parts came.
+
+        Args:
+            parts: The providers of Unfilled.
+        """
+        self.count = len(parts)
+
+
+class Bystander:
+    """Bound late, and read by nothing."""
+
+
+def test_531_a_check_keeps_the_findings_of_classes_it_did_not_check() -> None:
+    """Gathers' warning from conjure stays on the conduit's state after a check that judges only another class."""
+    book = Spellbook(aetheric_frame="judge-531-findings")
+    book.configure_aether_frame(system_state="dynamic", system_caching_enabled=False,
+                                disposal=None, disposal_method_names=None)
+    book.bind(spell=Gathers, existence=Existence.many)
+    root = book.conjure(name="judge-531-findings")
+    _given("collection_socket_no_providers" in _finding_codes(root), True, "conjure warns about the empty list")
+    _late(root, Bystander, Existence.many)
+
+    root.validate_resolution()
+
+    assert "collection_socket_no_providers" in _finding_codes(root), "the check dropped an unchecked class's finding"
+
+
+def test_531_a_check_leaves_a_definition_alone() -> None:
+    """A definition, which nothing builds, takes no check: Wide bound as one raises nothing."""
+    root = _root("judge-531-definition")
+    _late(root, Narrow, Existence.unique_per_conduit)
+    root.bind(spell=Wide, existence=Existence.unique, permissions="create", resolvable=False)
+
+    root.validate_resolution()
+
+
+def test_531_a_check_inside_a_bind_window_runs_in_that_window() -> None:
+    """The thread that holds the Book's bind window checks in it, instead of waiting for its own claim."""
+    root = _root("judge-531-window")
+
+    with root._spellbook.transaction("bind"):
+        state = root.validate_resolution()
+
+    assert state is root.get_resolution_state()
+
+
+def _finding_codes(root: Conduit) -> Set[str]:
+    """
+    Return the codes of the findings on the conduit's resolution state.
+
+    Args:
+        root: The conduit.
+
+    Returns:
+        Set[str]: The codes.
+    """
+    state = root.get_resolution_state()
+    return set() if state is None else {diagnostic.code for diagnostic in state.list_diagnostics()}

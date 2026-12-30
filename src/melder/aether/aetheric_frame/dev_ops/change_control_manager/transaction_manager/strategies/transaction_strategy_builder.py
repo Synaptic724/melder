@@ -40,6 +40,9 @@ from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_man
 from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.conjure_transaction_strategy import (
     ConjureTransactionStrategy,
 )
+from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.validate_transaction_strategy import (
+    ValidateTransactionStrategy,
+)
 from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.add_spell_or_index_to_contract_transaction_strategy import (
     AddSpellOrIndexToContractTransactionStrategy,
 )
@@ -402,6 +405,7 @@ class TransactionStrategyBuilder:
         """
         self.register_strategy(ChangeTransactionType.BIND, BindTransactionStrategy)
         self.register_strategy(ChangeTransactionType.CONJURE, ConjureTransactionStrategy)
+        self.register_strategy(ChangeTransactionType.VALIDATE, ValidateTransactionStrategy)
         self.register_strategy(ChangeTransactionType.LINK, LinkTransactionStrategy)
         self.register_strategy(
             ChangeTransactionType.CLUSTER_LINK,

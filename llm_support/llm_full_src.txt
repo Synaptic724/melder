@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 32c76bbca17ce7684560e71d51390c504cf295cf5d21befab11200336b6f8b8d
-FILE COUNT: 607
+SOURCE FINGERPRINT: 5838925998775757f5387239049cfa9f687650f7dd09665a87f30f73cd51f040
+FILE COUNT: 608
 
 ================================================================================
 BEGIN FILE: src/melder/__architecture__.py
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 6ac217b451819dbe730fd872cd1be58fea46faf3e932b5d66d482a115ef7e028
+CONTENT SHA256: 7d0c5b15d2c8f9d791298f46279527092c8bd817b9b31194d50e3e8f5c6e3b02
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8394"
+__version__ = "0.2.8395"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -21149,7 +21149,7 @@ END FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transa
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/transaction_strategy_builder.py
-CONTENT SHA256: fb8ff988f1d67502ab58420a7820abe7b42baba3c7f7cb98fd669aea06f9febf
+CONTENT SHA256: d2783a8bd268a9b98a8fcab8f47425910cb6e9f44fd5235880bc05e40eb84039
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -21193,6 +21193,9 @@ from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_man
 )
 from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.conjure_transaction_strategy import (
     ConjureTransactionStrategy,
+)
+from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.validate_transaction_strategy import (
+    ValidateTransactionStrategy,
 )
 from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.add_spell_or_index_to_contract_transaction_strategy import (
     AddSpellOrIndexToContractTransactionStrategy,
@@ -21556,6 +21559,7 @@ class TransactionStrategyBuilder:
         """
         self.register_strategy(ChangeTransactionType.BIND, BindTransactionStrategy)
         self.register_strategy(ChangeTransactionType.CONJURE, ConjureTransactionStrategy)
+        self.register_strategy(ChangeTransactionType.VALIDATE, ValidateTransactionStrategy)
         self.register_strategy(ChangeTransactionType.LINK, LinkTransactionStrategy)
         self.register_strategy(
             ChangeTransactionType.CLUSTER_LINK,
@@ -22519,8 +22523,172 @@ class UnlinkTransactionStrategy(TransactionStrategy):
 END FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/unlink_transaction_strategy.py
 ================================================================================
 ================================================================================
+BEGIN FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/validate_transaction_strategy.py
+CONTENT SHA256: 6202ca095d4113573ae422abdd3007de06ae6d47a2bd3aa38dc31e691e613402
+SOURCE ENCODING: utf-8
+================================================================================
+from typing import TYPE_CHECKING, Dict, Optional
+
+from melder.aether.aetheric_frame.dev_ops.devops_information_registry import (
+    DevopsInformationRegistry,
+)
+from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.transaction_strategy import (
+    TransactionStrategy,
+)
+from melder.aether.aetheric_frame.dev_ops.devops_identity import (
+    DevopsIdentity,
+)
+from melder.aether.aetheric_frame.dev_ops.change_control_manager.embargo_manager.embargo_manager import (
+    ClaimMode,
+)
+
+if TYPE_CHECKING:
+    from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_manager import (
+        ChangeControlTransactionManager,
+    )
+
+
+class ValidateTransactionStrategy(TransactionStrategy):
+    """
+    Validate transaction resolver (the check of one Spellbook).
+
+    Purpose:
+        Resolve one spellbook `VALIDATE` request - the check behind `Conduit.validate_resolution()`, and the structural
+        compile of a late bind - into the normalized change-control plan, so that a check is admitted through the
+        mediator instead of running beside the changes it judges (GitHub #531).
+
+    Contract:
+        - A check claims the owning spellbook EXCLUSIVE, as `CONJURE` does, so bind, notch, transfer, link and every
+          other spellbook-level transaction waits for it, and it waits for them; two checks of one Book run one after the
+          other, while checks of different Books run in parallel (disjoint scope keys).
+        - A check also claims the Book's check scope EXCLUSIVE, and a late bind's compile (`beside_binds` in the
+          metadata) claims only that scope, SHARED: a check and a compile wait for each other, while binds, staging and
+          index moves go on beside a compile.
+        - No conduit, ward or cluster scope is claimed: a check changes verdicts and reasons, not the wiring.
+        - Melds take no transaction: the check holds each class as a meld does while it judges it.
+        - Envelope-only: the check runs inside the held window; this strategy never reaches into the Spellbook runtime.
+
+    Threading:
+        Stateless class-level strategy; concurrency is owned by the mediator and the scope claim this plan requests.
+
+    Registration:
+        MELDER KERNEL - guarded. Registered as a CLASS in the transaction family; never instantiated and never
+        bindable.
+
+    Subsystem Context:
+        The `validate` member of the transaction family: the one member that judges the graph instead of changing it.
+
+    System Context:
+        A check that ran beside changes rebuilt classes that others were using, failed beside binds and waited on melds
+        forever (GitHub #392, #502, #503). The claim on the Book keeps changes and other checks out; the per-class holds
+        keep melds safe.
+
+    AGENT_ACCESS: internal
+
+    AGENT_PURPOSE:
+        access: internal. Validate transaction resolver (the check of one Spellbook).
+        Melder kernel machinery: read it to understand the runtime, do not drive it directly.
+    """
+
+    @classmethod
+    def build_start_plan(
+            cls,
+            *,
+            transaction_manager: "ChangeControlTransactionManager",
+            devops_information_registry: DevopsInformationRegistry,
+            identity: DevopsIdentity,
+            metadata: Dict[str, object],
+    ) -> Dict[str, object]:
+        """
+        Build the change-control request inputs for one check.
+
+        Contract:
+            - Resolves the owning spellbook id from metadata, falling back to the submitter identity owner id.
+            - A check claims the owning spellbook and its check scope, both EXCLUSIVE.
+            - With `beside_binds`, claims only the check scope, SHARED, and names no spellbook on the request: a named
+              one would add an exclusive claim on the Book.
+            - Claims nothing else and hashes nothing.
+
+        Args:
+            transaction_manager: The change-control transaction manager, which makes the scope key.
+            devops_information_registry: Not used by a check.
+            identity: The Book's DevOps identity, the submitter.
+            metadata: The caller's metadata; `spellbook_id` and `beside_binds` are read.
+
+        Returns:
+            Dict[str, object]: The request inputs.
+        """
+        del devops_information_registry
+        spellbook_id = metadata.get("spellbook_id")
+        if not isinstance(spellbook_id, str) or not spellbook_id:
+            spellbook_id = identity.owner_id
+
+        check_scope = transaction_manager.make_scope_key_spellbook_check(spellbook_id)
+        claims: Dict[str, ClaimMode]
+        if metadata.get("beside_binds"):
+            claims = {check_scope: ClaimMode.SHARED}
+            claimed_book: Optional[str] = None
+        else:
+            claims = {transaction_manager.make_scope_key_spellbook(spellbook_id): ClaimMode.EXCLUSIVE,
+                      check_scope: ClaimMode.EXCLUSIVE}
+            claimed_book = spellbook_id
+
+        normalized_metadata = dict(metadata)
+        normalized_metadata["transaction_identity"] = identity.describe()
+        normalized_metadata["spellbook_id"] = spellbook_id
+        normalized_metadata["affected_identity_keys"] = ((identity.owner_kind, identity.owner_id),)
+
+        return {
+            "initiator_conduit_id": f"spellbook:{spellbook_id}",
+            "spellbook_id": claimed_book,
+            "conduit_ids": tuple(),
+            "scope_keys": tuple(sorted(claims)),
+            "scope_claims": tuple(sorted((scope_key, mode.wire_value) for scope_key, mode in claims.items())),
+            "scope_hashes": tuple(),
+            "binding_keys": tuple(),
+            "contract_keys": tuple(),
+            "granted_capabilities": ("validate",),
+            "required_capabilities": ("validate",),
+            "metadata": normalized_metadata,
+        }
+
+    @staticmethod
+    def on_start(*, devops_information_registry: DevopsInformationRegistry, identity: DevopsIdentity,
+                 metadata: Dict[str, object]) -> None:
+        """
+        A check needs no start-side effects.
+
+        Args:
+            devops_information_registry: Not used.
+            identity: The submitter.
+            metadata: The request's metadata.
+
+        Returns:
+            None.
+        """
+        return None
+
+    @staticmethod
+    def on_end(*, devops_information_registry: DevopsInformationRegistry, identity: DevopsIdentity,
+               metadata: Dict[str, object]) -> None:
+        """
+        A check needs no end-side effects: it writes its own verdicts while it runs.
+
+        Args:
+            devops_information_registry: Not used.
+            identity: The submitter.
+            metadata: The request's metadata.
+
+        Returns:
+            None.
+        """
+        return None
+================================================================================
+END FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/validate_transaction_strategy.py
+================================================================================
+================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_manager.py
-CONTENT SHA256: 8e80d5872b710d72dc3bbb1d2fa017be940930138c7632f1f0e2f1e19a4a8785
+CONTENT SHA256: 5f19bd897691888bb1287a8fb364409681a63808f25f8fa938725dbd90f2e677
 SOURCE ENCODING: utf-8
 ================================================================================
 import time
@@ -22844,6 +23012,26 @@ class ChangeControlTransactionManager(Cleanable):
             raise ValueError("spellbook_id cannot be empty")
         return f"scope:spellbook:{spellbook_id}"
 
+    def make_scope_key_spellbook_check(self, spellbook_id: str) -> str:
+        """
+        Build the scope key that keeps a Book's checks and its late binds' compiles apart (GitHub #531).
+
+        A check claims it exclusively and a late bind's compile shares it, so neither runs beside the other, while the
+        changes that claim only the Book go on beside a compile.
+
+        Args:
+            spellbook_id: The Book's id.
+
+        Returns:
+            str: Scope key in the form `"scope:check:spellbook:<id>"`.
+
+        Raises:
+            ValueError: If the id is empty.
+        """
+        if not spellbook_id:
+            raise ValueError("spellbook_id cannot be empty")
+        return f"scope:check:spellbook:{spellbook_id}"
+
     def make_scope_key_identity(
             self,
             *,
@@ -23148,7 +23336,7 @@ END FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transa
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_mediator.py
-CONTENT SHA256: f56141b5c97a97dbf5a4d6e56c22fd8079fd86224cf24663554fb4684354fd20
+CONTENT SHA256: a730265ec047d6022b8fea579f15a1faf5914c91451d25c59d70ecd226be6429
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -23233,7 +23421,8 @@ class TransactionMediator(Cleanable):
           (patch incidents_and_change_records_2026_12_15): written through the
           injected `record_change_fn` after the strategy's `on_end`, on every
           exit path, with outcome `committed`, `aborted` or `failed`. A refused
-          admission, a nested leave and a session that never ends write none.
+          admission, a nested leave and a session that never ends write none,
+          and neither does a check (`VALIDATE`), which changes nothing.
 
     Threading:
         - Shared mediator state is guarded by an internal `RLock`.
@@ -24287,7 +24476,7 @@ class TransactionMediator(Cleanable):
             try:
                 self._dispatch_strategy_on_end(session)
             finally:
-                # Runs even when on_end raises: every root end leaves its record.
+                # Runs even when on_end raises: every root end of a change leaves its record.
                 self._write_change_record(session, outcome)
 
     def _write_change_record(self, session: TransactionSession, outcome: str) -> None:
@@ -24301,6 +24490,9 @@ class TransactionMediator(Cleanable):
 
         Contract:
             - No writer (`record_change_fn=None`): writes nothing.
+            - A check (`VALIDATE`) writes nothing: a record stands for a change,
+              and a check of the Book, or a late bind's compile inside one,
+              changes nothing.
             - Otherwise builds the record from the session
               (`_change_record_for`) and hands it to the writer; whatever the
               writer raises propagates.
@@ -24323,6 +24515,9 @@ class TransactionMediator(Cleanable):
                 cleaned ChangeControlManager raises RuntimeError).
         """
         if self._record_change is None:
+            return
+        # A check changes nothing, so it leaves no change record (GitHub #531).
+        if session.request.request_type is ChangeTransactionType.VALIDATE:
             return
         self._record_change(self._change_record_for(session, outcome))
 
@@ -25351,7 +25546,7 @@ END FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transa
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_request/transaction_request.py
-CONTENT SHA256: f1e5a3683d712dda7cd5f70425ebf28cd273e683b2afaa375bebb6f79bc367eb
+CONTENT SHA256: 77286bcd536dbbfef14ef4c0adb506ced2a74eb5cc0124ccd92d77d66b76878b
 SOURCE ENCODING: utf-8
 ================================================================================
 from dataclasses import dataclass, field
@@ -25398,7 +25593,8 @@ class ChangeTransactionType(StrEnum):
         builder maps each to its `TransactionStrategy`, and the mediator/embargo
         path normalizes and matches on these names. The set is exactly the
         structural mutations the DGR admits - bind/conjure, the link and cluster
-        family, transfer/notch, and the index/contract verbs.
+        family, transfer/notch, the index/contract verbs, and the check of a Book (`validate`), which changes verdicts
+        and reasons and is admitted here so that it never runs beside a change (GitHub #531).
 
     System Context:
         This enum is the closed list of "things that can change the graph under
@@ -25432,6 +25628,7 @@ class ChangeTransactionType(StrEnum):
     UNELECT_CONDUIT_CLUSTER_LEADER = "UNELECT_CONDUIT_CLUSTER_LEADER"
     CLUSTER_JOIN = "CLUSTER_JOIN"
     CLUSTER_LEAVE = "CLUSTER_LEAVE"
+    VALIDATE = "VALIDATE"
 
     @classmethod
     def _missing_(cls, value: object) -> Optional[ChangeTransactionType]:
@@ -34383,7 +34580,7 @@ END FILE: src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/dev_ops/spell_system_states/conduit_resolution_state.py
-CONTENT SHA256: 5a3a76ca85e409eb53af099f8448d9e316e447fe54217205287982d4542308da
+CONTENT SHA256: b1baeef04803362950a194fd8a8873d350ac87d378089d1953ae9758ee1b85d4
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -34453,6 +34650,9 @@ class ConduitResolutionState(Cleanable):
     -----------
     - diagnostics:
         System-level validation diagnostics scoped to this conduit.
+    - refusal reasons:
+        Why each refused spell is refused, keyed by spell_id. Copies that this state owns: they end with the
+        spell's verdict (valid, or forgotten) and with this state's cleanup.
 
     Dirty Tracking
     --------------
@@ -34515,6 +34715,7 @@ class ConduitResolutionState(Cleanable):
         "_spell_validity",
         "_root_validity",
         "_diagnostics",
+        "_spell_reasons",
         "_dirty",
         "_last_validated_at",
         "_last_change_reason",
@@ -34564,6 +34765,8 @@ class ConduitResolutionState(Cleanable):
         self._spell_validity: Dict[str, SpellValidity] = {}
         self._root_validity: Dict[str, SpellValidity] = {}
         self._diagnostics: List[SystemDiagnostic] = []
+        # Why each refused spell was refused: copies, kept with the verdict and ended with it.
+        self._spell_reasons: Dict[str, List[SystemDiagnostic]] = {}
         self._dirty: bool = False
         self._last_validated_at: Optional[float] = None
         self._last_change_reason: Optional[SpellStateChangeReason] = None
@@ -34600,11 +34803,14 @@ class ConduitResolutionState(Cleanable):
             self._spell_validity.clear()
             self._root_validity.clear()
             self._cleanup_diagnostics_locked()
+            for spell_id in list(self._spell_reasons):
+                self._drop_reasons_locked(spell_id)
             self._dirty = False
 
             del self._spell_validity
             del self._root_validity
             del self._diagnostics
+            del self._spell_reasons
             del self._last_validated_at
             del self._last_change_reason
             del self._conduit_id
@@ -34702,6 +34908,8 @@ class ConduitResolutionState(Cleanable):
 
         changed = False
         with self._lock:
+            if validity is SpellValidity.valid:
+                self._drop_reasons_locked(spell_id)
             had_entry = spell_id in self._spell_validity
             previous = self._spell_validity.get(spell_id, self._initial_validity)
             self._spell_validity[spell_id] = validity
@@ -34759,6 +34967,8 @@ class ConduitResolutionState(Cleanable):
             for spell_id, validity in validity_map.items():
                 if not spell_id or validity is None:
                     continue
+                if validity is SpellValidity.valid:
+                    self._drop_reasons_locked(spell_id)
                 previous = self._spell_validity.get(spell_id, self._initial_validity)
                 if spell_id not in self._spell_validity or previous is not validity:
                     changed = True
@@ -35011,6 +35221,7 @@ class ConduitResolutionState(Cleanable):
         if not spell_id:
             raise ValueError("spell_id cannot be empty.")
         with self._lock:
+            self._drop_reasons_locked(spell_id)
             had_spell_verdict = self._spell_validity.pop(spell_id, None) is not None
             had_root_verdict = self._root_validity.pop(spell_id, None) is not None
             forgotten = had_spell_verdict or had_root_verdict
@@ -35021,6 +35232,55 @@ class ConduitResolutionState(Cleanable):
     # ------------------------------------------------------------------ #
     # Diagnostics                                                        #
     # ------------------------------------------------------------------ #
+    def record_spell_reasons(self, spell_id: str, diagnostics: Sequence[SystemDiagnostic]) -> None:
+        """
+        Keep why one spell is refused, beside its verdict (GitHub #522).
+
+        Contract:
+            - Replaces the reasons kept for the spell with copies of `diagnostics`; a diagnostic is text, so a copy
+              holds no exception and no object of the program.
+            - They end with the verdict: a valid verdict, `forget_spell` and this state's cleanup drop them.
+
+        Args:
+            spell_id: The refused spell.
+            diagnostics: The error findings that refuse it.
+
+        Returns:
+            None.
+        """
+        self.check_cleaned()
+        clones = self._clone_diagnostics(diagnostics)
+        with self._lock:
+            self._drop_reasons_locked(spell_id)
+            self._spell_reasons[spell_id] = clones
+
+    def spell_reasons(self, spell_id: str) -> List[SystemDiagnostic]:
+        """
+        Return copies of why one spell is refused.
+
+        Args:
+            spell_id: The spell.
+
+        Returns:
+            List[SystemDiagnostic]: Copies of its kept reasons, the caller's to keep; empty when none are kept.
+        """
+        self.check_cleaned()
+        with self._lock:
+            return self._clone_diagnostics(self._spell_reasons.get(spell_id, ()))
+
+    def _drop_reasons_locked(self, spell_id: str) -> None:
+        """
+        Clean and forget the reasons kept for one spell. The caller holds this state's lock.
+
+        Args:
+            spell_id: The spell.
+
+        Returns:
+            None.
+        """
+        for diagnostic in self._spell_reasons.pop(spell_id, ()):
+            diagnostic.cleanup()
+
     def record_diagnostics(self, diagnostics: Sequence[SystemDiagnostic]) -> None:
         """
         Replace diagnostics if the incoming set differs by signature.
@@ -35059,6 +35319,26 @@ class ConduitResolutionState(Cleanable):
             self._cleanup_diagnostics_locked()
             self._diagnostics = self._clone_diagnostics(diagnostics)
             self.mark_dirty()
+
+    def copy_diagnostics(self) -> List[SystemDiagnostic]:
+        """
+        Return copies of the recorded diagnostics, which stay usable after a later pass replaces the originals.
+
+        Contract:
+            - The caller owns the copies and cleans them up.
+
+        Returns:
+            List[SystemDiagnostic]: A copy of each diagnostic, in order.
+
+        Raises:
+            RuntimeError: If the state is cleaned.
+
+        Threading:
+            Holds the state's lock while copying.
+        """
+        self.check_cleaned()
+        with self._lock:
+            return self._clone_diagnostics(self._diagnostics)
 
     def clear_diagnostics(self) -> None:
         """
@@ -36450,7 +36730,7 @@ END FILE: src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_sys
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py
-CONTENT SHA256: cc7b1a66ce2f286e2a8722ea0c60ee30d990472fc173204c376cc97be5723ae1
+CONTENT SHA256: 8b9c7c05f37412343fc04ffd984ecf65df2b4f47cda509f219b79f18251384e5
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -38487,6 +38767,88 @@ class SpellSystemStates(Cleanable):
         if state is None:
             return
         state.clear_dirty(validated_at)
+
+    def mark_readers_of_change(
+            self,
+            *,
+            spellbook_id: str,
+            arrived_keys: Iterable[str],
+            departed_keys: Iterable[str],
+            changed_index_ids: Iterable[str],
+            visible_spell_ids: Container[str],
+    ) -> Set[str]:
+        """
+        Mark every class of one Book that a class arriving or leaving can break or free, and what is built on it.
+
+        Purpose:
+            One place works out what a change touches, from what arrived and what left, so that no operation picks its
+            own marks and misses a reader (GitHub #385, #386, #210, #541; design #531).
+
+        Contract:
+            - The readers are the Book's watchers of an arrived address name (collections, waiting inputs and classes
+              resolved to one provider) and of a departed one (classes refused over several providers, collections),
+              and the classes the Book sees built on a changed class itself, by edge or SpellContract.
+            - Above a reader the Book owns, everything built on it is marked too, in any Book; above a borrowed
+              reader, only what the Book sees: a borrower's change doesn't re-judge its lender's classes.
+            - A reader that this Book owns is gated, so it runs its structural phases again, unless it is one of the
+              changed classes itself, which was just compiled; every reader's verdicts are retired, in every conduit
+              that holds one, so its next meld or check judges it anew.
+
+        Args:
+            spellbook_id:
+                The Book that saw the change.
+            arrived_keys:
+                Address names (frame names, class names under a frame) that gained a class.
+            departed_keys:
+                Address names that lost one.
+            changed_index_ids:
+                The indexes of the classes that arrived or left.
+            visible_spell_ids:
+                The spell_ids that the Book sees, its own and borrowed.
+
+        Returns:
+            Set[str]:
+                The indexes marked.
+
+        Raises:
+            RuntimeError: If the registry has been cleaned.
+
+        Threading:
+            Runs under the registry lock; the walk reads each state's reverse edges under that state's lock.
+        """
+        self.check_cleaned()
+        arrived = {key for key in arrived_keys if key}
+        departed = {key for key in departed_keys if key}
+        changed = {index_id for index_id in changed_index_ids if index_id}
+        with self._lock:
+            self.check_cleaned()
+            book_index = self._collection_dependents_by_spellbook.get(spellbook_id, {})
+            readers: Set[str] = set()
+            for key in arrived:
+                readers.update(book_index.get(key, ()))
+                readers.update(book_index.get(self._single_need_watch + key, ()))
+            for key in departed:
+                readers.update(book_index.get(key, ()))
+                readers.update(book_index.get(self._ambiguous_need_watch + key, ()))
+            edge_reached, contract_reached = self._walk_dependents_locked(changed, visible_spell_ids)
+            readers.update(edge_reached, contract_reached)
+            owned = {index_id for index_id in readers
+                     if self._index_owner_spellbook_id.get(index_id) == spellbook_id}
+            above_owned_edges, above_owned_contracts = self._walk_dependents_locked(owned)
+            above_edges, above_contracts = self._walk_dependents_locked(readers - owned, visible_spell_ids)
+            marked: Set[str] = set()
+            for index_id in readers | above_owned_edges | above_owned_contracts | above_edges | above_contracts:
+                state = self._states_by_index_id.get(index_id)
+                if state is None:
+                    continue
+                if (index_id in readers and index_id not in changed
+                        and self._index_owner_spellbook_id.get(index_id) == spellbook_id):
+                    state.mark_dependency_change(change_reason=SpellStateChangeReason.dependencies_changed)
+                self._forget_resolution_verdicts_locked(
+                    state.current_spell_id, lineage_id=index_id,
+                    change_reason=SpellStateChangeReason.dependencies_changed)
+                marked.add(index_id)
+            return marked
 
     def mark_collection_dependents_dirty(
             self,
@@ -49326,13 +49688,13 @@ END FILE: src/melder/aether/aetheric_mediator/unwind_conflict_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit.py
-CONTENT SHA256: d792fb9728ea5d48c2d60face43b7a59b346b157fd6e109deac6845674134068
+CONTENT SHA256: e29a4562b97931ba5bba5ad880cef26ffa44d5869ee2216fe795d0e5e85ea45a
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
 import time
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from contextlib import contextmanager
 from types import ModuleType, TracebackType
 from typing import (
@@ -49383,6 +49745,7 @@ from melder.aether.aetheric_frame.dev_ops.devops_identity import (
 from melder.aether.spellbook.bind.scan import Scan
 from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason import SpellStateChangeReason
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
 # Incidents and change records (patch incidents_and_change_records_2026_12_15, 0.2.8335): the agent lookup, the
 # batch check, `validate_resolution()`'s incidents and `cleanup_spell`'s own change record.
 from melder.aether.aetheric_frame.dev_ops.change_control_manager.change_record.change_record import ChangeRecord
@@ -49390,15 +49753,20 @@ from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_manager impo
 from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status import IncidentStatus
 from melder.aether.aetheric_frame.dev_ops.risk_manager.risk_manager import RiskManager
 from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
+from melder.utilities.custom_exceptions.meld_execution_error import MeldExecutionError
 from melder.utilities.synchronization.creation_gate import CreationGate
 if TYPE_CHECKING:
     from melder.nexus.nexus import Nexus
+    from melder.aether.spellbook.spell_compiler.system.system_diagnostic import SystemDiagnostic
     from melder.aether.aetheric_frame.aetheric_frame import AethericFrame
     from melder.aether.aetheric_frame.conduit_cloud import ConduitCloud
     from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_mediator import (
         TransactionMediator,
     )
     from melder.aether.spellbook.spell import Spell
+    from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states import (
+        SpellSystemStates,
+    )
     from melder.aether.spellbook.bind.spell_index import SpellIndex
     from melder.aether.spellbook.existence.managed_spell_mode import ManagedSpellMode
     from melder.aether.spellbook.spellbook import Spellbook
@@ -57026,47 +57394,47 @@ class Conduit(Cleanable):
         """
         Public API
 
-        Run structural and conduit-scoped resolution validation, then return the state.
+        Check every class of this conduit's Book that is marked or broken, then return the conduit's state.
 
         Purpose:
-            Provide an explicit preflight validation hook after linking or
-            contracting spells so callers (including AI users) can check
-            readiness before performing work.
+            An explicit check after changes (binds, notches, cleanups, transfers, links, contracts), so callers,
+            including AI users, can see what is broken before they use it.
+
         Contract:
-            - When refresh_structural is True, runs structural phases (1-4) first.
-            - Always runs resolution phases (5-7) for this conduit scope.
-            - Returns the conduit-scoped resolution state after validation.
-            - A producer of incidents (Settled Choice 8 of patch
-              incidents_and_change_records_2026_12_15, 0.2.8335): when the
-              structural run raises SpellbookValidationError in a dynamic frame,
-              each spell of that error opens or refreshes its lineage's
-              `spell_broken` incident, in order - found by "validate_resolution",
-              pinned to the lineage's owner Book (the spell's own Book when the
-              registry records no owner), naming the resolution conduit
-              (the root's for a lesser conduit) and the dependents waiting for a
-              check in their own Book (`_record_broken_spells`) - and the same
-              error object is re-raised, with no first line added. What it runs
-              is unchanged; verdicts that leave a spell with nothing to check
-              resolve its incident as any check's do.
+            - Runs inside the Book's `VALIDATE` transaction where the frame lets the Book change, so it waits for
+              conjure, binds, notches, transfers and another check of the Book, and they wait for it (GitHub #531).
+            - Checks each class that a change marked or an earlier check refused, what it is built on first, one at
+              a time, each held as a meld holds it; melds of other classes go on. A class that is neither is left
+              alone, and in an automatic frame, where nothing can change, that is every class.
+            - With `refresh_structural`, each of those classes runs its structural phases again first; without it,
+              only its resolution phases.
+            - Each class's verdicts and reasons are its own; a failing class doesn't refuse the healthy ones.
+            - Each class is resolved in this conduit's Book, so what a borrower lacks is found. What stands on a class
+              found structurally broken is marked for its next meld or check (GitHub #535).
+            - The conduit's state keeps the findings of this run and those of the classes it didn't check.
+            - A class that another thread is still late-binding, and a class that would be built on one, is passed
+              over: that bind checks it.
+            - In a dynamic frame each refused class records its incidents as a meld records them, and the broken ones
+              are recorded as found by "validate_resolution".
+
         Args:
             refresh_structural:
-                Whether to re-run structural validation (phases 1-4) before
-                conduit-scoped phases. Defaults to True.
+                Whether to re-run structural validation (phases 1-4) for the classes checked. Defaults to True.
+
         Returns:
             ConduitResolutionState | None:
                 The resolution state for this conduit (or its root), if present.
+
         Raises:
-            RuntimeError: If the conduit is cleaned or the root conduit is unavailable.
-            RuntimeError: If the Spellbook or SpellSystemStates are unavailable.
+            RuntimeError: If the conduit is cleaned, the root conduit, Spellbook or SpellSystemStates are
+                unavailable, or the mediator can't admit the check within its wait.
             SpellbookValidationError:
-                Propagated if structural or resolution validation fails. A broken
-                spell whose incident could not be recorded is named in a note on it.
+                After every class has been checked, when any of them failed: a single cause's own error, or one report
+                of every cause; classes refused only for what they are built on are named in a note.
+
         Threading:
-            Resolves conduit identity under the conduit lock but executes phase
-            pipelines outside of it to avoid long-held locks. The incidents are
-            recorded with no conduit lock held. The run is registered as a check
-            of the whole Book, and a `cleanup_spell` that starts meanwhile waits
-            for its end (0.2.8351, GitHub #391).
+            Resolves conduit identity under the conduit lock and checks outside it. The run is registered as a check
+            of the whole Book, so a `cleanup_spell` that starts meanwhile waits for its end (0.2.8351, GitHub #391).
         """
         self.check_cleaned()
 
@@ -57100,26 +57468,232 @@ class Conduit(Cleanable):
             )
             raise RuntimeError("SpellSystemStates is not available for this conduit.")
 
-        with spellbook._aetheric_frame._running_checks.registered(whole_book=True):
-            if refresh_structural:
-                try:
-                    spellbook._run_structural_phases()
-                except SpellbookValidationError as error:
-                    # P7 (0.2.8335): a dynamic frame records each broken spell, then the same error goes on as before.
-                    if self.__dynamic_environment__:
-                        self._record_broken_spells(error, conduit_id)
-                    raise
-
-            spellbook._run_resolution_phases_for_conduit(conduit_id)
+        with spellbook._check_window():
+            with spellbook._aetheric_frame._running_checks.registered(whole_book=True):
+                self._check_marked_classes(spellbook, conduit_id, refresh_structural)
 
         return spell_system_states.get_conduit_resolution_state(conduit_id)
 
-    def _record_broken_spells(self, error: SpellbookValidationError, conduit_id: str) -> None:
+    def _check_marked_classes(self, spellbook: Spellbook, conduit_id: str, refresh_structural: bool) -> None:
         """
         Internal
 
-        Record each broken spell of `validate_resolution()`'s structural error as its lineage's `spell_broken`
-        incident (producer P7 of patch incidents_and_change_records_2026_12_15, lifecycle P).
+        Check the classes owed a check, what each is built on first, and raise one error for what failed.
+
+        Contract:
+            - Each class goes through the meld's own gates (`Meld._check_for_validation`), so it is judged as a meld
+              judges it, resolved in this conduit's Book.
+            - A class that reaches another thread's open late bind is passed over, still owed: the bind checks its
+              own classes and marks what takes them once it has (GitHub #531).
+            - The conduit keeps this run's findings, and those of the classes it didn't check.
+            - With `refresh_structural`, what stands on a structurally broken class of this Book is marked before the
+              classes are chosen, and again after a failure, as the whole Book's check marked it (GitHub #535).
+            - In a dynamic frame the failures open their incidents before the error is raised.
+
+        Args:
+            spellbook: This conduit's Book.
+            conduit_id: The root conduit whose verdicts are written.
+            refresh_structural: Whether each class of this Book runs its structural phases again first.
+
+        Raises:
+            SpellbookValidationError: When any class failed (`_refusal_of_check`).
+        """
+        spell_system_states = spellbook._spell_system_states
+        broken_before = spellbook._invalid_index_ids() if refresh_structural else []
+        spell_system_states.mark_dependents_for_revalidation(broken_before)
+        resolution_state = spell_system_states.get_conduit_resolution_state(conduit_id)
+        previous = [] if resolution_state is None else resolution_state.copy_diagnostics()
+        found: Dict[str, List[SystemDiagnostic]] = {}
+        try:
+            failures = self._check_owed_classes(spellbook, conduit_id, refresh_structural, found)
+            if found:
+                self._keep_findings(spellbook, conduit_id, previous, found)
+            if not failures:
+                return
+            if refresh_structural:
+                # Until what stands on a class found broken is checked again, it would still build from its old plan.
+                spell_system_states.mark_dependents_for_revalidation(broken_before + spellbook._invalid_index_ids())
+            refusal = self._refusal_of_check(failures, found)
+            if self.__dynamic_environment__:
+                self._record_broken_spells(refusal, conduit_id, findings=found)
+            raise refusal
+        finally:
+            for diagnostic in previous + [copy for copies in found.values() for copy in copies]:
+                diagnostic.cleanup()
+
+    def _check_owed_classes(self, spellbook: Spellbook, conduit_id: str, refresh_structural: bool,
+                            found: Dict[str, List[SystemDiagnostic]],
+                            ) -> List[Tuple[Spell, SpellbookValidationError, bool]]:
+        """
+        Internal
+
+        Run the meld's gates over every class owed a check, dependencies first, and collect what failed.
+
+        Args:
+            spellbook: This conduit's Book.
+            conduit_id: The root conduit whose verdicts are written.
+            refresh_structural: Whether each class of this Book runs its structural phases again first.
+            found: Filled with each judged class's spell_id and copies of what its pass recorded.
+
+        Returns:
+            List[Tuple[Spell, SpellbookValidationError, bool]]: Each failed class, its error, and whether it only
+            restates a broken dependency.
+
+        Raises:
+            MeldExecutionError: A refusal other than another thread's open late bind.
+        """
+        failures: List[Tuple[Spell, SpellbookValidationError, bool]] = []
+        for spell in self._in_dependency_order(self._classes_owed_a_check(spellbook, conduit_id)):
+            try:
+                self._meld._check_for_validation(spell, spellbook, refresh_structural=refresh_structural)
+            except SpellbookValidationError as error:
+                diagnostics = self._meld._recorded_diagnostics(spell, conduit_id)
+                failures.append((spell, error, self._meld._restates_broken_dependency(spell, diagnostics)))
+            except MeldExecutionError as error:
+                # A class built on a late bind that hasn't finished is left as it is: the bind checks itself, and
+                # marks what takes it once it has (GitHub #531).
+                if not error.late_bind_open:
+                    raise
+                continue
+            resolution_state = spellbook._spell_system_states.get_conduit_resolution_state(conduit_id)
+            found[spell.spell_id] = [] if resolution_state is None else resolution_state.copy_diagnostics()
+        return failures
+
+    @staticmethod
+    def _keep_findings(spellbook: Spellbook, conduit_id: str, previous: List[SystemDiagnostic],
+                       found: Dict[str, List[SystemDiagnostic]]) -> None:
+        """
+        Internal
+
+        Keep on the conduit's state what this check found, beside the findings of the classes it didn't check.
+
+        Args:
+            spellbook: This conduit's Book.
+            conduit_id: The root conduit whose state holds the findings.
+            previous: The findings before this check.
+            found: What this check's passes recorded, by the spell_id judged; older findings of those are dropped.
+        """
+        kept: Dict[Tuple[str, Optional[str], Optional[str], str], SystemDiagnostic] = {}
+        for diagnostic in previous:
+            about = diagnostic.spell_id or diagnostic.root_id
+            if about not in found and (about is None or about in spellbook._spell_id_pool):
+                kept[(diagnostic.code, diagnostic.spell_id, diagnostic.root_id, diagnostic.message)] = diagnostic
+        for diagnostic in (copy for copies in found.values() for copy in copies):
+            kept[(diagnostic.code, diagnostic.spell_id, diagnostic.root_id, diagnostic.message)] = diagnostic
+        spellbook._spell_system_states.record_conduit_diagnostics(conduit_id, list(kept.values()))
+
+    @staticmethod
+    def _refusal_of_check(failures: List[Tuple[Spell, SpellbookValidationError, bool]],
+                          found: Dict[str, List[SystemDiagnostic]]) -> SpellbookValidationError:
+        """
+        Internal
+
+        Make the one error of a check from its failures: the causes' own errors, and what stands on them.
+
+        Contract:
+            - A class refused only for what it is built on (it restates a broken dependency) isn't a cause; when
+              every failure restates, all count as causes.
+            - One cause raises its own error unchanged; several raise one report of them all, from their findings.
+            - The classes refused for what they are built on are named in one more note.
+
+        Args:
+            failures: Each failed class, its error, and whether it only restates a broken dependency.
+            found: The findings of each judged class, by spell_id.
+
+        Returns:
+            SpellbookValidationError: The error to raise.
+        """
+        causes = [(spell, error) for spell, error, restated in failures if not restated]
+        if not causes:
+            causes = [(spell, error) for spell, error, _restated in failures]
+        if len(causes) == 1:
+            refusal = causes[0][1]
+        else:
+            # Each finding once: a class's pass records those of the classes it is built on, too.
+            findings = {(diagnostic.code, diagnostic.spell_id, diagnostic.root_id, diagnostic.message): diagnostic
+                        for spell, _error in causes for diagnostic in found.get(spell.spell_id, ())}
+            refusal = SpellbookValidationError([spell for spell, _error in causes],
+                                               system_diagnostics=list(findings.values()) or None)
+        cause_ids = {spell.spell_id for spell, _error in causes}
+        dependents = sorted(spell.spell_name for spell, _error, _restated in failures
+                            if spell.spell_id not in cause_ids)
+        if dependents:
+            refusal.add_note(f"Also refused, for what they are built on: {', '.join(dependents)}.")
+        return refusal
+
+    def _classes_owed_a_check(self, spellbook: Spellbook, conduit_id: str) -> List[Spell]:
+        """
+        Internal
+
+        Return the classes of the Book whose structure or verdict for the conduit isn't valid.
+
+        Args:
+            spellbook: This conduit's Book.
+            conduit_id: The root conduit whose verdicts are read.
+
+        Returns:
+            List[Spell]: The active, resolvable classes that a change marked or a check refused, apart from those
+            another thread is still late-binding: their own bind checks them.
+        """
+        resolution_state = spellbook._spell_system_states.get_conduit_resolution_state(conduit_id)
+        owed: List[Spell] = []
+        # Another thread's open late binds, marked before their class is published (`register_index`).
+        late_binding = spellbook._spell_system_states.late_bind_thread_ids
+        this_thread = threading.get_ident()
+        # A copy: a cleanup takes its spell off the pool without waiting for this Book's transaction.
+        for spell in list(spellbook._spell_id_pool.values()):
+            if spell.cleaned or not spell.resolvable or spell.spell_index.selected_spell_id != spell.spell_id:
+                continue
+            if late_binding and late_binding.get(spell.spell_id, this_thread) != this_thread:
+                continue
+            state = spell.system_state
+            # Either level of the conduit's verdicts that isn't valid keeps the Book's flag up, whichever a meld
+            # reads for this class.
+            marks = () if resolution_state is None else (resolution_state.get_spell_validity(spell.spell_id),
+                                                         resolution_state.get_root_validity(spell.spell_id))
+            if (state is None or state.validity is not SpellValidity.valid
+                    or self._meld._get_resolution_validity(spell, resolution_state) is not SpellValidity.valid
+                    or any(mark is not None and mark is not SpellValidity.valid for mark in marks)):
+                owed.append(spell)
+        return owed
+
+    @staticmethod
+    def _in_dependency_order(spells: List[Spell]) -> List[Spell]:
+        """
+        Internal
+
+        Order classes so that each comes after those of them that it is built on.
+
+        Args:
+            spells: The classes.
+
+        Returns:
+            List[Spell]: The same classes, dependencies first; classes that need each other keep a walk's order.
+        """
+        by_id = {spell.spell_id: spell for spell in spells}
+        ordered: List[Spell] = []
+        seen: Set[str] = set()
+        for first in by_id:
+            stack: List[Tuple[str, bool]] = [(first, False)]
+            while stack:
+                spell_id, ready = stack.pop()
+                if ready:
+                    ordered.append(by_id[spell_id])
+                    continue
+                if spell_id in seen or spell_id not in by_id:
+                    continue
+                seen.add(spell_id)
+                stack.append((spell_id, True))
+                stack.extend((dependency, False) for dependency in (by_id[spell_id].dependencies or ()))
+        return ordered
+
+    def _record_broken_spells(self, error: SpellbookValidationError, conduit_id: str,
+                              findings: Optional[Mapping[str, Sequence[SystemDiagnostic]]] = None) -> None:
+        """
+        Internal
+
+        Record each spell of `validate_resolution()`'s error - the causes among its failures - as its lineage's
+        `spell_broken` incident (producer P7 of patch incidents_and_change_records_2026_12_15, lifecycle P).
 
         Contract:
             - For each spell of `error.broken_spells`, in order, the protocol's steps 1-4: the pin - its lineage's
@@ -57129,9 +57703,10 @@ class Conduit(Cleanable):
               each paired with its owner Book or, with none recorded, the pinned Book, and kept only when
               `RiskManager.lineage_has_open_reason(that Book, lineage)` holds;
               `IncidentManager.open_broken_spell_incident` with the summary "'<name>' (spell_id <id>) is broken:
-              validate_resolution() found it failing its structural check; <the gate's tail>"
+              validate_resolution() found it failing its check; <the gate's tail>"
               (`Meld.BROKEN_SPELL_TAIL`, Settled Choice 11), the root cause from
-              `IncidentManager.root_cause_of(spell)` (its Phase-4 errors), no change id, found by
+              `IncidentManager.root_cause_of(spell)` (its Phase-4 errors, else the findings of its pass), no change
+              id, found by
               "validate_resolution" and `conduit_ids=(conduit_id,)`; then the post-open check - when the lineage has
               no open reason left in that Book, the IncidentManager is told it settled there.
             - Best-effort per spell (Invariant 9): a failure of one spell's steps becomes one note on `error`, "The
@@ -57141,9 +57716,9 @@ class Conduit(Cleanable):
             - Called only in a dynamic frame (Invariant 7).
 
         Args:
-            error: The structural run's SpellbookValidationError; its broken spells are recorded and it takes the
-                notes.
+            error: The check's SpellbookValidationError; its spells, the causes, are recorded and it takes the notes.
             conduit_id: The resolution conduit `validate_resolution()` ran for (the root's for a lesser conduit).
+            findings: What each judged class's pass recorded, by spell_id, for the root cause; None when there is none.
 
         Returns:
             None.
@@ -57169,7 +57744,11 @@ class Conduit(Cleanable):
                     dependent_book_id = dependent_owner_id if dependent_owner_id is not None else spellbook_id
                     if risk_manager.lineage_has_open_reason(dependent_book_id, dependent_id):
                         dependents.append((dependent_book_id, dependent_id))
-                root_cause_code, root_cause_details = IncidentManager.root_cause_of(spell)
+                diagnostics = () if findings is None else findings.get(spell.spell_id, ())
+                root_cause_code, root_cause_details = IncidentManager.root_cause_of(
+                    spell, diagnostics=diagnostics,
+                    failure_code=IncidentManager.CAUSE_RESOLUTION_NOT_VALID if diagnostics else None,
+                )
                 incident_manager.open_broken_spell_incident(
                     spellbook_id=spellbook_id,
                     spell_index_id=lineage_id,
@@ -57177,7 +57756,7 @@ class Conduit(Cleanable):
                     spell_name=spell.spell_name,
                     summary=(
                         f"'{spell.spell_name}' (spell_id {spell.spell_id}) is broken: validate_resolution() found it "
-                        f"failing its structural check; {ConduitMeld.BROKEN_SPELL_TAIL}"
+                        f"failing its check; {ConduitMeld.BROKEN_SPELL_TAIL}"
                     ),
                     root_cause_code=root_cause_code,
                     root_cause_details=root_cause_details,
@@ -68741,7 +69320,7 @@ END FILE: src/melder/aether/conduit/conduit_ward/policies/policies.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py
-CONTENT SHA256: 1e8ed964c01ca8d2191611bb9afcf53bb6080ab3055e56733f48d5213d85fa75
+CONTENT SHA256: 5758ef86128d0bb6c89305b948c342d31201519245a466a54e7c9d804fa91209
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -69571,8 +70150,13 @@ class TransferOfOwnership(Cleanable):
             # After successful transfer, move the SpellIndex back to gated/dirty so validation can clear it.
             if self.invalidate_after_transfer:
                 self._gate_transfer_impacts(spell_obj=spell_obj, conduit_ids=concerned)
+                # The arrival, for the target Book: who waits there, and what takes the class, is judged anew
+                # (GitHub #210, #531).
+                self._target_spellbook._mark_for_change(arrived=[spell_obj])
             else:
                 self._lift_disable(spell_obj.spell_index, gated=True)
+            # The departure, for the source Book, with its lock free: what took the class is judged anew (#531).
+            self._source_spellbook._mark_for_change(departed=[spell_obj])
         except Exception as exc:
             # On failure, lift the hard-disable but leave it gated for safety. Every undo step runs, and what the
             # rollback could not undo is kept and reported, never dropped (C11 of GitHub #209, 0.2.8332).
@@ -80293,7 +80877,7 @@ END FILE: src/melder/aether/conduit/meld/creation_context/creation_context_rebui
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/meld.py
-CONTENT SHA256: 2b6e1d9000bb7c2d00a11bc4c4092d771cf7448f518f9a22bc283b4fa65ced85
+CONTENT SHA256: 3bca61782c60368455e7c4d5182c5127e384dd812882876a286c107000c4b273
 SOURCE ENCODING: utf-8
 ================================================================================
 from abc import ABC, abstractmethod
@@ -80320,6 +80904,7 @@ from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.helpers.general_helpers import SpellInputUtils
 from melder.utilities.custom_exceptions.hook_execution_error import HookExecutionError
 from melder.utilities.custom_exceptions.meld_execution_error import MeldExecutionError
+from melder.utilities.custom_exceptions.phase_execution_error import PhaseExecutionError
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
 from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state import SpellState
@@ -81564,6 +82149,122 @@ class Meld(Cleanable, ABC):
             return False
         return not self._get_spell_compiler_system().is_current_spell_phase5_root(spell)
 
+    def _check_for_validation(self, spell: Spell, book: Spellbook, *, refresh_structural: bool) -> None:
+        """
+        Internal
+
+        Judge one class for `Conduit.validate_resolution`: held as a meld holds it, and resolved in `book`.
+
+        Purpose:
+            The check of a Book takes one class at a time through the meld's own gates (GitHub #531): the
+            dependencies it plans on are refreshed, its structure reruns when stale (or when asked), and its full target
+            pass runs in the conduit's Book, so that what a borrower lacks is found, as the check of the whole Book
+            found it. Incidents are the check's to record, so nothing is reported here.
+
+        Contract:
+            - Under the spell's rebuild window, then `spell._lock`; a class that was cleaned, or has left `book`
+              meanwhile (a link cut, a lender ending, a contract removed), is left alone. When classes leave `book`
+              while this one is judged, its verdict is forgotten and no failure is raised: it stays owed.
+            - With `refresh_structural`, a class of `book` runs its structural phases again; any class that a change
+              made stale runs them in its own Book.
+            - The conduit's verdicts of the class are forgotten before the pass, so the pass publishes each anew.
+
+        Args:
+            spell: The class.
+            book: The conduit's Spellbook, which the class is resolved in.
+            refresh_structural: Whether a class of `book` reruns its structural phases even when not stale.
+
+        Raises:
+            SpellbookValidationError: When the class fails its structural phases or its resolution.
+            MeldExecutionError: With `late_bind_open` True when the class reaches another thread's open late bind.
+            RuntimeError: When the meld has no resolution conduit id or the class no owning Book.
+
+        Threading:
+            Holds the class's window and lock, so a meld of it waits while melds of other classes go on.
+        """
+        conduit_id = self._resolution_conduit_id
+        if not conduit_id:
+            raise RuntimeError("A check requires a resolution conduit id.")
+        if spell._spellbook is None:
+            raise RuntimeError("Spell has no owning Spellbook surface.")
+        self._refuse_open_late_bind(spell)
+        # Only a cleanup or a lender's end, which take no transaction, can take classes off the Book during a check.
+        visible = len(book._spell_id_pool)
+        try:
+            self._judge_for_validation(spell, book, conduit_id, refresh_structural=refresh_structural)
+        except (PhaseExecutionError, SpellbookValidationError):
+            if len(book._spell_id_pool) == visible:
+                raise
+        if len(book._spell_id_pool) != visible:
+            # What this class was judged on may be gone, so it stays owed; the departure marked what it breaks.
+            resolution_state = spell._spell_system_states.get_conduit_resolution_state(conduit_id)
+            if resolution_state is not None:
+                resolution_state.forget_spell(spell.spell_id)
+
+    def _judge_for_validation(self, spell: Spell, book: Spellbook, conduit_id: str, *,
+                              refresh_structural: bool) -> None:
+        """
+        Internal
+
+        Refresh what a class plans on, then judge the class in its window: structure when stale, then its full pass.
+
+        Args:
+            spell: The class.
+            book: The conduit's Spellbook, which the class is resolved in.
+            conduit_id: The conduit whose verdicts are written.
+            refresh_structural: Whether a class of `book` reruns its structural phases even when not stale.
+
+        Raises:
+            SpellbookValidationError: When the class fails its structural phases or its resolution.
+            MeldExecutionError: With `late_bind_open` True when the class reaches another thread's open late bind.
+
+        Threading:
+            Holds the class's rebuild window and lock while it judges it.
+        """
+        self._refresh_stale_dependencies(spell)
+        spell_system_states = spell._spell_system_states
+        with self._rebuild_window(spell), spell._lock:
+            if spell.cleaned or book._spell_id_pool.get(spell.spell_id) is not spell:
+                return
+            owner_book = spell._spellbook
+            if refresh_structural and owner_book is book:
+                spell_system_states.mark_structural_change(spell.spell_index)
+            if self._is_stale(spell):
+                self._check_structure(spell, owner_book)
+            self._refuse_planned_late_binds(spell)
+            resolution_state = spell_system_states.get_conduit_resolution_state(conduit_id)
+            if resolution_state is not None:
+                resolution_state.forget_spell(spell.spell_id)
+            book._run_resolution_phases_for_target_spell(conduit_id, spell)
+            if book._spell_id_pool.get(spell.spell_id) is not spell:
+                return
+            resolution_state = spell_system_states.get_conduit_resolution_state(conduit_id)
+            if self._get_resolution_validity(spell, resolution_state) is not SpellValidity.valid:
+                raise SpellbookValidationError(
+                    [spell], system_diagnostics=self._recorded_diagnostics(spell, conduit_id))
+
+    def _check_structure(self, spell: Spell, owner_book: Spellbook) -> None:
+        """
+        Internal
+
+        Run a class's structural phases in its own Book, and raise when the class fails them.
+
+        Args:
+            spell: The class; its caller holds its window and lock.
+            owner_book: The class's Spellbook.
+
+        Raises:
+            SpellbookValidationError: When the class is broken, or its structure isn't valid afterwards.
+        """
+        self._get_spell_compiler_system().run_structural_phases(owner_book, spell)
+        state = spell.system_state
+        if spell.is_broken:
+            if state is not None:
+                state.set_validity(SpellValidity.invalid)
+            raise SpellbookValidationError([spell])
+        if state is None or state.validity is not SpellValidity.valid:
+            raise SpellbookValidationError([spell])
+
     def _raise_unless_resolution_valid(self, spell: Spell, conduit_id: str) -> None:
         """
         Confirm that a spell's own full target pass left it resolution-valid
@@ -81719,6 +82420,22 @@ class Meld(Cleanable, ABC):
 
 
 
+    @staticmethod
+    def _refusal_with_reasons(spell: Spell, resolution_state: Optional[ConduitResolutionState]
+                              ) -> SpellbookValidationError:
+        """
+        Build the refusal of a class whose verdict is already invalid, with the reasons kept beside it (#522).
+
+        Args:
+            spell: The refused class.
+            resolution_state: The conduit's verdicts, or None when the conduit has none.
+
+        Returns:
+            SpellbookValidationError: The refusal; it names the reasons when some were kept.
+        """
+        reasons = [] if resolution_state is None else resolution_state.spell_reasons(spell.spell_id)
+        return SpellbookValidationError([spell], system_diagnostics=reasons or None)
+
     def _ensure_resolution_resolvable(self, spell: Spell) -> None:
         """
         Ensure the spell is resolution-valid for the active conduit.
@@ -81759,7 +82476,7 @@ class Meld(Cleanable, ABC):
             or resolution_validity is SpellValidity.disabled
             or resolution_validity is SpellValidity.CLEANED
         ):
-            raise SpellbookValidationError([spell])
+            raise self._refusal_with_reasons(spell, resolution_state)
 
         if resolution_validity is SpellValidity.unknown or resolution_validity is SpellValidity.gated:
             # Rebuild window first (dynamic only), then the spell lock: Phase 5
@@ -81775,7 +82492,7 @@ class Meld(Cleanable, ABC):
                         or resolution_validity is SpellValidity.disabled
                         or resolution_validity is SpellValidity.CLEANED
                 ):
-                    raise SpellbookValidationError([spell])
+                    raise self._refusal_with_reasons(spell, resolution_state)
 
                 spellbook = spell._spellbook
                 if spellbook is None:
@@ -81999,6 +82716,8 @@ class Meld(Cleanable, ABC):
               (a `cleanup_spell` may have cleaned it).
             - `consumer` names the spell being melded when `spell` is a dependency its compile reaches; the error
               then names both, the consumer as the meld's root.
+            - The error's `late_bind_open` is True, so `validate_resolution()` can tell this refusal from a failure
+              and pass the class over (GitHub #531).
 
         Args:
             spell: The spell melded, or a dependency the meld's compile reaches.
@@ -82026,6 +82745,7 @@ class Meld(Cleanable, ABC):
                     f"resolves. Meld again once that bind finishes; if the check fails, '{spell.spell_name}' stays "
                     f"bound and broken, and its melds raise SpellbookValidationError."
                 ),
+                late_bind_open=True,
             )
         raise MeldExecutionError(
             spell_id=consumer.spell_id,
@@ -82035,6 +82755,7 @@ class Meld(Cleanable, ABC):
                 f"{spell.spell_id}), which is being late-bound by another thread: that bind has not committed yet, "
                 f"so nothing is built from it until the bind resolves. Meld again once that bind finishes."
             ),
+            late_bind_open=True,
         )
 
     def _iter_planned_dependencies(
@@ -128388,7 +129109,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_5.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_6.py
-CONTENT SHA256: 60309e58f20361cae302f31a451e07cdef557181f81191b03dd13fdf28c82e5d
+CONTENT SHA256: 06f3ccf6a717bb5db2d290127972956d5f455a131c28a6f4ce722e3cabe3baeb
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Any, Collection, Dict, List, Optional, Set, Tuple
@@ -128781,6 +129502,8 @@ class CompilerPhase6:
         Contract:
             - Uses the same validation strategy set as frame-wide Phase 6.
             - Returns early after recording visibility-gap diagnostics.
+            - A failure refuses the target class alone and keeps why (GitHub #522); what it is built on is walked,
+              not refused. A success marks every class of the walk valid.
             - Publishes phase-6 state only on scoped spell artifacts.
         Args:
             spell:
@@ -128834,14 +129557,18 @@ class CompilerPhase6:
         )
         # Stage 2: fail fast when visibility gaps are detected.
         if visibility_gap_diagnostics:
+            # A check of one class refuses that class alone, and keeps why (GitHub #522); the reasons first, so
+            # nobody reads the refusal without them.
+            spell_system_states.get_or_create_conduit_resolution_state(conduit_id).record_spell_reasons(
+                spell.spell_id, visibility_gap_diagnostics)
             spell_system_states.bulk_set_conduit_spell_validity(
                 conduit_id,
-                {spell_id: SpellValidity.invalid for spell_id in index.nodes.keys()},
+                {spell.spell_id: SpellValidity.invalid},
                 change_reason=SpellStateChangeReason.validation_failed,
             )
             spell_system_states.bulk_set_conduit_root_validity(
                 conduit_id,
-                {root_id: SpellValidity.invalid for root_id in blueprints.keys()},
+                {root_id: SpellValidity.invalid for root_id in blueprints.keys() if root_id == spell.spell_id},
                 change_reason=SpellStateChangeReason.validation_failed,
             )
             spell_system_states.record_conduit_diagnostics(
@@ -128863,6 +129590,18 @@ class CompilerPhase6:
             return
 
         # Stage 3: run scoped system validation and propagate state.
+        # The checks also see the classes a class list couldn't gather, so an empty list's warning can name where
+        # they are bound, as the whole Book's check does (GitHub #531). Nothing is stamped on them.
+        validation_lookup = dict(scoped_spell_lookup)
+        for spell_id in scoped_spell_lookup:
+            topology = spell_system_states.get_local_topology_by_id(spell_id)
+            if topology is None:
+                continue
+            for socket in topology.iter_sockets():
+                for candidate_id in socket.hidden_spell_ids:
+                    candidate = spell_lookup_pool.get(candidate_id)
+                    if candidate is not None:
+                        validation_lookup[candidate_id] = candidate
         validator = SpellSystemValidationSystem(strategies=self._build_strategies())
         validation_state = validator.validate(
             index=index,
@@ -128871,8 +129610,9 @@ class CompilerPhase6:
             broken_spell_ids=broken_spell_ids,
             spell_system_states=spell_system_states,
             conduit_id=conduit_id,
-            spell_lookup=scoped_spell_lookup,
+            spell_lookup=validation_lookup,
             cancel_event=cancel_event,
+            judged_spell_id=spell.spell_id,
         )
 
         artifact._validation_result_phase6 = validation_state
@@ -144561,7 +145301,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/system/spell_system_validat
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/system/spell_system_validation_system.py
-CONTENT SHA256: 79ccef75c1cf684e499fb9c691117775471c2d6ce17dda1abefbfb1b204b037d
+CONTENT SHA256: 038ccdb3b097f00d3202ab3116999fe9ac0c220f346d24b7e8d6ad263c4216c4
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import (
@@ -144683,6 +145423,7 @@ class SpellSystemValidationSystem(Cleanable):
             conduit_id: Optional[str] = None,
             spell_lookup: Optional[Mapping[str, Spell]] = None,
             cancel_event: Optional[CancellationEvent] = None,
+            judged_spell_id: Optional[str] = None,
     ) -> SpellSystemValidationState:
         """
         Run system-level validation and record per-conduit resolution validity.
@@ -144695,7 +145436,8 @@ class SpellSystemValidationSystem(Cleanable):
             - Collects diagnostics across strategies into a single list.
             - Auto-populates diagnostic source attribution when missing.
             - When conduit_id is provided, marks per-conduit resolution validity
-              VALID on success or INVALID on error diagnostics.
+              VALID on success or INVALID on error diagnostics; with
+              `judged_spell_id`, a failure marks that class alone and keeps why.
             - Returns a validation state containing all diagnostics and nodes.
         Args:
             index: Frame-level spell system index to validate.
@@ -144710,6 +145452,9 @@ class SpellSystemValidationSystem(Cleanable):
                 modified here.
             spell_lookup: Optional mapping of visible spell_ids to spell objects.
             cancel_event: Optional cancellation signal for long-running validation.
+            judged_spell_id:
+                The one class a pass is for, or None for a pass over the whole
+                Book. Only that class is refused when the pass fails.
         Returns:
             SpellSystemValidationState: Aggregated diagnostics and validity.
         Raises:
@@ -144768,6 +145513,7 @@ class SpellSystemValidationSystem(Cleanable):
                 blueprints=blueprints,
                 diagnostics=diagnostics,
                 has_error=has_error,
+                judged_spell_id=judged_spell_id,
             )
 
         errors = [
@@ -144801,11 +145547,13 @@ class SpellSystemValidationSystem(Cleanable):
             blueprints: Mapping[str, RootResolutionBlueprint],
             diagnostics: Sequence[SystemDiagnostic],
             has_error: bool,
+            judged_spell_id: Optional[str] = None,
     ) -> None:
         """
         Record per-conduit resolution validity and diagnostics.
 
-        When errors exist, all spells/roots are marked invalid for this conduit.
+        When errors exist, all spells/roots are marked invalid for this conduit,
+        or only the judged class when `judged_spell_id` names one.
         On success, all spells/roots are marked valid and the conduit state is
         marked clean with a validation timestamp.
 
@@ -144826,6 +145574,9 @@ class SpellSystemValidationSystem(Cleanable):
             blueprints: The root blueprints; their keys are the root-level ids.
             diagnostics: The pass's diagnostics, recorded on the conduit state.
             has_error: Whether any diagnostic is an error.
+            judged_spell_id: The one class the pass is for; on an error only it
+                is marked invalid, and its error findings are kept. None marks
+                every node and root.
 
         Returns:
             None.
@@ -144848,6 +145599,14 @@ class SpellSystemValidationSystem(Cleanable):
 
         spell_ids = list(index.nodes.keys())
         root_ids = list(blueprints.keys())
+        if has_error and judged_spell_id is not None:
+            # A failed check of one class refuses that class alone, and keeps why (GitHub #522).
+            spell_ids = [judged_spell_id]
+            root_ids = [root_id for root_id in root_ids if root_id == judged_spell_id]
+            spell_system_states.get_or_create_conduit_resolution_state(conduit_id).record_spell_reasons(
+                judged_spell_id,
+                [diag for diag in diagnostics if diag.severity is SystemDiagnosticSeverity.ERROR],
+            )
 
         # The recording propagates its errors (0.2.8335): a verdict lost here would leave the
         # RiskManager's reasons and the meld gate reading a stale verdict, while the caller is
@@ -154686,7 +155445,7 @@ END FILE: src/melder/aether/spellbook/spellbinder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook.py
-CONTENT SHA256: 6b6cec2805993d7cd53b4e50cc6ce18e6c5e9afe0fad1bb333c1730b2b3ebb3d
+CONTENT SHA256: f82d58ea41d1b04aad43786455ddb212f694473bba03ef886975d1bc4a7e0b1e
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -155045,6 +155804,7 @@ class Spellbook(Cleanable):
                 "bind",
                 "scan",
                 "conjure",
+                "validate",
             ),
         )
         # SpellbookConfiguration state
@@ -155526,9 +156286,9 @@ class Spellbook(Cleanable):
               Nexus record go (`_unregister_owned_spell_id`), the index ends in
               `_destroy_spell_index` (the Book maps, the frame's address claim,
               the index's frame registration - the frame's link to this Book's
-              spell ids stays -, the lineage state, the index's creation gate,
-              the index crystal, the wait for the checks that may still hold
-              the spell, the index), and the spell's local teardown runs
+              spell ids stays -, the lineage state, the wait for the checks that
+              may still hold the spell, the index's creation gate, the index
+              crystal, the index), and the spell's local teardown runs
               last. Until 0.2.8318 this method removed the index from the frame
               with the root-wide verb, which dropped the frame's link to the
               Book's spell ids with the Book's last index, and left the index's
@@ -155635,6 +156395,8 @@ class Spellbook(Cleanable):
             self._unregister_spell_with_risk_manager(owner_conduit_id, target_spell)
 
         self._unregister_owned_spell_id(target_spell_id, target_spell)
+        # Announced while the class is still whole, so what waits for its names is judged anew (GitHub #531).
+        self._mark_for_change(departed=[target_spell])
 
         # The lineage ends in `_destroy_spell_index`, the routine every lineage end runs
         # (spell_cleanup_route_2026_11_30, 0.2.8318): the Book maps; the FRAMEWIDE binding-signature claim, released
@@ -156660,6 +157422,8 @@ class Spellbook(Cleanable):
         if conjured:
             self._mark_contract_dependents_dirty({binding_key})
 
+        self._mark_for_change(departed=[spell])
+
     def _reactivate_contracted_spell(self, conduit_id: str, spell: Spell) -> None:
         """
         Internal
@@ -156774,6 +157538,8 @@ class Spellbook(Cleanable):
         # next meld compiles it through the gate (C9 of GitHub #209, 0.2.8333).
         if conjured and self._conduit is not None:
             self._register_spell_with_risk_manager(self._conduit._id, spell)
+
+        self._mark_for_change(arrived=[spell])
 
     def _inactivate_contract_spell(self, conduit_id: str, spell_id: str) -> None:
         """
@@ -158336,6 +159102,7 @@ class Spellbook(Cleanable):
         if should_mark:
             # Rule 2: a new active copy for this key - its consumers rebuild against it at their next meld.
             self._mark_contract_dependents_dirty({spell_key})
+        self._mark_for_change(arrived=[spell])
         self._try_update_staged_contract_keys(conduit_id)
         if self._conjured and self._conduit is not None:
             self._register_spell_with_risk_manager(self._conduit._id, spell)
@@ -158641,6 +159408,8 @@ class Spellbook(Cleanable):
         if removed_key is not None and conjured:
             self._mark_contract_dependents_dirty({removed_key})
             self._mark_collection_dependents_dirty({removed_key[0]}, departed_copy=True)
+        if removed_spell is not None:
+            self._mark_for_change(departed=[removed_spell])
         self._try_update_staged_contract_keys(conduit_id)
         if removed_spell is not None and self._conjured and self._conduit is not None:
             self._unregister_spell_with_risk_manager(self._conduit._id, removed_spell)
@@ -158818,6 +159587,7 @@ class Spellbook(Cleanable):
             self._mark_contract_dependents_dirty(cleared_keys)
             # What two providers made ambiguous works again (#581).
             self._mark_collection_dependents_dirty({key[0] for key in cleared_keys}, departed_copy=True)
+            self._mark_for_change(departed=removed_spells)
         self._try_update_staged_contract_keys(conduit_id)
         if removed_spells and self._conjured and self._conduit is not None:
             for spell in removed_spells:
@@ -159063,6 +159833,8 @@ class Spellbook(Cleanable):
                 },
                 departed_copy=True,
             )
+
+        self._mark_for_change(departed=removed_spells)
 
     def _refresh_devops_identity_state(self) -> None:
         """
@@ -159688,6 +160460,8 @@ class Spellbook(Cleanable):
                 SpellValidity.gated,
                 change_reason=change_reason,
             )
+        # The index now points at the incoming version: announced with the Book lock free (GitHub #531).
+        self._mark_for_change(arrived=[spell], departed=[] if outgoing is None else [outgoing])
         return dependents_marked
 
     def _refuse_unparked_incoming(self, *, spell_index: SpellIndex, spell: Spell, outgoing: Optional[Spell]) -> None:
@@ -160227,6 +161001,7 @@ class Spellbook(Cleanable):
             if not tracked:
                 self._unregister_spell_with_risk_manager(self._get_required_conduit_surface()._id, refused)
             self._remove_spell_record_from_nexus(refused.spell_id)
+        self._mark_for_change(departed=[refused])
 
     def _restore_binding_key(
             self,
@@ -160483,16 +161258,17 @@ class Spellbook(Cleanable):
                no-op when it holds none, as a parked version claims no signature)
                + unregister the index from the spell registry.
             3. SpellSystemStates: `unregister_index` (states, closure, risk).
-            4. The creation gate: when the Book is conjured, unregister and clean
-               the gate registered under the index's id (`_release_unwound_gate`;
-               a no-op when none is, as in an automatic world).
-            5. The index crystal, when the Crystallizer is activated.
-            6. For an index whose version was active, with `wait_until` given: the
+            4. For an index whose version was active, with `wait_until` given: the
                wait for the checks that were running by now
-               (`_wait_for_running_checks`). One of them can hold the index, and
-               its spell, from the copy it made. An index that only ever held
+               (`_wait_for_running_checks`). One of them can hold the index, its
+               spell and its creation gate, from the copy it made, so this comes
+               before the gate goes (GitHub #503). An index that only ever held
                parked versions is in no such copy, so an index move and
                `bind_inactive` don't wait (0.2.8351, GitHub #391).
+            5. The creation gate: when the Book is conjured, unregister and clean
+               the gate registered under the index's id (`_release_unwound_gate`;
+               a no-op when none is, as in an automatic world).
+            6. The index crystal, when the Crystallizer is activated.
             7. The index object: `cleanup()`.
 
         Args:
@@ -160532,6 +161308,9 @@ class Spellbook(Cleanable):
                 self._aetheric_frame_name,
             )
         self._spell_system_states.unregister_index(spell_index)
+        if wait_until is not None:
+            # Before the gate goes: a check that picked the class earlier may still be about to hold it (#503).
+            self._wait_for_running_checks(spell_id, until=wait_until)
         # The index takes its creation gate with it (C2 of #209, 0.2.8318). Gates exist only once the Book is
         # conjured - the owner stamp registers them through the root conduit's controller - so an unconjured
         # Book has none to release.
@@ -160541,8 +161320,6 @@ class Spellbook(Cleanable):
         # the index never recorded).
         if self._crystallizer.activated:
             self._crystallizer.emit_spell_index_removed(spell_index.id)
-        if wait_until is not None:
-            self._wait_for_running_checks(spell_id, until=wait_until)
         spell_index.cleanup()
 
     def _wait_for_running_checks(self, spell_id: str, *, until: float, whole_book_only: bool = False) -> None:
@@ -161726,6 +162503,8 @@ class Spellbook(Cleanable):
                     self._compile_committed_late_binds(window)
                 finally:
                     refused = self._lend_committed_late_binds(window)
+                    # After the compile, so a reader marked here meets the new classes compiled (GitHub #531).
+                    self._mark_for_change(arrived=self._committed_late_binds(window))
         except SpellbookValidationError as report:
             if unrecorded is not None:
                 report.add_note(str(unrecorded))
@@ -161862,7 +162641,9 @@ class Spellbook(Cleanable):
         uncompiled = [spell for spell in late_bound if spell.validation_result_phase4 is None]
         if uncompiled:
             try:
-                self._run_post_conjure_structural_phases(uncompiled)
+                # Serialized with a check and a conjure of this Book, beside other binds (GitHub #531, #503).
+                with self._check_window(beside_binds=True):
+                    self._run_post_conjure_structural_phases(uncompiled)
             except SpellbookValidationError as error:
                 compile_error = error
         broken = [spell for spell in late_bound if spell.validation_result_phase4 is not None and spell.is_broken]
@@ -162399,6 +163180,78 @@ class Spellbook(Cleanable):
             transaction_type=ChangeTransactionType.LINK,
             contract_keys=filtered_keys,
         )
+
+    def _mark_for_change(self, *, arrived: Iterable[Spell] = (), departed: Iterable[Spell] = ()) -> None:
+        """
+        Internal
+
+        Mark every class of this Book that classes arriving or leaving can break or free (GitHub #531).
+
+        Purpose:
+            The one announcement of a change: every way a class comes into or goes out of this Book's view ends here,
+            so no operation picks its own marks and misses a reader.
+
+        Contract:
+            - Only after conjure, and only while the registry lives; an arriving parked version isn't announced.
+            - Called by the operation that changed the maps, once they and the index are settled, with the Book lock
+              free; a failure is logged and raised.
+            - The registry marks the readers of the classes' address names, of the classes themselves and everything
+              built on those, and retires their verdicts (`SpellSystemStates.mark_readers_of_change`).
+
+        Args:
+            arrived: Classes now in view.
+            departed: Classes that left view, still whole enough to name.
+
+        Returns:
+            None.
+
+        Raises:
+            Exception: Whatever the registry raises, logged first.
+
+        Threading:
+            Takes the registry lock.
+        """
+        if not self._conjured:
+            return
+        states = self._spell_system_states
+        # The frame's registry, which a frame's teardown can end before this Book.
+        if states.cleaned:
+            return
+        came = [spell for spell in arrived if spell.spell_index.selected_spell_id == spell.spell_id]
+        gone = list(departed)
+        if not came and not gone:
+            return
+        try:
+            states.mark_readers_of_change(
+                spellbook_id=self._id,
+                arrived_keys=self._address_names(came),
+                departed_keys=self._address_names(gone),
+                changed_index_ids={spell.spell_index.id for spell in came + gone},
+                visible_spell_ids=self._spell_id_pool,
+            )
+        except Exception as error:
+            self._logger.error(f"Failed to mark what reads a change: {error}", "_mark_for_change", exc_info=True)
+            raise
+
+    @staticmethod
+    def _address_names(spells: Iterable[Spell]) -> set[str]:
+        """
+        Return the names under which these classes are taken: each one's frame name, and a framed class's own name.
+
+        Args:
+            spells: The classes.
+
+        Returns:
+            set[str]: The names that readers watch.
+        """
+        names: set[str] = set()
+        for spell in spells:
+            if spell.key[0]:
+                names.add(spell.key[0])
+            type_key = CompilerPhase3._hidden_type_key(spell)
+            if type_key is not None:
+                names.add(type_key)
+        return names
 
     def _mark_collection_dependents_dirty(
             self,
@@ -165577,6 +166430,98 @@ class Spellbook(Cleanable):
                 self._block_all_spells = False
                 self._whitelist_all_spells = False
 
+    @contextmanager
+    def _check_window(self, *, beside_binds: bool = False) -> Generator[None, None, None]:
+        """
+        Internal
+
+        Hold this Book's `VALIDATE` transaction around a check, or around a late bind's compile (GitHub #531).
+
+        Purpose:
+            A check judges classes that a bind, a notch, a transfer or another check of this Book would change under
+            it. The transaction claims the Book exclusively, so they wait for each other through the mediator.
+
+        Contract:
+            - Opens none where nothing can change beside the check: once conjured, in a frame that isn't dynamic or
+              that sets `disable_all_transactions_after_conjure`.
+            - Opens none where the calling thread's newest open session already claims this Book, such as a check
+              inside a bind window: that claim keeps other checks and other threads' changes out.
+            - Otherwise admits `VALIDATE`, waiting for the Book like any change, and ends it on every way out.
+            - A check claims the Book exclusively; with `beside_binds`, a late bind's compile claims only the Book's
+              check scope, so binds, staging and index moves go on and only a check waits.
+
+        Args:
+            beside_binds: True for a late bind's compile.
+
+        Returns:
+            Generator[None, None, None]: The held window.
+
+        Raises:
+            RuntimeError: When the mediator can't admit the check within its wait.
+
+        Threading:
+            Takes no Book lock while it waits for admission.
+        """
+        if not self._changes_possible() or self._thread_holds_this_book():
+            yield
+            return
+        mediator = self._get_required_transaction_mediator()
+        mediator.start_transaction(
+            identity=self._transaction_identity,
+            transaction_type=ChangeTransactionType.VALIDATE,
+            metadata={"spellbook_id": self._id, "origin_surface": "spellbook.check", "beside_binds": beside_binds},
+        )
+        try:
+            yield
+        finally:
+            mediator.end_transaction_for_identity(
+                identity=self._transaction_identity,
+                transaction_type=ChangeTransactionType.VALIDATE,
+            )
+
+    def _changes_possible(self) -> bool:
+        """
+        Internal
+
+        Say whether this Book can still change, as the frame's posture decides.
+
+        Returns:
+            bool: False once conjured in a frame that isn't dynamic or that disables transactions after conjure.
+        """
+        frame_configuration = self._aetheric_frame_configuration
+        return (not self._conjured or frame_configuration is None
+                or (frame_configuration.system_state is SystemState.dynamic
+                    and not frame_configuration.disable_all_transactions_after_conjure))
+
+    def _thread_holds_this_book(self) -> bool:
+        """
+        Internal
+
+        Say whether the calling thread's newest open transaction session claims this Book.
+
+        Returns:
+            bool: True when that session's scopes include this Book's or its check scope.
+        """
+        session = self._get_required_transaction_mediator().get_active_session()
+        if session is None:
+            return False
+        transaction_manager = self._aether._get_change_control_manager(self._aetheric_frame_name).transaction_manager()
+        scope_keys = session.request.scope_keys
+        return (transaction_manager.make_scope_key_spellbook(self._id) in scope_keys
+                or transaction_manager.make_scope_key_spellbook_check(self._id) in scope_keys)
+
+    def _invalid_index_ids(self) -> list[str]:
+        """
+        Internal
+
+        Name the SpellIndexes of this Book whose structure is broken, for `validate_resolution` to mark what stands on
+        them (GitHub #535, #531).
+
+        Returns:
+            list[str]: The index ids, as `SpellbookCreationSystem._invalid_index_ids` reads them.
+        """
+        return SpellbookCreationSystem._invalid_index_ids(self)
+
     def _run_structural_phases(self) -> dict[str, Sequence[UnitOfWork]]:
         """
         Internal
@@ -165804,7 +166749,7 @@ END FILE: src/melder/aether/spellbook/spellbook.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook_creation_system.py
-CONTENT SHA256: e720069643d3d39169a83679dbce22571bd0ed34d28e16d63d5b4f9050da0e17
+CONTENT SHA256: 4c19ccf9f4ffc0499df109f04c6f6904126322f5082ca1bc577c19c2c789db78
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -167478,11 +168423,13 @@ class SpellbookCreationSystem(Cleanable):
         compiler_system = SpellCompilerSystem()
         try:
             for spell in spells:
-                compiler_system.run_structural_phases(
-                    spellbook,
-                    spell,
-                    cancel_event=cancel_event,
-                )
+                # Held as a meld holds it, so a check of the class never runs its phases beside this compile (#503).
+                with spell._lock:
+                    compiler_system.run_structural_phases(
+                        spellbook,
+                        spell,
+                        cancel_event=cancel_event,
+                    )
 
             broken_spells = SpellbookCreationSystem._collect_broken_spells(spells)
             if broken_spells:
@@ -300004,7 +300951,7 @@ END FILE: src/melder/utilities/custom_exceptions/managed_spell_exhausted_error.p
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/custom_exceptions/meld_execution_error.py
-CONTENT SHA256: 61b62cef76d7a3c205516d1e1694e08ea4f9016f1aa4148b43548f22fedcd862
+CONTENT SHA256: e48789a2ac48f97fbebd4b4931ff7ca0f3013071988027e84c54d3ee28708e30
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Optional
@@ -300073,6 +301020,8 @@ class MeldExecutionError(RuntimeError):
         - `node_id`: DAG node where the failure occurred, when attributable.
         - `param_name`: constructor parameter involved, when attributable.
         - `inner`: the underlying exception.
+        - `late_bind_open`: True when the meld reached a class that another thread is still late-binding; melding
+          again once that bind finishes succeeds. `validate_resolution()` passes such a class over.
 
     Registration:
         Exported on the public root surface; import, raise, and catch freely.
@@ -300105,6 +301054,7 @@ class MeldExecutionError(RuntimeError):
         "node_id",
         "param_name",
         "inner",
+        "late_bind_open",
         "_message",
     )
 
@@ -300117,6 +301067,7 @@ class MeldExecutionError(RuntimeError):
             node_id: Optional[str] = None,
             param_name: Optional[str] = None,
             inner: Optional[BaseException] = None,
+            late_bind_open: bool = False,
     ) -> None:
         """
         Construct a new `MeldExecutionError`.
@@ -300134,6 +301085,8 @@ class MeldExecutionError(RuntimeError):
                 Optional parameter name associated with the failure.
             inner:
                 Optional underlying exception that triggered this error.
+            late_bind_open:
+                True for the refusal of a class another thread is still late-binding.
 
         Contract:
             - Preserves all supplied diagnostic fields on the instance for
@@ -300150,6 +301103,7 @@ class MeldExecutionError(RuntimeError):
         self.node_id: Optional[str] = node_id
         self.param_name: Optional[str] = param_name
         self.inner: Optional[BaseException] = inner
+        self.late_bind_open: bool = late_bind_open
         self._message: str = message
 
     def __str__(self) -> str:

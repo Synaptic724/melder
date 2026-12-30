@@ -1,7 +1,7 @@
 import threading
 import time
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from contextlib import contextmanager
 from types import ModuleType, TracebackType
 from typing import (
@@ -52,6 +52,7 @@ from melder.aether.aetheric_frame.dev_ops.devops_identity import (
 from melder.aether.spellbook.bind.scan import Scan
 from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason import SpellStateChangeReason
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
 # Incidents and change records (patch incidents_and_change_records_2026_12_15, 0.2.8335): the agent lookup, the
 # batch check, `validate_resolution()`'s incidents and `cleanup_spell`'s own change record.
 from melder.aether.aetheric_frame.dev_ops.change_control_manager.change_record.change_record import ChangeRecord
@@ -59,15 +60,20 @@ from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_manager impo
 from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status import IncidentStatus
 from melder.aether.aetheric_frame.dev_ops.risk_manager.risk_manager import RiskManager
 from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
+from melder.utilities.custom_exceptions.meld_execution_error import MeldExecutionError
 from melder.utilities.synchronization.creation_gate import CreationGate
 if TYPE_CHECKING:
     from melder.nexus.nexus import Nexus
+    from melder.aether.spellbook.spell_compiler.system.system_diagnostic import SystemDiagnostic
     from melder.aether.aetheric_frame.aetheric_frame import AethericFrame
     from melder.aether.aetheric_frame.conduit_cloud import ConduitCloud
     from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_mediator import (
         TransactionMediator,
     )
     from melder.aether.spellbook.spell import Spell
+    from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states import (
+        SpellSystemStates,
+    )
     from melder.aether.spellbook.bind.spell_index import SpellIndex
     from melder.aether.spellbook.existence.managed_spell_mode import ManagedSpellMode
     from melder.aether.spellbook.spellbook import Spellbook
@@ -7695,47 +7701,47 @@ class Conduit(Cleanable):
         """
         Public API
 
-        Run structural and conduit-scoped resolution validation, then return the state.
+        Check every class of this conduit's Book that is marked or broken, then return the conduit's state.
 
         Purpose:
-            Provide an explicit preflight validation hook after linking or
-            contracting spells so callers (including AI users) can check
-            readiness before performing work.
+            An explicit check after changes (binds, notches, cleanups, transfers, links, contracts), so callers,
+            including AI users, can see what is broken before they use it.
+
         Contract:
-            - When refresh_structural is True, runs structural phases (1-4) first.
-            - Always runs resolution phases (5-7) for this conduit scope.
-            - Returns the conduit-scoped resolution state after validation.
-            - A producer of incidents (Settled Choice 8 of patch
-              incidents_and_change_records_2026_12_15, 0.2.8335): when the
-              structural run raises SpellbookValidationError in a dynamic frame,
-              each spell of that error opens or refreshes its lineage's
-              `spell_broken` incident, in order - found by "validate_resolution",
-              pinned to the lineage's owner Book (the spell's own Book when the
-              registry records no owner), naming the resolution conduit
-              (the root's for a lesser conduit) and the dependents waiting for a
-              check in their own Book (`_record_broken_spells`) - and the same
-              error object is re-raised, with no first line added. What it runs
-              is unchanged; verdicts that leave a spell with nothing to check
-              resolve its incident as any check's do.
+            - Runs inside the Book's `VALIDATE` transaction where the frame lets the Book change, so it waits for
+              conjure, binds, notches, transfers and another check of the Book, and they wait for it (GitHub #531).
+            - Checks each class that a change marked or an earlier check refused, what it is built on first, one at
+              a time, each held as a meld holds it; melds of other classes go on. A class that is neither is left
+              alone, and in an automatic frame, where nothing can change, that is every class.
+            - With `refresh_structural`, each of those classes runs its structural phases again first; without it,
+              only its resolution phases.
+            - Each class's verdicts and reasons are its own; a failing class doesn't refuse the healthy ones.
+            - Each class is resolved in this conduit's Book, so what a borrower lacks is found. What stands on a class
+              found structurally broken is marked for its next meld or check (GitHub #535).
+            - The conduit's state keeps the findings of this run and those of the classes it didn't check.
+            - A class that another thread is still late-binding, and a class that would be built on one, is passed
+              over: that bind checks it.
+            - In a dynamic frame each refused class records its incidents as a meld records them, and the broken ones
+              are recorded as found by "validate_resolution".
+
         Args:
             refresh_structural:
-                Whether to re-run structural validation (phases 1-4) before
-                conduit-scoped phases. Defaults to True.
+                Whether to re-run structural validation (phases 1-4) for the classes checked. Defaults to True.
+
         Returns:
             ConduitResolutionState | None:
                 The resolution state for this conduit (or its root), if present.
+
         Raises:
-            RuntimeError: If the conduit is cleaned or the root conduit is unavailable.
-            RuntimeError: If the Spellbook or SpellSystemStates are unavailable.
+            RuntimeError: If the conduit is cleaned, the root conduit, Spellbook or SpellSystemStates are
+                unavailable, or the mediator can't admit the check within its wait.
             SpellbookValidationError:
-                Propagated if structural or resolution validation fails. A broken
-                spell whose incident could not be recorded is named in a note on it.
+                After every class has been checked, when any of them failed: a single cause's own error, or one report
+                of every cause; classes refused only for what they are built on are named in a note.
+
         Threading:
-            Resolves conduit identity under the conduit lock but executes phase
-            pipelines outside of it to avoid long-held locks. The incidents are
-            recorded with no conduit lock held. The run is registered as a check
-            of the whole Book, and a `cleanup_spell` that starts meanwhile waits
-            for its end (0.2.8351, GitHub #391).
+            Resolves conduit identity under the conduit lock and checks outside it. The run is registered as a check
+            of the whole Book, so a `cleanup_spell` that starts meanwhile waits for its end (0.2.8351, GitHub #391).
         """
         self.check_cleaned()
 
@@ -7769,26 +7775,232 @@ class Conduit(Cleanable):
             )
             raise RuntimeError("SpellSystemStates is not available for this conduit.")
 
-        with spellbook._aetheric_frame._running_checks.registered(whole_book=True):
-            if refresh_structural:
-                try:
-                    spellbook._run_structural_phases()
-                except SpellbookValidationError as error:
-                    # P7 (0.2.8335): a dynamic frame records each broken spell, then the same error goes on as before.
-                    if self.__dynamic_environment__:
-                        self._record_broken_spells(error, conduit_id)
-                    raise
-
-            spellbook._run_resolution_phases_for_conduit(conduit_id)
+        with spellbook._check_window():
+            with spellbook._aetheric_frame._running_checks.registered(whole_book=True):
+                self._check_marked_classes(spellbook, conduit_id, refresh_structural)
 
         return spell_system_states.get_conduit_resolution_state(conduit_id)
 
-    def _record_broken_spells(self, error: SpellbookValidationError, conduit_id: str) -> None:
+    def _check_marked_classes(self, spellbook: Spellbook, conduit_id: str, refresh_structural: bool) -> None:
         """
         Internal
 
-        Record each broken spell of `validate_resolution()`'s structural error as its lineage's `spell_broken`
-        incident (producer P7 of patch incidents_and_change_records_2026_12_15, lifecycle P).
+        Check the classes owed a check, what each is built on first, and raise one error for what failed.
+
+        Contract:
+            - Each class goes through the meld's own gates (`Meld._check_for_validation`), so it is judged as a meld
+              judges it, resolved in this conduit's Book.
+            - A class that reaches another thread's open late bind is passed over, still owed: the bind checks its
+              own classes and marks what takes them once it has (GitHub #531).
+            - The conduit keeps this run's findings, and those of the classes it didn't check.
+            - With `refresh_structural`, what stands on a structurally broken class of this Book is marked before the
+              classes are chosen, and again after a failure, as the whole Book's check marked it (GitHub #535).
+            - In a dynamic frame the failures open their incidents before the error is raised.
+
+        Args:
+            spellbook: This conduit's Book.
+            conduit_id: The root conduit whose verdicts are written.
+            refresh_structural: Whether each class of this Book runs its structural phases again first.
+
+        Raises:
+            SpellbookValidationError: When any class failed (`_refusal_of_check`).
+        """
+        spell_system_states = spellbook._spell_system_states
+        broken_before = spellbook._invalid_index_ids() if refresh_structural else []
+        spell_system_states.mark_dependents_for_revalidation(broken_before)
+        resolution_state = spell_system_states.get_conduit_resolution_state(conduit_id)
+        previous = [] if resolution_state is None else resolution_state.copy_diagnostics()
+        found: Dict[str, List[SystemDiagnostic]] = {}
+        try:
+            failures = self._check_owed_classes(spellbook, conduit_id, refresh_structural, found)
+            if found:
+                self._keep_findings(spellbook, conduit_id, previous, found)
+            if not failures:
+                return
+            if refresh_structural:
+                # Until what stands on a class found broken is checked again, it would still build from its old plan.
+                spell_system_states.mark_dependents_for_revalidation(broken_before + spellbook._invalid_index_ids())
+            refusal = self._refusal_of_check(failures, found)
+            if self.__dynamic_environment__:
+                self._record_broken_spells(refusal, conduit_id, findings=found)
+            raise refusal
+        finally:
+            for diagnostic in previous + [copy for copies in found.values() for copy in copies]:
+                diagnostic.cleanup()
+
+    def _check_owed_classes(self, spellbook: Spellbook, conduit_id: str, refresh_structural: bool,
+                            found: Dict[str, List[SystemDiagnostic]],
+                            ) -> List[Tuple[Spell, SpellbookValidationError, bool]]:
+        """
+        Internal
+
+        Run the meld's gates over every class owed a check, dependencies first, and collect what failed.
+
+        Args:
+            spellbook: This conduit's Book.
+            conduit_id: The root conduit whose verdicts are written.
+            refresh_structural: Whether each class of this Book runs its structural phases again first.
+            found: Filled with each judged class's spell_id and copies of what its pass recorded.
+
+        Returns:
+            List[Tuple[Spell, SpellbookValidationError, bool]]: Each failed class, its error, and whether it only
+            restates a broken dependency.
+
+        Raises:
+            MeldExecutionError: A refusal other than another thread's open late bind.
+        """
+        failures: List[Tuple[Spell, SpellbookValidationError, bool]] = []
+        for spell in self._in_dependency_order(self._classes_owed_a_check(spellbook, conduit_id)):
+            try:
+                self._meld._check_for_validation(spell, spellbook, refresh_structural=refresh_structural)
+            except SpellbookValidationError as error:
+                diagnostics = self._meld._recorded_diagnostics(spell, conduit_id)
+                failures.append((spell, error, self._meld._restates_broken_dependency(spell, diagnostics)))
+            except MeldExecutionError as error:
+                # A class built on a late bind that hasn't finished is left as it is: the bind checks itself, and
+                # marks what takes it once it has (GitHub #531).
+                if not error.late_bind_open:
+                    raise
+                continue
+            resolution_state = spellbook._spell_system_states.get_conduit_resolution_state(conduit_id)
+            found[spell.spell_id] = [] if resolution_state is None else resolution_state.copy_diagnostics()
+        return failures
+
+    @staticmethod
+    def _keep_findings(spellbook: Spellbook, conduit_id: str, previous: List[SystemDiagnostic],
+                       found: Dict[str, List[SystemDiagnostic]]) -> None:
+        """
+        Internal
+
+        Keep on the conduit's state what this check found, beside the findings of the classes it didn't check.
+
+        Args:
+            spellbook: This conduit's Book.
+            conduit_id: The root conduit whose state holds the findings.
+            previous: The findings before this check.
+            found: What this check's passes recorded, by the spell_id judged; older findings of those are dropped.
+        """
+        kept: Dict[Tuple[str, Optional[str], Optional[str], str], SystemDiagnostic] = {}
+        for diagnostic in previous:
+            about = diagnostic.spell_id or diagnostic.root_id
+            if about not in found and (about is None or about in spellbook._spell_id_pool):
+                kept[(diagnostic.code, diagnostic.spell_id, diagnostic.root_id, diagnostic.message)] = diagnostic
+        for diagnostic in (copy for copies in found.values() for copy in copies):
+            kept[(diagnostic.code, diagnostic.spell_id, diagnostic.root_id, diagnostic.message)] = diagnostic
+        spellbook._spell_system_states.record_conduit_diagnostics(conduit_id, list(kept.values()))
+
+    @staticmethod
+    def _refusal_of_check(failures: List[Tuple[Spell, SpellbookValidationError, bool]],
+                          found: Dict[str, List[SystemDiagnostic]]) -> SpellbookValidationError:
+        """
+        Internal
+
+        Make the one error of a check from its failures: the causes' own errors, and what stands on them.
+
+        Contract:
+            - A class refused only for what it is built on (it restates a broken dependency) isn't a cause; when
+              every failure restates, all count as causes.
+            - One cause raises its own error unchanged; several raise one report of them all, from their findings.
+            - The classes refused for what they are built on are named in one more note.
+
+        Args:
+            failures: Each failed class, its error, and whether it only restates a broken dependency.
+            found: The findings of each judged class, by spell_id.
+
+        Returns:
+            SpellbookValidationError: The error to raise.
+        """
+        causes = [(spell, error) for spell, error, restated in failures if not restated]
+        if not causes:
+            causes = [(spell, error) for spell, error, _restated in failures]
+        if len(causes) == 1:
+            refusal = causes[0][1]
+        else:
+            # Each finding once: a class's pass records those of the classes it is built on, too.
+            findings = {(diagnostic.code, diagnostic.spell_id, diagnostic.root_id, diagnostic.message): diagnostic
+                        for spell, _error in causes for diagnostic in found.get(spell.spell_id, ())}
+            refusal = SpellbookValidationError([spell for spell, _error in causes],
+                                               system_diagnostics=list(findings.values()) or None)
+        cause_ids = {spell.spell_id for spell, _error in causes}
+        dependents = sorted(spell.spell_name for spell, _error, _restated in failures
+                            if spell.spell_id not in cause_ids)
+        if dependents:
+            refusal.add_note(f"Also refused, for what they are built on: {', '.join(dependents)}.")
+        return refusal
+
+    def _classes_owed_a_check(self, spellbook: Spellbook, conduit_id: str) -> List[Spell]:
+        """
+        Internal
+
+        Return the classes of the Book whose structure or verdict for the conduit isn't valid.
+
+        Args:
+            spellbook: This conduit's Book.
+            conduit_id: The root conduit whose verdicts are read.
+
+        Returns:
+            List[Spell]: The active, resolvable classes that a change marked or a check refused, apart from those
+            another thread is still late-binding: their own bind checks them.
+        """
+        resolution_state = spellbook._spell_system_states.get_conduit_resolution_state(conduit_id)
+        owed: List[Spell] = []
+        # Another thread's open late binds, marked before their class is published (`register_index`).
+        late_binding = spellbook._spell_system_states.late_bind_thread_ids
+        this_thread = threading.get_ident()
+        # A copy: a cleanup takes its spell off the pool without waiting for this Book's transaction.
+        for spell in list(spellbook._spell_id_pool.values()):
+            if spell.cleaned or not spell.resolvable or spell.spell_index.selected_spell_id != spell.spell_id:
+                continue
+            if late_binding and late_binding.get(spell.spell_id, this_thread) != this_thread:
+                continue
+            state = spell.system_state
+            # Either level of the conduit's verdicts that isn't valid keeps the Book's flag up, whichever a meld
+            # reads for this class.
+            marks = () if resolution_state is None else (resolution_state.get_spell_validity(spell.spell_id),
+                                                         resolution_state.get_root_validity(spell.spell_id))
+            if (state is None or state.validity is not SpellValidity.valid
+                    or self._meld._get_resolution_validity(spell, resolution_state) is not SpellValidity.valid
+                    or any(mark is not None and mark is not SpellValidity.valid for mark in marks)):
+                owed.append(spell)
+        return owed
+
+    @staticmethod
+    def _in_dependency_order(spells: List[Spell]) -> List[Spell]:
+        """
+        Internal
+
+        Order classes so that each comes after those of them that it is built on.
+
+        Args:
+            spells: The classes.
+
+        Returns:
+            List[Spell]: The same classes, dependencies first; classes that need each other keep a walk's order.
+        """
+        by_id = {spell.spell_id: spell for spell in spells}
+        ordered: List[Spell] = []
+        seen: Set[str] = set()
+        for first in by_id:
+            stack: List[Tuple[str, bool]] = [(first, False)]
+            while stack:
+                spell_id, ready = stack.pop()
+                if ready:
+                    ordered.append(by_id[spell_id])
+                    continue
+                if spell_id in seen or spell_id not in by_id:
+                    continue
+                seen.add(spell_id)
+                stack.append((spell_id, True))
+                stack.extend((dependency, False) for dependency in (by_id[spell_id].dependencies or ()))
+        return ordered
+
+    def _record_broken_spells(self, error: SpellbookValidationError, conduit_id: str,
+                              findings: Optional[Mapping[str, Sequence[SystemDiagnostic]]] = None) -> None:
+        """
+        Internal
+
+        Record each spell of `validate_resolution()`'s error - the causes among its failures - as its lineage's
+        `spell_broken` incident (producer P7 of patch incidents_and_change_records_2026_12_15, lifecycle P).
 
         Contract:
             - For each spell of `error.broken_spells`, in order, the protocol's steps 1-4: the pin - its lineage's
@@ -7798,9 +8010,10 @@ class Conduit(Cleanable):
               each paired with its owner Book or, with none recorded, the pinned Book, and kept only when
               `RiskManager.lineage_has_open_reason(that Book, lineage)` holds;
               `IncidentManager.open_broken_spell_incident` with the summary "'<name>' (spell_id <id>) is broken:
-              validate_resolution() found it failing its structural check; <the gate's tail>"
+              validate_resolution() found it failing its check; <the gate's tail>"
               (`Meld.BROKEN_SPELL_TAIL`, Settled Choice 11), the root cause from
-              `IncidentManager.root_cause_of(spell)` (its Phase-4 errors), no change id, found by
+              `IncidentManager.root_cause_of(spell)` (its Phase-4 errors, else the findings of its pass), no change
+              id, found by
               "validate_resolution" and `conduit_ids=(conduit_id,)`; then the post-open check - when the lineage has
               no open reason left in that Book, the IncidentManager is told it settled there.
             - Best-effort per spell (Invariant 9): a failure of one spell's steps becomes one note on `error`, "The
@@ -7810,9 +8023,9 @@ class Conduit(Cleanable):
             - Called only in a dynamic frame (Invariant 7).
 
         Args:
-            error: The structural run's SpellbookValidationError; its broken spells are recorded and it takes the
-                notes.
+            error: The check's SpellbookValidationError; its spells, the causes, are recorded and it takes the notes.
             conduit_id: The resolution conduit `validate_resolution()` ran for (the root's for a lesser conduit).
+            findings: What each judged class's pass recorded, by spell_id, for the root cause; None when there is none.
 
         Returns:
             None.
@@ -7838,7 +8051,11 @@ class Conduit(Cleanable):
                     dependent_book_id = dependent_owner_id if dependent_owner_id is not None else spellbook_id
                     if risk_manager.lineage_has_open_reason(dependent_book_id, dependent_id):
                         dependents.append((dependent_book_id, dependent_id))
-                root_cause_code, root_cause_details = IncidentManager.root_cause_of(spell)
+                diagnostics = () if findings is None else findings.get(spell.spell_id, ())
+                root_cause_code, root_cause_details = IncidentManager.root_cause_of(
+                    spell, diagnostics=diagnostics,
+                    failure_code=IncidentManager.CAUSE_RESOLUTION_NOT_VALID if diagnostics else None,
+                )
                 incident_manager.open_broken_spell_incident(
                     spellbook_id=spellbook_id,
                     spell_index_id=lineage_id,
@@ -7846,7 +8063,7 @@ class Conduit(Cleanable):
                     spell_name=spell.spell_name,
                     summary=(
                         f"'{spell.spell_name}' (spell_id {spell.spell_id}) is broken: validate_resolution() found it "
-                        f"failing its structural check; {ConduitMeld.BROKEN_SPELL_TAIL}"
+                        f"failing its check; {ConduitMeld.BROKEN_SPELL_TAIL}"
                     ),
                     root_cause_code=root_cause_code,
                     root_cause_details=root_cause_details,

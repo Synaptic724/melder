@@ -2,11 +2,13 @@
 from contextlib import contextmanager
 from threading import RLock
 from types import SimpleNamespace
-from typing import Any, Callable, Iterable, Iterator, Dict, Sequence, TYPE_CHECKING
+from typing import Any, Callable, Iterable, Iterator, Dict, Optional, Sequence, TYPE_CHECKING
 from unittest.mock import MagicMock
 
 import pytest
 
+from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
+from melder.utilities.custom_exceptions.phase_execution_error import PhaseExecutionError
 from melder.aether.conduit.conduit_state.conduit_state import ConduitState
 from melder.aether.conduit.creations.conduit_creations import ConduitCreations
 from melder.aether.conduit.creations.creations import Creations
@@ -120,6 +122,7 @@ class _ResolutionStateStub:
         self._spell_validity: Dict[str, SpellValidity] = {}
         self.root_set_calls: list[tuple[str, SpellValidity, Any]] = []
         self.spell_set_calls: list[tuple[str, SpellValidity, Any]] = []
+        self.forgotten: list[str] = []
 
     def get_root_validity(self, root_id: str) -> SpellValidity:
         """
@@ -132,6 +135,29 @@ class _ResolutionStateStub:
         Return the stored spell validity, defaulting to valid.
         """
         return self._spell_validity.get(spell_id, SpellValidity.valid)
+
+    def forget_spell(
+            self, spell_id: str, *, change_reason: Optional[SpellStateChangeReason] = None,
+    ) -> bool:
+        """
+        Retire the verdicts of one spell id, and record that it was retired.
+        """
+        self.forgotten.append(spell_id)
+        root = self._root_validity.pop(spell_id, None)
+        spell = self._spell_validity.pop(spell_id, None)
+        return root is not None or spell is not None
+
+    def list_diagnostics(self) -> list[object]:
+        """
+        Return the findings of the last pass; this stub keeps none.
+        """
+        return []
+
+    def spell_reasons(self, spell_id: str) -> list[object]:
+        """
+        Return the reasons a check kept for a refused spell; this stub keeps none.
+        """
+        return []
 
     def set_root_validity(self, root_id: str, validity: SpellValidity, *, change_reason: Any = None) -> None:
         """
@@ -3278,3 +3304,115 @@ def test_spellspace_meld_describe_live_creation_status_reports_spellspace_scope(
     }
 
 
+
+
+
+def _check_world(
+        *, system_validity: SpellValidity = SpellValidity.valid, validity_after_run: Optional[SpellValidity] = None,
+) -> tuple[ConduitMeld, _SpellStub, _SpellbookStub, _ResolutionStateStub]:
+    """
+    Build a meld, one class of its Book and the conduit's resolution state for `_check_for_validation`.
+
+    Args:
+        system_validity: The class's structural validity before the check.
+        validity_after_run: Its validity once its structural phases rerun.
+
+    Returns:
+        tuple[ConduitMeld, _SpellStub, _SpellbookStub, _ResolutionStateStub]: The meld, the class, its Book and the
+        conduit's resolution state. The pass does nothing until a test sets the Book's.
+    """
+    resolution_state = _ResolutionStateStub()
+    book = _SpellbookStub()
+    spell = _SpellStub(spell_id="spell-1", system_state=_SystemStateStub(validity=system_validity),
+                       spell_system_states=_SpellSystemStatesStub(resolution_state), spellbook=book,
+                       validity_after_run=validity_after_run)
+    spell.cleaned = False
+    book._spell_id_pool = {spell.spell_id: spell}
+    book._run_resolution_phases_for_target_spell = lambda conduit_id, target: None
+    return _make_meld(spellbook=book), spell, book, resolution_state
+
+
+def _failing_pass(book: _SpellbookStub, *, leaving: list[str]) -> None:
+    """
+    Make the Book's one-class pass take the named classes off the Book and then fail.
+
+    Args:
+        book: The Book.
+        leaving: The spell_ids that leave while the pass runs.
+    """
+    def run(conduit_id: str, target: _SpellStub) -> None:
+        """Take the classes off the Book, then fail as a pass over a missing class does."""
+        for spell_id in leaving:
+            book._spell_id_pool.pop(spell_id, None)
+        raise PhaseExecutionError("system_validation_local", [KeyError("gone")])
+
+    book._run_resolution_phases_for_target_spell = run
+
+
+def test_check_for_validation_raises_when_the_pass_fails_and_nothing_left() -> None:
+    """A failing pass is the check's failure when the Book kept every class."""
+    meld, spell, book, _state = _check_world()
+    _failing_pass(book, leaving=[])
+
+    with pytest.raises(PhaseExecutionError):
+        meld._check_for_validation(spell, book, refresh_structural=False)
+
+
+def test_check_for_validation_leaves_a_class_owed_when_others_leave_during_its_pass() -> None:
+    """When a lender's end takes classes away mid-pass, the class keeps no verdict and nothing is raised."""
+    meld, spell, book, state = _check_world()
+    book._spell_id_pool["lent-1"] = object()
+    _failing_pass(book, leaving=["lent-1"])
+
+    meld._check_for_validation(spell, book, refresh_structural=False)
+
+    assert state.forgotten[-1] == "spell-1"
+
+
+def test_check_for_validation_passes_over_a_class_that_leaves_during_its_own_pass() -> None:
+    """A class taken off the Book while it is judged is neither refused nor given a verdict."""
+    meld, spell, book, state = _check_world()
+
+    def run(conduit_id: str, target: _SpellStub) -> None:
+        """Take the judged class off the Book."""
+        book._spell_id_pool.pop(target.spell_id)
+
+    book._run_resolution_phases_for_target_spell = run
+
+    meld._check_for_validation(spell, book, refresh_structural=False)
+
+    assert state.get_spell_validity("spell-1") is SpellValidity.valid
+    assert state.forgotten == ["spell-1", "spell-1"]
+
+
+def test_check_for_validation_refuses_a_class_whose_verdict_stays_invalid() -> None:
+    """A pass that returns but leaves the class invalid is a refusal."""
+    meld, spell, book, state = _check_world()
+    book._run_resolution_phases_for_target_spell = (
+        lambda conduit_id, target: state.set_spell_validity(target.spell_id, SpellValidity.invalid))
+
+    with pytest.raises(SpellbookValidationError):
+        meld._check_for_validation(spell, book, refresh_structural=False)
+
+
+def test_check_for_validation_refuses_a_class_whose_stale_structure_stays_invalid() -> None:
+    """A stale class whose structural rerun doesn't come out valid is refused before its pass."""
+    meld, spell, book, state = _check_world(system_validity=SpellValidity.gated,
+                                            validity_after_run=SpellValidity.invalid)
+
+    with pytest.raises(SpellbookValidationError):
+        meld._check_for_validation(spell, book, refresh_structural=False)
+
+    assert state.forgotten == []
+
+
+def test_check_for_validation_needs_a_conduit_and_a_book() -> None:
+    """Without a conduit for its verdicts, or a Book for the class, a check can't run."""
+    meld, spell, book, _state = _check_world()
+    spell._spellbook = None
+    with pytest.raises(RuntimeError, match="owning Spellbook"):
+        meld._check_for_validation(spell, book, refresh_structural=False)
+    spell._spellbook = book
+    meld._resolution_conduit_id = None
+    with pytest.raises(RuntimeError, match="resolution conduit id"):
+        meld._check_for_validation(spell, book, refresh_structural=False)
