@@ -45,6 +45,10 @@ The cluster links the newcomer with each member where no link is there, and swit
 ways, as its own. So a leave takes back only what the cluster brought, and late binds, notches, blocks and transfers
 need nothing new.
 
+A link that the cluster starts is marked as its own and saved with the world, so that a leave cuts only what the
+cluster made. In a load, a join makes no link that the saved world didn't have: a load holds some link policies back
+until the clusters have joined (#575), and a join must not link what the running program refused.
+
 ## Its checks
 
 | Promise | The check that fails when it's broken, with the expected results | New, changed or gone |
