@@ -13,10 +13,10 @@
 - A join into a cluster that has or is electing a leader is refused to a conduit in another such cluster, and says which
   to leave. An election is refused while a member is in another one, and names the member.
 - A leave shuts only the shared-object window of its own cluster.
-- A leave, a deletion and a stopped share let go, from the led cluster's store, of what was built with the spells they
-  take back, without disposing it (D48). A child scope keeps what it has stored, and may hand it out again, also after a
-  rejoin. What was built in the led store with a spell lent by an overlay stays until that cluster is deleted, and is
-  served again after a rejoin.
+- After a leave, a deletion or a stopped share, what the led cluster's store holds stays there and is still served,
+  unless it's purged or that cluster is deleted: nothing new is let go. What a conduit keeps in its own store that was
+  built with the spells taken back is let go, as today (D48), without being disposed. A child scope keeps what it has
+  stored, and may hand it out again, also after a rejoin.
 - A link stays while any cluster has both its ends, also before that cluster has lent anything over it; the last one to
   leave cuts it. A deletion and a teardown go by the same rule.
 
