@@ -10947,8 +10947,12 @@ Cleanup:
 Since 0.2.8371 a `block_all` conduit joins no cluster (GitHub #422), and the cluster shares through the conduit's
 internal call and gives back through the ward, neither of which the contract switch refuses (#482).
 - Since 0.2.8373 (GitHub #552) a transfer takes a cluster's loans of the spell back, takes the old owner off its list,
-  and lends from the new owner when that one is a member; otherwise the members no longer have it. That is with
-  `force_unshare=False`; with the default the loans end as before, and the cluster's list still names the old owner.
+  and lends from the new owner when that one is a member; otherwise the members no longer have it. In both modes since
+  0.2.8375 (GitHub #559): the cluster's loans are taken back before the default ends the loans made by hand, and lent
+  from the new owner after that; its list names the new owner when that one is a member, and the old owner comes off. A
+  member the new owner can't lend to loses the spell and the report names it, without refusing the transfer; one that
+  borrowed it by hand as well keeps only the cluster's loan under the default; when the new owner leaves the cluster, it
+  comes off the list.
 
 
 ### Subcomponent: ConduitCloud Registry
