@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 68b30c7532c66e46e59dac1715eb6f2ea81c2488e805a1c414a4a1bb612d6a1e
+SOURCE FINGERPRINT: ab9c564362fc36c6bc98fa27377de1ca5f7e0609c05f850b4d7a08d1c96b34f7
 FILE COUNT: 447
 
 ================================================================================
@@ -72514,7 +72514,7 @@ END FILE: docs/advanced/overrides.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/advanced/policies.md
-CONTENT SHA256: 596787e76e83b3df5a191367e68d584f877f6f5e54d81544ac224708b2f655c4
+CONTENT SHA256: 61a764d96ab2876a03777d77500a8200c1b7c156cca5949ad9428a5cac6bf457
 SOURCE ENCODING: utf-8
 ================================================================================
 # Read ward policy before changing it
@@ -72526,8 +72526,8 @@ link, and what the conduit lends.
 | Policy | Starts a link | Is linked to | Borrows | Lends |
 | --- | --- | --- | --- | --- |
 | `default` | yes | yes | yes | by the spell's own permission |
-| `whitelist_all` | yes | yes | yes | every spell, for `create` or `read` |
-| `block_all` | no | no | no | nothing |
+| `whitelist_all` | yes | yes | yes | every spell that isn't blocked, for `create` or `read` |
+| `block_all` | no | only for what it whitelists | no | only what it whitelists |
 | `inbound_only` | no | yes | yes | by the spell's own permission |
 | `outbound_only` | yes | no | yes | by the spell's own permission |
 
@@ -72535,8 +72535,10 @@ Use the names or the enum members. `Policies` is a string enum, so `.value` is
 the name.
 
 `block` is a permission of a spell, not something that a borrower can ask for.
-Bind a spell with `block` to keep it in. Give a conduit `block_all` to keep it
-out of every contract: it then has no link and joins no cluster.
+Bind a spell with `block` to keep it in: no policy lends it. Give a conduit
+`block_all` to keep it out of every contract: it then has no link and joins no
+cluster, unless it [whitelists](../intermediate/permissions.md) spells, which it
+can then be linked for.
 
 ## Diagnose the refusal boundary
 
@@ -75704,7 +75706,7 @@ END FILE: docs/intermediate/ownership.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/intermediate/permissions.md
-CONTENT SHA256: 435084dfda00c7c2431d7e79b60e364666f3fdceabb1d804cc926ed21cc08395
+CONTENT SHA256: 32aec0814bce9ca8f5c8f4e133c1ce86126c4835e87539def64451aa429edff2
 SOURCE ENCODING: utf-8
 ================================================================================
 # Link, pull, and choose permissions
@@ -75745,6 +75747,23 @@ goes over the link: one bound with `block`, or with less than the link asks, is 
 handed over. While such a version is the active one, the borrower has nothing in its
 place, and the meld says so. A notch back gives the earlier version again.
 
+## Block or whitelist
+
+The owner can say, at any time, what it lends:
+
+```python
+owner.block_spells(spell_ids=[spell_id])         # never lent, until unblock_spells
+owner.block_spell_index(spell_id=spell_id)       # every version of the spell, also new ones
+owner.whitelist_spells(spell_ids=[spell_id])     # lent even when the owner is block_all
+owner.whitelist_spell_index(spell_id=spell_id)
+```
+
+A block takes the spell away from every borrower at once, and their meld says the
+owner blocks it. `unblock_spells` or `unblock_spell_index` gives it back, with no new
+borrow. `block_index=True` blocks a spell's index as it is bound. A spell bound with
+`permissions="block"` stays blocked. What is said about one spell beats what is said
+about its index, which beats the conduit's policy.
+
 ## Borrow all
 
 A borrower can take everything a linked conduit owns, and everything it binds later:
@@ -75759,7 +75778,7 @@ borrower.stop_borrowing_all(conduit=owner)      # gives back what borrow all bro
   bind after conjure, `bind_inactive`, or a transfer in. Only what the owner owns is
   lent, never what it borrowed itself.
 - Each spell comes with the permission asked for, or with its own when that is lower. A
-  blocked spell never comes, unless the owner is `whitelist_all`.
+  blocked spell never comes.
 - By index the borrower follows the owner's notches and index moves. By spell ID it
   holds every version and melds the one that is active at the owner.
 - While it is on, single loans from that owner can't be given back. Stopping takes
@@ -86003,10 +86022,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: c1f64d0b92d116fa83be0a14d5c0e6532070bbc300c563618e98885f4157b51b
+CONTENT SHA256: 6ed2ebc58f5d26f3d0e93e37a9cfe0ada4be897838a945cb1bddfb63396eaf62
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8387
+# Melder 0.2.8389
 
 **Unreleased**
 
@@ -86643,8 +86662,8 @@ borrower.add_spell_to_contract(spell_id=spell_id, conduit=lender, permissions="b
 - **A `block_all` conduit still linked, was linked to, borrowed and joined clusters.** Only lending was refused (GitHub
   issue #422).
 - **`whitelist_all` didn't lend a spell bound with `block`** to a borrower that asked for `create` or `read`. It lent it
-  to one that asked for `block`, which any borrower could, under `default` too. Now `whitelist_all` lends every spell for
-  what is asked, and it can be set while there are links (GitHub issue #422).
+  to one that asked for `block`, which any borrower could, under `default` too. Now `whitelist_all` lends every spell
+  that isn't blocked for what is asked, and it can be set while there are links (GitHub issues #422 and #569).
 - **`disable_contract_mutation` did nothing.** Now your calls that add or remove a contract raise on such a frame. Links
   are still made and cut, clusters still lend and take back, and a conduit that ends still takes its contracts with it
   (GitHub issue #482).
@@ -87142,7 +87161,7 @@ A borrower can now take everything that a linked conduit owns, and everything it
 `borrow_all_indexes(conduit=lender)`, the one for general use, or `borrow_all_spell_ids(conduit=lender)`, and
 `stop_borrowing_all(conduit=lender)` gives it back. It takes every version, active or not, and what comes later: a bind
 after conjure, `bind_inactive`, a transfer in. Each spell comes with the permission asked for, or its own when that is
-lower, and a blocked spell never comes unless the lender is `whitelist_all`. While it is on, single loans from that
+lower, and a blocked spell never comes. While it is on, single loans from that
 lender can't be given back; stopping takes back exactly what it brought, and what was borrowed by hand stays. Ending the
 link takes back everything, as before. It is saved with the world. A later bind that a borrower can't be given still
 binds, and raises an error naming each borrower and why (GitHub issue #565).
@@ -87175,9 +87194,34 @@ linked, severed or took a transfer, so a load could give back the policy from be
 narrowed to `inbound_only` or `outbound_only` was saved again that way, loading the world failed as a whole. A load
 now sets those two policies after the links, clusters and loans are back.
 
-A blocked spell lent under `whitelist_all` stays out of a load when the lender has since gone back to `default`, and
-the load names it, as it does any loan the lender no longer lends. Until now the lender could come back as
-`whitelist_all`, with the loan.
+A blocked spell is no longer lent under `whitelist_all` (GitHub issue #569), so a saved world that has such a loan
+loads without it and names it, as it does any loan the lender no longer lends.
+
+## A lender can block and whitelist single spells and whole spell indexes
+
+On the conduit that owns them: `block_spells(spell_ids=[...])` and `block_spell_index(spell_id=...)`, with
+`unblock_spells` and `unblock_spell_index`; `whitelist_spells` and `whitelist_spell_index`, with their `unwhitelist_`
+calls. Binding can say it too: `block_index=True` on `bind`, `ensure_bound`, `bind_inactive` and `scan_bind`, and
+`SpellBinder.with_blocked_index()`.
+
+- A block takes the spell from every borrower that holds it at once, and the meld there says the lender blocks it.
+  Taking the block off gives it back with no new borrow, unless the borrower dropped the loan meanwhile. Nothing is
+  checked at a meld, and the lender's own melds are never touched.
+- What is said about a spell beats what is said about its index, which beats the conduit's policy. A `block_all`
+  conduit that whitelists something can be linked and lends only that; it still borrows nothing and joins no cluster.
+- A version moved to another index takes that index's rule; one split off from a blocked index stays blocked.
+- The rules are saved with the world, move with a transfer and come with a graft. Saved records say 6.3; an older
+  Melder reads such a world and ignores the rules.
+- **Breaking change:** `whitelist_all` no longer lends a blocked spell, borrow all included (GitHub issue #569).
+
+## A load keeps what a borrow with its dependencies made (GitHub issue #579)
+
+A save now holds the links and loans that a borrow with `link_dependencies=True` makes, also through a cluster's
+share. Until now a load could come back without them, or failed as a whole with "No contract found for conduit ID".
+A link that only such a borrow made still counts as one after a load, so ending a cluster still cuts it.
+
+A save made by an older version that holds a loan without its link now loads: the load makes the link. A loan that
+such a save never recorded stays lost.
 
 ## Packaging and documentation
 
@@ -87297,14 +87341,14 @@ The guide on clusters says what goes back when a conduit leaves, or when the clu
 The README has a section on `purge`: it disposes what Melder holds for one target, it doesn't cascade, and what it leaves
 alone (GitHub issue #543).
 
-The internal-bind guard manifest holds 655 entries (639 at 0.2.8330): the new value records `ChangeRecord`
+The internal-bind guard manifest holds 657 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts`, the frame's `RunningChecks`, the Aether's
 `StorageFolders` and its error `StorageFolderError`, the loader's `LoadCollisions`, the binding pipeline's
 `InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, the Crystallizer's
-`ModuleFinder` and `BorrowAllWay` joined it.
+`ModuleFinder`, `BorrowAllWay`, `LendingRule` and `ChangeLendingTransactionStrategy` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8387.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8389.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

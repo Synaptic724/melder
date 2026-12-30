@@ -2813,6 +2813,12 @@ each entry in `src_components.md`; this list is the set that crosses components.
     `tests/unit/melder/aether/test_rift_devops_system.py` and
     `tests/component/melder/aether/test_rift_devops_commands_component.py`
 
+### A pull's links and loans are saved
+
+- Since 0.2.8388 (GitHub #579) a borrow with its dependencies records the links and loans it made, so a saved world
+  holds them; a load makes a missing link for a saved loan instead of failing. Details: src_components, ConduitWard
+  Contract Graph.
+
 ### Borrow all, and no blocked version over a link
 
 - Since 0.2.8385 (GitHub #565, #568) a borrower can borrow all from a linked conduit, by SpellIndex or by spell id, also
@@ -5488,8 +5494,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
 ## Promoted Patch Decisions (re-absorbed 2026-08-02)
 
 The four sections below are owner-ruled architecture decisions promoted from completed patch lanes between 2026-07-07
-and 2026-07-12. RecordVersion is "6.1.0" (0.2.8384; "6.0.0" from 0.2.8356), and its readers refuse every major below 5
-(0.2.8273).
+and 2026-07-12. RecordVersion is "6.3.0" (0.2.8388; "6.1.0" from 0.2.8384; "6.0.0" from 0.2.8356), and its readers
+refuse every major below 5 (0.2.8273).
 
 ### Persistence & Restore Architecture (promoted from patch restore_engine_2026_07_07 + successor lanes, 2026-07-07)
 
@@ -5562,7 +5568,7 @@ the payloads of what hasn't changed; nobody may change a payload, and whoever re
 `<id>.json.gz`; plain files of older versions are still read. The newest is the one with the newest id (of one
 millisecond: by the time inside, then the number), and one that lies in the folder and in the database is read from the
 folder. A damaged newest file stops the start and names itself. `flush_checkpoint()` without an id writes and uploads
-only what isn't written and uploaded yet, so another database gets what is in memory once. The record format is 6.1.0,
+only what isn't written and uploaded yet, so another database gets what is in memory once. The record format is 6.3.0,
 one number for checkpoints, formations, index grafts and emission envelopes; an older version refuses them.
 
 #### Parts of older versions, and lines of saves (0.2.8354, GitHub #510)
@@ -5683,7 +5689,7 @@ honesty, R-A covenant) hold.
   record - the thread-safety law - shipped after); melder-driven remote
   retention is opt-in via the delete lane. Callables-first stands: the
   record stores presence flags, never code.
-- RECORD VERSIONING: RecordVersion ("6.1.0") stamps every durable artifact (cached items, formation records, tap
+- RECORD VERSIONING: RecordVersion ("6.3.0") stamps every durable artifact (cached items, formation records, tap
   envelopes); readers gate on the MAJOR (newer refuses with the upgrade instruction; a major below 5, pre-versioning
   0.0.0 included, refuses with the remedy to record the world again). The twin describe() dict IS the interface: classes
   in, lossless JSON across the boundary.
@@ -6131,9 +6137,9 @@ Aether and frames:
   note: process-wide utility/logging provider host.
 - path: `src/melder/crystallizer/crystallizer.py`
   start_line: 1
-  end_line: 3280
-  loc: 3280
-  verified_at: 2026-12-30T14:35:28Z
+  end_line: 3282
+  loc: 3282
+  verified_at: 2026-12-30T15:48:29Z
   note: hosted crystallizer root owned by Aether (owns three same-rank
     children since the 2026-07-10 decomposition: the record, the asset system,
     and the loader - see "Persistence Subsystem Topology" below).
@@ -6152,9 +6158,9 @@ Aether and frames:
     0.2.8214), recording and checkpoint capture.
 - path: `src/melder/crystallizer/crystal_loader_system/restore_engine.py`
   start_line: 1
-  end_line: 3658
-  loc: 3658
-  verified_at: 2026-12-30T15:21:43Z
+  end_line: 3694
+  loc: 3694
+  verified_at: 2026-12-30T15:48:29Z
   note: staged restore driver; reports a recorded frame posture it did not apply (0.2.8340); `_posture_frame` types
     its posture (0.2.8342); remeasured for 0.2.8359 (GitHub #499; it read 3195).
 - path: `src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py`
@@ -6690,9 +6696,9 @@ Conduit runtime:
   note: conduit state enum.
 - path: `src/melder/aether/conduit/conduit_ward/conduit_ward.py`
   start_line: 1
-  end_line: 4946
-  loc: 4946
-  verified_at: 2026-12-30T14:35:28Z
+  end_line: 5009
+  loc: 5009
+  verified_at: 2026-12-30T15:48:29Z
   note: contracts and lineage.
 - path: `src/melder/aether/conduit/conduit_ward/policies/policies.py`
   start_line: 1

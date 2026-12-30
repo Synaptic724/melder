@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: fb9c7f27a99b0751f8d9d3af987bfa4a4f1f7eb7daead5c7ade863d2d2e6ada3
-FILE COUNT: 1375
+SOURCE FINGERPRINT: acced51d82cee0dcfbcb4f3a09fea3c3d3418db09027ab1161fdfae9a94d7fc9
+FILE COUNT: 1378
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -7731,7 +7731,7 @@ END FILE: tests/component/melder/aether/aetheric_mediator/test_aetheric_mediator
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_borrowed_index_hands_over_no_blocked_version.py
-CONTENT SHA256: b170f65a7cb4b1ff56182a50d4f9a94e0761edd1af38c5ebd3676b84fbe6db79
+CONTENT SHA256: 76f57ce2662672841044f287ed1a0c2c0ce6e17f4e167eae5683471bf4b1a4d6
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -7888,16 +7888,17 @@ def test_a_later_version_needs_a_permission_big_enough_for_the_link(
     assert on_loan(link.borrower, link.lender) == ([1, 2] if handed_over else [1])
 
 
-def test_a_whitelist_all_lender_still_hands_over_everything() -> None:
-    """`whitelist_all` lends a blocked version too."""
+def test_a_whitelist_all_lender_hands_over_no_blocked_version() -> None:
+    """`whitelist_all` lends every version but a blocked one (#569, D94)."""
     link = Link("whitelist", Policies.whitelist_all)
     link.borrow_index()
     blocked = link.add_version(2, "block")
 
     link.notch(blocked)
 
-    assert melded(link.borrower) == 2
-    assert on_loan(link.borrower, link.lender) == [1, 2]
+    with pytest.raises(KeyError, match="block"):
+        link.borrower.meld("Thing")
+    assert on_loan(link.borrower, link.lender) == [1]
 
 
 def test_taking_an_index_whose_active_version_is_blocked_is_refused() -> None:
@@ -7964,10 +7965,10 @@ def test_index_borrowers_are_told_of_a_version_bound_through_the_book() -> None:
 
 
 def test_a_copy_that_a_later_policy_let_through_goes_back_too() -> None:
-    """A version kept out at its bind, given at a notch once the lender is `whitelist_all`, is a loan like any."""
+    """A `read` version kept out at its bind, given at a notch once the lender is `whitelist_all`, is a loan."""
     link = Link("policy-later")
     link.borrow_index()
-    blocked = link.add_version(2, "block")
+    blocked = link.add_version(2, "read")
     link.lender.set_new_policy(Policies.whitelist_all)
     link.notch(blocked)
     assert melded(link.borrower) == 2
@@ -9610,6 +9611,703 @@ def test_missing_inputs_of_both_kinds_are_each_named(runtime_book: Spellbook, fa
     assert (built if family == "solo" else built.child).external is not None
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_definition_only_input_is_refused_clearly.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_lender_blocks_and_whitelists.py
+CONTENT SHA256: d942b1d1290913275f5776bc92193f7b80ab8be29663dadd2d26452d26426a0c
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: a lender blocks and whitelists single spells and whole spell indexes (#569, D94, rows 1 to 14).
+
+A block takes the access away at once from every borrower that holds it and keeps the loan, so that taking the block
+off gives it back; a loan given up meanwhile stays gone. A whitelist opens a spell or an index under `block_all`;
+`whitelist_all` lends everything but what is blocked; and what is said about a spell beats what is said about its
+index, which beats the conduit's policy.
+"""
+import threading
+from collections.abc import Iterator
+from types import ModuleType
+from typing import Any, Callable, List, Optional
+
+import pytest
+
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.conduit_ward.policies.policies import Policies
+from melder.aether.spellbook.bind.scan import scan_bind
+from melder.aether.spellbook.spellbinder import SpellBinder
+from melder.utilities.custom_exceptions.unresolved_input_error import UnresolvedInputError
+from tests._linked_roots_support import World, spell_id_of
+from tests._threads_beside_changes_support import reset_aether
+
+# Every way a borrower comes to hold a spell.
+HOLDS = ["hand", "index", "all_indexes", "all_ids", "cluster"]
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Isolate each test behind a fresh Aether."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+class Pair:
+    """
+    A lender and a borrower.
+
+    Contract:
+        - The lender binds `Thing` and `Other` (version 1, `unique`) and `Shared` (version 1, for its cluster), all for
+          `create`.
+        - With `linked=False` the two aren't linked yet; a `block_all` lender links only once it whitelists something.
+    """
+
+    def __init__(self, frame: str, policy: Optional[Policies] = None, linked: bool = True) -> None:
+        """
+        Make the two roots.
+
+        Args:
+            frame: The world's frame name.
+            policy: The lender's link policy, set before the link.
+            linked: Whether the lender links the borrower.
+        """
+        self.world: World = World(frame)
+        self.lender: Conduit = self.world.root("lender", *[
+            {"spell": self.world.make(name, version=1), "existence": existence, "permissions": "create"}
+            for name, existence in [("Thing", "unique"), ("Other", "unique"),
+                                    ("Shared", "unique_per_conduit_cluster")]
+        ])
+        if policy is not None:
+            self.lender.set_new_policy(policy)
+        self.borrower: Conduit = self.world.root("borrower")
+        if linked:
+            self.lender.link(self.borrower)
+
+    def id(self, name: str) -> str:
+        """The lender's active version of this name."""
+        return spell_id_of(self.lender, name)
+
+    def index(self, name: str) -> Any:
+        """The lender's SpellIndex of this name."""
+        return self.lender.get_spell_by_spell_id(self.id(name)).spell_index
+
+    def version(self, name: str, number: int, permissions: str = "create", **options: Any) -> str:
+        """Bind another version of a lender's spell, not active, and return its spell_id."""
+        existence = "unique_per_conduit_cluster" if name == "Shared" else "unique"
+        return self.lender.bind_inactive(
+            spell=self.world.make(name, version=number), spell_index=self.index(name), existence=existence,
+            permissions=permissions, **options,
+        )
+
+    def cluster(self) -> Any:
+        """Put both into a cluster that the lender leads, and return the cloud."""
+        cloud = self.lender.get_conduit_cloud()
+        cloud.create_cluster("team")
+        for conduit in (self.lender, self.borrower):
+            cloud.add_conduit_to_cluster(conduit, "team")
+        cloud.get_cluster("team").elect_leader(self.lender.id)
+        return cloud
+
+
+def hold(pair: Pair, how: str) -> str:
+    """Give the borrower a loan in one of the ways it can hold one, and return the name that it holds."""
+    if how == "hand":
+        pair.borrower.add_spell_to_contract(spell_id=pair.id("Thing"), conduit=pair.lender)
+    elif how == "index":
+        pair.borrower.add_index_to_contract(index=pair.index("Thing"), conduit=pair.lender)
+    elif how == "all_indexes":
+        pair.borrower.borrow_all_indexes(conduit=pair.lender)
+    elif how == "all_ids":
+        pair.borrower.borrow_all_spell_ids(conduit=pair.lender)
+    else:
+        pair.cluster()
+        return "Shared"
+    return "Thing"
+
+
+def borrowed(borrower: Conduit, lender: Conduit) -> List[str]:
+    """Every loan from the lender as `name@version`, parked ones too."""
+    listing = borrower.get_all_spells_in_contracts(validate=False) or {}
+    return sorted(f"{spell.spell_name}@{spell.spell.version}" for _, spell in listing.get(lender.id, []))
+
+
+def miss(borrower: Conduit, name: str) -> str:
+    """What a meld by name says when it misses, or "" when it builds."""
+    try:
+        borrower.meld(name)
+    except KeyError as error:
+        return str(error)
+    return ""
+
+
+def give_up(pair: Pair, how: str) -> None:
+    """The borrower drops the loan itself, in the way that goes with how it holds it."""
+    if how in ("hand", "index"):
+        with pair.borrower.transaction("link", conduits=[pair.borrower, pair.lender]):
+            if how == "hand":
+                pair.borrower.remove_spell_from_contract(spell_id=pair.id("Thing"), conduit=pair.lender)
+            else:
+                pair.borrower.remove_index_from_contract(index_id=pair.index("Thing").id, conduit=pair.lender)
+    elif how in ("all_indexes", "all_ids"):
+        assert pair.borrower.stop_borrowing_all(conduit=pair.lender) is True
+    else:
+        pair.lender.get_conduit_cloud().remove_conduit_from_cluster(pair.borrower, "team")
+
+
+@pytest.mark.parametrize("how", HOLDS)
+def test_a_block_takes_a_loan_away_at_once_and_an_unblock_gives_it_back(how: str) -> None:
+    """Rows 3, 4 and 7: the borrower is refused by name and by id, and the lender isn't."""
+    pair = Pair(f"block-{how}")
+    name = hold(pair, how)
+    spell_id = pair.id(name)
+    assert miss(pair.borrower, name) == ""
+
+    assert pair.lender.block_spells(spell_ids=[spell_id]) is True
+
+    assert "blocks" in miss(pair.borrower, name)
+    with pytest.raises(KeyError, match="blocks"):
+        pair.borrower.meld(spell_id=spell_id)
+    assert pair.borrower.find_contracted_spell(spell_id) is None
+    # The loan stays on record, so the listing and the validation go on beside a held-back copy.
+    listed = (pair.borrower.get_all_spells_in_contracts() or {}).get(pair.lender.id, [])
+    assert spell_id not in [listed_id for listed_id, _ in listed]
+    assert all(pair.borrower.validate_contracts_and_define().values())
+    assert pair.lender.meld(name).version == 1
+    assert pair.lender.unblock_spells(spell_ids=[spell_id]) is True
+    assert pair.borrower.meld(name).version == 1
+
+
+@pytest.mark.parametrize("how", HOLDS)
+def test_a_blocked_index_takes_every_member_away_and_gives_them_back(how: str) -> None:
+    """Rows 1, 3 and 4, for an index with a parked version."""
+    pair = Pair(f"index-{how}")
+    name = "Shared" if how == "cluster" else "Thing"
+    second = pair.version(name, 2)
+    hold(pair, how)
+    held = borrowed(pair.borrower, pair.lender)
+
+    assert pair.lender.block_spell_index(spell_id=second) is True
+
+    assert "blocks" in miss(pair.borrower, name)
+    assert [loan for loan in borrowed(pair.borrower, pair.lender) if loan.startswith(name)] == []
+    assert pair.lender.unblock_spell_index(spell_id=pair.id(name)) is True
+    assert borrowed(pair.borrower, pair.lender) == held
+    assert pair.borrower.meld(name).version == 1
+
+
+def test_a_blocked_index_cant_be_borrowed_and_what_is_bound_into_it_later_isnt_lent() -> None:
+    """Row 1: no borrow by id or by index, borrow all leaves it out, and so does a later bind."""
+    pair = Pair("refused")
+    second = pair.version("Thing", 2)
+    pair.lender.block_spell_index(spell_id=pair.id("Thing"))
+
+    for borrow in (
+        lambda: pair.borrower.add_spell_to_contract(spell_id=pair.id("Thing"), conduit=pair.lender),
+        lambda: pair.borrower.add_spell_to_contract(spell_id=second, conduit=pair.lender),
+        lambda: pair.borrower.add_index_to_contract(index=pair.index("Thing"), conduit=pair.lender),
+    ):
+        with pytest.raises(RuntimeError, match="blocks"):
+            borrow()
+    pair.borrower.borrow_all_indexes(conduit=pair.lender)
+    third = pair.version("Thing", 3)
+
+    assert borrowed(pair.borrower, pair.lender) == ["Other@1", "Shared@1"]
+    assert "blocks" in miss(pair.borrower, "Thing")
+    pair.lender.unblock_spell_index(spell_id=third)
+    assert borrowed(pair.borrower, pair.lender) == ["Other@1", "Shared@1", "Thing@1", "Thing@2", "Thing@3"]
+    assert pair.borrower.meld("Thing").version == 1
+
+
+def test_blocking_some_members_leaves_the_rest_to_the_borrower() -> None:
+    """Row 7: the borrower keeps what isn't blocked, and has nothing while a blocked one is active."""
+    pair = Pair("some")
+    first = pair.id("Thing")
+    second, third = pair.version("Thing", 2), pair.version("Thing", 3)
+    pair.borrower.add_index_to_contract(index=pair.index("Thing"), conduit=pair.lender)
+
+    pair.lender.block_spells(spell_ids=[second, third])
+
+    assert borrowed(pair.borrower, pair.lender) == ["Thing@1"]
+    pair.lender.notch_spell(spell_index=pair.index("Thing"), spell_id=second)
+    assert "blocks" in miss(pair.borrower, "Thing")
+    pair.lender.notch_spell(spell_index=pair.index("Thing"), spell_id=first)
+    assert pair.borrower.meld("Thing").version == 1
+    pair.lender.unblock_spells(spell_ids=[second, third])
+    assert borrowed(pair.borrower, pair.lender) == ["Thing@1", "Thing@2", "Thing@3"]
+
+
+@pytest.mark.parametrize("how", HOLDS)
+def test_a_loan_given_up_while_blocked_stays_gone(how: str) -> None:
+    """Row 14: what the borrower dropped in the meantime doesn't come back with the unblock."""
+    pair = Pair(f"given-up-{how}")
+    name = hold(pair, how)
+    spell_id = pair.id(name)
+    pair.lender.block_spells(spell_ids=[spell_id])
+
+    give_up(pair, how)
+    assert "blocks" not in miss(pair.borrower, name)
+    pair.lender.unblock_spells(spell_ids=[spell_id])
+
+    assert f"{name}@1" not in borrowed(pair.borrower, pair.lender)
+    assert pair.borrower.find_contracted_spell(spell_id) is None
+
+
+@pytest.mark.parametrize("how", HOLDS)
+def test_a_link_ended_while_blocked_takes_the_held_back_loan_with_it(how: str) -> None:
+    """Row 14, ending the link: nothing comes back, not even once the two link again."""
+    pair = Pair(f"ended-{how}")
+    name = hold(pair, how)
+    spell_id = pair.id(name)
+    pair.lender.block_spells(spell_ids=[spell_id])
+
+    pair.lender.sever_link(pair.borrower)
+    pair.lender.unblock_spells(spell_ids=[spell_id])
+
+    assert pair.borrower.find_contracted_spell(spell_id) is None
+    pair.lender.link(pair.borrower)
+    assert f"{name}@1" not in borrowed(pair.borrower, pair.lender)
+
+
+@pytest.mark.parametrize("how", ["bind", "ensure_bound", "book", "bind_inactive", "scan", "binder"])
+def test_block_index_at_registration_blocks_the_index(how: str) -> None:
+    """Row 2: each way of registering can say it, and `bind_inactive` blocks the older versions too."""
+    pair = Pair(f"registered-{how}")
+    pair.borrower.borrow_all_indexes(conduit=pair.lender)
+    name = "Later"
+    spell = pair.world.make("Later", version=1)
+    if how == "bind":
+        spell_id = pair.lender.bind(spell=spell, existence="unique", permissions="create", block_index=True)
+    elif how == "ensure_bound":
+        spell_id, created = pair.lender.ensure_bound(spell=spell, existence="unique", block_index=True)
+        assert created
+    elif how == "book":
+        spell_id = pair.lender._spellbook.bind(spell=spell, existence="unique", block_index=True)
+    elif how == "bind_inactive":
+        name = "Thing"
+        spell_id = pair.version("Thing", 2, block_index=True)
+    elif how == "scan":
+        module = ModuleType("blocks_scan_module")
+
+        class Scanned:
+            """Bound by the scan."""
+
+            version = 1
+
+        scan_bind(existence="unique", permissions="create", block_index=True)(Scanned)
+        Scanned.__module__ = module.__name__
+        module.Scanned = Scanned
+        name = "Scanned"
+        spell_id = pair.lender.scan(module)[0]
+    else:
+        binder = SpellBinder(pair.lender._spellbook)
+        spell_id = binder.bind(spell).with_blocked_index().finalize()
+
+    assert "blocks" in miss(pair.borrower, name)
+    assert pair.borrower.find_contracted_spell(spell_id) is None
+    assert [loan for loan in borrowed(pair.borrower, pair.lender) if loan.startswith(name)] == []
+    with pytest.raises(RuntimeError, match="unblock_spell_index"):
+        pair.lender.whitelist_spell_index(spell_id=spell_id)
+
+
+def test_ensure_bound_leaves_an_already_bound_spell_as_it_is() -> None:
+    """Row 2: as with its permission, `block_index` changes nothing on a spell that is already bound."""
+    pair = Pair("again")
+    spell = pair.lender.get_spell_by_spell_id(pair.id("Thing")).spell
+    pair.borrower.add_spell_to_contract(spell_id=pair.id("Thing"), conduit=pair.lender)
+
+    spell_id, created = pair.lender.ensure_bound(spell=spell, existence="unique", block_index=True)
+
+    assert (spell_id, created) == (pair.id("Thing"), False)
+    assert pair.borrower.meld("Thing").version == 1
+
+
+def test_only_the_owner_blocks_or_whitelists() -> None:
+    """Row 6: a borrower can't block or whitelist what it borrowed."""
+    pair = Pair("owner")
+    thing = pair.id("Thing")
+    pair.borrower.add_spell_to_contract(spell_id=thing, conduit=pair.lender)
+
+    for call in (
+        lambda: pair.borrower.block_spells(spell_ids=[thing]),
+        lambda: pair.borrower.block_spell_index(spell_id=thing),
+        lambda: pair.borrower.whitelist_spells(spell_ids=[thing]),
+        lambda: pair.borrower.whitelist_spell_index(spell_id=thing),
+        lambda: pair.borrower.unblock_spells(spell_ids=[thing]),
+    ):
+        with pytest.raises(RuntimeError):
+            call()
+
+    assert pair.borrower.meld("Thing").version == 1
+
+
+def test_block_all_lends_only_what_is_whitelisted() -> None:
+    """Rows 8 and 11: the whitelisted spell opens the link and is lent; the conduit borrows nothing."""
+    pair = Pair("closed", Policies.block_all, linked=False)
+    thing = pair.id("Thing")
+    with pytest.raises(RuntimeError, match="block_all"):
+        pair.lender.link(pair.borrower)
+    pair.borrower.bind(spell=pair.world.make("Mine", version=1), existence="unique", permissions="create")
+
+    pair.lender.whitelist_spells(spell_ids=[thing])
+    pair.lender.link(pair.borrower)
+    pair.borrower.add_spell_to_contract(spell_id=thing, conduit=pair.lender)
+
+    assert pair.borrower.meld("Thing").version == 1
+    with pytest.raises(RuntimeError, match="block_all"):
+        pair.borrower.add_spell_to_contract(spell_id=pair.id("Other"), conduit=pair.lender)
+    with pytest.raises(RuntimeError, match="block_all"):
+        pair.lender.add_spell_to_contract(spell_id=spell_id_of(pair.borrower, "Mine"), conduit=pair.borrower)
+    with pytest.raises(RuntimeError, match="block_all"):
+        pair.lender.borrow_all_indexes(conduit=pair.borrower)
+    pair.lender.unwhitelist_spells(spell_ids=[thing])
+    assert "blocks" in miss(pair.borrower, "Thing")
+    pair.lender.whitelist_spells(spell_ids=[thing])
+    assert pair.borrower.meld("Thing").version == 1
+
+
+@pytest.mark.parametrize("way", ["all_indexes", "all_ids"])
+def test_borrow_all_from_a_block_all_lender_gives_only_what_is_whitelisted(way: str) -> None:
+    """Row 8: and what is whitelisted later comes too."""
+    pair = Pair(f"closed-{way}", Policies.block_all, linked=False)
+    pair.lender.whitelist_spells(spell_ids=[pair.id("Thing")])
+    pair.lender.link(pair.borrower)
+
+    hold(pair, way)
+
+    assert borrowed(pair.borrower, pair.lender) == ["Thing@1"]
+    pair.lender.whitelist_spell_index(spell_id=pair.id("Other"))
+    assert borrowed(pair.borrower, pair.lender) == ["Other@1", "Thing@1"]
+
+
+def test_a_block_all_conduit_still_joins_no_cluster() -> None:
+    """A whitelist opens lending, not clusters."""
+    pair = Pair("no-cluster", Policies.block_all, linked=False)
+    pair.lender.whitelist_spells(spell_ids=[pair.id("Shared")])
+    cloud = pair.lender.get_conduit_cloud()
+    cloud.create_cluster("team")
+
+    with pytest.raises(RuntimeError, match="block_all"):
+        cloud.add_conduit_to_cluster(pair.lender, "team")
+
+
+def test_a_spell_or_index_is_blocked_or_whitelisted_never_both() -> None:
+    """Row 9: the second call raises and says which to take off first."""
+    pair = Pair("never-both")
+    thing, other = pair.id("Thing"), pair.id("Other")
+
+    pair.lender.block_spells(spell_ids=[thing])
+    with pytest.raises(RuntimeError, match="unblock_spells"):
+        pair.lender.whitelist_spells(spell_ids=[thing])
+    assert pair.lender.unblock_spells(spell_ids=[thing]) is True
+    pair.lender.whitelist_spells(spell_ids=[thing])
+    with pytest.raises(RuntimeError, match="unwhitelist_spells"):
+        pair.lender.block_spells(spell_ids=[thing])
+    pair.lender.block_spell_index(spell_id=other)
+    with pytest.raises(RuntimeError, match="unblock_spell_index"):
+        pair.lender.whitelist_spell_index(spell_id=other)
+    assert pair.lender.unblock_spell_index(spell_id=other) is True
+    pair.lender.whitelist_spell_index(spell_id=other)
+    with pytest.raises(RuntimeError, match="unwhitelist_spell_index"):
+        pair.lender.block_spell_index(spell_id=other)
+
+
+def test_a_spell_bound_with_block_stays_blocked_where_it_was_bound() -> None:
+    """Choice 2: no call opens it, neither unblock nor whitelist."""
+    pair = Pair("bound-block")
+    hidden = pair.version("Thing", 2, permissions="block")
+
+    with pytest.raises(RuntimeError, match="bound"):
+        pair.lender.unblock_spells(spell_ids=[hidden])
+    with pytest.raises(RuntimeError, match="block"):
+        pair.lender.whitelist_spells(spell_ids=[hidden])
+
+
+def test_a_call_that_names_one_wrong_spell_changes_nothing() -> None:
+    """A list is checked whole before anything changes."""
+    pair = Pair("atomic")
+    thing = pair.id("Thing")
+    pair.borrower.add_spell_to_contract(spell_id=thing, conduit=pair.lender)
+
+    with pytest.raises(RuntimeError):
+        pair.lender.block_spells(spell_ids=[thing, "0" * 64])
+
+    assert pair.borrower.meld("Thing").version == 1
+
+
+def test_the_calls_answer_whether_anything_changed() -> None:
+    """Blocking says True also when it was blocked already; unblocking says whether a block was there."""
+    pair = Pair("answers")
+    thing = pair.id("Thing")
+
+    assert pair.lender.unblock_spells(spell_ids=[thing]) is False
+    assert pair.lender.block_spells(spell_ids=[thing]) is True
+    assert pair.lender.block_spells(spell_ids=[thing]) is True
+    assert pair.lender.unblock_spells(spell_ids=[thing]) is True
+    assert pair.lender.unwhitelist_spell_index(spell_id=thing) is False
+
+
+def test_a_lesser_conduit_cant_block() -> None:
+    """Blocking changes contracts, which belong to normal conduits."""
+    pair = Pair("lesser-block")
+    lesser = pair.lender.create_lesser_conduit(name="child")
+
+    with pytest.raises(RuntimeError, match="normal"):
+        lesser.block_spells(spell_ids=[pair.id("Thing")])
+
+
+def test_a_whole_index_can_be_whitelisted() -> None:
+    """Row 10: every member opens, by any of its ids."""
+    pair = Pair("whole", Policies.block_all, linked=False)
+    second = pair.version("Thing", 2)
+
+    pair.lender.whitelist_spell_index(spell_id=second)
+    pair.lender.link(pair.borrower)
+    pair.borrower.add_index_to_contract(index=pair.index("Thing"), conduit=pair.lender)
+
+    assert borrowed(pair.borrower, pair.lender) == ["Thing@1", "Thing@2"]
+
+
+@pytest.mark.parametrize("how", ["hand", "index", "all_indexes", "all_ids"])
+def test_whitelist_all_doesnt_lend_what_is_blocked(how: str) -> None:
+    """Row 12: a change from before 0.2.8387, also for borrow all."""
+    pair = Pair(f"open-{how}", Policies.whitelist_all)
+    hidden = pair.version("Thing", 2, permissions="block")
+    hold(pair, how)
+
+    if how == "hand":
+        with pytest.raises(RuntimeError, match="blocks"):
+            pair.borrower.add_spell_to_contract(spell_id=hidden, conduit=pair.lender)
+    pair.lender.notch_spell(spell_index=pair.index("Thing"), spell_id=hidden)
+
+    assert pair.borrower.find_contracted_spell(hidden) is None
+    assert miss(pair.borrower, "Thing") != ""
+
+
+def test_a_whitelisted_spell_of_a_blocked_index_is_lent() -> None:
+    """Row 13: the narrower setting wins."""
+    pair = Pair("narrower")
+    first = pair.id("Thing")
+    second = pair.version("Thing", 2)
+    pair.lender.block_spell_index(spell_id=first)
+    pair.lender.whitelist_spells(spell_ids=[first])
+
+    pair.borrower.add_index_to_contract(index=pair.index("Thing"), conduit=pair.lender)
+
+    assert pair.borrower.meld("Thing").version == 1
+    assert pair.borrower.find_contracted_spell(second) is None
+    pair.lender.notch_spell(spell_index=pair.index("Thing"), spell_id=second)
+    assert "blocks" in miss(pair.borrower, "Thing")
+    pair.lender.notch_spell(spell_index=pair.index("Thing"), spell_id=first)
+    assert pair.borrower.meld("Thing").version == 1
+
+
+def test_a_version_split_from_a_blocked_index_stays_blocked_and_moved_into_an_open_one_is_lent() -> None:
+    """The plan's choice 1, and that a moved version takes the rule of where it goes."""
+    pair = Pair("split")
+    second = pair.version("Thing", 2)
+    pair.borrower.borrow_all_spell_ids(conduit=pair.lender)
+    pair.lender.block_spell_index(spell_id=second)
+
+    pair.lender.remove_from_spell_index(spell_id=second, source_index=pair.index("Thing"))
+
+    assert pair.borrower.find_contracted_spell(second) is None
+    with pytest.raises(RuntimeError, match="unblock_spell_index"):
+        pair.lender.whitelist_spell_index(spell_id=second)
+    pair.lender.unblock_spell_index(spell_id=pair.id("Thing"))
+    assert pair.borrower.find_contracted_spell(second) is None
+    pair.lender.add_to_spell_index(spell_id=second, target_index=pair.index("Thing"))
+    assert pair.borrower.find_contracted_spell(second) is not None
+
+
+@pytest.mark.parametrize("how", ["hand", "index", "all_indexes", "cluster"])
+def test_a_transfer_keeps_the_block_and_moves_what_is_held_back(how: str) -> None:
+    """Row 5: the new owner has the block, and taking it off gives the loans back there."""
+    pair = Pair(f"moved-{how}")
+    name = hold(pair, how)
+    spell_id = pair.id(name)
+    pair.lender.block_spell_index(spell_id=spell_id)
+    heir = pair.world.root("heir")
+    if how == "cluster":
+        pair.lender.get_conduit_cloud().add_conduit_to_cluster(heir, "team")
+
+    pair.lender.transfer_spell_ownership(spell=spell_id, target_conduit=heir, force_unshare=False)
+
+    assert pair.borrower.find_contracted_spell(spell_id) is None
+    # The copy moved as held back: the miss names this spell as blocked, not as a version that never came.
+    assert "lender blocks it now" in miss(pair.borrower, name)
+    with pytest.raises(RuntimeError, match="unblock_spell_index"):
+        heir.whitelist_spell_index(spell_id=spell_id)
+    heir.unblock_spell_index(spell_id=spell_id)
+    assert f"{name}@1" in borrowed(pair.borrower, heir)
+
+
+@pytest.mark.parametrize("how", HOLDS)
+def test_the_lenders_cleanup_takes_a_held_back_loan_without_an_error(how: str) -> None:
+    """A spell that the lender disposes leaves every borrower, held back or not."""
+    pair = Pair(f"disposed-{how}")
+    name = hold(pair, how)
+    spell_id = pair.id(name)
+    pair.lender.block_spells(spell_ids=[spell_id])
+
+    pair.lender.cleanup_spell(spell_id=spell_id)
+
+    assert pair.borrower.find_contracted_spell(spell_id) is None
+    assert f"{name}@1" not in borrowed(pair.borrower, pair.lender)
+
+
+def test_a_consumer_of_a_blocked_spell_is_told_so_and_builds_again() -> None:
+    """Row 3 for a `SpellContract`: the missing input says that the lender blocks it."""
+    pair = Pair("consumer")
+    consumer = pair.world.make("Consumer", takes="Thing")
+    pair.borrower.bind(spell=consumer, existence="many", permissions="create")
+    pair.borrower.add_spell_to_contract(spell_id=pair.id("Thing"), conduit=pair.lender)
+    assert pair.borrower.meld("Consumer").got.version == 1
+
+    pair.lender.block_spells(spell_ids=[pair.id("Thing")])
+
+    with pytest.raises(UnresolvedInputError, match="blocks"):
+        pair.borrower.meld("Consumer")
+    pair.lender.unblock_spells(spell_ids=[pair.id("Thing")])
+    assert pair.borrower.meld("Consumer").got.version == 1
+
+
+def test_blocks_beside_borrows_binds_and_melds_leave_no_blocked_loan() -> None:
+    """Blocking and unblocking while loans come and go: blocked means nobody holds it, at once and at the end."""
+    pair = Pair("churn")
+    other = pair.world.root("other")
+    pair.lender.link(other)
+    pair.borrower.borrow_all_indexes(conduit=pair.lender)
+    index, first = pair.index("Thing"), pair.id("Thing")
+    stop = threading.Event()
+    failures: List[BaseException] = []
+
+    def bind_versions() -> None:
+        number = 1
+        while not stop.is_set() and number < 30:
+            number += 1
+            pair.version("Thing", number)
+
+    def borrow_and_give_back() -> None:
+        while not stop.is_set():
+            try:
+                other.add_index_to_contract(index=index, conduit=pair.lender)
+            except RuntimeError:
+                continue
+            with other.transaction("link", conduits=[other, pair.lender]):
+                other.remove_index_from_contract(index_id=index.id, conduit=pair.lender)
+
+    def meld_over_and_over() -> None:
+        while not stop.is_set():
+            try:
+                pair.borrower.meld("Thing")
+            except KeyError:
+                pass
+
+    def guarded(work: Callable[[], None]) -> Callable[[], None]:
+        def run() -> None:
+            try:
+                work()
+            except BaseException as error:
+                failures.append(error)
+                stop.set()
+
+        return run
+
+    threads = [threading.Thread(target=guarded(work))
+               for work in (bind_versions, borrow_and_give_back, meld_over_and_over)]
+    for thread in threads:
+        thread.start()
+    try:
+        for _ in range(25):
+            pair.lender.block_spell_index(spell_id=first)
+            assert [loan for loan in borrowed(pair.borrower, pair.lender) if loan.startswith("Thing")] == []
+            pair.lender.unblock_spell_index(spell_id=first)
+    finally:
+        stop.set()
+        for thread in threads:
+            thread.join(timeout=60)
+
+    assert not failures, failures
+    pair.lender.block_spell_index(spell_id=first)
+    assert [loan for loan in borrowed(pair.borrower, pair.lender) if loan.startswith("Thing")] == []
+    assert [loan for loan in borrowed(other, pair.lender) if loan.startswith("Thing")] == []
+    pair.lender.unblock_spell_index(spell_id=first)
+    versions = len(index.spells_in_index())
+    assert len([loan for loan in borrowed(pair.borrower, pair.lender) if loan.startswith("Thing")]) == versions
+
+
+def test_leaving_block_all_lends_what_the_links_are_owed() -> None:
+    """A link made for a whitelisted spell carries the rest once the lender stops being `block_all`."""
+    pair = Pair("reopened", Policies.block_all, linked=False)
+    second = pair.version("Thing", 2)
+    pair.lender.whitelist_spells(spell_ids=[pair.id("Thing")])
+    pair.lender.link(pair.borrower)
+    pair.borrower.borrow_all_indexes(conduit=pair.lender)
+    pair.lender.unwhitelist_spells(spell_ids=[pair.id("Thing")])
+
+    pair.lender.set_new_policy(Policies.default)
+
+    assert borrowed(pair.borrower, pair.lender) == ["Other@1", "Shared@1", "Thing@1", "Thing@2"]
+    assert pair.borrower.meld("Thing").version == 1
+    assert pair.borrower.find_contracted_spell(second) is not None
+
+
+def test_a_member_that_joins_a_cluster_during_a_block_gets_the_spell_when_it_comes_off() -> None:
+    """The cluster owes its members what it shares, also one that came while the spell was blocked."""
+    pair = Pair("late-member")
+    cloud = pair.cluster()
+    pair.lender.block_spells(spell_ids=[pair.id("Shared")])
+    third = pair.world.root("third")
+    pair.lender.link(third)
+    cloud.add_conduit_to_cluster(third, "team")
+    assert "Shared@1" not in borrowed(third, pair.lender)
+
+    pair.lender.unblock_spells(spell_ids=[pair.id("Shared")])
+
+    assert "Shared@1" in borrowed(third, pair.lender)
+    assert pair.borrower.meld("Shared") is pair.lender.meld("Shared")
+
+
+def test_a_version_added_while_the_index_is_blocked_reaches_its_borrower_when_it_comes_off() -> None:
+    """An index borrowed before the block is owed every version, also one added meanwhile."""
+    pair = Pair("added-meanwhile")
+    pair.borrower.add_index_to_contract(index=pair.index("Thing"), conduit=pair.lender)
+    pair.lender.block_spell_index(spell_id=pair.id("Thing"))
+    second = pair.version("Thing", 2)
+    assert borrowed(pair.borrower, pair.lender) == []
+
+    pair.lender.unblock_spell_index(spell_id=second)
+
+    assert borrowed(pair.borrower, pair.lender) == ["Thing@1", "Thing@2"]
+
+
+def test_a_borrower_that_cant_take_its_copy_back_is_named_and_the_unblock_stands(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The other borrowers get theirs, the error names the one that didn't, and a later unblock gives it."""
+    pair = Pair("cant-take")
+    other = pair.world.root("other")
+    pair.lender.link(other)
+    for conduit in (pair.borrower, other):
+        conduit.add_spell_to_contract(spell_id=pair.id("Thing"), conduit=pair.lender)
+    pair.lender.block_spells(spell_ids=[pair.id("Thing")])
+
+    def refusing(spell: Any, conduit_id: str) -> None:
+        raise RuntimeError("the borrower's Book can't take it")
+
+    monkeypatch.setattr(pair.borrower._spellbook, "_add_contracted_spell", refusing)
+    with pytest.raises(RuntimeError, match="copy back") as report:
+        pair.lender.unblock_spells(spell_ids=[pair.id("Thing")])
+
+    assert pair.borrower.id in str(report.value) and other.id not in str(report.value)
+    assert other.meld("Thing").version == 1
+    assert pair.borrower.find_contracted_spell(pair.id("Thing")) is None
+    monkeypatch.undo()
+    pair.lender.block_spells(spell_ids=[pair.id("Thing")])
+    pair.lender.unblock_spells(spell_ids=[pair.id("Thing")])
+    assert pair.borrower.meld("Thing").version == 1
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_lender_blocks_and_whitelists.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_loan_is_answered_by_its_exact_version.py
@@ -13042,7 +13740,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_annotatio
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_borrow_all.py
-CONTENT SHA256: 1dbc780d17f97b44896664c1b04c237823e4faec0ef5847e02d236eb5a7e8b9a
+CONTENT SHA256: 3003601fb9326f7a4277519748f7eeb1d3025866d73e17a537389ecc3740d90e
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -13174,13 +13872,14 @@ def test_borrow_all_lends_every_spell_the_lender_has(way: str) -> None:
 
 
 @pytest.mark.parametrize("way", WAYS)
-def test_a_whitelist_all_lender_lends_its_blocked_spells_too(way: str) -> None:
-    """`whitelist_all` lends everything, for what the borrower asks."""
+def test_a_whitelist_all_lender_lends_everything_but_its_blocked_spells(way: str) -> None:
+    """`whitelist_all` lends everything for what the borrower asks, but never a blocked spell (#569)."""
     pair = Pair(f"white-{way}", Policies.whitelist_all)
 
     pair.borrow_all(way)
 
-    assert pair.borrower.meld("Hidden").version == 1
+    assert pair.borrower.meld("Readable").version == 1
+    assert refused(pair.borrower, "Hidden")
 
 
 @pytest.mark.parametrize("way", WAYS)
@@ -17710,7 +18409,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_cluster_t
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_contract_switch.py
-CONTENT SHA256: a477f5b1f0fc1086ba3a6a8a441acd486783839d8199971f46ce95e6251e9c43
+CONTENT SHA256: 7c88a10cf81436756ee34666c938c08f9f5d2c877cb1a6f5c3ff77499253ab4f
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -17770,6 +18469,14 @@ CALLS = {
     "borrow_all_indexes": lambda b, o: b.borrow_all_indexes(conduit=o),
     "borrow_all_spell_ids": lambda b, o: b.borrow_all_spell_ids(conduit=o),
     "stop_borrowing_all": lambda b, o: b.stop_borrowing_all(conduit=o),
+    "block_spells": lambda b, o: o.block_spells(spell_ids=[spell_id_of(o, "Thing")]),
+    "unblock_spells": lambda b, o: o.unblock_spells(spell_ids=[spell_id_of(o, "Thing")]),
+    "block_spell_index": lambda b, o: o.block_spell_index(spell_id=spell_id_of(o, "Thing")),
+    "unblock_spell_index": lambda b, o: o.unblock_spell_index(spell_id=spell_id_of(o, "Thing")),
+    "whitelist_spells": lambda b, o: o.whitelist_spells(spell_ids=[spell_id_of(o, "Thing")]),
+    "unwhitelist_spells": lambda b, o: o.unwhitelist_spells(spell_ids=[spell_id_of(o, "Thing")]),
+    "whitelist_spell_index": lambda b, o: o.whitelist_spell_index(spell_id=spell_id_of(o, "Thing")),
+    "unwhitelist_spell_index": lambda b, o: o.unwhitelist_spell_index(spell_id=spell_id_of(o, "Thing")),
 }
 
 
@@ -22935,7 +23642,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_lineage.p
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_link_policies.py
-CONTENT SHA256: 565eb26f4677e1f96a4aacb6b6184c199e36dab4dce8fd1d5ebbaf589308151e
+CONTENT SHA256: d3428b960b8234035ef7f0ce4d896d763c1e7018d1efa7f8218af61663b53929
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -23034,17 +23741,16 @@ def test_a_block_all_conduit_cant_join_a_cluster() -> None:
 
 
 @pytest.mark.parametrize("asked", ["create", "read"])
-def test_whitelist_all_lends_a_blocked_spell_for_what_the_borrower_asks(asked: str) -> None:
-    """A spell bound with `block` is lent for `create` or `read`, and whoever asked for `create` can meld it."""
+def test_whitelist_all_doesnt_lend_a_blocked_spell(asked: str) -> None:
+    """A spell bound with `block` is never lent, not even by a `whitelist_all` conduit (#569, D94)."""
     world = World(f"policy_white_block_{asked}")
     lender, borrower = _lender(world, "block"), world.root("borrower")
     lender.set_new_policy("whitelist_all")
 
-    pull(borrower, lender, "Thing", permissions=asked)
+    with pytest.raises(RuntimeError, match="blocks"):
+        pull(borrower, lender, "Thing", permissions=asked)
 
-    assert _holds(borrower, lender)
-    if asked == "create":
-        assert type(borrower.meld("Thing")).__name__ == "Thing"
+    assert not _holds(borrower, lender)
 
 
 def test_whitelist_all_lends_a_read_spell_for_create() -> None:
@@ -23095,8 +23801,8 @@ def test_an_index_link_that_asks_for_block_is_refused() -> None:
     assert not _holds(borrower, lender)
 
 
-def test_a_cluster_of_a_whitelist_all_conduit_still_lends_its_blocked_spell() -> None:
-    """The cluster asks `create` for it, which `whitelist_all` grants, so the member melds the shared object."""
+def test_a_cluster_of_a_whitelist_all_conduit_doesnt_lend_its_blocked_spell() -> None:
+    """The cluster asks `create` for it, and a blocked spell is refused under every policy (#569)."""
     world = World("policy_cluster_block")
     lender = _lender(world, "block", existence="unique_per_conduit_cluster")
     member = world.root("member")
@@ -23108,7 +23814,8 @@ def test_a_cluster_of_a_whitelist_all_conduit_still_lends_its_blocked_spell() ->
     cloud.add_conduit_to_cluster(member, "team")
     cloud.get_cluster("team").elect_leader(lender.id)
 
-    assert member.meld("Thing") is lender.meld("Thing")
+    with pytest.raises(KeyError):
+        member.meld("Thing")
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_link_policies.py
 ================================================================================
@@ -177299,7 +178006,7 @@ END FILE: tests/integration/melder/crystallizer/test_named_lesser_persistence.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_nexus_config_enum_persistence_657.py
-CONTENT SHA256: 1271e6d14493d1b6cd38e07c32e3698af045327223f12e0cff2da5f6ef142603
+CONTENT SHA256: 8ffadf0b04050857d0264c0840e7ea61f538502d465bcb24cd39c73ace692a47
 SOURCE ENCODING: utf-8
 ================================================================================
 """Real Nexus configuration checkpoint and cached reload enum contracts."""
@@ -177387,7 +178094,7 @@ def test_nexus_enum_names_remain_plain_through_checkpoint_and_cached_reload(
     profile = str(recorder.describe_checkpoint(checkpoint_id)["profile_name"])
     cache_file = cache_root / profile / f"{checkpoint_id}.json.gz"
     cached = json.loads(gzip.decompress(cache_file.read_bytes()))
-    assert cached["record_version"] == "6.1.0"
+    assert cached["record_version"] == "6.3.0"
     saved = cached["captured_payloads"]["nexus"]["root"]["configuration_payload"]
     for key, value in expected.items():
         assert saved[key] == value
@@ -178980,6 +179687,239 @@ def test_flush_reported_a_checkpoint_that_retention_had_deleted(cache_root: Path
 END FILE: tests/integration/melder/crystallizer/test_restore_after_aether_cleanup_integration.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/integration/melder/crystallizer/test_restore_keeps_blocks_and_whitelists_integration.py
+CONTENT SHA256: 68178e25514373ce355d50508d78d83f3c714fa37b9291d3eb7080090ff4b8a4
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Integration: a load keeps what a lender blocks and whitelists (#569, row 5).
+
+The rules are saved with the world. A load applies a whitelist before the links, so that a `block_all` lender links
+again, and a block after the loans, so that what was held back is held back again and comes back with the unblock.
+Every load case runs through both load drivers.
+"""
+import json
+from typing import Dict, Iterator, Tuple
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.aether_utility_system import AetherUtilitySystem
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.conduit_ward.policies.policies import Policies
+from melder.aether.spellbook.existence.existence import Existence
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.crystallizer.crystallizer import Crystallizer
+from melder.nexus.nexus import Nexus
+from tests.integration.melder.crystallizer.test_restore_leaves_out_refused_links_integration import (
+    _dynamic_book,
+)
+from tests.integration.melder.crystallizer.test_restore_link_policies_integration import (
+    _activate,
+    _checkpointed,
+    _reboot,
+    parallel,
+)
+from tests.integration.melder.crystallizer.test_graft_merge_keeps_the_target_binding_integration import (
+    EnglishGreeter,
+    EnglishGreeterNext,
+    Greeter,
+    _activate_crystallizer,
+    _book,
+    cache_root,
+)
+
+
+class Lent:
+    """A spell that the lender shares."""
+
+
+class Opened:
+    """A spell that a `block_all` lender whitelists."""
+
+
+class Closed:
+    """A spell that a `block_all` lender keeps."""
+
+
+class Borrowers:
+    """A spell of the borrower's own."""
+
+
+class Cog:
+    """A spell that a borrower's pull brings from the conduit that owns it."""
+
+
+class Gear:
+    """A spell that takes a `Cog`."""
+
+    def __init__(self, cog: Cog) -> None:
+        """Keep the cog, which is somebody else's to end."""
+        self.cog = cog
+
+
+@pytest.fixture(autouse=True)
+def reset_world_singletons() -> Iterator[None]:
+    """Isolate the restore test behind fresh runtime singletons."""
+    def reset() -> None:
+        """Replace all shared roots with an empty runtime."""
+        Aether._reset_singleton_for_tests()
+        AetherUtilitySystem._reset_singleton_for_tests()
+        Nexus._reset_singleton_for_tests()
+        Crystallizer._reset_singleton_for_tests()
+        aether = Aether()
+        Spellbook._aether = aether
+        Conduit._aether = aether
+
+    reset()
+    yield
+    reset()
+
+
+def _loaded(checkpoint: str, parallel: bool) -> Tuple[Dict[str, object], Conduit, Conduit]:
+    """Load the checkpoint as a new process would, with this load driver, and find the two conduits."""
+    rebooted = _reboot(parallel)
+    rebooted.reload_cached_checkpoint(checkpoint)
+    report = rebooted.load_checkpoint(checkpoint)
+    cloud = Aether()._aetheric_frames["default"].conduit_cloud
+    return report, cloud.get_conduit("alpha"), cloud.get_conduit("beta")
+
+
+def _spell_id(conduit: Conduit, spell: type) -> str:
+    """The id of this class's active version in the conduit."""
+    return next(
+        spell_id for spell_id, found in conduit._spellbook._spells_by_id.items() if found.spell is spell
+    )
+
+
+@pytest.mark.parametrize("how", ["hand", "index", "all_indexes"])
+@pytest.mark.parametrize("whole_index", [False, True])
+def test_a_load_keeps_a_block_and_what_it_holds_back(how: str, whole_index: bool, parallel: bool) -> None:
+    """The loaded borrower is refused, and the unblock gives the loan back with no new borrow."""
+    recorder = _activate(parallel)
+    owner_book, borrower_book = _dynamic_book(), _dynamic_book()
+    lent = owner_book.bind(spell=Lent, existence=Existence.unique, permissions="create")
+    alpha = owner_book.conjure(dynamic=True, name="alpha")
+    borrower_book.bind(spell=Borrowers, existence=Existence.unique, permissions="create")
+    beta = borrower_book.conjure(dynamic=True, name="beta")
+    alpha.link(beta)
+    if how == "hand":
+        beta.add_spell_to_contract(spell_id=lent, conduit=alpha)
+    elif how == "index":
+        beta.add_index_to_contract(index=alpha.get_spell_by_spell_id(lent).spell_index, conduit=alpha)
+    else:
+        beta.borrow_all_indexes(conduit=alpha)
+    if whole_index:
+        alpha.block_spell_index(spell_id=lent)
+    else:
+        alpha.block_spells(spell_ids=[lent])
+
+    _, alpha, beta = _loaded(_checkpointed(recorder), parallel)
+
+    with pytest.raises(KeyError, match="blocks"):
+        beta.meld("Lent")
+    assert alpha.meld("Lent") is not None
+    if whole_index:
+        assert alpha.unblock_spell_index(spell_id=_spell_id(alpha, Lent)) is True
+    else:
+        assert alpha.unblock_spells(spell_ids=[_spell_id(alpha, Lent)]) is True
+    assert beta.meld("Lent") is not None
+
+
+@pytest.mark.parametrize("whole_index", [False, True])
+def test_a_load_opens_a_whitelist_before_the_links(whole_index: bool, parallel: bool) -> None:
+    """A `block_all` lender links again and lends what it whitelisted, and only that."""
+    recorder = _activate(parallel)
+    owner_book, borrower_book = _dynamic_book(), _dynamic_book()
+    opened = owner_book.bind(spell=Opened, existence=Existence.unique, permissions="create")
+    closed = owner_book.bind(spell=Closed, existence=Existence.unique, permissions="create")
+    alpha = owner_book.conjure(dynamic=True, name="alpha")
+    alpha.set_new_policy(Policies.block_all)
+    if whole_index:
+        alpha.whitelist_spell_index(spell_id=opened)
+    else:
+        alpha.whitelist_spells(spell_ids=[opened])
+    borrower_book.bind(spell=Borrowers, existence=Existence.unique, permissions="create")
+    beta = borrower_book.conjure(dynamic=True, name="beta")
+    alpha.link(beta)
+    beta.add_spell_to_contract(spell_id=opened, conduit=alpha)
+
+    report, alpha, beta = _loaded(_checkpointed(recorder), parallel)
+
+    assert "link_refused" not in str(report) and "loan_blocked_left_out" not in str(report)
+    assert beta.meld("Opened") is not None
+    with pytest.raises(RuntimeError, match="block_all"):
+        beta.add_spell_to_contract(spell_id=_spell_id(alpha, Closed), conduit=alpha)
+    assert closed is not None
+
+
+def test_a_load_keeps_a_pulled_dependency_blocked(parallel: bool) -> None:
+    """A loan that a pull brought (#579) and its owner then blocked loads held back, until the unblock."""
+    recorder = _activate(parallel)
+    parts_book, maker_book, borrower_book = _dynamic_book(), _dynamic_book(), _dynamic_book()
+    cog = parts_book.bind(spell=Cog, existence=Existence.unique, permissions="create")
+    alpha = parts_book.conjure(dynamic=True, name="alpha")
+    maker = maker_book.conjure(dynamic=True, name="maker")
+    maker.link(alpha)
+    maker.add_spell_to_contract(spell_id=cog, conduit=alpha)
+    gear = maker.bind(spell=Gear, existence=Existence.unique, permissions="create")
+    borrower_book.bind(spell=Borrowers, existence=Existence.unique, permissions="create")
+    beta = borrower_book.conjure(dynamic=True, name="beta")
+    beta.link(maker)
+    # The pull links the borrower to the owner of the cog and borrows it over that link.
+    beta.add_spell_to_contract(spell_id=gear, conduit=maker, link_dependencies=True)
+    assert beta.meld("Cog") is not None
+    alpha.block_spells(spell_ids=[cog])
+
+    _, alpha, beta = _loaded(_checkpointed(recorder), parallel)
+
+    with pytest.raises(KeyError, match="blocks"):
+        beta.meld("Cog")
+    assert alpha.unblock_spells(spell_ids=[_spell_id(alpha, Cog)]) is True
+    assert beta.meld("Cog") is not None
+
+
+@pytest.mark.parametrize("whole_index", [False, True])
+def test_a_graft_carries_what_the_owner_blocked(whole_index: bool) -> None:
+    """A version grafted into a running world stays blocked there, so no borrower of the host gets it."""
+    crystallizer = _activate_crystallizer()
+    source = _book("graft-blocks-source")
+    first = source.bind(spell=EnglishGreeter, spellframe=Greeter, binding_name="english",
+                        existence=Existence.unique, permissions="create")
+    root = source.conjure(dynamic=True, name="graft-blocks-source")
+    index = source.find_spell_by_spell_id(first).spell_index
+    second = root.bind_inactive(spell=EnglishGreeterNext, spell_index=index, spellframe=Greeter,
+                                binding_name="english", existence=Existence.unique, permissions="create")
+    if whole_index:
+        root.block_spell_index(spell_id=first)
+    else:
+        root.block_spells(spell_ids=[first, second])
+    record = json.loads(json.dumps(crystallizer.capture_index_graft(index.id)))
+    root.cleanup()
+    source.cleanup()
+    host = _book("graft-blocks-host")
+    lender = host.conjure(dynamic=True, name="graft-blocks-host")
+    borrower_book = _book("graft-blocks-host")
+    borrower = borrower_book.conjure(dynamic=True, name="graft-blocks-borrower")
+    lender.link(borrower)
+    borrower.borrow_all_spell_ids(conduit=lender)
+
+    report = crystallizer.graft_index(record, host)
+
+    assert report["status"] == "complete"
+    assert (borrower.get_all_spells_in_contracts(validate=False) or {}).get(lender.id, []) == []
+    with pytest.raises(KeyError):
+        borrower.meld(spellframe=Greeter, binding_name="english")
+    bound = list(host._spells_by_id)
+    with pytest.raises(RuntimeError, match="unblock"):
+        if whole_index:
+            lender.whitelist_spell_index(spell_id=bound[0])
+        else:
+            lender.whitelist_spells(spell_ids=bound)
+================================================================================
+END FILE: tests/integration/melder/crystallizer/test_restore_keeps_blocks_and_whitelists_integration.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_restore_keeps_replaced_classes_integration.py
 CONTENT SHA256: 51680cd2ac493696111b7d2346395fda7631e432f5824f5091d443f2c667fc1b
 SOURCE ENCODING: utf-8
@@ -179862,7 +180802,7 @@ END FILE: tests/integration/melder/crystallizer/test_restore_leaves_out_refused_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_restore_link_policies_integration.py
-CONTENT SHA256: e5a053b6eb475ceccda5bb19820af618084a01e1d70418b20a8308d3df6a06c7
+CONTENT SHA256: f54f516ea41883994f81c8deb09c591419523f3dab7715ac331791646dfe6a12
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -179901,6 +180841,10 @@ class SavedWorld:
 
 class Pool:
     """What the lender has to lend, bound so anybody with the right policy may borrow it."""
+
+
+class Readable:
+    """Lent for `create` only by a `whitelist_all` conduit, because it is bound for `read`."""
 
 
 class Held:
@@ -180101,29 +181045,33 @@ def test_block_all_comes_back(cache_root: Path, parallel: bool) -> None:
     assert str(loaded["extra"].policy) == "block_all"
 
 
-def test_a_blocked_spell_lent_under_whitelist_all_comes_back_under_whitelist_all(
+def test_a_loan_that_only_whitelist_all_makes_comes_back_under_whitelist_all(
         cache_root: Path, parallel: bool,
 ) -> None:
-    """Unchanged: the lender still whitelists everything, so the loan of the blocked spell is made again."""
+    """The lender still whitelists everything, so the `read` spell is lent for `create` again; a blocked one never."""
     crystallizer = _activate(parallel)
     world = _world()
+    world["lender"].bind(spell=Readable, existence="unique", permissions="read")
     world["lender"].set_new_policy("whitelist_all")
     world["borrower"].link(world["lender"])
-    _lend(world, Held)
+    with pytest.raises(RuntimeError, match="blocks"):
+        _lend(world, Held)
+    _lend(world, Readable)
 
     loaded = _saved_and_loaded(crystallizer, parallel)
 
     assert str(loaded["lender"].policy) == "whitelist_all"
-    assert loaded["borrower"].meld(spell=Held).__class__ is Held
+    assert loaded["borrower"].meld(spell=Readable).__class__ is Readable
 
 
 def test_a_loan_the_saved_policy_no_longer_lends_is_left_out_and_named(cache_root: Path, parallel: bool) -> None:
-    """Back to `default` after lending a blocked spell: the load leaves that loan out and says so (D90)."""
+    """Back to `default` after lending a `read` spell for `create`: the load leaves that loan out and says so (D90)."""
     crystallizer = _activate(parallel)
     world = _world()
+    world["lender"].bind(spell=Readable, existence="unique", permissions="read")
     world["lender"].set_new_policy("whitelist_all")
     world["lender"].link(world["borrower"])
-    _lend(world, Held)
+    _lend(world, Readable)
     world["lender"].set_new_policy("default")
     checkpoint_id = _checkpointed(crystallizer)
 
@@ -180137,7 +181085,7 @@ def test_a_loan_the_saved_policy_no_longer_lends_is_left_out_and_named(cache_roo
     assert str(_conduit("lender").policy) == "default"
     assert [peer.name for peer in _conduit("borrower").get_links()] == ["lender"]
     with pytest.raises(KeyError):
-        _conduit("borrower").meld(spell=Held)
+        _conduit("borrower").meld(spell=Readable)
 
 
 def _cluster_with_a_pull() -> Dict[str, Conduit]:
@@ -180734,6 +181682,395 @@ def test_removing_a_spell_in_one_frame_keeps_the_other_frames_custody(cache_root
 END FILE: tests/integration/melder/crystallizer/test_restore_per_frame_spell_worlds_integration.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/integration/melder/crystallizer/test_restore_pulled_links_integration.py
+CONTENT SHA256: c091c60973bc71be521233371431bd9edd89307e04d94deb4c8dec6c9084d670
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Integration tests - a saved world keeps what a borrow with its dependencies linked and lent (#579).
+
+A pull started a link and added loans, and recorded neither. A load then lost them, or failed as a whole with
+"No contract found" once a later borrow had recorded the loan without its link. Every case runs through both load
+drivers.
+"""
+from pathlib import Path
+from typing import Dict, Iterable, List
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.conduit_ward.conduit_ward import ConduitWard
+from melder.aether.conduit.conduit_ward.contract.contract import Contract
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.aether.spellbook.spell import Spell
+from melder.crystallizer.crystallizer import Crystallizer
+from melder.crystallizer.crystal_loader_system.restore_engine import RestoreEngine
+from melder.crystallizer.crystals.contract_crystal import ContractCrystal
+from tests._linked_roots_support import spell_id_of
+from tests.integration.melder.crystallizer.test_restore_link_policies_integration import (
+    SavedWorld,
+    _activate,
+    _book,
+    _checkpointed,
+    _conduit,
+    _reboot,
+    _saved_and_loaded,
+    _state,
+    cache_root,
+    parallel,
+    reset_world_singletons,
+)
+
+
+class Part:
+    """What a third conduit owns and a pull brings along."""
+
+
+class Bolt:
+    """Another spell of that conduit, borrowed by hand."""
+
+
+class Machine:
+    """The lender's spell. It needs a `Part`, which the lender borrows."""
+
+    def __init__(self, part: Part) -> None:
+        """Keep the part, which is somebody else's to end."""
+        self._cleaned = False
+        self.part = part
+
+    def cleanup(self) -> None:
+        """Let go of the borrowed part. It can run twice."""
+        if self._cleaned:
+            return
+        del self.part
+        self._cleaned = True
+
+
+def _world(existence: str = "unique") -> Dict[str, Conduit]:
+    """`parts` owns `Part` and `Bolt`; `machines` borrows `Part` and binds `Machine`; `borrower` links `machines`."""
+    books = {"parts": _book(), "machines": _book(), "borrower": _book()}
+    world = {name: book.conjure(dynamic=True, name=name) for name, book in books.items()}
+    world["parts"].bind(spell=Part, existence=existence, permissions="create")
+    world["parts"].bind(spell=Bolt, existence="unique", permissions="create")
+    world["machines"].link(world["parts"])
+    world["machines"].add_spell_to_contract(spell_id=spell_id_of(world["parts"], "Part"), conduit=world["parts"])
+    world["machines"].bind(spell=Machine, existence="unique_per_conduit_cluster", permissions="create")
+    world["machines"].link(world["borrower"])
+    return world
+
+
+def _borrow(world: Dict[str, Conduit], owner: str, name: str, pull: bool = False) -> None:
+    """The borrower takes one spell of `owner` by hand, with its dependencies when `pull` is set."""
+    world["borrower"].add_spell_to_contract(
+        spell_id=spell_id_of(world[owner], name), conduit=world[owner], link_dependencies=pull,
+    )
+
+
+def _clustered(parts_is_a_member: bool) -> Dict[str, Conduit]:
+    """The world with `machines` and `borrower` in a cluster, whose share of `Machine` pulls `Part`."""
+    world = _world("unique_per_conduit_cluster" if parts_is_a_member else "unique")
+    cloud = Aether().get_conduit_cloud(SavedWorld.FRAME)
+    cloud.create_cluster("team")
+    members = ["parts", "machines", "borrower"] if parts_is_a_member else ["machines", "borrower"]
+    for name in members:
+        cloud.add_conduit_to_cluster(world[name], "team")
+    assert "parts" in _links("borrower")
+    return world
+
+
+def _links(name: str) -> List[str]:
+    """The names a conduit of the shared frame is linked to."""
+    return sorted(peer.name for peer in _conduit(name).get_links())
+
+
+def _delete_the_cluster() -> None:
+    """End the cluster, which cuts a link that only a pull made once it is empty."""
+    Aether().get_conduit_cloud(SavedWorld.FRAME).delete_cluster("team")
+
+
+def _load(crystallizer: Crystallizer, parallel: bool, checkpoint_id: str) -> None:
+    """Start afresh and load one checkpoint, which has to complete."""
+    rebooted = _reboot(parallel)
+    rebooted.reload_cached_checkpoint(checkpoint_id)
+    assert rebooted.load_checkpoint(checkpoint_id)["status"] == "complete"
+
+
+def _make_no_missing_link(
+        engine: RestoreEngine, side_a: Conduit, side_b: Conduit, payload: Dict[str, object],
+) -> bool:
+    """Stand in for a load without the repair, as 0.2.8387's was: it makes no link for a saved loan."""
+    return False
+
+
+def _record_nothing(ward: ConduitWard, contracts: Iterable[Contract], started_a_link: bool) -> None:
+    """Stand in for a pull that records nothing, as 0.2.8387's did."""
+
+
+def _record_pulls_as_before(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Save as 0.2.8387 did: a pull records nothing and a saved contract has no pull mark."""
+    original = ContractCrystal.describe
+
+    def without_the_mark(crystal: ContractCrystal) -> Dict[str, object]:
+        """The record without the key that older versions don't write."""
+        data = original(crystal)
+        data.pop("made_by_a_pull", None)
+        return data
+
+    monkeypatch.setattr(ContractCrystal, "describe", without_the_mark)
+    monkeypatch.setattr(ConduitWard, "_record_a_pull", _record_nothing)
+
+
+@pytest.mark.parametrize("by_hand_first", [False, True], ids=["new link", "linked by hand before"])
+def test_a_pulled_loan_and_its_link_come_back(cache_root: Path, parallel: bool, by_hand_first: bool) -> None:
+    """The load has the link the pull started, or used, and the loan it added."""
+    crystallizer = _activate(parallel)
+    world = _world()
+    if by_hand_first:
+        world["borrower"].link(world["parts"])
+    _borrow(world, "machines", "Machine", pull=True)
+    saved = _state(world)
+
+    loaded = _saved_and_loaded(crystallizer, parallel, names=tuple(world))
+
+    assert _state(loaded) == saved
+    assert loaded["borrower"].meld(spell=Part).__class__ is Part
+
+
+def test_a_save_made_now_holds_every_link_itself(
+        cache_root: Path, parallel: bool, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A load that makes no missing link, as an older version's, gets the pulled link from the save."""
+    monkeypatch.setattr(RestoreEngine, "_link_for_saved_loans", _make_no_missing_link)
+    crystallizer = _activate(parallel)
+    world = _world()
+    _borrow(world, "machines", "Machine", pull=True)
+    _borrow(world, "parts", "Bolt")
+    saved = _state(world)
+
+    loaded = _saved_and_loaded(crystallizer, parallel, names=tuple(world))
+
+    assert _state(loaded) == saved
+
+
+def test_one_more_borrow_from_the_pulled_lender_does_not_fail_the_load(cache_root: Path, parallel: bool) -> None:
+    """The later borrow records the loan with the third conduit, whose link the load needs."""
+    crystallizer = _activate(parallel)
+    world = _world()
+    _borrow(world, "machines", "Machine", pull=True)
+    _borrow(world, "parts", "Bolt")
+    saved = _state(world)
+
+    loaded = _saved_and_loaded(crystallizer, parallel, names=tuple(world))
+
+    assert _state(loaded) == saved
+    assert loaded["borrower"].meld(spell=Part).__class__ is Part
+    assert loaded["borrower"].meld(spell=Bolt).__class__ is Bolt
+
+
+def test_a_borrow_of_several_with_their_dependencies_is_saved(cache_root: Path, parallel: bool) -> None:
+    """The bulk call pulls the same way."""
+    crystallizer = _activate(parallel)
+    world = _world()
+    machine = spell_id_of(world["machines"], "Machine")
+    with world["borrower"].transaction("link", conduits=list(world.values())):
+        report = world["borrower"].add_spells_to_contract([machine], conduit=world["machines"], link_dependencies=True)
+    assert report == {machine: True}
+    saved = _state(world)
+
+    loaded = _saved_and_loaded(crystallizer, parallel, names=tuple(world))
+
+    assert _state(loaded) == saved
+    assert loaded["borrower"].meld(spell=Part).__class__ is Part
+
+
+@pytest.mark.parametrize("parts_is_a_member", [False, True], ids=["owner outside", "owner in the cluster"])
+def test_a_cluster_share_that_pulled_comes_back(cache_root: Path, parallel: bool, parts_is_a_member: bool) -> None:
+    """The links are the saved ones, whichever member the cluster served first."""
+    crystallizer = _activate(parallel)
+    world = _clustered(parts_is_a_member)
+    saved = _state(world)
+
+    loaded = _saved_and_loaded(crystallizer, parallel, names=tuple(world))
+
+    assert _state(loaded) == saved
+
+
+def test_deleting_the_cluster_after_a_load_cuts_the_pulled_link(cache_root: Path, parallel: bool) -> None:
+    """A link that only a pull made still counts as one after a load."""
+    crystallizer = _activate(parallel)
+    _clustered(parts_is_a_member=False)
+    checkpoint_id = _checkpointed(crystallizer)
+    _delete_the_cluster()
+    live = _links("borrower")
+
+    _load(crystallizer, parallel, checkpoint_id)
+    _delete_the_cluster()
+
+    assert live == ["machines"]
+    assert _links("borrower") == live
+
+
+def test_a_link_made_by_hand_after_the_pull_stays_when_the_cluster_goes(cache_root: Path, parallel: bool) -> None:
+    """Asking for the link by hand makes it the borrower's own, in the saved world too."""
+    crystallizer = _activate(parallel)
+    world = _clustered(parts_is_a_member=False)
+    world["borrower"].link(world["parts"])
+    checkpoint_id = _checkpointed(crystallizer)
+    _delete_the_cluster()
+    live = _links("borrower")
+
+    _load(crystallizer, parallel, checkpoint_id)
+    _delete_the_cluster()
+
+    assert live == ["machines", "parts"]
+    assert _links("borrower") == live
+
+
+def test_a_world_loaded_twice_keeps_its_pulled_link_and_its_mark(cache_root: Path, parallel: bool) -> None:
+    """What a loaded world records holds the pull again."""
+    crystallizer = _activate(parallel)
+    world = _clustered(parts_is_a_member=False)
+    saved = _state(world)
+    first = _state(_saved_and_loaded(crystallizer, parallel, names=tuple(world)))
+
+    again = _saved_and_loaded(Crystallizer(), parallel, names=tuple(world))
+    _delete_the_cluster()
+
+    assert first == saved
+    assert _state(again)["borrower"][1] == ["machines"]
+
+
+def test_releasing_the_root_after_a_load_ends_what_it_ended_before(cache_root: Path, parallel: bool) -> None:
+    """The loaded loans carry the root they were pulled for."""
+    crystallizer = _activate(parallel)
+    world = _world()
+    _borrow(world, "machines", "Machine", pull=True)
+    root = spell_id_of(world["machines"], "Machine")
+    checkpoint_id = _checkpointed(crystallizer)
+    with world["borrower"].transaction("link", conduits=list(world.values())):
+        world["borrower"].remove_root_from_contracts(root_spell_id=root)
+    live = _links("borrower")
+
+    _load(crystallizer, parallel, checkpoint_id)
+    loaded = {name: _conduit(name) for name in ("parts", "machines", "borrower")}
+    with loaded["borrower"].transaction("link", conduits=list(loaded.values())):
+        loaded["borrower"].remove_root_from_contracts(root_spell_id=spell_id_of(loaded["machines"], "Machine"))
+
+    assert _links("borrower") == live
+
+
+def test_a_pull_that_fails_leaves_nothing_in_the_saved_world(
+        cache_root: Path, parallel: bool, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """What was taken back was never recorded."""
+    crystallizer = _activate(parallel)
+    world = _world()
+    part = spell_id_of(world["parts"], "Part")
+    add = Spellbook._add_contracted_spell
+
+    def refuse_part(book: Spellbook, spell: Spell, conduit_id: str) -> None:
+        """Take every copy but the dependency."""
+        if spell.spell_id == part:
+            raise RuntimeError("no parts today")
+        add(book, spell, conduit_id)
+
+    # Only while the pull runs: the load lends `Part` to `machines` again, which has to work.
+    with monkeypatch.context() as refusing:
+        refusing.setattr(Spellbook, "_add_contracted_spell", refuse_part)
+        with pytest.raises(RuntimeError, match="no parts today"):
+            _borrow(world, "machines", "Machine", pull=True)
+    saved = _state(world)
+
+    loaded = _saved_and_loaded(crystallizer, parallel, names=tuple(world))
+
+    assert saved["borrower"][1] == ["machines"]
+    assert _state(loaded) == saved
+    with pytest.raises(KeyError):
+        loaded["borrower"].meld(spell=Part)
+
+
+def test_a_transfer_that_lends_a_cluster_share_again_is_saved(cache_root: Path, parallel: bool) -> None:
+    """The new owner lends to the cluster with the dependencies, as the old one did."""
+    crystallizer = _activate(parallel)
+    world = _world()
+    heir = _book()
+    cloud = Aether().get_conduit_cloud(SavedWorld.FRAME)
+    world["heir"] = heir.conjure(dynamic=True, name="heir")
+    world["heir"].link(world["parts"])
+    world["heir"].add_spell_to_contract(spell_id=spell_id_of(world["parts"], "Part"), conduit=world["parts"])
+    world["machines"].link(world["heir"])
+    cloud.create_cluster("team")
+    for name in ("machines", "heir", "borrower"):
+        cloud.add_conduit_to_cluster(world[name], "team")
+    machine = spell_id_of(world["machines"], "Machine")
+    world["machines"].transfer_spell_ownership(spell=machine, target_conduit=world["heir"])
+    saved = _state(world)
+
+    loaded = _saved_and_loaded(crystallizer, parallel, names=tuple(world))
+
+    assert _state(loaded) == saved
+
+
+def test_a_save_made_before_this_change_loads_with_the_link_it_lacks(
+        cache_root: Path, parallel: bool, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The saved loan says who was linked to whom, so the load makes the link and goes on."""
+    _record_pulls_as_before(monkeypatch)
+    crystallizer = _activate(parallel)
+    world = _world()
+    _borrow(world, "machines", "Machine", pull=True)
+    _borrow(world, "parts", "Bolt")
+    saved = _state(world)
+
+    loaded = _saved_and_loaded(crystallizer, parallel, names=tuple(world))
+
+    assert _state(loaded) == saved
+    assert loaded["borrower"].meld(spell=Part).__class__ is Part
+    assert loaded["borrower"].meld(spell=Bolt).__class__ is Bolt
+
+
+def test_a_link_the_load_has_to_make_counts_as_a_pull_s(
+        cache_root: Path, parallel: bool, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Only a pull could have left a loan without its link, so deleting the cluster still cuts it."""
+    _record_pulls_as_before(monkeypatch)
+    crystallizer = _activate(parallel)
+    world = _clustered(parts_is_a_member=False)
+    _borrow(world, "parts", "Bolt")
+    with world["borrower"].transaction("link", conduits=[world["borrower"], world["parts"]]):
+        world["borrower"].remove_spell_from_contract(
+            spell_id=spell_id_of(world["parts"], "Bolt"), conduit=world["parts"],
+        )
+    assert _links("borrower") == ["machines", "parts"]
+    checkpoint_id = _checkpointed(crystallizer)
+
+    _load(crystallizer, parallel, checkpoint_id)
+    before = _links("borrower")
+    _delete_the_cluster()
+
+    assert before == ["machines", "parts"]
+    assert _links("borrower") == ["machines"]
+
+
+def test_a_loan_that_was_never_saved_stays_lost(
+        cache_root: Path, parallel: bool, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The load invents nothing: a save made before this change, with no later borrow, has no trace of the pull."""
+    _record_pulls_as_before(monkeypatch)
+    crystallizer = _activate(parallel)
+    world = _world()
+    _borrow(world, "machines", "Machine", pull=True)
+
+    loaded = _saved_and_loaded(crystallizer, parallel, names=tuple(world))
+
+    assert _state(loaded)["borrower"][1] == ["machines"]
+    with pytest.raises(KeyError):
+        loaded["borrower"].meld(spell=Part)
+================================================================================
+END FILE: tests/integration/melder/crystallizer/test_restore_pulled_links_integration.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_restore_sealed_aether_regime_integration.py
 CONTENT SHA256: d017ccf25452087a09fc6a08cd8d3ef32ad894e20d46c89fba98fb80fb6de738
 SOURCE ENCODING: utf-8
@@ -181155,7 +182492,7 @@ END FILE: tests/integration/melder/crystallizer/test_restore_spellframe_kind_int
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_restore_switches_borrow_all_on_again_integration.py
-CONTENT SHA256: b1416ca87b47840e01eaa11474904140b50a8b9c64af6a2a92b36d39cc4ce090
+CONTENT SHA256: 75002c10c08c8d1f2d46b34c214940c9e120efb7761e52c6ac888f82bef27e10
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -181299,7 +182636,7 @@ def test_a_load_switches_borrow_all_on_again(way: str) -> None:
 
 
 def test_a_load_leaves_out_a_loan_that_may_no_longer_go(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A blocked version recorded on loan is left out and named, and the load goes on."""
+    """A version recorded on loan that the lender no longer lends is left out and named, and the load goes on."""
     thing, blocked_thing = _versions(tmp_path, monkeypatch)
     recorder = _recorder()
     owner_book, borrower_book = _dynamic_book(), _dynamic_book()
@@ -181310,8 +182647,9 @@ def test_a_load_leaves_out_a_loan_that_may_no_longer_go(tmp_path: Path, monkeypa
     beta = borrower_book.conjure(dynamic=True, name="beta")
     alpha.link(beta)
     index = alpha.get_spell_by_spell_id(first).spell_index
+    # Bound for `read`, so only `whitelist_all` lends it over a `create` link.
     blocked = alpha.bind_inactive(spell=blocked_thing, spell_index=index, existence=Existence.unique,
-                                  permissions="block")
+                                  permissions="read")
     beta.add_index_to_contract(index=index, conduit=alpha)
     alpha.set_new_policy(Policies.default)
     # A policy change alone isn't recorded: another link records the lender again, with its policy of now.
@@ -216687,7 +218025,7 @@ END FILE: tests/mocks/crystallizer/spell_crystal_demo_pkg/shared.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/mocks/crystallizer/spell_crystal_harness.py
-CONTENT SHA256: 89ad4e8e87ead67ef736846514bdfe3940f4cd65383caefd1210ecfbddf1c576
+CONTENT SHA256: 87ffeb82503d79d892cf99264a6822338e1d85bd6a59aa9794ae484acffb6d4e
 SOURCE ENCODING: utf-8
 ================================================================================
 import hashlib
@@ -216729,6 +218067,8 @@ class DummySpell:
         self.implemented_protocols = ()
         self.existence = SimpleNamespace(name="present")
         self.permissions = SimpleNamespace(name="default")
+        # What the owner said about lending this version (record 6.2, #569): nothing.
+        self._lending_rule = None
         # Capture-gap fields (restore_engine_2026_07_07): SpellCrystal now
         # also reads the disposal contract and the attached profile object
         # (family derived from the profile's TYPE NAME - SimpleNamespace
@@ -233531,7 +234871,7 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/contract/test_policies.p
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/test_conduit_ward.py
-CONTENT SHA256: 4441750cbad86b26c77fe5c01605a362692adcee01606073bc1673920a935cb6
+CONTENT SHA256: 7f7c4f9393da088259f45fa17ff65733a2945f484cf901f6cf6d9b4b12466839
 SOURCE ENCODING: utf-8-bom
 ================================================================================
 import pytest
@@ -235729,6 +237069,7 @@ def test_validate_contracts_and_define_returns_false_when_missing_spells(ward):
     contract._add(ward, detail)
 
     target_conduit._spellbook._find_contracted_spell_by_id = MagicMock(return_value=None)
+    target_conduit._spellbook._is_held_back = MagicMock(return_value=False)
     ward._conduit._spellbook._find_contracted_spell_by_id = MagicMock(return_value=spell)
 
     results = ward._validate_contracts_and_define()
@@ -236275,7 +237616,7 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/test_conduit_ward.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/test_conduit_ward_contracts.py
-CONTENT SHA256: dd75877aa63e070411307489eb093886eced24cf83cff0ac7c112170e571f165
+CONTENT SHA256: 66bf6371b7f6426addf7ec99e361ff68563b8eb3eb2be086d6bd73cf5366fac2
 SOURCE ENCODING: utf-8-bom
 ================================================================================
 from __future__ import annotations
@@ -236292,6 +237633,7 @@ from melder.aether.conduit.conduit_ward.contract.contract import Contract
 from melder.aether.conduit.conduit_ward.conduit_ward import ConduitWard
 from melder.aether.conduit.conduit_ward.contract.contract_types.contract_types import ContractTypes
 from melder.aether.conduit.conduit_ward.contract.detail_reason import DetailReason
+from melder.aether.conduit.conduit_ward.permissions.lending_rule import LendingRule
 from melder.aether.conduit.conduit_ward.permissions.permissions import Permissions
 from melder.aether.conduit.conduit_ward.policies.policies import Policies
 from melder.aether.aetheric_frame.dev_ops.devops_information_registry import (
@@ -236382,6 +237724,8 @@ class FakeSpell:
         self._active = True
         self.permissions = permissions
         self._permissions = permissions
+        # No lending rule said on this version or its index (#569).
+        self._lending_rule = None
         self.spellframe = "frame"
         self.binding_name = "default" if binding_name is None else binding_name
         self.spell_name = spell_name
@@ -236421,6 +237765,12 @@ class FakeSpell:
         self.spell_index.update(version_id)
         self.spell_id = version_id
 
+    def _lending_rule_in_force(self) -> Optional[LendingRule]:
+        """As `Spell._lending_rule_in_force`: a version bound with `block` is blocked, else what was said."""
+        if self.permissions is Permissions.block:
+            return LendingRule.blocked
+        return self._lending_rule
+
     def _spell_index_unless_cleaned(self) -> Optional[SpellIndex]:
         """Return this spell's index, or None once cleaned, as `Spell._spell_index_unless_cleaned` does."""
         with self._lock:
@@ -236440,6 +237790,7 @@ class FakeSpellbook:
         self._contracted_spells: dict[str, dict[SpellIndex, FakeSpell]] = {}
         self._lookup_spells: dict[tuple[str, str], SpellIndex] = {}
         self._lookup_contracted_spells: dict[str, dict[tuple[str, str], SpellIndex]] = {}
+        self._inactive_spells: dict[str, FakeSpell] = {}
         self._contracted_spell_ids: dict[str, set[str]] = {}
         self._create_link_calls: list[str] = []
         self._add_contracted_calls: list[tuple[str, str]] = []
@@ -236452,6 +237803,10 @@ class FakeSpellbook:
         self._id = "book"
         # No spell in these Books takes anything through a SpellContract.
         self._spell_system_states = SimpleNamespace(mark_contract_dependents_dirty=lambda **scope: set())
+
+    def _is_held_back(self, spell_id: str, conduit_id: str) -> bool:
+        """No copy is held back in these Books (#569)."""
+        return False
 
     def find_spell_by_spell_id(self, spell_id: str) -> Optional[FakeSpell]:
         """Resolve a locally owned spell by spell_id, as Spellbook.find_spell_by_spell_id answers from its id maps."""
@@ -238277,6 +239632,8 @@ def test_link_spell_dependencies_shares_a_dependency_that_has_none_of_its_own(
         binding_name="binding-dep-no-child-attr",
         spell_name="DepNoChildAttr",
         __name__="DepNoChildAttr",
+        _lending_rule_in_force=lambda: None,
+        _active=True,
         dependencies=[],
         _owner_conduit_id=owner._id,
     )
@@ -238999,6 +240356,8 @@ def test_preflight_contract_dependency_collisions_handles_child_without_dependen
         binding_name="binding-dep-preflight-no-child-attr",
         spell_name="DepPreflightNoChildAttr",
         __name__="DepPreflightNoChildAttr",
+        _lending_rule_in_force=lambda: None,
+        _active=True,
         _owner_conduit_id=owner._id,
     )
 
@@ -240549,7 +241908,7 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/test_permission_policy_s
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership.py
-CONTENT SHA256: 47ceaf90f99ed27f18e0eed77c8bb0ccb6c2c0b4085996bc846aec7497cd4a46
+CONTENT SHA256: 52391c0c2168fd0c449a7955a30685067837569ddf562f8873a4a217a6ac6692
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -241613,6 +242972,7 @@ class FakeConduitWard:
         reason: DetailReason,
         root_spell_id: str,
         link_dependencies: bool,
+        moving: bool = False,
     ) -> None:
         """
         Record a request to add a spell to a contract.
@@ -245998,7 +247358,7 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_o
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership_contracts.py
-CONTENT SHA256: a0fceb43c8f9730ce7b29c8c1e74134295aa3093ac0eecd3410836370f2f94af
+CONTENT SHA256: 92db693344f2227e2eef7cce8835b1de4dc15159b5d63e47b700a7a685562c09
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -246973,6 +248333,7 @@ class FakeConduitWard:
         reason: DetailReason,
         root_spell_id: str,
         link_dependencies: bool,
+        moving: bool = False,
     ) -> None:
         """
         Record a contract add operation.
@@ -257872,7 +259233,7 @@ END FILE: tests/unit/melder/aether/conduit/meld/test_concrete_meld_subclasses.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/meld/test_meld.py
-CONTENT SHA256: a74e67bc0358869efdd78f67b54e551bdb37fc185bd28c6423b0ff251787eaf8
+CONTENT SHA256: 593268969f86eff754a9970607b5bffd06cfb2b991a4af718e5be3df7e1192ce
 SOURCE ENCODING: utf-8
 ================================================================================
 """Contract tests for Meld resolution, gating, and activation flow."""
@@ -258401,6 +259762,8 @@ class _SpellbookStub:
         self._inactive_spells: Dict[str, _SpellStub] = {}
         self._inactive_contracted_spells: Dict[str, Dict[str, _SpellStub]] = {}
         self._contracted_indexes: Dict[str, Any] = {}
+        # Borrowed copies held back for a lender's block (#569); a miss reads them.
+        self._held_back_contracted_spells: Dict[str, Dict[str, _SpellStub]] = {}
         self._logger = MagicMock()
 
     def _run_resolution_phases_for_target_spell(
@@ -261158,7 +262521,7 @@ END FILE: tests/unit/melder/aether/conduit/meld/test_meld.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/meld/test_meld_2.py
-CONTENT SHA256: b35771721fc951eea146ec1fc833791a49f3f3cbb7b0d6359376a3ac5bfb6b91
+CONTENT SHA256: 00e005f24be53fe1ccc6e6ebc8c75898a15aa9b758470975690c102483f4240a
 SOURCE ENCODING: utf-8
 ================================================================================
 """Additional contract tests for Meld resolution and registration helpers."""
@@ -261340,6 +262703,7 @@ class _SpellbookStub:
         self._contracted_spells_by_id = {}
         self._inactive_contracted_spells = {}
         self._contracted_indexes = {}
+        self._held_back_contracted_spells = {}
         self._spellbook_validation_required = True
         self._spell_id_pool: 'Dict[str, SpellIndex]' = {}
 
@@ -269764,7 +271128,7 @@ END FILE: tests/unit/melder/aether/conduit/test_conduit_dynamic.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/test_conduit_facade.py
-CONTENT SHA256: bb4241133489219f232c7547d7e68ef7a80557678b8d2696c43c7deb6d820a7e
+CONTENT SHA256: c0d12d3a72399db76dff0ffcfd4103ddf619748918a625143e0c9c74f2a8b0b8
 SOURCE ENCODING: utf-8
 ================================================================================
 from types import ModuleType
@@ -269883,6 +271247,7 @@ def test_bind_forwards_to_spellbook_for_normal_conduit(
         binding_name="main",
         profile="general",
         resolvable=True,
+        block_index=False,
         managed_spell_mode=None,
         managed_spell_limit=None,
         managed_spell_timeout_seconds=None,
@@ -351168,7 +352533,7 @@ END FILE: tests/unit/melder/crystallizer/persistence/test_cluster_crystal.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/persistence/test_contract_crystal.py
-CONTENT SHA256: 3e3c6d0d50ec538e9c91586514d59edac0239a0c88b8685dc3d9392d6466a969
+CONTENT SHA256: 60c34c51b582bc7fcfa31e6d67d09060725c57159974cbb3148ddfe30e3c207c
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -351298,6 +352663,32 @@ def test_subtree_sweep_takes_contracts_touching_swept_conduits():
     assert doomed_as_b.cleaned is True
     assert survivor.cleaned is False
     assert profile.describe()["contract_count"] == 1
+
+
+@pytest.mark.parametrize("made_by_a_pull", [False, True])
+def test_a_twin_says_whether_only_a_pull_made_the_link(made_by_a_pull: bool) -> None:
+    """
+    Purpose:
+        Verify the record carries the pull mark that a load sets again (GitHub #579).
+    Contract:
+        `describe()` holds `made_by_a_pull` as given, and False when the builder gave none.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If the mark is lost or defaults to True.
+    """
+    twin = ContractCrystal(
+        contract_id="ct-1",
+        conduit_a_id="conduit-a",
+        conduit_b_id="conduit-b",
+        details_a=[],
+        details_b=[],
+        index_details_a=[],
+        index_details_b=[],
+        made_by_a_pull=made_by_a_pull,
+    )
+    assert twin.describe()["made_by_a_pull"] is made_by_a_pull
+    assert _contract().describe()["made_by_a_pull"] is False
 ================================================================================
 END FILE: tests/unit/melder/crystallizer/persistence/test_contract_crystal.py
 ================================================================================
@@ -354330,7 +355721,7 @@ END FILE: tests/unit/melder/crystallizer/persistence/test_persistence_twins.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/persistence/test_record_version_and_json_contract.py
-CONTENT SHA256: 444c64552f5e502a8f01af3d7347c560eaae708833041d642ea28a2d3991e06b
+CONTENT SHA256: 834135fabbfe54b1b14a7dd401dc58458ffbb95451810e138e560c8f2fb4f202
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -354395,13 +355786,13 @@ def test_record_version_parses_and_defaults():
 def test_record_version_stamp_and_gate():
     """
     Contract: stamp writes CURRENT (6.0.0 since a checkpoint holds the whole world, #512; 6.1.0 since an index
-    records the classes it has served, #408)
+    records the classes it has served, #408; 6.3.0 since a contract records its pull mark, #579)
     under the shared key; the read gate passes the current major at any
     minor, and major 5, and refuses a NEWER major with the upgrade
     instruction. A major below 5 is refused too (next test).
     """
     stamped = RecordVersion.stamp({"anything": 1})
-    assert stamped[RecordVersion.KEY] == RecordVersion.CURRENT == "6.1.0"
+    assert stamped[RecordVersion.KEY] == RecordVersion.CURRENT == "6.3.0"
 
     RecordVersion.check_readable(stamped, "self-stamped artifact")
     RecordVersion.check_readable(
@@ -355944,7 +357335,7 @@ END FILE: tests/unit/melder/crystallizer/persistence/test_whole_checkpoints.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/test_crystallizer.py
-CONTENT SHA256: ba7f98ca4bb14130e496b33093362427ec602a07c21f08c2cb37a1bfce22f994
+CONTENT SHA256: 73ff2f8fe65a331bf76f1070cce072c0c72c456a50bd7e38a21b5892569104bd
 SOURCE ENCODING: utf-8
 ================================================================================
 import hashlib
@@ -355990,6 +357381,7 @@ class _DummySpell:
         self.existence = SimpleNamespace(name="present")
         self.permissions = SimpleNamespace(name="default")
         self.resolvable = True
+        self._lending_rule = None
         # Capture-gap fields (restore_engine_2026_07_07): SpellCrystal also
         # reads the disposal contract and the attached profile object
         # (SimpleNamespace type-name classifies as the "general" fallback).
@@ -358421,7 +359813,7 @@ END FILE: tests/unit/melder/crystallizer/test_spell_crystal_binding_hash.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/test_spell_crystal_managed_options.py
-CONTENT SHA256: d50d2af7391a67c3632cc9eaaddab7013e07cd0b8cbf92bf40c63bc2e395658f
+CONTENT SHA256: e70fd823141e8432e696693564bfe25238e21676043a960aa72e967274659b74
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -358603,9 +359995,9 @@ def test_record_version_is_6_0_and_refuses_the_4_x_records_that_carried_the_opti
     options are read from 5.x records on. 5.0.1 (a patch, #327) notes the custody change of 2026-11-16, 5.1.0
     (a minor, #351) adds the elastic retention settings, and 5.2.0 (a minor, #510) a checkpoint's line of saves.
     6.0.0 (#512) lets a checkpoint hold the whole world; all 5.x records stay readable. 6.1.0 (a minor, #408) adds
-    a spell index's served classes.
+    a spell index's served classes, and 6.3.0 (a minor, #579) a contract's pull mark.
     """
-    assert RecordVersion.CURRENT == "6.1.0"
+    assert RecordVersion.CURRENT == "6.3.0"
     for older in ("4.1.0", "4.2.0", "4.3.0"):
         with pytest.raises(ValueError, match=r"older than the oldest this melder reads \(5\.0\.0\)"):
             RecordVersion.check_readable({RecordVersion.KEY: older}, "older record")
@@ -358614,7 +360006,7 @@ def test_record_version_is_6_0_and_refuses_the_4_x_records_that_carried_the_opti
     RecordVersion.check_readable({RecordVersion.KEY: "5.1.0"}, "record from before the line of saves")
     RecordVersion.check_readable({RecordVersion.KEY: "5.2.0"}, "record from before whole checkpoints")
     RecordVersion.check_readable({RecordVersion.KEY: "6.0.0"}, "current record")
-    with pytest.raises(ValueError, match="newer than this code's 6.1.0"):
+    with pytest.raises(ValueError, match="newer than this code's 6.3.0"):
         RecordVersion.check_readable({RecordVersion.KEY: "7.0.0"}, "future record")
 
 
@@ -381067,7 +382459,7 @@ END FILE: tests/unit/melder/spellbook/spell_compiler/shared_assets/test_site_pla
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_compiler/shared_assets/test_site_plan_lowering.py
-CONTENT SHA256: 5316b6c18f9b593d981ff355e51a8ea00df0eb42281b57b609bfe25461e6136d
+CONTENT SHA256: 9f63382209faa0d9bee669885690d1c314f39724601b440e960a16f9d7aa7bb6
 SOURCE ENCODING: utf-8
 ================================================================================
 """Unit contracts for key-set plan lowering and the override runtime (override design S3a)."""
@@ -381160,6 +382552,8 @@ def _spell(spell_id: str, built: Counter, existence: Existence = Existence.many,
         is_method_spell=False,
         is_lambda_spell=False,
         is_existing_creation=False,
+        # Its Book holds nothing back for a lender's block (#569), which a missing-input error looks at.
+        _spellbook=SimpleNamespace(_held_back_contracted_spells={}),
         has_disposal_methods=bool(disposal),
         disposal_method_names=list(disposal),
         existence=existence,
@@ -381241,7 +382635,8 @@ class World:
         """Build one site-plan runtime over the steps (it compiles its normal plan)."""
         root = self.spells["root"]
         root._spellbook = SimpleNamespace(
-            _spell_system_states=SimpleNamespace(get_local_topology_by_id=self.topologies.get)
+            _spell_system_states=SimpleNamespace(get_local_topology_by_id=self.topologies.get),
+            _held_back_contracted_spells={},
         )
         return SitePlanOverrideRuntime(
             steps=self.steps, root_spell=root, root_instance_key=("root", None),
@@ -382618,7 +384013,7 @@ END FILE: tests/unit/melder/spellbook/spell_compiler/shared_assets/test_site_pla
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_compiler/shared_assets/test_site_plan_lowering_managed.py
-CONTENT SHA256: c680d9d7021fb25164a47796239a8cdb107812169224b6bd63be6962c7508651
+CONTENT SHA256: ec18facbc09190b2a717b4cf8b0c5161a808ce35f358058fab158597c15b8077
 SOURCE ENCODING: utf-8
 ================================================================================
 """Unit contracts for the managed site of key-set plans (managed_spell_quantity S5, 2026-10-15).
@@ -382756,6 +384151,8 @@ class World:
             store_key=name,  # its own shelf (STORY-2026-10-25-creations_store_slots_by_binding)
             spell_index=SimpleNamespace(selected_spell_id=name),
             spell_name=name,
+            # Its Book holds nothing back for a lender's block (#569), which a missing-input error looks at.
+            _spellbook=SimpleNamespace(_held_back_contracted_spells={}),
             binding_name=None,
             aetheric_frame="default",
             is_class_spell=True,
@@ -438393,7 +439790,7 @@ END FILE: tests/unit/melder/utilities/custom_exceptions/test_spellbook_validatio
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/utilities/custom_exceptions/test_unresolved_input_error.py
-CONTENT SHA256: 3e9aa6362c285efdc28c8404ec7d29a78d55b878989d28c98fa63b08d4d42792
+CONTENT SHA256: 4150dc150d713a062b26af1efd604526c484e0842897c3eb4129b170d0763fad
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -438503,6 +439900,7 @@ def _consumer(consumer: type, pool: Dict[str, Any], *params: str) -> SimpleNames
         _spell_system_states=SimpleNamespace(get_local_topology=lambda index: topology),
         _spellbook=SimpleNamespace(
             _spell_id_pool=pool, _aetheric_frame=SimpleNamespace(_running_checks=RunningChecks()),
+            _held_back_contracted_spells={},
         ),
     )
 
@@ -438626,7 +440024,8 @@ def _waiting(*params: str) -> SimpleNamespace:
 def test_an_open_contract_is_named_as_written_with_its_key_and_both_ways_out() -> None:
     """The text names the contract, the Spellbook that lacks the provider, and what to do (0.2.8367, GitHub #532)."""
     error = UnresolvedInputError.for_unsupplied(
-        _waiting("greeter", "other"), ["other", "greeter"], SimpleNamespace(spell_name="Application"),
+        _waiting("greeter", "other"), ["other", "greeter"],
+        SimpleNamespace(spell_name="Application", _spellbook=SimpleNamespace(_held_back_contracted_spells={})),
     )
 
     assert (

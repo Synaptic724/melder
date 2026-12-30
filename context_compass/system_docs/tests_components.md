@@ -2028,6 +2028,18 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: Saved Pull Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #579 (0.2.8388).
+Protects (the counts are the tests that the runner collects):
+- `tests/integration/melder/crystallizer/test_restore_pulled_links_integration.py`
+  (32): a load keeps what a borrow with its dependencies made.
+Key Files (C1):
+- `tests/integration/melder/crystallizer/test_restore_pulled_links_integration.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:

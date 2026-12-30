@@ -20,7 +20,9 @@ class ContractCrystal(Cleanable):
         understood. `details_a`/`details_b` describe what each ward lends to its
         peer (corrected 2026-12-30: this said borrows); index-detail rows describe
         SpellIndex subscriptions, and `borrow_all_a`/`borrow_all_b` the ways in
-        which the peer borrows all from that ward (#565). The two
+        which the peer borrows all from that ward (#565). `made_by_a_pull`
+        says that only a pull with dependencies made the link, which decides
+        what ends it (#579). The two
         projections are intentionally retained together so inspection does not
         mistake one side's view for the complete contract. Runtime endpoint and
         index ids must be translated during restore; spell SHA coordinates do
@@ -84,6 +86,7 @@ class ContractCrystal(Cleanable):
         "_index_details_b",
         "_borrow_all_a",
         "_borrow_all_b",
+        "_made_by_a_pull",
     ]
 
     def __init__(
@@ -97,6 +100,7 @@ class ContractCrystal(Cleanable):
             index_details_b: List[Dict[str, object]],
             borrow_all_a: Optional[List[Dict[str, object]]] = None,
             borrow_all_b: Optional[List[Dict[str, object]]] = None,
+            made_by_a_pull: bool = False,
     ) -> None:
         """
         Initialize one contract twin from projected live truth.
@@ -122,6 +126,8 @@ class ContractCrystal(Cleanable):
                 How B borrows all from A: rows of `way` and `permissions`; None when off.
             borrow_all_b:
                 How A borrows all from B, the same.
+            made_by_a_pull:
+                True when only a pull with dependencies made this link.
 
         Returns:
             None.
@@ -136,6 +142,7 @@ class ContractCrystal(Cleanable):
         self._index_details_b: List[Dict[str, object]] = list(index_details_b)
         self._borrow_all_a: List[Dict[str, object]] = list(borrow_all_a or [])
         self._borrow_all_b: List[Dict[str, object]] = list(borrow_all_b or [])
+        self._made_by_a_pull: bool = made_by_a_pull
 
     def cleanup(self) -> None:
         """
@@ -166,6 +173,7 @@ class ContractCrystal(Cleanable):
         del self._details_b
         del self._index_details_a
         del self._index_details_b
+        del self._made_by_a_pull
 
     @property
     def contract_id(self) -> str:
@@ -222,8 +230,8 @@ class ContractCrystal(Cleanable):
               inspection mistakes one side for the whole contract.
 
         Returns:
-            dict: twin_kind, contract identity, both conduit edges, and
-            copied per-side detail/subscription lists.
+            dict: twin_kind, contract identity, both conduit edges, copied
+            per-side detail/subscription lists and `made_by_a_pull`.
         """
         self.check_cleaned()
         return {
@@ -241,4 +249,5 @@ class ContractCrystal(Cleanable):
             ],
             "borrow_all_a": [dict(entry) for entry in self._borrow_all_a],
             "borrow_all_b": [dict(entry) for entry in self._borrow_all_b],
+            "made_by_a_pull": self._made_by_a_pull,
         }

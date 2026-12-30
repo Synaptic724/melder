@@ -3,6 +3,7 @@ Integration: a load keeps what a lender blocks and whitelists (#569, row 5).
 
 The rules are saved with the world. A load applies a whitelist before the links, so that a `block_all` lender links
 again, and a block after the loans, so that what was held back is held back again and comes back with the unblock.
+Every load case runs through both load drivers.
 """
 import json
 from typing import Dict, Iterator, Tuple
@@ -19,8 +20,12 @@ from melder.crystallizer.crystallizer import Crystallizer
 from melder.nexus.nexus import Nexus
 from tests.integration.melder.crystallizer.test_restore_leaves_out_refused_links_integration import (
     _dynamic_book,
-    _load,
-    _recorder,
+)
+from tests.integration.melder.crystallizer.test_restore_link_policies_integration import (
+    _activate,
+    _checkpointed,
+    _reboot,
+    parallel,
 )
 from tests.integration.melder.crystallizer.test_graft_merge_keeps_the_target_binding_integration import (
     EnglishGreeter,
@@ -48,6 +53,18 @@ class Borrowers:
     """A spell of the borrower's own."""
 
 
+class Cog:
+    """A spell that a borrower's pull brings from the conduit that owns it."""
+
+
+class Gear:
+    """A spell that takes a `Cog`."""
+
+    def __init__(self, cog: Cog) -> None:
+        """Keep the cog, which is somebody else's to end."""
+        self.cog = cog
+
+
 @pytest.fixture(autouse=True)
 def reset_world_singletons() -> Iterator[None]:
     """Isolate the restore test behind fresh runtime singletons."""
@@ -66,16 +83,11 @@ def reset_world_singletons() -> Iterator[None]:
     reset()
 
 
-def _saved(recorder: Crystallizer) -> str:
-    """Save a checkpoint and return its id."""
-    checkpoint = recorder.create_checkpoint()
-    recorder.flush_checkpoint(checkpoint)
-    return checkpoint
-
-
-def _loaded(checkpoint: str) -> Tuple[Dict[str, object], Conduit, Conduit]:
-    """Load the checkpoint as a new process would, and find the two conduits."""
-    report = _load(checkpoint)
+def _loaded(checkpoint: str, parallel: bool) -> Tuple[Dict[str, object], Conduit, Conduit]:
+    """Load the checkpoint as a new process would, with this load driver, and find the two conduits."""
+    rebooted = _reboot(parallel)
+    rebooted.reload_cached_checkpoint(checkpoint)
+    report = rebooted.load_checkpoint(checkpoint)
     cloud = Aether()._aetheric_frames["default"].conduit_cloud
     return report, cloud.get_conduit("alpha"), cloud.get_conduit("beta")
 
@@ -89,9 +101,9 @@ def _spell_id(conduit: Conduit, spell: type) -> str:
 
 @pytest.mark.parametrize("how", ["hand", "index", "all_indexes"])
 @pytest.mark.parametrize("whole_index", [False, True])
-def test_a_load_keeps_a_block_and_what_it_holds_back(how: str, whole_index: bool) -> None:
+def test_a_load_keeps_a_block_and_what_it_holds_back(how: str, whole_index: bool, parallel: bool) -> None:
     """The loaded borrower is refused, and the unblock gives the loan back with no new borrow."""
-    recorder = _recorder()
+    recorder = _activate(parallel)
     owner_book, borrower_book = _dynamic_book(), _dynamic_book()
     lent = owner_book.bind(spell=Lent, existence=Existence.unique, permissions="create")
     alpha = owner_book.conjure(dynamic=True, name="alpha")
@@ -109,7 +121,7 @@ def test_a_load_keeps_a_block_and_what_it_holds_back(how: str, whole_index: bool
     else:
         alpha.block_spells(spell_ids=[lent])
 
-    _, alpha, beta = _loaded(_saved(recorder))
+    _, alpha, beta = _loaded(_checkpointed(recorder), parallel)
 
     with pytest.raises(KeyError, match="blocks"):
         beta.meld("Lent")
@@ -122,9 +134,9 @@ def test_a_load_keeps_a_block_and_what_it_holds_back(how: str, whole_index: bool
 
 
 @pytest.mark.parametrize("whole_index", [False, True])
-def test_a_load_opens_a_whitelist_before_the_links(whole_index: bool) -> None:
+def test_a_load_opens_a_whitelist_before_the_links(whole_index: bool, parallel: bool) -> None:
     """A `block_all` lender links again and lends what it whitelisted, and only that."""
-    recorder = _recorder()
+    recorder = _activate(parallel)
     owner_book, borrower_book = _dynamic_book(), _dynamic_book()
     opened = owner_book.bind(spell=Opened, existence=Existence.unique, permissions="create")
     closed = owner_book.bind(spell=Closed, existence=Existence.unique, permissions="create")
@@ -139,13 +151,39 @@ def test_a_load_opens_a_whitelist_before_the_links(whole_index: bool) -> None:
     alpha.link(beta)
     beta.add_spell_to_contract(spell_id=opened, conduit=alpha)
 
-    report, alpha, beta = _loaded(_saved(recorder))
+    report, alpha, beta = _loaded(_checkpointed(recorder), parallel)
 
     assert "link_refused" not in str(report) and "loan_blocked_left_out" not in str(report)
     assert beta.meld("Opened") is not None
     with pytest.raises(RuntimeError, match="block_all"):
         beta.add_spell_to_contract(spell_id=_spell_id(alpha, Closed), conduit=alpha)
     assert closed is not None
+
+
+def test_a_load_keeps_a_pulled_dependency_blocked(parallel: bool) -> None:
+    """A loan that a pull brought (#579) and its owner then blocked loads held back, until the unblock."""
+    recorder = _activate(parallel)
+    parts_book, maker_book, borrower_book = _dynamic_book(), _dynamic_book(), _dynamic_book()
+    cog = parts_book.bind(spell=Cog, existence=Existence.unique, permissions="create")
+    alpha = parts_book.conjure(dynamic=True, name="alpha")
+    maker = maker_book.conjure(dynamic=True, name="maker")
+    maker.link(alpha)
+    maker.add_spell_to_contract(spell_id=cog, conduit=alpha)
+    gear = maker.bind(spell=Gear, existence=Existence.unique, permissions="create")
+    borrower_book.bind(spell=Borrowers, existence=Existence.unique, permissions="create")
+    beta = borrower_book.conjure(dynamic=True, name="beta")
+    beta.link(maker)
+    # The pull links the borrower to the owner of the cog and borrows it over that link.
+    beta.add_spell_to_contract(spell_id=gear, conduit=maker, link_dependencies=True)
+    assert beta.meld("Cog") is not None
+    alpha.block_spells(spell_ids=[cog])
+
+    _, alpha, beta = _loaded(_checkpointed(recorder), parallel)
+
+    with pytest.raises(KeyError, match="blocks"):
+        beta.meld("Cog")
+    assert alpha.unblock_spells(spell_ids=[_spell_id(alpha, Cog)]) is True
+    assert beta.meld("Cog") is not None
 
 
 @pytest.mark.parametrize("whole_index", [False, True])

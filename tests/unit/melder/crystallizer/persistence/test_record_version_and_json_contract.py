@@ -60,13 +60,13 @@ def test_record_version_parses_and_defaults():
 def test_record_version_stamp_and_gate():
     """
     Contract: stamp writes CURRENT (6.0.0 since a checkpoint holds the whole world, #512; 6.1.0 since an index
-    records the classes it has served, #408)
+    records the classes it has served, #408; 6.3.0 since a contract records its pull mark, #579)
     under the shared key; the read gate passes the current major at any
     minor, and major 5, and refuses a NEWER major with the upgrade
     instruction. A major below 5 is refused too (next test).
     """
     stamped = RecordVersion.stamp({"anything": 1})
-    assert stamped[RecordVersion.KEY] == RecordVersion.CURRENT == "6.2.0"
+    assert stamped[RecordVersion.KEY] == RecordVersion.CURRENT == "6.3.0"
 
     RecordVersion.check_readable(stamped, "self-stamped artifact")
     RecordVersion.check_readable(

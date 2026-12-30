@@ -125,3 +125,29 @@ def test_subtree_sweep_takes_contracts_touching_swept_conduits():
     assert doomed_as_b.cleaned is True
     assert survivor.cleaned is False
     assert profile.describe()["contract_count"] == 1
+
+
+@pytest.mark.parametrize("made_by_a_pull", [False, True])
+def test_a_twin_says_whether_only_a_pull_made_the_link(made_by_a_pull: bool) -> None:
+    """
+    Purpose:
+        Verify the record carries the pull mark that a load sets again (GitHub #579).
+    Contract:
+        `describe()` holds `made_by_a_pull` as given, and False when the builder gave none.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If the mark is lost or defaults to True.
+    """
+    twin = ContractCrystal(
+        contract_id="ct-1",
+        conduit_a_id="conduit-a",
+        conduit_b_id="conduit-b",
+        details_a=[],
+        details_b=[],
+        index_details_a=[],
+        index_details_b=[],
+        made_by_a_pull=made_by_a_pull,
+    )
+    assert twin.describe()["made_by_a_pull"] is made_by_a_pull
+    assert _contract().describe()["made_by_a_pull"] is False

@@ -19,9 +19,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8387"
-SOURCE_SHA256 = "3832e9a1c5019266d56f573f20bae9e18de20cf7cae63e43253ea51d7c6a5ea9"
-MARKED_COUNT = 493
+BUILT_FOR_VERSION = "0.2.8389"
+SOURCE_SHA256 = "6844fc3b870a52951b01e433d00622aab6025473ffdc263d84db83b7a723b8b1"
+MARKED_COUNT = 495
 EXEMPT_COUNT = 142
 PENDING_COUNT = 20
 
@@ -45,6 +45,7 @@ AGENT_METADATA = {
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.add_spell_or_index_to_contract_transaction_strategy', 'AddSpellOrIndexToContractTransactionStrategy'): ('internal', 'access: internal. Add-spell-or-index-to-contract transaction resolver (grant/borrow across a link). Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.add_to_index_transaction_strategy', 'AddToIndexTransactionStrategy'): ('internal', 'access: internal. Add-to-index transaction resolver (move a spell into a target index). Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.bind_transaction_strategy', 'BindTransactionStrategy'): ('internal', 'access: internal. Bind-family transaction resolver. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
+    ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.change_lending_transaction_strategy', 'ChangeLendingTransactionStrategy'): ('internal', 'access: internal. Change-lending transaction resolver (block and whitelist). Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.cluster_join_transaction_strategy', 'ClusterJoinTransactionStrategy'): ('internal', 'access: internal. Cluster-join transaction resolver (DevOps scope isolation only). Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.cluster_leave_transaction_strategy', 'ClusterLeaveTransactionStrategy'): ('internal', 'access: internal. Cluster-leave transaction resolver (DevOps scope isolation only). Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.cluster_link_transaction_strategy', 'ClusterLinkTransactionStrategy'): ('internal', 'access: internal. Cluster-owned share/unshare transaction resolver. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
@@ -139,8 +140,9 @@ AGENT_METADATA = {
     ('melder.aether.conduit.conduit_ward.contract.detail_reason', 'DetailReason'): ('internal', 'access: internal. Why one `Detail` entry exists inside a contract. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.conduit.conduit_ward.contract.details', 'Detail'): ('internal', 'access: internal. Spell-level permission entry stored inside a Contract. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.conduit.conduit_ward.contract.details', 'IndexDetail'): ('internal', 'access: internal. Index-level contract entry stored inside a Contract. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
-    ('melder.aether.conduit.conduit_ward.permissions.permissions', 'Permissions'): ('public', "access: public. Capability ceiling for a spell: read (resolve/inspect only), create (creation-capable, implies read), block (hard stop). Pass to Spellbook.bind(...). A contract never grants more than the spell's own permission, except from a whitelist_all conduit."),
-    ('melder.aether.conduit.conduit_ward.policies.policies', 'Policies'): ('public', 'access: public. Ward contracting mode: default, whitelist_all, block_all, inbound_only, outbound_only. Pass to conjure(...). Only default is legal when dynamic=False. whitelist_all is the one mode that can override a per-spell block; block_all takes part in no contract; inbound_only and outbound_only only say who may start a link.'),
+    ('melder.aether.conduit.conduit_ward.permissions.lending_rule', 'LendingRule'): ('internal', 'access: internal. Set through `Conduit.block_spells`, `block_spell_index`, `whitelist_spells` and their counterparts, or `block_index=True` when binding; read by the lending gate.'),
+    ('melder.aether.conduit.conduit_ward.permissions.permissions', 'Permissions'): ('public', "access: public. Capability ceiling for a spell: read (resolve/inspect only), create (creation-capable, implies read), block (hard stop). Pass to Spellbook.bind(...). A contract never grants more than the spell's own permission, except from a whitelist_all conduit, which still never lends a blocked spell."),
+    ('melder.aether.conduit.conduit_ward.policies.policies', 'Policies'): ('public', "access: public. Ward contracting mode: default, whitelist_all, block_all, inbound_only, outbound_only. Pass to conjure(...). Only default is legal when dynamic=False. whitelist_all overrides a spell's permission, never a block; block_all takes part in no contract but for what it whitelists; inbound_only and outbound_only only say who may start a link."),
     ('melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership', 'TransferOfOwnership'): ('internal', "access: internal. Control-plane helper that migrates a spell's SpellIndex between conduit owners. Melder kernel machinery: read it to understand the runtime, do not drive it directly."),
     ('melder.aether.conduit.creations.cluster_creations', 'ClusterCreations'): ('internal', "access: internal. Facade over a cluster's team store, active while the cluster has an elected leader. Melder kernel machinery: read it to understand the runtime, do not drive it directly."),
     ('melder.aether.conduit.creations.conduit_creations', 'ConduitCreations'): ('internal', 'access: internal. Conduit-owned live creation registry. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
@@ -705,6 +707,7 @@ CLASS_BASES = {
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.add_spell_or_index_to_contract_transaction_strategy', 'AddSpellOrIndexToContractTransactionStrategy'): ('TransactionStrategy',),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.add_to_index_transaction_strategy', 'AddToIndexTransactionStrategy'): ('TransactionStrategy',),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.bind_transaction_strategy', 'BindTransactionStrategy'): ('TransactionStrategy',),
+    ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.change_lending_transaction_strategy', 'ChangeLendingTransactionStrategy'): ('TransactionStrategy',),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.cluster_join_transaction_strategy', 'ClusterJoinTransactionStrategy'): ('TransactionStrategy',),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.cluster_leave_transaction_strategy', 'ClusterLeaveTransactionStrategy'): ('TransactionStrategy',),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.cluster_link_transaction_strategy', 'ClusterLinkTransactionStrategy'): ('TransactionStrategy',),
@@ -786,6 +789,7 @@ CLASS_BASES = {
     ('melder.aether.conduit.conduit_ward.contract.detail_reason', 'DetailReason'): ('StrEnum',),
     ('melder.aether.conduit.conduit_ward.contract.details', 'Detail'): ('Cleanable',),
     ('melder.aether.conduit.conduit_ward.contract.details', 'IndexDetail'): ('Cleanable',),
+    ('melder.aether.conduit.conduit_ward.permissions.lending_rule', 'LendingRule'): ('StrEnum',),
     ('melder.aether.conduit.conduit_ward.permissions.permissions', 'Permissions'): ('StrEnum',),
     ('melder.aether.conduit.conduit_ward.policies.policies', 'Policies'): ('StrEnum',),
     ('melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership', 'TransferOfOwnership'): ('Cleanable',),

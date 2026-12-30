@@ -1,4 +1,4 @@
-# Melder 0.2.8387
+# Melder 0.2.8389
 
 **Unreleased**
 
@@ -635,8 +635,8 @@ borrower.add_spell_to_contract(spell_id=spell_id, conduit=lender, permissions="b
 - **A `block_all` conduit still linked, was linked to, borrowed and joined clusters.** Only lending was refused (GitHub
   issue #422).
 - **`whitelist_all` didn't lend a spell bound with `block`** to a borrower that asked for `create` or `read`. It lent it
-  to one that asked for `block`, which any borrower could, under `default` too. Now `whitelist_all` lends every spell that isn't blocked for
-  what is asked, and it can be set while there are links (GitHub issue #422).
+  to one that asked for `block`, which any borrower could, under `default` too. Now `whitelist_all` lends every spell
+  that isn't blocked for what is asked, and it can be set while there are links (GitHub issues #422 and #569).
 - **`disable_contract_mutation` did nothing.** Now your calls that add or remove a contract raise on such a frame. Links
   are still made and cut, clusters still lend and take back, and a conduit that ends still takes its contracts with it
   (GitHub issue #482).
@@ -1183,9 +1183,18 @@ calls. Binding can say it too: `block_index=True` on `bind`, `ensure_bound`, `bi
 - What is said about a spell beats what is said about its index, which beats the conduit's policy. A `block_all`
   conduit that whitelists something can be linked and lends only that; it still borrows nothing and joins no cluster.
 - A version moved to another index takes that index's rule; one split off from a blocked index stays blocked.
-- The rules are saved with the world, move with a transfer and come with a graft. The record is now 6.2: an older
-  Melder reads it and ignores the rules.
+- The rules are saved with the world, move with a transfer and come with a graft. Saved records say 6.3; an older
+  Melder reads such a world and ignores the rules.
 - **Breaking change:** `whitelist_all` no longer lends a blocked spell, borrow all included (GitHub issue #569).
+
+## A load keeps what a borrow with its dependencies made (GitHub issue #579)
+
+A save now holds the links and loans that a borrow with `link_dependencies=True` makes, also through a cluster's
+share. Until now a load could come back without them, or failed as a whole with "No contract found for conduit ID".
+A link that only such a borrow made still counts as one after a load, so ending a cluster still cuts it.
+
+A save made by an older version that holds a loan without its link now loads: the load makes the link. A loan that
+such a save never recorded stays lost.
 
 ## Packaging and documentation
 
@@ -1305,11 +1314,11 @@ The guide on clusters says what goes back when a conduit leaves, or when the clu
 The README has a section on `purge`: it disposes what Melder holds for one target, it doesn't cascade, and what it leaves
 alone (GitHub issue #543).
 
-The internal-bind guard manifest holds 655 entries (639 at 0.2.8330): the new value records `ChangeRecord`
+The internal-bind guard manifest holds 657 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts`, the frame's `RunningChecks`, the Aether's
 `StorageFolders` and its error `StorageFolderError`, the loader's `LoadCollisions`, the binding pipeline's
 `InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, the Crystallizer's
-`ModuleFinder` and `BorrowAllWay` joined it.
+`ModuleFinder`, `BorrowAllWay`, `LendingRule` and `ChangeLendingTransactionStrategy` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8387.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8389.

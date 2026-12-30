@@ -3387,7 +3387,7 @@ Concurrency/Threading:
   - src/melder/crystallizer/crystallizer.py:837-848 (outside the lock:
     `_emit_policy_twin()` :839, `create_checkpoint(...)` :840-842,
     conditional `flush_checkpoint(...)` :843-848)
-  - src/melder/crystallizer/crystallizer.py:1683-1735 (`emit` records through
+  - src/melder/crystallizer/crystallizer.py:1685-1737 (`emit` records through
     the sink then runs the ticker; seal paths bypass `emit` and therefore
     the ticker)
 - `SyntheticModule` uses registry locking for importlib-facing paths.
@@ -10767,6 +10767,12 @@ Concurrency/Threading:
 - Since 0.2.8385 (GitHub #565) the saved record of a contract keeps how each side borrows all from the other
   (`ContractCrystal.borrow_all_a` / `borrow_all_b`, rows of `way` and `permissions`); a load switches it on again, and
   leaves out and names a loan that may no longer go (#568).
+- Since 0.2.8388 (GitHub #579) a borrow with its dependencies records what it added (`ConduitWard._record_a_pull`: each
+  contract it shared over, and the borrower's conduit when it started a link); a failed pull records nothing new. A
+  contract's record says whether only a pull made the link (`made_by_a_pull`, record 6.3.0), and a load sets that again,
+  so deleting a cluster cuts the link as before. Where a saved loan has no saved link, a load makes the link
+  (`RestoreEngine._link_for_saved_loans`) where it failed with "No contract found"; a loan that was never saved stays
+  lost. Not recorded: a transfer's new link from a third member (GitHub #582).
 Key Files (C1):
 - `src/melder/aether/conduit/conduit_ward/conduit_ward.py`
 
@@ -13611,9 +13617,9 @@ description of the file; what changed in a file is recorded in git and the relea
   note: remeasured for 0.2.8342 (GitHub #209), where its always-present fields lost their guards; it read 3109.
 - path: `src/melder/crystallizer/crystallizer.py`
   start_line: 1
-  end_line: 3280
-  loc: 3280
-  verified_at: 2026-12-30T14:35:28Z
+  end_line: 3282
+  loc: 3282
+  verified_at: 2026-12-30T15:48:29Z
 - path: `src/melder/mutation_research/mutation_research.py`
   start_line: 1
   end_line: 4049
@@ -13934,9 +13940,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-12-19T22:08:40Z
 - path: `src/melder/aether/conduit/conduit_ward/conduit_ward.py`
   start_line: 1
-  end_line: 4946
-  loc: 4946
-  verified_at: 2026-12-30T14:35:28Z
+  end_line: 5009
+  loc: 5009
+  verified_at: 2026-12-30T15:48:29Z
 - path: `src/melder/aether/conduit/conduit_ward/policies/policies.py`
   start_line: 1
   end_line: 105
@@ -14420,9 +14426,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-10-25T12:02:52Z
 - path: `src/melder/crystallizer/crystal_loader_system/restore_engine.py`
   start_line: 1
-  end_line: 3658
-  loc: 3658
-  verified_at: 2026-12-30T15:21:43Z
+  end_line: 3694
+  loc: 3694
+  verified_at: 2026-12-30T15:48:29Z
   note: remeasured for 0.2.8359 (GitHub #499); it read 3195.
 - path: `src/melder/mutation_research/mutation_configuration.py`
   start_line: 1
@@ -14647,9 +14653,9 @@ Modules of `src/melder/nexus/acl/`:
   verified_at: 2026-10-25T01:07:42Z
 - path: `src/melder/crystallizer/crystals/contract_crystal.py`
   start_line: 1
-  end_line: 244
-  loc: 244
-  verified_at: 2026-12-30T14:35:28Z
+  end_line: 253
+  loc: 253
+  verified_at: 2026-12-30T15:48:29Z
 - path: `src/melder/crystallizer/crystals/crystallizer_crystal.py`
   start_line: 1
   end_line: 149
@@ -16271,8 +16277,8 @@ payloads are byte-compatible supersets (the "admission" key is additive).
   emit means a concurrent same-kind emit may clean the twin
   mid-describe) and ships AFTER (local truth leads the mirror);
   lenient + counted; untapped worlds pay one property read.
-- persistence/record_version.py - RecordVersion (static authority, CURRENT "6.1.0" since 0.2.8384 (served classes, #408;
-  "6.0.0" from 0.2.8356 (whole checkpoints,
+- persistence/record_version.py - RecordVersion (static authority, CURRENT "6.3.0" since 0.2.8388 (pulled links, #579;
+  "6.1.0" from 0.2.8384 (served classes, #408; "6.0.0" from 0.2.8356 (whole checkpoints,
   #512); "5.2.0" from 0.2.8354, "5.1.0" from 0.2.8322) - "5.0.0" at 0.2.8273, the patch "5.0.1" at 0.2.8302 (#327), the
   minor "5.1.0" with #351's retention keys; corrected 2026-12-06, it read "5.0.0" since 0.2.8273 - key
   "record_version"): stamps to_cached_item, capture_formation_record, and tap envelopes; check_readable refuses

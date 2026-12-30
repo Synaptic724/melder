@@ -3297,6 +3297,9 @@ class RestoreEngine(Cleanable):
             lends them now. Contracts are
             independent of one another; the parallel driver runs one unit
             per contract behind its endpoints' (and link's) barriers.
+            A contract with a loan whose two sides aren't linked gets its
+            link first (`_link_for_saved_loans`), and a contract saved as
+            made by a pull is marked so again (GitHub #579).
 
         Args:
             contract_id:
@@ -3323,6 +3326,7 @@ class RestoreEngine(Cleanable):
             # The link of a `block_all` conduit was left out, so there is nothing to lend over (#422).
             self._report.add_shortfall("contract", contract_id, "contract_left_out_block_all")
             return
+        relinked = self._link_for_saved_loans(side_a, side_b, payload)
         for granter, granter_key, details_key in (
                 (side_a, "conduit_a_id", "details_a"),
                 (side_b, "conduit_b_id", "details_b"),
@@ -3396,6 +3400,38 @@ class RestoreEngine(Cleanable):
                     "index_subscription_reported_not_replayed: "
                     "{0}".format(subscription.get("index_id")),
                 )
+        # A save without the key is an older one, where only a link this load had to make is a pull's for certain.
+        if bool(payload.get("made_by_a_pull", relinked)):
+            side_a._conduit_ward._mark_made_by_a_pull(side_b)
+
+    def _link_for_saved_loans(self, side_a: Conduit, side_b: Conduit, payload: Dict[str, object]) -> bool:
+        """
+        Link two conduits that have a saved loan and no saved link (GitHub #579).
+
+        Contract:
+            - The links step has made every saved link by now, so a loan without one is from a world an older version
+              saved: a pull started the link and recorded nothing, and a later borrow recorded the loan.
+            - `side_a`, which the contract names as the side that linked, links again.
+            - Does nothing for a contract with no loan and no borrow all, and for two conduits that are linked.
+
+        Args:
+            side_a: The conduit that started the saved contract's link.
+            side_b: The other side.
+            payload: The folded contract twin payload.
+
+        Returns:
+            bool: True when the link was made here.
+
+        Raises:
+            RuntimeError: As `Conduit.link` raises; the load then tears down what it built.
+        """
+        if not any(payload.get(key) for key in ("details_a", "details_b", "borrow_all_a", "borrow_all_b")):
+            return False
+        if side_b in side_a.get_links():
+            return False
+        side_a.link(side_b)
+        self._report.record_built("link")
+        return True
 
     @staticmethod
     def _hand_index_ids(payload: Dict[str, object], details_key: str) -> Set[str]:

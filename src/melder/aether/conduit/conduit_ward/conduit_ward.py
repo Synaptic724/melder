@@ -4243,7 +4243,8 @@ class ConduitWard(Cleanable):
         from their owning conduits. Each dependency detail is tagged with
         DetailReason.dependency and source=root_spell_id for reversible teardown.
         A link that has to be made for that is marked as made by a pull
-        (`Contract._made_by_a_pull`).
+        (`Contract._made_by_a_pull`). What a successful pull added is recorded for a
+        saved world (`_record_a_pull`, GitHub #579).
 
         Args:
             root_spell (Spell): The spell whose dependencies are linked.
@@ -4263,6 +4264,9 @@ class ConduitWard(Cleanable):
             return
 
         visited: set[str] = set()
+        # What a saved world needs of this pull: each contract it adds to, and whether it starts a link.
+        added_to: Dict[str, Contract] = {}
+        started_a_link = False
 
         def walk(dep_id: str) -> None:
             """
@@ -4273,7 +4277,9 @@ class ConduitWard(Cleanable):
                 - Contracts only non-local dependency owners.
                 - Recurses through transitive dependency spell ids discovered
                   on each newly contracted dependency spell.
+                - Notes each contract it shares over, and a link it starts.
             """
+            nonlocal started_a_link
             if dep_id in visited:
                 return
             visited.add(dep_id)
@@ -4298,6 +4304,7 @@ class ConduitWard(Cleanable):
                 if contract is None:
                     raise RuntimeError(f"Failed to create contract to owner of dependency '{dep_id}'.")
                 contract._made_by_a_pull = True
+                started_a_link = True
 
             # The root was compiled against `dep_id`; a notch may have parked that spell since. The
             # dependency is granted at the version its index has active now, in two explicit steps:
@@ -4331,6 +4338,7 @@ class ConduitWard(Cleanable):
             added_new_detail = self._share_for_root(
                 contract, owner_conduit._conduit_ward, detail, root_spell_id, added_shares,
             )
+            added_to[contract._id] = contract
 
             if added_new_detail:
                 borrower_conduit = contract._get_peer(owner_conduit._conduit_ward)._conduit
@@ -4349,6 +4357,61 @@ class ConduitWard(Cleanable):
 
         for dep in deps:
             walk(dep)
+        # Only after the whole walk: a pull that raises is taken back by the caller, and records nothing.
+        self._record_a_pull(added_to.values(), started_a_link=started_a_link)
+
+    def _record_a_pull(self, contracts: Iterable[Contract], *, started_a_link: bool) -> None:
+        """
+        Internal
+
+        Record what one pull added, so that a saved world holds it (GitHub #579).
+
+        Contract:
+            - Records each contract the pull shared over: a pull adds loans with owners the caller never named,
+              and nothing else records those.
+            - Records this conduit again when the pull started a link, because its record names what it linked to.
+            - Records nothing unless the crystallizer is recording, like every record.
+
+        Args:
+            contracts (Iterable[Contract]): The contracts the pull shared over.
+            started_a_link (bool): Whether the pull made one of them.
+
+        Returns:
+            None.
+
+        Threading:
+            - Runs inside the change that pulls; each contract is read under its own lock.
+        """
+        if started_a_link:
+            self._conduit._emit_conduit_twin()
+        for contract in contracts:
+            self._emit_contract_record(contract)
+
+    def _mark_made_by_a_pull(self, peer_conduit: Conduit) -> None:
+        """
+        Internal
+
+        Mark the link to `peer_conduit` as one that only a pull made, as a load found it saved (GitHub #579).
+
+        Contract:
+            - Ending a cluster goes by the mark: a link that only a pull made ends once it is empty.
+            - Records the contract again, so a world saved after the load keeps the mark.
+            - Does nothing when the two are not linked: a saved contract with no loan and no link.
+
+        Args:
+            peer_conduit (Conduit): The other side of the link.
+
+        Returns:
+            None.
+
+        Threading:
+            - For the load, after the links and loans are back.
+        """
+        contract = self._find_contract(peer_conduit)
+        if contract is None:
+            return
+        contract._made_by_a_pull = True
+        self._emit_contract_record(contract)
 
     def _preflight_contract_dependency_collisions(
             self,

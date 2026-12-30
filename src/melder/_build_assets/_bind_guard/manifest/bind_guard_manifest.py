@@ -14,9 +14,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8387"
-SOURCE_SHA256 = "3832e9a1c5019266d56f573f20bae9e18de20cf7cae63e43253ea51d7c6a5ea9"
-ENTRY_COUNT = 655
+BUILT_FOR_VERSION = "0.2.8389"
+SOURCE_SHA256 = "6844fc3b870a52951b01e433d00622aab6025473ffdc263d84db83b7a723b8b1"
+ENTRY_COUNT = 657
 
 ENTRIES = (
     ('melder.aether.aether', 'Aether'),
@@ -38,6 +38,7 @@ ENTRIES = (
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.add_spell_or_index_to_contract_transaction_strategy', 'AddSpellOrIndexToContractTransactionStrategy'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.add_to_index_transaction_strategy', 'AddToIndexTransactionStrategy'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.bind_transaction_strategy', 'BindTransactionStrategy'),
+    ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.change_lending_transaction_strategy', 'ChangeLendingTransactionStrategy'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.cluster_join_transaction_strategy', 'ClusterJoinTransactionStrategy'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.cluster_leave_transaction_strategy', 'ClusterLeaveTransactionStrategy'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.cluster_link_transaction_strategy', 'ClusterLinkTransactionStrategy'),
@@ -133,6 +134,7 @@ ENTRIES = (
     ('melder.aether.conduit.conduit_ward.contract.detail_reason', 'DetailReason'),
     ('melder.aether.conduit.conduit_ward.contract.details', 'Detail'),
     ('melder.aether.conduit.conduit_ward.contract.details', 'IndexDetail'),
+    ('melder.aether.conduit.conduit_ward.permissions.lending_rule', 'LendingRule'),
     ('melder.aether.conduit.conduit_ward.permissions.permissions', 'Permissions'),
     ('melder.aether.conduit.conduit_ward.policies.policies', 'Policies'),
     ('melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership', 'TransferOfOwnership'),
