@@ -77,6 +77,7 @@ There is none today: only the policy `whitelist_all`, for a whole conduit.
 | 10 | A whole index can be whitelisted the same way, by any of its ids. | *proposed* |
 | 11 | A whitelist only opens lending: the conduit can be linked for what it lends, and otherwise stays `block_all`. | *proposed* |
 | 12 | `whitelist_all` doesn't lend what is blocked. | the owner |
+| 13 | A block on an index covers its spells: one of them can't be whitelisted until the index is unblocked. | *proposed* |
 
 | Promise | The check that fails when it's broken, with the expected results | New, changed or gone |
 | --- | --- | --- |
