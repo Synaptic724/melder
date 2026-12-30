@@ -28,7 +28,7 @@ between members that were linked by hand.
 | 7 | A request that names no binding, with two to choose from, is a validation error, as today (D9). Whoever wants one names it, with a `SpellMap`. | the owner |
 | 8 | Meld catches it: when sharing leaves a member's class with two to choose from, the next meld of that class raises and names both (D9, D13). Conjure needn't. | the owner |
 | 9 | A `block_all` conduit may join, and gives only what it whitelisted. Today it can't join. | the owner |
-| 10 | A join honours each member's link policy and leaves it as it is: a pair is linked only in a direction that both allow. So two `inbound_only` members, or two `outbound_only` ones, get nothing from each other. | the owner |
+| 10 | A join honours each member's link policy and leaves it as it is: a pair is linked only in a direction that both allow. So two `inbound_only` members, or two `outbound_only` ones, get nothing from each other. The policies say who may start a link: a linked member gives as well as takes. | the owner |
 | 11 | In this design a conduit is in one cluster at most, as today. More than one is wanted, and is designed after this has landed. | the owner |
 | 12 | A saved world keeps the kind of the cluster and its members, and a load shares again (D30). | the owner |
 
