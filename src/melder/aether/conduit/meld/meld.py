@@ -2982,6 +2982,10 @@ class Meld(Cleanable, ABC):
         """
         missing = f"[MELD] No spell found with spell_id: {spell_id}"
         spellbook = self._spellbook
+        for held_copies in list(spellbook._held_back_contracted_spells.values()):
+            held = held_copies.get(spell_id)
+            if held is not None:
+                return KeyError(f"{missing}. '{held.spell_name}' is on loan here, but its lender blocks it now.")
         parked = spellbook._inactive_spells.get(spell_id)
         borrowed = False
         if parked is None:
@@ -2995,7 +2999,7 @@ class Meld(Cleanable, ABC):
                 if loaned._has_spell_unless_cleaned(spell_id):
                     return KeyError(
                         f"{missing}. It is a version of SpellIndex {loaned.id}, which is on loan here, but this "
-                        "version isn't lent: one bound with `block`, or with less than the link asks, never is, and "
+                        "version isn't lent: one its lender blocks, or with less than the link asks, never is, and "
                         "one borrowed by its id brings no other version of its index."
                     )
             return KeyError(missing)
@@ -3206,6 +3210,12 @@ class Meld(Cleanable, ABC):
             Runs only on a miss. See `_indexes_on_loan`.
         """
         spellbook = self._spellbook
+        for held_copies in list(spellbook._held_back_contracted_spells.values()):
+            for held in list(held_copies.values()):
+                if held._key == lookup_key:
+                    return (
+                        f" This conduit has it on loan, but its lender blocks it now (spell_id {held.spell_id})."
+                    )
         for spell_index in self._indexes_on_loan():
             signature = spell_index.binding_signature
             if signature is None or (signature[1], signature[2]) != lookup_key:
@@ -3219,7 +3229,7 @@ class Meld(Cleanable, ABC):
                 continue
             return (
                 f" This conduit has it on loan, but not the version its lender has active (spell_id {selected}). "
-                "A version bound with `block`, or with less than the link asks, isn't lent, and a version borrowed "
+                "A version that its lender blocks, or with less than the link asks, isn't lent, and a version borrowed "
                 "by its id doesn't follow a notch. The lender can notch a lent version active."
             )
         return ""

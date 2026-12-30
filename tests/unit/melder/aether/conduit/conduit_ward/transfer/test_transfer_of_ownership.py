@@ -1059,6 +1059,7 @@ class FakeConduitWard:
         reason: DetailReason,
         root_spell_id: str,
         link_dependencies: bool,
+        moving: bool = False,
     ) -> None:
         """
         Record a request to add a spell to a contract.

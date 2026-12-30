@@ -1690,6 +1690,7 @@ class TransferOfOwnership(Cleanable):
                 reason=share["reason"],
                 root_spell_id=root_spell_id,
                 link_dependencies=False,
+                moving=True,
             )
 
     def _unshare_target_conduit_contract(self, spell_obj: Any) -> None:
@@ -1965,6 +1966,7 @@ class TransferOfOwnership(Cleanable):
             reason=share["reason"],
             root_spell_id=spell_obj.spell_id,
             link_dependencies=False,
+            moving=True,
         )
 
     def _snapshot_cluster_shares(self, spell_obj: Any) -> List[Dict[str, Any]]:
@@ -3280,6 +3282,7 @@ class TransferOfOwnership(Cleanable):
             try:
                 self._lend_cluster_root(
                     member, target, spell_obj, root, linked_by_owner, cluster.auto_link_dependencies,
+                    moving=member_id in held,
                 )
             except RuntimeError as error:
                 self._logger.warning(
@@ -3312,6 +3315,8 @@ class TransferOfOwnership(Cleanable):
             root_spell_id: str,
             linked_by_owner: bool,
             link_dependencies: bool,
+            *,
+            moving: bool = False,
     ) -> None:
         """
         Lend one spell to a cluster member under a cluster root, as the cluster does, linking first when needed.
@@ -3325,6 +3330,7 @@ class TransferOfOwnership(Cleanable):
             root_spell_id: The cluster's root for this owner.
             linked_by_owner: Which side makes a missing link: the owner when True, the member when False.
             link_dependencies: Whether the spell's dependencies come along, as the cluster is set.
+            moving: Whether the member held this loan from the old owner, so that a block holds it back (#569).
 
         Raises:
             RuntimeError: When a ward refuses the link or the loan.
@@ -3346,6 +3352,7 @@ class TransferOfOwnership(Cleanable):
             reason=DetailReason.root,
             root_spell_id=root_spell_id,
             link_dependencies=link_dependencies,
+            moving=moving,
         )
 
     def _holds_from_target(self, member: Conduit, spell_obj: Spell) -> bool:

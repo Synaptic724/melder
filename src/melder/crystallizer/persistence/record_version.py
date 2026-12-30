@@ -116,7 +116,10 @@ class RecordVersion:
     # Minor 6.1 (2026-12-30, #408) adds a spell index's `served_classes`, the classes its versions have answered for,
     # so a loaded world or a graft keeps the consumers of a version that was removed; 6.0 readers ignore it, and a
     # 6.0 record loads with the classes of the versions it holds.
-    CURRENT: ClassVar[str] = "6.1.0"
+    # Minor 6.2 (2026-12-30, #569) adds `lending_rule` to a spell's and a spell index's records: what its owner blocks
+    # or whitelists. 6.1 readers ignore it, so a world loaded by one lends what was blocked; a 6.1 record loads with
+    # no rule.
+    CURRENT: ClassVar[str] = "6.2.0"
     OLDEST_READABLE_MAJOR: ClassVar[int] = 5
     WHOLE_CHECKPOINT_MAJOR: ClassVar[int] = 6
     KEY: ClassVar[str] = "record_version"

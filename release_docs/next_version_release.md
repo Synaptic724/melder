@@ -635,7 +635,7 @@ borrower.add_spell_to_contract(spell_id=spell_id, conduit=lender, permissions="b
 - **A `block_all` conduit still linked, was linked to, borrowed and joined clusters.** Only lending was refused (GitHub
   issue #422).
 - **`whitelist_all` didn't lend a spell bound with `block`** to a borrower that asked for `create` or `read`. It lent it
-  to one that asked for `block`, which any borrower could, under `default` too. Now `whitelist_all` lends every spell for
+  to one that asked for `block`, which any borrower could, under `default` too. Now `whitelist_all` lends every spell that isn't blocked for
   what is asked, and it can be set while there are links (GitHub issue #422).
 - **`disable_contract_mutation` did nothing.** Now your calls that add or remove a contract raise on such a frame. Links
   are still made and cut, clusters still lend and take back, and a conduit that ends still takes its contracts with it
@@ -1134,7 +1134,7 @@ A borrower can now take everything that a linked conduit owns, and everything it
 `borrow_all_indexes(conduit=lender)`, the one for general use, or `borrow_all_spell_ids(conduit=lender)`, and
 `stop_borrowing_all(conduit=lender)` gives it back. It takes every version, active or not, and what comes later: a bind
 after conjure, `bind_inactive`, a transfer in. Each spell comes with the permission asked for, or its own when that is
-lower, and a blocked spell never comes unless the lender is `whitelist_all`. While it is on, single loans from that
+lower, and a blocked spell never comes. While it is on, single loans from that
 lender can't be given back; stopping takes back exactly what it brought, and what was borrowed by hand stays. Ending the
 link takes back everything, as before. It is saved with the world. A later bind that a borrower can't be given still
 binds, and raises an error naming each borrower and why (GitHub issue #565).
@@ -1167,9 +1167,25 @@ linked, severed or took a transfer, so a load could give back the policy from be
 narrowed to `inbound_only` or `outbound_only` was saved again that way, loading the world failed as a whole. A load
 now sets those two policies after the links, clusters and loans are back.
 
-A blocked spell lent under `whitelist_all` stays out of a load when the lender has since gone back to `default`, and
-the load names it, as it does any loan the lender no longer lends. Until now the lender could come back as
-`whitelist_all`, with the loan.
+A blocked spell is no longer lent under `whitelist_all` (GitHub issue #569), so a saved world that has such a loan
+loads without it and names it, as it does any loan the lender no longer lends.
+
+## A lender can block and whitelist single spells and whole spell indexes
+
+On the conduit that owns them: `block_spells(spell_ids=[...])` and `block_spell_index(spell_id=...)`, with
+`unblock_spells` and `unblock_spell_index`; `whitelist_spells` and `whitelist_spell_index`, with their `unwhitelist_`
+calls. Binding can say it too: `block_index=True` on `bind`, `ensure_bound`, `bind_inactive` and `scan_bind`, and
+`SpellBinder.with_blocked_index()`.
+
+- A block takes the spell from every borrower that holds it at once, and the meld there says the lender blocks it.
+  Taking the block off gives it back with no new borrow, unless the borrower dropped the loan meanwhile. Nothing is
+  checked at a meld, and the lender's own melds are never touched.
+- What is said about a spell beats what is said about its index, which beats the conduit's policy. A `block_all`
+  conduit that whitelists something can be linked and lends only that; it still borrows nothing and joins no cluster.
+- A version moved to another index takes that index's rule; one split off from a blocked index stays blocked.
+- The rules are saved with the world, move with a transfer and come with a graft. The record is now 6.2: an older
+  Melder reads it and ignores the rules.
+- **Breaking change:** `whitelist_all` no longer lends a blocked spell, borrow all included (GitHub issue #569).
 
 ## Packaging and documentation
 

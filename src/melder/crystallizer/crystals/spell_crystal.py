@@ -149,6 +149,7 @@ class SpellCrystal(Cleanable):
         "_existence_name",
         "_permissions_name",
         "_resolvable",
+        "_lending_rule_name",
         "_disposal_method_names",
         "_profile_family",
         "_rebindability",
@@ -352,6 +353,8 @@ class SpellCrystal(Cleanable):
         self._existence_name: str = spell.existence.name
         self._permissions_name: str = spell.permissions.name
         self._resolvable: bool = spell.resolvable
+        # What the owner said about lending this version (record 6.2, #569); None for nothing said.
+        self._lending_rule_name: Optional[str] = None if spell._lending_rule is None else spell._lending_rule.value
         # Binding hash (record 4.3.0, EPIC-2026-10-18-spell_identity_is_the_code): the SHA256 of how this
         # version is bound - its address, spellframe and kind, existence, disposal order, resolvable and
         # managed settings - apart from its code (`spell_id`). A restore compares the binding it rebuilds
@@ -505,6 +508,7 @@ class SpellCrystal(Cleanable):
             del self._existence_name
             del self._permissions_name
             del self._resolvable
+            del self._lending_rule_name
             del self._binding_hash
             del self._managed_spell_mode_name
             del self._managed_spell_limit
@@ -1491,6 +1495,8 @@ class SpellCrystal(Cleanable):
                 "existence_name": self._existence_name,
                 "permissions_name": self._permissions_name,
                 "resolvable": self._resolvable,
+                # Record 6.2: a load applies a whitelist at once and a block after the loans (#569).
+                "lending_rule": self._lending_rule_name,
                 # Record 4.3.0: written for every spell; a restore compares it.
                 "binding_hash": self._binding_hash,
                 "disposal_method_names": list(self._disposal_method_names),

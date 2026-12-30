@@ -15,7 +15,7 @@ class Policies(StrEnum):
     | Policy | Starts a link | Is linked to | Borrows | Lends |
     | --- | --- | --- | --- | --- |
     | `default` | yes | yes | yes | by the spell's own permission |
-    | `whitelist_all` | yes | yes | yes | every spell, for create or read |
+    | `whitelist_all` | yes | yes | yes | every spell that isn't blocked, for create or read |
     | `block_all` | no | no | no | nothing |
     | `inbound_only` | no | yes | yes | by the spell's own permission |
     | `outbound_only` | yes | no | yes | by the spell's own permission |
@@ -25,11 +25,13 @@ class Policies(StrEnum):
           links both ways. Each spell is lent by its own permission, and a spell
           bound with `block` is not lent at all.
         - `whitelist_all`:
-          links both ways, and every spell is lent for what the borrower asks,
-          `create` or `read`, also one bound with `block`. It only opens more, so it
-          can be set while links exist.
+          links both ways, and every spell that isn't blocked is lent for what the
+          borrower asks, `create` or `read`. It only opens more, so it can be set
+          while links exist.
         - `block_all`:
-          the conduit takes part in no contract: no link from either side and no
+          unless it whitelists spells, which it can then be linked for and lends
+          alone (GitHub #569), the conduit takes part in no contract: no link from
+          either side and no
           cluster. It can be set only on a conduit with no link and in no cluster.
         - `inbound_only`:
           the conduit can't start a link; it can be linked to, and then lends and
@@ -56,7 +58,7 @@ class Policies(StrEnum):
         `Detail` by perspective and `DetailReason` records why it exists. A
         contract only grants when the ward policy admits the direction AND the
         spell's own permission allows the capability (under `whitelist_all`,
-        whatever the spell was bound with).
+        any permission but `block`). A blocked spell is never granted (#569).
 
     System Context:
         Policy is only half-live: these modes "primarily matter in dynamic
@@ -64,8 +66,8 @@ class Policies(StrEnum):
         conjure admits ONLY `Policies.default`, and `Conduit.link(...)` /
         `sever_link(...)` raise outside dynamic mode - so in an automatic-mode
         world the other four values are unreachable rather than merely unused.
-        `whitelist_all` is the one mode that can OVERRIDE a per-spell decision:
-        it lends every spell, also one marked `Permissions.block`. That
+        `whitelist_all` is the one mode that can OVERRIDE a spell's permission:
+        it lends every spell that isn't blocked for `create` or `read`. That
         makes it the widest authority in the conduit layer and the value to
         reach for last, not first.
 
@@ -74,8 +76,8 @@ class Policies(StrEnum):
     AGENT_PURPOSE:
         access: public. Ward contracting mode: default, whitelist_all, block_all, inbound_only,
         outbound_only. Pass to conjure(...). Only default is legal when dynamic=False.
-        whitelist_all is the one mode that can override a per-spell block; block_all takes part in no
-        contract; inbound_only and outbound_only only say who may start a link.
+        whitelist_all overrides a spell's permission, never a block; block_all takes part in no contract but
+        for what it whitelists; inbound_only and outbound_only only say who may start a link.
     """
     default = "default"
     whitelist_all = "whitelist_all"

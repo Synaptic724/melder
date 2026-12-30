@@ -22,6 +22,7 @@ from typing import (
 from melder.utilities.synchronization.safeguard import SafeGuard
 from melder.aether.conduit.conduit_ward.contract.contract_types.contract_types import ContractTypes
 from melder.utilities.general_base.cleanable import Cleanable
+from melder.aether.conduit.conduit_ward.permissions.lending_rule import LendingRule
 from melder.aether.conduit.conduit_ward.permissions.permissions import Permissions
 from melder.aether.conduit.conduit_ward.policies.policies import Policies
 from melder.utilities.helpers.general_helpers import EnumHelpers
@@ -40,6 +41,7 @@ if TYPE_CHECKING:
     from melder.aether.aetheric_frame.aetheric_frame import AethericFrame
     from melder.aether.aetheric_frame.conduit_cloud import ConduitCloud
     from melder.utilities.logger.safe_logger import SafeLogger
+    from melder.aether.spellbook.spellbook import Spellbook
 
 def _is_conduit_surface(value: Any) -> bool:
     """
@@ -169,6 +171,7 @@ class ConduitWard(Cleanable):
         "_root_conduit",
         "_lesser_conduits",
         "_policy",
+        "_lending_lock",
         "_devops_identity",
     ]
     def __init__(
@@ -244,6 +247,10 @@ class ConduitWard(Cleanable):
             self._ensure_devops_identity_registered(
                 aetheric_frame.devops_information_registry,
             )
+
+        # Held while a lending rule changes with the loans it reaches, and while any borrowed copy is placed, so that no
+        # loan made beside a block gets a copy the block takes (#569). Taken after ward locks, never before one.
+        self._lending_lock = threading.RLock()
 
         try:
             self._policy = self._set_initial_policy(policy)
@@ -330,6 +337,7 @@ class ConduitWard(Cleanable):
             del self._parent_conduit
             del self._root_conduit
             del self._policy
+            del self._lending_lock
             if self._devops_identity is not None:
                 self._devops_identity.cleanup()
             del self._devops_identity
@@ -814,6 +822,7 @@ class ConduitWard(Cleanable):
 
         with self._lock:
             new_policy = EnumHelpers.convert_enum_and_check(policy, Policies)
+            opening = self._policy == Policies.block_all and new_policy != Policies.block_all and bool(self._contracts)
             if new_policy == Policies.block_all:
                 if len(self._contracts) > 0:
                     self._logger.error(
@@ -838,6 +847,16 @@ class ConduitWard(Cleanable):
                 owner_id=self._id, owner_display=self._display_name,
                 mask=True, groups=self._log_groups, system_groups=self._log_sysgroups,
             )
+        if opening:
+            # Links made for whitelisted spells now open to the rest: held-back loans return, and what's owed is lent.
+            book = self._conduit._spellbook
+            with book._lock:
+                owned = list(book._spells.values()) + list(book._inactive_spells.values())
+            refused = self._apply_lending(owned)
+            if refused:
+                raise RuntimeError("The policy stands, but these borrowers weren't given their copy back: "
+                                   + "; ".join(refused))
+            self._lend_what_is_owed(owned)
 
     #endregion Conduit Ward Configuration
     #region Link Management
@@ -981,10 +1000,11 @@ class ConduitWard(Cleanable):
             target_id = target_conduit._id
             if self._find_contract(target_conduit):
                 return True
-            # A `block_all` conduit takes part in no contract (#422). Read under both ward locks, so that no
-            # `set_new_policy` comes between this and the publication.
+            # A `block_all` conduit takes part in no contract (#422) unless it whitelists something, which it then lends
+            # over the link (#569). Read under both ward locks, so that no `set_new_policy` comes between this and the
+            # publication.
             for ward in (ward_a, ward_b):
-                if ward._policy == Policies.block_all:
+                if ward._policy == Policies.block_all and not ward._lends_something_whitelisted():
                     self._logger.error(
                         "link: a side has policy block_all",
                         method_name="_create_new_contract",
@@ -1913,7 +1933,9 @@ class ConduitWard(Cleanable):
         )
         contract._add(ward, restored_detail)
 
-    def _check_spell_if_eligible(self, spell: Spell, conduit: Conduit, permissions: Permissions) -> None:
+    def _check_spell_if_eligible(
+            self, spell: Spell, conduit: Conduit, permissions: Permissions, *, moving: bool = False,
+    ) -> None:
         """
         Internal
 
@@ -1923,24 +1945,30 @@ class ConduitWard(Cleanable):
             spell (Spell): The spell to check.
             conduit (Conduit): The conduit proposing the contract.
             permissions (Permissions): The permissions requested for the contract.
+            moving (bool): A transfer is carrying a loan over, so a block doesn't refuse it.
 
         Raises:
-            RuntimeError: If the conduit policy prevents contracting (`block_all`).
+            RuntimeError: If the lender is `block_all` and the spell isn't whitelisted.
             RuntimeError: If the borrower asks for `block`, which nobody can ask for.
+            RuntimeError: If the lender blocks the spell, or its SpellIndex (#569); not when `moving`, a transfer
+                that carries a loan over, which holds it back instead.
             RuntimeError: If the policy isn't `whitelist_all` and the spell's own permission doesn't allow
                 what is asked (`create` needs `create`; `read` needs `read` or `create`; a blocked spell
-                allows neither). `whitelist_all` lends every spell for what is asked.
+                allows neither). `whitelist_all` lends every spell that isn't blocked for what is asked.
             RuntimeError: If the spell is not owned by the proposing conduit.
         """
         spell_permissions = self._get_spell_permissions(spell)
-        if conduit._conduit_ward._policy == Policies.block_all:
+        rule = spell._lending_rule_in_force()
+        if conduit._conduit_ward._policy == Policies.block_all and rule is not LendingRule.whitelisted:
             self._logger.error(
                 "check_spell_if_eligible: policy block_all",
                 method_name="_check_spell_if_eligible",
                 owner_id=self._id, owner_display=self._display_name,
                 mask=True, groups=self._log_groups, system_groups=self._log_sysgroups,
             )
-            raise RuntimeError("Cannot contract spells when policy is set to block_all.")
+            raise RuntimeError(
+                "Cannot contract spells when policy is set to block_all, unless the lender whitelists them."
+            )
         if permissions == Permissions.block:
             self._logger.error(
                 "check_spell_if_eligible: block asked",
@@ -1952,8 +1980,11 @@ class ConduitWard(Cleanable):
                 "Cannot contract spells with block permissions: `block` is nothing that a borrow can ask for. "
                 "Ask for create or read."
             )
-        # `whitelist_all` lends every spell for what the borrower asks, also one bound with `block` (#422).
+        # `whitelist_all` lends every spell for what the borrower asks, but not one that is blocked (#569).
         whitelisted = conduit._conduit_ward._policy == Policies.whitelist_all
+        # A spell bound with `block` under another policy is refused below, for its own permission, as before.
+        if rule is LendingRule.blocked and not moving and (whitelisted or spell_permissions != Permissions.block):
+            raise RuntimeError(f"Cannot contract spell '{spell.spell_name}': its lender blocks it.")
         if not whitelisted and permissions == Permissions.create and spell_permissions != Permissions.create:
             self._logger.error(
                 "check_spell_if_eligible: create requested but spell not create",
@@ -1995,20 +2026,24 @@ class ConduitWard(Cleanable):
             asked: Permissions,
             *,
             lower_allowed: bool = False,
+            ignore_block: bool = False,
     ) -> Optional[Permissions]:
         """
         Internal
 
         What a link that asks `asked` hands this owned version over with, or None when the version isn't lent (D90).
 
-        `whitelist_all` hands over every version for what is asked. Otherwise a version bound with `block` is never
-        handed over, and one whose own permission is below what is asked (`read` on a `create` link) isn't either,
-        unless `lower_allowed`, as for borrow all, where it goes with its own lower permission.
+        A blocked version is never handed over (#569); under `block_all` only a whitelisted one is. `whitelist_all`
+        hands over every other version for what is asked. Otherwise one whose own permission is below what is asked
+        (`read` on a `create` link) isn't handed over, unless `lower_allowed`, as for borrow all, where it goes with its
+        own lower permission.
 
         Args:
             spell: A version that this ward's conduit owns.
             asked: The permission that the link asks for, `read` or `create`.
             lower_allowed: Whether a version below `asked` goes with its own permission.
+            ignore_block: A transfer is carrying a loan over: a block said by a call doesn't keep it out here, and the
+                copy is held back instead (`_give_copy`).
 
         Returns:
             Optional[Permissions]: The permission the borrower gets, or None.
@@ -2017,10 +2052,17 @@ class ConduitWard(Cleanable):
             RuntimeError: If the spell's permissions are undefined.
 
         Threading:
-            Reads the policy and the spell's permission; takes no lock.
+            Reads the policy, the spell's permission and its rules; takes the spell's lock only to read its index.
         """
+        rule = spell._lending_rule_in_force()
+        if rule is LendingRule.blocked and ignore_block and spell.permissions is not Permissions.block:
+            rule = None
+        if rule is LendingRule.blocked:
+            return None
         if self._policy == Policies.whitelist_all:
             return asked
+        if self._policy == Policies.block_all and rule is not LendingRule.whitelisted:
+            return None
         own = self._get_spell_permissions(spell)
         if own == Permissions.block:
             return None
@@ -2040,6 +2082,7 @@ class ConduitWard(Cleanable):
             reason: DetailReason = DetailReason.manual,
             root_spell_id: Optional[str] = None,
             link_dependencies: bool = False,
+            moving: bool = False,
     ) -> Optional[bool]:
         """
         Internal
@@ -2073,18 +2116,21 @@ class ConduitWard(Cleanable):
             reason (DetailReason): Why the spell is shared; it stands in the contract entry.
             root_spell_id (str, optional): The root that the share belongs to. The spell itself, when left out.
             link_dependencies (bool): Also contract everything that the spell depends on.
+            moving (bool): A transfer is carrying a loan over, so a block holds its copy back instead of refusing it.
 
         Returns:
             bool | None: True if the contract was updated, None on internal error.
 
         Raises:
             RuntimeError: If the Conduit is cleaned.
+            RuntimeError: If this conduit is `block_all`, or the lender blocks the spell.
             RuntimeError: If no contract exists with the target conduit (link required first).
             RuntimeError: If the spell is already contracted with the same permissions.
             RuntimeError: If the contracted spell binding key collides with existing bindings,
                 including dependency collisions when link_dependencies is True.
             ValueError/TypeError/RuntimeError: From internal helper checks.
         """
+        self._refuse_borrowing_when_closed()
         # Normalize permissions into the enum
         permissions_enum = EnumHelpers.convert_enum_and_check(permissions, Permissions)
 
@@ -2115,6 +2161,8 @@ class ConduitWard(Cleanable):
         # to change the permission individually is refused.
         governing_index = self._find_governing_index_link(contract, spell_id)
         if governing_index is not None and not self._is_borrow_all_only(governing_index):
+            if not moving and spell._lending_rule_in_force() is LendingRule.blocked:
+                raise RuntimeError(f"Cannot contract spell '{spell.spell_name}': its lender blocks it.")
             if governing_index.permissions != permissions_enum:
                 raise RuntimeError(
                     f"Spell '{spell_id}' is a member of index-link contract "
@@ -2143,7 +2191,7 @@ class ConduitWard(Cleanable):
             )
 
         # Policy + ownership checks remain unchanged
-        self._check_spell_if_eligible(spell, conduit, permissions_enum)
+        self._check_spell_if_eligible(spell, conduit, permissions_enum, moving=moving)
 
         spellbook = self._conduit._spellbook
         contract_key = spellbook._make_spell_key(
@@ -2191,10 +2239,7 @@ class ConduitWard(Cleanable):
                 peer_conduit = contract._get_peer(conduit._conduit_ward)._conduit
                 # An active owner spell becomes a live borrowed copy; an inactive one
                 # is parked on the borrower (off resolution) until the owner notches it.
-                if spell._active:
-                    peer_conduit._spellbook._add_contracted_spell(spell, conduit_id)
-                else:
-                    peer_conduit._spellbook._add_inactive_contracted_spell(spell, conduit_id)
+                conduit._conduit_ward._give_copy(peer_conduit._spellbook, spell)
             except Exception as e:
                 try:
                     with contract._lock:
@@ -2327,6 +2372,7 @@ class ConduitWard(Cleanable):
                 version fails eligibility.
         """
         self.check_cleaned()
+        self._refuse_borrowing_when_closed()
         permissions_enum = EnumHelpers.convert_enum_and_check(permissions, Permissions)
         conduit_id, conduit = self._check_conduit_id_and_conduit(conduit, conduit_id, aetheric_frame)
 
@@ -2419,7 +2465,9 @@ class ConduitWard(Cleanable):
             member_spell = owner_book._get_owned_spell(member_id)
             if member_spell is None:
                 continue
-            granted = owner_ward._permission_for_version(member_spell, permissions_enum, lower_allowed=lower_allowed)
+            granted = owner_ward._permission_for_version(
+                member_spell, permissions_enum, lower_allowed=lower_allowed, ignore_block=moving,
+            )
             if granted is not None:
                 self._contract_member_spell(contract, owner_ward, member_spell, granted, reason)
         return True
@@ -2721,11 +2769,7 @@ class ConduitWard(Cleanable):
         borrower = contract._get_peer(owner_ward)._conduit
         if borrower is None or borrower._spellbook is None:
             return
-        owner_conduit_id = owner_ward._conduit._id
-        if member_spell._active:
-            borrower._spellbook._add_contracted_spell(member_spell, owner_conduit_id)
-        else:
-            borrower._spellbook._add_inactive_contracted_spell(member_spell, owner_conduit_id)
+        owner_ward._give_copy(borrower._spellbook, member_spell)
 
     def _uncontract_member_spell(
             self,
@@ -2787,10 +2831,36 @@ class ConduitWard(Cleanable):
         member_spell = self._conduit._spellbook._get_owned_spell(member_id)
         if member_spell is None:
             return
-        index_id = index.id
+        borrowers_of_all = self._lend_to_index_borrowers(index.id, member_spell)
+        # A loan that doesn't go by the index follows the rule of the index the version has now (#569).
+        refused = self._apply_lending([member_spell])
+        # A borrower of all takes it its own way, outside this ward's lock: it takes its own ward's.
+        refused += self._lend_to_borrowers_of_all([member_spell]) if borrowers_of_all else []
+        if refused:
+            raise RuntimeError(
+                "The version is bound, but these borrowers of all weren't given it: " + "; ".join(refused)
+            )
+
+    def _lend_to_index_borrowers(self, index_id: str, member_spell: Spell) -> bool:
+        """
+        Internal
+
+        Give every borrower of a SpellIndex that doesn't borrow all the version, when it may go over its link.
+
+        Args:
+            index_id: The index the version is in.
+            member_spell: The owned version.
+
+        Returns:
+            bool: True when some borrower borrows all from this conduit.
+
+        Threading:
+            Walks this ward's contracts under its lock; lends nothing to borrowers of all, which the caller does
+            outside it (`_lend_to_borrowers_of_all`).
+        """
         borrowers_of_all = False
-        # Under this ward's lock: link and sever write _contracts under it, and this emission runs outside any
-        # transaction window, so the mediator does not order it against them (cross_object_lock_gaps, 0.2.8231).
+        # Under this ward's lock: link and sever write _contracts under it, and this runs outside any transaction
+        # window, so the mediator does not order it against them (cross_object_lock_gaps, 0.2.8231).
         with self._lock:
             for contract in self._contracts.values():
                 borrowers_of_all = borrowers_of_all or bool(contract._get_borrow_all_map(self))
@@ -2800,12 +2870,7 @@ class ConduitWard(Cleanable):
                 granted = self._permission_for_version(member_spell, index_detail.permissions)
                 if granted is not None:
                     self._contract_member_spell(contract, self, member_spell, granted, DetailReason.manual)
-        # A borrower of all takes it its own way, outside this ward's lock: it takes its own ward's.
-        refused = self._lend_to_borrowers_of_all([member_spell]) if borrowers_of_all else []
-        if refused:
-            raise RuntimeError(
-                "The version is bound, but these borrowers of all weren't given it: " + "; ".join(refused)
-            )
+        return borrowers_of_all
 
     def _emit_index_member_removed(self, index_id: str, member_id: str) -> None:
         """
@@ -2845,7 +2910,7 @@ class ConduitWard(Cleanable):
         moved = self._conduit._spellbook._get_owned_spell(member_id)
         if moved is None:
             return
-        refused = self._lend_to_borrowers_of_all([moved])
+        refused = self._apply_lending([moved]) + self._lend_to_borrowers_of_all([moved])
         if refused:
             raise RuntimeError(
                 "The version has moved, but these borrowers of all weren't given it: " + "; ".join(refused)
@@ -2908,6 +2973,277 @@ class ConduitWard(Cleanable):
         for record_contract in record_affected_contracts:
             self._emit_contract_record(record_contract)
 
+    #region Block and whitelist
+
+    def _refuse_borrowing_when_closed(self) -> None:
+        """
+        Internal
+
+        Refuse a borrow by a `block_all` conduit, which may be linked for what it whitelists but borrows nothing.
+
+        Raises:
+            RuntimeError: When this conduit is `block_all`.
+        """
+        if self._policy == Policies.block_all:
+            raise RuntimeError(
+                "This conduit is block_all: it may lend what it whitelists, and it borrows nothing."
+            )
+
+    def _lends_something_whitelisted(self) -> bool:
+        """
+        Internal
+
+        Whether this conduit whitelists any version that it owns, which is what a `block_all` conduit links for.
+
+        Returns:
+            bool: True when an owned version is whitelisted, by its own rule or its index's.
+
+        Threading:
+            Reads the Book's owned versions under its lock.
+        """
+        book = self._conduit._spellbook
+        with book._lock:
+            owned = list(book._spells.values()) + list(book._inactive_spells.values())
+        return any(spell._lending_rule_in_force() is LendingRule.whitelisted for spell in owned)
+
+    def _may_lend(self, spell: Spell) -> bool:
+        """
+        Internal
+
+        Whether a loan of this version may be in use now: not blocked, and under `block_all` whitelisted.
+
+        Args:
+            spell: A version this conduit owns.
+
+        Returns:
+            bool: True when a borrower's copy may be in use.
+        """
+        rule = spell._lending_rule_in_force()
+        if rule is LendingRule.blocked:
+            return False
+        return rule is LendingRule.whitelisted or self._policy != Policies.block_all
+
+    def _give_copy(self, book: Spellbook, spell: Spell) -> None:
+        """
+        Internal
+
+        Place a borrower's copy of a version this conduit lends: active or parked, as the version is here, or held back
+        when it may not be lent now (#569). Every path that lends goes through here, after it has recorded the loan.
+
+        Args:
+            book: The borrower's Book.
+            spell: The owned version.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: From the Book, when it can't take the copy.
+
+        Threading:
+            Under this ward's lending lock, so that a block that is being made takes this copy too.
+        """
+        lender_id = self._conduit._id
+        with self._lending_lock:
+            if not self._may_lend(spell):
+                book._add_held_back_contracted_spell(spell, lender_id)
+            elif spell._active:
+                book._add_contracted_spell(spell, lender_id)
+            else:
+                book._add_inactive_contracted_spell(spell, lender_id)
+
+    def _set_lending_rule(
+            self, spell_ids: Collection[str], rule: LendingRule, *, apply: bool, whole_index: bool,
+    ) -> Tuple[bool, List[Spell]]:
+        """
+        Internal
+
+        Block or whitelist what this conduit owns, or take such a rule off, and bring every loan of it in line.
+
+        Contract:
+            - Every spell_id names a version this conduit owns, and the whole call is checked before anything
+              changes: one spell or index is never both blocked and whitelisted, and a version bound with `block`
+              can't be unblocked or whitelisted.
+            - With `whole_index` the rule goes on each named version's SpellIndex, and every version of it follows.
+            - A loan that may no longer be in use has its copy held back; one that may again is given back.
+
+        Args:
+            spell_ids: The versions.
+            rule: The rule said or taken off.
+            apply: True to say it, False to take it off.
+            whole_index: Whether it goes on the versions' indexes.
+
+        Returns:
+            Tuple[bool, List[Spell]]: Whether anything changed (always True when saying a rule), and every version
+            the rule reaches.
+
+        Raises:
+            RuntimeError: When a version isn't owned here or the change isn't allowed; when a borrower couldn't be
+                given a copy back, after the change stands.
+
+        Threading:
+            The caller holds a `CHANGE_LENDING` transaction. Takes this ward's lock and its lending lock.
+        """
+        self.check_cleaned()
+        book = self._conduit._spellbook
+        named: List[Spell] = []
+        for spell_id in spell_ids:
+            spell = book._get_owned_spell(spell_id)
+            if spell is None:
+                raise RuntimeError(
+                    f"Spell '{spell_id}' is not owned by this conduit: only the owner blocks or whitelists a spell."
+                )
+            named.append(spell)
+        with self._lock:
+            with self._lending_lock:
+                targets = [spell.spell_index for spell in named] if whole_index else named
+                self._check_lending_change(named, targets, rule, apply=apply, whole_index=whole_index)
+                changed = apply
+                for target in targets:
+                    if apply:
+                        target._lending_rule = rule
+                    elif target._lending_rule is rule:
+                        target._lending_rule = None
+                        changed = True
+                if whole_index:
+                    reached = [
+                        member for index in {index.id: index for index in targets}.values()
+                        for member in map(book._get_owned_spell, index.spells_in_index()) if member is not None
+                    ]
+                else:
+                    reached = list({spell.spell_id: spell for spell in named}.values())
+                refused = self._apply_lending(reached)
+        self._record_lending_rules(named, whole_index=whole_index)
+        if refused:
+            raise RuntimeError("The change stands, but these borrowers weren't given their copy back: "
+                               + "; ".join(refused))
+        return changed, reached
+
+    def _check_lending_change(
+            self, named: List[Spell], targets: List[Union[Spell, SpellIndex]], rule: LendingRule, *,
+            apply: bool, whole_index: bool,
+    ) -> None:
+        """
+        Internal
+
+        Refuse a change that would make one spell or index both blocked and whitelisted, or would open a version bound
+        with `block`, before anything changes.
+
+        Args:
+            named: The named versions.
+            targets: What the rule goes on: the versions, or their indexes.
+            rule: The rule said or taken off.
+            apply: True to say it, False to take it off.
+            whole_index: Whether it goes on indexes, which the messages name.
+
+        Raises:
+            RuntimeError: For a change that isn't allowed.
+        """
+        suffix = "spell_index" if whole_index else "spells"
+        if not whole_index:
+            for spell in named:
+                if spell.permissions is Permissions.block and (not apply or rule is LendingRule.whitelisted):
+                    raise RuntimeError(
+                        f"Spell '{spell.spell_name}' (spell_id {spell.spell_id}) is bound with `block`: it stays "
+                        "blocked, and only a block said by a call comes off."
+                    )
+        if not apply:
+            return
+        other, take_off = (
+            (LendingRule.whitelisted, f"unwhitelist_{suffix}") if rule is LendingRule.blocked
+            else (LendingRule.blocked, f"unblock_{suffix}")
+        )
+        for target, spell in zip(targets, named):
+            if target._lending_rule is other:
+                raise RuntimeError(
+                    f"Spell '{spell.spell_name}' (spell_id {spell.spell_id}) is {other.value}"
+                    f"{' as a whole index' if whole_index else ''}; take that off with {take_off} first."
+                )
+
+    def _apply_lending(self, spells: Collection[Spell]) -> List[str]:
+        """
+        Internal
+
+        Bring every borrower's copy of these versions in line with the rules now: held back when it may not be in use,
+        given back when it may again. The loans stay as they are.
+
+        Args:
+            spells: Versions this conduit owns.
+
+        Returns:
+            List[str]: Each borrower that couldn't be given a copy back, with the reason.
+
+        Threading:
+            Takes this ward's lock, under which link and sever write its contracts, then the lending lock; reaches each
+            borrower's Book under them (ward, contract, Book: the order of the index emissions).
+        """
+        refused: List[str] = []
+        lender_id = self._conduit._id
+        with self._lock:
+            with self._lending_lock:
+                for contract in self._contracts.values():
+                    borrower = contract._get_peer(self)._conduit
+                    if borrower is None or borrower._spellbook is None:
+                        continue
+                    with contract._lock:
+                        lent = contract._get_detail_map(self)
+                        held = [spell for spell in spells if spell.spell_id in lent]
+                    for spell in held:
+                        if not self._may_lend(spell):
+                            borrower._spellbook._remove_contracted_spell(spell.spell_id, lender_id, hold_back=True)
+                            continue
+                        try:
+                            borrower._spellbook._give_back_contracted_spell(spell.spell_id, lender_id)
+                        except (RuntimeError, ValueError, KeyError) as error:
+                            refused.append(
+                                f"'{spell.spell_name}' (spell_id {spell.spell_id}) to conduit "
+                                f"'{borrower._name}' ({borrower._id}): {error}"
+                            )
+        return refused
+
+    def _lend_what_is_owed(self, spells: Collection[Spell]) -> None:
+        """
+        Internal
+
+        Once a rule opens versions, lend them to every borrower that is owed them without a loan on record: a
+        borrower of their index, and a borrower of all.
+
+        Args:
+            spells: Versions this conduit owns.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: When a borrower of all couldn't be given one; the rest is lent.
+
+        Threading:
+            Outside this ward's lock for borrowers of all, as a late bind lends.
+        """
+        borrowers_of_all = False
+        for spell in spells:
+            borrowers_of_all = self._lend_to_index_borrowers(spell.spell_index.id, spell) or borrowers_of_all
+        refused = self._lend_to_borrowers_of_all(spells) if borrowers_of_all else []
+        if refused:
+            raise RuntimeError("The change stands, but these borrowers of all weren't given it: " + "; ".join(refused))
+
+    def _record_lending_rules(self, spells: Collection[Spell], *, whole_index: bool) -> None:
+        """
+        Internal
+
+        Write the changed rules into the record, when the crystallizer is recording.
+
+        Args:
+            spells: The versions that were named.
+            whole_index: Whether their indexes changed rather than themselves.
+
+        Returns:
+            None.
+        """
+        self._conduit._spellbook._record_lending_rules(spells, whole_index=whole_index)
+
+    #endregion Block and whitelist
+
     #region Borrow all
 
     @staticmethod
@@ -2942,7 +3278,7 @@ class ConduitWard(Cleanable):
         The link records the way and its permission first, then everything that the lender owns is lent: with
         `indexes` every SpellIndex and each version of it, with `spell_ids` every version by its own id. What the
         lender gets later is lent by `_lend_to_borrowers_of_all`. Each loan carries the way's mark beside any reason
-        of its own. A version bound with `block` stays out unless the lender is `whitelist_all`, and one whose
+        of its own. A blocked version stays out (#569), and one whose
         permission is below what is asked comes with its own (D90, `_permission_for_version`).
 
         Args:
@@ -2965,6 +3301,7 @@ class ConduitWard(Cleanable):
             once: a loan asked twice stays one. Runs inside the caller's link transaction.
         """
         self.check_cleaned()
+        self._refuse_borrowing_when_closed()
         permission = EnumHelpers.convert_enum_and_check(permissions, Permissions)
         conduit_id, conduit = self._check_conduit_id_and_conduit(conduit, conduit_id, aetheric_frame)
         contract = self._find_contract_by_id(conduit_id)
@@ -3315,10 +3652,7 @@ class ConduitWard(Cleanable):
                 contract._add(lender_ward, detail)
             book = self._conduit._spellbook
             try:
-                if spell._active:
-                    book._add_contracted_spell(spell, lender_id)
-                else:
-                    book._add_inactive_contracted_spell(spell, lender_id)
+                lender_ward._give_copy(book, spell)
             except BaseException:
                 # The loan goes back and the error goes on, so that no Detail stays without a copy.
                 with contract._lock:
@@ -3371,7 +3705,8 @@ class ConduitWard(Cleanable):
                     signature = detail.spell_index.binding_signature
                     if signature is not None:
                         given_back.add((signature[1], signature[2]))
-                    if book._find_contracted_spell_by_id(spell_id, lender_id) is not None:
+                    if (book._find_contracted_spell_by_id(spell_id, lender_id) is not None
+                            or book._is_held_back(spell_id, lender_id)):
                         book._remove_contracted_spell(spell_id, lender_id)
                     del lent[spell_id]
                     detail.cleanup()
@@ -4000,7 +4335,7 @@ class ConduitWard(Cleanable):
             if added_new_detail:
                 borrower_conduit = contract._get_peer(owner_conduit._conduit_ward)._conduit
                 try:
-                    borrower_conduit._spellbook._add_contracted_spell(dep_spell, owner_conduit._id)
+                    owner_conduit._conduit_ward._give_copy(borrower_conduit._spellbook, dep_spell)
                 except Exception:
                     # The Book doesn't have it, so the entry goes here: taking it back later would ask the Book.
                     with contract._lock:
@@ -4563,6 +4898,8 @@ class ConduitWard(Cleanable):
                 for spell_id in borrowed_ids:
                     spell = spellbook._find_contracted_spell_by_id(spell_id, peer_ward._id)
                     if spell is None:
+                        if spellbook._is_held_back(spell_id, peer_ward._id):
+                            continue
                         if validate:
                             raise RuntimeError(
                                 f"Failed to inspect contract {contract_id}: no copy of borrowed spell {spell_id}."
@@ -4908,6 +5245,7 @@ class ConduitWard(Cleanable):
                             peer_book = contract._get_peer(ward)._conduit._spellbook
                             if any(
                                     peer_book._find_contracted_spell_by_id(spell_id, ward._id) is None
+                                    and not peer_book._is_held_back(spell_id, ward._id)
                                     for spell_id in contract._get_detail_map(ward)
                             ):
                                 valid = False

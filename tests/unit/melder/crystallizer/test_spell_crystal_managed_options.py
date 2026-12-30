@@ -179,7 +179,7 @@ def test_record_version_is_6_0_and_refuses_the_4_x_records_that_carried_the_opti
     6.0.0 (#512) lets a checkpoint hold the whole world; all 5.x records stay readable. 6.1.0 (a minor, #408) adds
     a spell index's served classes.
     """
-    assert RecordVersion.CURRENT == "6.1.0"
+    assert RecordVersion.CURRENT == "6.2.0"
     for older in ("4.1.0", "4.2.0", "4.3.0"):
         with pytest.raises(ValueError, match=r"older than the oldest this melder reads \(5\.0\.0\)"):
             RecordVersion.check_readable({RecordVersion.KEY: older}, "older record")
@@ -188,7 +188,7 @@ def test_record_version_is_6_0_and_refuses_the_4_x_records_that_carried_the_opti
     RecordVersion.check_readable({RecordVersion.KEY: "5.1.0"}, "record from before the line of saves")
     RecordVersion.check_readable({RecordVersion.KEY: "5.2.0"}, "record from before whole checkpoints")
     RecordVersion.check_readable({RecordVersion.KEY: "6.0.0"}, "current record")
-    with pytest.raises(ValueError, match="newer than this code's 6.1.0"):
+    with pytest.raises(ValueError, match="newer than this code's 6.2.0"):
         RecordVersion.check_readable({RecordVersion.KEY: "7.0.0"}, "future record")
 
 

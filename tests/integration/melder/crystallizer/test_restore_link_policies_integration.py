@@ -36,6 +36,10 @@ class Pool:
     """What the lender has to lend, bound so anybody with the right policy may borrow it."""
 
 
+class Readable:
+    """Lent for `create` only by a `whitelist_all` conduit, because it is bound for `read`."""
+
+
 class Held:
     """What the lender keeps to itself: bound `block`, so only `whitelist_all` lends it."""
 
@@ -234,29 +238,33 @@ def test_block_all_comes_back(cache_root: Path, parallel: bool) -> None:
     assert str(loaded["extra"].policy) == "block_all"
 
 
-def test_a_blocked_spell_lent_under_whitelist_all_comes_back_under_whitelist_all(
+def test_a_loan_that_only_whitelist_all_makes_comes_back_under_whitelist_all(
         cache_root: Path, parallel: bool,
 ) -> None:
-    """Unchanged: the lender still whitelists everything, so the loan of the blocked spell is made again."""
+    """The lender still whitelists everything, so the `read` spell is lent for `create` again; a blocked one never."""
     crystallizer = _activate(parallel)
     world = _world()
+    world["lender"].bind(spell=Readable, existence="unique", permissions="read")
     world["lender"].set_new_policy("whitelist_all")
     world["borrower"].link(world["lender"])
-    _lend(world, Held)
+    with pytest.raises(RuntimeError, match="blocks"):
+        _lend(world, Held)
+    _lend(world, Readable)
 
     loaded = _saved_and_loaded(crystallizer, parallel)
 
     assert str(loaded["lender"].policy) == "whitelist_all"
-    assert loaded["borrower"].meld(spell=Held).__class__ is Held
+    assert loaded["borrower"].meld(spell=Readable).__class__ is Readable
 
 
 def test_a_loan_the_saved_policy_no_longer_lends_is_left_out_and_named(cache_root: Path, parallel: bool) -> None:
-    """Back to `default` after lending a blocked spell: the load leaves that loan out and says so (D90)."""
+    """Back to `default` after lending a `read` spell for `create`: the load leaves that loan out and says so (D90)."""
     crystallizer = _activate(parallel)
     world = _world()
+    world["lender"].bind(spell=Readable, existence="unique", permissions="read")
     world["lender"].set_new_policy("whitelist_all")
     world["lender"].link(world["borrower"])
-    _lend(world, Held)
+    _lend(world, Readable)
     world["lender"].set_new_policy("default")
     checkpoint_id = _checkpointed(crystallizer)
 
@@ -270,7 +278,7 @@ def test_a_loan_the_saved_policy_no_longer_lends_is_left_out_and_named(cache_roo
     assert str(_conduit("lender").policy) == "default"
     assert [peer.name for peer in _conduit("borrower").get_links()] == ["lender"]
     with pytest.raises(KeyError):
-        _conduit("borrower").meld(spell=Held)
+        _conduit("borrower").meld(spell=Readable)
 
 
 def _cluster_with_a_pull() -> Dict[str, Conduit]:

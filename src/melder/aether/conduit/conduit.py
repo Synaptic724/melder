@@ -25,6 +25,7 @@ from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_req
 )
 from melder.aether.conduit.conduit_ward.policies.policies import Policies
 from melder.aether.conduit.conduit_ward.contract.borrow_all_way import BorrowAllWay
+from melder.aether.conduit.conduit_ward.permissions.lending_rule import LendingRule
 from melder.aether.conduit.conduit_ward.contract.detail_reason import DetailReason
 from melder.aether.spellbook.configuration.system_state import SystemState
 from melder.aether.spellbook.existence.existence import Existence
@@ -1760,6 +1761,7 @@ class Conduit(Cleanable):
                 "remove_from_index",
                 "add_spell_or_index_to_contract",
                 "remove_spell_or_index_from_contract",
+                "change_lending",
             )
         )
         self._transaction_identity.update_metadata(
@@ -2975,6 +2977,8 @@ class Conduit(Cleanable):
 
         Raises:
             RuntimeError: If dynamic environment is not enabled.
+            RuntimeError: If leaving `block_all` while links stand and a borrower can't be given what they are now
+                owed, after the policy stands (#569).
             RuntimeError: If `policy` is `block_all` and the conduit has a link or is in a cluster. Sever and
                 leave first: nothing is cut unasked. `whitelist_all` can be set while links exist.
             ValueError: If `policy` is a string that names no `Policies` member.
@@ -4144,6 +4148,7 @@ class Conduit(Cleanable):
             binding_name: Optional[str] = None,
             profile: str = "general",
             resolvable: bool = True,
+            block_index: bool = False,
             managed_spell_mode: Optional[Union[ManagedSpellMode, str]] = None,
             managed_spell_limit: Optional[int] = None,
             managed_spell_timeout_seconds: Optional[float] = None,
@@ -4204,6 +4209,9 @@ class Conduit(Cleanable):
             resolvable (bool):
                 Native per-version resolution capability, forwarded unchanged to Spellbook.
                 Defaults to True; False retains existing binding and lifetime rules.
+            block_index (bool):
+                Block the spell's SpellIndex from lending as it is bound (#569): no link gets any version of it until
+                `unblock_spell_index`. Default False, forwarded to Spellbook.
             managed_spell_mode (Optional[Union[ManagedSpellMode, str]]):
                 Pool policy of an `Existence.managed_spell_quantity` binding (elastic by default),
                 forwarded unchanged to Spellbook, which validates it with the other three.
@@ -4264,6 +4272,7 @@ class Conduit(Cleanable):
             binding_name=binding_name,
             profile=profile,
             resolvable=resolvable,
+            block_index=block_index,
             permissions=permissions,
             managed_spell_mode=managed_spell_mode,
             managed_spell_limit=managed_spell_limit,
@@ -4287,6 +4296,7 @@ class Conduit(Cleanable):
             binding_name: Optional[str] = None,
             profile: str = "general",
             resolvable: bool = True,
+            block_index: bool = False,
             managed_spell_mode: Optional[Union[ManagedSpellMode, str]] = None,
             managed_spell_limit: Optional[int] = None,
             managed_spell_timeout_seconds: Optional[float] = None,
@@ -4324,8 +4334,8 @@ class Conduit(Cleanable):
             Guarded by `check_cleaned()`.
 
         Args:
-            spell, existence, permissions, spellframe, binding_name, profile, resolvable:
-                As for `bind`, forwarded unchanged.
+            spell, existence, permissions, spellframe, binding_name, profile, resolvable, block_index:
+                As for `bind`, forwarded unchanged; on an already registered spell they change nothing.
             managed_spell_mode, managed_spell_limit, managed_spell_timeout_seconds, managed_spell_reset_methods:
                 As for `bind`: the settings of an `Existence.managed_spell_quantity` binding, forwarded unchanged.
             managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds: As above.
@@ -4363,6 +4373,7 @@ class Conduit(Cleanable):
             binding_name=binding_name,
             profile=profile,
             resolvable=resolvable,
+            block_index=block_index,
             managed_spell_mode=managed_spell_mode,
             managed_spell_limit=managed_spell_limit,
             managed_spell_timeout_seconds=managed_spell_timeout_seconds,
@@ -4423,6 +4434,7 @@ class Conduit(Cleanable):
             binding_name: Optional[str] = None,
             profile: str = "general",
             resolvable: bool = True,
+            block_index: bool = False,
             managed_spell_mode: Optional[Union[ManagedSpellMode, str]] = None,
             managed_spell_limit: Optional[int] = None,
             managed_spell_timeout_seconds: Optional[float] = None,
@@ -4480,6 +4492,9 @@ class Conduit(Cleanable):
             resolvable (bool):
                 Native capability of this parked version, forwarded unchanged to Spellbook.
                 Defaults to True and is independent of active index selection.
+            block_index (bool):
+                Block the spell's SpellIndex from lending as it is bound (#569): no link gets any version of it until
+                `unblock_spell_index`. Default False, forwarded to Spellbook.
             managed_spell_mode (Optional[Union[ManagedSpellMode, str]]):
                 Pool policy of an `Existence.managed_spell_quantity` binding (elastic by default),
                 forwarded unchanged to Spellbook, which validates it with the other three.
@@ -4542,6 +4557,7 @@ class Conduit(Cleanable):
             binding_name=binding_name,
             profile=profile,
             resolvable=resolvable,
+            block_index=block_index,
             managed_spell_mode=managed_spell_mode,
             managed_spell_limit=managed_spell_limit,
             managed_spell_timeout_seconds=managed_spell_timeout_seconds,
@@ -4739,6 +4755,8 @@ class Conduit(Cleanable):
               needs (a meld that must build the spell without them raises
               `UnresolvedInputError` naming each missing input) and melds its
               own version, while this conduit cleans up its own scope.
+            - The lending rules move with the spell and its index, and a loan that a block
+              holds back moves as held back (#569).
             - What borrowers get (#552, #557, #559). With `force_unshare=True`
               every loan made by hand ends: a version's, a parked version's and a
               loan of the whole index. With `force_unshare=False` each borrower
@@ -6863,6 +6881,8 @@ class Conduit(Cleanable):
             - The spell leaves its current index, and an index the move empties is
               destroyed. After the window, index-link borrowers gain the member on the
               target and lose it on the source (or drop the destroyed index).
+            - The version takes the target index's lending rule; a rule said about the
+              version itself goes with it (#569).
 
         Args:
             spell: The parked spell to move, as a Spell object; exclusive with `spell_id`.
@@ -6981,6 +7001,8 @@ class Conduit(Cleanable):
             - The spell becomes the only member of a fresh index and stays parked; the
               source keeps its other members and its selection, and nothing is destroyed.
               After the window, index-link borrowers drop the member.
+            - The new index keeps the source index's lending rule, so a split never opens
+              a blocked version (#569).
 
         Args:
             spell: The parked spell to split out, as a Spell object; exclusive with
@@ -8486,8 +8508,8 @@ class Conduit(Cleanable):
 
         Every SpellIndex that the lender owns is borrowed with each of its versions, and so is what it gets later: a
         bind after conjure, `bind_inactive`, a transfer in. The borrower follows the lender's notches and index
-        moves. Each spell comes with `permissions`, or with its own when that is lower; a spell bound with `block`
-        never comes, unless the lender is `whitelist_all`. A borrowed SpellIndex whose active version may not go
+        moves. Each spell comes with `permissions`, or with its own when that is lower; a blocked spell never
+        comes (#569). A borrowed SpellIndex whose active version may not go
         holds nothing active until an allowed one is. Borrow all is recorded on the link and saved with the world.
 
         Args:
@@ -8508,8 +8530,8 @@ class Conduit(Cleanable):
             lender beside it arrives exactly once.
 
         Lifecycle:
-            `stop_borrowing_all` or the link's end takes back what it brought; what was borrowed by hand stays.
-            While it is on, single loans from that lender can't be given back.
+            `stop_borrowing_all` takes back what borrow all alone brought; what was borrowed by hand stays. The
+            link's end takes back every loan. While it is on, single loans from that lender can't be given back.
         """
         return self._borrow_all(
             BorrowAllWay.indexes, "conduit.borrow_all_indexes", conduit=conduit, conduit_id=conduit_id,
@@ -8610,6 +8632,280 @@ class Conduit(Cleanable):
         if stopped and peer_conduit is not None and (self._conduit_hooks or self._local_conduit_hooks):
             self._fire_conduit_hooks("on_contract_removed", self, peer_conduit)
         return stopped
+
+    def block_spells(self, *, spell_ids: Sequence[str]) -> bool:
+        """
+        Public API
+
+        Block these spells: no link gets them, from now on (#569, D94).
+
+        Every borrower that holds one loses the use of it at once; the loan stays, and `unblock_spells` gives it
+        back. A version that is blocked is never lent, not even by a `whitelist_all` conduit. Nothing changes for
+        this conduit's own melds.
+
+        Args:
+            spell_ids: Versions this conduit owns, by their spell_id.
+
+        Returns:
+            bool: True.
+
+        Raises:
+            RuntimeError: When a spell isn't owned here, the change isn't allowed, the frame disables contract
+                mutation or the conduit isn't a normal dynamic one; nothing changes then. When a borrower can't be
+                given a copy back or lent a spell, after the change stands.
+
+        Threading:
+            Runs as its own `CHANGE_LENDING` transaction, which seals this conduit and every one linked to it.
+        """
+        return self._change_lending(
+            "conduit.block_spells", spell_ids, LendingRule.blocked,
+            apply=True, whole_index=False,
+        )
+
+    def unblock_spells(self, *, spell_ids: Sequence[str]) -> bool:
+        """
+        Public API
+
+        Take the block off these spells.
+
+        Every borrower that had one has it again by itself, and it's lent to whoever is owed it now. A spell bound
+        with `permissions="block"` can't be unblocked.
+
+        Args:
+            spell_ids: Versions this conduit owns, by their spell_id.
+
+        Returns:
+            bool: True when a block was taken off.
+
+        Raises:
+            RuntimeError: When a spell isn't owned here, the change isn't allowed, the frame disables contract
+                mutation or the conduit isn't a normal dynamic one; nothing changes then. When a borrower can't be
+                given a copy back or lent a spell, after the change stands.
+
+        Threading:
+            Runs as its own `CHANGE_LENDING` transaction, which seals this conduit and every one linked to it.
+        """
+        return self._change_lending(
+            "conduit.unblock_spells", spell_ids, LendingRule.blocked,
+            apply=False, whole_index=False,
+        )
+
+    def block_spell_index(self, *, spell_id: str) -> bool:
+        """
+        Public API
+
+        Block a whole SpellIndex, every version in it, also one added later (#569).
+
+        As `block_spells`, for every version. A version's own whitelist beats it.
+
+        Args:
+            spell_id: Any version of the SpellIndex, by its spell_id.
+
+        Returns:
+            bool: True.
+
+        Raises:
+            RuntimeError: When a spell isn't owned here, the change isn't allowed, the frame disables contract
+                mutation or the conduit isn't a normal dynamic one; nothing changes then. When a borrower can't be
+                given a copy back or lent a spell, after the change stands.
+
+        Threading:
+            Runs as its own `CHANGE_LENDING` transaction, which seals this conduit and every one linked to it.
+        """
+        return self._change_lending(
+            "conduit.block_spell_index", [spell_id], LendingRule.blocked,
+            apply=True, whole_index=True,
+        )
+
+    def unblock_spell_index(self, *, spell_id: str) -> bool:
+        """
+        Public API
+
+        Take the block off a whole SpellIndex.
+
+        As `unblock_spells`, for every version the index holds; a version's own block stays.
+
+        Args:
+            spell_id: Any version of the SpellIndex, by its spell_id.
+
+        Returns:
+            bool: True when a block was taken off.
+
+        Raises:
+            RuntimeError: When a spell isn't owned here, the change isn't allowed, the frame disables contract
+                mutation or the conduit isn't a normal dynamic one; nothing changes then. When a borrower can't be
+                given a copy back or lent a spell, after the change stands.
+
+        Threading:
+            Runs as its own `CHANGE_LENDING` transaction, which seals this conduit and every one linked to it.
+        """
+        return self._change_lending(
+            "conduit.unblock_spell_index", [spell_id], LendingRule.blocked,
+            apply=False, whole_index=True,
+        )
+
+    def whitelist_spells(self, *, spell_ids: Sequence[str]) -> bool:
+        """
+        Public API
+
+        Whitelist these spells: lent even under `block_all`, which can then be linked for them (#569).
+
+        Under another policy this changes nothing until the policy is `block_all`. A blocked spell can't be
+        whitelisted.
+
+        Args:
+            spell_ids: Versions this conduit owns, by their spell_id.
+
+        Returns:
+            bool: True.
+
+        Raises:
+            RuntimeError: When a spell isn't owned here, the change isn't allowed, the frame disables contract
+                mutation or the conduit isn't a normal dynamic one; nothing changes then. When a borrower can't be
+                given a copy back or lent a spell, after the change stands.
+
+        Threading:
+            Runs as its own `CHANGE_LENDING` transaction, which seals this conduit and every one linked to it.
+        """
+        return self._change_lending(
+            "conduit.whitelist_spells", spell_ids, LendingRule.whitelisted,
+            apply=True, whole_index=False,
+        )
+
+    def unwhitelist_spells(self, *, spell_ids: Sequence[str]) -> bool:
+        """
+        Public API
+
+        Take these spells off the whitelist.
+
+        Under `block_all`, borrowers lose the use of them at once; the loans stay.
+
+        Args:
+            spell_ids: Versions this conduit owns, by their spell_id.
+
+        Returns:
+            bool: True when a whitelist was taken off.
+
+        Raises:
+            RuntimeError: When a spell isn't owned here, the change isn't allowed, the frame disables contract
+                mutation or the conduit isn't a normal dynamic one; nothing changes then. When a borrower can't be
+                given a copy back or lent a spell, after the change stands.
+
+        Threading:
+            Runs as its own `CHANGE_LENDING` transaction, which seals this conduit and every one linked to it.
+        """
+        return self._change_lending(
+            "conduit.unwhitelist_spells", spell_ids, LendingRule.whitelisted,
+            apply=False, whole_index=False,
+        )
+
+    def whitelist_spell_index(self, *, spell_id: str) -> bool:
+        """
+        Public API
+
+        Whitelist a whole SpellIndex, every version in it (#569).
+
+        As `whitelist_spells`, for every version the index holds, also one added later.
+
+        Args:
+            spell_id: Any version of the SpellIndex, by its spell_id.
+
+        Returns:
+            bool: True.
+
+        Raises:
+            RuntimeError: When a spell isn't owned here, the change isn't allowed, the frame disables contract
+                mutation or the conduit isn't a normal dynamic one; nothing changes then. When a borrower can't be
+                given a copy back or lent a spell, after the change stands.
+
+        Threading:
+            Runs as its own `CHANGE_LENDING` transaction, which seals this conduit and every one linked to it.
+        """
+        return self._change_lending(
+            "conduit.whitelist_spell_index", [spell_id], LendingRule.whitelisted,
+            apply=True, whole_index=True,
+        )
+
+    def unwhitelist_spell_index(self, *, spell_id: str) -> bool:
+        """
+        Public API
+
+        Take a whole SpellIndex off the whitelist.
+
+        As `unwhitelist_spells`, for every version; a version's own whitelist stays.
+
+        Args:
+            spell_id: Any version of the SpellIndex, by its spell_id.
+
+        Returns:
+            bool: True when a whitelist was taken off.
+
+        Raises:
+            RuntimeError: When a spell isn't owned here, the change isn't allowed, the frame disables contract
+                mutation or the conduit isn't a normal dynamic one; nothing changes then. When a borrower can't be
+                given a copy back or lent a spell, after the change stands.
+
+        Threading:
+            Runs as its own `CHANGE_LENDING` transaction, which seals this conduit and every one linked to it.
+        """
+        return self._change_lending(
+            "conduit.unwhitelist_spell_index", [spell_id], LendingRule.whitelisted,
+            apply=False, whole_index=True,
+        )
+
+    def _change_lending(
+            self, origin_surface: str, spell_ids: Sequence[str], rule: LendingRule, *, apply: bool, whole_index: bool,
+    ) -> bool:
+        """
+        Internal
+
+        Make one lending change inside its transaction, then lend what the change opened and let the cluster share it.
+
+        Args:
+            origin_surface: The public call, for the transaction's metadata.
+            spell_ids: The named versions.
+            rule: The rule said or taken off.
+            apply: True to say it, False to take it off.
+            whole_index: Whether it goes on their indexes.
+
+        Returns:
+            bool: As the public call says.
+
+        Raises:
+            RuntimeError: As the public calls say.
+            TypeError: When `spell_ids` is one string rather than a list of them.
+        """
+        self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
+        if isinstance(spell_ids, str):
+            raise TypeError("Give the spell ids as a list, not one string.")
+        mediator = self._get_required_transaction_mediator()
+        mediator.start_transaction(
+            identity=self._transaction_identity,
+            transaction_type=ChangeTransactionType.CHANGE_LENDING,
+            metadata={
+                "origin_surface": origin_surface,
+                "spellbook_id": self._spellbook._id,
+                "owner_conduit_id": self._id,
+                "linked_conduit_ids": tuple(peer._id for peer in self._conduit_ward._get_links()),
+            },
+        )
+        try:
+            changed, reached = self._conduit_ward._set_lending_rule(
+                list(spell_ids), rule, apply=apply, whole_index=whole_index,
+            )
+        except BaseException:
+            mediator.end_transaction(expected_type="change_lending", success=False)
+            raise
+        mediator.end_transaction(expected_type="change_lending", success=True)
+        # An unblock or a whitelist opens what may now be lent: to borrowers of the index and of all, and a cluster.
+        opened = changed and (apply == (rule is LendingRule.whitelisted))
+        if opened and reached:
+            self._conduit_ward._lend_what_is_owed(reached)
+            cloud = self.get_conduit_cloud()
+            if cloud.get_clusters_for_conduit(self._id):
+                cloud.refresh_cluster_shares_for_conduit(self)
+        return True if apply else changed
 
     def _borrow_all(
             self,
@@ -9222,8 +9518,8 @@ class Conduit(Cleanable):
 
         Walks all current spell contracts and collects one row for each borrowed version: its spell_id and the
         borrowed Spell of exactly that version, active or parked (GitHub #558). A parked one can be listed and
-        looked up, and meld refuses it. A link to a whole index lends every version of it. Optionally validates
-        contracts before collecting data.
+        looked up, and meld refuses it. A link to a whole index lends every version of it. A loan that its lender's
+        block holds back isn't listed (#569). Optionally validates contracts before collecting data.
 
         Args:
             validate (bool): If True, performs contract consistency validation before returning data.

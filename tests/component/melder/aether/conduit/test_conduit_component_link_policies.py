@@ -94,17 +94,16 @@ def test_a_block_all_conduit_cant_join_a_cluster() -> None:
 
 
 @pytest.mark.parametrize("asked", ["create", "read"])
-def test_whitelist_all_lends_a_blocked_spell_for_what_the_borrower_asks(asked: str) -> None:
-    """A spell bound with `block` is lent for `create` or `read`, and whoever asked for `create` can meld it."""
+def test_whitelist_all_doesnt_lend_a_blocked_spell(asked: str) -> None:
+    """A spell bound with `block` is never lent, not even by a `whitelist_all` conduit (#569, D94)."""
     world = World(f"policy_white_block_{asked}")
     lender, borrower = _lender(world, "block"), world.root("borrower")
     lender.set_new_policy("whitelist_all")
 
-    pull(borrower, lender, "Thing", permissions=asked)
+    with pytest.raises(RuntimeError, match="blocks"):
+        pull(borrower, lender, "Thing", permissions=asked)
 
-    assert _holds(borrower, lender)
-    if asked == "create":
-        assert type(borrower.meld("Thing")).__name__ == "Thing"
+    assert not _holds(borrower, lender)
 
 
 def test_whitelist_all_lends_a_read_spell_for_create() -> None:
@@ -155,8 +154,8 @@ def test_an_index_link_that_asks_for_block_is_refused() -> None:
     assert not _holds(borrower, lender)
 
 
-def test_a_cluster_of_a_whitelist_all_conduit_still_lends_its_blocked_spell() -> None:
-    """The cluster asks `create` for it, which `whitelist_all` grants, so the member melds the shared object."""
+def test_a_cluster_of_a_whitelist_all_conduit_doesnt_lend_its_blocked_spell() -> None:
+    """The cluster asks `create` for it, and a blocked spell is refused under every policy (#569)."""
     world = World("policy_cluster_block")
     lender = _lender(world, "block", existence="unique_per_conduit_cluster")
     member = world.root("member")
@@ -168,4 +167,5 @@ def test_a_cluster_of_a_whitelist_all_conduit_still_lends_its_blocked_spell() ->
     cloud.add_conduit_to_cluster(member, "team")
     cloud.get_cluster("team").elect_leader(lender.id)
 
-    assert member.meld("Thing") is lender.meld("Thing")
+    with pytest.raises(KeyError):
+        member.meld("Thing")

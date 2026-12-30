@@ -1445,6 +1445,7 @@ class Crystallizer(Cleanable):
             selected_spell_id=spell_index.selected_spell_id,
             member_spell_ids=list(spell_index._spells_in_index),
             served_classes=spell_index._served_classes_for_record(),
+            lending_rule=None if spell_index._lending_rule is None else spell_index._lending_rule.value,
         )
 
     def emit_spell_index_removed(self, index_id: str) -> None:

@@ -79,6 +79,7 @@ class SpellIndexCrystal(Cleanable):
         "_selected_spell_id",
         "_member_spell_ids",
         "_served_classes",
+        "_lending_rule_name",
     ]
 
     def __init__(
@@ -88,6 +89,7 @@ class SpellIndexCrystal(Cleanable):
             selected_spell_id: Optional[str],
             member_spell_ids: List[str],
             served_classes: Optional[List[List[str]]] = None,
+            lending_rule: Optional[str] = None,
     ) -> None:
         """
         Initialize one index twin from live index truth.
@@ -101,6 +103,8 @@ class SpellIndexCrystal(Cleanable):
                 SHA of the active member, or None when headless.
             member_spell_ids:
                 SHAs of every member (active + parked), detached copy.
+            lending_rule:
+                The index's lending rule (`blocked` or `whitelisted`), or None.
             served_classes:
                 The classes the index has served, as
                 `SpellIndex._served_classes_for_record` rows; None for none.
@@ -114,6 +118,8 @@ class SpellIndexCrystal(Cleanable):
         self._selected_spell_id: Optional[str] = selected_spell_id
         self._member_spell_ids: List[str] = list(member_spell_ids)
         self._served_classes: List[List[str]] = [list(row) for row in served_classes or []]
+        # What the owner said about lending this whole index (record 6.2, #569); None for nothing said.
+        self._lending_rule_name: Optional[str] = lending_rule
 
     def cleanup(self) -> None:
         """
@@ -133,6 +139,7 @@ class SpellIndexCrystal(Cleanable):
         del self._member_spell_ids
         self._served_classes.clear()
         del self._served_classes
+        del self._lending_rule_name
         del self._index_id
         del self._spellbook_id
         del self._selected_spell_id
@@ -187,4 +194,5 @@ class SpellIndexCrystal(Cleanable):
             "selected_spell_id": self._selected_spell_id,
             "member_spell_ids": list(self._member_spell_ids),
             "served_classes": [list(row) for row in self._served_classes],
+            "lending_rule": self._lending_rule_name,
         }

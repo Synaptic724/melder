@@ -88,6 +88,8 @@ def _spell(spell_id: str, built: Counter, existence: Existence = Existence.many,
         is_method_spell=False,
         is_lambda_spell=False,
         is_existing_creation=False,
+        # Its Book holds nothing back for a lender's block (#569), which a missing-input error looks at.
+        _spellbook=SimpleNamespace(_held_back_contracted_spells={}),
         has_disposal_methods=bool(disposal),
         disposal_method_names=list(disposal),
         existence=existence,
@@ -169,7 +171,8 @@ class World:
         """Build one site-plan runtime over the steps (it compiles its normal plan)."""
         root = self.spells["root"]
         root._spellbook = SimpleNamespace(
-            _spell_system_states=SimpleNamespace(get_local_topology_by_id=self.topologies.get)
+            _spell_system_states=SimpleNamespace(get_local_topology_by_id=self.topologies.get),
+            _held_back_contracted_spells={},
         )
         return SitePlanOverrideRuntime(
             steps=self.steps, root_spell=root, root_instance_key=("root", None),

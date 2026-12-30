@@ -177,6 +177,7 @@ class _SpellbookStub:
         self._contracted_spells_by_id = {}
         self._inactive_contracted_spells = {}
         self._contracted_indexes = {}
+        self._held_back_contracted_spells = {}
         self._spellbook_validation_required = True
         self._spell_id_pool: 'Dict[str, SpellIndex]' = {}
 

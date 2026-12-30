@@ -8,6 +8,7 @@ from typing import (
     TYPE_CHECKING,
     Any,
     Callable,
+    Collection,
     Optional,
     Tuple,
     Union,
@@ -34,6 +35,7 @@ from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import (
     SpellValidity,
 )
+from melder.aether.conduit.conduit_ward.permissions.lending_rule import LendingRule
 from melder.aether.conduit.conduit_ward.permissions.permissions import Permissions
 from melder.aether.conduit.conduit_ward.policies.policies import Policies
 from melder.aether.conduit.conduit_state.conduit_state import ConduitState
@@ -215,6 +217,7 @@ class Spellbook(Cleanable):
         "_contracted_spells_by_id",
         "_contracted_spell_ids",
         "_contracted_indexes",
+        "_held_back_contracted_spells",
         "_id",
         "_lock",
         "_logger",
@@ -392,6 +395,9 @@ class Spellbook(Cleanable):
         self._contracted_spells_by_id: dict[str, dict[str, Spell]] = {}         # ACTIVE: conduit -> {spell_id -> active borrowed spell}
         self._contracted_spell_ids: dict[str, set[str]] = {}                    # ALL borrowed ids per conduit (existence; contracted twin of _spell_ids)
         self._inactive_contracted_spells: dict[str, dict[str, Spell]] = {}  # INACTIVE borrowed: conduit_id -> {spell_id -> parked borrowed spell}
+        # Borrowed copies that the lender blocks now (#569): conduit_id -> {spell_id -> spell}. Out of every lookup;
+        # the loan stands, and the unblock puts the copy back (`_give_back_contracted_spell`).
+        self._held_back_contracted_spells: dict[str, dict[str, Spell]] = {}
         self._contracted_indexes: dict[str, SpellIndex] = {}  # CONTRACTED INDEXES: index_id -> the contracted SpellIndex (concrete target; ward owns the per-peer relationship)
 
         # Spell States System
@@ -545,10 +551,12 @@ class Spellbook(Cleanable):
         try:
             self._contracted_spells.clear()
             self._inactive_contracted_spells.clear()
+            self._held_back_contracted_spells.clear()
         except Exception as e:
             self._logger.error(f"Error cleaning _contracted_spells: {e}", "_cleanup_components", exc_info=True)
         del self._contracted_spells
         del self._inactive_contracted_spells
+        del self._held_back_contracted_spells
 
         try:
             self._contracted_spells_by_id.clear()
@@ -3553,6 +3561,7 @@ class Spellbook(Cleanable):
                 # four-map lockstep check above. Drop its bucket too so a dissolved
                 # contract leaves no orphaned inactive-copy map behind.
                 self._inactive_contracted_spells.pop(conduit_id, None)
+                self._held_back_contracted_spells.pop(conduit_id, None)
 
 
     def _add_contracted_spell(self, spell: Spell, conduit_id: str) -> None:
@@ -3793,7 +3802,7 @@ class Spellbook(Cleanable):
                     return spell
         return None
 
-    def _remove_contracted_spell(self, spell_id: str, conduit_id: str) -> None:
+    def _remove_contracted_spell(self, spell_id: str, conduit_id: str, *, hold_back: bool = False) -> None:
         """
         Internal
 
@@ -3809,7 +3818,11 @@ class Spellbook(Cleanable):
         It removes the copy of exactly the version `spell_id` names: the active
         copy only when that copy's own `spell_id` is `spell_id`, otherwise the
         version's parked copy; when the Book holds neither it raises and changes
-        nothing. The index's member set is never consulted, so with one version
+        nothing. A copy held back for a lender's block (#569) is dropped from there.
+
+        With `hold_back`, the copy is taken out of use but kept, for the unblock
+        (`_give_back_contracted_spell`); a Book that holds no copy, or holds it
+        back already, is left as it is, without an error. The index's member set is never consulted, so with one version
         parked and another version of the same index active (an index link after
         a notch, or two version grants) removing the parked version leaves the
         active copy alone, and an index unlink completes in any member order
@@ -3826,8 +3839,9 @@ class Spellbook(Cleanable):
         Args:
             spell_id (str): The version SHA of the spell to remove.
             conduit_id (str): The ID of the peer conduit the spell was contracted from.
+            hold_back (bool): Keep the copy aside while its lender blocks it, instead of dropping it.
         Raises:
-            RuntimeError: If the conduit has no contracted maps or holds no copy of `spell_id`.
+            RuntimeError: If the conduit has no contracted maps or holds no copy of `spell_id`, without `hold_back`.
             Exception: Whatever the registry's mark raises, logged; the removal stays published.
         """
 
@@ -3835,11 +3849,18 @@ class Spellbook(Cleanable):
         removed_key: Optional[tuple[str, str]] = None
         conjured = False
         with self._lock:
+            held = self._held_back_contracted_spells.get(conduit_id)
+            if held is not None and spell_id in held:
+                if not hold_back:
+                    held.pop(spell_id, None)
+                return
             spell_map = self._contracted_spells.get(conduit_id)
             lookup_map = self._lookup_contracted_spells.get(conduit_id)
             conduit_spell_ids = self._contracted_spell_ids.get(conduit_id)
 
             if spell_map is None or lookup_map is None or conduit_spell_ids is None:
+                if hold_back:
+                    return
                 self._logger.error(
                     f"No contracted spell maps for conduit {conduit_id}",
                     "_remove_contracted_spell",
@@ -3878,6 +3899,8 @@ class Spellbook(Cleanable):
                 parked = self._inactive_contracted_spells.get(conduit_id)
                 parked_spell = parked.get(spell_id) if parked is not None else None
                 if parked_spell is None:
+                    if hold_back:
+                        return
                     self._logger.error(
                         f"Spell version {spell_id} not found for conduit {conduit_id}",
                         "_remove_contracted_spell",
@@ -3890,6 +3913,8 @@ class Spellbook(Cleanable):
                 # risk-manager unregister below is skipped).
                 parked.pop(spell_id, None)
                 conduit_spell_ids.discard(spell_id)
+                if hold_back:
+                    self._held_back_contracted_spells.setdefault(conduit_id, {})[spell_id] = parked_spell
             else:
                 # Use the contracted spell's own id (the active member copy) rather than
                 # the index selected id, which is unavailable once the index is cleaned.
@@ -3915,6 +3940,8 @@ class Spellbook(Cleanable):
                 removed_spell = spell
                 removed_key = key
                 conjured = self._conjured
+                if hold_back:
+                    self._held_back_contracted_spells.setdefault(conduit_id, {})[spell_id] = spell
         # Rule 2: the active copy for this key is gone - its consumers rebuild at their next meld, and ask for the value
         # then (0.2.8367, GitHub #532).
         if removed_key is not None and conjured:
@@ -3923,6 +3950,105 @@ class Spellbook(Cleanable):
         if removed_spell is not None and self._conjured and self._conduit is not None:
             self._unregister_spell_with_risk_manager(self._conduit._id, removed_spell)
 
+    def _give_back_contracted_spell(self, spell_id: str, conduit_id: str) -> None:
+        """
+        Internal
+
+        Put a held-back copy back once its lender's block is off (#569): active or parked, as the lender has the
+        version now.
+
+        Contract:
+            - A Book that holds nothing back for `spell_id` is left as it is.
+            - The copy is added as any borrowed copy, so consumers waiting for it wake.
+
+        Args:
+            spell_id (str): The version that the lender no longer blocks.
+            conduit_id (str): The lender's conduit id.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: If this Book is cleaned, or the copy can't be added (its address taken meanwhile).
+
+        Threading:
+            Called by the lender's ward under its locks, which keep loans of this contract from changing meanwhile.
+        """
+        self.check_cleaned()
+        with self._lock:
+            held = self._held_back_contracted_spells.get(conduit_id)
+            spell = None if held is None else held.pop(spell_id, None)
+        if spell is None:
+            return
+        try:
+            if spell._active:
+                self._add_contracted_spell(spell, conduit_id)
+            else:
+                self._add_inactive_contracted_spell(spell, conduit_id)
+        except BaseException:
+            with self._lock:
+                self._held_back_contracted_spells.setdefault(conduit_id, {})[spell_id] = spell
+            raise
+
+    def _add_held_back_contracted_spell(self, spell: Spell, conduit_id: str) -> None:
+        """
+        Internal
+
+        Take on a loan whose copy may not be in use now (#569): kept aside until the lender's block is off.
+
+        Args:
+            spell (Spell): The lender's version.
+            conduit_id (str): The lender's conduit id.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: If this Book is cleaned.
+        """
+        self.check_cleaned()
+        with self._lock:
+            self._held_back_contracted_spells.setdefault(conduit_id, {})[spell.spell_id] = spell
+
+    def _is_held_back(self, spell_id: str, conduit_id: str) -> bool:
+        """
+        Internal
+
+        Whether this Book holds back a copy of this version from this lender (#569).
+
+        Args:
+            spell_id (str): The version.
+            conduit_id (str): The lender's conduit id.
+
+        Returns:
+            bool: True when the loan stands and its copy is held back.
+        """
+        held = self._held_back_contracted_spells.get(conduit_id)
+        return held is not None and spell_id in held
+
+    def _record_lending_rules(self, spells: Collection[Spell], *, whole_index: bool) -> None:
+        """
+        Internal
+
+        Write a changed lending rule into the record (#569): each version's own crystal, or its index's.
+
+        Args:
+            spells (Collection[Spell]): The versions that were named.
+            whole_index (bool): Whether the rule is on their indexes.
+
+        Returns:
+            None. A no-op while the crystallizer is inactive.
+        """
+        if not self._crystallizer.activated:
+            return
+        for spell in spells:
+            if whole_index:
+                self._crystallizer.emit(self._crystallizer.create_spell_index_crystal(spell.spell_index, self._id))
+            else:
+                self._crystallizer.emit_spell_crystal(
+                    self._crystallizer.create_spell_crystal(spell, spellbook_id=self._id),
+                    active=spell._active,
+                )
 
     def _clear_contracted_spells_for_conduit(self, conduit_id: str) -> None:
         """
@@ -3990,6 +4116,7 @@ class Spellbook(Cleanable):
             parked = self._inactive_contracted_spells.get(conduit_id)
             if parked is not None:
                 parked.clear()
+            self._held_back_contracted_spells.pop(conduit_id, None)
         # Rule 2: every active copy this clear dropped leaves its key's consumers without a provider.
         if cleared_keys and conjured:
             self._mark_contract_dependents_dirty(cleared_keys)
@@ -5888,6 +6015,8 @@ class Spellbook(Cleanable):
                 binding_name=spell.binding_name,
             )
             new_index.remember_classes_of(spell.spell, spell.implemented_protocols)
+            # A version split off from a blocked or whitelisted index keeps that rule (#569).
+            new_index._lending_rule = source_index._lending_rule
             source_index.remove_member(spell_id)
             spell.spell_index = new_index
         # The gate follows the index (spell_cleanup_route_2026_11_30): after the Book-locked move, the version is
@@ -7768,6 +7897,7 @@ class Spellbook(Cleanable):
             disposal_method_names: Optional[Sequence[str]] = None,
             profile: str = "general",
             resolvable: bool = True,
+            block_index: bool = False,
             managed_spell_mode: Optional[Union[ManagedSpellMode, str]] = None,
             managed_spell_limit: Optional[int] = None,
             managed_spell_timeout_seconds: Optional[float] = None,
@@ -7850,6 +7980,9 @@ class Spellbook(Cleanable):
             resolvable (bool):
                 Native capability of this parked version, independent of index selection.
                 Defaults to True; False retains existing naming and lifecycle restrictions.
+            block_index (bool):
+                Block the spell's SpellIndex from lending as it is bound (#569): no link gets any version of it until
+                `unblock_spell_index`. Default False.
             managed_spell_mode (Optional[Union[ManagedSpellMode, str]]):
                 Pool policy of an `Existence.managed_spell_quantity` binding: elastic (default),
                 limited_quantity or queue - a ManagedSpellMode member or its name.
@@ -7998,6 +8131,11 @@ class Spellbook(Cleanable):
                         "the Spellbook that owns the index)."
                     )
                 spell_index.check_admits(new_spell, verb="bind_inactive")
+                if block_index and spell_index._lending_rule is LendingRule.whitelisted:
+                    raise RuntimeError(
+                        f"SpellIndex {spell_index.id} is whitelisted as a whole; take that off with "
+                        "unwhitelist_spell_index first."
+                    )
 
                 self._add_hooks_to_spell(new_spell, **kwargs)
                 # Inactive pathing: route the registration setters to the inactive
@@ -8077,8 +8215,17 @@ class Spellbook(Cleanable):
                 raise
         # Borrowers of the index are told of the new version from here, so the Book's own call reaches them as the
         # Conduit's does (#572). A Book without a Conduit has no borrowers.
+        if block_index:
+            # The whole index is blocked from now, its older versions too: loans of them are held back (#569).
+            spell_index._lending_rule = LendingRule.blocked
+            self._record_lending_rules([new_spell], whole_index=True)
         if self._conjured and self._conduit is not None:
-            self._get_required_conduit_surface()._conduit_ward._emit_index_member_added(spell_index, staged_id)
+            ward = self._get_required_conduit_surface()._conduit_ward
+            if block_index:
+                ward._apply_lending([
+                    member for member in map(self._get_owned_spell, spell_index.spells_in_index()) if member is not None
+                ])
+            ward._emit_index_member_added(spell_index, staged_id)
         return staged_id
 
     def _record_research_world_entry(self, spell: Spell, *, staged: bool) -> None:
@@ -8226,6 +8373,7 @@ class Spellbook(Cleanable):
             disposal_method_names: Optional[Sequence[str]] = None,
             profile: str = "general",
             resolvable: bool = True,
+            block_index: bool = False,
             managed_spell_mode: Optional[Union[ManagedSpellMode, str]] = None,
             managed_spell_limit: Optional[int] = None,
             managed_spell_timeout_seconds: Optional[float] = None,
@@ -8317,6 +8465,9 @@ class Spellbook(Cleanable):
             resolvable (bool):
                 Native per-version resolution capability, default True. False registers a
                 non-resolvable definition without changing naming or lifecycle restrictions.
+            block_index (bool):
+                Block the spell's SpellIndex from lending as it is bound (#569): no link gets any version of it until
+                `unblock_spell_index`. Default False.
             disposal_method_names (Optional[Sequence[str]]):
                 Ordered per-spell candidates, combined with configured book candidates.
                 The complete matching book block comes last by default, first with
@@ -8470,6 +8621,9 @@ class Spellbook(Cleanable):
                 self._add_hooks_to_spell(new_spell, **kwargs)
                 # Register into local spell maps
                 spell_index = new_spell.spell_index
+                if block_index:
+                    # Before anything can lend it: a late bind of a conduit that is borrowed all from lends next.
+                    spell_index._lending_rule = LendingRule.blocked
                 # Framewide one-active-signature-per-frame gate (replaces the old
                 # local-only lookup-key check): claim before committing local maps.
                 self._aetheric_frame.claim_lookup(new_spell._key, new_spell.spell_id)
@@ -8704,6 +8858,7 @@ class Spellbook(Cleanable):
             disposal_method_names: Optional[Sequence[str]] = None,
             profile: str = "general",
             resolvable: bool = True,
+            block_index: bool = False,
             managed_spell_mode: Optional[Union[ManagedSpellMode, str]] = None,
             managed_spell_limit: Optional[int] = None,
             managed_spell_timeout_seconds: Optional[float] = None,
@@ -8733,10 +8888,10 @@ class Spellbook(Cleanable):
               `spell` (`Bind.spell_id_for`). A hit returns at once; a miss opens a bind window on this Book, runs
               the test again inside it, and binds there unless that second test hits.
             - Registered: returns `(spell_id, False)`. Nothing is built or registered, no registration callback runs
-              and nothing is logged. "Registered" is exactly where `bind` would refuse `spell`: a version any
-              Spellbook of this Book's uniqueness scope owns, active or parked, conjured or not - every frame of the
-              process under process-wide spell ids, only this Book's frame under per-frame ones
-              (`process_wide_unique_spell_ids`). A hit in another Book returns that spell's id too;
+              and nothing is logged; `block_index` blocks nothing then (#569). "Registered" is exactly where `bind`
+              would refuse `spell`: a version any Spellbook of this Book's uniqueness scope owns, active or parked,
+              conjured or not - every frame of the process under process-wide spell ids, only this Book's frame under
+              per-frame ones (`process_wide_unique_spell_ids`). A hit in another Book returns that spell's id too;
               `find_spell_by_spell_id(spell_id)` is None when this Book does not own it.
             - Another Book binding `spell` at the same moment: the spell-id registry's claim decides between the two
               binds, and this call returns `(spell_id, False)` when the other Book won - this call's bind registered
@@ -8814,6 +8969,7 @@ class Spellbook(Cleanable):
                     disposal_method_names=disposal_method_names,
                     profile=profile,
                     resolvable=resolvable,
+                    block_index=block_index,
                     managed_spell_mode=managed_spell_mode,
                     managed_spell_limit=managed_spell_limit,
                     managed_spell_timeout_seconds=managed_spell_timeout_seconds,
@@ -10293,7 +10449,7 @@ class Spellbook(Cleanable):
             - **Non-dynamic mode (dynamic=False)**: only `"default"` is allowed (linking disabled).
             - **Dynamic mode (dynamic=True and `system_state` is dynamic)**:
                 * `"default"`: normal per-spell rules.
-                * `"whitelist_all"`: lend every spell for create or read, also one bound with `block`.
+                * `"whitelist_all"`: lend every spell that isn't blocked, for create or read.
                 * `"block_all"`: take part in no contract - no link from either side and no cluster.
                 * `"inbound_only"` / `"outbound_only"`: say who may start a link; nothing else changes.
 

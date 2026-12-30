@@ -12,6 +12,7 @@ from melder.aether.conduit.conduit_ward.contract.contract import Contract
 from melder.aether.conduit.conduit_ward.conduit_ward import ConduitWard
 from melder.aether.conduit.conduit_ward.contract.contract_types.contract_types import ContractTypes
 from melder.aether.conduit.conduit_ward.contract.detail_reason import DetailReason
+from melder.aether.conduit.conduit_ward.permissions.lending_rule import LendingRule
 from melder.aether.conduit.conduit_ward.permissions.permissions import Permissions
 from melder.aether.conduit.conduit_ward.policies.policies import Policies
 from melder.aether.aetheric_frame.dev_ops.devops_information_registry import (
@@ -102,6 +103,8 @@ class FakeSpell:
         self._active = True
         self.permissions = permissions
         self._permissions = permissions
+        # No lending rule said on this version or its index (#569).
+        self._lending_rule = None
         self.spellframe = "frame"
         self.binding_name = "default" if binding_name is None else binding_name
         self.spell_name = spell_name
@@ -141,6 +144,12 @@ class FakeSpell:
         self.spell_index.update(version_id)
         self.spell_id = version_id
 
+    def _lending_rule_in_force(self) -> Optional[LendingRule]:
+        """As `Spell._lending_rule_in_force`: a version bound with `block` is blocked, else what was said."""
+        if self.permissions is Permissions.block:
+            return LendingRule.blocked
+        return self._lending_rule
+
     def _spell_index_unless_cleaned(self) -> Optional[SpellIndex]:
         """Return this spell's index, or None once cleaned, as `Spell._spell_index_unless_cleaned` does."""
         with self._lock:
@@ -160,6 +169,7 @@ class FakeSpellbook:
         self._contracted_spells: dict[str, dict[SpellIndex, FakeSpell]] = {}
         self._lookup_spells: dict[tuple[str, str], SpellIndex] = {}
         self._lookup_contracted_spells: dict[str, dict[tuple[str, str], SpellIndex]] = {}
+        self._inactive_spells: dict[str, FakeSpell] = {}
         self._contracted_spell_ids: dict[str, set[str]] = {}
         self._create_link_calls: list[str] = []
         self._add_contracted_calls: list[tuple[str, str]] = []
@@ -172,6 +182,10 @@ class FakeSpellbook:
         self._id = "book"
         # No spell in these Books takes anything through a SpellContract.
         self._spell_system_states = SimpleNamespace(mark_contract_dependents_dirty=lambda **scope: set())
+
+    def _is_held_back(self, spell_id: str, conduit_id: str) -> bool:
+        """No copy is held back in these Books (#569)."""
+        return False
 
     def find_spell_by_spell_id(self, spell_id: str) -> Optional[FakeSpell]:
         """Resolve a locally owned spell by spell_id, as Spellbook.find_spell_by_spell_id answers from its id maps."""
@@ -1997,6 +2011,8 @@ def test_link_spell_dependencies_shares_a_dependency_that_has_none_of_its_own(
         binding_name="binding-dep-no-child-attr",
         spell_name="DepNoChildAttr",
         __name__="DepNoChildAttr",
+        _lending_rule_in_force=lambda: None,
+        _active=True,
         dependencies=[],
         _owner_conduit_id=owner._id,
     )
@@ -2719,6 +2735,8 @@ def test_preflight_contract_dependency_collisions_handles_child_without_dependen
         binding_name="binding-dep-preflight-no-child-attr",
         spell_name="DepPreflightNoChildAttr",
         __name__="DepPreflightNoChildAttr",
+        _lending_rule_in_force=lambda: None,
+        _active=True,
         _owner_conduit_id=owner._id,
     )
 

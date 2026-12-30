@@ -139,7 +139,7 @@ def test_a_load_switches_borrow_all_on_again(way: str) -> None:
 
 
 def test_a_load_leaves_out_a_loan_that_may_no_longer_go(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A blocked version recorded on loan is left out and named, and the load goes on."""
+    """A version recorded on loan that the lender no longer lends is left out and named, and the load goes on."""
     thing, blocked_thing = _versions(tmp_path, monkeypatch)
     recorder = _recorder()
     owner_book, borrower_book = _dynamic_book(), _dynamic_book()
@@ -150,8 +150,9 @@ def test_a_load_leaves_out_a_loan_that_may_no_longer_go(tmp_path: Path, monkeypa
     beta = borrower_book.conjure(dynamic=True, name="beta")
     alpha.link(beta)
     index = alpha.get_spell_by_spell_id(first).spell_index
+    # Bound for `read`, so only `whitelist_all` lends it over a `create` link.
     blocked = alpha.bind_inactive(spell=blocked_thing, spell_index=index, existence=Existence.unique,
-                                  permissions="block")
+                                  permissions="read")
     beta.add_index_to_contract(index=index, conduit=alpha)
     alpha.set_new_policy(Policies.default)
     # A policy change alone isn't recorded: another link records the lender again, with its policy of now.

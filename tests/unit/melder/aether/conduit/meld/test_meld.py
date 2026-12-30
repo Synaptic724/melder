@@ -524,6 +524,8 @@ class _SpellbookStub:
         self._inactive_spells: Dict[str, _SpellStub] = {}
         self._inactive_contracted_spells: Dict[str, Dict[str, _SpellStub]] = {}
         self._contracted_indexes: Dict[str, Any] = {}
+        # Borrowed copies held back for a lender's block (#569); a miss reads them.
+        self._held_back_contracted_spells: Dict[str, Dict[str, _SpellStub]] = {}
         self._logger = MagicMock()
 
     def _run_resolution_phases_for_target_spell(

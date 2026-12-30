@@ -36,6 +36,23 @@ goes over the link: one bound with `block`, or with less than the link asks, is 
 handed over. While such a version is the active one, the borrower has nothing in its
 place, and the meld says so. A notch back gives the earlier version again.
 
+## Block or whitelist
+
+The owner can say, at any time, what it lends:
+
+```python
+owner.block_spells(spell_ids=[spell_id])         # never lent, until unblock_spells
+owner.block_spell_index(spell_id=spell_id)       # every version of the spell, also new ones
+owner.whitelist_spells(spell_ids=[spell_id])     # lent even when the owner is block_all
+owner.whitelist_spell_index(spell_id=spell_id)
+```
+
+A block takes the spell away from every borrower at once, and their meld says the
+owner blocks it. `unblock_spells` or `unblock_spell_index` gives it back, with no new
+borrow. `block_index=True` blocks a spell's index as it is bound. A spell bound with
+`permissions="block"` stays blocked. What is said about one spell beats what is said
+about its index, which beats the conduit's policy.
+
 ## Borrow all
 
 A borrower can take everything a linked conduit owns, and everything it binds later:
@@ -50,7 +67,7 @@ borrower.stop_borrowing_all(conduit=owner)      # gives back what borrow all bro
   bind after conjure, `bind_inactive`, or a transfer in. Only what the owner owns is
   lent, never what it borrowed itself.
 - Each spell comes with the permission asked for, or with its own when that is lower. A
-  blocked spell never comes, unless the owner is `whitelist_all`.
+  blocked spell never comes.
 - By index the borrower follows the owner's notches and index moves. By spell ID it
   holds every version and melds the one that is active at the owner.
 - While it is on, single loans from that owner can't be given back. Stopping takes

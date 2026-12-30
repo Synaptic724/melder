@@ -15,7 +15,7 @@ class Permissions(StrEnum):
     The members describe how much downstream behavior they permit, and the
     ward logic never escalates a contracted spell beyond the spell's own
     local permission, except under `Policies.whitelist_all`, which lends every
-    spell for what the borrower asks. Values are exact member-name strings; the
+    spell that isn't blocked for what the borrower asks. Values are exact member-name strings; the
     historical numeric values 1-3 remain readable by value and in old pickles.
 
     - `read`:
@@ -28,9 +28,8 @@ class Permissions(StrEnum):
       therefore also implies ordinary read/resolve access.
 
     - `block`:
-      the spell should not be contractable in normal flows. The ward treats
-      this as a hard stop unless a broader override policy such as
-      `Policies.whitelist_all` explicitly allows exposure. It is a value of a
+      the spell is never lent: no link gets it, not even from a
+      `Policies.whitelist_all` conduit (GitHub #569). It is a value of a
       spell only: a borrow can't ask for `block` (0.2.8371, GitHub #422).
 
     Registration:
@@ -43,7 +42,7 @@ class Permissions(StrEnum):
         is the load-bearing invariant: a contracted spell is never granted
         MORE than the spell's own local permission, so a peer can only ever
         receive a capability the owner already holds - unless the owner's
-        conduit is `whitelist_all`, which lends what is asked. `ContractTypes` labels
+        conduit is `whitelist_all`, which lends what is asked of any spell but a blocked one. `ContractTypes` labels
         which side of the relationship a `Detail` was written from, and
         `DetailReason` records whether the entry was a root grant or a
         transitive dependency pull.
@@ -63,7 +62,8 @@ class Permissions(StrEnum):
     AGENT_PURPOSE:
         access: public. Capability ceiling for a spell: read (resolve/inspect only), create
         (creation-capable, implies read), block (hard stop). Pass to Spellbook.bind(...). A
-        contract never grants more than the spell's own permission, except from a whitelist_all conduit.
+        contract never grants more than the spell's own permission, except from a whitelist_all conduit, which still
+        never lends a blocked spell.
     """
     read = "read"   # Allows read/resolve access only.
     create = "create" # Allows creation-capable use and implies read.
@@ -75,8 +75,7 @@ class Permissions(StrEnum):
         Name the permission that Melder asks for when it lends a spell by itself.
 
         A cluster's shares and a transfer's re-lends ask for the spell's own permission. A spell bound with
-        `block` is lent only by a `whitelist_all` conduit, which counts it as `create`, so `create` is asked
-        for it; under every other policy the ward refuses it, whatever is asked.
+        `block` is never lent (#569): `create` is asked for it all the same, and the ward refuses it.
 
         Args:
             own: The spell's own permission, a member or its value.

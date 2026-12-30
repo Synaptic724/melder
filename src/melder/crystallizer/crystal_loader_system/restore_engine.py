@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Tuple, Union, TYPE_CHECKING, cast
 
 from melder.aether.conduit.conduit_ward.contract.borrow_all_way import BorrowAllWay
+from melder.aether.conduit.conduit_ward.permissions.lending_rule import LendingRule
 from melder.aether.conduit.conduit_ward.permissions.permissions import Permissions
 from melder.aether.conduit.conduit_ward.policies.policies import Policies
 from melder.crystallizer.crystal_analysis.conduit_hierarchy import ConduitHierarchy
@@ -583,6 +584,7 @@ class RestoreEngine(Cleanable):
         "_live_books",
         "_live_conduits",
         "_held_policies",
+        "_held_blocks",
         "_build_lock",
         "_built_stack",
         "_scheduler",
@@ -707,6 +709,8 @@ class RestoreEngine(Cleanable):
         # Conduits conjured with `default` and the policy each takes once the links are back. Book units append
         # (a list's append is atomic); it is read after the last level.
         self._held_policies: List[Tuple[Conduit, str]] = []
+        # Blocks a load applies once every loan is back, as (book, a named version, whether on its index) (#569).
+        self._held_blocks: List[Tuple[Spellbook, Spell, bool]] = []
         # Build bookkeeping: append order IS teardown order, so the stack
         # is lock-serialized under the parallel driver. Each entry holds what
         # takes one built thing back. The lock is reentrant, because the
@@ -772,6 +776,7 @@ class RestoreEngine(Cleanable):
         del self._live_books
         del self._live_conduits
         del self._held_policies
+        del self._held_blocks
         del self._built_stack
         # Borrowed collaborator: dereferenced, never cleaned here.
         del self._scheduler
@@ -993,6 +998,8 @@ class RestoreEngine(Cleanable):
             self._replay_contracts()
             stage = "link_policies"
             self._apply_held_policies()
+            stage = "held_blocks"
+            self._apply_held_blocks()
         except Exception as error:
             self._report.mark_failed(stage)
             self._teardown_built()
@@ -1176,6 +1183,8 @@ class RestoreEngine(Cleanable):
                 raise
             stage = "link_policies"
             self._apply_held_policies()
+            stage = "held_blocks"
+            self._apply_held_blocks()
         except Exception as error:
             self._report.mark_failed(stage)
             self._teardown_built()
@@ -2429,6 +2438,79 @@ class RestoreEngine(Cleanable):
         self._report.map_identity(conduit_id, conduit._id)
         return conduit
 
+    @staticmethod
+    def _takes_no_contract(conduit: "Conduit") -> bool:
+        """
+        Whether a rebuilt conduit is `block_all` with nothing whitelisted, so that no link of it is replayed (#422,
+        #569).
+
+        Args:
+            conduit: The rebuilt conduit, its Book's rules applied.
+
+        Returns:
+            bool: True when a replayed link would be refused.
+        """
+        return conduit.policy is Policies.block_all and not conduit._conduit_ward._lends_something_whitelisted()
+
+    def _take_recorded_rules(
+            self, spellbook: "Spellbook", spell: "Spell", crystal: Dict[str, object],
+            index_payload: Dict[str, object],
+    ) -> None:
+        """
+        Give a replayed version the rules it was saved with (#569): a whitelist now, a block once the loans are back.
+
+        Contract:
+            - A whitelist goes on at once, so that a `block_all` lender links again and lends it.
+            - A block waits (`_apply_held_blocks`): the loans replay first, and the block then holds them back, as it
+              did when the world was saved.
+
+        Args:
+            spellbook: The rebuilt Book that owns the version.
+            spell: The replayed version.
+            crystal: Its custody payload.
+            index_payload: Its recorded index's payload.
+
+        Returns:
+            None.
+        """
+        for recorded, whole_index in (
+                (crystal.get("lending_rule"), False), (index_payload.get("lending_rule"), True),
+        ):
+            if recorded == LendingRule.whitelisted.value:
+                target = spell.spell_index if whole_index else spell
+                target._lending_rule = LendingRule.whitelisted
+                spellbook._record_lending_rules([spell], whole_index=whole_index)
+            elif recorded == LendingRule.blocked.value:
+                self._held_blocks.append((spellbook, spell, whole_index))
+
+    def _apply_held_blocks(self) -> None:
+        """
+        Block what the saved world had blocked, now that every link, cluster and loan is back (#569).
+
+        Contract:
+            - The last step of both load drivers: each loan of a blocked version is held back, so that taking the
+              block off gives it back.
+            - A recording world records each rule again.
+
+        Returns:
+            None.
+
+        Threading:
+            On the loading thread, after every level has run.
+        """
+        for spellbook, spell, whole_index in self._held_blocks:
+            index = spell.spell_index
+            target = index if whole_index else spell
+            target._lending_rule = LendingRule.blocked
+            spellbook._record_lending_rules([spell], whole_index=whole_index)
+            conduit = spellbook._conduit
+            if conduit is None:
+                continue
+            reached = [spell] if not whole_index else [
+                member for member in map(spellbook._get_owned_spell, index.spells_in_index()) if member is not None
+            ]
+            conduit._conduit_ward._apply_lending(reached)
+
     def _apply_held_policies(self) -> None:
         """
         Give each conduit the one-way policy it was saved with, once every link, cluster and loan is back.
@@ -2591,6 +2673,10 @@ class RestoreEngine(Cleanable):
             live_spell.spell_index._remember_recorded_classes(
                 self._indexes.get(recorded_index_id, {}).get("served_classes", [])
             )
+        if live_spell is not None:
+            self._take_recorded_rules(
+                spellbook, live_spell, crystal, self._indexes.get(recorded_index_id, {}),
+            )
 
     def _bind_one_staged(
             self,
@@ -2663,8 +2749,14 @@ class RestoreEngine(Cleanable):
         )
         self._map_spell_identity(spellbook_id, spell_id, new_spell_id)
         # The exact lookup (0.2.8253) answers the parked version itself.
-        self._record_binding_change(custody_key, crystal, spellbook.find_spell_by_spell_id(new_spell_id))
+        parked_spell = spellbook.find_spell_by_spell_id(new_spell_id)
+        self._record_binding_change(custody_key, crystal, parked_spell)
         self._report.record_built("spell_staged")
+        if parked_spell is not None:
+            index_id = self._index_id_for_member(spellbook_id, spell_id)
+            self._take_recorded_rules(
+                spellbook, parked_spell, crystal, {} if index_id is None else self._indexes.get(index_id, {}),
+            )
 
     def _enforce_selections(
             self,
@@ -2983,9 +3075,9 @@ class RestoreEngine(Cleanable):
                 ),
             )
             return
-        # A `block_all` conduit takes part in no contract (#422). A load is all-or-nothing, so a link that an
-        # older version let through is left out and named, rather than failing the whole load.
-        if initiator.policy is Policies.block_all or target.policy is Policies.block_all:
+        # A `block_all` conduit takes part in no contract (#422) unless it whitelists something (#569). A load is
+        # all-or-nothing, so a link that an older version let through is left out and named, rather than failing it.
+        if self._takes_no_contract(initiator) or self._takes_no_contract(target):
             self._report.add_shortfall(
                 "conduit", conduit_id,
                 "link_left_out_block_all: {0}".format(target_recorded_id),
@@ -3227,7 +3319,7 @@ class RestoreEngine(Cleanable):
                 "endpoint_not_rebuilt",
             )
             return
-        if side_a.policy is Policies.block_all or side_b.policy is Policies.block_all:
+        if self._takes_no_contract(side_a) or self._takes_no_contract(side_b):
             # The link of a `block_all` conduit was left out, so there is nothing to lend over (#422).
             self._report.add_shortfall("contract", contract_id, "contract_left_out_block_all")
             return

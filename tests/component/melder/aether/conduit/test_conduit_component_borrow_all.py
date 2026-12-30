@@ -127,13 +127,14 @@ def test_borrow_all_lends_every_spell_the_lender_has(way: str) -> None:
 
 
 @pytest.mark.parametrize("way", WAYS)
-def test_a_whitelist_all_lender_lends_its_blocked_spells_too(way: str) -> None:
-    """`whitelist_all` lends everything, for what the borrower asks."""
+def test_a_whitelist_all_lender_lends_everything_but_its_blocked_spells(way: str) -> None:
+    """`whitelist_all` lends everything for what the borrower asks, but never a blocked spell (#569)."""
     pair = Pair(f"white-{way}", Policies.whitelist_all)
 
     pair.borrow_all(way)
 
-    assert pair.borrower.meld("Hidden").version == 1
+    assert pair.borrower.meld("Readable").version == 1
+    assert refused(pair.borrower, "Hidden")
 
 
 @pytest.mark.parametrize("way", WAYS)

@@ -7,8 +7,8 @@ link, and what the conduit lends.
 | Policy | Starts a link | Is linked to | Borrows | Lends |
 | --- | --- | --- | --- | --- |
 | `default` | yes | yes | yes | by the spell's own permission |
-| `whitelist_all` | yes | yes | yes | every spell, for `create` or `read` |
-| `block_all` | no | no | no | nothing |
+| `whitelist_all` | yes | yes | yes | every spell that isn't blocked, for `create` or `read` |
+| `block_all` | no | only for what it whitelists | no | only what it whitelists |
 | `inbound_only` | no | yes | yes | by the spell's own permission |
 | `outbound_only` | yes | no | yes | by the spell's own permission |
 
@@ -16,8 +16,10 @@ Use the names or the enum members. `Policies` is a string enum, so `.value` is
 the name.
 
 `block` is a permission of a spell, not something that a borrower can ask for.
-Bind a spell with `block` to keep it in. Give a conduit `block_all` to keep it
-out of every contract: it then has no link and joins no cluster.
+Bind a spell with `block` to keep it in: no policy lends it. Give a conduit
+`block_all` to keep it out of every contract: it then has no link and joins no
+cluster, unless it [whitelists](../intermediate/permissions.md) spells, which it
+can then be linked for.
 
 ## Diagnose the refusal boundary
 

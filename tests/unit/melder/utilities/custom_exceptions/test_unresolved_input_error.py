@@ -105,6 +105,7 @@ def _consumer(consumer: type, pool: Dict[str, Any], *params: str) -> SimpleNames
         _spell_system_states=SimpleNamespace(get_local_topology=lambda index: topology),
         _spellbook=SimpleNamespace(
             _spell_id_pool=pool, _aetheric_frame=SimpleNamespace(_running_checks=RunningChecks()),
+            _held_back_contracted_spells={},
         ),
     )
 
@@ -228,7 +229,8 @@ def _waiting(*params: str) -> SimpleNamespace:
 def test_an_open_contract_is_named_as_written_with_its_key_and_both_ways_out() -> None:
     """The text names the contract, the Spellbook that lacks the provider, and what to do (0.2.8367, GitHub #532)."""
     error = UnresolvedInputError.for_unsupplied(
-        _waiting("greeter", "other"), ["other", "greeter"], SimpleNamespace(spell_name="Application"),
+        _waiting("greeter", "other"), ["other", "greeter"],
+        SimpleNamespace(spell_name="Application", _spellbook=SimpleNamespace(_held_back_contracted_spells={})),
     )
 
     assert (

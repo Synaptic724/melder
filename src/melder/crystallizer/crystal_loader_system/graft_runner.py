@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 if TYPE_CHECKING:
     from melder.aether.spellbook.bind.spell_index import SpellIndex
 
+from melder.aether.conduit.conduit_ward.permissions.lending_rule import LendingRule
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.crystallizer.crystals.spell_crystal import SpellCrystal
 from melder.crystallizer.persistence.record_version import RecordVersion
@@ -416,6 +417,7 @@ class GraftRunner(Cleanable):
                     selected_id
                 )
             )
+        index_rule = dict(self._record.get("index_payload", {})).get("lending_rule")
         new_spell_id = self._host_book.bind(
             spell=target,
             existence=str(crystal.get("existence_name", "unique")),
@@ -427,13 +429,44 @@ class GraftRunner(Cleanable):
             ) or None,
             profile=str(crystal.get("profile_family", "general")),
             resolvable=crystal.get("resolvable", True),
+            block_index=index_rule == LendingRule.blocked.value,
             **SpellCrystal.managed_bind_options(crystal),
         )
         live_spell = self._host_book.find_spell_by_spell_id(new_spell_id)
         live_index = (
             live_spell.spell_index if live_spell is not None else None
         )
+        if live_index is not None and index_rule == LendingRule.whitelisted.value:
+            live_index._lending_rule = LendingRule.whitelisted
+            self._host_book._record_lending_rules([live_spell], whole_index=True)
+        self._carry_rule(new_spell_id, crystal)
         return live_index, 1
+
+    def _carry_rule(self, spell_id: str, crystal: Dict[str, object]) -> None:
+        """
+        Put a grafted version's saved lending rule on the version bound here (#569), and bring its loans in line.
+
+        Args:
+            spell_id: The id it was bound under here.
+            crystal: Its recorded payload.
+
+        Returns:
+            None.
+
+        Raises:
+            ValueError: When the record names a rule that doesn't exist.
+        """
+        recorded = crystal.get("lending_rule")
+        if recorded is None:
+            return
+        spell = self._host_book.find_spell_by_spell_id(spell_id)
+        if spell is None:
+            return
+        spell._lending_rule = LendingRule(str(recorded))
+        self._host_book._record_lending_rules([spell], whole_index=False)
+        conduit = self._host_book._conduit
+        if conduit is not None:
+            conduit._conduit_ward._apply_lending([spell])
 
     def _park_members(
             self,
@@ -479,7 +512,7 @@ class GraftRunner(Cleanable):
                     "reason": "anchor_index_unresolvable_member_skipped",
                 })
                 continue
-            host_conduit.bind_inactive(
+            parked_id = host_conduit.bind_inactive(
                 spell=target,
                 spell_index=anchor_index,
                 existence=str(crystal.get("existence_name", "unique")),
@@ -491,6 +524,7 @@ class GraftRunner(Cleanable):
                 resolvable=crystal.get("resolvable", True),
                 **SpellCrystal.managed_bind_options(crystal),
             )
+            self._carry_rule(parked_id, crystal)
             parked += 1
         return parked
 
@@ -593,6 +627,7 @@ class GraftRunner(Cleanable):
                 resolvable=crystal.get("resolvable", True),
                 **SpellCrystal.managed_bind_options(crystal),
             )
+            self._carry_rule(new_spell_id, crystal)
             if spell_id == str(selected_id):
                 live_selected_id = new_spell_id
             parked += 1

@@ -5,6 +5,7 @@ from types import TracebackType
 from typing import TYPE_CHECKING, Any, Optional, Dict, Tuple, ClassVar, List, Union
 
 # Melder Imports
+from melder.aether.conduit.conduit_ward.permissions.lending_rule import LendingRule
 from melder.aether.spellbook.spellframe_kind.spellframe_kind import SpellframeKind
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.helpers.general_helpers import SpellInputUtils
@@ -104,6 +105,7 @@ class SpellIndex(Cleanable):
         "_binding_signature",  # (kind, frame_key, binding_key) of the first version's binding, or None.
         "_binding_text",       # That binding as a sentence for refusals, or None.
         "_served_classes",     # Identity to name of each class its versions answer for (`remember_classes_of`).
+        "_lending_rule",       # What the owner says about lending this index: None, blocked or whitelisted (#569).
     )
 
     def __init__(
@@ -164,6 +166,8 @@ class SpellIndex(Cleanable):
         # What the versions of this index answer for, each identity with the class's lowercased name: owned here,
         # grown by `remember_classes_of`, never shrunk.
         self._served_classes: Dict[Union[Tuple[str, str], weakref.ReferenceType[type]], str] = {}
+        # What the owner says about lending every version of this index; a version's own rule beats it (#569, D94).
+        self._lending_rule: Optional[LendingRule] = None
 
     @classmethod
     def for_binding(
@@ -328,6 +332,8 @@ class SpellIndex(Cleanable):
             self._served_classes.clear()
             del self._served_classes
             del self._selected_spell_id
+            # Kept as None rather than deleted: the lending gate may read it of an index that has just ended.
+            self._lending_rule = None
 
     # ------------------------------------------------------------
     # Core API

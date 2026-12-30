@@ -152,16 +152,17 @@ def test_a_later_version_needs_a_permission_big_enough_for_the_link(
     assert on_loan(link.borrower, link.lender) == ([1, 2] if handed_over else [1])
 
 
-def test_a_whitelist_all_lender_still_hands_over_everything() -> None:
-    """`whitelist_all` lends a blocked version too."""
+def test_a_whitelist_all_lender_hands_over_no_blocked_version() -> None:
+    """`whitelist_all` lends every version but a blocked one (#569, D94)."""
     link = Link("whitelist", Policies.whitelist_all)
     link.borrow_index()
     blocked = link.add_version(2, "block")
 
     link.notch(blocked)
 
-    assert melded(link.borrower) == 2
-    assert on_loan(link.borrower, link.lender) == [1, 2]
+    with pytest.raises(KeyError, match="block"):
+        link.borrower.meld("Thing")
+    assert on_loan(link.borrower, link.lender) == [1]
 
 
 def test_taking_an_index_whose_active_version_is_blocked_is_refused() -> None:
@@ -228,10 +229,10 @@ def test_index_borrowers_are_told_of_a_version_bound_through_the_book() -> None:
 
 
 def test_a_copy_that_a_later_policy_let_through_goes_back_too() -> None:
-    """A version kept out at its bind, given at a notch once the lender is `whitelist_all`, is a loan like any."""
+    """A `read` version kept out at its bind, given at a notch once the lender is `whitelist_all`, is a loan."""
     link = Link("policy-later")
     link.borrow_index()
-    blocked = link.add_version(2, "block")
+    blocked = link.add_version(2, "read")
     link.lender.set_new_policy(Policies.whitelist_all)
     link.notch(blocked)
     assert melded(link.borrower) == 2

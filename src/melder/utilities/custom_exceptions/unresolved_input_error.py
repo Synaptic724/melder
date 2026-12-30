@@ -370,6 +370,7 @@ class UnresolvedInputError(MeldExecutionError):
         param_name = first.param_name
         default = cls._constructor_descriptor(spell, first)
         candidates: List[Dict[str, Optional[str]]] = []
+        asked: Optional[type] = None
         if first.socket_kind is SocketKind.OVERRIDE_REQUIRED:
             expected_type = (
                 cls._address_name(default) if default is not None else cls._constructor_expected_type(spell, first)
@@ -401,6 +402,7 @@ class UnresolvedInputError(MeldExecutionError):
                 namesakes = cls._namesakes(spell, asked)
                 if namesakes:
                     message = cls._another_class_message(consumer, param_name, asked, namesakes)
+        message += cls._held_back_note(melded, default, asked)
         if len(missing) > 1:
             others = ", ".join(repr(socket.param_name) for socket in missing[1:])
             message += f" Also not supplied: {others}."
@@ -418,6 +420,32 @@ class UnresolvedInputError(MeldExecutionError):
                 candidate["spell_id"] for candidate in candidates if candidate["spell_id"] is not None
             )),
         )
+
+    @staticmethod
+    def _held_back_note(melded: "Spell", default: object, asked: Optional[type]) -> str:
+        """
+        Say when what is missing is on loan here but its lender blocks it now (#569).
+
+        Contract:
+            - Looks only at the copies the melded spell's Book holds back: a `SpellContract` default by its address,
+              a `SpellMap` default or an annotation by the class it names.
+            - Pure lookup; reads snapshots of the held-back maps.
+
+        Args:
+            melded: The spell whose meld builds the consumer; its Book is the borrower.
+            default: The missing parameter's default, or None.
+            asked: The class its annotation names, or None.
+
+        Returns:
+            str: A sentence to add, or "" when nothing held back answers.
+        """
+        key = default.canonical_key if isinstance(default, SpellContract) else None
+        wanted = default.spell if isinstance(default, SpellMap) and isinstance(default.spell, type) else asked
+        for held_copies in list(melded._spellbook._held_back_contracted_spells.values()):
+            for held in list(held_copies.values()):
+                if (key is not None and held._key == key) or (wanted is not None and held.spell is wanted):
+                    return f" '{held.spell_name}' is on loan here, but its lender blocks it now."
+        return ""
 
     @staticmethod
     def _class_lookup_message(

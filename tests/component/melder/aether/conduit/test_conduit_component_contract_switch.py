@@ -55,6 +55,14 @@ CALLS = {
     "borrow_all_indexes": lambda b, o: b.borrow_all_indexes(conduit=o),
     "borrow_all_spell_ids": lambda b, o: b.borrow_all_spell_ids(conduit=o),
     "stop_borrowing_all": lambda b, o: b.stop_borrowing_all(conduit=o),
+    "block_spells": lambda b, o: o.block_spells(spell_ids=[spell_id_of(o, "Thing")]),
+    "unblock_spells": lambda b, o: o.unblock_spells(spell_ids=[spell_id_of(o, "Thing")]),
+    "block_spell_index": lambda b, o: o.block_spell_index(spell_id=spell_id_of(o, "Thing")),
+    "unblock_spell_index": lambda b, o: o.unblock_spell_index(spell_id=spell_id_of(o, "Thing")),
+    "whitelist_spells": lambda b, o: o.whitelist_spells(spell_ids=[spell_id_of(o, "Thing")]),
+    "unwhitelist_spells": lambda b, o: o.unwhitelist_spells(spell_ids=[spell_id_of(o, "Thing")]),
+    "whitelist_spell_index": lambda b, o: o.whitelist_spell_index(spell_id=spell_id_of(o, "Thing")),
+    "unwhitelist_spell_index": lambda b, o: o.unwhitelist_spell_index(spell_id=spell_id_of(o, "Thing")),
 }
 
 

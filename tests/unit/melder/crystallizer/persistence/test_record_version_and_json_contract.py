@@ -66,7 +66,7 @@ def test_record_version_stamp_and_gate():
     instruction. A major below 5 is refused too (next test).
     """
     stamped = RecordVersion.stamp({"anything": 1})
-    assert stamped[RecordVersion.KEY] == RecordVersion.CURRENT == "6.1.0"
+    assert stamped[RecordVersion.KEY] == RecordVersion.CURRENT == "6.2.0"
 
     RecordVersion.check_readable(stamped, "self-stamped artifact")
     RecordVersion.check_readable(
