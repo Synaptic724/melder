@@ -27,7 +27,7 @@
     They stay with what they built. When the object is there already, the meld is refused, because it can't be built
     again (*recovered*).
   - A check that is owed runs before anything is built (*published*). Its result doesn't depend on who melds first
-    (*proposed*). *Not kept today* for a borrowed spell (canvas 1).
+    (*proposed*). Kept for a borrowed spell since 0.2.8390 (#580).
   - What a constructor needs and nobody provides is said before anything is built (*published*).
   - Looking builds nothing: `has_live_creation` and `describe_live_creation_status` only say what is there
     (*published*). `meld_existing_spell` gives out what is there, or raises (the owner, 2026-04-12). *Not kept
@@ -144,7 +144,8 @@ checked it.
      first, what the constructor needs isn't in its Book, and its meld says that nothing provides it. Both share the
      result, so the owner's next meld then says the same, although everything is there. The later steps of the check
      use the owner's Book, and so does the check of whatever the spell builds on. A case: a lender notches something
-     that a lent class needs, and then the borrower melds that class. *From reading, not run.*
+     that a lent class needs, and then the borrower melds that class. *From reading, not run.* *Repaired in 0.2.8390
+     (added 2026-12-30, #580).*
   2. **`meld(TheClass)` goes by the name of the class** (#408). Another class with that name is given out just the
      same. D53 has decided it, and it isn't built yet. *Run by melder_0 on 2026-12-24.*
   3. **One question never gets a yes.** Before it checks a spell, a meld asks change control whether the spell is

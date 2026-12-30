@@ -78,7 +78,8 @@ What the part has to do stands in its design patch, which is a draft: `component
      first, what the constructor needs isn't in its Book, and its meld says that nothing provides it. Both share the
      result, so the owner's next meld then says the same, although everything is there. The later steps of the check
      use the owner's Book, and so does the check of whatever the spell builds on. A case: a lender notches something
-     that a lent class needs, and then the borrower melds that class. *From reading, not run.*
+     that a lent class needs, and then the borrower melds that class. *From reading, not run.* *Repaired in 0.2.8390
+     (added 2026-12-30, #580).*
   2. **`meld(TheClass)` goes by the name of the class** (#408). Another class with that name is given out just the
      same. D53 has decided it, and it isn't built yet. *Run by melder_0 on 2026-12-24.*
   3. **One question never gets a yes.** Before it checks a spell, a meld asks change control whether the spell is

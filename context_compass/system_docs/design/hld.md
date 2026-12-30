@@ -3,7 +3,7 @@
 
 # Melder: high-level design
 
-**Signed off:** Not yet. This is a draft. It's draft 55, of 2026-12-30.
+**Signed off:** Not yet. This is a draft. It's draft 56, of 2026-12-30.
 
 It is worked back from what is there: the README, the docs, the published design in `architecture_and_design/`, the
 release notes, and the owner's dated decisions on the tickets. It describes Melder at source 0.2.8346.
@@ -73,7 +73,7 @@ pip along. The license is Apache 2.0.
 | Document control | Value |
 | --- | --- |
 | Scope | The whole of Melder, at source 0.2.8346 |
-| Status | Draft 55. Not signed off |
+| Status | Draft 56. Not signed off |
 | Prepared and maintained by | melder_architect |
 | Who decides | The owner: what is promised, and what it is for. The architect: how a promise is kept |
 | Record | Design session #398, plan #397 |
@@ -462,8 +462,7 @@ it has what it knows and what it decides.
 27. Two different objects of Python's library or of an installed package that look alike count as the same
     spell. So the second one can't be bound, also under another name (#462). A package installed while the
     program runs, sharing its first name with one there before, counts from the next start (#525).
-28. After a change at the lender, a borrowed spell can lose what it builds on, for the lender, too. It happens when
-    the borrower melds it first (canvas of Meld, 1).
+28. Repaired in 0.2.8390 (#580).
 29. Beside other threads, a few calls can fail or wait forever: `cleanup_spell` while a linked root ends (#415),
     a bind beside `validate_resolution()` (#503), a first meld beside it (#502), and, by reading, a meld by name
     while a link comes or goes (canvas of Meld, 5).
@@ -628,3 +627,4 @@ what stands as "not kept today" comes from the tickets, and the architect hasn't
   owner signed off what a lender blocks and whitelists, the narrower setting winning (D94, #569).
 - 2026-12-30, draft 54, melder_architect: a changed link policy is saved (0.2.8387, #575).
 - 2026-12-30, draft 55, melder_architect: the owner signed off a cluster that shares everything (D95, D96, #518).
+- 2026-12-30, draft 56, melder_architect: a borrowed spell's owed check reads its owner's Book (0.2.8390, #580).
