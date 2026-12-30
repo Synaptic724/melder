@@ -16,7 +16,7 @@ All of these are new statements under "Promises". No line that is there today ch
 | # | It will say | Whose |
 | --- | --- | --- |
 | 1 | A borrower can **borrow all** from a conduit that it's linked to: every spell that the lender has, and every spell that it gets later. The borrower asks. A lender can't switch it on. There are two ways, as for one spell: borrow all **indexes**, which the guides tell people to use, or borrow all **spell ids** (D33). | the owner |
-| 2 | Borrow all gives what asking for each spell would give. A spell that the lender blocks stays out. A lender that is `whitelist_all` lends its blocked spells as well, as today. | the owner |
+| 2 | Borrow all gives what asking for each spell would give. A spell that the lender blocks stays out, also as one version inside a borrowed index. A lender that is `whitelist_all` lends its blocked spells as well, as today. | the owner |
 | 3 | Each spell comes with the permission that was asked for, or with its own when that one is lower. | *proposed* |
 | 4 | With indexes, a borrowed spell follows its notches: the borrower gets the new version (D33). With spell ids, the borrower keeps exactly the versions that it got: after a notch, that version is inactive, and a meld of it is refused, as with one borrowed id today. | indexes: the owner; ids after a notch: *proposed* |
 | 5 | Only what the lender owns is lent, not what it has borrowed itself. | *proposed* |
