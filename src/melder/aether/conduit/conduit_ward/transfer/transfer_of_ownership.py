@@ -720,7 +720,8 @@ class TransferOfOwnership(Cleanable):
         4. reconcile conduit-owned creations and contracts/clusters: with
            `force_unshare` every loan of the spell ends, an index loan's and a
            parked version's too (#557); without it every loan moves to the new
-           owner, and a cluster lends from the new owner (#552)
+           owner. In both modes what a cluster lent is taken back and lent
+           again from the new owner, when that one is a member (#552, #559)
         5. look up which conduits the transfer concerns, while everything can
            still be taken back
         6. move the dependencies along, or mark them dirty. Each one moves with a
@@ -769,7 +770,7 @@ class TransferOfOwnership(Cleanable):
             # The target's own loan of the spell ends before the flip, in both modes: it is going to own the spell
             # (#552). The link it may take with it is noted first, for a cluster that lends back to the old owner.
             with SafeGuard(self.source_conduit._lock, self.target_conduit._lock):
-                old_owner_link = None if self.force_unshare else self._link_from_old_owner()
+                old_owner_link = self._link_from_old_owner()
                 self._unshare_target_conduit_contract(spell_obj)
 
             # Minimal critical section: flip registry + spellbooks
@@ -792,8 +793,10 @@ class TransferOfOwnership(Cleanable):
             else:
                 self._teardown_creations(spell_obj)
 
-            # Contracts/clusters: end the loans, or move them to the new owner.
+            # Contracts/clusters: end the loans, or move them to the new owner. What a cluster lent is taken back
+            # before the default ends the loans, and lent from the new owner after, in both modes (#559).
             if self.force_unshare:
+                cluster_shares = self._take_back_cluster_shares(spell_obj)
                 self._end_index_loans(summary["borrowers"], spell_obj)
                 for version in spell_obj.spell_index.spells_in_index():
                     self._unshare_everywhere(
@@ -802,7 +805,8 @@ class TransferOfOwnership(Cleanable):
                     )
             else:
                 self._repoint_borrowers(summary["borrowers"], spell_obj)
-                self._move_cluster_loans(spell_obj, summary, old_owner_link)
+                cluster_shares = self._take_back_cluster_shares(spell_obj)
+            self._lend_cluster_shares(spell_obj, summary, cluster_shares, old_owner_link)
 
             # Who is concerned is looked up before the dependencies move. The look goes over every root of the frame,
             # and can fail. Once the dependencies have moved, nothing can be taken back any more (GitHub #546).
@@ -2586,8 +2590,9 @@ class TransferOfOwnership(Cleanable):
         that can rebuild the prior contract surface if the transfer fails: what
         the borrower has is read before it is taken (`_describe_share`), and given
         back after the ownership is undone (`_register_share_restore`).
-        Cluster borrowers are treated as already covered by the underlying
-        contract removals.
+        What a cluster lent has been taken back before, and is lent from the new
+        owner afterwards (`_take_back_cluster_shares`, `_lend_cluster_shares`;
+        #559).
 
         Best-effort for each borrower: one whose share can't be read or removed -
         a root that is ending meanwhile - doesn't stop the transfer or the others.
@@ -2687,7 +2692,8 @@ class TransferOfOwnership(Cleanable):
                     except Exception:  # best-effort, as the docstring says: this contract alone is passed over
                         continue
             elif b["type"] == "cluster":
-                # Cluster shares will be handled by contract removals above; nothing additional here
+                # What a cluster lent has been taken back before (`_take_back_cluster_shares`), and is lent from the
+                # new owner after (#559); the contract walk above ends the loans made by hand.
                 continue
 
     def _borrowing_contracts(
@@ -2732,7 +2738,7 @@ class TransferOfOwnership(Cleanable):
         This is the continuity-preserving alternative to `_unshare_everywhere` (`force_unshare=False`). Each loan is
         taken off the old owner and lent from the new one over a link in the same direction, with the same permission
         and reason; a parked version is held as exactly that version (#552). What a cluster lent is left to
-        `_move_cluster_loans`. Objects that a borrower has built stay where they are.
+        `_take_back_cluster_shares` and `_lend_cluster_shares`. Objects that a borrower has built stay where they are.
 
         Contract:
             - A loan that can't be moved fails the transfer, which gives every loan back. Preflight has refused the
@@ -3023,17 +3029,57 @@ class TransferOfOwnership(Cleanable):
             return None
         return self.source_conduit._id in self.target_conduit._conduit_ward._initiated_index
 
-    def _move_cluster_loans(
-            self, spell_obj: Spell, summary: Dict[str, Any], old_owner_link: Optional[bool],
-    ) -> None:
+    def _take_back_cluster_shares(
+            self, spell_obj: Spell,
+    ) -> List[Tuple[ConduitCluster, Dict[str, Tuple[Conduit, bool]]]]:
         """
-        Take back what a cluster lent of the index, and have it lend from the new owner when that is a member (#552).
+        Take back what every cluster of the old owner lent of the index, and take the old owner off its list.
 
         Contract:
-            - The old owner leaves the cluster's list of what it shares.
-            - When the new owner is a member, the cluster lends from it at once, through the wards, under this
-              transfer's claim: the members that held the spell, and the old owner, are linked with the new owner in the
-              direction of their old link; any other member is lent to over the link it has.
+            - Runs before the default ends the loans made by hand, and after the keeping mode has moved them, so that
+              only the cluster's own loans are left to take back (#552, #559).
+            - `_lend_cluster_shares` lends each again from the new owner afterward. Lending earlier would be undone by
+              the default's ending, which takes every loan that the old owner's contracts carry of the spell.
+
+        Args:
+            spell_obj: The moved spell.
+
+        Returns:
+            List[Tuple[ConduitCluster, Dict[str, Tuple[Conduit, bool]]]]: Each cluster that shared the index, with what
+            `_take_back_cluster_loans` returned for it.
+
+        Raises:
+            RuntimeError: When a cluster's loan can't be taken back.
+        """
+        self.check_cleaned()
+        source_id = self.source_conduit._id
+        index = spell_obj.spell_index
+        cloud = self._get_source_conduit_cloud()
+        taken: List[Tuple[ConduitCluster, Dict[str, Tuple[Conduit, bool]]]] = []
+        for name in cloud.get_clusters_for_conduit(source_id):
+            cluster = cloud.get_cluster(name)
+            if index not in cluster.get_shared_spells().get(source_id, set()):
+                continue
+            held = self._take_back_cluster_loans(cluster, spell_obj)
+            cluster.remove_shared_spell(source_id, index)
+            taken.append((cluster, held))
+        return taken
+
+    def _lend_cluster_shares(
+            self,
+            spell_obj: Spell,
+            summary: Dict[str, Any],
+            taken: List[Tuple[ConduitCluster, Dict[str, Tuple[Conduit, bool]]]],
+            old_owner_link: Optional[bool],
+    ) -> None:
+        """
+        Have each cluster that shared the index lend it from the new owner, when that is a member (#552, #559).
+
+        Contract:
+            - In both modes: a cluster's loan follows the spell, whatever happens to the loans made by hand.
+            - When the new owner is a member, the cluster lists it and lends from it at once, through the wards, under
+              this transfer's claim: the members that held the spell, and the old owner, are linked with the new owner
+              in the direction of their old link; any other member is lent to over the link it has.
             - `summary["cluster_members_without_it"]` gets every member that doesn't have it from the new owner
               afterwards: those that lose it when the new owner is no member, those that the cluster couldn't lend to
               when it is one.
@@ -3041,25 +3087,17 @@ class TransferOfOwnership(Cleanable):
         Args:
             spell_obj: The moved spell.
             summary: The transfer's plan, which the report is made from.
+            taken: What `_take_back_cluster_shares` returned.
             old_owner_link: What `_link_from_old_owner` found.
-
-        Raises:
-            RuntimeError: When a cluster's loan can't be taken back.
         """
         self.check_cleaned()
-        source, target = self.source_conduit, self.target_conduit
+        target_id = self.target_conduit._id
         index = spell_obj.spell_index
-        cloud = self._get_source_conduit_cloud()
         without: Set[str] = set()
-        for name in cloud.get_clusters_for_conduit(source._id):
-            cluster = cloud.get_cluster(name)
-            if index not in cluster.get_shared_spells().get(source._id, set()):
-                continue
-            held = self._take_back_cluster_loans(cluster, spell_obj)
-            cluster.remove_shared_spell(source._id, index)
-            if target._id in cluster.get_members():
-                cluster.add_shared_spell(target._id, index)
-                self._register_rollback(partial(cluster.remove_shared_spell, target._id, index))
+        for cluster, held in taken:
+            if target_id in cluster.get_members():
+                cluster.add_shared_spell(target_id, index)
+                self._register_rollback(partial(cluster.remove_shared_spell, target_id, index))
                 without.update(self._lend_from_new_owner(cluster, spell_obj, held, old_owner_link))
                 continue
             without.update(

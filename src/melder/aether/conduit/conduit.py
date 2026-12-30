@@ -4718,18 +4718,21 @@ class Conduit(Cleanable):
               needs (a meld that must build the spell without them raises
               `UnresolvedInputError` naming each missing input) and melds its
               own version, while this conduit cleans up its own scope.
-            - What borrowers get (#552, #557). With `force_unshare=True` every
-              loan of the spell ends: a version's, a parked version's and a loan
-              of the whole index. With `force_unshare=False` each borrower holds
-              it from the target afterward, with the same permission, over a
-              link in the same direction; a borrower that the target couldn't
+            - What borrowers get (#552, #557, #559). With `force_unshare=True`
+              every loan made by hand ends: a version's, a parked version's and a
+              loan of the whole index. With `force_unshare=False` each borrower
+              holds it from the target afterward, with the same permission, over
+              a link in the same direction; a borrower that the target couldn't
               lend to (a `block_all` target, or a link that the policies refuse)
-              refuses the transfer before anything changes. A cluster lends it
-              from the target when the target is a member, and otherwise its
-              members no longer have it; the report's
-              `cluster_members_without_it` names those that don't have it. The
-              objects that borrowers built stay. In both modes the target keeps
-              no loan of its own spell.
+              refuses the transfer before anything changes.
+            - A cluster's loan follows the spell in both modes: the cluster lends
+              it from the target when the target is a member, listing it as who
+              shares it, and otherwise its members no longer have it. The report's
+              `cluster_members_without_it` names those that don't have it; a
+              member that the cluster can't lend to is named there and refuses
+              nothing.
+            - The target keeps no loan of its own spell, and the objects that
+              borrowers built stay.
             - With `include_dependencies`, each direct dependency this conduit
               owns is transferred with the same options.
             - Source and target live in one aetheric frame. A transfer to a
@@ -4781,15 +4784,14 @@ class Conduit(Cleanable):
                 this conduit owns, with the same options, so the target
                 receives those spells (and, with `move_creations`, their
                 instances) instead of depending on this conduit for them.
-            force_unshare: True (the default) ends every borrower's loan of the spell; False moves each loan to the
-                target (see above).
+            force_unshare: True (the default) ends every loan of the spell made by hand; False moves each to the
+                target. What a cluster lends follows the spell in both modes (see above).
             invalidate_after_transfer: If True, mark the moved SpellIndex dirty after transfer.
             mark_dependencies_dirty: If True, mark the dependencies' indexes dirty (even if not moved).
 
         Returns:
             dict: Preflight summary of the transfer plan, with `cluster_members_without_it`: the conduit ids of the
-            cluster members that don't have the spell from the new owner (empty with `force_unshare=True`, whose loans
-            all end).
+            cluster members that don't have the spell from the new owner.
 
         Raises:
             RuntimeError: When this conduit is cleaned or not a normal root,

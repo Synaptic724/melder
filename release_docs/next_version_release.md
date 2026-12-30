@@ -1,4 +1,4 @@
-# Melder 0.2.8374
+# Melder 0.2.8375
 
 **Unreleased**
 
@@ -983,8 +983,10 @@ stays (GitHub issues #552 and #557).
 - A transfer that keeps the loans is now **refused** when the new owner couldn't lend to a borrower (the new owner is
   `block_all`, or the policies refuse the link). The error names each such borrower, and nothing has changed. Transfer
   with `force_unshare=True` to end the loans instead.
-- With `force_unshare=False` a cluster lends the spell again from the new owner when that one is a member; otherwise
-  its members no longer have it. The report's new `cluster_members_without_it` names those that don't.
+- A cluster's loan follows the spell in both modes: the cluster lends it again from the new owner when that one is a
+  member, and lists it as who shares it; otherwise its members no longer have it. The report's new
+  `cluster_members_without_it` names those that don't. Until now the default left the old owner on the cluster's list
+  and took the spell from the members until they joined again (GitHub issue #559).
 - The default, `force_unshare=True`, now also ends loans of a whole index and of a parked version. Their borrowers
   kept them until now, and their melds raised an `AttributeError` once the new owner had disposed the spell.
 - In both modes the new owner keeps no loan of its own spell.
@@ -1017,7 +1019,7 @@ read once it's conjured, and at the end of each later bind window.
 ## Packaging and documentation
 
 The guide "Named conduits, ownership transfer, and severing" and the docstring of
-`Conduit.transfer_spell_ownership` say what borrowers get (GitHub issues #552 and #557).
+`Conduit.transfer_spell_ownership` say what borrowers get (GitHub issues #552, #557 and #559).
 
 The docstrings of the internal `TransferOfOwnership`, `Incident`, `ConduitWard`, `CachingSystem` and
 `ManagedSpellQuantity`, and of `Conduit.scan`, say who ends what: the helpers of a transfer and of a scan end with the
