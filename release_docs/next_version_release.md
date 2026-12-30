@@ -1,4 +1,4 @@
-# Melder 0.2.8393
+# Melder 0.2.8394
 
 **Unreleased**
 
@@ -1253,6 +1253,13 @@ links. While another thread linked or cut a link of the same conduit, that could
 size during iteration`; in a trial of 3,000 links and cuts beside melds, it did 170 times (GitHub issue #589). A meld
 that has found its spell once doesn't look again, and its time is unchanged.
 
+## A refused meld names every missing input at once
+
+A class without dependencies that lacked both an input that nothing provides and a definition-only one was told of
+them one meld after the other. Now the first refusal names both, in the order of the constructor, as it already did for
+a class with dependencies. The same holds for an open `SpellContract` or a `SpellMap` beside a definition asked by
+annotation. Only the error changes: a meld that builds runs nothing more (GitHub issue #578).
+
 ## Packaging and documentation
 
 The guides "Link, pull, and choose permissions", "Registration" and "Overrides" say all of the above.
@@ -1379,4 +1386,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, the Crystallizer's
 `ModuleFinder`, `BorrowAllWay`, `LendingRule` and `ChangeLendingTransactionStrategy` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8393.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8394.

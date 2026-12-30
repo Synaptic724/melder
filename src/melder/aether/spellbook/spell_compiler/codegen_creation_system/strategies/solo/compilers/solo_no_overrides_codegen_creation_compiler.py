@@ -269,6 +269,8 @@ def _call_target_for(spell: Any) -> Callable[..., Any]:
         - Unresolved inputs, contracts and definitions asked through a SpellMap are
           checked before the call: any left out raises
           `UnresolvedInputError.for_unsupplied` without calling the constructor.
+          The error names every input that's left out, the definitions asked by
+          annotation included (#578).
         - Definitions asked by annotation are checked when the call raises
           TypeError: one left out turns it into that error, chained from it; any
           other exception, and a TypeError with all of them supplied, propagates
@@ -299,6 +301,8 @@ def _missing_input_checks(spell: Any) -> Tuple[Callable[..., Any], Tuple[Tuple[s
         The part of `_call_target_for` that both solo lanes share. The check before
         the call wraps the class. The definitions asked by annotation are returned
         for a check after a failure, which each lane places where it costs nothing.
+        The check before the call gets them too, only to name them with the rest
+        when it refuses (#578).
 
     Args:
         spell: The root spell the solo executor constructs.
@@ -334,7 +338,7 @@ def _missing_input_checks(spell: Any) -> Tuple[Callable[..., Any], Tuple[Tuple[s
             else:
                 after.append(slot(socket))
     if before:
-        call_target = _checked_before_the_call(spell, call_target, tuple(before))
+        call_target = _checked_before_the_call(spell, call_target, tuple(before), tuple(before + after))
     return call_target, tuple(after)
 
 
@@ -360,14 +364,21 @@ def _checked_before_the_call(
         spell: Any,
         call_target: Callable[..., Any],
         sockets: Tuple[Tuple[str, Optional[int]], ...],
+        named: Tuple[Tuple[str, Optional[int]], ...],
 ) -> Callable[..., Any]:
     """
     A call target that refuses a missing input without calling the constructor.
 
+    Contract:
+        - Only `sockets` decide whether the call goes ahead. When it doesn't, the error names every input of
+          `named` that's left out, so a caller learns of all of them at once (#578).
+        - A call that goes ahead looks at `sockets` alone.
+
     Args:
         spell: The consumer, for the error.
         call_target: What to call when every socket is supplied.
-        sockets: The sockets to check.
+        sockets: The sockets to check, each as its name and its position or None.
+        named: Every input that Melder can't fill, as `sockets` are given; `sockets` are among them.
 
     Returns:
         Callable[..., Any]: The checked target.
@@ -375,15 +386,14 @@ def _checked_before_the_call(
 
     def decided_call_target(*args: Any, **kwargs: Any) -> Any:
         """
-        Call the spell only when every unresolved input is supplied.
+        Call the spell only when every checked input is supplied.
 
         Raises:
-            UnresolvedInputError: An unresolved input is neither among `kwargs`
-                nor covered by a positional argument; nothing was constructed.
+            UnresolvedInputError: A checked input is neither among `kwargs` nor
+                covered by a positional argument; nothing was constructed.
         """
-        missing = _left_out(sockets, len(args), kwargs)
-        if missing:
-            raise UnresolvedInputError.for_unsupplied(spell, missing)
+        if _left_out(sockets, len(args), kwargs):
+            raise UnresolvedInputError.for_unsupplied(spell, _left_out(named, len(args), kwargs))
         return call_target(*args, **kwargs)
 
     return decided_call_target

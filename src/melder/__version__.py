@@ -9,4 +9,4 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8393"
+__version__ = "0.2.8394"

@@ -5,6 +5,9 @@ A class bound with `resolvable=False` is never built, so a constructor that asks
 `SpellMap`, and gets no value raises `UnresolvedInputError` naming the parameter and the class. Before, the annotation
 form raised Python's bare `TypeError` and the `SpellMap` form handed the constructor the `SpellMap` itself. A plain
 default, a supplied value and every other constructor error are as before.
+
+A refusal names every input that nobody supplies, of every kind, in the constructor's order (#578). Before, a solo
+root named the definitions asked by annotation only once nothing else was missing.
 """
 import marshal
 from collections.abc import Iterator
@@ -14,6 +17,7 @@ import pytest
 
 from melder.aether.aether import Aether
 from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
 from melder.aether.conduit.meld.contracts.spell_map import SpellMap
 from melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.manifest_creation_cache import (
     build_package,
@@ -96,8 +100,14 @@ def runtime_book() -> Iterator[Spellbook]:
         Conduit._aether = aether
 
 
-def _runtime(book: Spellbook, consumer: type, family: str, cached: bool) -> tuple[Conduit, str]:
-    """Bind the definition and the consumer in the family asked for, and reinstall its cached package."""
+def _runtime(
+    book: Spellbook, consumer: type, family: str, cached: bool, dynamic: bool = False,
+) -> tuple[Conduit, str]:
+    """
+    Bind the definition and the consumer in the family asked for, and reinstall its cached package.
+
+    A consumer with a SpellContract needs a dynamic world.
+    """
     book.bind(spell=Definition, existence="unique", resolvable=False)
     root_id = book.bind(spell=consumer, existence="many")
     if family != "solo":
@@ -111,7 +121,7 @@ def _runtime(book: Spellbook, consumer: type, family: str, cached: bool) -> tupl
                 self.child = child
 
         root_id = book.bind(spell=Outer, existence="many")
-    conduit = book.conjure()
+    conduit = book.conjure(dynamic=dynamic)
     root = book._spells_by_id[root_id]
     package = build_package(root)
     if cached:
@@ -273,7 +283,7 @@ class NeedsAnUnboundToo:
 
 @pytest.mark.parametrize("family", FAMILIES)
 def test_missing_inputs_of_both_kinds_are_each_named(runtime_book: Spellbook, family: str) -> None:
-    """The unregistered input is named first, and the definition once that one is supplied."""
+    """The unregistered input is named first; with it supplied, the definition is still named."""
     conduit, root_id = _runtime(runtime_book, NeedsAnUnboundToo, family, False)
     prefix = "" if family == "solo" else "child>"
 
@@ -283,3 +293,129 @@ def test_missing_inputs_of_both_kinds_are_each_named(runtime_book: Spellbook, fa
         conduit.meld(spell_id=root_id, override={f"{prefix}label": Unbound()})
     built = conduit.meld(spell_id=root_id, override={f"{prefix}label": Unbound(), f"{prefix}external": Definition()})
     assert (built if family == "solo" else built.child).external is not None
+
+
+class DefinitionBeforeAnUnbound:
+    """Asks for the definition first, and after it for an input that nothing provides."""
+
+    def __init__(self, external: Definition, label: Unbound) -> None:
+        """Keep both."""
+        self.external = external
+        self.label = label
+
+
+class KeywordDefinitionAfterAnUnbound:
+    """Asks for the definition by keyword only, after an input that nothing provides."""
+
+    def __init__(self, label: Unbound, *, external: Definition) -> None:
+        """Keep both."""
+        self.label = label
+        self.external = external
+
+
+class Wire:
+    """Asked for by contract; nothing in these worlds fills it."""
+
+
+class NeedsADefinitionAndAContract:
+    """Asks for the definition by annotation and for a contract that stays open."""
+
+    def __init__(self, external: Definition, wire: Wire = SpellContract(spell=Wire)) -> None:
+        """Keep both."""
+        self.external = external
+        self.wire = wire
+
+
+class AsksBothWays:
+    """Asks for the definition by annotation and, after that, through a SpellMap."""
+
+    wanted = SpellMap(spell=Definition)
+
+    def __init__(self, first: Definition, second: Definition = wanted) -> None:
+        """Keep both."""
+        self.first = first
+        self.second = second
+
+
+class DefaultBesideAnUnbound:
+    """Has a default for the definition, beside an input that nothing provides."""
+
+    def __init__(self, label: Unbound, external: Optional[Definition] = None) -> None:
+        """Keep both."""
+        self.label = label
+        self.external = external
+
+
+@pytest.mark.parametrize("family", FAMILIES)
+@pytest.mark.parametrize("cached", [False, True])
+@pytest.mark.parametrize(
+    "consumer, named",
+    [
+        (NeedsAnUnboundToo, ("label", "external")),
+        (DefinitionBeforeAnUnbound, ("external", "label")),
+        (KeywordDefinitionAfterAnUnbound, ("label", "external")),
+    ],
+)
+def test_every_missing_input_is_named_at_once(
+    runtime_book: Spellbook, family: str, cached: bool, consumer: type, named: tuple[str, str],
+) -> None:
+    """Both are named in one refusal, in the constructor's order, and the first one leads the text."""
+    conduit, root_id = _runtime(runtime_book, consumer, family, cached)
+
+    with pytest.raises(UnresolvedInputError) as refusal:
+        conduit.meld(spell_id=root_id)
+
+    assert refusal.value.unresolved_params == named
+    assert refusal.value.param_name == named[0]
+    assert f"Also not supplied: {named[1]!r}." in str(refusal.value)
+    assert ("definition-only" in str(refusal.value)) == (named[0] == "external")
+
+
+@pytest.mark.parametrize("family", FAMILIES)
+@pytest.mark.parametrize("consumer", [NeedsAnUnboundToo, DefinitionBeforeAnUnbound])
+@pytest.mark.parametrize("supplied, left", [("label", "external"), ("external", "label")])
+def test_with_one_of_two_supplied_only_the_other_is_named(
+    runtime_book: Spellbook, family: str, consumer: type, supplied: str, left: str,
+) -> None:
+    """A supplied value is never named as missing, whichever of the two it is."""
+    conduit, root_id = _runtime(runtime_book, consumer, family, False)
+    key = supplied if family == "solo" else f"child>{supplied}"
+    value = Unbound() if supplied == "label" else Definition()
+
+    with pytest.raises(UnresolvedInputError) as refusal:
+        conduit.meld(spell_id=root_id, override={key: value})
+
+    assert refusal.value.unresolved_params == (left,)
+
+
+@pytest.mark.parametrize("family", FAMILIES)
+def test_an_open_contract_and_a_definition_are_both_named(runtime_book: Spellbook, family: str) -> None:
+    """A contract that nothing fills doesn't hide the definition that's missing beside it."""
+    conduit, root_id = _runtime(runtime_book, NeedsADefinitionAndAContract, family, False, dynamic=True)
+
+    with pytest.raises(UnresolvedInputError) as refusal:
+        conduit.meld(spell_id=root_id)
+
+    assert refusal.value.unresolved_params == ("external", "wire")
+
+
+@pytest.mark.parametrize("family", FAMILIES)
+def test_definitions_asked_both_ways_are_both_named(runtime_book: Spellbook, family: str) -> None:
+    """The SpellMap form doesn't hide the annotation form."""
+    conduit, root_id = _runtime(runtime_book, AsksBothWays, family, False)
+
+    with pytest.raises(UnresolvedInputError) as refusal:
+        conduit.meld(spell_id=root_id)
+
+    assert refusal.value.unresolved_params == ("first", "second")
+
+
+@pytest.mark.parametrize("family", FAMILIES)
+def test_a_definition_with_a_default_is_not_named_as_missing(runtime_book: Spellbook, family: str) -> None:
+    """A default of the constructor's own stands in, also beside an input that's missing."""
+    conduit, root_id = _runtime(runtime_book, DefaultBesideAnUnbound, family, False)
+
+    with pytest.raises(UnresolvedInputError) as refusal:
+        conduit.meld(spell_id=root_id)
+
+    assert refusal.value.unresolved_params == ("label",)
