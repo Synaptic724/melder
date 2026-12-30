@@ -5,6 +5,7 @@
 
 - **Signed off:** 2026-12-30, #565, by the owner in the architect's chat, with the lines on blocking added (rows 11
   and 12). Rows marked (the owner) are answers of that day; rows marked (signed) were the architect's proposals.
+  The section "Every way a spell comes into a lender" was added later, and is a draft where it says (*proposed*).
 - **Worked in:** Nothing yet.
 - **Comes from:** #565, and the owner's answers there of 2026-12-30.
 - **Builds on:** Nothing. The same option for a cluster is #518, and comes after this.
@@ -43,6 +44,23 @@ has one active spell in a world (D84), so what arrives can't clash with a name.
 | 9 | Ask for one spell by hand, then borrow all, then end borrow all. The one asked for by hand still melds; the others don't. | New |
 | 11 | The lender blocks an index. No version of it can be borrowed, by id or by index, also one that is bound later. | New |
 | 12 | The borrower takes an index, and the lender notches to a blocked version. The borrower's meld is refused, and says why. After a notch back, it works. | New |
+
+## Every way a spell comes into a lender
+
+Read in the code on 2026-12-30. A spell gets into a Book only by a bind, by `bind_inactive`, or by a transfer. The
+other calls move or select what is there. A blocked version never comes (row 12).
+
+| What happens at the lender | Borrow all indexes | Borrow all spell ids |
+| --- | --- | --- |
+| Switching borrow all on | every index | the active version of each spell (*proposed*) |
+| A bind after conjure: `bind`, `ensure_bound`, `scan`, from a conduit or a room | lent | lent |
+| `bind_inactive`: a new version of a spell, not active | comes with the index, not active | not lent (*proposed*, as ids keep what they got) |
+| A transfer into the lender | lent | the active version is lent (*proposed*) |
+| `add_to_spell_index`: a version moves to another index | follows: it goes from one and comes with the other | nothing changes (*proposed*) |
+| `remove_from_spell_index`: a version gets an index of its own | the new index is lent; nothing of it is active | nothing changes (*proposed*) |
+| `notch_spell`: another version becomes active | follows the notch | keeps what it has (the owner) |
+
+A load isn't in the table: it builds the lender again, and then switches borrow all on.
 
 **Not settled:** how a lender says that an index is blocked. It stands in `src_architecture_design.md`, under
 "Open questions: ConduitWard", and is needed before row 11 is built.
