@@ -21,7 +21,7 @@ finer tools on top, and joining one gives all of its tools at once.
 | # | It will say | Whose |
 | --- | --- | --- |
 | 1 | A conduit can be in more than one cluster. | the owner |
-| 2 | At most one of its clusters has a leader. The others are overlays. | the owner |
+| 2 | Many clusters may have leaders. A conduit is in at most one of those. Its other clusters are overlays. | the owner |
 | 3 | A spell that is unique per cluster is used only in a cluster with a leader, as today. So a conduit has at most one set of shared objects, and meld doesn't change. | the owner |
 | 4 | Joining an overlay that shares everything gives its spells, and leaving takes them back. | the owner |
 | 5 | Joining a cluster with a leader is refused to a conduit that is in another one with a leader, and says which to leave first. | *proposed* |
@@ -54,7 +54,12 @@ in an overlay.
 - A saved and loaded world with several memberships.
 - A warm meld timed: nothing on the meld path changes.
 
-## Open
+## Settled
 
-The owner said at one point that a conduit in a cluster with a leader has to leave it before it joins another, and
-then agreed to overlays beside it. Row 2 is written as: overlays are allowed beside it.
+- **No overlay is declared** (2026-12-30). An overlay is a cluster that has no leader. The owner's rule is about the
+  conduit: it can't be in two clusters that have leaders. So rows 5 and 6 hold at both doors, joining and electing,
+  and each check and its change are under one lock (two joins at once got past separate checks in 192 of 200 rounds,
+  melder_1 on #583).
+- **A cluster that gets its leader after its members joined** gives them its unique-per-cluster spells then, as today
+  (*proposed*, the architect).
+
