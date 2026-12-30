@@ -32,6 +32,15 @@ between members that were linked by hand.
 | 11 | In this design a conduit is in one cluster at most, as today. More than one is wanted, and is designed after this has landed. | the owner |
 | 12 | A saved world keeps the kind of the cluster and its members, and a load shares again (D30). | the owner |
 
+Agreed with the plan of the build (#584), the same day:
+
+| # | It will say | Whose |
+| --- | --- | --- |
+| 13 | Meld raises for two providers on any borrowed copy: from a sharing cluster, borrow all or a loan by hand. | the owner |
+| 14 | On a sharing cluster, `add_and_share_spell` and `remove_and_strip_spell` are refused, and say to block instead. | the owner |
+| 15 | A single spell that the cluster shares can't be given back, as under borrow all. | the owner |
+| 16 | The room command that creates a cluster keeps making the kind of today. | the owner |
+
 **Lifetimes across members,** as they work over links today: a `unique` is its owner's one object for everybody; a
 `unique_per_conduit` is one for each member; a `many` is new every time; a unique per cluster is one for the cluster,
 with a leader, as today.

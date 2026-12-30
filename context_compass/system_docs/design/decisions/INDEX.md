@@ -539,6 +539,8 @@ wants. When a share leaves a class with two, its next meld raises; conjure needn
 member's own winning over a shared one, and refusing the join. The price: a class that worked stops working until
 it names one. *Not built yet*, and borrow all has the same gap today.
 
+A note of 2026-12-30 (#584): it holds for every borrowed copy, also one from borrow all or a loan by hand.
+
 ## Marks and checks
 
 ### D34. A Book has one flag for "a check is owed"
