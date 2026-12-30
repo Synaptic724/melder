@@ -1080,7 +1080,8 @@ src/melder/aether/spellbook/spellbook.py:4678-4734 (the notch entry's check, its
 ### Sequence: Meld-Time Validation Gate
 1. `Meld._ensure_lineage_resolvable(...)` checks SpellSystemState validity.
 2. If validity is UNKNOWN/GATED:
-   - Acquire `spell._lock` and run `spell.run_structural_phases()`.
+   - Acquire `spell._lock` and run the structural phases, compiled from the owner's Book, `spell._spellbook`, whoever
+     melds first (0.2.8390, GitHub #580).
    - Raise SpellbookValidationError if validity stays invalid/gated.
 3. If per-conduit resolution validity is UNKNOWN/GATED:
    - Run `spell._spellbook._run_resolution_phases_for_target_spell(conduit_id, spell)`.
@@ -1165,13 +1166,13 @@ src/melder/aether/spellbook/spellbook.py:4678-4734 (the notch entry's check, its
    - src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:712-751 (`on_resolution_verdicts_retired`)
      and src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1749-1803
      (`_forget_resolution_verdicts_locked` reports the lineage)
-   - src/melder/aether/conduit/meld/meld.py:1092-1132 (P3, in `_ensure_lineage_resolvable`),
-     src/melder/aether/conduit/meld/meld.py:1840-1920 (P4, `_refresh_dependency_structure`),
-     src/melder/aether/conduit/meld/meld.py:1420-1497 (P5 in the gate) and
-     src/melder/aether/conduit/meld/meld.py:1209-1222 (P5 in the deferred lane)
-   - src/melder/aether/conduit/meld/meld.py:1922-1970 (`_run_reported_target_pass`),
-     src/melder/aether/conduit/meld/meld.py:2020-2198 (`_report_broken_spell`, `_record_broken_spell`: the pin, the
-     dependents, the post-open check) and src/melder/aether/conduit/meld/meld.py:2248-2307
+   - src/melder/aether/conduit/meld/meld.py:1096-1136 (P3, in `_ensure_lineage_resolvable`),
+     src/melder/aether/conduit/meld/meld.py:1844-1924 (P4, `_refresh_dependency_structure`),
+     src/melder/aether/conduit/meld/meld.py:1424-1501 (P5 in the gate) and
+     src/melder/aether/conduit/meld/meld.py:1213-1226 (P5 in the deferred lane)
+   - src/melder/aether/conduit/meld/meld.py:1926-1974 (`_run_reported_target_pass`),
+     src/melder/aether/conduit/meld/meld.py:2024-2202 (`_report_broken_spell`, `_record_broken_spell`: the pin, the
+     dependents, the post-open check) and src/melder/aether/conduit/meld/meld.py:2252-2311
      (`_restates_broken_dependency`, `_recorded_diagnostics`)
 
 ### Sequence: What a Change Marks, and How Far a Check Reaches
@@ -1710,7 +1711,7 @@ not list the command (nor, at 0.2.8338, did the capability room).
    src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:214-257 (`validate_pending`),
    src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:297-334 (`_check_pending_spell_ids`),
    src/melder/aether/conduit/conduit.py:7918-8064 (`_validate_pending`, `_pending_validation_targets`) and
-   src/melder/aether/conduit/meld/meld.py:1972-2018 (`_run_full_target_pass`)
+   src/melder/aether/conduit/meld/meld.py:1976-2022 (`_run_full_target_pass`)
 
 ### Sequence: SpellSpace Usage
 1. `conduit.enter_spellspace()` takes a pooled space, clears its released flag and pushes it on the
@@ -1916,7 +1917,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   producer may call it under a spell's window and lock and the RiskManager's announcement can never deadlock.
   EVIDENCE: src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_manager.py:24-129 (the contract and
   threading), src/melder/aether/spellbook/spellbook.py:7453-7485 (`_settle_incident_if_nothing_left_to_check`) and
-  src/melder/aether/conduit/meld/meld.py:2162-2198 (the meld's pin, dependents filter and post-open check).
+  src/melder/aether/conduit/meld/meld.py:2166-2202 (the meld's pin, dependents filter and post-open check).
 
 ### Change records: one per root transaction
 
@@ -4479,8 +4480,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   incident ...". The incident's summary names the way out: fix the cause and meld again, and after a fix that does
   not re-gate the spell (such as disposing one of two competing providers) run `validate_resolution()`. Exception
   types are unchanged, and an automatic frame's errors carry no such line.
-  EVIDENCE: src/melder/aether/conduit/meld/meld.py:2200-2246 (`_broken_spell_texts`) and
-  src/melder/aether/conduit/meld/meld.py:2020-2104 (`_report_broken_spell`).
+  EVIDENCE: src/melder/aether/conduit/meld/meld.py:2204-2250 (`_broken_spell_texts`) and
+  src/melder/aether/conduit/meld/meld.py:2024-2108 (`_report_broken_spell`).
 - An incident that cannot be recorded never replaces the producer's own error (0.2.8335, GitHub #372): the late bind,
   the notch, the meld gate and `validate_resolution()` add the note "The incident for '<Name>' (spell_id <id>) could
   not be recorded: <ErrorType>: <message>" to the error they raise, and raise it as before; a late bind or notch that
@@ -4490,7 +4491,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   "Lineage-settled listener <listener> failed for lineage <id> in Book <id> (<outcome>); the Book's validation flag is
   unaffected." - and the next listener runs.
   EVIDENCE: src/melder/aether/spellbook/spellbook.py:7487-7523 (`_report_incident_failure`),
-  src/melder/aether/conduit/meld/meld.py:2079-2094, src/melder/aether/conduit/conduit.py:7863-7867 and
+  src/melder/aether/conduit/meld/meld.py:2083-2098, src/melder/aether/conduit/conduit.py:7863-7867 and
   src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:1393-1424 (`_announce`).
 - Verdict-recording and seeding errors propagate (0.2.8335, GitHub #372): an error a verdict publisher's RiskManager
   callback raises, or a cleaned registry or conduit state that Phase 6's recorder meets, now raises out of the check
@@ -6751,9 +6752,9 @@ Resolution and creations:
   note: one leased managed object and its pool.
 - path: `src/melder/aether/conduit/meld/meld.py`
   start_line: 1
-  end_line: 3376
-  loc: 3376
-  verified_at: 2026-12-30T16:02:13Z
+  end_line: 3380
+  loc: 3380
+  verified_at: 2026-12-30T16:59:28Z
   note: meld orchestration.
 - path: `src/melder/aether/conduit/meld/creation_context/creation_context.py`
   start_line: 1

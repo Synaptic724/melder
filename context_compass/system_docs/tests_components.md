@@ -2055,6 +2055,21 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: Borrower Melds First Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #580 (0.2.8390).
+Protects:
+- `tests/component/melder/aether/conduit/test_conduit_component_a_borrower_that_melds_first.py`
+  a borrower's first meld.
+- `tests/integration/melder/crystallizer/test_restore_borrower_melds_first_integration.py`
+  the same after a load.
+Key Files (C1):
+- `tests/component/melder/aether/conduit/test_conduit_component_a_borrower_that_melds_first.py`
+- `tests/integration/melder/crystallizer/test_restore_borrower_melds_first_integration.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:

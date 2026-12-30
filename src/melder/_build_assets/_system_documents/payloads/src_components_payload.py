@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16950
-CONTENT_SHA256 = '5ea5e942f35dd08d9eeef547af51bda1df2883d04d87d19917695f08c002f34a'
+LINE_COUNT = 16952
+CONTENT_SHA256 = '7a7be7c3b322f2782fa9574aa2f5e2b2dcc6c8b97f82c4703308f0552d8625a9'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -6748,10 +6748,10 @@ codegen room's alone at 0.2.8338, the capability room's too since 0.2.8339 - and
 blueprint of its own, whose spell-level verdict a consumer's pass stamped valid, so the gate runs no pass and the
 root-level verdict its notch gated is never published again). No gate decision changes, meld never reads an incident,
 and the warm path writes nothing.
-EVIDENCE: src/melder/aether/conduit/meld/meld.py:1092-1132 (P3), src/melder/aether/conduit/meld/meld.py:1209-1222
-(the deferred lane), src/melder/aether/conduit/meld/meld.py:1265-1298 (`_raise_unless_resolution_valid`),
-src/melder/aether/conduit/meld/meld.py:1420-1497 (P5 in the gate), src/melder/aether/conduit/meld/meld.py:1840-1920
-(P4) and src/melder/aether/conduit/meld/meld.py:1922-2307 (`_run_reported_target_pass`, `_run_full_target_pass`,
+EVIDENCE: src/melder/aether/conduit/meld/meld.py:1096-1136 (P3), src/melder/aether/conduit/meld/meld.py:1213-1226
+(the deferred lane), src/melder/aether/conduit/meld/meld.py:1269-1302 (`_raise_unless_resolution_valid`),
+src/melder/aether/conduit/meld/meld.py:1424-1501 (P5 in the gate), src/melder/aether/conduit/meld/meld.py:1844-1924
+(P4) and src/melder/aether/conduit/meld/meld.py:1926-2311 (`_run_reported_target_pass`, `_run_full_target_pass`,
 `_report_broken_spell`, `_record_broken_spell`, `_broken_spell_texts`, `_restates_broken_dependency`,
 `_recorded_diagnostics`).
 Both structural reruns, P3 and P4, run as registered checks of the frame, so no spell they walk is taken apart under
@@ -7275,7 +7275,7 @@ Observability:
   no spell object, shared hooks changed through a lesser). Reading only the message loses that split.
   EVIDENCE:
   - src/melder/aether/conduit/meld/meld.py:23-26
-  - src/melder/aether/conduit/meld/meld.py:1379-1387 (`Meld._gated_validation_required`: the dirty-root refusal)
+  - src/melder/aether/conduit/meld/meld.py:1383-1391 (`Meld._gated_validation_required`: the dirty-root refusal)
 
 Extension Points:
 - Hook maps from `SpellbookConfiguration`, resolved per spellbook id. A hook
@@ -7351,8 +7351,9 @@ Meld runtime flow:
   against Creations per Existence rules.
 
 Lazy validation at meld time:
-- `Meld._ensure_lineage_resolvable` re-runs structural phases (1-4) when
-  SpellSystemState validity is UNKNOWN or GATED, under the per-spell lock.
+- `Meld._ensure_lineage_resolvable` re-runs structural phases (1-4) when SpellSystemState validity is UNKNOWN or GATED,
+  under the per-spell lock, compiled from the owner's Book, `spell._spellbook`, whoever melds first (0.2.8390, GitHub
+  #580).
 - If per-conduit resolution validity is UNKNOWN or GATED, it runs phases 5-11
   via `spell._spellbook._run_resolution_phases_for_target_spell(...)`.
 - A spell flagged `resolution_required` runs the deferred lane instead: 8-11 for its own Phase 5 root or an
@@ -8250,7 +8251,7 @@ Dirty terminology guardrail for this pipeline:
     (`run_phase_change_control_local`)
   - `src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_control_manager.py:1752`
     (`is_root_dirty`; corrected 2026-12-14 at 0.2.8334: on 0.2.8333's tree it cited a line of another method)
-  - `src/melder/aether/conduit/meld/meld.py:1346` (`_gated_validation_required`)
+  - `src/melder/aether/conduit/meld/meld.py:1350` (`_gated_validation_required`)
 
 PhaseScheduler coordinates these phases using persistent worker threads and a fresh cancellation
 event per run; broken spells trigger SpellbookValidationError. Local Phase-5/6 registration defers
@@ -12984,7 +12985,8 @@ still comes out as that `TypeError`.
    follows step 2, per planned dependency (`Meld._refuse_planned_late_binds`), and first in step 4's deferred lane.
 1. `Meld._ensure_lineage_resolvable(...)` checks SpellSystemState validity.
 2. If validity is UNKNOWN/GATED:
-   - `spell.run_structural_phases()` executes under the per-spell lock.
+   - The structural phases run under the per-spell lock, compiled from the owner's Book, `spell._spellbook`, whoever
+     melds first (0.2.8390, GitHub #580).
 3. If per-conduit resolution validity is UNKNOWN/GATED:
    - `spell._spellbook._run_resolution_phases_for_target_spell(conduit_id, spell)` executes.
 4. If the spell is flagged `resolution_required` (a dependency a consumer's target pass compiled without a plan
@@ -13300,7 +13302,7 @@ EVIDENCE: src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_man
 src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:520-635,
 src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:1156-1263,
 src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:1380-1424,
-src/melder/aether/spellbook/spellbook.py:7253-7523, src/melder/aether/conduit/meld/meld.py:2020-2198,
+src/melder/aether/spellbook/spellbook.py:7253-7523, src/melder/aether/conduit/meld/meld.py:2024-2202,
 src/melder/aether/conduit/conduit.py:7786-7916,
 src/melder/nexus/rift/command_system/command_system.py:1289-1349 (`devops_list_incidents`) and
 src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:174-212 (`list_incidents`).
@@ -13335,7 +13337,7 @@ and a capability and codegen room command since 0.2.8339 (GitHub #380, the owner
    settle the lineage (the Incident flow, steps 6-7).
 EVIDENCE: src/melder/nexus/rift/command_system/command_system.py:1351-1417 (`devops_validate_pending`),
 src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:214-257 (`validate_pending`),
-src/melder/aether/conduit/conduit.py:7918-8064 and src/melder/aether/conduit/meld/meld.py:1922-2018.
+src/melder/aether/conduit/conduit.py:7918-8064 and src/melder/aether/conduit/meld/meld.py:1926-2022.
 
 ### Flow: Root Transaction End -> ChangeRecord
 0.2.8335 (GitHub #372).
@@ -14048,9 +14050,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-12-29T14:13:50Z
 - path: `src/melder/aether/conduit/meld/meld.py`
   start_line: 1
-  end_line: 3376
-  loc: 3376
-  verified_at: 2026-12-30T16:02:13Z
+  end_line: 3380
+  loc: 3380
+  verified_at: 2026-12-30T16:59:28Z
 - path: `src/melder/aether/conduit/meld/conduit_meld.py`
   start_line: 1
   end_line: 1160

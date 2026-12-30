@@ -208,7 +208,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `05e08ff23e0c8ee9f83b9967d108becca7e55e400e800ffbaa6ecdb7c3beeb64`
+- source_sha256: `5949cb042a7897d4c4f8f2847dbaa87c269503311433028efea04d90d8cba3f0`
 - nodes: 1
 
 ### Nodes
@@ -297,7 +297,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `57e4c9476d7382df8e9a5b189954500e14e30b971f546fb6a76a7634eaa7cdeb`
+- source_sha256: `09eb2664a749293efa58737fbc70bafcd111833ba3972e83fe45e42daefd9f16`
 - nodes: 1
 
 ### Nodes
@@ -376,7 +376,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `a2e0b171c78512e115df70f0702571f3bc8830e6f2754571dcc19fa7d305947d`
+- source_sha256: `bbe5c98703480cc8cb1a8a746d8f3716cb533c97453f5c02ed8e223faa146c9d`
 - nodes: 1
 
 ### Nodes
@@ -454,7 +454,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `0c23f946dfc5c90d32f1ac36a564e11bfebf363c89961a8e48672ddfc5d1b180`
+- source_sha256: `8a965c4ded5fe0a195d27cf523d2fae2c7154081f905d3653adbfbc743afec1c`
 - nodes: 1
 
 ### Nodes
@@ -471,7 +471,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `067914ef3a73fa965885ee92caba43823f946100a381aa58b5628d8473ec9647`
+- source_sha256: `9a47bb207104923be0fc2d99a37c671bcddfec78a8020a7ab6c0518702892aae`
 - nodes: 1
 
 ### Nodes
@@ -488,7 +488,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `837be64739571a5b2fdcf693bc67c51ddf0c2014dae97ab7d41bade10b0c79ae`
+- source_sha256: `c48f99a52c0f38a84b5390d315e48b4e583515474e4d3940a3d44b4244b53900`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `7eb33a4b100eb3574e6b051e3109ba27d8379b9a51dbf2e5256bb249c4e72bc8`
+- source_sha256: `56df2b05222248278e12ccc84a08e6f10350d23feb786e9f7a54737c4771e95a`
 - nodes: 1
 
 ### Nodes
@@ -525,7 +525,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `e8650d1eeec29ab4cd352c194fd0b334d108841156435443cec2fde2e84f96a6`
+- source_sha256: `3794b4e5bfbf5f9e49abde27202662e3a84c982750b1e11d2691b70170a0dc97`
 - nodes: 1
 
 ### Nodes
@@ -542,7 +542,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `a7546559b0bc9f389216e51e4b9e0aba937c4b21b56b8e34ee5a8c393d171ff5`
+- source_sha256: `a32a2cead79eae684a0e26974d288227e498fb2fb810e2042742f243183d6735`
 - nodes: 1
 
 ### Nodes
@@ -6274,7 +6274,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/meld/meld.py
 
-- source_sha256: `40057ec4eb38827067acdf7b59072d992fb897ec7a483ba6bfa6a8eb6693ae63`
+- source_sha256: `0fe3cc0c8c428a0c7e21843307d02a30f5f1c7776f2bc9c2a50650fcb08f1865`
 - nodes: 2
 
 ### Nodes
@@ -6324,6 +6324,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - runs its own structural rerun and a stale dependency's as registered checks of the frame (RunningChecks), so no spell they walk is taken apart under them (0.2.8351)
   - keeps the input-resolution cache within its limit with several threads, taking its lock only to remember a lookup that was not in it (_remember_resolution; 0.2.8357, GitHub #477)
   - a lookup by class refuses another class of the same name (_is_another_class, 0.2.8384, GitHub #408)
+  - rechecks a borrowed spell from its owner's Book (0.2.8390, GitHub #580)
 - owns_state: `_input_resolution_cache`, `_change_control_manager_by_frame`, `_spell_compiler_system`, `_fast_meld_doors`, `_fast_input_doors`, `_meld_hooks`, `_baseline_meld_hooks`, `_meld_hooks_modified`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`, `describe_live_creation_status`, `has_live_creation`, `hooks_modified`, `meld`, `meld_existing_spell`, `purge`, `register_meld_hooks`, `set_meld_hooks`

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/meld/meld.py",
- "source_sha256": "40057ec4eb38827067acdf7b59072d992fb897ec7a483ba6bfa6a8eb6693ae63",
+ "source_sha256": "0fe3cc0c8c428a0c7e21843307d02a30f5f1c7776f2bc9c2a50650fcb08f1865",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.meld.meld": {
@@ -53,7 +53,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "f6099da1f419d1caa389b00af57c20e9f38b36e0301f969456c67db0f3058faa",
+   "span_sha256": "9457c0d9feef0b14e27627c296aaa6c6be42c4f397da599928a04b0ca33b1e5e",
    "role": "Resolution runtime orchestrator.",
    "responsibilities": [
     "resolves target spells",
@@ -79,7 +79,8 @@
     "runs a spell's full target pass whatever verdicts it reads, under its rebuild window and lock, for Conduit._validate_pending, the check behind a capability or codegen room's devops_validate_pending (_run_full_target_pass)",
     "runs its own structural rerun and a stale dependency's as registered checks of the frame (RunningChecks), so no spell they walk is taken apart under them (0.2.8351)",
     "keeps the input-resolution cache within its limit with several threads, taking its lock only to remember a lookup that was not in it (_remember_resolution; 0.2.8357, GitHub #477)",
-    "a lookup by class refuses another class of the same name (_is_another_class, 0.2.8384, GitHub #408)"
+    "a lookup by class refuses another class of the same name (_is_another_class, 0.2.8384, GitHub #408)",
+    "rechecks a borrowed spell from its owner's Book (0.2.8390, GitHub #580)"
    ],
    "owns_state": [
     "_input_resolution_cache",
@@ -95,7 +96,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "f6099da1f419d1caa389b00af57c20e9f38b36e0301f969456c67db0f3058faa"
+   "semantics_authored_against": "9457c0d9feef0b14e27627c296aaa6c6be42c4f397da599928a04b0ca33b1e5e"
   }
  },
  "edges_out": [
