@@ -29,7 +29,7 @@
   tell it apart.
 
 ## Interface and failure modes
-new: the three calls; `on_contract_added` / `on_contract_removed` fire at switch-on and at stop, not for each later
-loan; `remove_all_spells_from_contract` ends borrow all; removing one spell by hand while borrow all is on is refused
-with an error that says to stop borrowing all first. Only a late bind of a conduit that somebody borrows all from does
-extra work; no warm meld. Not here: blocking a whole index (#569) and clusters (#518).
+new: the three calls; only stopping borrow all fires a hook (`on_contract_removed`; there is no hook for a loan added);
+`remove_all_spells_from_contract` ends borrow all; removing one spell by hand while borrow all is on is refused with an
+error that says to stop borrowing all first. Only a late bind of a conduit that somebody borrows all from does extra
+work; no warm meld. Not here: blocking a whole index (#569) and clusters (#518).
