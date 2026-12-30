@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 1ee1f672da9bd2e54ff5c09a86681acba187d0c8809c7e22961bbfc2975eb41f
+SOURCE FINGERPRINT: 499d59ce04423af9bf32b2a8359f7bf41eb3e838e62e9ee2ab0a9ba3f1236073
 FILE COUNT: 447
 
 ================================================================================
@@ -72297,7 +72297,7 @@ END FILE: docs/advanced/checkpoints.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/advanced/clusters.md
-CONTENT SHA256: 848bdc15288275f6e0179ec62d9c1fca27e182ffed9fdcb147c5b1a2c8dcf2e0
+CONTENT SHA256: 4b43a6506bb062afc5fc09ca5811d2f2150df5d45db94b489ebd747973a8e574
 SOURCE ENCODING: utf-8
 ================================================================================
 # Share one instance across a cluster
@@ -72340,6 +72340,10 @@ otherwise it's served nothing.
 
 When the cluster is deleted, the links between its conduits stay. So they can make
 another cluster at once. What you've lent yourself stays in both cases.
+
+A join, leave, election, unelection or refresh that meets the deletion of its
+cluster is refused with a `RuntimeError` and changes nothing; one that started
+first finishes first, and the deletion waits for it.
 ================================================================================
 END FILE: docs/advanced/clusters.md
 ================================================================================
@@ -74315,7 +74319,7 @@ END FILE: docs/expert/external-storage.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/expert/governed-change.md
-CONTENT SHA256: 334a4fdcc789948b12db2da78f7cd5341cf3daaef9735284c5fa0500682ae1da
+CONTENT SHA256: fca4d6b41653bb63e0ae8d02e16660e2e0043bf444a3d93be7688bdf1774506e
 SOURCE ENCODING: utf-8
 ================================================================================
 # Preview, stage, and govern structural change
@@ -74369,6 +74373,9 @@ The calls that build nothing follow the same rule: `has_live_creation(spell=...)
 `describe_live_creation_status(spell=...)` and `purge(spell_id=...)` given a spell_id
 answer for that version, parked or active, so a parked version's objects can be
 checked or retired without a notch back; `meld` builds only the selected member.
+So do the lookups of what a conduit has borrowed: `get_spell_in_contracts` and
+`find_contracted_spell` answer the version you name, and the lists of borrowed spells
+give every borrowed version, parked ones too.
 `notch_spell` refuses a version of another index, or one another Spellbook owns, before
 it changes anything, and it refuses an address another spell holds: a version split
 off into an index of its own keeps its binding, so it can be notched active there only
@@ -85964,10 +85971,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 3efe98fdadb3ac762ebb53db2f4afb2e152f6d0f02f714bfed12b8930555c776
+CONTENT SHA256: 1b1b46723e58ddd8cc6d04985655efd626adb53b26622632589079bf581b6029
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8379
+# Melder 0.2.8380
 
 **Unreleased**
 
@@ -86959,6 +86966,29 @@ stays (GitHub issues #552 and #557).
 - The default, `force_unshare=True`, now also ends loans of a whole index and of a parked version. Their borrowers
   kept them until now, and their melds raised an `AttributeError` once the new owner had disposed the spell.
 - In both modes the new owner keeps no loan of its own spell.
+
+## Borrowed versions are looked up by their own spell_id
+
+- `get_spell_in_contracts` and `find_contracted_spell` answer exactly the version that you name, parked or active.
+  Until now they answered the version that the index had active here for any of its ids, also one you had never
+  borrowed, and nothing for a parked loan.
+- `get_all_spells_in_contracts` and the listings by conduit give each borrowed version once, parked ones too, with its
+  own Spell. One parked loan no longer makes the full list raise, and `validate_contracts_and_define` accepts its link
+  (GitHub issue #558). `meld` still refuses a parked version.
+
+## A cluster change beside its deletion is refused
+
+- A join, leave, election, unelection or refresh that meets the deletion of its cluster is refused with a clear error
+  and changes nothing; one that started first finishes first, and the deletion waits for it. Until now such a change
+  could fail with an internal error and keep its claims, so that every later change of those conduits timed out
+  (GitHub issue #549). A conduit that joins once a deletion has begun is refused, where it joined and gave everything
+  back.
+
+## A load gives back loans as they were lent
+
+- After a load, what a cluster had lent, and what came with a pulled root, is taken back as before the save. Until now
+  a load made every loan one made by hand, so leaving the cluster, deleting it or taking the root back left them
+  (GitHub issue #548).
 
 ## A spell id always fits the thing it stands for
 

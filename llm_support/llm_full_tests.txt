@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 6f6fe758ea603bc3c06c833bc155cc254d652b3fd945434087572062d07a2f99
-FILE COUNT: 1362
+SOURCE FINGERPRINT: 6fbcb234cb64e68e2f3c8dd174180e2d18cfcb98d80a42b246b1b36497a40961
+FILE COUNT: 1365
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -7728,6 +7728,328 @@ def test_a_nested_call_whose_extension_raises_puts_the_outer_depth_back(
 END FILE: tests/component/melder/aether/aetheric_mediator/test_aetheric_mediator_nested_transactions_component.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_change_beside_the_end_of_its_cluster.py
+CONTENT SHA256: 9ee1fa65483dfea962fb4b41f55ff2642274b73bcedf1484a50af9cb5d000bd0
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: a change of a cluster beside its deletion either finishes first or is refused with a clear error (#549; the
+owner's sentence of 2026-12-30).
+
+Before this, the deletion ended the cluster's identity while another change was about to use it: a leave, election or
+unelection could end in an internal error, and when that came after the change had claimed the member conduits, the
+claims were never released, so every later change of those conduits waited 30 seconds and was refused.
+"""
+import threading
+from typing import Any, Callable, Iterator, List, Tuple
+
+import pytest
+
+from melder.aether.aetheric_frame.conduit_cloud import ConduitCloud
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.conduit_cluster import ConduitCluster
+from tests._linked_roots_support import World, spell_id_of
+from tests._threads_beside_changes_support import Threads, reset_aether
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Isolate each test behind a fresh Aether."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+class Team:
+    """
+    A lead that owns `Shared`, a member and a late conduit, all linked to the lead, and the cluster "team".
+
+    Contract:
+        - The lead and the member are in "team"; `late` is not.
+        - `elect=True` elects the lead.
+    """
+
+    def __init__(self, frame: str, elect: bool) -> None:
+        """
+        Make the roots, the links and the cluster.
+
+        Args:
+            frame: The world's frame name.
+            elect: Whether the lead gets elected.
+        """
+        self.world: World = World(frame)
+        self.lead: Conduit = self.world.root(
+            "lead",
+            {"spell": self.world.make("Shared"), "existence": "unique_per_conduit_cluster", "permissions": "create"},
+        )
+        self.member: Conduit = self.world.root("member")
+        self.late: Conduit = self.world.root("late")
+        self.lead.link(self.member)
+        self.lead.link(self.late)
+        self.cloud: ConduitCloud = self.lead.get_conduit_cloud()
+        self.cloud.create_cluster("team")
+        self.cloud.add_conduit_to_cluster(self.lead, "team")
+        self.cloud.add_conduit_to_cluster(self.member, "team")
+        self.cluster: ConduitCluster = self.cloud.get_cluster("team")
+        if elect:
+            self.cluster.elect_leader(self.lead.id)
+
+    def change(self, action: str) -> Tuple[Callable[[], object], str]:
+        """
+        Name one change of the cluster.
+
+        Args:
+            action: "leave", "join", "elect", "unelect" or "refresh".
+
+        Returns:
+            Tuple[Callable[[], object], str]: The call, and the surface of the change-control transaction that it
+            starts ("" for a refresh, which starts one of the borrower's).
+        """
+        calls = {
+            "leave": (lambda: self.cloud.remove_conduit_from_cluster(self.member, "team"),
+                      "conduit_cluster.handle_leave"),
+            "join": (lambda: self.cloud.add_conduit_to_cluster(self.late, "team"), "conduit_cluster.handle_join"),
+            "elect": (lambda: self.cluster.elect_leader(self.lead.id), "conduit_cluster.elect_leader"),
+            "unelect": (self.cluster.unelect_leader, "conduit_cluster.unelect_leader"),
+            "refresh": (lambda: self.cloud.refresh_cluster_shares_for_conduit(self.member), ""),
+        }
+        return calls[action]
+
+    def assert_gone(self) -> None:
+        """The cluster has ended, and nothing of it is lent any more."""
+        assert not self.cloud.has_cluster_name("team")
+        assert self.cluster.cleaned
+        shared = spell_id_of(self.lead, "Shared")
+        assert self.member.find_contracted_spell(shared) is None
+        assert self.late.find_contracted_spell(shared) is None
+
+    def assert_members_can_change(self) -> None:
+        """No claim is left behind: the lead and the member join a new cluster at once."""
+        self.cloud.create_cluster("next")
+        self.cloud.add_conduit_to_cluster(self.lead, "next")
+        self.cloud.add_conduit_to_cluster(self.member, "next")
+
+
+def hold_at(monkeypatch: pytest.MonkeyPatch, conduit: Conduit, surface: str) -> Tuple[threading.Event, threading.Event]:
+    """
+    Stop the first change-control transaction of one surface right before it starts.
+
+    Args:
+        monkeypatch: Puts the mediator's method back after the test.
+        conduit: Any conduit of the frame, to find its mediator.
+        surface: The `origin_surface` to stop.
+
+    Returns:
+        Tuple[threading.Event, threading.Event]: Set when the change has arrived, and what the test sets to let it go.
+    """
+    mediator = type(conduit._get_required_transaction_mediator())
+    begin = mediator.start_transaction
+    reached = threading.Event()
+    go = threading.Event()
+
+    def held(own: Any, **asked: Any) -> Any:
+        """Wait at the first start of the surface, then start."""
+        if (asked.get("metadata") or {}).get("origin_surface") == surface and not reached.is_set():
+            reached.set()
+            assert go.wait(20), "never let go"
+        return begin(own, **asked)
+
+    monkeypatch.setattr(mediator, "start_transaction", held)
+    return reached, go
+
+
+@pytest.mark.parametrize("action", ["leave", "join", "elect", "unelect"])
+def test_a_change_under_way_when_the_deletion_starts_finishes_first(
+        action: str, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The deletion ran over a change under way, which then failed with an internal error."""
+    team = Team(f"under-way-{action}", elect=action != "elect")
+    change, surface = team.change(action)
+    reached, go = hold_at(monkeypatch, team.lead, surface)
+
+    with Threads() as threads:
+        threads.start(change, name="change")
+        assert reached.wait(10)
+        deletion = threads.start(lambda: team.cloud.delete_cluster("team"), name="delete")
+        deletion.join(0.5)
+        waited = deletion.is_alive()
+        go.set()
+
+    assert waited, "the deletion didn't wait for the change under way"
+    team.assert_gone()
+    team.assert_members_can_change()
+
+
+@pytest.mark.parametrize("action", ["leave", "join", "elect", "unelect", "refresh"])
+def test_a_change_that_meets_a_deletion_is_refused_and_changes_nothing(
+        action: str, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A change beside a deletion went ahead on a cluster that was going away."""
+    team = Team(f"meets-{action}", elect=action != "elect")
+    change, _surface = team.change(action)
+    reached, go = hold_at(monkeypatch, team.lead, "conduit_cluster.cleanup")
+
+    with Threads() as threads:
+        threads.start(lambda: team.cloud.delete_cluster("team"), name="delete")
+        assert reached.wait(10)
+        members = team.cluster.get_members()
+        try:
+            with pytest.raises(RuntimeError, match="'team' is ending"):
+                change()
+            assert team.cluster.get_members() == members
+        finally:
+            go.set()
+
+    team.assert_gone()
+    team.assert_members_can_change()
+
+
+def test_deleting_a_cluster_from_inside_one_of_its_changes_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A deletion from inside a join ran at once, and the join then failed with an internal error."""
+    team = Team("inside", elect=True)
+    mediator = type(team.lead._get_required_transaction_mediator())
+    begin = mediator.start_transaction
+    refused: List[str] = []
+
+    def delete_inside(own: Any, **asked: Any) -> Any:
+        """Delete the cluster from inside its join, once, and write down what happens."""
+        if (asked.get("metadata") or {}).get("origin_surface") == "conduit_cluster.handle_join" and not refused:
+            try:
+                team.cloud.delete_cluster("team")
+                refused.append("deleted")
+            except RuntimeError as error:
+                refused.append(str(error))
+        return begin(own, **asked)
+
+    monkeypatch.setattr(mediator, "start_transaction", delete_inside)
+
+    team.cloud.add_conduit_to_cluster(team.late, "team")
+
+    assert "wait for that change" in refused[0]
+    team.cloud.delete_cluster("team")
+    team.assert_gone()
+
+
+@pytest.mark.parametrize("first", ["the deletion", "the end of the root"])
+def test_a_root_that_ends_while_its_cluster_is_deleted_leaves_without_an_error(
+        first: str, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A member root ending beside a deletion logged an internal error, or left claims behind."""
+    team = Team(f"root-{first.split()[1]}", elect=False)
+    logged: List[str] = []
+    logger = type(team.member._logger)
+    error = logger.error
+
+    def record(own: object, message: str, *args: object, **options: object) -> None:
+        """Keep the errors that are about a cluster, and log as before."""
+        if "cluster" in message:
+            logged.append(message)
+        error(own, message, *args, **options)
+
+    monkeypatch.setattr(logger, "error", record)
+    surface = "conduit_cluster.cleanup" if first == "the deletion" else "conduit_cluster.handle_leave"
+    reached, go = hold_at(monkeypatch, team.lead, surface)
+
+    with Threads() as threads:
+        jobs = [("delete", lambda: team.cloud.delete_cluster("team")), ("end", team.member.cleanup)]
+        if first != "the deletion":
+            jobs.reverse()
+        threads.start(jobs[0][1], name=jobs[0][0])
+        assert reached.wait(10)
+        second = threads.start(jobs[1][1], name=jobs[1][0])
+        second.join(0.5)
+        go.set()
+
+    assert logged == []
+    assert not team.cloud.has_cluster_name("team")
+    team.cloud.create_cluster("next")
+    team.cloud.add_conduit_to_cluster(team.lead, "next")
+
+
+def test_deleting_from_inside_a_meld_while_the_cluster_is_changing_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A deletion from inside a meld, waiting for a change that may wait for that meld, could hang."""
+    team = Team("inside-meld", elect=False)
+    refused: List[str] = []
+
+    class Deleter:
+        """Deletes the cluster while the meld builds it."""
+
+        def __init__(self) -> None:
+            """Try to delete the cluster, and keep the refusal."""
+            try:
+                team.cloud.delete_cluster("team")
+            except RuntimeError as error:
+                refused.append(str(error))
+
+    team.member.bind(spell=Deleter, existence="unique", permissions="create")
+    reached, go = hold_at(monkeypatch, team.lead, "conduit_cluster.handle_join")
+
+    with Threads() as threads:
+        threads.start(lambda: team.cloud.add_conduit_to_cluster(team.late, "team"), name="join")
+        assert reached.wait(10)
+        try:
+            team.member.meld(Deleter)
+        finally:
+            go.set()
+
+    assert "from inside a meld" in refused[0]
+    team.cloud.delete_cluster("team")
+    team.assert_gone()
+
+
+def test_a_deletion_that_waits_returns_when_the_cluster_ends_under_it() -> None:
+    """The end of the world ends the cluster without waiting; a deletion that was waiting then returns."""
+    team = Team("ends-under", elect=False)
+    entered = threading.Event()
+    go = threading.Event()
+
+    def change() -> None:
+        """Stay inside a change until the test lets go."""
+        with team.cluster._change("hold"):
+            entered.set()
+            assert go.wait(10)
+
+    with Threads() as threads:
+        threads.start(change, name="change")
+        assert entered.wait(10)
+        deletion = threads.start(lambda: team.cloud.delete_cluster("team"), name="delete")
+        deletion.join(0.3)
+        # What the cloud does at its own end: it ends each cluster without waiting for anything.
+        team.cluster._end_owned_state()
+        go.set()
+
+    assert team.cluster.cleaned
+    team.cluster._release_ending_root(team.member, 1.0)
+
+
+def test_a_leaders_leave_under_way_when_the_deletion_starts_finishes_first(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A leader's leave that started first has to unelect, and finish, while the deletion waits for it."""
+    team = Team("leader-leaves", elect=True)
+    reached = threading.Event()
+    go = threading.Event()
+    checked = ConduitCluster._assert_normal_conduit
+
+    def held(conduit: Conduit) -> None:
+        """Check as before, and stop the first caller until the deletion has started."""
+        checked(conduit)
+        if not reached.is_set():
+            reached.set()
+            assert go.wait(20), "never let go"
+
+    monkeypatch.setattr(ConduitCluster, "_assert_normal_conduit", staticmethod(held))
+
+    with Threads() as threads:
+        threads.start(lambda: team.cloud.remove_conduit_from_cluster(team.lead, "team"), name="leave")
+        assert reached.wait(10)
+        deletion = threads.start(lambda: team.cloud.delete_cluster("team"), name="delete")
+        deletion.join(0.5)
+        go.set()
+
+    team.assert_gone()
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_change_beside_the_end_of_its_cluster.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_check_that_fails_marks_what_stands_on_it.py
 CONTENT SHA256: 6d1089160f61faff6c28d253285bbfd2ad2afa95b2a71abf8f41c883d0cc4ba3
 SOURCE ENCODING: utf-8
@@ -8028,7 +8350,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_check_t
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_cluster_takes_back_what_it_lent.py
-CONTENT SHA256: 1bced08da028f9c37dc8f1b17e97ed2fe0fb8c7aa9b6cdf75a009657a6347d50
+CONTENT SHA256: 6461998eafb9011d9424f24c11f330c1914d53b31fb6582fefe808a21872e98f
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -8663,29 +8985,32 @@ def test_a_share_that_was_on_its_way_doesnt_outlive_the_cluster(monkeypatch: pyt
     assert lent(team.lead, team.member) == lent(team.lead, team.third) == lent(team.member, team.lead) == []
 
 
-def test_a_conduit_that_joins_right_before_the_end_gives_back_as_well(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The end has looked up the members, and waits for its turn. Then it looks again who they are."""
+def test_a_conduit_that_joins_once_the_end_has_begun_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    A join beside a cluster's end is refused, and lends nothing (GitHub #549). Until then it joined, and gave
+    everything back at once.
+    """
     team = Team(elect=False)
     cluster = team.gather()
     late = team.world.root("late")
     late.link(team.lead)
     mediator = type(team.lead._get_required_transaction_mediator())
     begin = mediator.start_transaction
-    joined: List[str] = []
+    refused: List[str] = []
 
     def join_first(self: Any, **asked: Any) -> Any:
-        """Let `late` join before the end has its turn."""
-        if not joined and (asked.get("metadata") or {}).get("origin_surface") == "conduit_cluster.cleanup":
-            joined.append("late")
-            team.cloud.add_conduit_to_cluster(late, "team")
-            assert late.meld(Config) is team.lead.meld(Config)
+        """Try to join `late` once the end has begun."""
+        if not refused and (asked.get("metadata") or {}).get("origin_surface") == "conduit_cluster.cleanup":
+            with pytest.raises(RuntimeError, match="'team' is ending"):
+                team.cloud.add_conduit_to_cluster(late, "team")
+            refused.append("late")
         return begin(self, **asked)
 
     monkeypatch.setattr(mediator, "start_transaction", join_first)
 
     cluster.cleanup()
 
-    assert joined == ["late"]
+    assert refused == ["late"]
     assert lent(team.lead, late) == lent(team.member, late) == []
     with pytest.raises(KeyError, match="No spell found"):
         late.meld(Config)
@@ -8696,7 +9021,7 @@ def test_nothing_stays_lent_when_a_cluster_ends_beside_another_change(beside: st
     """
     The end goes through, whatever happens on the other thread at that moment, and nothing of the cluster is left.
 
-    What the other thread hears isn't looked at here: its cluster may be gone in the middle of its call (GitHub #549).
+    The other thread's change may be refused, or find its cluster gone; it never gets an internal error (GitHub #549).
     """
     for _ in range(12):
         reset_aether()
@@ -8719,7 +9044,7 @@ def test_nothing_stays_lent_when_a_cluster_ends_beside_another_change(beside: st
             start.wait(10)
             try:
                 others[beside]()
-            except (AttributeError, KeyError, RuntimeError, ValueError):
+            except (KeyError, RuntimeError, ValueError):
                 return
 
         def end() -> None:
@@ -8738,6 +9063,237 @@ def test_nothing_stays_lent_when_a_cluster_ends_beside_another_change(beside: st
         assert not any(lent(lender, borrower) for lender, borrower in pairs)
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_cluster_takes_back_what_it_lent.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_loan_is_answered_by_its_exact_version.py
+CONTENT SHA256: 8563a75a112dbd0ca0a39b0962d90a4870f4f8a1a6aef7210a561a6deadc5d08
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: a borrowed spell is answered by the version its spell_id names, active or not (#558; the owner's rule of
+2026-12-30).
+
+Before this rule the borrowed side answered through the version family (the SpellIndex): `get_spell_in_contracts` and
+`find_contracted_spell` gave the version the borrower had active for any id of the index, the lists left a parked loan
+out or paired its id with another version's Spell, and one parked loan made `get_all_spells_in_contracts` raise. Meld
+refuses a parked loan, before and after.
+"""
+from typing import Any, Iterator, List, Optional, Tuple
+
+import pytest
+
+from melder.aether.conduit.conduit import Conduit
+from tests._linked_roots_support import World, spell_id_of
+from tests._threads_beside_changes_support import reset_aether
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Isolate each test behind a fresh Aether."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+class Versions:
+    """
+    A lender with version 1 of `Thing` active and version 2 staged, and a borrower linked to it.
+
+    Contract:
+        - `old` is version 1's spell_id, `new` version 2's, `index` their SpellIndex.
+        - Nothing is borrowed until `borrow` or `follow` is called.
+    """
+
+    def __init__(self, frame: str) -> None:
+        """
+        Make the two roots and the two versions.
+
+        Args:
+            frame: The world's frame name.
+        """
+        self.world: World = World(frame)
+        self.lender: Conduit = self.world.root(
+            "lender", {"spell": self.world.make("Thing", version=1), "existence": "unique", "permissions": "create"},
+        )
+        self.borrower: Conduit = self.world.root("borrower")
+        self.lender.link(self.borrower)
+        self.old: str = spell_id_of(self.lender, "Thing")
+        self.index: Any = self.lender.get_spell_by_spell_id(self.old).spell_index
+        self.new: str = self.lender.bind_inactive(
+            spell=self.world.make("Thing", version=2), spell_index=self.index, existence="unique",
+            permissions="create",
+        )
+
+    def borrow(self, *spell_ids: str) -> None:
+        """
+        Borrow these versions, each by its own id.
+
+        Args:
+            *spell_ids: The versions.
+        """
+        for spell_id in spell_ids:
+            self.borrower.add_spell_to_contract(spell_id=spell_id, conduit=self.lender)
+
+    def follow(self) -> None:
+        """Borrow the whole index, so that the borrower follows the lender's notches."""
+        self.borrower.add_index_to_contract(index=self.index, conduit=self.lender)
+
+    def move_on(self) -> None:
+        """Notch the lender to version 2, which parks a borrowed version 1."""
+        self.lender.notch_spell(spell_index=self.index, spell_id=self.new)
+
+
+def lookups(borrower: Conduit, spell_id: str) -> Tuple[Optional[str], Optional[str]]:
+    """
+    Ask both lookups for one id.
+
+    Args:
+        borrower: Who asks.
+        spell_id: The id asked for.
+
+    Returns:
+        Tuple[Optional[str], Optional[str]]: The spell_id that `get_spell_in_contracts` and `find_contracted_spell`
+        answer with, None for nothing.
+    """
+    hit = borrower.get_spell_in_contracts(spell_id)
+    found = borrower.find_contracted_spell(spell_id)
+    return (None if hit is None else hit[1].spell_id, None if found is None else found.spell_id)
+
+
+def inbound(borrower: Conduit, lender: Conduit) -> List[Tuple[str, str]]:
+    """
+    Read the borrowed side of the listing by conduit.
+
+    Args:
+        borrower: Who asks.
+        lender: About whom.
+
+    Returns:
+        List[Tuple[str, str]]: (listed id, the listed Spell's id), sorted.
+    """
+    listing = borrower.get_spells_in_contract_by_conduit(lender.id)
+    return sorted((spell_id, spell.spell_id) for spell_id, spell in listing["inbound"])
+
+
+def borrowed(borrower: Conduit, lender: Conduit) -> List[Tuple[str, str]]:
+    """
+    Read what the full list has from one lender.
+
+    Args:
+        borrower: Who asks.
+        lender: From whom.
+
+    Returns:
+        List[Tuple[str, str]]: (listed id, the listed Spell's id), sorted.
+    """
+    listing = borrower.get_all_spells_in_contracts() or {}
+    return sorted((spell_id, spell.spell_id) for spell_id, spell in listing.get(lender.id, []))
+
+
+@pytest.mark.parametrize("how", ["each version borrowed", "following the index"])
+def test_the_old_id_answers_the_old_version_while_the_new_one_is_held_too(how: str) -> None:
+    """Both lookups used to answer the new version for the old id."""
+    versions = Versions(f"exact-both-{how.split()[0]}")
+    if how == "each version borrowed":
+        versions.borrow(versions.old, versions.new)
+    else:
+        versions.follow()
+    versions.move_on()
+
+    assert lookups(versions.borrower, versions.old) == (versions.old, versions.old)
+    assert lookups(versions.borrower, versions.new) == (versions.new, versions.new)
+
+
+def test_an_id_that_was_never_borrowed_answers_nothing() -> None:
+    """Both lookups used to answer the version the borrower had, for another version's id."""
+    versions = Versions("exact-never")
+    versions.borrow(versions.old)
+
+    assert lookups(versions.borrower, versions.new) == (None, None)
+    assert lookups(versions.borrower, versions.old) == (versions.old, versions.old)
+
+
+def test_a_parked_loan_is_found_by_its_id() -> None:
+    """Both lookups used to answer nothing for a parked loan."""
+    versions = Versions("exact-parked")
+    versions.borrow(versions.old)
+    versions.move_on()
+
+    assert lookups(versions.borrower, versions.old) == (versions.old, versions.old)
+    assert lookups(versions.borrower, versions.new) == (None, None)
+
+
+def test_the_lists_give_each_borrowed_version_once_with_its_own_spell() -> None:
+    """The by-conduit lists paired the old id with the new Spell, and the full list gave the new one twice."""
+    versions = Versions("exact-lists")
+    versions.borrow(versions.old, versions.new)
+    versions.move_on()
+    each = sorted([(versions.old, versions.old), (versions.new, versions.new)])
+
+    assert inbound(versions.borrower, versions.lender) == each
+    assert borrowed(versions.borrower, versions.lender) == each
+    by_name = versions.borrower.get_spells_in_contract_by_conduit_name("lender")
+    assert sorted((spell_id, spell.spell_id) for spell_id, spell in by_name["inbound"]) == each
+
+
+def test_a_parked_loan_is_listed_and_no_longer_makes_the_full_list_raise() -> None:
+    """One parked loan was left out of the listing by conduit, and made the full list raise."""
+    versions = Versions("exact-list-parked")
+    versions.borrow(versions.old)
+    versions.move_on()
+
+    assert inbound(versions.borrower, versions.lender) == [(versions.old, versions.old)]
+    assert borrowed(versions.borrower, versions.lender) == [(versions.old, versions.old)]
+
+
+def test_a_link_with_a_parked_loan_validates_on_both_sides() -> None:
+    """A link with a parked loan was reported as invalid, on the borrower's side and the lender's."""
+    versions = Versions("exact-valid")
+    versions.borrow(versions.old)
+    versions.move_on()
+
+    for conduit in (versions.borrower, versions.lender):
+        assert conduit.validate_received_contracts() is True
+        assert all(conduit.validate_contracts_and_define().values())
+
+
+def test_meld_still_refuses_a_parked_loan() -> None:
+    """A parked loan can be looked up and listed, and not melded."""
+    versions = Versions("exact-meld")
+    versions.borrow(versions.old, versions.new)
+    versions.move_on()
+
+    with pytest.raises(KeyError, match="No spell found"):
+        versions.borrower.meld(spell_id=versions.old)
+    assert versions.borrower.meld(spell_id=versions.new).version == 2
+
+
+def test_a_cluster_member_finds_the_version_it_was_lent_after_the_owner_moved_on() -> None:
+    """A member whose cluster loan was parked by the owner's notch couldn't find it."""
+    world = World("exact-cluster")
+    owner = world.root(
+        "owner",
+        {"spell": world.make("Thing", version=1), "existence": "unique_per_conduit_cluster", "permissions": "create"},
+    )
+    member = world.root("member")
+    owner.link(member)
+    cloud = owner.get_conduit_cloud()
+    cloud.create_cluster("team")
+    cloud.add_conduit_to_cluster(owner, "team")
+    cloud.add_conduit_to_cluster(member, "team")
+    old = spell_id_of(owner, "Thing")
+    index = owner.get_spell_by_spell_id(old).spell_index
+    new = owner.bind_inactive(
+        spell=world.make("Thing", version=2), spell_index=index, existence="unique_per_conduit_cluster",
+        permissions="create",
+    )
+
+    owner.notch_spell(spell_index=index, spell_id=new)
+
+    assert lookups(member, old) == (old, old)
+    assert inbound(member, owner) == [(old, old)]
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_loan_is_answered_by_its_exact_version.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_managed_consumer_keeps_its_pool.py
@@ -21448,7 +22004,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_list_inci
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_lock_gaps.py
-CONTENT SHA256: 66a1a9f974755feb3b187144cb33b7ec16f3a99de8ffcdc6fb572d0256bf1363
+CONTENT SHA256: 25e9fe55f3d3ef20e56723765ae08fa2781db29af2d5f10e2a35915a8e37af97
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -21691,9 +22247,9 @@ def test_notch_emission_holds_off_a_concurrent_link_and_every_borrower_follows_t
 
 def test_contract_inspection_holds_off_a_concurrent_member_stage(monkeypatch: pytest.MonkeyPatch) -> None:
     """
-    A borrower's get_spell_in_contracts while the owner stages a member onto the linked index: the staging waits
-    for the inspection's walk, the inspection answers None for an unknown id, and the member then reaches the
-    borrower.
+    A borrower's contract check while the owner stages a member onto the linked index: the staging waits for the
+    check's walk of the contract's rows, the walk finds each row's copy, and the member then reaches the borrower.
+    Until #558 this was the walk of `get_spell_in_contracts`, which answers from the Book's by-id maps now.
     """
     owner_book = _make_book()
     # Every version of an index is bound the way its first version was (2026-10-25): head and members share
@@ -21709,15 +22265,15 @@ def test_contract_inspection_holds_off_a_concurrent_member_stage(monkeypatch: py
                         permissions="create", spellframe="linked", binding_name="a")
     _link_index(borrower, owner, index)
     staged: Dict[str, str] = {}
-    real_has_spell = Detail.has_spell
+    real_lookup = Spellbook._find_contracted_spell_by_id
 
     def park_here(park: Callable[[], None]) -> None:
-        def parking(self: Detail, spell_id: str) -> bool:
-            answer = real_has_spell(self, spell_id)
+        def parking(self: Spellbook, spell_id: str, conduit_id: str) -> object:
+            answer = real_lookup(self, spell_id, conduit_id)
             park()
             return answer
 
-        monkeypatch.setattr(Detail, "has_spell", parking)
+        monkeypatch.setattr(Spellbook, "_find_contracted_spell_by_id", parking)
 
     def stage() -> None:
         staged["id"] = owner.bind_inactive(spell=_MemberC, spell_index=index, existence=Existence.unique,
@@ -21725,12 +22281,12 @@ def test_contract_inspection_holds_off_a_concurrent_member_stage(monkeypatch: py
 
     outcome, stage_finished_mid_walk = _run_with_other_side_mid_walk(
         park_here,
-        lambda: borrower.get_spell_in_contracts("0" * 64),
+        borrower.validate_contracts_and_define,
         stage,
     )
 
     assert "error" not in outcome, outcome.get("error")
-    assert outcome["result"] is None
+    assert all(outcome["result"].values())
     assert stage_finished_mid_walk is False
     assert staged["id"] in borrower._spellbook._inactive_contracted_spells.get(owner._id, {})
 
@@ -176019,6 +176575,386 @@ def test_flush_reported_a_checkpoint_that_retention_had_deleted(cache_root: Path
 END FILE: tests/integration/melder/crystallizer/test_restore_after_aether_cleanup_integration.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/integration/melder/crystallizer/test_restore_keeps_who_asked_for_each_loan_integration.py
+CONTENT SHA256: f981f3580b8ce7639222b9bdf221a179174d07853b25a9bc53f73f784d894822
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Integration tests: a load replays each loan with who had asked for it, so it is taken back as before the save (#548).
+
+Before this, a load replayed every loan as made by hand: after it, deleting a cluster or leaving it left the cluster's
+loans in place, and taking back a pulled root left its dependencies. The record already names who had asked; a load
+now replays that, translating the ids inside it as it translates the id of what is lent.
+"""
+import gzip
+import importlib
+import json
+import sys
+from pathlib import Path
+from typing import Any, Callable, Dict, Iterator, List, Optional, cast
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.aether_utility_system import AetherUtilitySystem
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
+from melder.aether.spellbook.existence.existence import Existence
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.crystallizer.configuration.crystallizer_configuration import CrystallizerConfiguration
+from melder.crystallizer.crystallizer import Crystallizer
+from melder.nexus.nexus import Nexus
+from tests._frame_posture_test_support import apply_dynamic_defaults_for_spellbook_configuration
+
+_CHANGING_MODULE = '''"""Spells whose code changes between a save and a load."""
+
+
+class Dep:
+    """What Root needs."""{extra}
+
+
+class Root:
+    """A root that needs a Dep."""
+
+    def __init__(self, dep: Dep) -> None:
+        """Keep the dep."""
+        self.dep = dep{extra}
+
+
+class Shared:
+    """One object for a cluster."""{extra}
+
+
+class Own:
+    """The borrower's own spell."""
+'''
+
+_SECOND_MODULE = '''"""Version two of Shared, in a module of its own, so that it keeps Shared's name."""
+
+
+class Shared:
+    """Version two."""
+
+    def marker(self) -> int:
+        """Tell the versions apart."""
+        return 2
+'''
+
+
+def _reset_world() -> None:
+    """Fresh singletons, as a new process would have them."""
+    Aether._reset_singleton_for_tests()
+    AetherUtilitySystem._reset_singleton_for_tests()
+    Nexus._reset_singleton_for_tests()
+    Crystallizer._reset_singleton_for_tests()
+    aether = Aether()
+    Spellbook._aether = aether
+    Conduit._aether = aether
+
+
+@pytest.fixture(autouse=True)
+def reset_world_singletons() -> Iterator[None]:
+    """Give each test fresh runtime singletons, and leave fresh ones behind."""
+    _reset_world()
+    yield
+    _reset_world()
+
+
+@pytest.fixture()
+def cache_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Route the crystallizer cache into a folder of its own."""
+    from melder.crystallizer.asset_management import crystallizer_cache
+
+    root = tmp_path / "__melder_cache__" / "__crystallizer_cache__"
+    monkeypatch.setattr(
+        crystallizer_cache.CrystallizerCache, "resolve_cache_root_path", staticmethod(lambda: root),
+    )
+    return root
+
+
+def _recorder() -> Crystallizer:
+    """Switch the crystallizer on with its defaults."""
+    configuration = CrystallizerConfiguration().with_defaults()
+    configuration.activate()
+    crystallizer = Crystallizer()
+    crystallizer.activate(configuration)
+    return crystallizer
+
+
+def _dynamic_book() -> Spellbook:
+    """Return a book on the default frame in dynamic mode."""
+    configuration = SpellbookConfiguration()
+    apply_dynamic_defaults_for_spellbook_configuration(configuration)
+    configuration.set_property("phase_scheduler_workers_per_spellbook", 1)
+    configuration.finalize()
+    return Spellbook(configuration=configuration)
+
+
+class Lending:
+    """
+    Alpha owns `Dep`, `Root` and `Shared`; beta borrows from it, by hand, with a root, and through a cluster.
+
+    Contract:
+        - `alpha.link(beta)`; nothing is borrowed until a method says so.
+        - `things` is the module of the spells, written into a folder of the test's own, so that a test can change its
+          code between the save and the load.
+    """
+
+    def __init__(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+        """
+        Write the module, and make the two roots.
+
+        Args:
+            tmp_path: The test's folder.
+            monkeypatch: Keeps the module importable while the test runs.
+            name: The module's name, one for each test.
+        """
+        self.name: str = f"melder_548_{name}"
+        self.path: Path = tmp_path / f"{self.name}.py"
+        self.monkeypatch: pytest.MonkeyPatch = monkeypatch
+        monkeypatch.syspath_prepend(str(tmp_path))
+        (tmp_path / f"{self.name}_second.py").write_text(_SECOND_MODULE, encoding="utf-8")
+        things = self._write("")
+        _recorder()
+        owner_book, borrower_book = _dynamic_book(), _dynamic_book()
+        owner_book.bind(spell=things.Dep, existence=Existence.unique, permissions="create")
+        self.root_id: str = owner_book.bind(spell=things.Root, existence=Existence.unique, permissions="create")
+        self.shared_id: str = owner_book.bind(
+            spell=things.Shared, existence=Existence.unique_per_conduit_cluster, permissions="create",
+        )
+        self.alpha: Conduit = owner_book.conjure(dynamic=True, name="alpha")
+        borrower_book.bind(spell=things.Own, existence=Existence.unique, permissions="create")
+        self.beta: Conduit = borrower_book.conjure(dynamic=True, name="beta")
+        self.alpha.link(self.beta)
+        self.things: Any = things
+
+    def _write(self, extra: str) -> Any:
+        """
+        Write the module with `extra` added to its classes, and import it anew.
+
+        Args:
+            extra: Code added to each class body, which changes their spell ids.
+
+        Returns:
+            Any: The imported module.
+        """
+        self.path.write_text(_CHANGING_MODULE.format(extra=extra), encoding="utf-8")
+        self.monkeypatch.delitem(sys.modules, self.name, raising=False)
+        importlib.invalidate_caches()
+        return importlib.import_module(self.name)
+
+    def pull_root(self) -> None:
+        """Beta borrows Root, and with it Dep as its dependency."""
+        self.beta.add_spell_to_contract(spell_id=self.root_id, conduit=self.alpha, link_dependencies=True)
+
+    def cluster(self) -> None:
+        """Alpha and beta make a cluster, which lends Shared to beta."""
+        cloud = Aether()._aetheric_frames["default"].conduit_cloud
+        cloud.create_cluster("workers")
+        cloud.add_conduit_to_cluster(self.alpha, "workers")
+        cloud.add_conduit_to_cluster(self.beta, "workers")
+
+    def move_shared_on(self) -> None:
+        """Stage version two of Shared, notch to it and let the cluster lend it: version one stays parked at beta."""
+        index = self.alpha.get_spell_by_spell_id(self.shared_id).spell_index
+        second_version = importlib.import_module(f"{self.name}_second").Shared
+        second = self.alpha.bind_inactive(
+            spell=second_version, spell_index=index, existence=Existence.unique_per_conduit_cluster,
+            permissions="create",
+        )
+        self.alpha.notch_spell(spell_index=index, spell_id=second)
+        Aether()._aetheric_frames["default"].conduit_cloud.refresh_cluster_shares_for_conduit(self.alpha)
+
+    def save_and_load(
+            self,
+            extra: str = "",
+            cache_root: Optional[Path] = None,
+            edit: Optional[Callable[[Dict[str, Any]], None]] = None,
+    ) -> None:
+        """
+        Save the world, start afresh, and load it.
+
+        Args:
+            extra: Code added to the classes before the load, so that their ids change.
+            cache_root: Where the checkpoint is saved; needed to edit it.
+            edit: Changes the saved records before the load.
+        """
+        crystallizer = Crystallizer()
+        checkpoint_id = crystallizer.create_checkpoint()
+        crystallizer.flush_checkpoint(checkpoint_id)
+        if edit is not None:
+            path = next(cast(Path, cache_root).rglob(f"{checkpoint_id}.json.gz"))
+            saved = json.loads(gzip.decompress(path.read_bytes()))
+            edit(saved["captured_payloads"])
+            path.write_bytes(gzip.compress(json.dumps(saved).encode("utf-8")))
+        self.things = self._write(extra)
+        _reset_world()
+        rebooted = _recorder()
+        rebooted.reload_cached_checkpoint(checkpoint_id)
+        report = rebooted.load_checkpoint(checkpoint_id)
+        assert report["status"] == "complete"
+        cloud = Aether()._aetheric_frames["default"].conduit_cloud
+        self.alpha = cloud.get_conduit("alpha")
+        self.beta = cloud.get_conduit("beta")
+
+    def held(self) -> List[str]:
+        """
+        Name what beta holds from alpha, parked copies too, read from the contract.
+
+        Returns:
+            List[str]: The class names, sorted, one for each loan.
+        """
+        contract = self.beta._conduit_ward._find_contract(self.alpha)
+        if contract is None:
+            return []
+        details = contract._get_detail_map(self.alpha._conduit_ward)
+        return sorted(cast(Any, self.alpha.get_spell_by_spell_id(spell_id)).spell.__name__ for spell_id in details)
+
+    def delete_cluster(self) -> None:
+        """Delete the cluster."""
+        Aether()._aetheric_frames["default"].conduit_cloud.delete_cluster("workers")
+
+    def take_root_back(self) -> None:
+        """Beta gives back Root, and what came with it."""
+        root = next(
+            spell_id for spell_id in self.beta._conduit_ward._find_contract(self.alpha)._get_detail_map(
+                self.alpha._conduit_ward)
+            if self.alpha.get_spell_by_spell_id(spell_id).spell.__name__ == "Root"
+        )
+        with self.beta.transaction("link", conduits=[self.beta, self.alpha]):
+            self.beta.remove_root_from_contracts(root_spell_id=root, conduit=self.alpha)
+
+
+def test_a_loaded_cluster_loan_is_taken_back_when_the_cluster_is_deleted(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cache_root: Path,
+) -> None:
+    """After a load, deleting the cluster left the member with the cluster's loan."""
+    world = Lending(tmp_path, monkeypatch, "deleted")
+    world.cluster()
+    world.save_and_load()
+    assert world.held() == ["Shared"]
+
+    world.delete_cluster()
+
+    assert world.held() == []
+
+
+def test_a_loaded_cluster_loan_is_taken_back_when_the_member_leaves(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cache_root: Path,
+) -> None:
+    """After a load, leaving the cluster left the member with the cluster's loan."""
+    world = Lending(tmp_path, monkeypatch, "leaves")
+    world.cluster()
+    world.save_and_load()
+
+    Aether()._aetheric_frames["default"].conduit_cloud.remove_conduit_from_cluster(world.beta, "workers")
+
+    assert world.held() == []
+
+
+def test_a_loaded_dependency_loan_goes_with_its_root(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cache_root: Path,
+) -> None:
+    """After a load, taking back a root left the dependency that came with it."""
+    world = Lending(tmp_path, monkeypatch, "root")
+    world.pull_root()
+    world.save_and_load()
+    assert world.held() == ["Dep", "Root"]
+
+    world.take_root_back()
+
+    assert world.held() == []
+
+
+def test_a_loaded_parked_cluster_loan_stays_the_clusters(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cache_root: Path,
+) -> None:
+    """After a load, a parked version that the cluster had lent came back as made by hand."""
+    world = Lending(tmp_path, monkeypatch, "parked")
+    world.cluster()
+    world.move_shared_on()
+    world.save_and_load()
+    assert world.held() == ["Shared", "Shared"]
+
+    world.delete_cluster()
+
+    assert world.held() == []
+
+
+def test_a_loan_held_by_hand_and_through_a_cluster_comes_back_as_both(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cache_root: Path,
+) -> None:
+    """A loan made by hand and lent by a cluster stays by hand when the cluster goes, before and after a load."""
+    world = Lending(tmp_path, monkeypatch, "both")
+    world.cluster()
+    world.beta.add_spell_to_contract(spell_id=world.shared_id, conduit=world.alpha)
+    world.save_and_load()
+
+    world.delete_cluster()
+
+    assert world.held() == ["Shared"]
+
+
+def test_loans_are_taken_back_after_a_load_whose_spell_ids_changed(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cache_root: Path,
+) -> None:
+    """The ids inside who had asked for a loan were the saved ones, so nothing took the loan back after a change."""
+    world = Lending(tmp_path, monkeypatch, "changed")
+    world.pull_root()
+    world.cluster()
+    saved_root = world.root_id
+    changed = '\n\n    def changed(self) -> int:\n        """Change the code."""\n        return 1'
+    world.save_and_load(extra=changed)
+    loaded = world.beta._conduit_ward._find_contract(world.alpha)._get_detail_map(world.alpha._conduit_ward)
+    assert saved_root not in loaded
+
+    world.delete_cluster()
+    world.take_root_back()
+
+    assert world.held() == []
+
+
+def test_a_cluster_mark_whose_conduit_is_not_rebuilt_is_left_out(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cache_root: Path,
+) -> None:
+    """A mark that names a conduit the load doesn't rebuild is not asked for again; the cluster lends on rejoin."""
+    world = Lending(tmp_path, monkeypatch, "lost_mark")
+    world.cluster()
+
+    def point_elsewhere(payloads: Dict[str, Any]) -> None:
+        """Make every cluster mark name a conduit that isn't in the save."""
+        for record in payloads["contract"].values():
+            for detail in record.get("details_a", []) + record.get("details_b", []):
+                detail["sources"] = [
+                    source if not source.startswith("cluster:")
+                    else "cluster:workers:01AAAAAAAAAAAAAAAAAAAAAAAA:" + source.rsplit(":", 1)[1]
+                    for source in detail.get("sources", [])
+                ]
+
+    world.save_and_load(cache_root=cache_root, edit=point_elsewhere)
+
+    world.delete_cluster()
+
+    assert world.held() == []
+
+
+def test_a_loaded_cluster_mark_names_the_rebuilt_conduit_that_shares(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cache_root: Path,
+) -> None:
+    """A mark left naming the saved conduit stays behind a later transfer, which takes back by the owner's mark."""
+    world = Lending(tmp_path, monkeypatch, "owner_mark")
+    world.cluster()
+    world.save_and_load()
+
+    details = world.beta._conduit_ward._find_contract(world.alpha)._get_detail_map(world.alpha._conduit_ward)
+
+    assert [sorted(detail.sources) for detail in details.values()] == [
+        [f"cluster:workers:{world.alpha.id}:{world.shared_id}"]
+    ]
+================================================================================
+END FILE: tests/integration/melder/crystallizer/test_restore_keeps_who_asked_for_each_loan_integration.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_restore_leaves_out_refused_links_integration.py
 CONTENT SHA256: 3d23b5bdbc1419a0b28374e31106b30ab0dec86f29086afca6c736fb68c07de2
 SOURCE ENCODING: utf-8
@@ -229306,7 +230242,7 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/contract/test_policies.p
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/test_conduit_ward.py
-CONTENT SHA256: 50fd2f64f1b8ebb004d2cca29262ba30be122244b0b7b825fc77b1606fb7143d
+CONTENT SHA256: 4441750cbad86b26c77fe5c01605a362692adcee01606073bc1673920a935cb6
 SOURCE ENCODING: utf-8-bom
 ================================================================================
 import pytest
@@ -231503,8 +232439,8 @@ def test_validate_contracts_and_define_returns_false_when_missing_spells(ward):
     )
     contract._add(ward, detail)
 
-    target_conduit._spellbook._find_contracted_spell = MagicMock(return_value=None)
-    ward._conduit._spellbook._find_contracted_spell = MagicMock(return_value=spell)
+    target_conduit._spellbook._find_contracted_spell_by_id = MagicMock(return_value=None)
+    ward._conduit._spellbook._find_contracted_spell_by_id = MagicMock(return_value=spell)
 
     results = ward._validate_contracts_and_define()
 
@@ -232050,7 +232986,7 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/test_conduit_ward.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/test_conduit_ward_contracts.py
-CONTENT SHA256: c4675651e51e0def240a722e00d2d1493986a51c08999fb4b334cbc2d199d5f1
+CONTENT SHA256: dd75877aa63e070411307489eb093886eced24cf83cff0ac7c112170e571f165
 SOURCE ENCODING: utf-8-bom
 ================================================================================
 from __future__ import annotations
@@ -234520,7 +235456,7 @@ def test_get_all_spells_in_contracts_returns_none_when_validate_false(
 def test_get_all_spells_in_contracts_raises_when_contracted_lookup_fails_with_validate_true(
     linked_pair: tuple[FakeConduit, FakeConduit],
 ) -> None:
-    """Verify contracted lookup errors are wrapped when validate=True and contract validation passes."""
+    """With validate, a borrowed row without a copy in the Book raises."""
     owner, borrower = linked_pair
     spell = _register_spell(owner, "spell-lookup-boom", permissions=Permissions.create)
 
@@ -234530,7 +235466,7 @@ def test_get_all_spells_in_contracts_raises_when_contracted_lookup_fails_with_va
         conduit=owner,
         permissions="create",
     )
-    borrower._spellbook._find_contracted_spell = MagicMock(side_effect=RuntimeError("lookup boom"))
+    borrower._spellbook._find_contracted_spell_by_id = MagicMock(return_value=None)
     contract = borrower._conduit_ward._find_contract(owner)
 
     with patch.object(
@@ -234545,7 +235481,7 @@ def test_get_all_spells_in_contracts_raises_when_contracted_lookup_fails_with_va
 def test_get_all_spells_in_contracts_skips_lookup_failure_when_validate_false(
     linked_pair: tuple[FakeConduit, FakeConduit],
 ) -> None:
-    """Verify contracted lookup errors are skipped when validate=False."""
+    """Without validate, a borrowed row without a copy in the Book is left out."""
     owner, borrower = linked_pair
     spell = _register_spell(owner, "spell-lookup-skip", permissions=Permissions.create)
 
@@ -234555,7 +235491,7 @@ def test_get_all_spells_in_contracts_skips_lookup_failure_when_validate_false(
         conduit=owner,
         permissions="create",
     )
-    borrower._spellbook._find_contracted_spell = MagicMock(side_effect=RuntimeError("lookup boom"))
+    borrower._spellbook._find_contracted_spell_by_id = MagicMock(return_value=None)
 
     result = borrower._conduit_ward._get_all_spells_in_contracts(validate=False)
 
@@ -234571,10 +235507,10 @@ def test_get_spell_in_contracts_returns_none_when_missing(
     assert borrower._conduit_ward._get_spell_in_contracts("missing-spell") is None
 
 
-def test_get_spell_in_contracts_returns_none_on_contracted_lookup_error(
+def test_get_spell_in_contracts_returns_none_when_the_book_holds_no_copy(
     linked_pair: tuple[FakeConduit, FakeConduit],
 ) -> None:
-    """Verify contracted lookup errors return None instead of propagating."""
+    """A borrowed row without a copy in the Book answers nothing."""
     owner, borrower = linked_pair
     spell = _register_spell(owner, "spell-lookup-error", permissions=Permissions.create)
 
@@ -234584,7 +235520,7 @@ def test_get_spell_in_contracts_returns_none_on_contracted_lookup_error(
         conduit=owner,
         permissions="create",
     )
-    borrower._spellbook._find_contracted_spell = MagicMock(side_effect=RuntimeError("lookup boom"))
+    borrower._spellbook._find_contracted_spell_by_id = MagicMock(return_value=None)
 
     assert borrower._conduit_ward._get_spell_in_contracts(spell.spell_id) is None
 
@@ -234697,10 +235633,10 @@ def test_validate_contracts_and_define_falls_back_to_find_by_id(
     assert results[contract._id] is True
 
 
-def test_validate_contracts_and_define_returns_false_when_fallback_lookup_by_id_fails(
+def test_validate_contracts_and_define_returns_false_when_a_row_has_no_copy(
     linked_pair: tuple[FakeConduit, FakeConduit],
 ) -> None:
-    """Verify validation returns False when both contracted lookup strategies fail."""
+    """Validation reports a link invalid when a borrowed row has no copy in the Book."""
     owner, borrower = linked_pair
     spell = _register_spell(owner, "spell-fallback-miss", permissions=Permissions.create)
 
@@ -234710,8 +235646,7 @@ def test_validate_contracts_and_define_returns_false_when_fallback_lookup_by_id_
         conduit=owner,
         permissions="create",
     )
-    borrower._spellbook._find_contracted_spell = MagicMock(side_effect=RuntimeError("index boom"))
-    borrower._spellbook._find_contracted_spell_by_id = MagicMock(side_effect=RuntimeError("id boom"))
+    borrower._spellbook._find_contracted_spell_by_id = MagicMock(return_value=None)
 
     results = borrower._conduit_ward._validate_contracts_and_define()
     contract = borrower._conduit_ward._find_contract(owner)
@@ -421130,7 +422065,7 @@ END FILE: tests/unit/melder/spellbook/test_spellbinder_managed_options.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/test_spellbook.py
-CONTENT SHA256: 85f2e1595d1bacb0cb0954ba60afb8672878c13f6e88e9d4b7fc075b74b3f71b
+CONTENT SHA256: 9e654a21a0cc34a3bd531f7bbbdde039e6bcaac20f1a2766d673f7adca2be1a0
 SOURCE ENCODING: utf-8
 ================================================================================
 import ast
@@ -426028,7 +426963,11 @@ def test_find_contracted_spell_by_id_finds_match():
     spell = DummySpell(spell_id="id1")
     idx = DummySpellIndex(versions={"v1"})
     sb._contracted_spells = {"c": {idx: spell}}
-    assert sb._find_contracted_spell_by_id("v1", "c") is spell
+    sb._contracted_spells_by_id = {"c": {"id1": spell}}
+
+    assert sb._find_contracted_spell_by_id("id1", "c") is spell
+    # "v1" is another version of the same index: never answered with the copy of "id1" (#558).
+    assert sb._find_contracted_spell_by_id("v1", "c") is None
 
 
 def test_find_contracted_spell_by_id_returns_none_when_missing():
