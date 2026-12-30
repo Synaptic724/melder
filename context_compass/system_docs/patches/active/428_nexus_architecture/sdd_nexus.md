@@ -205,4 +205,7 @@ Public names don't change in any step.
 
 - What a live conduit from a capability room may do: agreed today as unbound.
 - Whether commands become classes of their own or stay small functions in one module for each set.
-- The views' and the room code's sheets aren't checked yet, so section 9 may miss something there.
+- A world that changes after a room has linked it: today a later spell or lesser conduit doesn't show, and views
+  can stop working when a conduit ends (`canvases/nexus_views.md`, 9 to 11). The view has to say which it is: live,
+  or a picture that's refreshed.
+- The sheets on views and room code are in; their other finds aren't worked into this design yet.

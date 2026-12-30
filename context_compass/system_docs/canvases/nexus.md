@@ -12,7 +12,8 @@ room code (#452). A canvas changes nothing.
 - **Read by** melder_architect on 2026-12-30, at commit 9260413f2: the wiring of a Rift and its room, the building of
   a room's compiled rules, the rule store, the command gates, and the command lists (run). The views and the code of a
   codegen room weren't read to their end; what's said of them comes from the context docs. melder_1's rooms branch
-  isn't part of this: it isn't shipped.
+  isn't part of this: it isn't shipped. melder_design_eng's sheets on publishing, views and room code read those
+  parts to their end.
 - **The words:** a **world** is a frame. A **room** is what an agent works in. A **rule** here is an access rule
   (ACL); a **link** between conduits is something else than a Rift being linked to a world.
 
@@ -39,7 +40,7 @@ room code (#452). A canvas changes nothing.
                               |
    Rift --linked to world--> compiled rules of that world      (built when linked, rebuilt on a change)
      |
-     +--- room ---- viewer        asks the view rules
+     +--- room ---- viewer        asks the view rules, though several calls don't
                 ---- commands      ask the command rules when they fetch
                 ---- workstation   holds what was fetched; commands call it
                 ---- codegen       runs room code under the codegen rules (codegen rooms)
@@ -56,7 +57,7 @@ room code (#452). A canvas changes nothing.
 | 5. A command fetches | It asks the compiled rules: is the world open to commands, the conduit, the spell | The command |
 | 6. The result is kept | The agent puts it on the workstation under a name, and picks it as the target | The agent |
 | 7. The agent works with it | The target commands read an attribute or call a method. They ask no rule | The command |
-| 8. The rules change | Every Rift linked to the world is held at its gate, compiled anew, and let go | Nexus |
+| 8. The rules change | While Nexus is active: every linked Rift is held at its gate, compiled anew, and let go. A gate closed by hand is opened again too | Nexus |
 | 9. The Rift ends | Its gate drains, then the room is cleaned | Nexus |
 
 ## The room kinds
