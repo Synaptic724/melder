@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 7578
-CONTENT_SHA256 = '3622eee9b6e1f980d585ee80b827ddaf13f5ca40bf07f652caefe2b09465b77d'
+LINE_COUNT = 7580
+CONTENT_SHA256 = '2a6aaea4be9c6685a629fd415869c4ce9c24aa9b12c3e4b5df7e2c7708b2968e'
 
 TEXT = """# Src Architecture (C4)
 
@@ -1246,14 +1246,15 @@ changes after conjure, and before conjure no consumer is marked, because conjure
      meld's own gates, resolved in this conduit's Book; melds of other classes go on. It runs in the Book's `VALIDATE`
      transaction where the frame lets the Book change, so it waits for conjure, binds, notches, transfers and another
      check, and they for it. A class another thread is still late-binding, and what would be built on it, is passed
-     over. With `refresh_structural` each class runs its structural phases again first. One cause raises its own error,
-     several one report.
+     over. With `refresh_structural` this Book's own classes run their structural phases again first; a borrowed class
+     does so only when it's stale. One cause raises its own error, several one report.
    - Every arrival and departure (0.2.8395, GitHub #531): each is announced once, by the operation that made it, after
      its maps and index settle (`Spellbook._mark_for_change`, `SpellSystemStates.mark_readers_of_change`). The Book's
-     watchers of the arrived address names and what the Book sees built on the changed class are marked, and above a
-     reader the Book owns, everything built on it in any Book. So a second provider refuses a class that had picked one,
-     after a member's own late bind too, and a class refused over a hidden provider that is cleaned up melds as a
-     missing input. A parked version that arrives isn't announced.
+     watchers of the arrived and the departed address names (collections, and classes refused over several providers,
+     among them) and what the Book sees built on the changed class are marked, and above a reader the Book owns,
+     everything built on it in any Book. So a second provider refuses a class that had picked one, after a member's own
+     late bind too, and a class refused over a hidden provider that is cleaned up melds as a missing input. A parked
+     version that arrives isn't announced.
 4. OPEN FINDINGS, each with its ticket:
    - Closed by 0.2.8395: #385, #386, #210 and #392 (and #221, #502, #503, #522, #528, #541, #544).
    - #387: `cleanup_spell` opens no incident for the spells it marks, so `devops_list_incidents` and
@@ -4710,8 +4711,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   - src/melder/aether/aetheric_mediator/admission_orchestrator.py:274-309 (`AdmissionOrchestrator.release`)
 - Fixed in 0.2.8395 (GitHub #392, #502, #503): `Conduit.validate_resolution()` runs in the Book's `VALIDATE`
   transaction, claims the Book's check scope beside late binds and holds each class as a meld does, so it no longer
-  fails beside another check or leaves a meld waiting. Known, not fixed: a lender that shuts down while a borrower's
-  check is on one of its classes can fail that check with an internal error.
+  fails beside another check or leaves a meld waiting. Known, not fixed: a lender that shuts down can fail a borrower's
+  check of one of its classes with an internal error, when the check is still running after the shutdown's one-second
+  wait (GitHub #415, #596).
 - Fixed at 0.2.8341 (GitHub #382; the first side finding of #209 note 7875804514): a frame birth the plane
   refused, its `begin` raising after the plane's wait, left its frame-creation `Identity` uncleaned, because
   `Aether._frame_creation_transaction` called `begin` before the `try` whose `finally` cleans it (since 2026-08-03).

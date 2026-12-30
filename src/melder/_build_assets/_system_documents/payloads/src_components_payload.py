@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16990
-CONTENT_SHA256 = '4f6780f75cac91bfbd330cc429070d44c4a46e4a272634814dc1b17b81f5d432'
+LINE_COUNT = 16991
+CONTENT_SHA256 = '78e8bcd9a2ed0b55b3ed5e0ab0c75ca1dc7b84dff458f4edf5c6e14ab9aefa66'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -613,7 +613,8 @@ lists, before the index and the spell are taken apart; a parked version too, bec
 `_wait_for_running_checks` holds no Book lock and, when the time runs out, warns and goes on. An index move and
 `bind_inactive` pass no `wait_until`; the Book's teardown doesn't go through `_destroy_spell_index` and waits for no
 check. A thread doesn't wait for its own checks, checks that start later aren't waited for, and nothing waits for the
-cleanup. Since 0.2.8395 (#531) a check claims the Book, so no change runs beside it (#392), and the route waits for
+cleanup. Since 0.2.8395 (#531) a check claims the Book, so a bind, notch, transfer or link waits for it (#392). A
+`cleanup_spell` and a lender's shutdown take no transaction and do run beside it, which is why the route waits for
 running checks before the version's gate is released. Since 0.2.8357 the end of a lender's whole root lets earlier
 checks end too, within its one second (GitHub #415).
 EVIDENCE: `src/melder/aether/spellbook/spellbook.py:Spellbook.cleanup_spell`, `Spellbook._dispose_spell`,
@@ -8651,7 +8652,7 @@ Concurrency/Threading:
   that same lock, notified under it on the release paths - which is a DIFFERENT
   mechanism from the embargo wait described next. Do not conflate them.
 - SCOPE WAITING NEVER HOLDS THE MEDIATOR LOCK. `_admit_with_scope_wait` contains NO `with self._lock` anywhere in
-  its retry loop, and its single caller invokes it at :540 and takes the lock at :541 - immediately AFTER the wait
+  its retry loop, and its single caller invokes it at :541 and takes the lock at :541 - immediately AFTER the wait
   returns, to stage the mutation. The property is produced by that ordering; nothing enforces it, so a future caller
   that wraps the admit call in the lock would silently convert a bounded wait into a global stall.
 - A blocked request retries admission and parks on the embargo manager's own
