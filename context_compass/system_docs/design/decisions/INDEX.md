@@ -477,8 +477,8 @@ The price: whoever leaves at that moment has to handle an error. Built in Melder
 
 An index link lends no version whose own permission is too small, also when the version comes later. While such
 a version is active, the borrower has nothing in its place, and the error says why. A lender that is
-`whitelist_all` still lends everything. Turned down: leaving it, by which a blocked version reaches the
-borrower. The price: a notch to a blocked version takes the spell away from the borrowers of the index until it's
+`whitelist_all` still lends everything (changed by D94). Turned down: leaving it, by which a blocked version
+reaches the borrower. The price: a notch to a blocked version takes the spell away from the borrowers of the index until it's
 taken back. *Not built yet.*
 
 ### D91. A lender can block one version, or a whole index
@@ -509,6 +509,15 @@ spell by hand while it's on is refused, with an error that says to stop borrowin
 A constructor that needs a definition-only class, and isn't given it, gets Melder's error that names the
 class, also when it asks with a `SpellMap`. It replaces the decision of 2026-09-19, by which Python's own
 `TypeError` came. The price: code that catches `TypeError` there misses it. *Not built yet.*
+
+### D94. What is said about one spell wins over what is said about the whole conduit
+
+2026-12-30, #569. For ConduitWard.
+
+`block_all` lends nothing but what is whitelisted, and `whitelist_all` lends everything but what is blocked. A
+spell or an index is blocked, whitelisted or neither, and never both. It takes over from D90, D92 and the
+published text where they let `whitelist_all` lend a blocked spell. The price: a program that relied on that
+loses it. *Not built yet.*
 
 ## Marks and checks
 

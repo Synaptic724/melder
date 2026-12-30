@@ -31,8 +31,14 @@ The names of the option and of the calls aren't chosen yet.
 One check decides what may go over a link, and every way of lending goes through it: one spell, a list, an index with
 its later versions, a pull with its dependencies, borrow all, a cluster, a transfer that keeps loans, and a load.
 
-A lender's policy stands above it: `block_all` lends nothing, and `whitelist_all` lends everything. See below for
-what a block does to each.
+## The one rule
+
+What is said about one spell, or one index, wins over what is said about the whole conduit (the owner):
+
+- `block_all` lends nothing, except what is whitelisted.
+- `whitelist_all` lends everything, except what is blocked. Today it lends blocked spells too; that changes, also
+  for borrow all (#565, row 2).
+- A spell or an index is blocked, whitelisted, or neither, never both: the second call raises.
 
 ## What changes, for a part that has an entry
 
@@ -62,27 +68,21 @@ New statements under "Promises".
 
 ## Whitelisting single spells
 
-There is none today: only the policy `whitelist_all`, for a whole conduit. A whitelist is the other way around
-from a block: a lender that lends nothing, with exceptions. A single whitelist never beats a block on a spell or an index. `whitelist_all` is another thing: it opens the whole conduit, blocked spells too.
+There is none today: only the policy `whitelist_all`, for a whole conduit.
 
 | # | It will say | Whose |
 | --- | --- | --- |
-| 8 | A lender that is `block_all` can whitelist single spells. Those can be borrowed, and nothing else of it. | the owner |
-| 9 | A spell is blocked or whitelisted, never both. Blocking a whitelisted spell raises, and so does whitelisting a blocked one; the error says to take the other off first. A single whitelist opens a spell against `block_all` only. | the owner |
+| 8 | A lender can whitelist single spells. Under `block_all`, those can be borrowed, and nothing else of it. | the owner |
+| 9 | A spell is blocked or whitelisted, never both. Blocking a whitelisted spell raises, and so does whitelisting a blocked one; the error says to take the other off first. | the owner |
 | 10 | A whole index can be whitelisted the same way, by any of its ids. | *proposed* |
-| 11 | The exception only opens lending: the conduit can be linked for it, and otherwise stays `block_all`. | *proposed* |
+| 11 | A whitelist only opens lending: the conduit can be linked for what it lends, and otherwise stays `block_all`. | *proposed* |
+| 12 | `whitelist_all` doesn't lend what is blocked. | the owner |
 
 | Promise | The check that fails when it's broken, with the expected results | New, changed or gone |
 | --- | --- | --- |
 | 8 | A `block_all` lender whitelists one spell. A borrower can borrow that one, and no other. Borrow all gives it alone. | New |
 | 9 | Whitelist a blocked spell, or block a whitelisted one. Each raises, and nothing changes. | New |
-
-**`whitelist_all` and a block don't go together** (the owner): setting `whitelist_all` while a spell or an index is
-blocked raises, and so does blocking under it. It replaces what `whitelist_all` does today, which is to lend a
-blocked spell too.
-
-**Asked of the owner:** whether `block_all` raises on a whitelisted spell as well. Then a single whitelist would
-have nothing left to do.
+| 12 | A `whitelist_all` lender blocks a spell. A borrower can't borrow it, one at a time or by borrow all. | Changed |
 
 ## Why
 
