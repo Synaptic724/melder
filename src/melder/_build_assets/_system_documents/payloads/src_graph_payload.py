@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 29798
-CONTENT_SHA256 = '454127fd0f48806b2aa5a7b7db1c325df528befa7229d06338245a12dd1aecd8'
+LINE_COUNT = 29799
+CONTENT_SHA256 = '9f1d5ba26d54acc6e9d5ceadb5ab5cfa44184ba7d2944fc946dba5a814b33295'
 
 TEXT = """# src_graph
 
@@ -227,7 +227,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `991fb94c146d4094a83ccfd115c015440980e27e8f0e8793302f01d30a894c48`
+- source_sha256: `88aa83ec5531a2282f2ce20601b704b9d66c59194e608b23e27a923a5c5434ba`
 - nodes: 1
 
 ### Nodes
@@ -316,7 +316,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `42be9537de1a41d6fec2a96c8539bc30b54b6e594e673c2f0eb5de0a003b0c63`
+- source_sha256: `e32e1b7c5c648fd0c03866a3456b9eab0bfd1b40b9679f91d8022886b70e68c1`
 - nodes: 1
 
 ### Nodes
@@ -395,7 +395,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `5039805181897bac0ee5f5c0c2844117021e221c6fdf81643c0fe8623239781e`
+- source_sha256: `43270e4b23861c98b96b78c304bd248bb20e1a80ddeece169fd822927e338f8f`
 - nodes: 1
 
 ### Nodes
@@ -473,7 +473,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `40d07f01d54b00884fe037c8133e7214d1d7cc3dbdb9164684403a07beed2102`
+- source_sha256: `9adeb1013eeb5cfb58e89460d2853c23f7561314ae24534a2d47b86d4649581d`
 - nodes: 1
 
 ### Nodes
@@ -490,7 +490,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `d09c546988a0d8ee0a2b428e94863f3d8e1d03cdbdcb122ffc1f2816fd7e6160`
+- source_sha256: `917f5d4ec3aaa15583c1f88f4eebdcccc26abb0a4b67da91f1f10360ae905781`
 - nodes: 1
 
 ### Nodes
@@ -507,7 +507,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `2464fc5db4307f4509ea24acc546fbdf7dd17fd43f955799bdf52e3e49cbe2fe`
+- source_sha256: `5ab2ac2c52762465667e2ccc5f7790f9e9e3c3266da7f795cf81ae8ab32e1a42`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `a49375bc03040b10ea100a4de70fab991afea5a6b3c301d08bc8127a0c5a8cf6`
+- source_sha256: `eb0857bf62f9cc1e6e0c5084ea51ed7a75ed3147a1cdf5133e354264a8a4475b`
 - nodes: 1
 
 ### Nodes
@@ -544,7 +544,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `308c4e720637dde81ab7f1f3fd501592919a27c3a862b0a93929c504d05b9af9`
+- source_sha256: `95cecd5038f6477bfd087004901144c499905190bb9df970405c6c83965ee833`
 - nodes: 1
 
 ### Nodes
@@ -561,7 +561,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `348a3810d965eb54e003df7f5aaed4e8719f1b5d1c8d73e16dd67e98732cad84`
+- source_sha256: `748e8f41e135214805e5287945e662c4a9534f64995cbf4a0ec8f69026409f36`
 - nodes: 1
 
 ### Nodes
@@ -6824,7 +6824,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/bind/spell_code_digest.py
 
-- source_sha256: `5950bddc6d4db406b09e5b701ce4902fb1141613bde0f3b55d2aa6c3bc4fdf85`
+- source_sha256: `b38d7648972105ed928136965d7d2c9594d5ad15436671c030cdb491bc374cb6`
 - nodes: 2
 
 ### Nodes
@@ -6856,6 +6856,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - takes an installed class's package name and version from InstalledPackages, borrowed or made for itself (0.2.8363, GitHub #463, #486)
   - reads things through CodeWalk, leaves __slotnames__ out, and clears its code memory on forget_code_memory (0.2.8374, GitHub #409, #555)
   - reads a functools.cache or lru_cache wrapper by its function and maxsize/typed (_cached_text, 0.2.8378, GitHub #561)
+  - reads partialmethod, singledispatchmethod, DynamicClassAttribute and enum.property by what they keep (_wrapper_text, 0.2.8379, GitHub #561)
 - owns_state: `_code_memo`, `_third_party_memo`, `_site_roots`, `_installed_packages`, `_owns_installed_packages`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `cleanup`, `forget_code_memory`, `spell_id`, `target_encoding`

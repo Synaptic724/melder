@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 7557
-CONTENT_SHA256 = '10b409fcb4d6fe8853dadd71be4fb3440fb768ea30af945565ae7d03e76ff2dd'
+LINE_COUNT = 7560
+CONTENT_SHA256 = 'e063b573e0e716349159ab814c64821ba54b09a809730036e408f5444561c72c'
 
 TEXT = """# Src Architecture (C4)
 
@@ -3140,19 +3140,22 @@ each entry in `src_components.md`; this list is the set that crosses components.
   (GitHub #561) a function cached with `functools.cache` or `lru_cache` counts by the function it wraps and its
   `maxsize` and `typed` (`SpellCodeDigest._cached_text`), bound itself or held by a class, a container or an object; a
   cached function that is itself a spell is recorded as a callable object, which a load reports and leaves out. Since
-  0.2.8374 (GitHub #409, #411, #554, #555) each thing is read once (`bind/code_walk.py:CodeWalk`), one after the other,
-  so there is no limit to the depth for data, enum members, descriptors, partials and type parameters; a circle is
-  written `circle:` by its wiring (`CircleShape`), not `cycle:`, so two different circles get two ids; `__slotnames__`
-  doesn't count; and at Python's recursion limit an id still falls back to the type and repr. classes and objects are
-  encoded at each bind, as they are then; no target code runs but `repr()` of a target with no Python-visible state, of
-  a value type's object or of an installed third-party object. The same code is the same spell_id in every process, hash
-  seed and GIL mode; and the duplicate-id refusals are the one-object rule - an object bound again under any binding, or
-  in another Book where spell_ids are unique, is refused at bind or bind_inactive (the spell-id registry entry above),
-  whose texts name the rule and the remedies (share it; `cleanup_spell` and bind again to change its binding; a changed
-  method is a new spell_id to stage and notch). Both creation-cache tiers key on the binding hash beside the spell_id
-  (structural key format 2; the world stamp hashes `<spell_id>=<binding_hash>` per pool and borrowed spell; generation
-  23; since generation 28 with what its parameters mean), so a binding changed under one spell_id never replays a plan
-  or row built for another (an installed class's package name and version come from `InstalledPackages`, 0.2.8363); the
+  0.2.8379 `partialmethod`, `singledispatchmethod`, `DynamicClassAttribute` and `enum.property` count by what they keep
+  (`SpellCodeDigest._wrapper_text`, `_is_kept_wrapper`, `_registrations`); a program's own subclass of them, and the
+  `enum.property` that `enum` makes for a member called `name` or `value`, are read as before. Since 0.2.8374 (GitHub
+  #409, #411, #554, #555) each thing is read once (`bind/code_walk.py:CodeWalk`), one after the other, so there is no
+  limit to the depth for data, enum members, descriptors, partials and type parameters; a circle is written `circle:` by
+  its wiring (`CircleShape`), not `cycle:`, so two different circles get two ids; `__slotnames__` doesn't count; and at
+  Python's recursion limit an id still falls back to the type and repr. classes and objects are encoded at each bind, as
+  they are then; no target code runs but `repr()` of a target with no Python-visible state, of a value type's object or
+  of an installed third-party object. The same code is the same spell_id in every process, hash seed and GIL mode; and
+  the duplicate-id refusals are the one-object rule - an object bound again under any binding, or in another Book where
+  spell_ids are unique, is refused at bind or bind_inactive (the spell-id registry entry above), whose texts name the
+  rule and the remedies (share it; `cleanup_spell` and bind again to change its binding; a changed method is a new
+  spell_id to stage and notch). Both creation-cache tiers key on the binding hash beside the spell_id (structural key
+  format 2; the world stamp hashes `<spell_id>=<binding_hash>` per pool and borrowed spell; generation 23; since
+  generation 28 with what its parameters mean), so a binding changed under one spell_id never replays a plan or row
+  built for another (an installed class's package name and version come from `InstalledPackages`, 0.2.8363); the
   SpellCrystal records the binding hash (RecordVersion 4.3.0) and a restore reports each binding it rebuilt differently
   (`RestoreReport.describe()["binding_changes"]`), never a shortfall. `Bind.spell_id_inspector(spell)` takes the target
   alone and equals bind's id, so `Spellbook.inspect_spell`'s stage 3 finds any registered object by its code. Locks: the
@@ -5926,9 +5929,9 @@ Spellbook and binding:
   verified_at: 2026-12-29T19:45:30Z
 - path: `src/melder/aether/spellbook/bind/spell_code_digest.py`
   start_line: 1
-  end_line: 1581
-  loc: 1581
-  verified_at: 2026-12-30T12:03:44Z
+  end_line: 1661
+  loc: 1661
+  verified_at: 2026-12-30T12:11:31Z
   note: `SpellCodeDigest`: the spell_id, the SHA256 of a registration target's code and data (0.2.8257).
 - path: `src/melder/aether/spellbook/bind/binding_manifest.py`
   start_line: 1

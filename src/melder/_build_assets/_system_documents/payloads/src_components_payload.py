@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16847
-CONTENT_SHA256 = 'da02c3d24e5a82e481c4cc0f012d66eca0f7aa6def6568050a196272cc5b92fe'
+LINE_COUNT = 16850
+CONTENT_SHA256 = 'bdb445e18cee6b85a8df88ea5cc85aed221b02917daeaf590d65f370692a492b'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -1823,20 +1823,23 @@ their names are ordered by whole lines; no id changes); `__slotnames__` doesn't 
 an id still falls back to the type and repr. Since 0.2.8378 (GitHub #561) a function cached with `functools.cache` or
 `lru_cache` counts by the function it wraps and its `maxsize` and `typed` (`SpellCodeDigest._cached_text`), bound itself
 or held by a class, a container or an object; a cached function that is itself a spell is recorded as a callable object,
-which a load reports and leaves out. The bind call becomes the Spell's binding manifest: `Spell.__init__` builds
-`BindingManifest.build(...)` last from its own arguments - the address keys, the spellframe as text and its kind, the
-binding name, the existence, the resolved disposal names in order, resolvable and the four managed settings - and
-`binding_hash` is the SHA256 of `v1-binding` and one `<field>=<repr(value)>` line per field; permissions, hooks,
-metadata and the frame are not in it. The manifest is an immutable value record: `Spell.binding_manifest` and
-`Spell.binding_hash` survive cleanup like `spell_id`, and `BindingManifest.describe()` gives the fields and the hash as
-plain data. The creation cache keys on it (Spellbook Core, generation 23) and the SpellCrystal records it (Crystallizer,
-record 4.3.0). With identity the code, the Book's duplicate-id refusals are the one-object rule (Spellbook Core): one
-object is one spell, strictly for now (S6 parked). Cost: +37 to +55 us a bind (the gauntlet's 29 classes; 200 generated
-classes), conjure and melds unchanged. Open: a record made before 0.2.8257 that holds one object twice fails at its
-second replayed bind (S5). Closed in 0.2.8274: a rebind under another slotted existence kept its spell_id and its first
-meld could return the removed definition's slotted object (S3's store requirement); each binding now has its own store
-key ("The store key", above). Since 0.2.8322 the manifest also holds the elastic pool's five retention settings, each
-hashed only when set, so a binding that sets none keeps its hash (Elastic retention settings, below).
+which a load reports and leaves out. Since 0.2.8379 `partialmethod`, `singledispatchmethod`, `DynamicClassAttribute` and
+`enum.property` count by what they keep (`SpellCodeDigest._wrapper_text`, `_is_kept_wrapper`, `_registrations`); a
+program's own subclass of them, and the `enum.property` that `enum` makes for a member called `name` or `value`, are
+read as before. The bind call becomes the Spell's binding manifest: `Spell.__init__` builds `BindingManifest.build(...)`
+last from its own arguments - the address keys, the spellframe as text and its kind, the binding name, the existence,
+the resolved disposal names in order, resolvable and the four managed settings - and `binding_hash` is the SHA256 of
+`v1-binding` and one `<field>=<repr(value)>` line per field; permissions, hooks, metadata and the frame are not in it.
+The manifest is an immutable value record: `Spell.binding_manifest` and `Spell.binding_hash` survive cleanup like
+`spell_id`, and `BindingManifest.describe()` gives the fields and the hash as plain data. The creation cache keys on it
+(Spellbook Core, generation 23) and the SpellCrystal records it (Crystallizer, record 4.3.0). With identity the code,
+the Book's duplicate-id refusals are the one-object rule (Spellbook Core): one object is one spell, strictly for now (S6
+parked). Cost: +37 to +55 us a bind (the gauntlet's 29 classes; 200 generated classes), conjure and melds unchanged.
+Open: a record made before 0.2.8257 that holds one object twice fails at its second replayed bind (S5). Closed in
+0.2.8274: a rebind under another slotted existence kept its spell_id and its first meld could return the removed
+definition's slotted object (S3's store requirement); each binding now has its own store key ("The store key", above).
+Since 0.2.8322 the manifest also holds the elastic pool's five retention settings, each hashed only when set, so a
+binding that sets none keeps its hash (Elastic retention settings, below).
 EVIDENCE: `src/melder/aether/spellbook/bind/spell_code_digest.py:SpellCodeDigest.spell_id`,
 `SpellCodeDigest._target_encoding`, `SpellCodeDigest._read_class`, `SpellCodeDigest._read_namespace`,
 `SpellCodeDigest._read_function`, `SpellCodeDigest._code_digest`,
@@ -13498,9 +13501,9 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-12-30T11:23:03Z
 - path: `src/melder/aether/spellbook/bind/spell_code_digest.py`
   start_line: 1
-  end_line: 1581
-  loc: 1581
-  verified_at: 2026-12-30T12:03:44Z
+  end_line: 1661
+  loc: 1661
+  verified_at: 2026-12-30T12:11:31Z
   note: `SpellCodeDigest`, the spell_id: the SHA256 of a target's code and data (0.2.8257).
 - path: `src/melder/aether/spellbook/bind/binding_manifest.py`
   start_line: 1
