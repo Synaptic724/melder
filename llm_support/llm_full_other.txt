@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 499d59ce04423af9bf32b2a8359f7bf41eb3e838e62e9ee2ab0a9ba3f1236073
+SOURCE FINGERPRINT: 6e04c2cbe9829f661256db67262b5c3fa813f4082acdd45da3e45c8b3dbca398
 FILE COUNT: 447
 
 ================================================================================
@@ -85971,10 +85971,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 1b1b46723e58ddd8cc6d04985655efd626adb53b26622632589079bf581b6029
+CONTENT SHA256: 58c1c9143d8139befdea82ce1318c318f9a96d4595f8c72a6684708537f99dc4
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8380
+# Melder 0.2.8381
 
 **Unreleased**
 
@@ -87042,6 +87042,30 @@ class was refused as already registered. Now it does.
 another spell id once. So do the classes of Python's `enum` module, if you bind them themselves. Every other id stays. A
 saved world with such a class loads as before, because the loader translates its id.
 
+## An inherited constructor's annotations are read where it is written
+
+A class that inherited its constructor had the names in that constructor's annotations looked up in its own module and
+body (GitHub issue #390). With `from __future__ import annotations` in the base's module, `conjure` could refuse the
+class, or another object arrived without an error:
+
+```python
+# base_strings.py
+from __future__ import annotations
+from typing import Any
+
+class TextBase:
+    def __init__(self, **kwargs: Any) -> None: ...
+
+# user_module.py, which doesn't import Any
+from base_strings import TextBase
+
+class FromText(TextBase): ...   # conjure refused this class
+```
+
+The names are now looked up in the module and the body of the class that holds the constructor, also for `__new__` and
+for a metaclass's `__call__`, which weren't looked up before. A subclass that gave such a name another meaning, with
+`from engines import Motor as Engine` for one, now gets the base's `Engine`. Spell ids don't change.
+
 ## Packaging and documentation
 
 The guide "Named conduits, ownership transfer, and severing" and the docstring of
@@ -87165,7 +87189,7 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, and the Crystallizer's
 `ModuleFinder` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8379.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8381.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 4f6244d4ad5129bbce41a31c51b1036ca77972d713de80c117c685041aa4381c
+SOURCE FINGERPRINT: 438c0a30f7a98366a22ebebd8b83993b295af042e8fad23275d6769b5a724581
 FILE COUNT: 604
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 7e9ea5863972fb17e4a4c7c81ae6deb2f7b2ff3b00fc30dd62e69509729b69d8
+CONTENT SHA256: 7a16fa86465317f26e5f8edf87e1907a4859a6907c651541d516843c7b6bfa8c
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8380"
+__version__ = "0.2.8381"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -137365,7 +137365,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/s
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/spell_requirements_finder.py
-CONTENT SHA256: d000aa2e635f574185bc738fb72b63218967676f2f3b4eeb8e57e937b4389742
+CONTENT SHA256: f3ada9e4056a5e58177dfd99e01c224126e0fa2f1ec90881b8bb51737ab50de8
 SOURCE ENCODING: utf-8
 ================================================================================
 import ast
@@ -137807,8 +137807,9 @@ class SpellRequirementsFinder(Cleanable):
         objects when possible so the classifier can make truthful DI decisions.
 
         Resolution strategy:
-            * For class targets, inspect "__init__" annotations because that
-              is the callable surface DI will satisfy.
+            * For class targets, inspect the annotations of the constructor the signature comes from
+              (`_constructor_of`), and resolve its names where it is written: its module and the body of the class that
+              holds it, not those of the class that inherits it (GitHub #390).
             * Acquire raw annotations with Python 3.14 FORWARDREF format so
               unavailable TYPE_CHECKING-only imports remain reference values.
             * Prefer "inspect.get_annotations(..., eval_str=True)" so string
@@ -137840,8 +137841,9 @@ class SpellRequirementsFinder(Cleanable):
             return {}
 
         is_class_target = inspect.isclass(call_target)
+        owner: Optional[type] = None
         if is_class_target:
-            annotation_target = getattr(call_target, "__init__", call_target)
+            annotation_target, owner = self._constructor_of(call_target)
         else:
             annotation_target = call_target
 
@@ -137875,9 +137877,13 @@ class SpellRequirementsFinder(Cleanable):
                 return raw_annotations
 
         if is_class_target:
-            module = inspect.getmodule(call_target)
+            # The class that holds the constructor gives the names; the function's own globals count first, and
+            # what a generated constructor (a NamedTuple's) lacks comes from the class's module.
+            module = inspect.getmodule(owner)
             globalns = dict(getattr(module, "__dict__", {}) if module else {})
-            localns: Dict[str, Any] = dict(vars(call_target))
+            globalns.update((name, value) for name, value in getattr(annotation_target, "__globals__", {}).items()
+                            if name != "__builtins__")
+            localns: Dict[str, Any] = dict(vars(owner))
         else:
             globalns = dict(getattr(call_target, "__globals__", {}) or {})
             localns = {}
@@ -137920,6 +137926,32 @@ class SpellRequirementsFinder(Cleanable):
             )
 
         return normalized
+
+    def _constructor_of(self, call_target: type) -> Tuple[Any, type]:
+        """
+        Return the function `inspect.signature` reads a class's signature from, and the class that holds it.
+
+        Contract:
+            - A `__call__` of Python code on a metaclass; else the first class along the MRO with a `__new__` or an
+              `__init__` of Python code, `__new__` first in one class, as `inspect` chooses.
+            - The function is unwrapped (`functools.wraps`), as the signature is.
+            - Without one, the class's `__init__` as Python gives it, held by the class itself.
+
+        Args:
+            call_target:
+                The class being analyzed.
+
+        Returns:
+            Tuple[Any, type]: The constructor and the class whose namespace holds it.
+        """
+        holders = [(meta, "__call__") for meta in inspect.getmro(type(call_target))]
+        holders += [(base, name) for base in inspect.getmro(call_target) for name in ("__new__", "__init__")]
+        for holder, name in holders:
+            method = vars(holder).get(name)
+            written = None if method is None else inspect.unwrap(method)
+            if isinstance(written, types.FunctionType):
+                return written, holder
+        return getattr(call_target, "__init__", call_target), call_target
 
     def _is_simple_annotation_name(self, text: str) -> bool:
         """
