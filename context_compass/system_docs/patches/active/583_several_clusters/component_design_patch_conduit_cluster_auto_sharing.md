@@ -30,6 +30,11 @@ finer tools on top, and joining one gives all of its tools at once.
 | 8 | Leaving a cluster takes back only what that cluster brought, and leaves the shared objects of the cluster with the leader alone. | *proposed* |
 | 9 | Two overlays that offer one interface raise at the next meld of a class that names none (D96). No overlay wins over another. | *proposed* |
 
+**A link that several clusters use** (*proposed*, the architect, 2026-12-30): every cluster that has both its ends in
+it holds the link, also before it has lent anything over it, and the last one to let go cuts it. It follows from row 8.
+*Why:* a link remembers one cluster today, so leaving that one leaves an empty link for good, and leaving the other can
+cut a link that is still needed (melder_1's trials on #583).
+
 ## What was run
 
 At 0.2.8390, on a throwaway copy with the limit of one cluster removed: a conduit `w` in a cluster with a leader and
