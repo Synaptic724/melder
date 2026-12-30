@@ -29,7 +29,7 @@ between members that were linked by hand.
 | 8 | Meld catches it: when sharing leaves a member's class with two to choose from, the next meld of that class raises and names both (D9, D13). Conjure needn't. | the owner |
 | 9 | A `block_all` conduit may join, and gives only what it whitelisted. Today it can't join. | the owner |
 | 10 | Joining is a member's consent to be linked: `inbound_only` and `outbound_only` don't stop the cluster's links. | *proposed* |
-| 11 | A conduit is in one cluster at most, as today. | *proposed* |
+| 11 | In this design a conduit is in one cluster at most, as today. More than one is wanted, and is designed after this has landed. | the owner |
 | 12 | A saved world keeps the kind of the cluster and its members, and a load shares again (D30). | the owner |
 
 **Lifetimes across members,** as they work over links today: a `unique` is its owner's one object for everybody; a
