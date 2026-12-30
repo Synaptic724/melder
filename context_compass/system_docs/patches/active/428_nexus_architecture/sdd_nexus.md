@@ -86,6 +86,10 @@ reader to apply.
   projection asks both.
 - **Members.** A member is asked about before it is read, because reading can run code, and again before it is
   called. A member denied in one linked world is denied for every object in the room (signed).
+- **A held object.** The rule above covers calls made through the room. What was handed out is the real object, and
+  a direct call on it meets no rule. (Run on 2026-12-30: with `fry` denied in a static room, both
+  `execute_target_method("fry")` and `potato.fry()` ran.) So where a member is denied, the room hands out a stand-in
+  that gives only what's allowed. (Decision 3.)
 - **Staying current (proposed).** The view remembers one answer for each record, made when the record is first read.
   A record is replaced and never edited, and a rule about a spell reads only its name, id, index, spellframe and
   binding name. So an answer holds until the rules change or the record is replaced. Today the answers are lists of
@@ -191,7 +195,7 @@ research reader, not in each command.
 | Check in each command, with a test that lists them | Smallest change | A wrong or missing check stays possible | No |
 | One checkpoint that each command states its needs to | Central | The command still holds unfiltered data | No |
 | **A room view that commands work on** | Can't be skipped; one place to read | The most rework of the command side | **Proposed** |
-| Wrap every object that is handed out | Binds live objects too | Changes what an agent holds; still no sandbox | No |
+| A stand-in for an object, only where a member is denied | Binds direct calls too | Not an instance of the class; still no sandbox | **Proposed** |
 
 ## 11. Delivery, in steps that each work
 
@@ -217,6 +221,8 @@ Public names don't change in any step.
 1. Which ready-made profiles' member rules are enforced? `safe` is decided, with method calls allowed. *Proposed: all.*
 2. Does an object that a room already holds stay usable when its spell is closed? *Proposed: yes, members still
    asked.*
+
+3. Where a member is denied, does the room hand out a stand-in and not the object? *Proposed: yes, only then.*
 
 Already signed, and so not asked again: what is hidden is out of reach, for commands too.
 
