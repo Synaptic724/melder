@@ -99,6 +99,9 @@ class Contract(Cleanable):
         "_borrow_all_a",
         "_borrow_all_b",
         "_made_by_a_pull",
+        "_made_by_cluster",
+        "_cluster_all_a",
+        "_cluster_all_b",
     ]
 
     def __init__(self, ward_a: "ConduitWard", ward_b: "ConduitWard"):
@@ -140,6 +143,12 @@ class Contract(Cleanable):
         # Whether only a pull with its dependencies has asked for this link (0.2.8370, GitHub #527). Such a link ends
         # with what a cluster has lent over it. Any other one only does when a conduit leaves the cluster.
         self._made_by_a_pull: bool = False
+        # The sharing cluster that made this link and nobody has asked for since (#584); it ends when a leave or the
+        # cluster's end has emptied it.
+        self._made_by_cluster: Optional[str] = None
+        # Sharing clusters whose members borrow all of a side by index (#584): per cluster name, the permission.
+        self._cluster_all_a: Dict[str, Permissions] = {}  # Ward b borrows all from ward a for the cluster
+        self._cluster_all_b: Dict[str, Permissions] = {}  # Ward a borrows all from ward b for the cluster
 
     #region Cleanup
     def cleanup(self) -> None:
@@ -167,6 +176,9 @@ class Contract(Cleanable):
             del self._index_details_b
             del self._borrow_all_a
             del self._borrow_all_b
+            del self._cluster_all_a
+            del self._cluster_all_b
+            del self._made_by_cluster
 
     def _clean_up(self) -> None:
         """
@@ -189,6 +201,8 @@ class Contract(Cleanable):
         self._index_details_b.clear()
         self._borrow_all_a.clear()
         self._borrow_all_b.clear()
+        self._cluster_all_a.clear()
+        self._cluster_all_b.clear()
     #endregion Cleanup
 
 
@@ -482,6 +496,60 @@ class Contract(Cleanable):
                 continue
             for mark in held:
                 index_detail.remove_source(mark)
+            if not index_detail.sources:
+                del index_map[index_id]
+                ended.append(index_detail)
+        return ended
+
+    def _get_cluster_all_map(self, ward: ConduitWard) -> Dict[str, Permissions]:
+        """
+        Internal
+
+        The sharing clusters for which the peer of `ward` borrows all from it, each with the permission (#584).
+
+        Args:
+            ward: The lender's ward.
+
+        Returns:
+            Dict[str, Permissions]: The live map, keyed by cluster name; empty when no cluster shares that way round.
+
+        Raises:
+            ValueError: If the ward is not one of this contract's.
+
+        Threading:
+            Read and write it under the contract lock.
+        """
+        if ward is self._ward_a:
+            return self._cluster_all_a
+        if ward is self._ward_b:
+            return self._cluster_all_b
+        raise ValueError("Invalid ward for contract access.")
+
+    def _end_cluster_all(self, ward: ConduitWard, cluster_name: str, mark: str) -> List[IndexDetail]:
+        """
+        Internal
+
+        Switch one sharing cluster's borrow all from `ward` off and take its mark off the index links (#584).
+
+        Args:
+            ward: The lender's ward.
+            cluster_name: The cluster.
+            mark: The cluster's mark for this lender (`BorrowAllWay.cluster_mark`).
+
+        Returns:
+            List[IndexDetail]: The index links that had no reason left, taken out of the map. The caller stops the
+                borrower's Book tracking them and cleans them.
+
+        Threading:
+            The caller holds the contract lock.
+        """
+        self._get_cluster_all_map(ward).pop(cluster_name, None)
+        index_map = self._get_index_detail_map(ward)
+        ended: List[IndexDetail] = []
+        for index_id, index_detail in list(index_map.items()):
+            if mark not in index_detail.sources:
+                continue
+            index_detail.remove_source(mark)
             if not index_detail.sources:
                 del index_map[index_id]
                 ended.append(index_detail)

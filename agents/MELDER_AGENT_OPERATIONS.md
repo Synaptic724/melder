@@ -263,6 +263,11 @@ assert owner.meld("ClusterBus") is member.meld("ClusterBus")
 
 Link first; elect the owner/leader before additional members join. A cluster name without the links/leader is not working shared storage. [CLUSTER]
 
+`create_cluster(name, share_everything=True)` needs neither links nor marked spells: a join links the members and
+shares everything each one owns, later binds too, and a leave takes it back. A borrowed second provider for a parameter
+that names none makes that class's next meld raise until it names one with a `SpellMap`. To keep a spell in, block it;
+`add_and_share_spell` and `remove_and_strip_spell` are refused there.
+
 ## 8. Bootstrap order and configuration ownership
 
 For a recorded, agent-enabled world, configure in this order:

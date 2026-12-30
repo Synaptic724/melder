@@ -79,6 +79,21 @@ class ConduitCluster(Cleanable):
     when they aren't.
 
     ==================================================================
+    A CLUSTER THAT SHARES EVERYTHING (`share_everything=True`, #584)
+    ==================================================================
+    Its members get every spell that each other member owns, and later ones,
+    without anybody linking them: a join links the newcomer with each member,
+    in a direction that both link policies allow, and switches borrow all by
+    index on both ways, as the cluster's own switch. So late binds, notches,
+    transfers and blocks reach members as borrow all does, what a member
+    borrows by hand stays its own, and `stop_borrowing_all` doesn't end the
+    cluster's. A join that can't give something still adds the member, and
+    says what it couldn't give. A leave, and the cluster's end, take back
+    what it brought, let go of what was built with that, and end the links the
+    cluster made once nothing is left on them. Sharing or stripping one spell
+    is refused: block it instead. Root sharing (layer 1) is not used.
+
+    ==================================================================
     LAYER 2 - The cluster's team store, served through an elected leader
               (OPTIONAL; only for `unique_per_conduit_cluster` spells)
     ==================================================================
@@ -232,6 +247,7 @@ class ConduitCluster(Cleanable):
         "_team_store",
         "_state_changed",
         "_changing_threads",
+        "share_everything",
     ]
 
     def __init__(
@@ -242,6 +258,7 @@ class ConduitCluster(Cleanable):
             devops_information_registry: DevopsInformationRegistry,
             auto_link_dependencies: bool = True,
             leave_register: Optional[Callable[[ConduitCluster], bool]] = None,
+            share_everything: bool = False,
     ):
         """
         Initialize a cluster container.
@@ -258,6 +275,8 @@ class ConduitCluster(Cleanable):
                 What takes this cluster off the cloud that lists it, borrowed from
                 that cloud. It returns False when that cloud has ended. None for a
                 cluster that no cloud lists.
+            share_everything:
+                Whether the members have everything that each other member owns (#584).
 
         Contract:
             - Builds the cluster's team store (owner and scope id = the cluster
@@ -287,6 +306,7 @@ class ConduitCluster(Cleanable):
         self.members: Set[str] = set()
         self.shared_spells: Dict[str, Set[SpellIndex]] = {}
         self.auto_link_dependencies: bool = auto_link_dependencies
+        self.share_everything: bool = share_everything
         self._devops_identity: DevopsIdentity = DevopsIdentity(
             owner_kind="conduit_cluster",
             owner_id=self._id,
@@ -494,6 +514,8 @@ class ConduitCluster(Cleanable):
             - Holds every member in one CLUSTER_LEAVE transaction, as a leave does.
             - Each member gives back whatever carries this cluster's mark, over all its
               links (`ConduitWard._give_back_shares`).
+            - A sharing cluster also lets go of what each member built with what goes back,
+              and ends the links it made once they're empty (#584).
             - Afterward, nobody is a member, neither here nor in the DevOps index. So a
               share that has waited for this change lends nothing (`share_to_borrower`).
             - A member that has ended meanwhile has left by itself, and is passed over.
@@ -527,10 +549,15 @@ class ConduitCluster(Cleanable):
             # Looked up again: until this change was admitted, a member may have left, or ended.
             with self._lock:
                 member_ids = tuple(sorted(self.members))
-            for member_id in member_ids:
-                member = self._registry.get(member_id)
-                if member is not None:
-                    member._conduit_ward._give_back_shares(self._mark())
+            members = [member for member in map(self._registry.get, member_ids) if member is not None]
+            for member in members:
+                gone = member._conduit_ward._give_back_shares(self._mark())
+                if self.share_everything:
+                    member._conduit_ward._drop_built_with(gone)
+            if self.share_everything:
+                for position, member in enumerate(members):
+                    for peer in members[position + 1:]:
+                        member._conduit_ward._end_cluster_link(peer, self._name)
             with self._lock:
                 self.shared_spells.clear()
                 for member_id in tuple(self.members):
@@ -608,6 +635,7 @@ class ConduitCluster(Cleanable):
             self._devops_identity.cleanup()
             del self.master_conduit_id
             del self.auto_link_dependencies
+            del self.share_everything
             del self._devops_information_registry
             del self._devops_identity
             del self._registry
@@ -660,6 +688,7 @@ class ConduitCluster(Cleanable):
                     frame_name=self._aetheric_frame_name,
                     member_conduit_ids=sorted(self.members),
                     leader_conduit_id=self.master_conduit_id,
+                    share_everything=self.share_everything,
                     shared_spells=[
                         {
                             "owner_conduit_id": owner_id,
@@ -798,7 +827,7 @@ class ConduitCluster(Cleanable):
     # ------------------------------------------------------------------
     # Share helpers (operate on live conduit objects)
     # ------------------------------------------------------------------
-    def handle_join(self, conduit: Conduit) -> None:
+    def handle_join(self, conduit: Conduit, *, link_members: bool = True) -> List[str]:
         """
         Add a member and auto-share all roots between the new member and existing peers.
 
@@ -808,12 +837,17 @@ class ConduitCluster(Cleanable):
               new member.
             - Shares roots in both directions between the joiner and each
               existing peer.
+            - A sharing cluster instead links the joiner with each peer and has the two
+              borrow all of each other (`_share_everything_with`, #584).
 
         Args:
             conduit: The conduit joining the cluster.
+            link_members: Whether a sharing cluster links the joiner; a load passes
+                False, since the saved links are there already.
 
         Returns:
-            None
+            List[str]: One line for each thing that a sharing cluster couldn't give;
+                [] for a default cluster.
         """
         self.check_cleaned()
         self._assert_normal_conduit(conduit)
@@ -832,10 +866,21 @@ class ConduitCluster(Cleanable):
             },
         )
         succeeded = False
+        refused: List[str] = []
         try:
             with self._lock:
                 self.members.add(conduit._id)
                 member_ids = set(self.members)
+
+            if self.share_everything:
+                peers = [
+                    peer for peer in map(self._resolve_conduit_by_id, sorted(member_ids - {conduit._id}))
+                    if peer is not None
+                ]
+                refused = self._share_everything_with(conduit, peers, link_members=link_members)
+                self.bind_member(conduit)
+                succeeded = True
+                return refused
 
             # Refresh registry for all members (including the new one).
             for member_id in member_ids:
@@ -861,11 +906,50 @@ class ConduitCluster(Cleanable):
             # an elected leader (join INTO a live cluster). No-op while inert.
             self.bind_member(conduit)
             succeeded = True
+            return refused
         finally:
             mediator.end_transaction(
                 expected_type=ChangeTransactionType.CLUSTER_JOIN,
                 success=succeeded,
             )
+
+    def _share_everything_with(
+            self,
+            conduit: Conduit,
+            peers: List[Conduit],
+            *,
+            link_members: bool,
+    ) -> List[str]:
+        """
+        Internal
+
+        Link a joiner of a sharing cluster with each member, and have the two borrow all of each other (#584).
+
+        Args:
+            conduit: The joiner.
+            peers: The other members.
+            link_members: Whether to link pairs that aren't linked; a load passes False.
+
+        Returns:
+            List[str]: One line for each thing that couldn't be given.
+
+        Threading:
+            Runs inside the join's held window over every member.
+        """
+        refused: List[str] = []
+        ward = conduit._conduit_ward
+        for peer in peers:
+            if link_members and not ward._link_for_cluster(peer, self._name):
+                refused.append(
+                    f"'{conduit._name}' and '{peer._name}' can't be linked, since their link policies allow neither "
+                    "direction, so neither gets the other's spells"
+                )
+                continue
+            if ward._find_contract(peer) is None:
+                continue
+            refused += ward._share_all(peer, self._name)
+            refused += peer._conduit_ward._share_all(conduit, self._name)
+        return refused
 
     def handle_leave(self, conduit: Conduit) -> None:
         """
@@ -937,6 +1021,12 @@ class ConduitCluster(Cleanable):
                 if peer is not None:
                     peers.append(peer)
 
+            if self.share_everything:
+                self._take_back_from_leaver(conduit, peers)
+                self.unbind_member(conduit)
+                succeeded = True
+                return
+
             # Tear down shared roots in both directions. The unshares run WITHOUT
             # their own cluster_link transactions: the CLUSTER_LEAVE seal already
             # holds every involved conduit, so a nested cluster_link (a different
@@ -961,6 +1051,39 @@ class ConduitCluster(Cleanable):
                 expected_type=ChangeTransactionType.CLUSTER_LEAVE,
                 success=succeeded,
             )
+
+    def _take_back_from_leaver(self, conduit: Conduit, peers: List[Conduit]) -> None:
+        """
+        Internal
+
+        Take back both ways what a sharing cluster lent between a leaver and the other members (#584).
+
+        Contract:
+            - Each peer gives back what the leaver's spells brought it, and the leaver everything the cluster lent it.
+            - Each lets go of what it built with that (row 6 of the design), also in the cluster's team store.
+            - A link the cluster made between the leaver and a peer ends once nothing is left on it; one made by hand
+              stays.
+
+        Args:
+            conduit: The leaver.
+            peers: The members that stay.
+
+        Returns:
+            None.
+
+        Threading:
+            Runs inside the leave's held window over every member.
+        """
+        built: Set[str] = set()
+        for peer in peers:
+            built |= peer._conduit_ward._drop_built_with(
+                peer._conduit_ward._give_back_shares(self._mark(conduit._id))
+            )
+        built |= conduit._conduit_ward._drop_built_with(conduit._conduit_ward._give_back_shares(self._mark()))
+        for spell_id in built:
+            self._team_store.let_go_of_spell_creations(spell_id)
+        for peer in peers:
+            conduit._conduit_ward._end_cluster_link(peer, self._name)
 
     def release_member(self, conduit: Conduit) -> None:
         """
@@ -1445,6 +1568,9 @@ class ConduitCluster(Cleanable):
         with self._change("refresh its shares"):
             self.check_cleaned()
             self._assert_normal_conduit(conduit)
+            if self.share_everything:
+                # Borrow all lends what a member gets as it gets it, and what a lifted block opens (#584).
+                return
             with self._lock:
                 member_ids = set(self.members)
             self.refresh_shareable_roots(conduit)
@@ -1482,6 +1608,7 @@ class ConduitCluster(Cleanable):
             None.
         """
         self.check_cleaned()
+        self._assert_shares_one_spell_at_a_time()
         self._assert_normal_conduit(owner)
         owner_id = owner._id
         self.add_shared_spell(owner_id, spell.spell_index)
@@ -1533,6 +1660,7 @@ class ConduitCluster(Cleanable):
             None.
         """
         self.check_cleaned()
+        self._assert_shares_one_spell_at_a_time()
         self._assert_normal_conduit(owner)
         owner_id = owner._id
         self.remove_shared_spell(owner_id, spell.spell_index)
@@ -1575,6 +1703,21 @@ class ConduitCluster(Cleanable):
                         )
                 except Exception:
                     continue
+
+    def _assert_shares_one_spell_at_a_time(self) -> None:
+        """
+        Internal
+
+        Refuse sharing or stripping one spell in a cluster that shares everything (#584).
+
+        Raises:
+            RuntimeError: When the cluster shares everything.
+        """
+        if self.share_everything:
+            raise RuntimeError(
+                f"Cluster '{self._name}' shares everything its members own, so one spell is neither shared nor "
+                "stripped by itself. Block it on the conduit that owns it instead (Conduit.block_spells)."
+            )
 
     def share_to_borrower(
             self,
@@ -1820,6 +1963,7 @@ class ConduitCluster(Cleanable):
             }
             return {
                 "name": self._name,
+                "share_everything": self.share_everything,
                 "auto_link_dependencies": self.auto_link_dependencies,
                 "members": list(self.members),
                 "shared_spells": shared_summary,

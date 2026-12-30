@@ -2120,7 +2120,7 @@ def test_add_contracted_spell_updates_maps_and_notifies_when_conjured() -> None:
     dirty_calls = []
     staged_calls = []
     risk_calls = []
-    sb._mark_collection_dependents_dirty = lambda frame_keys: dirty_calls.append(frame_keys)
+    sb._mark_collection_dependents_dirty = lambda frame_keys, **_: dirty_calls.append(frame_keys)
     sb._try_update_staged_contract_keys = lambda conduit_id: staged_calls.append(conduit_id)
     sb._register_spell_with_risk_manager = (
         lambda conduit_id, spell: risk_calls.append((conduit_id, spell))
@@ -2180,7 +2180,7 @@ def test_granted_copy_announces_its_class_name_only_when_framed(
     sb._conjured = True
     sb._conduit = DummyConduit("borrower", "borrower")
     dirty_calls: list = []
-    sb._mark_collection_dependents_dirty = lambda frame_keys: dirty_calls.append(frame_keys)
+    sb._mark_collection_dependents_dirty = lambda frame_keys, **_: dirty_calls.append(frame_keys)
     sb._mark_contract_dependents_dirty = lambda contract_keys: None
     sb._try_update_staged_contract_keys = lambda conduit_id: None
     sb._register_spell_with_risk_manager = lambda conduit_id, spell: None
@@ -2292,7 +2292,7 @@ def _contracted_book(*, conjured: bool = True) -> Spellbook:
     sb._inactive_contracted_spells = {}
     sb._conjured = conjured
     sb._conduit = DummyConduit("borrower", "borrower")
-    sb._mark_collection_dependents_dirty = lambda frame_keys: None
+    sb._mark_collection_dependents_dirty = lambda frame_keys, **_: None
     sb._try_update_staged_contract_keys = lambda conduit_id: None
     sb._register_spell_with_risk_manager = lambda conduit_id, spell: None
     sb._unregister_spell_with_risk_manager = lambda conduit_id, spell: None
@@ -2604,7 +2604,7 @@ def test_reactivating_a_parked_copy_announces_the_keys_its_add_announced() -> No
     sb = _contracted_book()
     announced: list[tuple[frozenset[str], bool]] = []
 
-    def record(frame_keys: set[str]) -> None:
+    def record(frame_keys: set[str], borrowed_copy: bool = False) -> None:
         """Record each announcement's keys and whether the Book lock is held at the call."""
         announced.append((frozenset(frame_keys), sb._lock._is_owned()))
 
@@ -2626,7 +2626,7 @@ def test_reactivating_a_parked_copy_announces_nothing_before_conjure() -> None:
     sb = _contracted_book(conjured=False)
     announced: list[frozenset[str]] = []
 
-    def record(frame_keys: set[str]) -> None:
+    def record(frame_keys: set[str], borrowed_copy: bool = False) -> None:
         """Record each announcement's keys."""
         announced.append(frozenset(frame_keys))
 

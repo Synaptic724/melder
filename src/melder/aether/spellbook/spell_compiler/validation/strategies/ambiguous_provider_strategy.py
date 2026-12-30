@@ -154,6 +154,7 @@ class AmbiguousProviderStrategy(SpellValidationStrategy):
               spell_name; None sorts first): `{spell_id, spell_name, spellframe, binding_name}`;
               `spellframe` is the frame's display name (a string category as itself, a Protocol by
               `__name__`) or None, `binding_name` the bound name or None.
+            - A borrowed candidate is named too, as this Book resolves it (#581).
             - A candidate the spellbook cannot find renders with `spell_name` None and no address.
 
         Args:
@@ -166,9 +167,12 @@ class AmbiguousProviderStrategy(SpellValidationStrategy):
         described: List[Dict[str, Any]] = []
         spellbook = context.spellbook
         for candidate_id in socket.referenced_spell_ids:
-            candidate: "Optional[Spell]" = (
-                spellbook.find_spell_by_spell_id(candidate_id) if spellbook is not None else None
-            )
+            candidate: "Optional[Spell]" = None
+            if spellbook is not None:
+                # The pool holds what this Book resolves, borrowed copies too; a parked owned version only its maps.
+                candidate = spellbook._spell_id_pool.get(candidate_id)
+                if candidate is None:
+                    candidate = spellbook.find_spell_by_spell_id(candidate_id)
             if candidate is None:
                 described.append({"spell_id": candidate_id, "spell_name": None, "spellframe": None, "binding_name": None})
                 continue

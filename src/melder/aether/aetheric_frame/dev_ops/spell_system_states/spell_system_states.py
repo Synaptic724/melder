@@ -171,6 +171,13 @@ class SpellSystemStates(Cleanable):
         "_late_bind_thread_by_spell_id",
     ]
 
+    # The watch key prefix of a single need that one provider answers: only a borrowed copy, which may give it a second
+    # one, announces it (#581). The NUL keeps it apart from every frame key.
+    _single_need_watch: ClassVar[str] = "\x00single:"
+    # The watch key prefix of a need that two providers make ambiguous: a borrowed copy that leaves announces only
+    # this, so that no other consumer is checked again for it (#581).
+    _ambiguous_need_watch: ClassVar[str] = "\x00ambiguous:"
+
     def __init__(
             self,
             frame: AethericFrame,
@@ -2032,6 +2039,8 @@ class SpellSystemStates(Cleanable):
             spellbook_id: str,
             frame_keys: Iterable[str],
             change_reason: Optional[SpellStateChangeReason] = None,
+            borrowed_copy: bool = False,
+            departed_copy: bool = False,
     ) -> Set[str]:
         """
         Mark collection and OVERRIDE_REQUIRED consumers dirty within one Spellbook.
@@ -2052,6 +2061,13 @@ class SpellSystemStates(Cleanable):
                 Frame keys whose collection memberships changed.
             change_reason:
                 Optional change reason override; defaults to dependencies_changed.
+            borrowed_copy:
+                A borrowed copy arrived under these keys. It may give a single need a second provider, so the consumers
+                whose single need one provider answers are marked too, and their next meld raises for two (#581). A
+                member's own late bind doesn't: a need that works keeps its provider.
+            departed_copy:
+                A borrowed copy under these keys left. Only the consumers that two providers made ambiguous are marked,
+                so that one of them works again (#581).
         Contract:
             - Fan-out is limited to the owning spellbook scope.
             - Each impacted spell index is marked through
@@ -2067,6 +2083,10 @@ class SpellSystemStates(Cleanable):
         frame_key_set = {key for key in frame_keys if key}
         if not frame_key_set:
             return impacted
+        if borrowed_copy:
+            frame_key_set |= {self._single_need_watch + key for key in frame_key_set}
+        if departed_copy:
+            frame_key_set = {self._ambiguous_need_watch + key for key in frame_key_set}
 
         if change_reason is None:
             change_reason = SpellStateChangeReason.dependencies_changed
@@ -2458,6 +2478,12 @@ class SpellSystemStates(Cleanable):
         Contract:
             - NORMAL collection sockets, OVERRIDE_REQUIRED inputs and
               UNRESOLVED_INPUT inputs participate.
+            - A NORMAL single socket is watched under its expected type's frame key
+              behind the single-need prefix, which only a borrowed copy announces
+              (`mark_collection_dependents_dirty(borrowed_copy=True)`, #581).
+            - An AMBIGUOUS_INPUT socket is watched behind the ambiguous-need prefix as
+              well, which only a departing borrowed copy announces
+              (`departed_copy=True`, #581).
             - Required and unresolved inputs are watched without creating
               construction dependency edges.
             - An UNRESOLVED_INPUT socket is watched under its expected type's frame
@@ -2482,6 +2508,10 @@ class SpellSystemStates(Cleanable):
         if topology is None:
             return frames
         for socket in topology.iter_sockets():
+            if socket.socket_kind is SocketKind.NORMAL and not socket.is_collection:
+                if socket.dependency_key is not None:
+                    frames.add(self._single_need_watch + socket.dependency_key[0])
+                continue
             if (
                     socket.socket_kind is not SocketKind.OVERRIDE_REQUIRED
                     and socket.socket_kind is not SocketKind.UNRESOLVED_INPUT
@@ -2492,6 +2522,8 @@ class SpellSystemStates(Cleanable):
             if socket.dependency_key is None:
                 continue
             frames.add(socket.dependency_key[0])
+            if socket.socket_kind is SocketKind.AMBIGUOUS_INPUT:
+                frames.add(self._ambiguous_need_watch + socket.dependency_key[0])
             if socket.socket_kind is SocketKind.UNRESOLVED_INPUT:
                 frames.update(socket.hidden_frame_keys)
         return frames

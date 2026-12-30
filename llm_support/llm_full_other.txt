@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 395fa921db6b90730205bffc347641f0806de5db3452c22712f4e633b952b48e
+SOURCE FINGERPRINT: 74b8fb4a238596ffc702938ef8e38988be6845999260865bf5332a57273b7fc6
 FILE COUNT: 447
 
 ================================================================================
@@ -34758,7 +34758,7 @@ END FILE: agents.md
 ================================================================================
 ================================================================================
 BEGIN FILE: agents/MELDER_AGENT_OPERATIONS.md
-CONTENT SHA256: d49a39d2646dced7b00d3d830cdfdd94bc14928c1b02313a3c59767cdc8ec78c
+CONTENT SHA256: aea8b7f05d08a137735b82cb8fa6982ac8c9ea0cd5dbe18457d1ac34f71bc05c
 SOURCE ENCODING: utf-8
 ================================================================================
 # Melder — Agent Operating Cheat Sheet
@@ -35025,6 +35025,11 @@ assert owner.meld("ClusterBus") is member.meld("ClusterBus")
 ```
 
 Link first; elect the owner/leader before additional members join. A cluster name without the links/leader is not working shared storage. [CLUSTER]
+
+`create_cluster(name, share_everything=True)` needs neither links nor marked spells: a join links the members and
+shares everything each one owns, later binds too, and a leave takes it back. A borrowed second provider for a parameter
+that names none makes that class's next meld raise until it names one with a `SpellMap`. To keep a spell in, block it;
+`add_and_share_spell` and `remove_and_strip_spell` are refused there.
 
 ## 8. Bootstrap order and configuration ownership
 
@@ -72297,7 +72302,7 @@ END FILE: docs/advanced/checkpoints.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/advanced/clusters.md
-CONTENT SHA256: 4b43a6506bb062afc5fc09ca5811d2f2150df5d45db94b489ebd747973a8e574
+CONTENT SHA256: c8ff1fb48d1ddb265a9b986710bf606a632b3c86812e7b87e3df5a7e7305c8a6
 SOURCE ENCODING: utf-8
 ================================================================================
 # Share one instance across a cluster
@@ -72323,6 +72328,33 @@ too: the sharing contracts use the relationship between the conduits.
 The final assertion checks that both members resolve the **same bus object**.
 Use that identity check when adapting the pattern, not merely the membership list.
 
+## Share everything the members have
+
+A cluster made with `share_everything=True` needs no links and no marked spells: each member gets every spell that each
+other member owns, and what it binds later.
+
+```python
+cloud.create_cluster("team", share_everything=True)
+cloud.add_conduit_to_cluster(orders, "team")
+cloud.add_conduit_to_cluster(billing, "team")   # each now melds what the other owns
+```
+
+A join links the newcomer with each member, in a direction that both link policies allow, and borrows all by index both
+ways, so late binds, notches, transfers and [blocks](../intermediate/permissions.md) work as they do with borrow all.
+What you linked or borrowed by hand stays yours.
+
+- Two members that can't be linked, such as two `inbound_only` ones, get nothing of each other. The join still adds the
+  member, and raises a `RuntimeError` that names them.
+- A `block_all` conduit may join. It gives only what it whitelisted, and gets what the others give.
+- `add_and_share_spell` and `remove_and_strip_spell` are refused, and a spell that the cluster brought can't be given
+  back on its own. Block it on the conduit that owns it instead.
+- When a shared spell gives a class a second provider for a parameter that names none, the class's next meld raises
+  `SpellbookValidationError` and names both. Name the one you want with a `SpellMap`. This holds for every borrowed
+  spell, also one borrowed by hand.
+- A `unique` is its owner's one object for every member, a `unique_per_conduit` is one for each member, and a
+  `unique_per_conduit_cluster` is one for the cluster, served by its elected leader.
+- A saved world keeps the cluster's kind and links, and a load makes no link that the saved world didn't have.
+
 ## Leave a cluster, or delete it
 
 `remove_conduit_from_cluster` takes one conduit out, and `delete_cluster` ends the
@@ -72336,10 +72368,12 @@ a cluster.
 
 A leave also cuts the links between the conduit and the others in the cluster, unless
 something else is lent over them. Link them again before the conduit comes back,
-otherwise it's served nothing.
+otherwise it's served nothing. A cluster that shares everything ends only the links
+that it made itself, and links again when a conduit joins again.
 
-When the cluster is deleted, the links between its conduits stay. So they can make
-another cluster at once. What you've lent yourself stays in both cases.
+When the cluster is deleted, the links between its conduits stay, except those that a
+cluster that shares everything made. So they can make another cluster at once. What
+you've lent yourself stays in both cases.
 
 A join, leave, election, unelection or refresh that meets the deletion of its
 cluster is refused with a `RuntimeError` and changes nothing; one that started
@@ -72514,7 +72548,7 @@ END FILE: docs/advanced/overrides.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/advanced/policies.md
-CONTENT SHA256: 61a764d96ab2876a03777d77500a8200c1b7c156cca5949ad9428a5cac6bf457
+CONTENT SHA256: 71c5bd4caefe6434842fa9a69237113920f82bb485e60ff3481b6d3c049a5dc7
 SOURCE ENCODING: utf-8
 ================================================================================
 # Read ward policy before changing it
@@ -72538,7 +72572,8 @@ the name.
 Bind a spell with `block` to keep it in: no policy lends it. Give a conduit
 `block_all` to keep it out of every contract: it then has no link and joins no
 cluster, unless it [whitelists](../intermediate/permissions.md) spells, which it
-can then be linked for.
+can then be linked for. A [cluster that shares everything](clusters.md) takes it,
+and it gets what the others give.
 
 ## Diagnose the refusal boundary
 
@@ -86022,10 +86057,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: e9725107553d700989434cb4eff99c4bad059a1dc0793157120ee11e692878ed
+CONTENT SHA256: 026cb100289d3b464b354d802f52d9673bd7ee9ff29f56be980bb1457a379bd5
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8392
+# Melder 0.2.8393
 
 **Unreleased**
 
@@ -86648,6 +86683,36 @@ member.meld(Desk)        # UnresolvedInputError. It went on handing out a desk w
   alone. Only a link that the cluster had made itself, to reach a dependency, ends with it now.
 
 After a load from a checkpoint, what a cluster had lent still counts as lent by hand, so it stays (GitHub issue #548).
+
+## A cluster can share everything its members have
+
+`create_cluster("team", share_everything=True)` makes a cluster whose members have every spell that each other member
+owns, without anybody linking them or writing contracts (GitHub issue #584). The default stays today's cluster.
+
+```python
+cloud.create_cluster("team", share_everything=True)
+cloud.add_conduit_to_cluster(orders, "team")
+cloud.add_conduit_to_cluster(billing, "team")   # each now melds what the other owns, and what it binds later
+```
+
+- **A join** links the newcomer with each member, in a direction that both link policies allow, and borrows all by index
+  both ways. Late binds, notches, transfers and blocks reach the members as with borrow all. What you linked or borrowed
+  by hand stays yours. Two members that can't be linked, such as two `inbound_only` ones, get nothing of each other: the
+  join still adds the member, and raises a `RuntimeError` that names them.
+- **A leave or a deletion** takes back what the cluster brought, ends the links that it made once nothing else is on
+  them, and doesn't hand out an object that was built with a spell that is gone.
+- **A `block_all` conduit may join** such a cluster. It gives only what it whitelisted, and gets what the others give.
+- **One spell isn't shared or stripped by itself there:** `add_and_share_spell` and `remove_and_strip_spell` are
+  refused, and a spell that the cluster brought can't be given back. Block it on the conduit that owns it instead.
+- **Save and load** keep the cluster's kind and the links it made, and a load makes no link that the saved world didn't
+  have. The record is 6.4.0; an older version loads such a cluster as a default one.
+- The room command `create_cluster` still makes a default cluster.
+
+**Breaking change:** a borrowed spell that gives a class a second provider, for a parameter that names none, now makes
+that class's next meld raise `SpellbookValidationError`, naming both (GitHub issue #581). It holds for every borrowed
+spell: from a sharing cluster, borrow all or a loan by hand. Until now the class kept working until something else
+checked it again. Name the one you want with a `SpellMap`; once the other one is gone, the class works again. A member's
+own late bind changes nothing, as before.
 
 ## `block_all`, `whitelist_all` and `disable_contract_mutation` do what they say
 
@@ -87363,7 +87428,8 @@ the limit. The README, the guide on registration and the operating sheet for age
 are checked, too (GitHub issues #459 and #461). The new internal `InstalledPackages` documents which package a module
 comes from, and belongs to the Aether (GitHub issues #463, #486 and #526).
 
-The guide on clusters says what goes back when a conduit leaves, or when the cluster is deleted (GitHub issue #527).
+The guide on clusters says what goes back when a conduit leaves, or when the cluster is deleted (GitHub issue #527),
+and how a cluster shares everything (GitHub issue #584).
 
 The README has a section on `purge`: it disposes what Melder holds for one target, it doesn't cascade, and what it leaves
 alone (GitHub issue #543).
@@ -87375,7 +87441,7 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, the Crystallizer's
 `ModuleFinder`, `BorrowAllWay`, `LendingRule` and `ChangeLendingTransactionStrategy` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8392.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8393.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

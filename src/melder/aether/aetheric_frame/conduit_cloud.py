@@ -801,12 +801,19 @@ class ConduitCloud(Cleanable):
             conduit = self._named_conduits.get(name)
             return None if conduit is None else conduit._id
 
-    def create_cluster(self, cluster_name: str) -> None:
+    def create_cluster(self, cluster_name: str, *, share_everything: bool = False) -> None:
         """
         Create one frame-local conduit cluster.
 
+        Contract:
+            - A default cluster shares each member's `unique_per_conduit_cluster` spells, and what they need.
+            - With `share_everything`, every member has everything that each other member owns, and later spells,
+              without linking them: a join links them and borrows all by index both ways, and a leave takes it back
+              (#584). `add_and_share_spell` and `remove_and_strip_spell` are refused on it; block a spell instead.
+
         Args:
             cluster_name (str): New cluster name.
+            share_everything (bool): Whether the members share everything they own.
 
         Raises:
             ValueError: If the cluster already exists.
@@ -827,6 +834,7 @@ class ConduitCloud(Cleanable):
                 self._name,
                 self._devops_information_registry,
                 leave_register=self._leave_register,
+                share_everything=share_everything,
             )
             self._conduit_clusters[cluster_name] = cluster
             self._cluster_names_by_id[cluster.id] = cluster_name
@@ -955,6 +963,10 @@ class ConduitCloud(Cleanable):
             - Refused by frame posture when cluster operations are disabled, and
               refused for any conduit that is not NORMAL - lesser and pooled conduits
               cannot join.
+            - A `block_all` conduit joins only a cluster that shares everything: it
+              lends what it whitelists and gets what the others give (#584).
+            - A join of a sharing cluster that can't give something still adds the
+              member, and raises at its end, naming who didn't get what.
 
         Threading:
             Reserves the conduit id under `self._lock` after checking pending
@@ -970,21 +982,49 @@ class ConduitCloud(Cleanable):
         Raises:
             RuntimeError: If the cloud has been cleaned, frame posture refuses
                 clusters, or the conduit is not normal, or the cluster is being
-                deleted (GitHub #549), with nothing changed.
+                deleted (GitHub #549), with nothing changed; or, with the member
+                added, when a sharing cluster couldn't give it something (#584).
             ValueError: If the cluster does not exist or the conduit is already
                 in a cluster, including the target cluster.
 
         Returns:
             None.
         """
+        refused = self._add_conduit_to_cluster(conduit, cluster_name, link_members=True)
+        if refused:
+            raise RuntimeError(
+                f"Conduit '{conduit.name}' joined cluster '{cluster_name}', but not everything was shared: "
+                + "; ".join(refused) + "."
+            )
+
+    def _add_conduit_to_cluster(self, conduit: Conduit, cluster_name: str, *, link_members: bool) -> List[str]:
+        """
+        Internal
+
+        Join one conduit to one cluster, as `add_conduit_to_cluster` promises, and say what a sharing cluster
+        couldn't give.
+
+        Args:
+            conduit (Conduit): Conduit to add.
+            cluster_name (str): Target cluster.
+            link_members (bool): Whether a sharing cluster links the joiner with the members. A load passes False,
+                since it has replayed the saved links and makes no other (#584).
+
+        Returns:
+            List[str]: One line for each thing that wasn't shared; [] when all was, and for a default cluster.
+
+        Raises:
+            RuntimeError, ValueError: As `add_conduit_to_cluster` raises before anything changes.
+        """
         self.check_cleaned()
         self._assert_cluster_operations_allowed()
         with self._lock:
             cluster = self._get_cluster(cluster_name)
             self._assert_normal_conduit(conduit)
-            # A `block_all` conduit takes part in no contract, so it joins no cluster (#422). Read under the
-            # Cloud lock, which `set_new_policy("block_all")` holds while it looks for a membership.
-            if conduit.policy is Policies.block_all:
+            # A `block_all` conduit takes part in no contract, so it joins no default cluster (#422). Read under the
+            # Cloud lock, which `set_new_policy("block_all")` holds while it looks for a membership. A cluster that
+            # shares everything takes it (#584).
+            if conduit.policy is Policies.block_all and not cluster.share_everything:
                 raise RuntimeError(
                     f"Conduit {conduit.id} has policy block_all, which takes part in no contract, so it joins "
                     f"no cluster. Set another policy first."
@@ -1005,7 +1045,7 @@ class ConduitCloud(Cleanable):
             # One counted change: a deletion waits for the whole join, and a later one is refused (GitHub #549).
             with cluster._change("join the cluster"):
                 cluster.add_member(conduit.id)
-                cluster.handle_join(conduit)
+                return cluster.handle_join(conduit, link_members=link_members)
         finally:
             with self._lock:
                 self._pending_cluster_admissions.discard(conduit.id)

@@ -433,12 +433,13 @@ def test_add_conduit_to_cluster_delegates_to_cluster(conduit_cloud, mock_conduit
     """
     cloud, _, _ = conduit_cloud
     cluster = MagicMock()
+    cluster.handle_join.return_value = []
     cloud._conduit_clusters["cluster-1"] = cluster
 
     cloud.add_conduit_to_cluster(mock_conduit, "cluster-1")
 
     cluster.add_member.assert_called_once_with("conduit-1")
-    cluster.handle_join.assert_called_once_with(mock_conduit)
+    cluster.handle_join.assert_called_once_with(mock_conduit, link_members=True)
 
 
 @pytest.mark.parametrize("callback_stage", ["membership_record", "sharing"])
@@ -454,6 +455,7 @@ def test_cluster_join_does_not_hold_cloud_lock_during_sharing(
     """
     cloud, _, _ = conduit_cloud
     cluster = MagicMock()
+    cluster.handle_join.return_value = []
     cloud._conduit_clusters["cluster-1"] = cluster
     observed = threading.Event()
 
@@ -464,7 +466,7 @@ def test_cluster_join_does_not_hold_cloud_lock_during_sharing(
 
     observer = threading.Thread(target=observe_cloud)
 
-    def callback_after_admission(target: object) -> None:
+    def callback_after_admission(target: object, link_members: bool = True) -> None:
         """Require the recording/sharing collaborator's observer to make progress."""
         observer.start()
         assert observed.wait(5), f"Cloud lock was held across {callback_stage}."
@@ -493,6 +495,7 @@ def test_failed_cluster_registration_releases_admission_for_retry(conduit_cloud,
     """
     cloud, _, _ = conduit_cloud
     cluster = MagicMock()
+    cluster.handle_join.return_value = []
     cloud._conduit_clusters["cluster-1"] = cluster
     cluster.add_member.side_effect = RuntimeError("registration refused")
 
@@ -504,7 +507,7 @@ def test_failed_cluster_registration_releases_admission_for_retry(conduit_cloud,
     cloud.add_conduit_to_cluster(mock_conduit, "cluster-1")
 
     assert cluster.add_member.call_count == 2
-    cluster.handle_join.assert_called_once_with(mock_conduit)
+    cluster.handle_join.assert_called_once_with(mock_conduit, link_members=True)
 
 
 def test_remove_conduit_from_cluster_delegates_to_cluster(conduit_cloud, mock_conduit) -> None:
