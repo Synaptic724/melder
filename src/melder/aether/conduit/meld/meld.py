@@ -2918,6 +2918,10 @@ class Meld(Cleanable, ABC):
         exact current spell_id and do not need logical frame/binding
         normalization.
 
+        Threading:
+            Takes no lock. The borrowed maps are walked as a one-step copy, so a link or a sever on another thread,
+            which adds or removes a peer's map, can't fail the walk (#589).
+
         Args:
             spell_id:
                 The spell's spell_id - the SHA256 of the registered object's code.
@@ -2940,8 +2944,8 @@ class Meld(Cleanable, ABC):
         if spell_id in self._spells_by_id:
             return self._spells_by_id[spell_id]
 
-        # Contracted spells (per-conduit maps)
-        for spell_map in self._contracted_spells_by_id.values():
+        # Contracted spells (per-conduit maps), copied in one step: a link or a sever may change the map of them.
+        for spell_map in list(self._contracted_spells_by_id.values()):
             if spell_id in spell_map:
                 return spell_map[spell_id]
 
@@ -3298,10 +3302,14 @@ class Meld(Cleanable, ABC):
                 If a contracted lookup map resolves a SpellIndex but:
                   * the spell map does not contain a spell object for
                      the resolved SpellIndex.
+
+        Threading:
+            Takes no lock. The borrowed maps are walked as a one-step copy, so a link or a sever on another thread,
+            which adds or removes a peer's map, can't fail the walk (#589).
         """
         # If contracted lookup maps exist, we expect contracted spell maps
         # to exist as well. We only enforce this when we actually find a hit.
-        for conduit_id, lookup_map in self._lookup_contracted_spells.items():
+        for conduit_id, lookup_map in list(self._lookup_contracted_spells.items()):
             spell_index = lookup_map.get(lookup_key)
             if spell_index is None:
                 continue
