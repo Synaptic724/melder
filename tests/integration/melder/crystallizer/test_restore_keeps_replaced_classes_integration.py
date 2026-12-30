@@ -15,6 +15,7 @@ from melder.aether.aether import Aether
 from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
 from melder.aether.spellbook.spellbook import Spellbook
 from melder.crystallizer.crystals.spell_index_crystal import SpellIndexCrystal
+from melder.utilities.custom_exceptions.unresolved_input_error import UnresolvedInputError
 from tests._frame_posture_test_support import apply_dynamic_defaults_for_spellbook_configuration
 from tests.integration.melder.crystallizer.test_crystallizer_restore_integration import (
     _activate_crystallizer,
@@ -110,6 +111,41 @@ def test_a_world_loaded_twice_still_knows_the_removed_class(cache_root: Any, pro
     root = Aether().get_conduit_by_name("kept", aetheric_frame_name="kept-twice")
 
     assert type(root.meld(spell=programs["kept_stores"].Store).pool) is programs["kept_pools_two"].Pool
+
+
+def test_a_restored_formation_keeps_the_consumer_of_the_removed_class(cache_root: Any, programs: dict) -> None:
+    """A formation of one conduit takes the classes its index had served with it."""
+    crystallizer = _activate_crystallizer()
+    _, root, _ = _replaced(programs, "kept-formation")
+    crystallizer.save_formation("kept-piece", conduit_id=root._id)
+
+    rebooted = _fresh_boot()
+    report = rebooted.restore_formation("kept-piece")
+
+    assert report["status"] == "complete"
+    loaded = Aether().get_conduit_by_name("kept", aetheric_frame_name="kept-formation")
+    assert type(loaded.meld(spell=programs["kept_stores"].Store).pool) is programs["kept_pools_two"].Pool
+
+
+def test_a_record_saved_before_the_classes_were_kept_still_grafts(cache_root: Any, programs: dict) -> None:
+    """A 6.0 record holds no served classes: it grafts, and knows the classes of the versions it holds."""
+    crystallizer = _activate_crystallizer()
+    book, root, index = _replaced(programs, "kept-old-source")
+    record = json.loads(json.dumps(crystallizer.capture_index_graft(index.id)))
+    del record["index_payload"]["served_classes"]
+    record["record_version"] = "6.0.0"
+    root.cleanup()
+    book.cleanup()
+
+    host = _book("kept-old-host")
+    host.bind(spell=programs["kept_stores"].Store, existence="many")
+    host_root = host.conjure(dynamic=True, name="host")
+    report = crystallizer.graft_index(record, host)
+
+    assert report["status"] == "complete"
+    assert type(host_root.meld(spell=programs["kept_pools_two"].Pool)) is programs["kept_pools_two"].Pool
+    with pytest.raises(UnresolvedInputError):
+        host_root.meld(spell=programs["kept_stores"].Store)
 
 
 def test_a_grafted_index_keeps_the_consumer_of_the_removed_class(cache_root: Any, programs: dict) -> None:

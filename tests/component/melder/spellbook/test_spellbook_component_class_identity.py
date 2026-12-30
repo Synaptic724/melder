@@ -153,6 +153,52 @@ def test_a_version_split_into_its_own_index_answers_for_its_own_class(modules: M
         conduit.meld(spell=stores.Store)
 
 
+def test_a_function_named_like_the_class_is_not_found_by_a_lookup_of_the_class(modules: Modules) -> None:
+    """`meld(Work.Pool)` used to return what a function called `Pool` returns."""
+    functions = modules.write("pool_functions", "def Pool():\n    return 'made by a function'\n")
+    _, conduit, _ = _conjured((functions.Pool, {}), dynamic=True)
+    asked = sys.modules["work_pools"].Pool
+
+    for door in (conduit.meld, conduit.purge):
+        with pytest.raises(KeyError):
+            door(asked)
+    with pytest.raises(KeyError):
+        conduit.has_live_creation(spell=asked)
+    assert conduit.meld(spell=functions.Pool) == "made by a function"
+
+
+def test_a_class_that_differs_only_in_capitals_is_another_class(modules: Modules) -> None:
+    """A class called `pool` used to answer for `Pool`."""
+    small = modules.write("small_pools", "class pool:\n    pass\n")
+    stores = modules.write("stores", STORE)
+    _, conduit, _ = _conjured((small.pool, {}), (stores.Store, {}), dynamic=False)
+
+    with pytest.raises(UnresolvedInputError):
+        conduit.meld(spell=stores.Store)
+    with pytest.raises(KeyError):
+        conduit.meld(spell=sys.modules["work_pools"].Pool)
+
+
+def test_a_version_moved_into_another_index_is_answered_by_it(modules: Modules) -> None:
+    """`add_to_spell_index` gives the target the moved version's class, so a lookup of that class finds it."""
+    work = sys.modules["work_pools"]
+    two, three = modules.write("work_pools_two", POOL), modules.write("work_pools_three", POOL)
+    book, conduit, (first_id,) = _conjured((work.Pool, {"existence": "many"}), dynamic=True)
+    index = book.find_spell_index(spellframe=None, spell_name="Pool", binding_name=None)
+    second = conduit.bind_inactive(spell=two.Pool, spell_index=index, existence="many")
+    third = conduit.bind_inactive(spell=three.Pool, spell_index=index, existence="many")
+    own = conduit.remove_from_spell_index(spell_id=second, source_index=index).spell_index
+
+    conduit.add_to_spell_index(spell_id=third, target_index=own)
+    conduit.cleanup_spell(spell_id=first_id)
+    conduit.notch_spell(spell_index=own, spell_id=third)
+
+    assert type(conduit.meld(spell=three.Pool)) is three.Pool
+    assert type(conduit.meld(spell=two.Pool)) is three.Pool
+    with pytest.raises(KeyError):
+        conduit.meld(spell=work.Pool)
+
+
 YARD = ("from work_pools import Pool\nclass Yard:\n    def __init__(self, *, pools: list[Pool]):\n"
         "        self.pools = pools\n")
 
