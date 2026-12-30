@@ -208,7 +208,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `a5f6dc5ac20b4dbe1fbce88f57dd31eb6b00b5ea5fd290f2caf33de638421f46`
+- source_sha256: `b7c21c15a642a525dcc37bd0d7153633054830d628f5cb2298a9c478f002b943`
 - nodes: 1
 
 ### Nodes
@@ -297,7 +297,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `81981bb1d59f32216435adb165c607fa63299f59fb8d85b936425ed3ce03a186`
+- source_sha256: `3e6ea79bbb73959f8d2479421a7809519abc5af42cc5740cb7a3fa1d097a556b`
 - nodes: 1
 
 ### Nodes
@@ -376,7 +376,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `d9cd4f6f83fbb331e0368126e605085ab55342b546d5768158ee4e8f7c8aa20a`
+- source_sha256: `ff4a0956f0053d64465b3c9d52fb86f9f9d0b7145c63510d48c98f6ef7445705`
 - nodes: 1
 
 ### Nodes
@@ -454,7 +454,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `39cbaf4bea7741d20d06a90668b0ca3f0d21ef31ef8ad8911fb04e744cadb62a`
+- source_sha256: `7f781163674968a6536879a7cbf4b033e9b56373907d3f99fa3c62616fd39678`
 - nodes: 1
 
 ### Nodes
@@ -471,7 +471,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `d5c8fae91536350f5e9cb21849fd4643b7745e1503b477e84caa058e5107c5be`
+- source_sha256: `28f53e1530ab51324cd43cad81f0fc7dbf456764c4b24106d53885db4ef4062a`
 - nodes: 1
 
 ### Nodes
@@ -488,7 +488,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `3e9ab0fb3840a71d973bd9f1578950f7b4dac53aabf263c040f32a65484d5d45`
+- source_sha256: `7ef4da2b21ba5235280c1b18802d3352219edd3dd59777b9a5792962333a2f2c`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `8f25274c2c31015b900bb294869c428250922469203f50e08bd5e0a6b6ed10d2`
+- source_sha256: `8adacaefca1367ab8bc99dde2f3b68a8bd83f7e3f3174df0dc8cf46aecb066aa`
 - nodes: 1
 
 ### Nodes
@@ -525,7 +525,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `c1857bd7bbb37477774b679342af7eecf16a8101e27a55ea2aead27f1b42c6dc`
+- source_sha256: `a82c42cbecbe8cf969ee0b0cdc3fe2df0167f58f2daaf17146e90b1d54a7aa38`
 - nodes: 1
 
 ### Nodes
@@ -542,7 +542,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `3c95551b9bce54964fa16695405f7fb177a2b224f87a40806c3c8d14537e3764`
+- source_sha256: `f7526c8db49ea61bf85ff20e86b65239ec9580d399480612810402849277fc26`
 - nodes: 1
 
 ### Nodes
@@ -4724,7 +4724,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit.py
 
-- source_sha256: `23352c78dd239d6ef02769aa51afb412eed1be373f944e05d14764ccd200dbee`
+- source_sha256: `bdec10db66e4c1d3ced5fbff9e69dd0c4b51f200f3c0767d481ba73a330a1454`
 - nodes: 2
 
 ### Nodes
@@ -5025,7 +5025,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/conduit_ward.py
 
-- source_sha256: `c5bdbca039744f845f0fadb9a989fb66703c80b26847f47ec602f3ba485d624f`
+- source_sha256: `757cb3fae63ef69737d860e43b684eaa8b283b889dda0ec4f47374a30d1069d8`
 - nodes: 2
 
 ### Nodes
@@ -5384,7 +5384,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py
 
-- source_sha256: `4349d100ccc2eaca9d2c5fc1e29b9004a0efbc3fde351d1e0ec5e97773ac4064`
+- source_sha256: `e8f477aac83487b72dc3d8c1b9799c7ada63e9f2af07d5c402ceff7335011e1b`
 - nodes: 2
 
 ### Nodes
@@ -5402,7 +5402,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `TransferOfOwnership` (class)
 
 - id: `melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership.TransferOfOwnership`
-- defined at: `src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:45`
+- defined at: `src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:46`
 - extends: `Cleanable`
 - role: Control-plane helper that migrates a spell lineage between conduit owners.
 - responsibilities:
@@ -5416,7 +5416,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - resolves a spell_id in two explicit steps - the spell that owns it, then the spell its index has active in the source Book (in the member's own Book for the target-side dependency check) - for its own spell handle (_resolve_spell, RuntimeError when that index has no active spell), the target-side dependency check (_deps_resolvable_on_target) and the owned-dependency sub-transfers (_transfer_owned_dependencies), so a parked Spell object never reaches a transfer (0.2.8253)
   - keeps both Books' _spell_indexes_by_id beside their _spells in the flip and its rollback, under both Books' locks, so a meld by index id finds the index on its owner (#346, 0.2.8317)
   - moves each member's spell-id registry entry to the target Book before the source gives the id up (SpellIdRegistry.move in the flip and _migrate_inactive_members), adds the active member's id to the target's _spell_ids, and moves an entry back in each rollback while the target holds it (#361, 0.2.8327)
-  - reports what a failed transfer's rollback could not undo instead of dropping it (C11 of #209, 0.2.8332): _rollback runs every undo step, newest first and those that give a borrower its share back after all others, whatever the earlier ones raised, and returns one '<step>: <ErrorType>: <message>' line per step that raised, the cluster-share restore included; the undo helpers (_rollback_inactive_members, one member at a time under both Books' locks, _rollback_creations_move, _restore_cluster_shares, _restore_contract_entry, _restore_contract_entry_with_fallback and _rollback_spellbook_move) restore what they can, then raise naming the rest
+  - reports what a failed transfer's rollback could not undo instead of dropping it (C11 of #209, 0.2.8332): _rollback runs every undo step, newest first and those that give a borrower its share back after all others, whatever the earlier ones raised, and returns one '<step>: <ErrorType>: <message>' line per step that raised, the cluster-share restore included; the undo helpers (_rollback_inactive_members, one member at a time under both Books' locks, _rollback_creations_move, _restore_cluster_shares, _restore_contract_entry_with_fallback and _rollback_spellbook_move) restore what they can, then raise naming the rest
   - after the rollback and _lift_disable(gated=True) names the index's versions the target Book still owns (_versions_left_in_target, under the target Book's lock) and, when a step failed or a version stayed behind, adds one note to the original error and logs one ERROR line through the source conduit's SafeLogger, which it borrows (_report_incomplete_rollback); records rollback_failures and left_in_target in the ownership_transfer_failed incident, critical when a version stayed behind and naming the repair - the target conduit's cleanup_spell(spell_id=...) - for a parked one (_record_incident, _parked_repair); a failure to log or to record the incident becomes a note, and the original error is always the one re-raised (C11 of #209, 0.2.8332)
   - skips, in the disable step's undo (_restore_disabled_validity), a lineage state the flip's unregister_index cleaned, and gives a live one its validity and change reason back (the owner's go of 2026-12-13, C11 of #209, 0.2.8332)
   - pins a failed transfer's two incidents to the lineage's owner Book after the rollback (the source Book when the registry has none), with the source and target conduits, the TRANSFER_OWNERSHIP request id as change id and the error's type and text as root cause, then runs the post-open check; a failure to record the reminder, read the pin or run the check is a note on the transfer's error, never swallowed (_incident_pin, _record_revalidation_reminder, _settle_if_no_open_reason; 0.2.8335)
@@ -5425,9 +5425,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - moves no object in place of one of the target's own: refuse_taken_places refuses a taken singleton place before the transaction, an error while the objects move fails the transfer, and the way back takes only what had arrived out of the target (0.2.8358, GitHub #458, D71)
   - refuses, before the transaction and without move_creations, a managed spell or a dependency coming along while an object of one of its pools is out (refuse_while_objects_are_out; _moving_spells names what a transfer moves for both refusals) (0.2.8360, GitHub #519, D74)
   - looks up who is concerned before the dependencies move (_find_concerned_conduits) and passes over roots that end meanwhile (0.2.8369, GitHub #545, #546)
+  - moves or ends every loan of the spell, index and parked ones included, refusing a borrower the new owner can't lend to, and lends a cluster's loans from the new owner (0.2.8373, GitHub #552, #557)
 - owns_state: `source_conduit`, `target_conduit`, `spell`, `_preflight_summary`, `_change_control_manager`, `_incident_manager`, `_rollback_actions`
 - phases: `runtime`
-- public methods: `cleanup`, `execute`, `preflight`, `refuse_taken_places`, `refuse_while_objects_are_out`
+- public methods: `cleanup`, `execute`, `preflight`, `refuse_taken_places`, `refuse_unreachable_borrowers`, `refuse_while_objects_are_out`
 
 ### Edges out
 

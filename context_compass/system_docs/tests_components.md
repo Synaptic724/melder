@@ -1911,6 +1911,19 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: Transfer Loan Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover what a transfer does with every loan of the spell (GitHub #552, #557; 0.2.8373).
+Protects (the counts are the tests that the runner collects):
+- `tests/component/melder/aether/conduit/test_conduit_component_a_transfer_moves_every_loan.py`
+  (40).
+Key Files (C1):
+- `tests/component/melder/aether/conduit/test_conduit_component_a_transfer_moves_every_loan.py`
+Open (no test):
+- Linux and macOS (not run). `get_spells_in_contract_by_conduit` leaves a parked loan out, before and after a
+  transfer (seen by melder_1, not changed).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:

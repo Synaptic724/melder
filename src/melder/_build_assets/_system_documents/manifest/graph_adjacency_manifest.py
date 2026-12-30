@@ -265,7 +265,7 @@ NODES = {
     'melder.aether.conduit.conduit_ward.policies.policies': ('src/melder/aether/conduit/conduit_ward/policies/policies.py', 'policies', 'module', 1, False),
     'melder.aether.conduit.conduit_ward.policies.policies.Policies': ('src/melder/aether/conduit/conduit_ward/policies/policies.py', 'Policies', 'enum', 4, False),
     'melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership': ('src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py', 'transfer_of_ownership', 'module', 1, False),
-    'melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership.TransferOfOwnership': ('src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py', 'TransferOfOwnership', 'class', 45, False),
+    'melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership.TransferOfOwnership': ('src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py', 'TransferOfOwnership', 'class', 46, False),
     'melder.aether.conduit.creations.cluster_creations': ('src/melder/aether/conduit/creations/cluster_creations.py', 'cluster_creations', 'module', 1, False),
     'melder.aether.conduit.creations.cluster_creations.ClusterCreations': ('src/melder/aether/conduit/creations/cluster_creations.py', 'ClusterCreations', 'class', 9, False),
     'melder.aether.conduit.creations.conduit_creations': ('src/melder/aether/conduit/creations/conduit_creations.py', 'conduit_creations', 'module', 1, False),
