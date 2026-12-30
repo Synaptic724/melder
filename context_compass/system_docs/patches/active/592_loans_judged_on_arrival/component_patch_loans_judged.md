@@ -18,3 +18,4 @@
 
 ## Interface and failure modes
 No new public call. A refused loan shows at its meld and in the incidents, not as an error of the borrow.
+- A loan's incident summary reads "judging it when it was borrowed found it failing its check".
