@@ -3,8 +3,8 @@
 
 # Design patch: ConduitWard and Contracts, what a lender blocks
 
-- **Signed off:** Not yet. This is a draft. Lines marked (the owner) are answers of 2026-12-30 (#569); lines marked
-  (*proposed*) are the architect's, and nobody has agreed to them.
+- **Signed off:** 2026-12-30, #569, by the owner in the architect's chat. Lines marked (the owner) are answers of
+  that day; lines marked (signed) were the architect's proposals.
 - **Worked in:** Nothing yet.
 - **Comes from:** #569, D90, D91, and the owner's answers of 2026-12-30.
 - **Builds on:** `565_borrow_all` and the repair of #568.
@@ -51,10 +51,10 @@ New statements under "Promises".
 | 2 | It can be said where a version is registered, and by a call on the conduit at any time. | the owner |
 | 3 | Blocking takes the access away at once from every borrower that holds it, also one that borrows all, and a meld there says that the lender blocks it. | the owner |
 | 4 | When the block is taken off, every borrower that had it has it again by itself, with no new borrow. | the owner |
-| 5 | A blocked index stays blocked after a transfer, and in a saved world. | *proposed* |
-| 6 | Only the conduit that owns the spell can block its index. | *proposed* |
+| 5 | A blocked index stays blocked after a transfer, and in a saved world. | signed |
+| 6 | Only the conduit that owns the spell can block its index. | signed |
 | 7 | A lender can also block one spell id, or several, by a call at any time. The rest of the index is still lent. | the owner |
-| 14 | What a borrower gave up while it was blocked, by removing it or ending the link, doesn't come back. | *proposed* |
+| 14 | What a borrower gave up while it was blocked, by removing it or ending the link, doesn't come back. | signed |
 
 **Stays:** blocking one version works as today. A lender's own melds are never touched by a block. Taking an index
 by hand while the lender's active version is blocked is refused, and borrow all takes it and waits (run on
@@ -79,8 +79,8 @@ There is none today: only the policy `whitelist_all`, for a whole conduit.
 | --- | --- | --- |
 | 8 | A lender can whitelist single spells. Under `block_all`, those can be borrowed, and nothing else of it. | the owner |
 | 9 | A spell is blocked or whitelisted, never both. Blocking a whitelisted spell raises, and so does whitelisting a blocked one; the error says to take the other off first. | the owner |
-| 10 | A whole index can be whitelisted the same way, by any of its ids. | *proposed* |
-| 11 | A whitelist only opens lending: the conduit can be linked for what it lends, and otherwise stays `block_all`. | *proposed* |
+| 10 | A whole index can be whitelisted the same way, by any of its ids. | signed |
+| 11 | A whitelist only opens lending: the conduit can be linked for what it lends, and otherwise stays `block_all`. | signed |
 | 12 | `whitelist_all` doesn't lend what is blocked. | the owner |
 | 13 | A whitelisted spell is lent also when its index is blocked. The rest of the index isn't: while another of its spells is active, a borrower of the index has nothing. | the owner |
 
