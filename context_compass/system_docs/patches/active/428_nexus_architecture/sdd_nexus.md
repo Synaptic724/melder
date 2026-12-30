@@ -124,6 +124,19 @@ Each command is one unit: its name and arguments, and one body that works on the
 - `run_command`, `describe_commands` and `tool_definitions` read those sets, so what a room offers and what it says it
   offers can't differ.
 
+### How an agent works in a static or capability room
+
+A method is one call, as an endpoint would be. Composing calls with loops and branches is what a code room is for.
+
+*Today, an agent that only has the room's tools can't do it alone* (tried on 2026-12-30): no command puts an object on
+the workstation or picks the target, so `execute_target_method` answers "no active target" until the application has
+set one up. The room also has one target for everybody in it. Arguments of the method pass by name through
+`run_command`, but the tool's schema doesn't list them.
+
+*Proposed, and only added beside what is there:* a command that holds a live object under a name, and a call that names
+the object, the method and its arguments. An agent keeps names, not objects, and no second agent moves a target
+under it.
+
 ## 6. Policy
 
 The compiler stays the only place that turns rules into answers. It gains what is stored and unused today.
