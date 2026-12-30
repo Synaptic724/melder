@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/spell_requirements_finder.py",
- "source_sha256": "d000aa2e635f574185bc738fb72b63218967676f2f3b4eeb8e57e937b4389742",
+ "source_sha256": "f3ada9e4056a5e58177dfd99e01c224126e0fa2f1ec90881b8bb51737ab50de8",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.spell_requirements_finder.spell_requirements_finder": {
@@ -30,17 +30,18 @@
     "spell"
    ],
    "shape": {
-    "method_count": 20,
+    "method_count": 21,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "c4ada2a89ad409c92e79b77f9ed77254df5bab49a04bb959a5186faf8c4acf83",
+   "span_sha256": "10af4e3f9b9c8b7531e39f9c5518bbc8f8497983c849612f9e698a31ecf291b1",
    "role": "Builder for the Phase 1 spell requirements artifact.",
    "responsibilities": [
     "inspects one spell call target and classifies its parameters into DI requirement objects",
     "acquires deferred Python 3.14 annotations as partial values before existing namespace normalization",
     "preserves ordinary explicit Python defaults as PLAIN while retaining explicit descriptor and no-default DI precedence",
-    "builds and caches one SpellRequirements artifact for a spell version"
+    "builds and caches one SpellRequirements artifact for a spell version",
+    "resolves a constructor's annotation names where the constructor is written (_constructor_of, 0.2.8381, GitHub #390)"
    ],
    "owns_state": [
     "_spell",
@@ -51,7 +52,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "c4ada2a89ad409c92e79b77f9ed77254df5bab49a04bb959a5186faf8c4acf83"
+   "semantics_authored_against": "10af4e3f9b9c8b7531e39f9c5518bbc8f8497983c849612f9e698a31ecf291b1"
   }
  },
  "edges_out": [

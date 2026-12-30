@@ -4046,13 +4046,13 @@ each entry in `src_components.md`; this list is the set that crosses components.
 
 ### Phase 1 decides injection
 
-- Phase 1 decides injection (2026-09-26): only a single class-like annotation or `list[T]` is injected; a
-  set, frozenset, dict or tuple parameter, and `typing.Any`, never are. A name that can't be resolved counts as a
-  dependency, also when it reads "Any": OPEN FINDING, GitHub #390, for a constructor inherited from another module
-  (src_components, Requirements Extraction (Phase 1)). Phase-4 validation judges only what Phase 1 decided and never
+- Phase 1 decides injection (2026-09-26): only a single class-like annotation or `list[T]` is injected; a set,
+  frozenset, dict or tuple parameter, and `typing.Any`, never are. A name that can't be resolved counts as a dependency,
+  also when it reads "Any". A constructor's names are resolved where it is written (0.2.8381, GitHub #390;
+  src_components, Requirements Extraction (Phase 1)). Phase-4 validation judges only what Phase 1 decided and never
   breaks a spell over a caller input: such parameters are REQUIRED_HOLE warnings (for containers of user classes the
-  message names list-only collection injection) and the caller supplies them through meld overrides. Only a `*args`
-  or `**kwargs` annotated with an injectable type is refused (VARIADIC_DI_UNSUPPORTED).
+  message names list-only collection injection) and the caller supplies them through meld overrides. Only a `*args` or
+  `**kwargs` annotated with an injectable type is refused (VARIADIC_DI_UNSUPPORTED).
   EVIDENCE: `src/melder/aether/spellbook/spell_compiler/validation/strategies/annotation_shape_guard_strategy.py:AnnotationShapeGuardStrategy`
   and `src/melder/aether/spellbook/spell_compiler/validation/strategies/required_holes_strategy.py:RequiredHolesStrategy`.
 

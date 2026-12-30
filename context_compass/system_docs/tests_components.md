@@ -2365,9 +2365,11 @@ Protects:
   and honouring cancellation; the phase 2-5 codegen IR shape and deterministic
   signature hashing; the validation-strategy registry and Phase-6 validity gating
 - requirements extraction, Phase 1's read of a constructor (`test_spell_requirements_finder.py` and
-  `test_spell_requirements_finder_future_strings.py`): the order of the shapes, quoted and `|` annotations, names
-  that stay text and count as a dependency, builtins that stay plain, an unreadable signature that gives no
-  parameters, cancellation and cleanup. No test: a constructor inherited from another module (GitHub #390)
+  `test_spell_requirements_finder_future_strings.py`): the order of the shapes, quoted and `|` annotations, names that
+  stay text and count as a dependency, builtins that stay plain, an unreadable signature that gives no parameters,
+  cancellation and cleanup. A constructor inherited from another module (GitHub #390, 0.2.8381):
+  `tests/component/melder/spellbook/spell_crafter/spell_requirements_finder/test_spellbook_component_constructor_names.py`
+  (10).
 - `*args` and `**kwargs` in Phase 4 (`test_parameter_policy_strategy.py`): an injectable annotation is refused with
   VARIADIC_DI_UNSUPPORTED, `typing.Any` and builtins are not
 - key-set plan lowering (`test_site_plan_lowering.py`): demand, placement, guard

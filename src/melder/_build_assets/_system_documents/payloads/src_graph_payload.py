@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 29802
-CONTENT_SHA256 = 'f777706e44254a5802ccf3db1d10c3fa5f5af7924e82f2fc17afdee3891ae062'
+LINE_COUNT = 29803
+CONTENT_SHA256 = '8959e24ba097ac06abac8b97a1a555ce248e5774f644246afa3c4f2177c1e9b9'
 
 TEXT = """# src_graph
 
@@ -227,7 +227,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `7e9ea5863972fb17e4a4c7c81ae6deb2f7b2ff3b00fc30dd62e69509729b69d8`
+- source_sha256: `7a16fa86465317f26e5f8edf87e1907a4859a6907c651541d516843c7b6bfa8c`
 - nodes: 1
 
 ### Nodes
@@ -316,7 +316,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `e1f2c35761a84a311f126967c01ce04157b5045d848114341d450f817133203a`
+- source_sha256: `8cb229aa934c9aec3839dfecdb9719c9ebf2fdb8c932a2d2eec3b43959a65605`
 - nodes: 1
 
 ### Nodes
@@ -395,7 +395,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `4ace165b9c156b8dc2a77962102099e7aa3b210d7ac15d0ac65eeee3ae04f3bd`
+- source_sha256: `b93f40d3d2618fbe9226f38ab26c650a344db63710c28572938c2a71d0d2c4c6`
 - nodes: 1
 
 ### Nodes
@@ -473,7 +473,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `e1396aa666c107eccf6f6b32b3e61b13cee015ad3bc5a175bbdf7150442f0298`
+- source_sha256: `163b0136c22d983ed5b247624677a32876591d9c78c1bdc41a24a5a75f77bf1e`
 - nodes: 1
 
 ### Nodes
@@ -490,7 +490,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `ff6b185623cde9bb8b41f2f90ee6f468d1e23e6593afb639784882f7b97814ac`
+- source_sha256: `43838b16044cffc7b52cfb0465be8032ade441ea10216be85ac0ed9eb1d69c2f`
 - nodes: 1
 
 ### Nodes
@@ -507,7 +507,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `cfb36c4ec720c99ed770e37de5516e05d951f0b8b846411845194ba765d38694`
+- source_sha256: `5819d029a76d62323146b956ffc791d71bc3981e93e27336593094fe88ecb1f1`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `ae34dff7d259e74e629e975f41e602ae1b2073206ef00c3870f4ae443a329a5b`
+- source_sha256: `d88657a7a303f37ae26b22c1eec45d3339124012d8c12e5ac5ff7e69cadc2f36`
 - nodes: 1
 
 ### Nodes
@@ -544,7 +544,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `4007ad8645265fc9da658f41c1369dc62a1ab972e1c58ef9928c4578a164bc03`
+- source_sha256: `ac1b6db67fbf6da47b39a6edb91a4cade31c7db3378a872705286e4562021a31`
 - nodes: 1
 
 ### Nodes
@@ -561,7 +561,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `356fc8285506b683176499b925c0cd176f78cfea5e2d3533a507969e5d36f2a2`
+- source_sha256: `bb977f12631e0ad8298b2a72acc9c803dd04afdbfc71a47da579a54be1e5a358`
 - nodes: 1
 
 ### Nodes
@@ -13854,7 +13854,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/spell_requirements_finder.py
 
-- source_sha256: `d000aa2e635f574185bc738fb72b63218967676f2f3b4eeb8e57e937b4389742`
+- source_sha256: `f3ada9e4056a5e58177dfd99e01c224126e0fa2f1ec90881b8bb51737ab50de8`
 - nodes: 2
 
 ### Nodes
@@ -13876,6 +13876,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - acquires deferred Python 3.14 annotations as partial values before existing namespace normalization
   - preserves ordinary explicit Python defaults as PLAIN while retaining explicit descriptor and no-default DI precedence
   - builds and caches one SpellRequirements artifact for a spell version
+  - resolves a constructor's annotation names where the constructor is written (_constructor_of, 0.2.8381, GitHub #390)
 - owns_state: `_spell`, `_requirements`
 - phases: `validation`, `runtime`, `cleanup`
 - public methods: `build_requirements`, `cleanup`, `spell`

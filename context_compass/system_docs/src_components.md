@@ -7475,11 +7475,11 @@ Conjure validation report (2026-09-26):
   dependency on the route; the DFS keeps the path before the cycle and `_cycle_message` words it. Code and
   `details["cycle"]` are unchanged.
   EVIDENCE: `src/melder/aether/spellbook/spell_compiler/validation/strategies/circular_dependency_strategy.py:CircularDependencyStrategy._cycle_message`.
-- ParameterPolicyStrategy matches Phase 1: `typing.Any` is not a DI target, so `*args: Any` / `**kwargs: Any` are
-  not reported as variadic DI (VARIADIC_DI_UNSUPPORTED) - once `Any` is resolved. One inherited as text from another
-  module can stay text, and is refused (GitHub #390). LIST_ELEMENT_NOT_DI_TARGET fires only when a user class
-  sits inside the element (`list[Optional[Plugin]]`), never for `list[str]` or `list[Any]`; the REQUIRED_HOLE
-  list-only hint appears only when a set/frozenset/dict/tuple holds a user class.
+- ParameterPolicyStrategy matches Phase 1: `typing.Any` is not a DI target, so `*args: Any` / `**kwargs: Any` are not
+  reported as variadic DI (VARIADIC_DI_UNSUPPORTED) - once `Any` is resolved (an inherited constructor's names are
+  resolved where it is written, 0.2.8381). LIST_ELEMENT_NOT_DI_TARGET fires only when a user class sits inside the
+  element (`list[Optional[Plugin]]`), never for `list[str]` or `list[Any]`; the REQUIRED_HOLE list-only hint appears
+  only when a set/frozenset/dict/tuple holds a user class.
 - EVIDENCE: `src/melder/utilities/custom_exceptions/spellbook_validation_error.py:SpellbookValidationError`,
   `src/melder/aether/spellbook/spellbook_creation_system.py:SpellbookCreationSystem._enforce_conduit_resolution_valid`,
   `src/melder/utilities/helpers/general_helpers.py:SpellInputUtils.describe_spell_id`,
@@ -10275,26 +10275,19 @@ Contract/Interface:
   gets no parameters.
 - Annotations that hold no string and no ForwardRef are used as they are. Otherwise `_resolve_parameter_annotations`
   evaluates them, for a class those of its `__init__`:
-  1. For a class, a name is looked up in the bound class's own attributes, then in the module of the bound class
-     (`inspect.getmodule(call_target)`). For a function, in its `__globals__`. Builtins come after both; `typing` and
-     ten of its names (`Optional`, `Union`, `List` and others, not `Any`) are added where the module has no such name.
+  1. For a class, the constructor is the one Python's signature comes from: a metaclass's `__call__`, else the first
+     `__new__` or `__init__` along the MRO (`_constructor_of`, 0.2.8381, GitHub #390). A name is looked up in the body
+     of the class that holds it, then in the module where it is written. For a function, in its `__globals__`. Builtins
+     come after both; `typing` and ten of its names (`Optional`, `Union`, `List` and others, not `Any`) are added where
+     the module has no such name.
   2. If evaluating any one of them raises, all are read again unevaluated and resolved one by one: plain and dotted
      names, subscripts and `|`.
   3. What still can't be resolved stays as its source text. Nothing is raised.
 - `_classify_parameter` then gives each one its `ParameterDIShape` (the entry above). `_looks_like_di_target` counts a
   class outside `builtins`, a ForwardRef and any remaining text as a DI target; `typing.Any`, the builtin scalars and
   `object` aren't one. So a name that couldn't be resolved, `"Any"` included, becomes a dependency on that name.
-- OPEN FINDING (GitHub #390): for a constructor inherited from another module, step 1 looks in the subclass's module,
-  while the names belong to the module that the constructor is written in. It shows for annotations that are text (that
-  module imports `annotations` from `__future__`, or quotes them), and for a name that it imports only under
-  `TYPE_CHECKING`: Python hands that one out as a ForwardRef, with no text anywhere.
-  - A name that the subclass's module lacks stays text. `value: Any` becomes a dependency on "Any", and `**kwargs: Any`
-    makes Phase 4 refuse the spell with VARIADIC_DI_UNSUPPORTED (both reported on #390).
-  - A name that the subclass's module, or the class body, gives to something else resolves to that other object, and
-    conjure doesn't report it. Run with a base constructor that asks for `Engine`: another class called `Engine` in the
-    subclass's module changes nothing, because a class is looked up by its name; with `Motor as Engine` there, a Motor
-    is injected, or the meld raises UnresolvedInputError when none is bound; with `Engine = int` in the class body it
-    is a plain parameter, and the meld fails with Python's TypeError about a missing argument.
+- Not covered (GitHub #390): a dataclass that inherits fields from a base in another module. Python writes its
+  `__init__` in the subclass's module, so the base's names are still looked up there.
 Data Structures:
 - `SpellRequirements` (spell id, type, existence, frame, binding name, parameters) and `SpellParameterRequirement`
   (name, position, kind, annotation, default, shape, optional flag, list element, SpellMap default). The spell's
