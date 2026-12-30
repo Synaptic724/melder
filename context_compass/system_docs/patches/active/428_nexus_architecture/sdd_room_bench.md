@@ -10,43 +10,73 @@
 An agent that has only the room's tools. It thinks in names and text. It can't keep a Python object from one call to
 the next, every call costs it time, and it can't guess a signature that it wasn't shown.
 
-## The verbs
+**This is the main way in.** People will reach what they put into Melder through these rooms (the owner, 2026-12-30),
+so each room is worked out on its own: static first, then capability, then code.
 
-| Verb | What it does | Static | Capability |
-| --- | --- | --- | --- |
-| `look()` | What can be taken, what is held, which scopes are open | yes | yes |
-| `show(thing)` | Its methods with their arguments, and what isn't allowed | yes | yes |
-| `take(spell, name, within=)` | Gets the object and keeps it under a name | only what exists | builds it too |
-| `call(name, method, ...)` | One method. `"@name"` passes a held object | yes | yes |
-| `read(name, attribute)` | One value | yes | yes |
-| `drop(name)` | Lets it go | yes | yes |
-| `open(name, within=)`, `end(name)` | A scope of its own, and the end of what was made in it | no | yes |
-| `link(a, b)`, `unlink(a, b)` | Links between scopes | no | yes |
+## Static: an endpoint that nobody had to write
 
-## What holds in every verb
+A static room is for looking into a running system, and for calling a few methods. It's like an endpoint, except that
+no API has to be written: the rules say what answers, and they can be changed while the room is open. It's the room
+with the least risk (the owner, 2026-12-30).
 
-1. **Names, never object references.**
-2. **Every call names what it works on.** There is no shared target to move under anybody.
-3. **A held object can be passed to another,** by its name.
-4. **A result that isn't plain data is held under a new name,** and the answer gives the name.
-5. **A refusal says why, and what can be done instead.**
-6. **What isn't allowed is seen before it's tried** (`show`). The room learns the name, never what's inside.
-7. **What an agent makes, it can end:** every held name and every scope.
+| Verb | What it does |
+| --- | --- |
+| `look()` | What is alive here |
+| `show(spell)` | What may be read and called, with arguments, and what isn't allowed |
+| `read(spell, attribute)` | One value |
+| `call(spell, method, ...)` | One method |
 
-## A session
+- **One call in, data out.** Nothing is taken, held or targeted first.
+- **Nothing is handed out.** A result that isn't plain data is named by its type. So a rule about a member holds in
+  full: the agent never has the object to get round it.
+- **Nothing is created** (D52). A method that is allowed may change what is inside an object that exists.
+- **The rules are asked on every call,** so a change counts from the next call.
 
-Simulated on 2026-12-30 over a real capability room. Melding, the workstation and the method calls went through the
-room's own commands. The verbs themselves, `show` and the refusal of `self_clean` were stand-ins: today no room asks
-member rules.
+Simulated on 2026-12-30 over a real static room, with real rule changes. The four verbs were stand-ins that ask the
+member rules that are saved, which no room does today.
 
 ```text
 > look()
-  can take: Oven (unique), Potato (many)
-  holding:  nothing
+  alive here: Oven
 > show("Oven")
-  bake(potato: Potato, minutes: int) -> Potato
-  preheat(celsius: int) -> str
+  read: celsius
+  call: preheat(celsius: int) -> str
   self_clean: not allowed in this room
+> call("Oven", "preheat", celsius=180)
+  ok: 'at 180 C'
+> read("Oven", "celsius")
+  ok: 180
+> call("Oven", "self_clean")
+  no: self_clean is not allowed in this room
+# the owner of the program denies preheat while the room is open
+> call("Oven", "preheat", celsius=220)
+  no: preheat is not allowed in this room
+> read("Oven", "celsius")
+  ok: 180
+```
+
+## Capability: a workbench
+
+A capability room builds objects, opens scopes and links them. Here an agent has to hold things.
+
+| Verb | What it does |
+| --- | --- |
+| `look()`, `show(thing)` | As above, and what is held and which scopes are open |
+| `take(spell, name, within=)` | Builds or gets the object and keeps it under a name |
+| `call(name, method, ...)` | One method. `"@name"` passes a held object |
+| `read(name, attribute)`, `drop(name)` | One value; let it go |
+| `open(name, within=)`, `end(name)` | A scope of its own, and the end of what was made in it |
+| `link(a, b)`, `unlink(a, b)` | Links between scopes |
+
+- **Names, never object references,** and every call names what it works on. No target is shared.
+- **A result that isn't plain data is held under a new name,** and the answer gives the name.
+- **A refusal says why, and what can be done instead.**
+- **What an agent makes, it can end:** every held name and every scope.
+
+Simulated on 2026-12-30 over a real capability room. Melding, the workstation and the method calls went through the
+room's own commands.
+
+```text
 > take("Oven", "oven")
   ok: holding oven (Oven)
 > take("Potato", "spud")
@@ -57,20 +87,13 @@ member rules.
   ok: spud (Potato)
 > read("spud", "state")
   ok: 'baked 40 min at 220 C'
-> call("oven", "self_clean")
-  no: self_clean is not allowed in this room. You can call: bake, preheat
 > call("oven", "bak", potato="@spud", minutes=5)
   no: bak is not there. Did you mean bake?
 > take("Potato", "spud")
   no: 'spud' is taken. Drop it first, or take under another name.
-> drop("spud")
-  ok: let go of spud
-> look()
-  can take: Oven (unique), Potato (many)
-  holding:  oven (Oven)
 ```
 
-## What today's room can't do
+## What today's rooms can't do
 
 All tried on 2026-12-30.
 
@@ -87,12 +110,17 @@ take a potato in it again:    Potato
 
 - No command ends a scope. An agent has to hold the conduit and call `cleanup` on it.
 - What isn't allowed can't be seen beforehand, and member rules aren't asked.
+- A static room hands out the live object, so a rule about a member can't hold there.
 
 ## How it fits what is there
 
-The verbs are added beside today's commands, over the same workstation. Nothing is removed or renamed.
+The verbs are added beside today's commands. Nothing is removed or renamed. A static room that hands nothing out is a
+policy that's already signed (live objects closed); only whether it's the normal way is new.
 
 ## Open
 
-- Whether a room sees what it creates itself at once. Proposed: yes. What the application adds is a separate question.
+- Static: is handing nothing out the normal way? Proposed: yes.
+- Capability: does a room see at once what it creates itself? Proposed: yes. What the application adds is a separate
+  question.
 - Whether several calls can be sent in one go, as a list of steps without code, stopping at the first failure.
+- The code room, after these two.

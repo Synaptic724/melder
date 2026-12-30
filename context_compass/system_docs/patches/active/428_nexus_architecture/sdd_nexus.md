@@ -126,18 +126,9 @@ Each command is one unit: its name and arguments, and one body that works on the
 
 ### How an agent works in a static or capability room
 
-The verbs, a simulated session and what today's room can't do are in `sdd_room_bench.md`.
-
-A method is one call, as an endpoint would be. Composing calls with loops and branches is what a code room is for.
-
-*Today, an agent that only has the room's tools can't do it alone* (tried on 2026-12-30): no command puts an object on
-the workstation or picks the target, so `execute_target_method` answers "no active target" until the application has
-set one up. The room also has one target for everybody in it. Arguments of the method pass by name through
-`run_command`, but the tool's schema doesn't list them.
-
-*Proposed, and only added beside what is there:* a command that holds a live object under a name, and a call that names
-the object, the method and its arguments. An agent keeps names, not objects, and no second agent moves a target
-under it.
+A static room is an endpoint: a call goes in and data comes out. A capability room is a workbench, where an agent holds
+what it makes, under names. The verbs, two simulated sessions and what today's rooms can't do are in
+`sdd_room_bench.md`.
 
 ## 6. Policy
 
