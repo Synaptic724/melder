@@ -4,7 +4,8 @@
 # Design patch: Nexus
 
 - **Signed off:** 2026-12-30, #419, #421, #425 and #428 (points 1 to 4), by the owner to melder_1: the access rules,
-  which are everything here but the lines on threads and cleanup, and check 17. Those are still a draft.
+  which are everything here but the lines on threads and cleanup, and check 17. The same day, #419: the cleanup lines
+  and check 17. The lines on threads are still a draft.
 - **Worked in:** Nothing yet.
 - **Comes from:** Only the access rules are worked out here, for #419, #421, #423 and #425. The rest of this entry
   comes with the talk about rooms, question 6 on #398. The README, the docs, the owner's decisions, and what was run
@@ -58,7 +59,7 @@
 - **Cleanup, one of its responsibilities** (required in everything, D57 and D64): to release every reference that it
   holds, and to end what it owns. **Used:** whoever opened the room calls it when the room is closed, and its world
   ends what is left open. A second cleanup does nothing. A room holds its rules and what it has handed out. It ends
-  when it's closed or its world ends, and nothing that it handed out works after that (*proposed*).
+  when it's closed or its world ends, and nothing that it handed out works after that (signed).
 
   | What | Who owns it and calls its cleanup | Threads | When it's released, and what it lets go of |
   | --- | --- | --- | --- |
@@ -126,7 +127,7 @@ reaches only the worlds that it's linked to"** (*published*). The answers of *to
 18. Hide one spell of a world by its name. The others still show, and can still be used. *Today*,
     none shows (#428).
 
-For **"everything releases its references"** (D64), *proposed*:
+For **"everything releases its references"** (D64), signed:
 
 17. End each thing in the table under "Cleanup" the way its row says, and keep only a weak reference to one thing
     that it held. The weak reference is dead: nothing in Melder holds it. Not run.
