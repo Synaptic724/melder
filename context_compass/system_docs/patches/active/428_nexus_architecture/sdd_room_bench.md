@@ -102,8 +102,10 @@ room's own commands.
 
 All tried on 2026-12-30.
 
-- No tool puts an object under a name or picks the target, so an agent with tools alone can't call anything.
-- An argument can't name a held object, so one object can't be given to another.
+- No tool puts an object under a name or picks the target, so an agent with tools alone can't call anything. From
+  Python the workstation does it: a static room holds several objects by name, and one can be passed to another's
+  method. What the verbs add is that way in for a line or an API.
+- Over the tools, an argument can't name a held object.
 - A scope that the room opens is refused at once, until the program refreshes the room:
 
 ```text
