@@ -293,6 +293,8 @@ class GraftRunner(Cleanable):
             parked, selection_adopted = self._merge_members(
                 selected_id, members, host_conduit, shortfalls
             )
+            # The merged versions bring what their index had served (GitHub #408).
+            self._merge_into_index._remember_recorded_classes(index_payload.get("served_classes", []))
             return {
                 "status": "complete",
                 "recorded_index_id": str(self._record.get("index_id")),
@@ -314,6 +316,9 @@ class GraftRunner(Cleanable):
         live_index, bound = self._bind_selected(
             str(selected_id), members, shortfalls
         )
+        if live_index is not None:
+            # What the captured index had served, a removed version's class among it (GitHub #408).
+            live_index._remember_recorded_classes(index_payload.get("served_classes", []))
         parked = self._park_members(
             str(selected_id), members, host_conduit, shortfalls, live_index
         )

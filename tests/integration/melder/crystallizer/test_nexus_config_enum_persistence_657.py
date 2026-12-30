@@ -83,7 +83,7 @@ def test_nexus_enum_names_remain_plain_through_checkpoint_and_cached_reload(
     profile = str(recorder.describe_checkpoint(checkpoint_id)["profile_name"])
     cache_file = cache_root / profile / f"{checkpoint_id}.json.gz"
     cached = json.loads(gzip.decompress(cache_file.read_bytes()))
-    assert cached["record_version"] == "6.0.0"
+    assert cached["record_version"] == "6.1.0"
     saved = cached["captured_payloads"]["nexus"]["root"]["configuration_payload"]
     for key, value in expected.items():
         assert saved[key] == value

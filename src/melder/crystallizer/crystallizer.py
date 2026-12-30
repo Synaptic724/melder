@@ -1436,6 +1436,7 @@ class Crystallizer(Cleanable):
             spellbook_id=spellbook_id,
             selected_spell_id=spell_index.selected_spell_id,
             member_spell_ids=list(spell_index._spells_in_index),
+            served_classes=spell_index._served_classes_for_record(),
         )
 
     def emit_spell_index_removed(self, index_id: str) -> None:

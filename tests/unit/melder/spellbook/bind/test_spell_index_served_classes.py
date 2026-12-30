@@ -170,5 +170,19 @@ def test_a_cleaned_index_answers_no_and_refuses_new_versions() -> None:
 
     assert index._has_served_unless_cleaned(work) is False
     assert index._namesakes_unless_cleaned("Pool") == ()
+    assert index._served_classes_for_record() == []
     with pytest.raises(RuntimeError):
         index.remember_classes_of(work, ())
+    with pytest.raises(RuntimeError):
+        index._remember_recorded_classes([["work", "Pool", "pool"]])
+
+
+def test_recorded_classes_are_answered_like_classes_that_joined() -> None:
+    """What a record holds is remembered beside what the versions bring, and written back in order."""
+    index = _index(_version(_class("work_two", "Pool")))
+
+    index._remember_recorded_classes([["work", "Pool", "pool"], ["work", "Outer.Pool", "pool"]])
+
+    assert index._has_served_unless_cleaned(_class("work", "Pool")) is True
+    assert index._served_classes_for_record() == [
+        ["work", "Outer.Pool", "pool"], ["work", "Pool", "pool"], ["work_two", "Pool", "pool"]]

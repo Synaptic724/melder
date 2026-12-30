@@ -1118,6 +1118,9 @@ What still counts as the class that a parameter names:
 - a class with the same module and qualified name, so an edited class that is bound again serves them too. A class
   made inside a function counts only as itself.
 
+A checkpoint, a formation and an index graft keep the classes each index has served (record 6.1.0), so consumers of a
+version that you removed before saving still get the newer one after loading.
+
 A type that is imported only for the type checker goes by its name, as before. Spell ids don't change.
 
 **To upgrade:** bind the class that the annotation names, or supply it with `override`. When another class already

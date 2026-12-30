@@ -707,6 +707,57 @@ class SpellIndex(Cleanable):
                 found.append(f"{module}.{qualified}")
         return tuple(sorted(found))
 
+    def _served_classes_for_record(self) -> List[List[str]]:
+        """
+        Internal
+
+        Return the classes this index has served that a loaded world can name, for its record (GitHub #408).
+
+        Contract:
+            - One `[module, qualified name, lowercased name]` row per class remembered by name, sorted.
+            - A class made inside a function has no row: a loaded world can't find it again.
+
+        Returns:
+            List[List[str]]: The rows; empty once cleaned.
+
+        Threading:
+            Reads under `self._lock`.
+        """
+        with self._lock:
+            if self._cleaned:
+                return []
+            return sorted(
+                [identity[0], identity[1], name]
+                for identity, name in self._served_classes.items() if isinstance(identity, tuple)
+            )
+
+    def _remember_recorded_classes(self, rows: List[List[str]]) -> None:
+        """
+        Internal
+
+        Remember the classes a record holds for this index, the ones a removed version had among them (GitHub #408).
+
+        Contract:
+            - Takes the rows of `_served_classes_for_record`; a record that predates them gives none.
+            - Set semantics, as `remember_classes_of`.
+
+        Args:
+            rows (List[List[str]]): `[module, qualified name, lowercased name]` rows.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: If the object has been cleaned.
+
+        Threading:
+            Updates under `self._lock`.
+        """
+        self.check_cleaned()
+        with self._lock:
+            for module, qualified, name in rows:
+                self._served_classes[(module, qualified)] = name
+
     def is_empty(self) -> bool:
         """
         Return whether this index has no members.

@@ -2540,6 +2540,10 @@ class RestoreEngine(Cleanable):
             self._report.map_identity(
                 recorded_index_id, live_spell.spell_index.id
             )
+            # Before conjure wires the consumers: what the index had served, a removed version's class among it.
+            live_spell.spell_index._remember_recorded_classes(
+                self._indexes.get(recorded_index_id, {}).get("served_classes", [])
+            )
 
     def _bind_one_staged(
             self,

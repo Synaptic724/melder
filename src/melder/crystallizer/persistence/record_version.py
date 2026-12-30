@@ -113,7 +113,10 @@ class RecordVersion:
     # Checkpoints of major 5 are still read as the parts that they are, and written out again under their own version.
     # Formations and index grafts carry the same number, so an older version refuses the new ones, too, although their
     # shape hasn't changed.
-    CURRENT: ClassVar[str] = "6.0.0"
+    # Minor 6.1 (2026-12-30, #408) adds a spell index's `served_classes`, the classes its versions have answered for,
+    # so a loaded world or a graft keeps the consumers of a version that was removed; 6.0 readers ignore it, and a
+    # 6.0 record loads with the classes of the versions it holds.
+    CURRENT: ClassVar[str] = "6.1.0"
     OLDEST_READABLE_MAJOR: ClassVar[int] = 5
     WHOLE_CHECKPOINT_MAJOR: ClassVar[int] = 6
     KEY: ClassVar[str] = "record_version"
