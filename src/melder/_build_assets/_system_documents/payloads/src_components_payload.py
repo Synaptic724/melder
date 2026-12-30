@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 16947
-CONTENT_SHA256 = '3e63044a2fad7d52c4c61336ccddee21ea24df328c71cb00645b6aad3433753e'
+LINE_COUNT = 16950
+CONTENT_SHA256 = '5ea5e942f35dd08d9eeef547af51bda1df2883d04d87d19917695f08c002f34a'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -1208,7 +1208,7 @@ Native registration capability foundation (2026-09-19):
   - src/melder/aether/spellbook/spellbook.py:5882, 5916 (`_remove_from_spell_index` -> `_apply_remove_from_index`)
   - src/melder/aether/spellbook/spellbook.py:4641-4643 (states the Conduit admits it; these four lines corrected
     2026-12-14 at 0.2.8334: they cited about ten lines into each method's docstring, and this one the no-op return)
-  - src/melder/aether/conduit/conduit.py:6527, 6928, 7041 (notch/add/remove
+  - src/melder/aether/conduit/conduit.py:6527, 6948, 7041 (notch/add/remove
     acquire `_get_required_transaction_mediator()`; remeasured 2026-12-15 at 0.2.8335)
 - Run phase pipelines before conjure.
 - Conjure exactly one Conduit per Spellbook instance.
@@ -5197,7 +5197,7 @@ src/melder/aether/conduit/conduit.py:7918-8064 (`_validate_pending`, `_pending_v
 src/melder/aether/conduit/conduit.py:173-178 (the class's agent note naming the room commands),
 src/melder/aether/conduit/conduit.py:7694-7784 (`validate_resolution`'s P7,
 `_record_broken_spells`), src/melder/aether/conduit/conduit.py:3952-3969 (the untyped end),
-src/melder/aether/conduit/conduit.py:6536, 6568, 6608 (the notch's metadata, session and change id) and
+src/melder/aether/conduit/conduit.py:6536, 6568, 6626 (the notch's metadata, session and change id) and
 src/melder/aether/conduit/conduit.py:7068-7264 (`cleanup_spell`'s record, `_record_cleanup_change`).
 
 The agents' way into the spell-cleanup route (2026-11-30, 0.2.8318; TASK-2026-11-23-frame_link_and_staged_gate,
@@ -5918,17 +5918,20 @@ Blocks and whitelists (0.2.8389, GitHub #569): a spell and its SpellIndex each c
 conduit's policy. The owner sets them with `Conduit.block_spells`, `block_spell_index`, `whitelist_spells`,
 `whitelist_spell_index` and their `un` counterparts, or with `block_index=True` on `bind`, `ensure_bound`,
 `bind_inactive` and `scan_bind` (`SpellBinder.with_blocked_index()`); `unblock_spells` refuses a spell bound with
-`permissions="block"`. Each call runs as its own `CHANGE_LENDING` transaction (`ChangeLendingTransactionStrategy`),
-which seals the lender and every linked conduit.
+`permissions="block"`. Each of the eight calls runs as its own `CHANGE_LENDING` transaction
+(`ChangeLendingTransactionStrategy`), which seals the lender and every linked conduit; `block_index=True` is set inside
+the bind itself.
 
 Every lending path records the loan and then places the borrower's copy through the lender ward's `_give_copy`, under
 its lending lock (lock order: ward, lending lock, contract, Book): a version that may not be lent now (`_may_lend`) is
-kept aside, held back, and a meld there says the lender blocks it. A block takes copies out of use at once, an unblock
-puts them back and lends what is owed, and a loan given up meanwhile takes its held-back copy with it. A split-off
-version keeps its index's rule; a moved one takes the new index's. A `block_all` conduit still borrows nothing and joins
-no cluster, and leaving `block_all` while linked lends what the links are owed. The rules are saved with the world; a
-load skips links and loans only for a `block_all` conduit that whitelists nothing (`RestoreEngine._takes_no_contract`),
-so a link kept for a whitelist since removed is left out, and a transfer moves held-back loans as held back.
+kept aside, held back, and a meld there says the lender blocks it. One other way makes a copy active: a notch that
+follows an index link does it through the Book (`_ensure_contracted_active`), after the same version check and under the
+ward's lock. A block takes copies out of use at once, an unblock puts them back and lends what is owed, and a loan given
+up meanwhile takes its held-back copy with it. A split-off version keeps its index's rule; a moved one takes the new
+index's. A `block_all` conduit still borrows nothing and joins no cluster, and leaving `block_all` while linked lends
+what the links are owed. The rules are saved with the world; a load skips links and loans only for a `block_all` conduit
+that whitelists nothing (`RestoreEngine._takes_no_contract`), so a link kept for a whitelist since removed is left out,
+and a transfer moves held-back loans as held back.
 
 Responsibilities:
 - Maintain contract graph and linking indices.
@@ -13189,7 +13192,7 @@ EVIDENCE: `src/melder/aether/conduit/conduit.py:Conduit.notch_spell`, `Conduit._
 `Spellbook._reactivate_contracted_spell`; src/melder/aether/spellbook/spellbook.py:4678-4734 and
 src/melder/aether/conduit/conduit.py:6592-6624 (0.2.8334; remeasured 2026-12-16 at 0.2.8336);
 src/melder/aether/spellbook/spellbook.py:5300-5358 (`_record_notch_incident`) and
-src/melder/aether/conduit/conduit.py:6536, 6568, 6608 (0.2.8335).
+src/melder/aether/conduit/conduit.py:6536, 6568, 6626 (0.2.8335).
 
 ### Flow: Conduit Index Moves by spell_id -> Spellbook Seams
 1. `Conduit.add_to_spell_index(spell_id=..., target_index=...)` or `Conduit.remove_from_spell_index(spell_id=...,
