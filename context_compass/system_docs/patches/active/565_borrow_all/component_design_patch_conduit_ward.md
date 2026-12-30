@@ -19,7 +19,7 @@ All of these are new statements under "Promises". No line that is there today ch
 | 1 | A borrower can **borrow all** from a conduit that it's linked to: every spell that the lender has, and every spell that it gets later. The borrower asks. A lender can't switch it on. There are two ways, as for one spell: borrow all **indexes**, which the guides tell people to use, or borrow all **spell ids** (D33). | the owner |
 | 2 | Borrow all gives what asking for each spell would give. A spell that the lender blocks stays out (rows 11 and 12). A lender that is `whitelist_all` lends its blocked spells as well, as today. | the owner |
 | 3 | Each spell comes with the permission that was asked for, or with its own when that one is lower. | signed |
-| 4 | With indexes, a borrowed spell follows its notches: the borrower gets the new version (D33). With spell ids, the borrower holds the versions that it got, active or not: a notch to one of them is followed, and a version is melded only while it's the active one. | the owner |
+| 4 | With indexes, a borrowed spell follows its notches: the borrower gets the new version (D33). With spell ids, every version is lent, active or not, also one added later, and a version is melded only while it's the active one. | the owner |
 | 5 | Only what the lender owns is lent, not what it has borrowed itself. | signed |
 | 6 | A spell that the lender binds after conjure is lent before the bind returns, and a class of the borrower that waits for it is told. | signed |
 | 7 | When a borrower can't be given such a spell, the bind stands, and its error says who didn't get it. | signed |
@@ -54,7 +54,7 @@ other calls move or select what is there. A blocked version never comes (row 12)
 | --- | --- | --- |
 | Switching borrow all on | every index | every version of each spell, active or not (the owner) |
 | A bind after conjure: `bind`, `ensure_bound`, `scan`, from a conduit or a room | lent | lent |
-| `bind_inactive`: a new version of a spell, not active | comes with the index, not active | *open*: asked of the owner |
+| `bind_inactive`: a new version of a spell, not active | comes with the index, not active | lent, not active (the owner) |
 | A transfer into the lender | lent | every version is lent (the owner) |
 | `add_to_spell_index`: a version moves to another index | follows: it goes from one and comes with the other | nothing changes: what is held stays held |
 | `remove_from_spell_index`: a version gets an index of its own | the new index is lent; nothing of it is active | nothing changes: what is held stays held |
