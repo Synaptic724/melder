@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 7548
-CONTENT_SHA256 = 'd73a66d9c671ce8ecae95d23326a4b0666c558c1b5a10f36726e14c92201ea93'
+LINE_COUNT = 7549
+CONTENT_SHA256 = 'ea9867819676e37667e84b83d5305f0a91e83cf3b3f0578865fea82b466dcd3a'
 
 TEXT = """# Src Architecture (C4)
 
@@ -1309,14 +1309,15 @@ changes after conjure, and before conjure no consumer is marked, because conjure
 
 ### Sequence: Transfer Spell Ownership
 1. `Conduit.transfer_spell_ownership(...)` checks, before anything starts and each with a RuntimeError: the conduit is
-   not cleaned and is a normal root, the frame posture allows ownership transfer, the world is dynamic, and the
-   target is a live root other than the source (0.2.8358, #478) in this conduit's aetheric frame (0.2.8280: "Cannot
-   transfer spell ownership across different AethericFrames: <source> != <target>. ...", as `link` refuses a
-   cross-frame peer). Only then does it open the `TRANSFER_OWNERSHIP` transaction, whose metadata
-   (`_build_transfer_transaction_metadata`, through `_discover_transfer_footprint`) first refuses a place that an
-   arriving object needs and the target's own object has (0.2.8358, D71), and with `move_creations=False` a managed
-   spell while one of its objects is out (0.2.8360, D74), then runs the read-only preflight below, and hand the move to
-   `ConduitWard._transfer_spell_ownership`.
+   not cleaned and is a normal root, the frame posture allows ownership transfer, the world is dynamic, and the target
+   is a live root other than the source (0.2.8358, #478) in this conduit's aetheric frame (0.2.8280: "Cannot transfer
+   spell ownership across different AethericFrames: <source> != <target>. ...", as `link` refuses a cross-frame peer).
+   Only then does it open the `TRANSFER_OWNERSHIP` transaction, whose metadata (`_build_transfer_transaction_metadata`,
+   through `_discover_transfer_footprint`) first refuses a place that an arriving object needs and the target's own
+   object has (0.2.8358, D71), and with `move_creations=False` a managed spell while one of its objects is out
+   (0.2.8360, D74), and with `force_unshare=False` a borrower that the new owner can't lend to
+   (`refuse_unreachable_borrowers`, asked again in `preflight`, 0.2.8373), then runs the read-only preflight below, and
+   hand the move to `ConduitWard._transfer_spell_ownership`.
 2. `TransferOfOwnership.preflight()` captures borrowers, deps, creations.
 3. `TransferOfOwnership.execute()`:
    - Marks lineage disabled (transfer_in_progress) and flips registries under lock.

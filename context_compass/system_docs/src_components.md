@@ -10939,7 +10939,8 @@ Cleanup:
 Since 0.2.8371 a `block_all` conduit joins no cluster (GitHub #422), and the cluster shares through the conduit's
 internal call and gives back through the ward, neither of which the contract switch refuses (#482).
 - Since 0.2.8373 (GitHub #552) a transfer takes a cluster's loans of the spell back, takes the old owner off its list,
-  and lends from the new owner when that one is a member; otherwise the members no longer have it.
+  and lends from the new owner when that one is a member; otherwise the members no longer have it. That is with
+  `force_unshare=False`; with the default the loans end as before, and the cluster's list still names the old owner.
 
 
 ### Subcomponent: ConduitCloud Registry
@@ -12945,13 +12946,15 @@ are new; steps 3-7 were 1-5.)
 
 ### Flow: Transfer Spell Ownership (Dynamic)
 1. `Conduit.transfer_spell_ownership(...)` checks a live normal root, the frame posture, dynamic mode and - since
-   0.2.8280 - a target conduit in its own aetheric frame (RuntimeError "Cannot transfer spell ownership across
-   different AethericFrames: ..."), all before the `TRANSFER_OWNERSHIP` transaction opens; then
-   `_build_transfer_transaction_metadata` resolves the handle - a spell_id resolves to the spell its index has active
-   here, `Conduit._resolve_transfer_spell`: `get_spell_by_spell_id`, then `get_spell_by_index_id` of that member's
-   index (0.2.8253) - and, in `_discover_transfer_footprint`, first refuses a taken place (`refuse_taken_places`,
-   0.2.8358) and, with `move_creations=False`, a managed object that is out (`refuse_while_objects_are_out`, 0.2.8360)
-   and then runs the read-only preflight for the transaction's footprint.
+   0.2.8280 - a target conduit in its own aetheric frame (RuntimeError "Cannot transfer spell ownership across different
+   AethericFrames: ..."), all before the `TRANSFER_OWNERSHIP` transaction opens; with `force_unshare=False` a borrower
+   that the new owner can't lend to refuses the transfer there too (`refuse_unreachable_borrowers`, in
+   `_discover_transfer_footprint` and again in `preflight`, 0.2.8373); then `_build_transfer_transaction_metadata`
+   resolves the handle - a spell_id resolves to the spell its index has active here, `Conduit._resolve_transfer_spell`:
+   `get_spell_by_spell_id`, then `get_spell_by_index_id` of that member's index (0.2.8253) - and, in
+   `_discover_transfer_footprint`, first refuses a taken place (`refuse_taken_places`, 0.2.8358) and, with
+   `move_creations=False`, a managed object that is out (`refuse_while_objects_are_out`, 0.2.8360) and then runs the
+   read-only preflight for the transaction's footprint.
 2. `TransferOfOwnership.preflight()` enumerates borrowers/deps/creations.
 3. `TransferOfOwnership.execute()`:
    - Marks lineage disabled (transfer_in_progress).
@@ -12974,8 +12977,9 @@ are new; steps 3-7 were 1-5.)
      failure a note on the error) -> `raise`, the original error; `finally` clears the undo steps.
    - Since 0.2.8369: `_find_concerned_conduits` runs before the dependencies move and the marks
      (`_gate_transfer_impacts`) after them; a root that ends meanwhile is passed over (GitHub #545, #546).
-   - Since 0.2.8373: loans move (`_move_loans`) or end (`_end_index_loans`) inside the transfer, and the cluster's are
-     lent from the new owner there too (GitHub #552).
+   - Since 0.2.8373: loans move (`_move_loans`) or end inside the transfer - the index loans in `_end_index_loans`, the
+     version loans in `_unshare_everywhere`, once per version - and the cluster's are lent from the new owner there too
+     (GitHub #552).
 4. The target can start out broken once the source tears down; it binds what it needs and melds its own
    version (0.2.8240).
 
