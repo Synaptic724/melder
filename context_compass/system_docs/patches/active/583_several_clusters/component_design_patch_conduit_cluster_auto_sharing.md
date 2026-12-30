@@ -1,0 +1,55 @@
+<!-- Structure only: no hostnames, passwords or other private details. Use the name of a private detail, never its
+     value. -->
+
+# Design patch: ConduitCluster Auto-Sharing, several clusters for one conduit
+
+- **Signed off:** Not yet. This is a draft. The owner agreed to the idea on 2026-12-30 (#583), and asked that it be
+  tested before it's built. Lines marked (the owner) are what the owner said; lines marked (*proposed*) are the
+  architect's.
+- **Worked in:** Nothing yet.
+- **Comes from:** #583.
+- **Builds on:** `518_cluster_shares_all`.
+
+## The idea
+
+A conduit can belong to several clusters: one with a leader, for the objects of its role, and any number without one,
+which share their spells as overlays. So there can be a base of general spells, and overlays with special skills and
+finer tools on top, and joining one gives all of its tools at once.
+
+## Promises
+
+| # | It will say | Whose |
+| --- | --- | --- |
+| 1 | A conduit can be in more than one cluster. | the owner |
+| 2 | At most one of its clusters has a leader. The others are overlays. | the owner |
+| 3 | A spell that is unique per cluster is used only in a cluster with a leader, as today. So a conduit has at most one set of shared objects, and meld doesn't change. | the owner |
+| 4 | Joining an overlay that shares everything gives its spells, and leaving takes them back. | the owner |
+| 5 | Joining a cluster with a leader is refused to a conduit that is in another one with a leader, and says which to leave first. | *proposed* |
+| 6 | Electing a leader is refused while a member is in another cluster with a leader, and names the member. | *proposed* |
+| 7 | An overlay doesn't lend a spell that is unique per cluster: it belongs to a cluster with a leader. | *proposed* |
+| 8 | Leaving a cluster takes back only what that cluster brought, and leaves the shared objects of the cluster with the leader alone. | *proposed* |
+| 9 | Two overlays that offer one interface raise at the next meld of a class that names none (D96). No overlay wins over another. | *proposed* |
+
+## What was run
+
+At 0.2.8390, on a throwaway copy with the limit of one cluster removed: a conduit `w` in a cluster with a leader and
+in an overlay.
+
+- `w` used the object of its cluster with the leader, as it should.
+- **Row 7:** `w` borrowed a unique-per-cluster spell through the overlay, and built it into the store of its own
+  cluster with the leader, although the owner of that spell can't use it at all.
+- **Row 8:** when `w` left the overlay, it lost the objects of its cluster with the leader: a leave shuts a conduit's
+  one window, whichever cluster it's for.
+
+## To test before there is a plan
+
+- Rows 5 and 6, also with joins and elections from several threads at once.
+- Leave, delete, a member torn down and a leader stepping down, for a cluster with a leader and for an overlay.
+- Two overlays and one cluster with a leader; a link that two clusters use is cut only when neither needs it.
+- A saved and loaded world with several memberships.
+- A warm meld timed: nothing on the meld path changes.
+
+## Open
+
+The owner said at one point that a conduit in a cluster with a leader has to leave it before it joins another, and
+then agreed to overlays beside it. Row 2 is written as: overlays are allowed beside it.
