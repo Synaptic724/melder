@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystals/spell_index_crystal.py",
- "source_sha256": "5655d0b89fa099f9849aaab6f42fb3744f621b10a3f3364839ed08d39a6e9b6a",
+ "source_sha256": "895722b05e7737f13d8a837281e514b01e9c6163b344dc11eae8885726bee00f",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystals.spell_index_crystal": {
@@ -41,12 +41,13 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "c2889757952b94eb35679ba89c1b0ca5c1f8b3950117292a1c4bd3bde1dd53eb",
+   "span_sha256": "09491a7e10f0b4cc3a1b573395354b57bf4d38a565d0181c0a7aa8f2b6699dd4",
    "include": true,
    "role": "Digital twin of one live SpellIndex: owner edge, selection and member set.",
    "responsibilities": [
     "carry selected spell id and all member ids",
-    "re-snapshot at bind, bind_inactive, notch, add-to-index, remove-from-index, disposal, a refused activation's revert and ownership transfer"
+    "re-snapshot at bind, bind_inactive, notch, add-to-index, remove-from-index, disposal, a refused activation's revert and ownership transfer",
+    "keeps the index's served_classes (record 6.1.0, GitHub #408)"
    ],
    "owns_state": [
     "_index_id",
@@ -58,7 +59,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "c2889757952b94eb35679ba89c1b0ca5c1f8b3950117292a1c4bd3bde1dd53eb"
+   "semantics_authored_against": "09491a7e10f0b4cc3a1b573395354b57bf4d38a565d0181c0a7aa8f2b6699dd4"
   }
  },
  "edges_out": [

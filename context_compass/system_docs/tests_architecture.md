@@ -473,7 +473,7 @@ The most important recent integration addition is the dedicated
 3. X is bound, Y is tried on the path under test and the refusal's text is asserted; X alone must then be
    active at the address, hold the frame's claim and answer the meld by address.
 4. the world cleans the roots last first, then the Books; a failing cleanup fails the test.
-   EVIDENCE: tests/_one_active_spell_per_address_support.py:375-522
+   EVIDENCE: tests/_one_active_spell_per_address_support.py:377-524
 
 
 ## Operational Invariants
@@ -645,8 +645,8 @@ The most important recent integration addition is the dedicated
   each refusal is pinned for every shape, not one. Each test runs in fresh singletons on dynamic frames with
   caching off, and its world cleans the roots last first, then the Books, a failing cleanup failing the test.
   EVIDENCE:
-  - tests/_one_active_spell_per_address_support.py:304-356
-  - tests/_one_active_spell_per_address_support.py:375-522
+  - tests/_one_active_spell_per_address_support.py:304-358
+  - tests/_one_active_spell_per_address_support.py:377-524
   - tests/integration/melder/aether/conduit/test_one_active_spell_per_address_integration.py:65-113
 - A waiting consumer's answer is checked against its late twin (0.2.8281): the hidden-provider component and
   integration tests bind the same annotation again after the event and require one answer from the consumer
@@ -1113,9 +1113,9 @@ constituent files.
     by events (2026-11-08).
 - path: `tests/_one_active_spell_per_address_support.py`
   start_line: 1
-  end_line: 541
-  loc: 541
-  verified_at: 2026-11-08T14:40:42Z
+  end_line: 543
+  loc: 543
+  verified_at: 2026-12-30T14:18:53Z
   note: `AddressShape` and `AddressWorld`: five address shapes of three spells and the world of one test, torn
     down roots first (0.2.8279-0.2.8280; catalogued 2026-11-08).
 - path: `tests/experimentation/unittest_synthetic_module_edge_cases_testbench.py`

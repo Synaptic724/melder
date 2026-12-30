@@ -1974,6 +1974,24 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: Class Identity Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #408 (0.2.8384).
+Protects (the counts are the tests that the runner collects):
+- `tests/component/melder/spellbook/test_spellbook_component_class_identity.py`
+  (55): the class asked for, not a namesake.
+- `tests/unit/melder/spellbook/bind/test_spell_index_served_classes.py`
+  (14): what an index remembers.
+- `tests/integration/melder/crystallizer/test_restore_keeps_replaced_classes_integration.py`
+  (8): a loaded world keeps them.
+Key Files (C1):
+- `tests/component/melder/spellbook/test_spellbook_component_class_identity.py`
+- `tests/unit/melder/spellbook/bind/test_spell_index_served_classes.py`
+- `tests/integration/melder/crystallizer/test_restore_keeps_replaced_classes_integration.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:
@@ -4354,7 +4372,7 @@ Key Files (C1):
 6. the `world` fixture's teardown cleans the roots last first, then the Books; a failing cleanup fails the test.
    EVIDENCE:
    - tests/_one_active_spell_per_address_support.py:157-301
-   - tests/_one_active_spell_per_address_support.py:359-522
+   - tests/_one_active_spell_per_address_support.py:361-524
    - tests/integration/melder/aether/conduit/test_one_active_spell_per_address_integration.py:65-141
    - tests/integration/melder/crystallizer/test_graft_refuses_an_address_the_host_frame_serves_integration.py:56-108
 
@@ -4643,9 +4661,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     cleanup-recheck tests (32 until GitHub #271), ordered by events, never by timing (GitHub #269).
 - path: `tests/_one_active_spell_per_address_support.py`
   start_line: 1
-  end_line: 541
-  loc: 541
-  verified_at: 2026-11-08T14:40:42Z
+  end_line: 543
+  loc: 543
+  verified_at: 2026-12-30T14:18:53Z
   note: `AddressShape`, five ways three spells claim one address, and `AddressWorld`, the dynamic-frame Books and
     roots of one test, torn down roots first (0.2.8279-0.2.8280; catalogued 2026-11-08).
 - path: `tests/unit/melder/test_annotation_integrity.py`
@@ -5956,9 +5974,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     on (0.2.8250). Since 0.2.8337 (C4 of #209; it read 388) its tests read the marks on the lineage states.
 - path: `tests/unit/melder/crystallizer/test_spell_crystal_managed_options.py`
   start_line: 1
-  end_line: 233
-  loc: 233
-  verified_at: 2026-12-29T14:13:50Z
+  end_line: 234
+  loc: 234
+  verified_at: 2026-12-30T14:18:53Z
   note: the crystal's managed options and RecordVersion 4.2.0 (0.2.8242). Rewritten for S1 and S2 (0.2.8257-0.2.8258).
     Rewritten for one binding per index (0.2.8273): 5.0.0 refuses the 4.x records. Record 5.1.0: the elastic
     retention settings recorded only when set and replayed (0.2.8322, #351).
@@ -6274,9 +6292,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     registered (0.2.8273).
 - path: `tests/unit/melder/crystallizer/persistence/test_record_version_and_json_contract.py`
   start_line: 1
-  end_line: 363
-  loc: 363
-  verified_at: 2026-12-29T14:13:50Z
+  end_line: 364
+  loc: 364
+  verified_at: 2026-12-30T14:18:53Z
   note: record versioning and the JSON contract: the stamp is 6.0.0 since 0.2.8356, a newer major is refused with the
     upgrade instruction and every major below 5 with the reason and the remedy (0.2.8273). The stamp was 5.0.0 at
     0.2.8273, the patch 5.0.1 from 0.2.8302 and the minor 5.1.0 from 0.2.8322 (corrected 2026-12-06: it read 5.0.0).
@@ -6375,9 +6393,9 @@ that cannot be remeasured, and it was NOT the union of the Key Files lists.
     kept byte for byte when nothing is (0.2.8281).
 - path: `tests/unit/melder/utilities/custom_exceptions/test_unresolved_input_error.py`
   start_line: 1
-  end_line: 247
-  loc: 247
-  verified_at: 2026-12-29T19:41:11Z
+  end_line: 254
+  loc: 254
+  verified_at: 2026-12-30T14:18:53Z
   note: UnresolvedInputError names where a class bound only under a frame or a name is, found live in the pool;
     "nothing registered provides it" only when nothing does (0.2.8281); a SpellMap parameter is named by its
     SpellMap (0.2.8303).

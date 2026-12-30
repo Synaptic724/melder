@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_loader_system/graft_runner.py",
- "source_sha256": "1d7ba28dccd9322a14ece1389c59e7df16ff15d0dcd10076b84b07450e12c9e7",
+ "source_sha256": "1d073f4232ef1ec9db9e9b174d8e2e5dbd425bd8544e97a4ec641c0c476c1fd8",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_loader_system.graft_runner": {
@@ -41,7 +41,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "27d722bcb44c281524442ef5946fde3916a3f4163b17c4c51869691c7f236142",
+   "span_sha256": "7df8a1e965c3a9ede62031dbd0ecbd45ff23a3609a3210b76654612bc633344a",
    "role": "Single-use spell-index graft executor: re-integrates one captured index (members, custody, selection) into a live conjured host book through normal verbs only.",
    "responsibilities": [
     "gates the versioned graft record (RecordVersion MAJOR + graft_kind)",
@@ -70,7 +70,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "27d722bcb44c281524442ef5946fde3916a3f4163b17c4c51869691c7f236142"
+   "semantics_authored_against": "7df8a1e965c3a9ede62031dbd0ecbd45ff23a3609a3210b76654612bc633344a"
   }
  },
  "edges_out": [

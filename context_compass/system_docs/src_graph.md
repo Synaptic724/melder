@@ -208,7 +208,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `08081b8bfeeac1ddc627c9fa26309eb4495bd8a5b351cf43ff0322428267af39`
+- source_sha256: `a149f79dc43b2d010345a1e177f5a3b9b0f2f04124861353bf59f2e990642163`
 - nodes: 1
 
 ### Nodes
@@ -297,7 +297,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `264aa82e8fa0e3dbcef82ee793d4f6f0d8a811885d41c32fd8866e23ce718f6e`
+- source_sha256: `be912074bcb3bb26861d33165755b4c11776efae8572c2d8e481f34ab4e6973d`
 - nodes: 1
 
 ### Nodes
@@ -376,7 +376,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `c2267d85eefdd4697be4ee5b9ec31eb559c74bd9fed68b3e93ead168add58d7b`
+- source_sha256: `c81e90191ea85a58201ec2bd779469fc08f5de5a9c8811ec0ce3240230f4580d`
 - nodes: 1
 
 ### Nodes
@@ -454,7 +454,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `d492b384814a03021724ce7c088d2048bf7abfe037a011aa17883e4f765b18f7`
+- source_sha256: `af1d9c298fe4c29f01b2519b3bcc3f6b3bd5aa51670c9ad1caf1ce95c671ec8a`
 - nodes: 1
 
 ### Nodes
@@ -471,7 +471,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `18b30760cc4b0551a0f8f13d4fccdec24d0cf68eefcbf8e5badff30a925659b6`
+- source_sha256: `dc8f35039a0c04a40bf35a8444208fbafe41e435adc72fc11fbab8fdb3252a5c`
 - nodes: 1
 
 ### Nodes
@@ -488,7 +488,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `df5e12098a430cea8099afe63b3abb677ff23021f8050c0685c0dac4375c948a`
+- source_sha256: `3a7d791ecb3df13cbda38f4ea93a539b52e030c0fe5ac3f18eec9e3d07bacc95`
 - nodes: 1
 
 ### Nodes
@@ -525,7 +525,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `0003c7840629f4ed6387af7790facc1a5cf3eade98c93121babbe7198020d433`
+- source_sha256: `d2a199344bcc9b66e438921005022771fd615d6676468d32b14af8535b5d4d72`
 - nodes: 1
 
 ### Nodes
@@ -542,7 +542,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `37fd913f51b86cd4b5326c43685051c4517d2c466c1ada9a184ec8f4bc6fa02d`
+- source_sha256: `2e13d35210b2b48feda383de6b373e3bb70a041e0dbf02d28e9a51012c9f3de8`
 - nodes: 1
 
 ### Nodes
@@ -6167,7 +6167,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/meld/meld.py
 
-- source_sha256: `590aa08d552caf924e8e02975cb98e182afd7aa5ec099f8cce610c27ab4bbd72`
+- source_sha256: `b69a4912e58af695f3ef770c6b375ea03a54e03d47bacd1fa0fab6e5a196d870`
 - nodes: 2
 
 ### Nodes
@@ -6216,6 +6216,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - runs a spell's full target pass whatever verdicts it reads, under its rebuild window and lock, for Conduit._validate_pending, the check behind a capability or codegen room's devops_validate_pending (_run_full_target_pass)
   - runs its own structural rerun and a stale dependency's as registered checks of the frame (RunningChecks), so no spell they walk is taken apart under them (0.2.8351)
   - keeps the input-resolution cache within its limit with several threads, taking its lock only to remember a lookup that was not in it (_remember_resolution; 0.2.8357, GitHub #477)
+  - a lookup by class refuses another class of the same name (_is_another_class, 0.2.8384, GitHub #408)
 - owns_state: `_input_resolution_cache`, `_change_control_manager_by_frame`, `_spell_compiler_system`, `_fast_meld_doors`, `_fast_input_doors`, `_meld_hooks`, `_baseline_meld_hooks`, `_meld_hooks_modified`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`, `describe_live_creation_status`, `has_live_creation`, `hooks_modified`, `meld`, `meld_existing_spell`, `purge`, `register_meld_hooks`, `set_meld_hooks`
@@ -6510,7 +6511,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/bind/bind.py
 
-- source_sha256: `9f282cf13eb0a416fc33ea6c9092b48fe8ce65c1c8a4a0a4096f58e32ca23564`
+- source_sha256: `7cdacba286031ed4dc5972230480033c6c5bb25da1ba422809b21fba996f862f`
 - nodes: 2
 
 ### Nodes
@@ -6808,7 +6809,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/bind/spell_code_digest.py
 
-- source_sha256: `b38d7648972105ed928136965d7d2c9594d5ad15436671c030cdb491bc374cb6`
+- source_sha256: `7eb1d0ec14bd584dbaaadea4b3c712b3a5ee5d5187c360a74e03232a4832c19a`
 - nodes: 2
 
 ### Nodes
@@ -6871,7 +6872,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/bind/spell_index.py
 
-- source_sha256: `69c7b5500093c828c2b7bd129191d4cfb8d71c668c886462ee8b5876bed43426`
+- source_sha256: `2ba5ecb55eb345eef6018c7a5e5eab2bd46665fd63ba67d42e9091d9fa3a1e66`
 - nodes: 2
 
 ### Nodes
@@ -6885,7 +6886,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `SpellIndex` (class)
 
 - id: `melder.aether.spellbook.bind.spell_index.SpellIndex`
-- defined at: `src/melder/aether/spellbook/bind/spell_index.py:14`
+- defined at: `src/melder/aether/spellbook/bind/spell_index.py:16`
 - extends: `Cleanable`
 - role: Stable lineage identity (an immutable ULID) with a mutable selected-spell pointer, the lineage's member set and the binding its first version was bound with.
 - responsibilities:
@@ -6895,9 +6896,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - leaves lookup-map propagation on a notch to the Spellbook (the notch seam), not the index
   - answers whether it selects a version without ever raising (_is_selected_unless_cleaned, under its lock; False once cleaned) for ReleaseManagedSpell's cold resolver (0.2.8244)
   - keeps the binding its first version was bound with - the spellframe's kind (none, category, contract) and the case-insensitive address - recorded by for_binding, which Bind uses for every index, and read through binding_signature; admits only a version bound the same way (check_admits: the ValueError bind_inactive and add_to_spell_index raise, naming the verb, both bindings and the remedy; an index built without a binding admits nothing); cleanup keeps the binding (2026-10-25)
+  - remembers the classes and Protocols its versions answer for (remember_classes_of, 0.2.8384, GitHub #408)
 - owns_state: `_id`, `_selected_spell_id`, `_spells_in_index`, `_lock`, `_binding_signature`, `_binding_text`
 - phases: `init`, `runtime`, `cleanup`
-- public methods: `add_member`, `binding_signature`, `check_admits`, `cleanup`, `for_binding`, `has_spell`, `id`, `is_empty`, `is_sole_member`, `remove_member`, `selected_spell_id`, `signature_of` (+2 more)
+- public methods: `add_member`, `binding_signature`, `check_admits`, `cleanup`, `for_binding`, `has_spell`, `id`, `is_empty`, `is_sole_member`, `remember_classes_of`, `remove_member`, `selected_spell_id` (+3 more)
 
 ### Edges out
 
@@ -12031,7 +12033,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_3.py
 
-- source_sha256: `4594bf92c3a743ccd6d725f91e4172b0a362cb3bdf12262870fedb76d1ca7b99`
+- source_sha256: `4aa89ccb777be6c0d2bc264a4d274ae05580f9181dbb369417c3a044e41a7150`
 - nodes: 2
 
 ### Nodes
@@ -12063,6 +12065,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - records a single annotation with several resolvable candidates as an AMBIGUOUS_INPUT socket (candidate ids as references, no dependency id) instead of raising, so Phase 4 reports AMBIGUOUS_PROVIDER through the readable report (0.2.8224)
   - resolves a SpellMap default by normalized binding names and string-frame keys (_spellmap_frame_matches; class and Protocol frames by identity), the address rule bind and meld use (0.2.8226); an explicit spell with no spellframe is a class lookup (0.2.8278) - only that object bound with no spellframe, under the default binding unless a binding_name names another; on Phase 3's own call (hidden_out given) every miss returns empty and the socket becomes UNRESOLVED_INPUT - carrying the registrations of a spell registered elsewhere as hidden candidates (0.2.8281), none for a plain miss (0.2.8303); several candidates raise RuntimeError, and a direct caller gets the RuntimeError for every miss, with a sentence naming where the spell is bound in the hidden shape (_spellmap_hidden_sentence)
   - names a class lookup's hidden candidates with one predicate, _hidden_type_key - the type key of a spell bound under a spellframe or a binding name, None for one bound bare under the default binding and for a Protocol's own definition - read from the by_hidden_type bucket or the pool scan (_hidden_class_candidates); _record_unresolved_miss records them per shape: a single or SpellMap socket gets ids and frame keys, a required list[Class] resolvable ids only (it stays NORMAL for Phase 6's report), an optional collection nothing (0.2.8281)
+  - takes a class or Protocol candidate only when its index has served that class (0.2.8384, GitHub #408)
 - phases: `validation`, `runtime`
 - public methods: `run`
 
@@ -13890,7 +13893,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/structural_snapshot/structural_snapshot.py
 
-- source_sha256: `db98bc2586989ffcffbdb0b6f00bc92bbb6814cbdd2bb012a256d8d72ac52d02`
+- source_sha256: `768eda08943b784d1fc609067ac983b5ea69201980b91682e79b188975c15c5a`
 - nodes: 2
 
 ### Nodes
@@ -13918,10 +13921,11 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - phases: `validation`
 - public methods: `bind_time_requirements`, `build_payload`, `capture_at_conjure_end`, `classify`, `hydrate_full_hit`, `payload_well_formed`, `pool_replayable`, `rebuild_topology`, `structural_key`, `world_stamp`
 
-### Edge candidates (4, unconfirmed)
+### Edge candidates (5, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
+- `melder.aether.spellbook.spell_compiler.structural_snapshot.structural_snapshot.StructuralSnapshot` creates `CompilerPhase3`
 - `melder.aether.spellbook.spell_compiler.structural_snapshot.structural_snapshot.StructuralSnapshot` creates `SpellLocalTopology`
 - `melder.aether.spellbook.spell_compiler.structural_snapshot.structural_snapshot.StructuralSnapshot` creates `SpellSocketDescriptor`
 - `melder.aether.spellbook.spell_compiler.structural_snapshot.structural_snapshot.StructuralSnapshot` creates `KeyError`
@@ -15774,7 +15778,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/validation/strategies/binding_resolution_cycle_strategy.py
 
-- source_sha256: `99ceb2a6945c82490a14ca3eb196acf15ec00cb70ece31b8a9f52e172f612a13`
+- source_sha256: `0545eac8f926c6f40820590c40aff624e8b4e0c039869e433a583c78445e1b00`
 - nodes: 2
 
 ### Nodes
@@ -16572,7 +16576,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook.py
 
-- source_sha256: `07784653d602f55c698f570e52288d6855751c2292ee207afdba5f25c911b72c`
+- source_sha256: `2ed2e769fcde50181f0741468f4889a022690c482dc0c40b39b597bf1ddfd1d2`
 - nodes: 2
 
 ### Nodes
@@ -18596,7 +18600,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/graft_runner.py
 
-- source_sha256: `1d7ba28dccd9322a14ece1389c59e7df16ff15d0dcd10076b84b07450e12c9e7`
+- source_sha256: `1d073f4232ef1ec9db9e9b174d8e2e5dbd425bd8544e97a4ec641c0c476c1fd8`
 - nodes: 2
 
 ### Nodes
@@ -18803,7 +18807,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/restore_engine.py
 
-- source_sha256: `03eb45596e0b95de112f61428e54a6ed2e23d6fecdfef1dcc5e5b8ef57038de3`
+- source_sha256: `ae452a660bf42904ee950008d0825ce6ea455986effdf5f05d14d3e9b1ab931e`
 - nodes: 3
 
 ### Nodes
@@ -18929,7 +18933,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystallizer.py
 
-- source_sha256: `1eb5c8a2580f05192e6ac8d9226e078a2c309b800bd38a9d3faed06b61a8440a`
+- source_sha256: `4193ce14caec0b7f0c66f5a50a83593a233cf93f69171374aaf3f2257275a973`
 - nodes: 2
 
 ### Nodes
@@ -19449,7 +19453,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystals/spell_index_crystal.py
 
-- source_sha256: `5655d0b89fa099f9849aaab6f42fb3744f621b10a3f3364839ed08d39a6e9b6a`
+- source_sha256: `895722b05e7737f13d8a837281e514b01e9c6163b344dc11eae8885726bee00f`
 - nodes: 2
 
 ### Nodes
@@ -19472,6 +19476,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - carry selected spell id and all member ids
   - re-snapshot at bind, bind_inactive, notch, add-to-index, remove-from-index, disposal, a refused activation's revert and ownership transfer
+  - keeps the index's served_classes (record 6.1.0, GitHub #408)
 - owns_state: `_index_id`, `_spellbook_id`, `_selected_spell_id`, `_member_spell_ids`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`, `describe`, `index_id`, `spellbook_id`
@@ -19704,7 +19709,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/persistence/record_version.py
 
-- source_sha256: `e623e928cbad60ff8ed38157d58bf4ec12a8e3e02723e7dfed294908eda3a261`
+- source_sha256: `af3a404ef785b5468c623a0514689b96f9e4e9236e893b1da116904616408e76`
 - nodes: 2
 
 ### Nodes
@@ -27512,7 +27517,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/caching_system/caching_system.py
 
-- source_sha256: `c4f99511d7ce9ecf572d7d66a8c15221becba1809a910e2c300c91d7b5cdec13`
+- source_sha256: `40a1f55a83b8b9605fc80a2dd124bdb92a356d6d258d8b51b842876aff2f7512`
 - nodes: 2
 
 ### Nodes
@@ -28066,7 +28071,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/custom_exceptions/unresolved_input_error.py
 
-- source_sha256: `6b0486ca6ea6c79c79bc8f77e97cdd3a1742b2f84e3b32f671448e3ac8487fb2`
+- source_sha256: `5ffc025ba906c4832f512a84e998976d187a167bb7e4d798c1f9e59622f801ee`
 - nodes: 2
 
 ### Nodes
@@ -28084,7 +28089,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `UnresolvedInputError` (class)
 
 - id: `melder.utilities.custom_exceptions.unresolved_input_error.UnresolvedInputError`
-- defined at: `src/melder/utilities/custom_exceptions/unresolved_input_error.py:20`
+- defined at: `src/melder/utilities/custom_exceptions/unresolved_input_error.py:21`
 - extends: `MeldExecutionError`
 - role: MeldExecutionError subclass for an UNRESOLVED_INPUT socket the constructing call did not supply.
 - responsibilities:

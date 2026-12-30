@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/meld/meld.py",
- "source_sha256": "590aa08d552caf924e8e02975cb98e182afd7aa5ec099f8cce610c27ab4bbd72",
+ "source_sha256": "b69a4912e58af695f3ef770c6b375ea03a54e03d47bacd1fa0fab6e5a196d870",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.meld.meld": {
@@ -49,11 +49,11 @@
     "set_meld_hooks"
    ],
    "shape": {
-    "method_count": 57,
+    "method_count": 58,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "06344501b6a751addd02ac16018912525d6867bf4a2079920673e5c3af6999c7",
+   "span_sha256": "41da438bfddaef6260d9d8f719c472e7692d0db425b7c3983415f330a0b7cacc",
    "role": "Resolution runtime orchestrator.",
    "responsibilities": [
     "resolves target spells",
@@ -78,7 +78,8 @@
     "records the gate's failed checks in a dynamic frame as spell_broken incidents - P3 its own structural rerun, P4 a stale dependency's refresh (the melded consumer among the dependents), P5 a full check failing at resolution in the gate, the deferred lane or a Conduit._validate_pending pass, pinned to this Meld's Book - and raises the same error with a first line naming the incident and, since 0.2.8338, devops_list_incidents in a Nexus capability or codegen room; records nothing for an automatic Meld or a P5 failure that only restates a broken dependency, and turns a recording failure into a note (_report_broken_spell, _record_broken_spell, _run_reported_target_pass; 0.2.8335)",
     "runs a spell's full target pass whatever verdicts it reads, under its rebuild window and lock, for Conduit._validate_pending, the check behind a capability or codegen room's devops_validate_pending (_run_full_target_pass)",
     "runs its own structural rerun and a stale dependency's as registered checks of the frame (RunningChecks), so no spell they walk is taken apart under them (0.2.8351)",
-    "keeps the input-resolution cache within its limit with several threads, taking its lock only to remember a lookup that was not in it (_remember_resolution; 0.2.8357, GitHub #477)"
+    "keeps the input-resolution cache within its limit with several threads, taking its lock only to remember a lookup that was not in it (_remember_resolution; 0.2.8357, GitHub #477)",
+    "a lookup by class refuses another class of the same name (_is_another_class, 0.2.8384, GitHub #408)"
    ],
    "owns_state": [
     "_input_resolution_cache",
@@ -94,7 +95,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "06344501b6a751addd02ac16018912525d6867bf4a2079920673e5c3af6999c7"
+   "semantics_authored_against": "41da438bfddaef6260d9d8f719c472e7692d0db425b7c3983415f330a0b7cacc"
   }
  },
  "edges_out": [

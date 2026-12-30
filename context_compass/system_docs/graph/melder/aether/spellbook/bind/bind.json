@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/bind/bind.py",
- "source_sha256": "9f282cf13eb0a416fc33ea6c9092b48fe8ce65c1c8a4a0a4096f58e32ca23564",
+ "source_sha256": "7cdacba286031ed4dc5972230480033c6c5bb25da1ba422809b21fba996f862f",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.bind.bind": {
@@ -41,7 +41,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "94a1763bfd4e329949238bca36a20882ea3d757e921652f7f2d51b4a64a42cfd",
+   "span_sha256": "8da2ee2c3243cec4a1a864ab16baacf40aa0e75108d991f6739f0c9ecd4a77c5",
    "role": "Spell registration gateway for one Spellbook.",
    "responsibilities": [
     "examines binding targets into canonical binding profiles",
@@ -75,7 +75,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "94a1763bfd4e329949238bca36a20882ea3d757e921652f7f2d51b4a64a42cfd"
+   "semantics_authored_against": "8da2ee2c3243cec4a1a864ab16baacf40aa0e75108d991f6739f0c9ecd4a77c5"
   }
  },
  "edges_out": [
