@@ -310,7 +310,7 @@ NODES = {
     'melder.aether.spellbook.bind.binding_manifest.BindingManifest': ('src/melder/aether/spellbook/bind/binding_manifest.py', 'BindingManifest', 'class', 14, False),
     'melder.aether.spellbook.bind.code_walk': ('src/melder/aether/spellbook/bind/code_walk.py', 'code_walk', 'module', 1, False),
     'melder.aether.spellbook.bind.code_walk.CircleShape': ('src/melder/aether/spellbook/bind/code_walk.py', 'CircleShape', 'class', 19, False),
-    'melder.aether.spellbook.bind.code_walk.CodeWalk': ('src/melder/aether/spellbook/bind/code_walk.py', 'CodeWalk', 'class', 398, False),
+    'melder.aether.spellbook.bind.code_walk.CodeWalk': ('src/melder/aether/spellbook/bind/code_walk.py', 'CodeWalk', 'class', 496, False),
     'melder.aether.spellbook.bind.installed_packages': ('src/melder/aether/spellbook/bind/installed_packages.py', 'installed_packages', 'module', 1, False),
     'melder.aether.spellbook.bind.installed_packages.InstalledPackage': ('src/melder/aether/spellbook/bind/installed_packages.py', 'InstalledPackage', 'record', 17, False),
     'melder.aether.spellbook.bind.installed_packages.InstalledPackages': ('src/melder/aether/spellbook/bind/installed_packages.py', 'InstalledPackages', 'class', 47, False),

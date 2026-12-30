@@ -1933,7 +1933,16 @@ Protects (the counts are the tests that the runner collects):
   (50): depth, circles by their wiring, look-alikes.
 - `tests/component/melder/spellbook/test_spellbook_component_code_memory.py`
   (6): the memory is cleared at the conjure's end and each later bind window's.
+- `tests/unit/melder/spellbook/bind/test_spell_code_digest_circles.py`
+  (249): circles, at sizes and shapes.
+- `tests/unit/melder/spellbook/bind/test_spell_code_digest_composition.py`
+  (296): a panel of spell_id cases.
+- `tests/component/melder/spellbook/test_spellbook_component_circle_binds.py`
+  (8): binds of circles.
 Key Files (C1):
+- `tests/unit/melder/spellbook/bind/test_spell_code_digest_circles.py`
+- `tests/unit/melder/spellbook/bind/test_spell_code_digest_composition.py`
+- `tests/component/melder/spellbook/test_spellbook_component_circle_binds.py`
 - `tests/unit/melder/spellbook/bind/test_spell_code_digest_reading.py`
 - `tests/component/melder/spellbook/test_spellbook_component_code_memory.py`
 Open (no test):

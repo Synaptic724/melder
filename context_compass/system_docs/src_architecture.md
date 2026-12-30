@@ -5904,9 +5904,9 @@ Spellbook and binding:
   verified_at: 2026-12-29T19:45:30Z
 - path: `src/melder/aether/spellbook/bind/spell_code_digest.py`
   start_line: 1
-  end_line: 1522
-  loc: 1522
-  verified_at: 2026-12-30T10:31:51Z
+  end_line: 1542
+  loc: 1542
+  verified_at: 2026-12-30T11:23:03Z
   note: `SpellCodeDigest`: the spell_id, the SHA256 of a registration target's code and data (0.2.8257).
 - path: `src/melder/aether/spellbook/bind/binding_manifest.py`
   start_line: 1

@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_graph.md'
 LINE_COUNT = 29797
-CONTENT_SHA256 = '41db48a73ee9ba67bc80078c1575aa5bc2af403deda3c080a6cffb16bf0ea7ec'
+CONTENT_SHA256 = '8d50d27b47e5611dfc89a552464efb1bdd3ec340bbf1777782c6f05a2723aa8a'
 
 TEXT = """# src_graph
 
@@ -227,7 +227,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `a87438b7ad2d44dcd589dd015c78bdc5346dd7fbc12f0e5f8f92fb3e77566992`
+- source_sha256: `1af299256200462a7e98157507a0543862f054bbbfcfbcf461dc92cded50cc5c`
 - nodes: 1
 
 ### Nodes
@@ -316,7 +316,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `1e2f2d48bf6800b2e7d488e2fee3da7c5af0720df221044235a6452dee6ceeea`
+- source_sha256: `9d57fcaa83a0d4f7f96e3e950375e1bc74be6a3a3bdba59908341609ea153369`
 - nodes: 1
 
 ### Nodes
@@ -395,7 +395,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `24b2460a10e6aefe1424d231b56e3a923fd80202ef5ebf372a3312d86a895322`
+- source_sha256: `41ec1816d0503cf3156e0b0a4b3d846d715b5f76bb8a5ba6b918e4c4ddf61c36`
 - nodes: 1
 
 ### Nodes
@@ -473,7 +473,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `b06f2234dc83a811f800705a9a947fa9e9f9ee9cf29023087c28a3c0c8653e64`
+- source_sha256: `83a092fbaa24235079ce40a44de5de8d23e296813fa49c304508ef25d2033dc2`
 - nodes: 1
 
 ### Nodes
@@ -490,7 +490,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `51161713e32de13e1c87a85c4caeb780420f6d67883e44e1c52bd31b13ab82f2`
+- source_sha256: `3c5ce470816558207d658bb6ab10e48a7045414b712ccae40e2b28cb6b716711`
 - nodes: 1
 
 ### Nodes
@@ -507,7 +507,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `fd5e7de5be452368c48cb396531b1e74594d9852db2eaa93b1a6c27e6e284b8c`
+- source_sha256: `195068d60633ca9c4ab714e7b99e2ec856ef27f61fb6e3f1e26b96b7043ce487`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `29fb1ef3b65f22865fd26d5f15e9c0b61d6f779af4da5cde85e5336a5fe3d5f8`
+- source_sha256: `109e5c385ab253eeb62f608f42e14e791c9bb3d9474b8f6b1bd9bfdf5afc696b`
 - nodes: 1
 
 ### Nodes
@@ -544,7 +544,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `968f0c804148bb176d46cc93b1895ad39cb222d30542ad49239a03537a842521`
+- source_sha256: `92d92c9737e5155cb2146bead80d958d6dbd6c6351a94ae4f91f646d1a90220c`
 - nodes: 1
 
 ### Nodes
@@ -561,7 +561,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `4f0f6881b4899f45fc323985cd2a58a8432c88349f84c8e72440b36913bac888`
+- source_sha256: `53feed891f0ae27d408f201b69b274b1a887ab44bb3c207b8ae0549338bcf31c`
 - nodes: 1
 
 ### Nodes
@@ -6644,7 +6644,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/bind/code_walk.py
 
-- source_sha256: `cfab71a1cde96fe9ba61839016bb13725976cc5ed159239def59ba4041aa4ef9`
+- source_sha256: `e6dff07be8edde4eb2b503c661821eae1943fd25d93e0a05fdec4d93a1582bda`
 - nodes: 3
 
 ### Nodes
@@ -6670,7 +6670,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `CodeWalk` (class)
 
 - id: `melder.aether.spellbook.bind.code_walk.CodeWalk`
-- defined at: `src/melder/aether/spellbook/bind/code_walk.py:398`
+- defined at: `src/melder/aether/spellbook/bind/code_walk.py:496`
 - extends: `Cleanable`
 - role: Reads each thing of one spell_id once, one after the other, so there is no depth limit for data.
 - responsibilities:
@@ -6824,7 +6824,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/bind/spell_code_digest.py
 
-- source_sha256: `db9350920b22d9bec3259934d3fd19f3b9ce196f0af8d25355e318de2877e67e`
+- source_sha256: `83720e25d0ecf70966faed48b5952a16337f0d064735e44c6a27be94c5d18e3d`
 - nodes: 2
 
 ### Nodes

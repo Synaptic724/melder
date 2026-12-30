@@ -1796,25 +1796,25 @@ classes and objects are encoded at each call, as they are then. The digest never
 is `opaque:<type>`, see below for depth) and runs no target code but `repr()` of a target with no Python-visible state,
 of a value type's object or of an installed third-party object. `spell_id_inspector(spell)` takes the target (its
 binding keywords and managed checks are removed), with the Aether's `InstalledPackages` as an option, and builds a fresh
-digest per call. Since 0.2.8374 (GitHub
-#409, #411, #554, #555) each thing is read once (`bind/code_walk.py:CodeWalk`), one after the other, so there is no
-limit to the depth for data, enum members, descriptors, partials and type parameters; a circle is written `circle:` by
-its wiring (`CircleShape`), not `cycle:`, so two different circles get two ids; `__slotnames__` doesn't count; and at
-Python's recursion limit an id still falls back to the type and repr. The bind call becomes the Spell's binding
-manifest: `Spell.__init__` builds `BindingManifest.build(...)` last from its own arguments - the address keys, the
-spellframe as text and its kind, the binding name, the existence, the resolved disposal names in order, resolvable and
-the four managed settings - and `binding_hash` is the SHA256 of `v1-binding` and one `<field>=<repr(value)>` line per
-field; permissions, hooks, metadata and the frame are not in it. The manifest is an immutable value record:
-`Spell.binding_manifest` and `Spell.binding_hash` survive cleanup like `spell_id`, and `BindingManifest.describe()`
-gives the fields and the hash as plain data. The creation cache keys on it (Spellbook Core, generation 23) and the
-SpellCrystal records it (Crystallizer, record 4.3.0). With identity the code, the Book's duplicate-id refusals are the
-one-object rule (Spellbook Core): one object is one spell, strictly for now (S6 parked). Cost: +37 to +55 us a bind (the
-gauntlet's 29 classes; 200 generated classes), conjure and melds unchanged. Open: a record made before 0.2.8257 that
-holds one object twice fails at its second replayed bind (S5). Closed in 0.2.8274: a rebind under another slotted
-existence kept its spell_id and its first meld could return the removed definition's slotted object (S3's store
-requirement); each binding now has its own store key ("The store key", above). Since 0.2.8322 the manifest also holds
-the elastic pool's five retention settings, each hashed only when set, so a binding that sets none keeps its hash
-(Elastic retention settings, below).
+digest per call. Since 0.2.8374 (GitHub #409, #411, #554, #555) each thing is read once (`bind/code_walk.py:CodeWalk`),
+one after the other, so there is no limit to the depth for data, enum members, descriptors, partials and type
+parameters; a circle is written `circle:` by its wiring (`CircleShape`), not `cycle:`, so two different circles get two
+ids (since 0.2.8376-0.2.8377 it skips a member that the shape maps onto one already tried, and class entries with "=" in
+their names are ordered by whole lines; no id changes); `__slotnames__` doesn't count; and at Python's recursion limit
+an id still falls back to the type and repr. The bind call becomes the Spell's binding manifest: `Spell.__init__` builds
+`BindingManifest.build(...)` last from its own arguments - the address keys, the spellframe as text and its kind, the
+binding name, the existence, the resolved disposal names in order, resolvable and the four managed settings - and
+`binding_hash` is the SHA256 of `v1-binding` and one `<field>=<repr(value)>` line per field; permissions, hooks,
+metadata and the frame are not in it. The manifest is an immutable value record: `Spell.binding_manifest` and
+`Spell.binding_hash` survive cleanup like `spell_id`, and `BindingManifest.describe()` gives the fields and the hash as
+plain data. The creation cache keys on it (Spellbook Core, generation 23) and the SpellCrystal records it (Crystallizer,
+record 4.3.0). With identity the code, the Book's duplicate-id refusals are the one-object rule (Spellbook Core): one
+object is one spell, strictly for now (S6 parked). Cost: +37 to +55 us a bind (the gauntlet's 29 classes; 200 generated
+classes), conjure and melds unchanged. Open: a record made before 0.2.8257 that holds one object twice fails at its
+second replayed bind (S5). Closed in 0.2.8274: a rebind under another slotted existence kept its spell_id and its first
+meld could return the removed definition's slotted object (S3's store requirement); each binding now has its own store
+key ("The store key", above). Since 0.2.8322 the manifest also holds the elastic pool's five retention settings, each
+hashed only when set, so a binding that sets none keeps its hash (Elastic retention settings, below).
 EVIDENCE: `src/melder/aether/spellbook/bind/spell_code_digest.py:SpellCodeDigest.spell_id`,
 `SpellCodeDigest._target_encoding`, `SpellCodeDigest._read_class`, `SpellCodeDigest._read_namespace`,
 `SpellCodeDigest._read_function`, `SpellCodeDigest._code_digest`,
@@ -13471,14 +13471,14 @@ description of the file; what changed in a file is recorded in git and the relea
   verified_at: 2026-12-29T19:45:30Z
 - path: `src/melder/aether/spellbook/bind/code_walk.py`
   start_line: 1
-  end_line: 798
-  loc: 798
-  verified_at: 2026-12-30T10:30:55Z
+  end_line: 896
+  loc: 896
+  verified_at: 2026-12-30T11:23:03Z
 - path: `src/melder/aether/spellbook/bind/spell_code_digest.py`
   start_line: 1
-  end_line: 1522
-  loc: 1522
-  verified_at: 2026-12-30T10:31:51Z
+  end_line: 1542
+  loc: 1542
+  verified_at: 2026-12-30T11:23:03Z
   note: `SpellCodeDigest`, the spell_id: the SHA256 of a target's code and data (0.2.8257).
 - path: `src/melder/aether/spellbook/bind/binding_manifest.py`
   start_line: 1

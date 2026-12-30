@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_architecture.md'
 LINE_COUNT = 7554
-CONTENT_SHA256 = '210e679084ac1c830acf5105a750f991621c556a5f1577158dd7b05800cecd65'
+CONTENT_SHA256 = 'fa0c8bf49a2848ffe2077800d7c9875625515bb02e130c95558a7108c3aa7b62'
 
 TEXT = """# Src Architecture (C4)
 
@@ -5923,9 +5923,9 @@ Spellbook and binding:
   verified_at: 2026-12-29T19:45:30Z
 - path: `src/melder/aether/spellbook/bind/spell_code_digest.py`
   start_line: 1
-  end_line: 1522
-  loc: 1522
-  verified_at: 2026-12-30T10:31:51Z
+  end_line: 1542
+  loc: 1542
+  verified_at: 2026-12-30T11:23:03Z
   note: `SpellCodeDigest`: the spell_id, the SHA256 of a registration target's code and data (0.2.8257).
 - path: `src/melder/aether/spellbook/bind/binding_manifest.py`
   start_line: 1
