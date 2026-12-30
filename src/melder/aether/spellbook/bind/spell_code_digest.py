@@ -735,6 +735,11 @@ class SpellCodeDigest(Cleanable):
             third-party objects (`ext:`), application objects with Python-visible state (`obj:`), and
             `opaque:<type>` for anything else.
 
+            The scalar, container and class rows go by the value's real type. `isinstance` asks `__class__`, which a
+            weak proxy answers with its target's, and the builtin methods those rows read through refuse a proxy; so a
+            proxy of a number, a text, a container or a class is a weak reference, its type and not its target
+            (GitHub #560).
+
         Args:
             value: The value.
             walk: The walk.
@@ -744,6 +749,7 @@ class SpellCodeDigest(Cleanable):
         Returns:
             None.
         """
+        value_type = type(value)
         if value is None or value is Ellipsis or value is NotImplemented:
             parts.append(repr(value))
         elif value.__class__ is types.FunctionType:  # the commonest value in a class; FunctionType has no subclass
@@ -754,18 +760,18 @@ class SpellCodeDigest(Cleanable):
                 parts.append(walk.ask(value, owner, self._read_function))
         elif isinstance(value, enum.Enum):
             parts.append(walk.ask(value, owner, self._read_nesting))
-        elif isinstance(value, self.SCALAR_TYPES):
+        elif issubclass(value_type, self.SCALAR_TYPES):  # the real type: a proxy isn't its target
             if isinstance(value, (str, bytes, bytearray)) and len(value) > self.LONG_SCALAR:
                 parts.append(walk.ask(value, None, self._read_scalar))
             else:
                 parts.append(self._scalar_text(value))
-        elif isinstance(value, self.CONTAINER_TYPES):
-            if type(value) is tuple and len(value) < self.PLAIN_TUPLE and self._is_plain(value):
+        elif issubclass(value_type, self.CONTAINER_TYPES):
+            if value_type is tuple and len(value) < self.PLAIN_TUPLE and self._is_plain(value):
                 items = ",".join(repr(item) if item is None else self._scalar_text(item) for item in value)
                 parts.append("builtins.tuple[" + items + "]")
             else:
                 parts.append(walk.ask(value, owner, self._read_container))
-        elif isinstance(value, type):
+        elif issubclass(value_type, type):
             if owner is not None and self._is_nested_in(value, owner):
                 parts.append("nested:")
                 parts.append(walk.ask(value, None, self._read_class))

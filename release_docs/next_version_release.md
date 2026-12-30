@@ -1492,6 +1492,13 @@ with `block`: the borrower couldn't meld that part, and got it inside the class 
 - A borrower's `validate_resolution()` that refused a borrowed class left the lender and every other borrower unable to
   meld it, with a `RuntimeError` about its creation context. It now refuses the borrower alone.
 
+## A class that holds a weak proxy can be bound
+
+A class that kept a `weakref.proxy` of a class, a container, a number or a text, as a class value, in a default argument
+or in an object's data, couldn't be bound: computing its spell_id raised `TypeError`. A proxy now counts as a weak
+reference does, by its type and not by what it stands in for. No spell_id that worked before changes (GitHub issue
+#560).
+
 ## Packaging and documentation
 
 The guides "Link, pull, and choose permissions", "Registration" and "Overrides" say all of the above.
