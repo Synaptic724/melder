@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 6e04c2cbe9829f661256db67262b5c3fa813f4082acdd45da3e45c8b3dbca398
+SOURCE FINGERPRINT: 67a236d95a885ffc9743f021d2f819ee41ad0cb406ac1c28d83815ac26423601
 FILE COUNT: 447
 
 ================================================================================
@@ -85971,10 +85971,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 58c1c9143d8139befdea82ce1318c318f9a96d4595f8c72a6684708537f99dc4
+CONTENT SHA256: ac6bb9a342936ea3351db3c110309fbda9cb41c9b93d5fae1cde926fa1d6e6ac
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8381
+# Melder 0.2.8382
 
 **Unreleased**
 
@@ -87064,7 +87064,8 @@ class FromText(TextBase): ...   # conjure refused this class
 
 The names are now looked up in the module and the body of the class that holds the constructor, also for `__new__` and
 for a metaclass's `__call__`, which weren't looked up before. A subclass that gave such a name another meaning, with
-`from engines import Motor as Engine` for one, now gets the base's `Engine`. Spell ids don't change.
+`from engines import Motor as Engine` for one, now gets the base's `Engine`. A dataclass's inherited fields are read
+the same way, where each field is declared (GitHub issue #573). Spell ids don't change.
 
 ## Packaging and documentation
 
@@ -87189,7 +87190,7 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, and the Crystallizer's
 `ModuleFinder` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8381.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8382.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

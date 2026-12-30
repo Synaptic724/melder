@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: fdb47bcc209fb2e53cdec734798ae2ffd81d2505f4c1ee1bb89f49c1d31c489c
+SOURCE FINGERPRINT: 8b1e89a9ddc20b6da95befa9d80e0b1330b9d9491da0367632e1371828f49c1c
 FILE COUNT: 1366
 
 ================================================================================
@@ -65700,7 +65700,7 @@ END FILE: tests/component/melder/spellbook/spell_crafter/spell_examiner/test_spe
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/spell_crafter/spell_requirements_finder/test_spellbook_component_constructor_names.py
-CONTENT SHA256: bdb9b2b74947a8a727f88285f0e5366aaf5aa9a99df694926090d7c793bcf519
+CONTENT SHA256: 394f7b8d29824006443f6e6fbf45cb9e6e4ba7b3abfbfd61b3d8df26319321b3
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -65894,6 +65894,84 @@ def test_a_constructor_without_text_annotations_is_read_as_before(modules: Modul
     made = book.conjure(name="root").meld(spell=subclass)
 
     assert type(made.got) is sys.modules["engines"].Engine
+
+
+DATACLASS_HEADER = ("from __future__ import annotations\nimport dataclasses\nfrom typing import Any\n"
+                    "from engines import Engine\n")
+
+
+def _dataclass(modules: Modules, base: str, sub: str, **override: Any) -> Any:
+    """
+    Bind the engines and the dataclass `Sub`, which inherits `Base`'s fields from a module with text annotations.
+
+    Args:
+        modules: The module writer.
+        base: The source of `Base`, after the header of its module.
+        sub: The source of `Sub`'s module, after it imports `dataclasses` and `Base`.
+        **override: Arguments given to the meld.
+
+    Returns:
+        Any: The melded `Sub`.
+    """
+    modules.write("databases", DATACLASS_HEADER + base)
+    header = "from __future__ import annotations\nimport dataclasses\nfrom databases import Base\n"
+    subclass = modules.write("datasubs", header + sub).Sub
+    engines = sys.modules["engines"]
+    book = Spellbook()
+    book.get_configuration().set_property("phase_scheduler_workers_per_spellbook", 1)
+    book.bind(spell=engines.Engine, existence=Existence.unique)
+    book.bind(spell=engines.Motor, existence=Existence.unique)
+    book.bind(spell=subclass, existence=Existence.many)
+    conduit = book.conjure(name="root")
+    return conduit.meld(spell=subclass, override=override) if override else conduit.meld(spell=subclass)
+
+
+PLAIN_SUB = "@dataclasses.dataclass\nclass Sub(Base):\n    pass\n"
+
+
+@pytest.mark.parametrize(
+    "base, sub",
+    [
+        pytest.param("@dataclasses.dataclass\nclass Base:\n    engine: Engine\n",
+                     "from engines import Motor as Engine\n" + PLAIN_SUB, id="its_module_calls_motor_engine"),
+        pytest.param("@dataclasses.dataclass\nclass Base:\n    Power = Engine\n    engine: Power\n",
+                     PLAIN_SUB, id="a_name_in_the_base_body"),
+    ],
+)
+def test_an_inherited_field_gets_what_the_base_asks_for(modules: Modules, base: str, sub: str) -> None:
+    """The generated constructor is written in the subclass's module; the field was written in the base's."""
+    made = _dataclass(modules, base, sub)
+
+    assert type(made.engine) is sys.modules["engines"].Engine
+
+
+def test_an_inherited_any_field_is_left_to_the_caller(modules: Modules) -> None:
+    """The subclass's module didn't know `Any`, and Melder looked for something called "Any"."""
+    base = "@dataclasses.dataclass\nclass Base:\n    value: Any\n"
+
+    assert _dataclass(modules, base, PLAIN_SUB, value=5).value == 5
+    with pytest.raises(TypeError, match="value"):
+        _reset_world()
+        _dataclass(modules, base, PLAIN_SUB)
+
+
+@pytest.mark.parametrize(
+    "sub, expected",
+    [
+        pytest.param("from engines import Motor as Engine\n@dataclasses.dataclass\nclass Sub(Base):\n"
+                     "    engine: Engine\n", "Motor", id="a_field_the_subclass_declares_again"),
+        pytest.param("from engines import Motor as Engine\n@dataclasses.dataclass\nclass Sub(Base):\n"
+                     "    def __init__(self, engine: Engine) -> None:\n        self.engine = engine\n",
+                     "Motor", id="a_constructor_the_subclass_writes"),
+        pytest.param("from engines import Motor\n@dataclasses.dataclass\nclass Sub(Base):\n"
+                     "    motor: Motor = None\n", "Engine", id="a_field_the_subclass_adds"),
+    ],
+)
+def test_what_the_subclass_writes_keeps_its_own_meaning(modules: Modules, sub: str, expected: str) -> None:
+    """Only the inherited fields take the base's names."""
+    made = _dataclass(modules, "@dataclasses.dataclass\nclass Base:\n    engine: Engine\n", sub)
+
+    assert type(made.engine).__name__ == expected
 ================================================================================
 END FILE: tests/component/melder/spellbook/spell_crafter/spell_requirements_finder/test_spellbook_component_constructor_names.py
 ================================================================================
