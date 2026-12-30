@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: b4339a05c667b606f457de1f52bdcd394cf7e524feb22f232266fec3c131b130
+SOURCE FINGERPRINT: 6b2baff4b9c9c5d669491d01ca632deb6d83bc1b5c6c778e7ef00ab66acafa4f
 FILE COUNT: 1356
 
 ================================================================================
@@ -365159,7 +365159,7 @@ END FILE: tests/unit/melder/spellbook/bind/test_spell_code_digest_libraries.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/bind/test_spell_code_digest_reading.py
-CONTENT SHA256: d5c8bb78d0a33725fc07d69f78bf0a3ada08faeb5f3cdffdf83541d1e00a472e
+CONTENT SHA256: 2ae9de87688cd264d76d9045d39d40489b82b8565347da69332993bfabb01828
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -365173,6 +365173,7 @@ import annotationlib
 import copy
 import datetime
 import enum
+import functools
 import gc
 import hashlib
 import os
@@ -365719,6 +365720,169 @@ class TestTheWalkAndTheShape:
 
         with pytest.raises(RuntimeError):
             shape.text()
+
+
+def _sha(text: str) -> str:
+    """Return the SHA256 hex digest of a text, as an id does."""
+    return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+
+
+def _spaced(source: str) -> Dict[str, Any]:
+    """Run source as a module of the application would, under the name `userworld`."""
+    space: Dict[str, Any] = {"__name__": "userworld", "functools": functools, "enum": enum}
+    exec(source, space)
+    return space
+
+
+class TestTheSameCompositionAsBefore:
+    """
+    Reading each thing once changes how an id is worked out, not what it is made of. These texts are the ones 0.2.8373
+    wrote, and the tests pass on it too.
+    """
+
+    def test_a_nested_value_reads_as_it_did(self) -> None:
+        """Containers, scalars and what they hold, in order; a set sorted by its members' texts."""
+        value = {"b": {3, "a", (2, 1)}, "a": [1, (2.5, "x")], "c": None, "d": b"z", "e": 2 ** 70}
+
+        assert SpellCodeDigest().target_encoding(value) == (
+            "value builtins.dict{builtins.str:'b':builtins.set{builtins.int:3,builtins.str:'a',"
+            "builtins.tuple[builtins.int:2,builtins.int:1]},builtins.str:'a':builtins.list[builtins.int:1,"
+            "builtins.tuple[builtins.float:2.5,builtins.str:'x']],builtins.str:'c':None,builtins.str:'d':"
+            "builtins.bytes:b'z',builtins.str:'e':builtins.int:1180591620717411303424}")
+
+    def test_a_partial_an_enum_member_and_shared_things_read_as_they_did(self) -> None:
+        """A thing held twice is written twice, as it was."""
+        space = _spaced("class Color(enum.Enum):\n    RED = 1\n")
+        shared = [1]
+        value = (functools.partial(len, shared), space["Color"].RED, shared)
+
+        assert SpellCodeDigest().target_encoding(value) == (
+            "value builtins.tuple[partial(builtin:builtins.len,builtins.tuple[builtins.list[builtins.int:1]],"
+            "builtins.dict{}),enum:userworld.Color.RED=builtins.int:1,builtins.list[builtins.int:1]]")
+
+    def test_an_objects_data_reads_as_it_did(self) -> None:
+        """Slots first, then the instance dictionary in insertion order."""
+        space = _spaced("class Base:\n    __slots__ = ('size',)\nclass W(Base):\n    pass\n")
+        made = space["W"]()
+        made.size, made.tags, made.again = 3, ["a"], None
+
+        assert SpellCodeDigest().target_encoding(made).endswith(
+            "{slot size=builtins.int:3;attr tags=builtins.list[builtins.str:'a'];attr again=None}")
+
+    @pytest.mark.parametrize("names", [("a", "a0"), ("a", "a="), ("a", "a=b"), ("x", "x=", "x0")])
+    def test_a_classes_entries_are_ordered_by_their_whole_lines(self, names: Tuple[str, ...]) -> None:
+        """Also for names that hold "=", which only `type()` or `setattr` can give."""
+        made = type("W", (), {"__module__": "userworld", **{name: 1 for name in names}})
+        namespace = _sha("\n".join(sorted(f"{name}=builtins.int:1" for name in names)))
+
+        assert SpellCodeDigest().target_encoding(made) == "class " + _sha(
+            "module userworld\nqualname W\nmeta builtins.type\nbases builtins.object\n"
+            f"own {namespace}\nmro builtins.object")
+
+
+def _crown(size: int, seed: int = 0) -> Any:
+    """Two rows of peers, each knowing all of the other row but the one across from it."""
+    return _peers(2 * size, [(a, size + b) for a in range(size) for b in range(size) if a != b], "set", seed)
+
+
+def _steps(wrapped: bool) -> List[Tuple[int, int]]:
+    """The links of a 4 by 4 rook's graph, or of the Shrikhande graph; both give each peer six neighbours."""
+    if not wrapped:
+        return [(a, b) for a in range(16) for b in range(a + 1, 16) if a // 4 == b // 4 or a % 4 == b % 4]
+    ways = {(1, 0), (3, 0), (0, 1), (0, 3), (1, 1), (3, 3)}
+    return [(a, b) for a in range(16) for b in range(a + 1, 16) if ((b // 4 - a // 4) % 4, (b % 4 - a % 4) % 4) in ways]
+
+
+class TestShapesThatAreHardToCompare:
+    """Much symmetry, and nothing that can swap places on its own."""
+
+    def test_a_crown_of_twenty_peers_gets_an_id_at_once(self) -> None:
+        """Each try was looked at in full, although the shape maps one onto the other: 12 seconds."""
+        assert _seconds(_crown(10)) < 3.0
+        assert _id(_crown(10, 1)) == _id(_crown(10, 2))
+
+    def test_a_shape_where_no_peer_maps_onto_another_gets_one_id(self) -> None:
+        """The Frucht graph: every peer has three neighbours, and no two of them can trade places."""
+        chords = [-5, -2, -4, 2, 5, -2, 2, 5, -2, -5, 4, 2]
+        frucht = _ring(12) + [(at, (at + step) % 12) for at, step in enumerate(chords)]
+        ladder = _ring(6) + _ring(6, 6) + [(at, at + 6) for at in range(6)]
+
+        assert len({_id(_peers(12, frucht, "set", seed)) for seed in range(6)}) == 1
+        assert _id(_peers(12, frucht, "set")) != _id(_peers(12, ladder, "set"))
+
+    def test_two_shapes_with_the_same_counts_everywhere_get_two_ids(self) -> None:
+        """A rook's graph and a Shrikhande graph look alike from every peer."""
+        assert _id(_peers(16, _steps(False), "set")) != _id(_peers(16, _steps(True), "set"))
+        assert _id(_peers(16, _steps(True), "set", 1)) == _id(_peers(16, _steps(True), "set", 2))
+
+
+class _Key:
+    """A dictionary key that holds the dictionary."""
+
+    def __init__(self, table: Dict[Any, Any]) -> None:
+        """Keep the table."""
+        self.table = table
+
+
+def _through_a_key(value: int) -> Dict[Any, Any]:
+    """A dictionary whose key holds it."""
+    table: Dict[Any, Any] = {}
+    table[_Key(table)] = value
+    return table
+
+
+def _through_a_tuple(value: int) -> List[Any]:
+    """A list that holds a tuple that holds the list."""
+    items: List[Any] = [value]
+    items.append((items, value))
+    return items
+
+
+def _through_a_partial(value: int) -> List[Any]:
+    """A list that holds a partial of itself."""
+    items: List[Any] = [value]
+    items.append(functools.partial(len, items))
+    return items
+
+
+def _through_a_bound_method(value: int) -> Any:
+    """An object that keeps one of its own bound methods."""
+    space = _spaced("class Job:\n    def __init__(self, size):\n        self.size, self.run = size, self.start\n"
+                    "    def start(self):\n        return self.size\n")
+    return space["Job"](value)
+
+
+def _through_a_closure(value: int) -> Any:
+    """A nested function that calls itself."""
+
+    def countdown(steps: int) -> int:
+        """Count down, then return the value."""
+        return countdown(steps - 1) if steps else value
+
+    return countdown
+
+
+def _through_an_enum_value(value: int) -> Any:
+    """A member whose value holds the member."""
+    space = _spaced("class Kind(enum.Enum):\n    ONE = []\n")
+    member = space["Kind"].ONE
+    member.value.extend([value, member])
+    return member
+
+
+class TestCirclesThroughUnusualThings:
+    """Something that holds itself through a key, a tuple, a partial, a method, a closure or an enum."""
+
+    @pytest.mark.parametrize(
+        "made",
+        [_through_a_key, _through_a_tuple, _through_a_partial, _through_a_bound_method, _through_a_closure,
+         _through_an_enum_value],
+        ids=["a_key", "a_tuple", "a_partial", "a_bound_method", "a_closure", "an_enum_value"],
+    )
+    def test_the_id_is_the_same_when_built_again_and_moves_with_a_value(self, made: Callable[[int], Any]) -> None:
+        """No error, one id for one build, and another for another value."""
+        assert _id(made(1)) == _id(made(1))
+        assert _id(made(1)) != _id(made(2))
 ================================================================================
 END FILE: tests/unit/melder/spellbook/bind/test_spell_code_digest_reading.py
 ================================================================================

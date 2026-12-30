@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 44abec4ed9195bdbc3ec24f1a26052a2121dff48c2547315993dca8eff5fc27b
+SOURCE FINGERPRINT: 80eacec63045b80c0cfebc5aabc0f12e45ce27239709e72be3abfd2ebb6015f0
 FILE COUNT: 447
 
 ================================================================================
@@ -85964,10 +85964,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: f640326c5d4c156c4e5160c99815e7e11a51503ac89fc3f56a5d8a2b751d5ec1
+CONTENT SHA256: daded8aff2483a7cd8d354748bc80a2111b4e53cc2cb85a880a052c574310adf
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8375
+# Melder 0.2.8376
 
 **Unreleased**
 
@@ -87108,7 +87108,7 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, and the Crystallizer's
 `ModuleFinder` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8374.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8376.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================
