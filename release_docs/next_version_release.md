@@ -1260,6 +1260,13 @@ them one meld after the other. Now the first refusal names both, in the order of
 a class with dependencies. The same holds for an open `SpellContract` or a `SpellMap` beside a definition asked by
 annotation. Only the error changes: a meld that builds runs nothing more (GitHub issue #578).
 
+## A required Nexus token that was never set no longer lets everybody in
+
+With `with_creation_token_required(True)` and no `with_creation_token(...)`, `create_rift()` without a token made a
+room, although the requirement without a value was meant to close creation. The same held for
+`with_rift_access_token_required(True)` with `get_rift()` and `get_rift_by_name()`. Now such a requirement refuses
+every call, and the error says how to set the token. **Breaking change:** a setup that relied on it must set the token.
+
 ## Packaging and documentation
 
 The guides "Link, pull, and choose permissions", "Registration" and "Overrides" say all of the above.

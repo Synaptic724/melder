@@ -5807,6 +5807,97 @@ def test_direct_rift_access_can_be_token_gated() -> None:
     assert nexus.get_rift(rift.id, access_token="secret") is rift
 
 
+@pytest.mark.parametrize("given", [None, "", "a-guess"])
+def test_a_required_creation_token_that_was_never_set_refuses_everyone(given: Optional[str]) -> None:
+    """
+    Verify that requiring a creation token without setting one closes creation, whatever the caller passes.
+
+    Args:
+        given:
+            The token the caller passes, or None for no token.
+
+    Returns:
+        None.
+    """
+    nexus = Nexus()
+    configuration = nexus.create_configuration()
+    configuration.with_rift_creation_enabled(True)
+    configuration.with_creation_token_required(True)
+    nexus.activate(configuration)
+
+    with pytest.raises(ValueError, match="requires a token, but none is set"):
+        nexus.create_rift(creation_token=given)
+
+    assert nexus.list_rift_ids() == []
+
+
+@pytest.mark.parametrize("given", [None, "", "a-guess"])
+def test_a_required_access_token_that_was_never_set_refuses_everyone(given: Optional[str]) -> None:
+    """
+    Verify that requiring an access token without setting one closes direct retrieval, by id and by name.
+
+    Args:
+        given:
+            The token the caller passes, or None for no token.
+
+    Returns:
+        None.
+    """
+    nexus = Nexus()
+    configuration = nexus.create_configuration()
+    configuration.with_rift_creation_enabled(True)
+    configuration.with_direct_rift_access(True)
+    configuration.with_rift_access_token_required(True)
+    nexus.activate(configuration)
+    rift = nexus.create_rift(rift_name="alpha")
+
+    with pytest.raises(ValueError, match="requires a token, but none is set"):
+        nexus.get_rift(rift.id, access_token=given)
+    with pytest.raises(ValueError, match="requires a token, but none is set"):
+        nexus.get_rift_by_name("alpha", access_token=given)
+
+
+def test_a_set_creation_token_admits_only_itself() -> None:
+    """
+    Verify a set creation token keeps working as before: nothing and a wrong value are refused, the value passes.
+
+    Returns:
+        None.
+    """
+    nexus = Nexus()
+    configuration = nexus.create_configuration()
+    configuration.with_rift_creation_enabled(True)
+    configuration.with_creation_token_required(True)
+    configuration.with_creation_token("make-it")
+    nexus.activate(configuration)
+
+    for wrong in (None, "", "a-guess"):
+        with pytest.raises(ValueError, match="Valid creation token is required"):
+            nexus.create_rift(creation_token=wrong)
+
+    assert nexus.create_rift(creation_token="make-it") is not None
+
+
+def test_an_empty_token_that_was_set_counts_as_set() -> None:
+    """
+    Verify an empty string that was set is a token like any other: it passes, and no token doesn't.
+
+    Returns:
+        None.
+    """
+    nexus = Nexus()
+    configuration = nexus.create_configuration()
+    configuration.with_rift_creation_enabled(True)
+    configuration.with_creation_token_required(True)
+    configuration.with_creation_token("")
+    nexus.activate(configuration)
+
+    with pytest.raises(ValueError, match="Valid creation token is required"):
+        nexus.create_rift()
+
+    assert nexus.create_rift(creation_token="") is not None
+
+
 def test_target_frame_allow_and_deny_lists_are_enforced() -> None:
     """
     Verify target-frame governance uses allow-list and deny-list policy with

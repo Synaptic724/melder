@@ -3455,16 +3455,28 @@ class Nexus(Cleanable):
             - Requires Nexus to be enabled first.
             - Enforces both the global creation flag and the optional
               creation-token gate.
+            - A required token that was never set refuses every call: a
+              requirement without a value closes the gate, it never opens it.
 
         Returns:
             None.
+
+        Raises:
+            ValueError: Creation is disabled, or a token is required and none
+                is set, or the one passed isn't it.
         """
         self._require_activated()
         configuration = self.configuration
         if not configuration.get_property("allow_rift_creation"):
             raise ValueError("Rift creation is disabled.")
         if configuration.get_property("creation_token_required"):
-            if creation_token != configuration.get_property("creation_token_value"):
+            expected_token = configuration.get_property("creation_token_value")
+            if expected_token is None:
+                raise ValueError(
+                    "Rift creation requires a token, but none is set, so every creation is refused. Set one with "
+                    "NexusConfiguration.with_creation_token(...) before Nexus is activated."
+                )
+            if creation_token != expected_token:
                 raise ValueError("Valid creation token is required.")
 
     def _require_rift_access_allowed(self, access_token: Optional[str]) -> None:
@@ -3481,16 +3493,28 @@ class Nexus(Cleanable):
             - Requires Nexus to be enabled first.
             - Enforces both the global direct-access flag and the optional
               access-token gate.
+            - A required token that was never set refuses every call: a
+              requirement without a value closes the gate, it never opens it.
 
         Returns:
             None.
+
+        Raises:
+            ValueError: Direct access is disabled, or a token is required and
+                none is set, or the one passed isn't it.
         """
         self._require_activated()
         configuration = self.configuration
         if not configuration.get_property("allow_direct_rift_access"):
             raise ValueError("Direct Rift access is disabled.")
         if configuration.get_property("rift_access_token_required"):
-            if access_token != configuration.get_property("rift_access_token_value"):
+            expected_token = configuration.get_property("rift_access_token_value")
+            if expected_token is None:
+                raise ValueError(
+                    "Direct Rift access requires a token, but none is set, so every retrieval is refused. Set one "
+                    "with NexusConfiguration.with_rift_access_token(...) before Nexus is activated."
+                )
+            if access_token != expected_token:
                 raise ValueError("Valid Rift access token is required.")
 
     def _validate_target_frame_runtime_requirements(
