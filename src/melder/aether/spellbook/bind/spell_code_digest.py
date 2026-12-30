@@ -63,6 +63,8 @@ class SpellCodeDigest(Cleanable):
           other (digested from source, named by version when installed).
         - Deterministic: the same code, data and interpreter give the same id in every process, hash seed and GIL
           mode. Compiled instructions differ between Python minor versions and under -O, so ids are per interpreter.
+        - A function cached with `functools.cache` or `lru_cache` is the function it wraps and the cache's `maxsize`
+          and `typed`; what was cached never counts (GitHub #561).
         - Each thing behind a target is read once, however many ways lead to it, and data is read to any depth
           (`CodeWalk`, GitHub #409 and #411).
         - What holds itself is written by what each thing holds and how they hang together, not by where the reading
@@ -134,7 +136,7 @@ class SpellCodeDigest(Cleanable):
     # Values that hold other values: each is read through the walk, so that no nest of them goes deep in the stack.
     NESTING_TYPES: ClassVar[Tuple[type, ...]] = (
         staticmethod, classmethod, property, functools.cached_property, types.MethodType, functools.partial,
-        typing.TypeVar, typing.ParamSpec, typing.TypeVarTuple, typing.TypeAliasType,
+        functools._lru_cache_wrapper, typing.TypeVar, typing.ParamSpec, typing.TypeVarTuple, typing.TypeAliasType,
     )
     # Class-namespace keys that are not code: the header (module, qualname), the docstring, the descriptors the
     # interpreter makes, a line number, attribute names derived from the methods' code, the annotations cache
@@ -168,8 +170,8 @@ class SpellCodeDigest(Cleanable):
     TYPING_MODULES: ClassVar[FrozenSet[str]] = frozenset({"typing", "types", "annotationlib"})
     # Rule 2c of the contract: targets encoded as a value.
     VALUE_TARGET_TYPES: ClassVar[Tuple[type, ...]] = (
-        (types.MethodType, functools.partial, enum.Enum) + SCALAR_TYPES + (tuple, list, set, frozenset, dict)
-        + BUILTIN_CALLABLE_TYPES
+        (types.MethodType, functools.partial, functools._lru_cache_wrapper, enum.Enum) + SCALAR_TYPES
+        + (tuple, list, set, frozenset, dict) + BUILTIN_CALLABLE_TYPES
     )
     STDLIB_MODULES: ClassVar[FrozenSet[str]] = frozenset(sys.stdlib_module_names) | frozenset({"builtins"})
     CONST_OPCODES: ClassVar[FrozenSet[int]] = frozenset(dis.hasconst)
@@ -288,8 +290,8 @@ class SpellCodeDigest(Cleanable):
             - a class: `class <class digest>`, or `class <qualified> <dist>==<version>` when installed third-party;
             - a plain function: `function <module> <qualname> <function digest>`, or
               `function <qualified> <dist>==<version>` when installed third-party;
-            - a bound method, partial, enum member, scalar, tuple, list, set, frozenset, dict or builtin:
-              `value <encoding>`;
+            - a bound method, partial, cached function, enum member, scalar, tuple, list, set, frozenset, dict or
+              builtin: `value <encoding>`;
             - an object with Python-visible state whose class is application code:
               `object objclass:<class digest>{<data>}`;
             - an object of an installed third-party class other than Melder's: `object ext:<qualified>
@@ -721,7 +723,8 @@ class SpellCodeDigest(Cleanable):
             str or bytes read once, through the walk); a container (read once; a short tuple of plain scalars is
             written where it stands, which reads the same); a class (`nested:<digest>` when nested in the owner,
             else `class:<qualified>`); a plain function (`fn:<digest>`, or `fn:<qualified> <dist>==<version>` when
-            installed third-party); a descriptor, method, partial, module, code object or builtin; then typing
+            installed third-party); a descriptor, method, partial, cached function, module, code object or builtin;
+            then typing
             objects, value types, weak references, standard-library and Melder objects (`ref:`), installed
             third-party objects (`ext:`), application objects with Python-visible state (`obj:`), and
             `opaque:<type>` for anything else.
@@ -769,7 +772,7 @@ class SpellCodeDigest(Cleanable):
 
     def _read_nesting(self, value: Any, owner: Optional[type], walk: CodeWalk) -> Reading:
         """
-        Read an enum member, a descriptor, method or partial, or a type parameter or alias.
+        Read an enum member, a descriptor, method, partial or cached function, or a type parameter or alias.
 
         Args:
             value: The value.
@@ -929,7 +932,8 @@ class SpellCodeDigest(Cleanable):
 
     def _descriptor_text(self, value: Any, walk: CodeWalk, owner: Optional[type], parts: List[Part]) -> bool:
         """
-        Add a static or class method, property, cached property, bound method, partial, module, code or builtin.
+        Add a static or class method, property, cached property, bound method, partial, cached function, module,
+        code or builtin.
 
         Args:
             value: The value.
@@ -954,6 +958,9 @@ class SpellCodeDigest(Cleanable):
             head, inner, between = "method(", (value.__func__, value.__self__), " of "
         elif isinstance(value, functools.partial):
             head, inner = "partial(", (value.func, value.args, value.keywords)
+        elif isinstance(value, functools._lru_cache_wrapper):
+            self._cached_text(value, walk, owner, parts)
+            return True
         elif isinstance(value, types.ModuleType):
             name = value.__dict__.get("__name__")
             parts.append("module:" + (name if isinstance(name, str) else "?"))
@@ -973,6 +980,38 @@ class SpellCodeDigest(Cleanable):
             self._encode(piece, walk, owner, parts)
         parts.append(")")
         return True
+
+    def _cached_text(self, value: Any, walk: CodeWalk, owner: Optional[type], parts: List[Part]) -> None:
+        """
+        Add a function cached with `functools.cache` or `lru_cache`: what it wraps and the cache's settings.
+
+        Contract:
+            - `cached(<wrapped>,<maxsize>,<typed>)` (GitHub #561). The wrapped function is encoded as any function; a
+              cached class of the program is read by its code, as the class itself would be.
+            - The settings are read from the closure of the wrapper's `cache_parameters`, so nothing is called and
+              what has been cached never counts. A wrapper without its function or its settings encodes what is left.
+
+        Args:
+            value: The cache wrapper.
+            walk: The walk.
+            owner: The class whose namespace holds it, or None.
+            parts: Where to add the encoding.
+
+        Returns:
+            None.
+        """
+        wrapped = self._static_attribute(value, "__wrapped__")
+        parts.append("cached(")
+        if isinstance(wrapped, type) and self._is_application_module(self._class_module(wrapped)):
+            parts.append(walk.ask(wrapped, None, self._read_class))
+        else:
+            self._encode(wrapped, walk, owner, parts)
+        settings = self._static_attribute(value, "cache_parameters")
+        if isinstance(settings, types.FunctionType):
+            for cell in settings.__closure__ or ():
+                parts.append(",")
+                self._encode(cell.cell_contents, walk, owner, parts)
+        parts.append(")")
 
     @classmethod
     def _builtin_text(cls, value: Any) -> str:

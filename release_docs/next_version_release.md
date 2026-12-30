@@ -1016,6 +1016,28 @@ Working out an id takes a few microseconds longer, about 8 µs for a class, whic
 very many look alike take longer: a ring of 10,000 of them about a second. A Spellbook now forgets the code it has
 read once it's conjured, and at the end of each later bind window.
 
+## A cached function is its own spell
+
+A function decorated with `functools.cache` or `functools.lru_cache` had the spell id of every other cached function, so
+a second one couldn't be bound (GitHub issue #561):
+
+```python
+@functools.cache
+def get_settings(): ...
+
+@functools.cache
+def get_database(): ...
+
+book.bind(spell=get_settings, existence=Existence.unique)
+book.bind(spell=get_database, existence=Existence.unique)   # was refused as already registered
+```
+
+Its id is now made from the function it wraps and the cache's `maxsize` and `typed`, and an edit inside a cached method
+moves its class's id.
+
+**Breaking change:** cached functions, and classes and objects that hold one, get another spell id once. Every other id
+stays. A saved world with such a class loads as before, because the loader translates its id.
+
 ## Packaging and documentation
 
 The guide "Named conduits, ownership transfer, and severing" and the docstring of

@@ -50,7 +50,20 @@ def _shapes_module_source() -> str:
             self.marker = marker
 
 
+    @functools.cache
+    def cached_engine() -> Engine:
+        return Engine()
+
+
+    class Depot:
+        @functools.lru_cache(maxsize=4)
+        def engine(self) -> Engine:
+            return Engine()
+
+
     CANDIDATES = {
+        "cached_function": cached_engine,
+        "class_with_a_cached_method": Depot,
         "function": make_engine,
         "function_object_default": make_with_marker,
         "lambda": lambda: Engine(),
