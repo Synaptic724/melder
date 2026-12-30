@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_components.md'
 LINE_COUNT = 16915
-CONTENT_SHA256 = '8f52be5f23b6debcc80d662f14785586e9c047cf935402eb9799e5bf7c124d69'
+CONTENT_SHA256 = '2e17d86e9bf0d6b562bfce42e0b1e8e2c921061e9eb89c431251d5b50d8dfe0a'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -2940,7 +2940,7 @@ Concurrency/Threading:
   those into agreement - argument order is deliberately irrelevant, and treating
   the inconsistency as a bug is how someone talks themselves into replacing
   `SafeGuard` with hand-ordered acquisition.
-  Other live pairs: `src/melder/aether/conduit/conduit_ward/conduit_ward.py:980` (two peer wards), `:1168`
+  Other live pairs: `src/melder/aether/conduit/conduit_ward/conduit_ward.py:980` (two peer wards), `:1169`
   (self + target ward), `src/melder/aether/aetheric_frame/aetheric_frame_configuration.py:1969` (two frame
   configurations), and the conduit-pair sites in `transfer_of_ownership.py`.
   CONSTRAINTS THAT COME WITH IT: a `SafeGuard` is SINGLE-USE (`__exit__` cleans
@@ -5899,9 +5899,9 @@ spell comes with the permission asked for, or its own when that is lower; a bloc
 active version is blocked is taken and holds nothing until an allowed one is. What the lender gets later (`bind`,
 `ensure_bound`, `scan`, `bind_inactive`, a split, a transfer in) is lent through `_lend_to_borrowers_of_all`: one
 borrower's failure doesn't stop the others, the version stays bound and the error names each. While it is on, a single
-loan from that lender can't be given back. Stopping, or the link's end, takes back what borrow all alone brought. Hooks
-fire at stop (`on_contract_removed`), not for each later loan. A late bind of a conduit that nobody borrows all from
-does no extra work, and no warm meld does.
+loan from that lender can't be given back. Stopping takes back what borrow all alone brought; the link's end takes back
+every loan, those borrowed by hand too. Hooks fire at stop (`on_contract_removed`), not for each later loan. A late bind
+of a conduit that nobody borrows all from does no extra work, and no warm meld does.
 
 No blocked version over a link (0.2.8385, GitHub #568): the lender checks each version before it goes over
 (`_permission_for_version`): at the borrow, for a later version and at a notch. A version bound `block`, or with less
