@@ -158,3 +158,6 @@ back.
   class took what was lent. An error comes only when something new would have to be made from it (the owner,
   2026-12-31). *Differs today:* after a share-everything cluster's leave, and with a `SpellContract` parameter, it
   isn't handed out. Both need a code change. That replaces the line accepted on #527 (D85) and row 6 of #518.
+- A loan that ends takes away the lent spell as a part: it can't be asked for and isn't built into anything new,
+  also where the borrower holds a copy. The borrower's own objects stay usable, also as parts. Passing an object that
+  you still hold as an `override` is fine (the owner, 2026-12-31; run in all three kinds of setup).
