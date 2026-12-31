@@ -472,8 +472,14 @@ class TransactionMediator(Cleanable):
 
         Returns:
             TransactionSession: The active root session for this frame.
+
+        Raises:
+            ValueError: If `identity` is None.
+            RuntimeError: If the identity doesn't support the kind, or the change isn't admitted.
+            BaseException: Whatever else fails while the root session starts, unchanged, after its claims are given
+                back (GitHub #564).
         """
-        
+
         if identity is None:
             raise ValueError("identity must not be None.")
 
@@ -537,7 +543,44 @@ class TransactionMediator(Cleanable):
             contract_keys=contract_keys,
             metadata=normalized_metadata,
         )
-        self._admit_with_scope_wait(request)
+        try:
+            self._admit_with_scope_wait(request)
+            session = self._open_root_session(request, identity, current_thread_id, capabilities)
+            self._get_stack().append(request.request_id)
+        except BaseException:
+            # All or nothing (GitHub #564): a start that fails after taking its claims would keep them until the
+            # process ends, and every later change of those scopes would time out.
+            self._withdraw_start(request.request_id)
+            raise
+        return session
+
+    def _open_root_session(
+            self,
+            request: ChangeControlTransactionRequest,
+            identity: DevopsIdentity,
+            thread_id: int,
+            capabilities: Optional[Iterable[str]],
+    ) -> TransactionSession:
+        """
+        Internal
+
+        Make the root session of an admitted request, record it and register it.
+
+        Args:
+            request: The admitted request.
+            identity: The submitter's identity.
+            thread_id: The thread that owns the session.
+            capabilities: The capabilities granted to the session.
+
+        Returns:
+            TransactionSession: The new root session.
+
+        Raises:
+            BaseException: Whatever building or registering the session raises; the caller withdraws the start.
+
+        Threading:
+            Holds the mediator lock.
+        """
         with self._lock:
             staged = self._orchestrator.get_staged(request.request_id)
             if staged is None:
@@ -559,13 +602,42 @@ class TransactionMediator(Cleanable):
                 request=request,
                 staged=staged,
                 submitter_identity=identity,
-                owner_thread_id=current_thread_id,
+                owner_thread_id=thread_id,
                 capabilities=capabilities,
             )
             self._sessions_by_request_id[request.request_id] = session
             self._register_transaction_session_locked(session)
-        self._get_stack().append(request.request_id)
         return session
+
+    def _withdraw_start(self, request_id: str) -> None:
+        """
+        Internal
+
+        Take back whatever a start that failed had made: its session, its registry entry, its admission and its claims.
+
+        Contract:
+            - Safe for a start that was never admitted, such as one that was refused or gave up waiting: every step
+              does nothing then (releasing claims that aren't held only wakes the waiting starts).
+
+        Args:
+            request_id: The failed start's request id.
+
+        Returns:
+            None.
+
+        Threading:
+            The session and registry entry go under the mediator lock; the admission and claims under the
+            orchestrator's and the lock table's own locks.
+        """
+        with self._lock:
+            if self._sessions_by_request_id.pop(request_id, None) is not None:
+                self._unregister_transaction_session_locked(request_id)
+        self._orchestrator.abort_request(
+            request_id,
+            transaction_manager=self._transaction_manager,
+            embargo_manager=self._embargo_manager,
+        )
+        self._embargo_manager.release_owner(request_id)
 
     def get_session_for_identity(
             self,
