@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 7621
-CONTENT_SHA256 = '1e8d561fd12a5ca441c797df43ad2a21cf3183b51548e4af0f97e7929f48f868'
+LINE_COUNT = 7626
+CONTENT_SHA256 = 'e66c3c7f4027c5256ca7fe716aaba7f6f5993c2309f0444412e82f24cfec6473'
 
 TEXT = """# Src Architecture (C4)
 
@@ -1359,7 +1359,7 @@ changes after conjure, and before conjure no consumer is marked, because conjure
      undo, which owes a repair and closes only when the spell leaves that Book (0.2.8355, GitHub #475). A failure to
      record the reminder, to read the pin or to run the check is one more note on the original error; until 0.2.8335 the
      reminder's failure was swallowed. EVIDENCE:
-     src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:3671-3927 (`_record_incident`,
+     src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:3738-3994 (`_record_incident`,
      `_record_revalidation_reminder`, `_incident_pin`, `_settle_if_no_open_reason`)
 4. The target receives stewardship, not a working setup (0.2.8240). The spells the transferred one depends on
    stay with the source unless `include_dependencies` moves the direct ones, so once the source tears down, a
@@ -2870,6 +2870,11 @@ each entry in `src_components.md`; this list is the set that crosses components.
   is refused, naming the part, when its Book lacks one, unless the object is stored already or the parameter is passed
   by name; a blocked part refuses the borrow. The structure is still rechecked in the owner's Book. Details:
   src_components, ConduitWard and Contracts and Meld Resolution Runtime.
+
+### A transfer keeps why each version was borrowed
+
+- Since 0.2.8408 (GitHub #612) a transfer that keeps loans keeps what was borrowed by hand or for a pulled class as
+  borrowed for that reason, also beside an index link. Details: src_components, Ownership Transfer.
 
 ### What was built stays usable after a loan ends
 

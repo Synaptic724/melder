@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 30061
-CONTENT_SHA256 = '84303e50271781e383db607b5d2daeabebe3e992a23c406ddcdbaf8042f8de4c'
+LINE_COUNT = 30062
+CONTENT_SHA256 = '6b0a0e3704776d42ace78f93e0cacb78258904178b6743d9a71b7c8e459a13f4'
 
 TEXT = """# src_graph
 
@@ -227,7 +227,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `1ef0e975193738fddd244213690f8ec456acf4c7ad14d6d94ca60fa57f9784e2`
+- source_sha256: `6a492762fc23a0e78f663eb4d313ece61b5733c34efb95b29c8f08d4f2358b82`
 - nodes: 1
 
 ### Nodes
@@ -316,7 +316,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `7b74aee1807abdbd00af802171e52c9b082aa5d802cb3d8e16055184526dd645`
+- source_sha256: `91401150aca23bea85155301f4bd0021c27d5f9c2770b5c6ba4f6ebaf25e5a63`
 - nodes: 1
 
 ### Nodes
@@ -395,7 +395,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `4ca19d7ee41041b3f86dc71737acc20bd252ab1b000b14c72a1012bd27c2272a`
+- source_sha256: `118092d4a154a2e2a797d887555b668607fb81609449cdc5d4ec78c38f1c7730`
 - nodes: 1
 
 ### Nodes
@@ -473,7 +473,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `8926d8423590bfcd5535c0f56a105a4b22bd792e5525cc42233c92bc55e937ac`
+- source_sha256: `90ebdd8da4b823ddf1e0005b6b75eae9244870d7983282a956497f90dbb27ac9`
 - nodes: 1
 
 ### Nodes
@@ -490,7 +490,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `6b8b1d21a6d178b4c3ed4fe1ecd9c6b3a774ade15be887966762a7370c409c06`
+- source_sha256: `b5c9075a1593e0db660188336d4b46ae65e04ec7e953750bca5bf289dcbe0f41`
 - nodes: 1
 
 ### Nodes
@@ -507,7 +507,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `ad04b19ff07c2c5577d1cb71a04779b6bb28524221496ff55466ae59f1c3d831`
+- source_sha256: `66450b9e4cb91561c3d33f8aa25fb48aaadad178fa2585267bafe48c58c39a2e`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `74ec4534ef036720fb9e485311383a87cf6cfc10b5ef6d4a405b97dfbdfc3d90`
+- source_sha256: `ec1be4103b702c3560e5d9b885058855eecc2f2c14650ef1dae938619854581a`
 - nodes: 1
 
 ### Nodes
@@ -544,7 +544,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `7dde857c2053af7707e5fa1d919c82f538a2be022c057ae434c122f6a16010c0`
+- source_sha256: `a3c9448a639a37c1b2034cb94ec88f340386b3c850dbaa8f85440d8253001710`
 - nodes: 1
 
 ### Nodes
@@ -561,7 +561,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `e45844313ce32dbf7c9e93de3bae9a2d7a6438234a800494ac333c8011ee1762`
+- source_sha256: `711059d37d632e8b43fad0ede1ac3e01fc673438c653434a1d8e9ecb422c3ca0`
 - nodes: 1
 
 ### Nodes
@@ -5563,7 +5563,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py
 
-- source_sha256: `b7be809ca796289943fe095c122732755794e9bd9efee34c7b5906d5b5567297`
+- source_sha256: `d851c48d478511d7e0e240f9d15b4b8dfcb76c81b6fa9c2125412449642badc9`
 - nodes: 2
 
 ### Nodes
@@ -5606,6 +5606,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - looks up who is concerned before the dependencies move (_find_concerned_conduits) and passes over roots that end meanwhile (0.2.8369, GitHub #545, #546)
   - moves or ends every loan of the spell, index and parked ones included, refusing a borrower the new owner can't lend to, and lends a cluster's loans from the new owner (0.2.8373, GitHub #552, #557)
   - moves a cluster's loans to a member new owner in both modes, after the default has ended the loans made by hand (0.2.8375, GitHub #559)
+  - carries each version's own reasons when it moves an index link (0.2.8408, GitHub #612)
 - owns_state: `source_conduit`, `target_conduit`, `spell`, `_preflight_summary`, `_change_control_manager`, `_incident_manager`, `_rollback_actions`
 - phases: `runtime`
 - public methods: `cleanup`, `execute`, `preflight`, `refuse_taken_places`, `refuse_unreachable_borrowers`, `refuse_while_objects_are_out`

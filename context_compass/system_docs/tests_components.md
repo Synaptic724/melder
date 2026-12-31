@@ -2232,6 +2232,18 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: Transfer Keeps Reasons Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #612 (0.2.8408).
+Protects:
+- `tests/component/melder/aether/conduit/test_conduit_component_a_transfer_keeps_what_else_was_asked_for.py`
+  a transfer keeps why each version was borrowed.
+Key Files (C1):
+- `tests/component/melder/aether/conduit/test_conduit_component_a_transfer_keeps_what_else_was_asked_for.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:

@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 17078
-CONTENT_SHA256 = 'd96be41db48a16ce8de46702a3e6d69d4aeac03d782b74093ed4e6e459ad9edc'
+LINE_COUNT = 17082
+CONTENT_SHA256 = '7301be9d593eaec14b2b607956f36c751baf04b16f480bc11c08da9c56c14001'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -10941,6 +10941,10 @@ Parent Component: ConduitWard and Contracts
 Purpose:
 - Transfer spell stewardship between conduits of one aetheric frame in dynamic mode.
 Contract/Interface:
+- Since 0.2.8408 (GitHub #612) a transfer that keeps loans carries each version's own reasons (by hand, a dependency) to
+  the loans at the new owner when it moves an index link, and lends by id a version the moved link doesn't hand over, so
+  an unlink there no longer takes what was asked for another way; borrow all's and a cluster's reasons go their own way,
+  a transfer that ends loans (the default) is as before, and a failed transfer puts everything back.
 - Since 0.2.8385 (GitHub #565, #568): after it commits, a transfer lends to the new owner's borrowers of all; a rollback
   restores borrow all's marks; a link that is moved again isn't checked, so the move goes through with nothing active.
 - `Conduit.transfer_spell_ownership(...)` and `_transfer_spell_ownership(...)`; both default to `move_creations=True`
@@ -11062,7 +11066,7 @@ Contract/Interface:
   resolves when its Book announces the lineage settled or gone - except `ownership_transfer_failed` after an
   incomplete undo, recorded with `repair_owed`, which only "gone" closes (0.2.8355, GitHub #475). A failure to read the
   pin, to record the reminder or to run the check is one more note on the original error; until 0.2.8335 the reminder's
-  failure was swallowed. EVIDENCE: src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:3671-3927.
+  failure was swallowed. EVIDENCE: src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:3738-3994.
 Data Structures:
 - Preflight summaries (borrowers, dependencies, creations) and rollback snapshots.
 - The rollback report (0.2.8332): `_rollback`'s list of failure lines and `_versions_left_in_target`'s list of
