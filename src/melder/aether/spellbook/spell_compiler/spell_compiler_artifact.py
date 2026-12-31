@@ -265,8 +265,9 @@ class SpellCompilerArtifact(Cleanable):
         Hand out the phase-1 requirements for a read that no release can free meanwhile (GitHub #624).
 
         A compile reads the requirements of other spells, borrowed ones included, and the Book that owns such a spell
-        frees them when its own compile ends, under that Book's run lock, which a borrower's compile doesn't hold. The
-        read takes this artifact's lock instead, which the release takes too.
+        frees them when its own compile ends. That release runs after the compile has let its run lock go, and a
+        borrower's compile holds its own Book's run lock anyway, so the read takes this artifact's lock, which the
+        release takes too.
 
         Contract:
             - Yields None when the requirements are released or were never built; the reader then reads the signature.

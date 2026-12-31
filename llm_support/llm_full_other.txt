@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: b2db8bad01ee11897c41fa19300655bd15650d584b94c98163998de0a0fa24c6
+SOURCE FINGERPRINT: 2de8a5905d38a57b23c11cbea313aa3b744b9e697c11165fdf4381ac023ccf7a
 FILE COUNT: 451
 
 ================================================================================
@@ -86618,10 +86618,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: d23e574575248645d4f4690fef6cfedc6e29622b844ae4e3dd373f82e0f5236e
+CONTENT SHA256: 798869cf63a429d1e3a8ddccd8c12d03e50b7dba4189a83440867185f5c6af2b
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8418
+# Melder 0.2.8419
 
 **Unreleased**
 
@@ -88232,7 +88232,7 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy`, `ValidateTransactionStrategy`
 a cluster's `ClusterSwitch` and the Crystallizer's `RecordedPathRule` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8418.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8419.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

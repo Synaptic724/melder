@@ -10,8 +10,8 @@ Line numbers are 1-based and inclusive.
 | bundle | llm_full_tests.txt |
 | schema_version | 1.0.0 |
 | generator_sha256 | d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3 |
-| source_fingerprint | a7441046d52e1c9a6eeccb3da5ee2ce70bd8a022fbf550bbf9a143bbbb99831f |
-| bundle_sha256 | 00eddb9aba26c9016f1dd5a3ec06f3383e2d432fd93ea565349c0c4b2286077d |
+| source_fingerprint | 4e72bb5a0049a9d46696ccb490a4e404e08276b5543dd3a919db6cc097c3a965 |
+| bundle_sha256 | 84a5b39972e25f0e4e947da0c5e11cd4818b1c2c6bff5a9672b7322ec1df5b4a |
 | bundle_line_count | 466618 |
 | bundle_line_ending | lf |
 | files | 1421 |
@@ -633,7 +633,7 @@ Line numbers are 1-based and inclusive.
 | 172631-173555 | 172636-173552 | 39137 | utf-8 | 5ad9e09344bdc79a426203b1c7d9d9efd5d7d8d9c318c2c7be174a4cc30d21ad | tests/integration/melder/conduit/test_conduit_integration_notch_revalidation.py |
 | 173556-173752 | 173561-173749 | 8289 | utf-8 | c17d52eee89396cfb3bce4cbee8af8a0761e204abe5912d7e49401d323f0c3b2 | tests/integration/melder/conduit/test_conduit_integration_probe_and_purge_during_notches.py |
 | 173753-174257 | 173758-174254 | 16853 | utf-8 | 905b361d9705a491d954aa7f22c49c3bfe934eeeeec11fff14107c2694cf4652 | tests/integration/melder/conduit/test_conduit_integration_public_api.py |
-| 174258-174403 | 174263-174400 | 6081 | utf-8 | 2684c4c7ea97663c80455662304e7bd31d89c44f86e6a942b39dacdb02a08694 | tests/integration/melder/conduit/test_conduit_integration_release_beside_a_read.py |
+| 174258-174403 | 174263-174400 | 6079 | utf-8 | 54a2059d6fbbc77e66fe81efd99259d58edb2aad41f91be33a996cb355664178 | tests/integration/melder/conduit/test_conduit_integration_release_beside_a_read.py |
 | 174404-174747 | 174409-174744 | 13594 | utf-8 | 87d5deaf6dbf204ad3277ac7518a6118514211de9f3e23165acc243b1597f373 | tests/integration/melder/conduit/test_conduit_integration_release_managed_spell.py |
 | 174748-175209 | 174753-175206 | 16148 | utf-8 | dcd72c80164f483d2d75b270b202b4080d1fa8755e8852e11389fe105f44c586 | tests/integration/melder/conduit/test_conduit_integration_resolution_validation.py |
 | 175210-175434 | 175215-175431 | 8013 | utf-8 | 47d4dc25b8793d033705d3df8f6d84d3961a88436ebf131e90bc3f8ba9b196ed | tests/integration/melder/conduit/test_conduit_integration_scope_ordering_matrix.py |

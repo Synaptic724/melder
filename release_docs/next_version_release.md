@@ -1,4 +1,4 @@
-# Melder 0.2.8418
+# Melder 0.2.8419
 
 **Unreleased**
 
@@ -1609,4 +1609,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy`, `ValidateTransactionStrategy`
 a cluster's `ClusterSwitch` and the Crystallizer's `RecordedPathRule` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8418.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8419.

@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: b8983d7fc5ad8ed0751273e6605321b927de6c3a65ae4db1555c527a698ed2bc
+SOURCE FINGERPRINT: 1e22be818e0869ae07cbe1d91429fb43aef3e24e5fded528527289e6d05124f1
 FILE COUNT: 611
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 6c58542a3189987e899d2c1d9f6349d31cec0a35fa8b85d32d8aa542012a19f1
+CONTENT SHA256: 9cf82631b7c13728845960f6079157d17f55d6f682ec17f51211a36c81cf6832
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8418"
+__version__ = "0.2.8419"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -138381,7 +138381,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/spell_compiler.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py
-CONTENT SHA256: e13953f15b6daec8402c321ab989363f2a1ad279798729024cdb6df0e4175fed
+CONTENT SHA256: 96e6a28a60d1313e8992afb40307feba8f863cbd8a225cec32c45728ea2fb392
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -138651,8 +138651,9 @@ class SpellCompilerArtifact(Cleanable):
         Hand out the phase-1 requirements for a read that no release can free meanwhile (GitHub #624).
 
         A compile reads the requirements of other spells, borrowed ones included, and the Book that owns such a spell
-        frees them when its own compile ends, under that Book's run lock, which a borrower's compile doesn't hold. The
-        read takes this artifact's lock instead, which the release takes too.
+        frees them when its own compile ends. That release runs after the compile has let its run lock go, and a
+        borrower's compile holds its own Book's run lock anyway, so the read takes this artifact's lock, which the
+        release takes too.
 
         Contract:
             - Yields None when the requirements are released or were never built; the reader then reads the signature.

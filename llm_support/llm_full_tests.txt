@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: a7441046d52e1c9a6eeccb3da5ee2ce70bd8a022fbf550bbf9a143bbbb99831f
+SOURCE FINGERPRINT: 4e72bb5a0049a9d46696ccb490a4e404e08276b5543dd3a919db6cc097c3a965
 FILE COUNT: 1421
 
 ================================================================================
@@ -174257,14 +174257,14 @@ END FILE: tests/integration/melder/conduit/test_conduit_integration_public_api.p
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/conduit/test_conduit_integration_release_beside_a_read.py
-CONTENT SHA256: 2684c4c7ea97663c80455662304e7bd31d89c44f86e6a942b39dacdb02a08694
+CONTENT SHA256: 54a2059d6fbbc77e66fe81efd99259d58edb2aad41f91be33a996cb355664178
 SOURCE ENCODING: utf-8
 ================================================================================
 """
 Integration: a spell's compile data freed by its Book while a borrower's compile reads it (GitHub #624).
 
 A borrower's compile reads the requirements of the spells it borrows. The Book that owns such a spell frees them when
-its own compile ends, under its own run lock, so nothing kept the two apart: the borrower read data that was freed
+its own compile ends, outside any run lock, so nothing kept the two apart: the borrower read data that was freed
 under it, and its meld failed with "'NoneType' object has no attribute 'parameters'". The read holds the spell's own
 data lock now, which the release takes too.
 

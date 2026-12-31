@@ -2,7 +2,7 @@
 Integration: a spell's compile data freed by its Book while a borrower's compile reads it (GitHub #624).
 
 A borrower's compile reads the requirements of the spells it borrows. The Book that owns such a spell frees them when
-its own compile ends, under its own run lock, so nothing kept the two apart: the borrower read data that was freed
+its own compile ends, outside any run lock, so nothing kept the two apart: the borrower read data that was freed
 under it, and its meld failed with "'NoneType' object has no attribute 'parameters'". The read holds the spell's own
 data lock now, which the release takes too.
 
