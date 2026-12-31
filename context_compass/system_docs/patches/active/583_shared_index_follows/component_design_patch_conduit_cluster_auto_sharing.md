@@ -6,10 +6,12 @@
 - **Signed off:** Not yet. This is a draft. The owner asked for it on 2026-12-30: a cluster shares chosen indexes and
   everyone gets them, and sharing by index is enough, without spell ids.
 - **Worked in:** nothing yet.
-- **Under investigation** (the owner, 2026-12-31, as melder_1 reported it on #599): a setting of a cluster for how its
-  shares by hand go, by index (members follow) or by id (they stay on the version). Not decided, and no default yet.
-  By id isn't "usable old version" today: once the lender notches away, the borrowed version is parked and can't be
-  melded until it's notched back (D33), and a class that takes it is refused (D99).
+- **The owner's direction since** (2026-12-31, #599 section 3; the plan is still to come): a cluster chooses how it
+  shares, by index (the default) or by spell id, for shares by hand and for a cluster that shares everything. By id
+  works as borrowing by id does today. That changes D95 once it's built.
+- **For the plan** (run, 2026-12-31): borrow all by spell ids and by indexes behave the same after a notch, a newly
+  added version, a blocked version and a notch back, so the setting differs for a cluster that shares everything only
+  in index moves. A blocked version is already kept from an index borrower (D90, D94).
 - **Comes from:** #583, and D33 (a borrower follows the lender's index).
 - **Builds on:** `518_cluster_shares_all` and `583_several_clusters`.
 
