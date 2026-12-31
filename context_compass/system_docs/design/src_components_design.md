@@ -307,6 +307,19 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
 - **Known differences:** none for these lines.
 - **Why:** `decisions/INDEX.md`, D43 and D75. Built in Melder 0.2.8363.
 
+### Component: Crystallizer
+
+- **Signed off:** 2026-12-31, #616, the lines below, approved with the plan of that repair. The rest of this part's
+  design isn't written yet (#613).
+- **Promises:**
+  - Checking a saved record opens a file that the record names only under the program's `user_source_root_paths`, or
+    the working directory when none is set. The roots are the running program's, never the record's. Any other path,
+    a network share included, is reported and not opened, and counts as not checked.
+  - A restore or a graft doesn't contact a network share outside those roots, and doesn't run the record's saved
+    copy of a module recorded there. The report says so, and names the setting that allows it.
+- **Known differences:** none for these lines.
+- **Why:** #616. Built in Melder 0.2.8410; how a share root is spelled, 0.2.8413.
+
 ### Component: MutationResearch
 
 - **Signed off:** 2026-12-29, #402 (D78), the lines below, approved with the plan of wave 5 of #497. The rest of
@@ -324,26 +337,34 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
 
 ### Component: AR Runtime Surface (Nexus, Rift, RiftSpace)
 
-- **Signed off:** 2026-12-29, #495 (D79), the lines below, approved with the plan of wave 5 of #497. The rest of
-  the entry isn't signed yet.
+- **Signed off:** 2026-12-29, #495 (D79), the line on cleanup, approved with the plan of wave 5 of #497;
+  2026-12-30, #428 and #615, the line on research; 2026-12-30, the line on tokens, approved with the plan of its
+  repair. The rest of the entry isn't signed yet.
 - **Promises:**
   - `rift.cleanup()` does all that `remove_rift` does: it waits for the threads that are inside, up to the
     configured time, and raises when they stay. A world that Nexus made for its rooms ends with its last room. A
     direct cleanup isn't refused.
-- **Known differences:** none for these lines.
-- **Why:** `decisions/INDEX.md`, D79. Built in Melder 0.2.8367.
+  - A room's research answers only for versions that a world the room is linked to holds, active or parked. Naming
+    another one is refused, and no list gives out its id.
+  - When a room token is required and none is set, every call that needs it is refused, and the error says how to set
+    one.
+- **Known differences:** the code that a room is given isn't yet cut to the one spell (#419, #421).
+- **Why:** `decisions/INDEX.md`, D79; #615. Built in Melder 0.2.8367, 0.2.8410 and 0.2.8414.
 
 ### Component: Nexus Descriptor And ACL Managers
 
-- **Signed off:** 2026-12-29, #423, the lines below, approved with the plan of wave 5 of #497. The rest is a
-  draft in `system_docs/patches/active/466_sort_the_design_docs/`, and isn't signed off yet.
+- **Signed off:** 2026-12-29, #423, the first two lines, approved with the plan of wave 5 of #497; 2026-12-30, the
+  line on imports, approved with the plan of its repair. The rest is a draft in
+  `system_docs/patches/active/466_sort_the_design_docs/`, and isn't signed off yet.
 - **Promises:**
   - A room reads the set of rules called "default" (D45), and a change of the rules takes hold at once, in every
     open room and in every new one.
   - A set of rules that somebody has registered under the name of the world is refused, until a Rift can choose
     its set (#427).
+  - A rule laid over a profile only narrows it. The import roots that a user allows are exactly what room code may
+    import; when none is left, nothing may be imported; a refused root stays refused.
 - **Known differences:** none for these lines.
-- **Why:** `decisions/INDEX.md`, D45 and its note of 2026-12-29. Built in Melder 0.2.8367.
+- **Why:** `decisions/INDEX.md`, D45 and its note of 2026-12-29. Built in Melder 0.2.8367 and 0.2.8414.
 
 ### Component: ConduitCluster Auto-Sharing
 

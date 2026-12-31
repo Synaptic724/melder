@@ -7,7 +7,8 @@
   which are everything here but the lines on threads and cleanup, and check 17. The same day, #419: the cleanup lines
   and check 17. The lines on threads are still a draft. The line on the `safe` profile and check 19 were agreed the
   same day (#419).
-- **Worked in:** Nothing yet.
+- **Worked in:** 2026-12-31: that research reads only what a linked world holds (0.2.8410, #615), into the
+  component design. Check 11's other half, the code of a hidden spell, waits.
 - **Comes from:** Only the access rules are worked out here, for #419, #421, #423 and #425. The rest of this entry
   comes with the talk about rooms, question 6 on #398. The README, the docs, the owner's decisions, and what was run
   on the tickets. It has no canvas yet.
@@ -32,7 +33,7 @@
   - A conduit that a capability room hands out is a live door: what's melded through it isn't bound by the
     room's rules (signed; the owner's choice with the plan of #419).
   - A room reaches only the worlds that it's linked to, through every call (*published*). *Not kept today* by the
-    research commands: #428.
+    research commands: #428. Kept by the research commands since 0.2.8410 (#615).
   - A room reads a version of a spell only while a world that it's linked to holds it (signed, #428).
   - A room can ask what is withheld from it. It learns that something is there, by its name or its id, and never
     what's inside: no description, no permissions, no members (*published*).

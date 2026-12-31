@@ -273,6 +273,15 @@ For who holds a link, what a borrower holds and what it keeps, with D97 to D99:
    lease at the same time is refused. With a limit of 2, three can be out one time after the same steps, and two once
    those are back.
 
+### Component: Crystallizer
+
+**Signed off:** by the owner on 2026-12-31 (#616).
+
+1. Check a saved record that names a file outside the source roots, one of them on a network share. Neither is
+   opened, the report names both, and both count as not checked.
+2. Restore and graft a record whose module lies on a share outside the roots. The share isn't contacted, the saved
+   copy isn't run, and the report names the setting that allows it.
+
 ### Component: MutationResearch
 
 **Signed off:** by the owner on 2026-12-29 (#402).
@@ -283,18 +292,23 @@ For who holds a link, what a borrower holds and what it keeps, with D97 to D99:
 
 ### Component: AR Runtime Surface (Nexus, Rift, RiftSpace)
 
-**Signed off:** by the owner on 2026-12-29 (#495).
+**Signed off:** by the owner on 2026-12-29 (#495), 2026-12-30 (#428, the token plan) and 2026-12-31 (#615).
 
 1. End a room with `rift.cleanup()`, and then with the last room of a world that Nexus made. The name is free,
    and the world ends.
 2. End a room while a thread is inside. It waits, and raises when the thread stays.
+3. In a room linked to one world, ask each research command for a spell bound in another. Each is refused, and no
+   list gives out its id.
+4. Require a room token and set none. Creating a room and getting one are refused, with and without a token passed.
 
 ### Component: Nexus Descriptor And ACL Managers
 
-**Signed off:** by the owner on 2026-12-29 (#423).
+**Signed off:** by the owner on 2026-12-29 (#423) and 2026-12-30 (the plan of the import repair).
 
 1. Open a room, and change the rules without naming a set. The open room and a new one follow it at once.
 2. Register a set of rules under the name of the world. It's refused, and the error says to leave the name out.
+3. Lay a precision layer over the safe profile: room code still imports nothing. Allow one root that a profile
+   doesn't list: room code imports that one only, and a refused root stays refused.
 
 ### Component: ConduitCluster Auto-Sharing
 
