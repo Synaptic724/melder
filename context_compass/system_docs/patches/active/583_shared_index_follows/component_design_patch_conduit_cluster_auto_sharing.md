@@ -23,11 +23,12 @@
 | Promises | nothing | Taking the share back, or leaving, takes the index and every version of it. |
 | Always holds | nothing | A version that the lender blocks never comes (D90). While it's active, the member has nothing in its place, and the error says why. |
 
-**Today** (run on 2026-12-30 and again on 2026-12-31): after `add_and_share_spell`, a new version is added to the
-index and notched to. A member that already had the share is then refused: it was lent one version by its id, which
-is parked. That is how a borrow by id works, and no fault (the owner, 2026-12-31). What differs: a member that joins
-afterwards gets the new version, because the cluster keeps the share by its index and lends whatever is active at the
-join. A cluster that shares everything follows the notch, for both.
+**The owner's rule** (2026-12-31): a share by index gets the new version after a notch, a share by spell does too, and
+only a share of an explicit spell id is refused after a notch to an id that wasn't provided.
+
+**Today** (run on 2026-12-31): a borrow by index follows. A borrow by spell id is refused. A borrow that is handed the
+spell itself is refused too, against the rule. `add_and_share_spell` takes a spell: a member that had it is refused,
+against the rule, and one that joins after the notch gets the new version.
 
 **Stays:** the call that shares a spell. A cluster that shares everything borrows by index, as today, and doesn't add
 spell ids. The permissions, the blocks, the leader. Nothing on the meld path.
