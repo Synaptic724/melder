@@ -309,16 +309,26 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
 
 ### Component: Crystallizer
 
-- **Signed off:** 2026-12-31, #616, the lines below, approved with the plan of that repair. The rest of this part's
-  design isn't written yet (#613).
+- **Signed off:** 2026-12-31, #616 and #625 (with #539), the lines below, approved with those plans. The rest of this
+  part's design isn't written yet (#613).
 - **Promises:**
+  - Everything that Melder saves for a later load carries a manifest: the Python and Melder versions that made it, the
+    record's format and the day.
+  - A load or a graft of a save made under another Python series, such as 3.15 for a save from 3.14, is refused before
+    anything is built, and the error names both. Any release of the same series loads. A save without a manifest loads
+    as before, and the report says that it names no Python.
+  - Saved source runs only when it matches the hash recorded with it; what doesn't match is left out and reported. A
+    saved record is code, and has to be kept as safe as code.
+  - A record holds no Nexus token, only that one was set. After a load the program supplies it again, and until then
+    the requirement refuses every call.
+  - A load that builds modules from kept source runs each one only when the program imports it.
   - Checking a saved record opens a file that the record names only under the program's `user_source_root_paths`, or
     the working directory when none is set. The roots are the running program's, never the record's. Any other path,
     a network share included, is reported and not opened, and counts as not checked.
   - A restore or a graft doesn't contact a network share outside those roots, and doesn't run the record's saved
     copy of a module recorded there. The report says so, and names the setting that allows it.
 - **Known differences:** none for these lines.
-- **Why:** #616. Built in Melder 0.2.8410; how a share root is spelled, 0.2.8413.
+- **Why:** #616, #625 and #539. Built in Melder 0.2.8410, 0.2.8413 (how a share root is spelled) and 0.2.8422.
 
 ### Component: MutationResearch
 
@@ -374,11 +384,11 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
   and #599, the lines on how a cluster shares (D100). The rest is a
   draft in `system_docs/patches/active/436_conduit/`, and isn't signed off yet.
 - **Promises:**
-  - A cluster shares by SpellIndex unless it's made to share by spell id; the setting holds for its life and is saved.
-    What it shares by itself, its cluster spells or everything, carries every change in either setting: a new version,
-    a later bind, a block, a transfer. A spell shared by hand follows its index too, or stays on the version shared
-    when the cluster shares by spell id. A later joiner gets the same as the others, and stopping a share takes it all
-    back from everybody (D100).
+  - A cluster shares by SpellIndex unless it's made to share by spell id; the setting holds for its life and is
+    saved. What it shares by itself, its cluster spells or everything, carries every change in either setting: a new
+    version, a later bind, a block, a transfer. A later bind is listed and saved at once (#619). A spell shared by
+    hand follows its index too, or stays on the version shared when the cluster shares by spell id. A later joiner
+    gets the same as the others, and stopping a share takes it all back from everybody (D100).
   - A conduit can be in more than one cluster, at most one of which has a leader. The others share their spells on
     top of it. A join that would give it a second cluster with a leader is refused and says which one to leave. An
     election is refused while a member is in another cluster with a leader, and names the member.
@@ -404,7 +414,7 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
 - **Known differences:** a share-everything cluster's leave or deletion lets go of the conduit's own objects that were
   built on what it lent, against D98 (#604).
 - **Why:** `decisions/INDEX.md`, D79, D85, D87, D89, D95, D96, D97, D98 and D100.
-  Built in Melder 0.2.8367, 0.2.8372, 0.2.8375, 0.2.8380, 0.2.8400, 0.2.8402 and 0.2.8409.
+  Built in Melder 0.2.8367, 0.2.8372, 0.2.8375, 0.2.8380, 0.2.8400, 0.2.8402, 0.2.8409 and 0.2.8415.
 
 ### Component: Aether Singleton (Global Runtime)
 

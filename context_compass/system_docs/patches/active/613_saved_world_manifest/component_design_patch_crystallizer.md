@@ -3,9 +3,8 @@
 
 # Design patch: Crystallizer
 
-- **Signed off:** not yet, this is a draft. The owner asked for a version check and a manifest on 2026-12-31, and
-  the same day said that any 3.14 release is fine for a save from 3.14 (#625). The other sentences wait for a yes.
-- **Worked in:** nothing yet.
+- **Signed off:** 2026-12-31, #625: the plan, and the code read by the owner.
+- **Worked in:** 2026-12-31, 0.2.8422 (6980d0b3c), into the Crystallizer entry. Nothing waits.
 - **Comes from:** the owner, 2026-12-31: a saved world isn't moved to another Python version for now, and users are
   told (#556); then, the same day, a version check and a manifest on what is saved. D69: Melder migrates nothing.
 - **Builds on:** nothing. The entry has its two promises on record paths already (#616), and they stay.

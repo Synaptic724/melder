@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `tests_components_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-31T16:07:40Z |
-| line_count | 346 |
+| generated_at | 2026-12-31T18:54:16Z |
+| line_count | 354 |
 | line_ending | lf |
-| content_sha256 | `be3c7ca315bf9661f3328e6fc3fe0851fa78b3efe558849c219bbe30ded10bff` |
+| content_sha256 | `acc2426064bcbed3c25f0489fcb96eeef7e04ae7d8dc34a53480506b7cb4f38e` |
 | sections | 12 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -27,15 +27,15 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 9-346 | 2 | C3 Components Catalog |
+| 9-354 | 2 | C3 Components Catalog |
 | 11-124 | 3 | C3 Components Catalog > Component: Binding Pipeline (Bind, Spell, SpellIndex) |
 | 125-188 | 3 | C3 Components Catalog > Component: Spellbook Core (Binding and Conjure) |
 | 189-220 | 3 | C3 Components Catalog > Component: SpellCompiler and Validation Pipeline |
 | 221-267 | 3 | C3 Components Catalog > Component: ConduitWard and Contracts |
 | 268-275 | 3 | C3 Components Catalog > Component: Creations and SpellSpace |
-| 276-284 | 3 | C3 Components Catalog > Component: Crystallizer |
-| 285-292 | 3 | C3 Components Catalog > Component: MutationResearch |
-| 293-303 | 3 | C3 Components Catalog > Component: AR Runtime Surface (Nexus, Rift, RiftSpace) |
-| 304-312 | 3 | C3 Components Catalog > Component: Nexus Descriptor And ACL Managers |
-| 313-339 | 3 | C3 Components Catalog > Component: ConduitCluster Auto-Sharing |
-| 340-346 | 3 | C3 Components Catalog > Component: Aether Singleton (Global Runtime) |
+| 276-291 | 3 | C3 Components Catalog > Component: Crystallizer |
+| 292-299 | 3 | C3 Components Catalog > Component: MutationResearch |
+| 300-310 | 3 | C3 Components Catalog > Component: AR Runtime Surface (Nexus, Rift, RiftSpace) |
+| 311-319 | 3 | C3 Components Catalog > Component: Nexus Descriptor And ACL Managers |
+| 320-347 | 3 | C3 Components Catalog > Component: ConduitCluster Auto-Sharing |
+| 348-354 | 3 | C3 Components Catalog > Component: Aether Singleton (Global Runtime) |

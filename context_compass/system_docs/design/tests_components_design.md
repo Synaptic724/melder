@@ -275,12 +275,19 @@ For who holds a link, what a borrower holds and what it keeps, with D97 to D99:
 
 ### Component: Crystallizer
 
-**Signed off:** by the owner on 2026-12-31 (#616).
+**Signed off:** by the owner on 2026-12-31 (#616, #625, #539).
 
 1. Check a saved record that names a file outside the source roots, one of them on a network share. Neither is
    opened, the report names both, and both count as not checked.
 2. Restore and graft a record whose module lies on a share outside the roots. The share isn't contacted, the saved
    copy isn't run, and the report names the setting that allows it.
+3. Load a save whose manifest names another series. It's refused, both versions are named, and nothing is built. One
+   that names another release of the series loads, and so does one without a manifest, which the report says.
+4. Change a kept source inside a record, and load it. That source isn't run, and the report says so.
+5. Save with a Nexus token required and set. The record holds no token; after a load every call that needs it is
+   refused until the token is supplied.
+6. Load a world from kept source where one module imports another inside a function. The second runs when the
+   function first runs.
 
 ### Component: MutationResearch
 
@@ -332,7 +339,8 @@ For who holds a link, what a borrower holds and what it keeps, with D97 to D99:
     is in another cluster with a leader is refused.
 11. Leave a cluster without a leader. The object of the cluster with the leader is the same one afterward.
 12. In a default cluster, share a spell by hand, add a version and notch to it, and bind a cluster spell later. The
-    members have the new version and the later spell, and so has one that joins afterwards.
+    members have the new version and the later spell, which the shared list shows at once, and so has one that joins
+    afterwards.
 13. The same with `share_by="spell_ids"`. The members keep the version shared and can't meld it, also the later
     joiner; what the cluster shares by itself still arrives.
 14. Stop sharing the spell. No member has it any more.
