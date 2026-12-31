@@ -2289,6 +2289,18 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: New Version Beside An Unlink Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #623 (0.2.8416).
+Protects:
+- `tests/component/melder/aether/conduit/test_conduit_component_a_new_version_beside_an_unlink.py`
+  an unlink run from inside a hand-over of a bind or an index move.
+Key Files (C1):
+- `tests/component/melder/aether/conduit/test_conduit_component_a_new_version_beside_an_unlink.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:
