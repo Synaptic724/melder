@@ -1001,7 +1001,8 @@ class NexusConfiguration(Cleanable):
         Contract:
             - Demands an access token on the read path. Independent of
               `creation_token_required`; the two protect different operations and
-              neither implies the other.
+              neither implies the other. Setting this True without also setting a
+              token value leaves retrieval unreachable rather than open.
             - Writes the `rift_access_token_required` property, declared as `bool`. ALL enforcement
               lives in `set_property`: it rejects unknown keys, enforces the
               declared type, normalizes enum and frame-list values, and refuses
