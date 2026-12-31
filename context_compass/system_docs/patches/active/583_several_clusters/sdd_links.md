@@ -72,10 +72,11 @@ link stays from then on as if you had made it (run).
 
 ## Faults found
 
-1. **An index link doesn't keep its link** (run, #601). A borrower follows an index, and no version of it may be lent
-   right now: the active one was bound with `block`, and the old one was cleaned up. Giving any other loan on that link back
-   severs the link and drops the index link, with no error. Without the give-back, the borrower gets the next lendable
-   version. With it, it gets nothing, and isn't told. Every path that asks "is it empty" does the same (read).
+1. **An index link doesn't keep its link** (run, #601). A borrower follows an index, and no version of it may be
+   lent right now: the active one was bound with `block`, and the old one was cleaned up. Giving any other loan on
+   that link back severs the link and drops the index link, with no error. Without the give-back, the borrower gets
+   the next lendable version. With it, it gets nothing, and isn't told. Every path that asks "is it empty" does the
+   same (read).
 2. **A give-back can sever a link that a plain cluster counts on** (run). Two members, linked by you. One borrows a
    spell by hand and gives it back, and the link is severed. The cluster's next share says nothing and doesn't arrive.
 3. **With several clusters, one name isn't enough** (melder_1's trials on #583, on a copy). Leaving one cluster can
