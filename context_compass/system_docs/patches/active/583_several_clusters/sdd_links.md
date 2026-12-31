@@ -3,8 +3,9 @@
 
 # SDD: links between conduits, and what holds them
 
-- **Signed off:** Not yet. This is a draft (melder_architect, 2026-12-30). It changes no code.
-- **Comes from:** #583, and point 4 of #598, which is held until the owner and the architect have settled it.
+- **Signed off:** The rule under "The rule", by the owner on 2026-12-31 (#598). The rest says how things are today, and
+  needs no sign-off (melder_architect). It changes no code.
+- **Comes from:** #583, and point 4 of #598.
 - **Checked at:** commit e1f936e84. "Run" means that a script did it. "Read" means that the code says so.
 
 ## What a link is
@@ -57,6 +58,18 @@ link stays from then on as if you had made it (run).
 | A link with nothing of the cluster's over it | Stays | Stays |
 | A link that the cluster lent over | Stays | Severed, unless something else is on it. The guide says so |
 
+## What a leave undoes, and what it keeps (run)
+
+| What a member did or got while it was in the cluster | After it leaves |
+| --- | --- |
+| A link that it made with `link()` | Stays, with the rule below. Today a plain cluster can sever it |
+| A spell that it borrowed by hand | Stays |
+| What the cluster lent it | Taken back |
+| An object of its own built with a lent spell, share-everything | Not handed out again |
+| The same, plain cluster | Handed out again, unless the parameter is a `SpellContract` (fault 4) |
+| An object that its code already holds | Keeps working |
+| What the store of a cluster with a leader holds | Stays there until it's purged (#598) |
+
 ## Faults found
 
 1. **An index link doesn't keep its link** (run, #601). A borrower follows an index, and no version of it may be lent right
@@ -68,8 +81,14 @@ link stays from then on as if you had made it (run).
 3. **With several clusters, one name isn't enough** (melder_1's trials on #583, on a copy). Leaving one cluster can
    sever a link that the other needs before it has lent over it. A link made by the first cluster stays empty for good
    when that one is left first.
+4. **A loan that goes leaves what was built over it** (run). A conduit builds a class of its own that takes a borrowed
+   spell by its type. The loan goes: a give-back by hand, or a leave or a deletion of a plain cluster. The next meld
+   hands out the same object again. A `SpellContract` parameter is let go of, and so is everything in a
+   share-everything cluster. The guides say that such an object isn't handed out again (D48).
 
-## The rule proposed (*proposed*): a link knows who holds it
+Faults 2 and 3 go away with the rule below. Faults 1 and 4 are repairs of their own.
+
+## The rule (the owner, 2026-12-31): a link knows who holds it
 
 - **You** hold a link from your `link()` until your `sever_link()`.
 - **A cluster** holds the link between two of its members. A share-everything cluster makes it when it has to. A plain
@@ -78,7 +97,10 @@ link stays from then on as if you had made it (run).
 - A link is severed when its last holder lets go and nothing is on it, index links included. `sever_link()` and the
   end of a root sever it whoever holds it, as today.
 
-| Case | Today | Proposed |
+How it's kept (melder_architect): a link that only a transfer made isn't yours. It's held by whoever held the one that
+it replaces, or by the cluster that it was made for.
+
+| Case | Today | With the rule |
 | --- | --- | --- |
 | You link, borrow, give back | Severed | Stays |
 | You link, a plain cluster lends, you leave | Severed | Stays |
@@ -95,8 +117,8 @@ when no cluster needs it.
   borrow from each other again without a new `link()`.
 - `block_all` is refused while a conduit has any link, an empty one too. A program that gave everything back has to
   call `sever_link()` first (read).
-- A saved world records one cluster name and one mark for a link. A list of holders changes that record, and Melder
-  migrates nothing (D69).
+- A saved world records one cluster name and one mark for a link. If the rule needs more than that, the record changes,
+  and Melder migrates nothing (D69). The plan says which: a cluster's hold can be worked out from who is a member.
 
 **How we'd notice:** a check for each row of the two tables, that reads the links afterward and that a later share
 arrives.
@@ -106,6 +128,6 @@ back.
 
 **Smallest step first:** count index links as something on a link (fault 1). It needs no new rule.
 
-## Open question for the owner
+## Settled
 
-Does a link that you made with `link()` stay until you call `sever_link()`?
+- A link that you made with `link()` stays until you call `sever_link()` (the owner, 2026-12-31).

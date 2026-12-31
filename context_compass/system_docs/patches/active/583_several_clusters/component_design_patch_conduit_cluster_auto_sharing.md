@@ -5,7 +5,7 @@
 
 - **Signed off:** Not yet. This is a draft. The owner agreed to the idea on 2026-12-30 (#583), and asked that it be
   tested before it's built. Lines marked (the owner) are what the owner said; lines marked (*proposed*) are the
-  architect's.
+  architect's. Row 10 and the link rule under the table are signed off (the owner, 2026-12-31, #598).
 - **Worked in:** Nothing yet.
 - **Comes from:** #583.
 - **Builds on:** `518_cluster_shares_all`.
@@ -29,12 +29,13 @@ finer tools on top, and joining one gives all of its tools at once.
 | 7 | Withdrawn (2026-12-30, with the plan of #598, as melder_1 reported it): an overlay lends a unique-per-cluster spell as any cluster does today. It's built in the borrower's own cluster with a leader, and refused without one. | *proposed* |
 | 8 | Leaving a cluster takes back only what that cluster brought. Nothing is let go from the store of the cluster with the leader: what it holds stays unless it is purged. | the owner, as melder_1 reported it, correcting an earlier report |
 | 9 | Two overlays that offer one interface raise at the next meld of a class that names none (D96). No overlay wins over another. | *proposed* |
+| 10 | A link that you made with `link()` stays until you call `sever_link()`. A cluster's hold on a link goes when the conduit leaves that cluster. | the owner |
 
-**A link that several clusters use** (*proposed*, the architect, 2026-12-30;
-held, and mapped out in `sdd_links.md`): every cluster that has both its ends in
-it holds the link, also before it has lent anything over it, and the last one to let go cuts it. It follows from row 8.
-*Why:* a link remembers one cluster today, so leaving that one leaves an empty link for good, and leaving the other can
-cut a link that is still needed (melder_1's trials on #583).
+**A link knows who holds it** (the owner, 2026-12-31; `sdd_links.md`): your `link()` holds it until your
+`sever_link()`, each cluster that has both its ends holds it, also before it has lent anything over it, and a
+borrow that had to make it holds it while something of it is on it. It's severed when the last holder lets go and
+nothing is on it. *Why:* a link remembers one cluster today, so leaving that one leaves an empty link for good, and
+leaving the other can cut a link that is still needed (melder_1's trials on #583).
 
 ## What was run
 
