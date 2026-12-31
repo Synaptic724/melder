@@ -534,6 +534,8 @@ link policies are honoured as they are. A conduit is in one cluster at most for 
 later (#583). Turned down: lending spell by spell, as today's cluster does. The price: links grow with the square
 of the members, and two members that may not start a link get nothing from each other. *Not built yet.*
 
+D100 (2026-12-31) changes it: sharing everything goes by the cluster's setting, by index unless set.
+
 ### D96. Meld catches a clash that sharing brought
 
 2026-12-30, #518. For Meld, ConduitWard.
@@ -574,6 +576,15 @@ the borrow, and a meld refuses a part that the borrower doesn't hold, unless the
 parameter is passed. Sharing stays explicit: a part held by its id stops counting when the lender notches it, and a
 shared index follows the notch. Turned down: enforcing only the block. The price: borrows and melds that went through
 before are refused now.
+
+### D100. A cluster chooses how it shares: by index or by spell id
+
+2026-12-31, #599. For ConduitCluster Auto-Sharing.
+
+By SpellIndex is the default: members follow the owner's versions, for a spell shared by hand and for sharing
+everything. A cluster made to share by spell id keeps the version shared, as borrowing by id does. It holds for the
+cluster's life and is saved. Turned down: one way for every cluster. The price: a second way to share, that behaves
+nearly the same for sharing everything. It changes D95. *Not built yet* (#599).
 
 ## Marks and checks
 

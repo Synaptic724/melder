@@ -3,8 +3,7 @@
 
 # Design patch: ConduitCluster Auto-Sharing, a shared index follows
 
-- **Signed off:** Not yet. This is a draft. The owner asked for it on 2026-12-30: a cluster shares chosen indexes and
-  everyone gets them, and sharing by index is enough, without spell ids.
+- **Signed off:** By the owner, 2026-12-31: the plan of #599, section 2, with the cluster's setting. Not built yet.
 - **Worked in:** nothing yet.
 - **The owner's direction since** (2026-12-31, #599 section 3; the plan is still to come): a cluster chooses how it
   shares, by index (the default) or by spell id, for shares by hand and for a cluster that shares everything. By id
@@ -19,8 +18,10 @@
 
 | Line | It says today | It will say |
 | --- | --- | --- |
-| Promises | nothing | A cluster that shares one spell shares its index: every member gets it, the ones there and the ones that join, and follows it. A version that is added comes too, and a notch changes what every member melds. |
-| Promises | nothing | Taking the share back, or leaving, takes the index and every version of it. |
+| Promises | nothing | A cluster has a setting for how it shares: by SpellIndex, the default, or by spell id. It holds for the cluster's life and is saved; a saved cluster without it loads as by index (D100). |
+| Promises | nothing | By index, a spell shared by hand is followed by every member, those there and those that join: a version that is added comes too, and a notch changes what they meld. Sharing everything borrows all by index. |
+| Promises | nothing | By spell id, members keep the version shared, and a version that isn't active stays inactive. Sharing everything borrows all by spell id. |
+| Promises | nothing | A member that joins later gets the same as the others. Stopping a share takes it all back. |
 | Always holds | nothing | A version that the lender blocks never comes (D90). While it's active, the member has nothing in its place, and the error says why. |
 
 **The owner's rule** (2026-12-31): a share by index gets the new version after a notch, a share by spell does too, and
@@ -30,8 +31,7 @@ only a share of an explicit spell id is refused after a notch to an id that wasn
 spell itself is refused too, against the rule. `add_and_share_spell` takes a spell: a member that had it is refused,
 against the rule, and one that joins after the notch gets the new version.
 
-**Stays:** the call that shares a spell. A cluster that shares everything borrows by index, as today, and doesn't add
-spell ids. The permissions, the blocks, the leader. Nothing on the meld path.
+**Stays:** the call that shares a spell. The permissions, the blocks, the leader. Nothing on the meld path.
 
 ## Its checks
 
