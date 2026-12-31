@@ -16,6 +16,8 @@
 - It judges the Book's borrowed classes that owe a check, for its root conduit, class by class, as a loan's first meld
   judges it (against its lender's Book), with incidents in a dynamic frame. It raises nothing. Only compiled classes are
   judged: one that waits to recompile (during a load, or after a notch with `validate=False`) is left to its meld.
+- A loan is judged on arrival only when the borrower also holds everything it is built on; otherwise its first meld
+  judges it and a check of the borrower reports it, as before. So no behaviour changes.
 
 ## Interface and failure modes
 No new public call. A refused loan shows at its meld and in the incidents, not as an error of the borrow.
