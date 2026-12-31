@@ -263,6 +263,11 @@ assert owner.meld("ClusterBus") is member.meld("ClusterBus")
 
 Link first; elect the owner/leader before additional members join. A cluster name without the links/leader is not working shared storage. [CLUSTER]
 
+A cluster shares by SpellIndex unless made with `create_cluster(name, share_by="spell_ids")`. What it shares by itself
+carries new versions, later binds, blocks and transfers in either setting. A spell shared by hand with
+`add_and_share_spell` follows its index too, or stays on the version shared under spell ids.
+`remove_and_strip_spell` takes the whole share back.
+
 `create_cluster(name, share_everything=True)` needs neither links nor marked spells: a join links the members and
 shares everything each one owns, later binds too, and a leave takes it back. A borrowed second provider for a parameter
 that names none makes that class's next meld raise until it names one with a `SpellMap`. To keep a spell in, block it;

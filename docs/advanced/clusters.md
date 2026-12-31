@@ -26,6 +26,24 @@ refused until it holds the parts. See
 The final assertion checks that both members resolve the **same bus object**.
 Use that identity check when adapting the pattern, not merely the membership list.
 
+## Share by index or by spell id
+
+A cluster shares by SpellIndex unless you ask for spell ids:
+
+```python
+cloud.create_cluster("team")                          # members follow every new version
+cloud.create_cluster("pinned", share_by="spell_ids")  # members keep the version they got
+```
+
+The setting holds for the cluster's life, and a saved world keeps it.
+
+- What a cluster shares by itself, its members' `unique_per_conduit_cluster` spells or everything, carries every
+  change in either setting: a new version, a later bind, a block, a transfer.
+- A spell shared by hand with `add_and_share_spell` follows its index too, for members there and later joiners. In a
+  cluster that shares by spell id, members keep the version shared, and can't meld it once the owner notches away.
+- `remove_and_strip_spell` takes a hand share back from everybody. A member that still needs the spell borrows it
+  itself.
+
 ## Share everything the members have
 
 A cluster made with `share_everything=True` needs no links and no marked spells: each member gets every spell that each
@@ -37,8 +55,9 @@ cloud.add_conduit_to_cluster(orders, "team")
 cloud.add_conduit_to_cluster(billing, "team")   # each now melds what the other owns
 ```
 
-A join links the newcomer with each member, in a direction that both link policies allow, and borrows all by index both
-ways, so late binds, notches, transfers and [blocks](../intermediate/permissions.md) work as they do with borrow all.
+A join links the newcomer with each member, in a direction that both link policies allow, and borrows all both ways, by
+index or by spell id as the cluster is set, so late binds, notches, transfers and
+[blocks](../intermediate/permissions.md) work as they do with borrow all.
 What you linked or borrowed by hand stays yours.
 
 - Two members that can't be linked, such as two `inbound_only` ones, get nothing of each other. The join still adds the

@@ -586,7 +586,7 @@ everything. A cluster made to share by spell id keeps the version shared, as bor
 cluster's life and is saved. What a cluster shares by itself carries every change in either setting; only a spell
 shared by hand by its id stays on its version. A plain borrow, handed the spell or its id, keeps that version: without
 sharing the index there are no updates. Turned down: one way for every cluster. The price: a second way to share, that behaves
-nearly the same for sharing everything. It changes D95. *Not built yet* (#599).
+nearly the same for sharing everything. It changes D95. Built in 0.2.8409 (#599).
 
 ## Marks and checks
 
