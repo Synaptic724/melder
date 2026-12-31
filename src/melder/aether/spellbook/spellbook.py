@@ -2090,6 +2090,7 @@ class Spellbook(Cleanable):
             self._register_spell_with_risk_manager(self._conduit._id, spell)
 
         self._mark_for_change(arrived=[spell])
+        self._judge_loans_after_commit()
 
     def _inactivate_contract_spell(self, conduit_id: str, spell_id: str) -> None:
         """
@@ -3656,6 +3657,7 @@ class Spellbook(Cleanable):
         self._try_update_staged_contract_keys(conduit_id)
         if self._conjured and self._conduit is not None:
             self._register_spell_with_risk_manager(self._conduit._id, spell)
+        self._judge_loans_after_commit()
 
     def _add_inactive_contracted_spell(self, spell: Spell, conduit_id: str) -> None:
         """
@@ -10981,7 +10983,8 @@ class Spellbook(Cleanable):
                 self._whitelist_all_spells = False
 
     @contextmanager
-    def _check_window(self, *, beside_binds: bool = False) -> Generator[None, None, None]:
+    def _check_window(self, *, beside_binds: bool = False,
+                      lender_spellbook_ids: Tuple[str, ...] = ()) -> Generator[None, None, None]:
         """
         Internal
 
@@ -10999,9 +11002,13 @@ class Spellbook(Cleanable):
             - Otherwise admits `VALIDATE`, waiting for the Book like any change, and ends it on every way out.
             - A check claims the Book exclusively; with `beside_binds`, a late bind's compile claims only the Book's
               check scope, so binds, staging and index moves go on and only a check waits.
+            - With `lender_spellbook_ids`, as when borrowed classes are judged (GitHub #592), each of those Books is
+              claimed shared as well, so that its changes wait.
+            - Ends by the request it opened, so a Book torn down meanwhile still releases its claims.
 
         Args:
             beside_binds: True for a late bind's compile.
+            lender_spellbook_ids: Books whose classes are judged and whose changes must wait.
 
         Returns:
             Generator[None, None, None]: The held window.
@@ -11016,18 +11023,66 @@ class Spellbook(Cleanable):
             yield
             return
         mediator = self._get_required_transaction_mediator()
-        mediator.start_transaction(
+        request_id = mediator.start_transaction(
             identity=self._transaction_identity,
             transaction_type=ChangeTransactionType.VALIDATE,
-            metadata={"spellbook_id": self._id, "origin_surface": "spellbook.check", "beside_binds": beside_binds},
-        )
+            metadata={"spellbook_id": self._id, "origin_surface": "spellbook.check", "beside_binds": beside_binds,
+                      "lender_spellbook_ids": lender_spellbook_ids},
+        ).request.request_id
+        failed = True
         try:
             yield
+            failed = False
         finally:
-            mediator.end_transaction_for_identity(
-                identity=self._transaction_identity,
-                transaction_type=ChangeTransactionType.VALIDATE,
+            mediator.end_transaction_by_request_id(
+                request_id, expected_type=ChangeTransactionType.VALIDATE, success=not failed,
             )
+
+    def _judge_loans_after_commit(self) -> None:
+        """
+        Internal
+
+        Have the borrowed classes this Book owes a check judged once the change that lent them has committed
+        (GitHub #592).
+
+        Contract:
+            - Only after conjure, which judges everything it holds, and only where the Book can change.
+            - Registers `_judge_loans` on the calling thread's open session, once for each Book, to run after the root
+              session commits and releases its claims. Without one, as when a lender lends what it late-bound, the
+              lender's ward runs `_judge_loans` itself once it has lent.
+
+        Returns:
+            None.
+
+        Threading:
+            Called by the lender's ward under its locks, so it judges nothing here.
+        """
+        if not self._conjured or not self._changes_possible():
+            return
+        session = self._get_required_transaction_mediator().get_active_session()
+        if session is not None:
+            session.register_after_release(f"loans:{self._id}", self._judge_loans)
+
+    def _judge_loans(self) -> None:
+        """
+        Internal
+
+        Judge the borrowed classes of this Book that owe a check, for its root conduit (GitHub #592).
+
+        Contract:
+            - Nothing to do once this Book or its root conduit has ended.
+
+        Returns:
+            None.
+
+        Threading:
+            Called with no claim and no lock of the lender's held.
+        """
+        with self._lock:
+            if self._cleaned or self._conduit is None:
+                return
+            conduit = self._conduit
+        conduit._judge_loans()
 
     def _changes_possible(self) -> bool:
         """

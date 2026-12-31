@@ -3485,6 +3485,11 @@ class ConduitWard(Cleanable):
                     )
             if not borrower_ward._cleaned:
                 borrower_ward._emit_contract_record(contract)
+        # A lender's late bind lends with no session open, so no commit runs the borrowers' judging: run it here (#592).
+        if self._conduit._spellbook._get_required_transaction_mediator().get_active_session() is None:
+            for _contract, borrower_ward in borrowers:
+                if not borrower_ward._cleaned:
+                    borrower_ward._conduit._spellbook._judge_loans()
         return refused
 
     def _lend_moved_to_borrowers_of_all(self, index: SpellIndex, dependencies: Collection[str]) -> None:

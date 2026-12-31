@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 15cc1c9f971ad70bc477261b18b0e26c446fbc5a03a3f729846f62c335439e10
+SOURCE FINGERPRINT: 5267dbc6dbc29e8c16ea5ba2558cd171c5d390a6260e175df42e20d6f639895a
 FILE COUNT: 609
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: e39e3b726bac3db5dda50560ccca806062796c2ba97fc0c0a2bc625f93b35999
+CONTENT SHA256: b32ed2cabc881406ec0252ff073a64da9122b4fb74b879e9f3f6d6d6cc5bc62d
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8397"
+__version__ = "0.2.8398"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -22524,7 +22524,7 @@ END FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transa
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/validate_transaction_strategy.py
-CONTENT SHA256: 6202ca095d4113573ae422abdd3007de06ae6d47a2bd3aa38dc31e691e613402
+CONTENT SHA256: c8857f870d4fffb5a9acde26558429faa210f17015fd89b104df52b77a50d88e
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Dict, Optional
@@ -22564,6 +22564,8 @@ class ValidateTransactionStrategy(TransactionStrategy):
         - A check also claims the Book's check scope EXCLUSIVE, and a late bind's compile (`beside_binds` in the
           metadata) claims only that scope, SHARED: a check and a compile wait for each other, while binds, staging and
           index moves go on beside a compile.
+        - The judging of borrowed classes also claims each lender's Book SHARED (`lender_spellbook_ids`), so that the
+          lender's changes wait for it and two borrowers of one lender run side by side (GitHub #592).
         - No conduit, ward or cluster scope is claimed: a check changes verdicts and reasons, not the wiring.
         - Melds take no transaction: the check holds each class as a meld does while it judges it.
         - Envelope-only: the check runs inside the held window; this strategy never reaches into the Spellbook runtime.
@@ -22607,13 +22609,14 @@ class ValidateTransactionStrategy(TransactionStrategy):
             - A check claims the owning spellbook and its check scope, both EXCLUSIVE.
             - With `beside_binds`, claims only the check scope, SHARED, and names no spellbook on the request: a named
               one would add an exclusive claim on the Book.
+            - Each Book in `lender_spellbook_ids` other than this one is claimed SHARED.
             - Claims nothing else and hashes nothing.
 
         Args:
             transaction_manager: The change-control transaction manager, which makes the scope key.
             devops_information_registry: Not used by a check.
             identity: The Book's DevOps identity, the submitter.
-            metadata: The caller's metadata; `spellbook_id` and `beside_binds` are read.
+            metadata: The caller's metadata; `spellbook_id`, `beside_binds` and `lender_spellbook_ids` are read.
 
         Returns:
             Dict[str, object]: The request inputs.
@@ -22632,6 +22635,11 @@ class ValidateTransactionStrategy(TransactionStrategy):
             claims = {transaction_manager.make_scope_key_spellbook(spellbook_id): ClaimMode.EXCLUSIVE,
                       check_scope: ClaimMode.EXCLUSIVE}
             claimed_book = spellbook_id
+        lender_ids = metadata.get("lender_spellbook_ids")
+        if isinstance(lender_ids, tuple):
+            for lender_id in lender_ids:
+                if lender_id != spellbook_id:
+                    claims[transaction_manager.make_scope_key_spellbook(lender_id)] = ClaimMode.SHARED
 
         normalized_metadata = dict(metadata)
         normalized_metadata["transaction_identity"] = identity.describe()
@@ -23336,7 +23344,7 @@ END FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transa
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_mediator.py
-CONTENT SHA256: a730265ec047d6022b8fea579f15a1faf5914c91451d25c59d70ecd226be6429
+CONTENT SHA256: 6c8b251d5d5d9dbd32fb641ef756640ef7f8b32dddb864d07762f1ddb9e6a0e0
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -24253,13 +24261,17 @@ class TransactionMediator(Cleanable):
         remaining_depth = session.leave()
         if remaining_depth > 0:
             return session
+        after_release: List[Callable[[], None]] = []
         try:
-            self._finalize_root_session(session)
+            after_release = self._finalize_root_session(session)
         finally:
             with self._lock:
                 self._unregister_transaction_session_locked(request_id)
                 self._sessions_by_request_id.pop(request_id, None)
                 self._wait_condition.notify_all()
+        # Only a committed root has any: they run with its claims released and its session gone (GitHub #592).
+        for callback in after_release:
+            callback()
         return session
 
     def end_frame(self, *, success: bool = True) -> TransactionSession:
@@ -24288,13 +24300,17 @@ class TransactionMediator(Cleanable):
         remaining_depth = session.leave()
         if remaining_depth > 0:
             return session
+        after_release: List[Callable[[], None]] = []
         try:
-            self._finalize_root_session(session)
+            after_release = self._finalize_root_session(session)
         finally:
             with self._lock:
                 self._unregister_transaction_session_locked(request_id)
                 self._sessions_by_request_id.pop(request_id, None)
                 self._wait_condition.notify_all()
+        # Only a committed root has any: they run with its claims released and its session gone (GitHub #592).
+        for callback in after_release:
+            callback()
         return session
 
     def mark_active_session_abort_only(
@@ -24408,7 +24424,7 @@ class TransactionMediator(Cleanable):
                 "request_ids": tuple(sorted(self._sessions_by_request_id.keys())),
             }
 
-    def _finalize_root_session(self, session: TransactionSession) -> None:
+    def _finalize_root_session(self, session: TransactionSession) -> List[Callable[[], None]]:
         """
         Commit or abort one root session through the existing orchestrator path.
 
@@ -24434,6 +24450,10 @@ class TransactionMediator(Cleanable):
             - A record-write failure propagates (the mediator holds no logger,
               and a silent loss would break the one-record-per-end law); with
               an error already in flight it chains over it, as `on_end`'s does.
+
+        Returns:
+            List[Callable[[], None]]: What the session registered to run after its claims' release, for a committed
+            root only (GitHub #592); the caller runs it once the session is unregistered. Empty otherwise.
         """
         # Holds until a branch completes: an exit that raises before that is a failed change.
         outcome = ChangeRecord.OUTCOME_FAILED
@@ -24447,7 +24467,7 @@ class TransactionMediator(Cleanable):
                     embargo_manager=self._embargo_manager,
                 )
                 outcome = ChangeRecord.OUTCOME_ABORTED
-                return
+                return []
 
             session.mark_committing()
             try:
@@ -24478,6 +24498,7 @@ class TransactionMediator(Cleanable):
             finally:
                 # Runs even when on_end raises: every root end of a change leaves its record.
                 self._write_change_record(session, outcome)
+        return session.take_after_release()
 
     def _write_change_record(self, session: TransactionSession, outcome: str) -> None:
         """
@@ -24991,12 +25012,13 @@ END FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transa
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_session.py
-CONTENT SHA256: 216e361858b3e25f4509ff9db88c479af7ac40412b502d6a907811cd79f418bc
+CONTENT SHA256: d934422b9d34dec890aa6638f859092e036c024ce6cbd281393bff572ceca1c5
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
 from typing import (
     Callable,
+    Dict,
     Iterable,
     List,
     Optional,
@@ -25104,6 +25126,7 @@ class TransactionSession(Cleanable):
         "_commit_hooks",
         "_abort_hooks",
         "_rollback_actions",
+        "_after_release",
     ]
 
     def __init__(
@@ -25159,6 +25182,8 @@ class TransactionSession(Cleanable):
         self._commit_hooks: List[Callable[[ChangeControlStagedMutation], None]] = []
         self._abort_hooks: List[Callable[[ChangeControlStagedMutation], None]] = []
         self._rollback_actions: List[Callable[[], object]] = []
+        # What runs once this session has committed and released its claims, one per key (GitHub #592).
+        self._after_release: Dict[str, Callable[[], None]] = {}
 
     def cleanup(self) -> None:
         """
@@ -25184,6 +25209,7 @@ class TransactionSession(Cleanable):
             self._commit_hooks.clear()
             self._abort_hooks.clear()
             self._rollback_actions.clear()
+            self._after_release.clear()
             del self._request
             del self._staged
             del self._submitter_identity
@@ -25197,6 +25223,7 @@ class TransactionSession(Cleanable):
             del self._commit_hooks
             del self._abort_hooks
             del self._rollback_actions
+            del self._after_release
         del self._lock
 
     @property
@@ -25473,6 +25500,51 @@ class TransactionSession(Cleanable):
         
         with self._lock:
             self._rollback_actions.append(fn)
+
+    def register_after_release(self, key: str, fn: Callable[[], None]) -> None:
+        """
+        Register one callback that runs after this session commits and releases its claims (GitHub #592).
+
+        Contract:
+            - One callback for each key: a later one under the same key is dropped, so a change that touches one Book
+              many times has it judged once.
+            - A session that aborts runs none of them.
+
+        Args:
+            key: What the callback is for, such as the loans of one Book.
+            fn: Callable with no arguments.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: If the session is cleaned.
+
+        Threading:
+            Holds the session lock while it stores the callback.
+        """
+        self.check_cleaned()
+        with self._lock:
+            self._after_release.setdefault(key, fn)
+
+    def take_after_release(self) -> List[Callable[[], None]]:
+        """
+        Return the callbacks registered for after the claims' release, and forget them.
+
+        Returns:
+            List[Callable[[], None]]: In the order they were registered.
+
+        Raises:
+            RuntimeError: If the session is cleaned.
+
+        Threading:
+            Holds the session lock while it takes them.
+        """
+        self.check_cleaned()
+        with self._lock:
+            callbacks = list(self._after_release.values())
+            self._after_release.clear()
+        return callbacks
 
     def run_commit_pipeline(self) -> None:
         """
@@ -49688,7 +49760,7 @@ END FILE: src/melder/aether/aetheric_mediator/unwind_conflict_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit.py
-CONTENT SHA256: 1587fe153b6a2d3e2bc01d1195e86a1f5bc8f47c9fcb5129b5292bc9251bc8ce
+CONTENT SHA256: a2c5eb22e558d22794783f570ddbe7c4f77396f83d86261232342d3dc997655b
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -49699,6 +49771,7 @@ from contextlib import contextmanager
 from types import ModuleType, TracebackType
 from typing import (
     TYPE_CHECKING,
+    FrozenSet,
     Optional,
     Union,
     Any,
@@ -49754,9 +49827,11 @@ from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status impor
 from melder.aether.aetheric_frame.dev_ops.risk_manager.risk_manager import RiskManager
 from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
 from melder.utilities.custom_exceptions.meld_execution_error import MeldExecutionError
+from melder.utilities.custom_exceptions.phase_execution_error import PhaseExecutionError
 from melder.utilities.synchronization.creation_gate import CreationGate
 if TYPE_CHECKING:
     from melder.nexus.nexus import Nexus
+    from melder.utilities.synchronization.running_checks import RunningChecks
     from melder.aether.spellbook.spell_compiler.system.system_diagnostic import SystemDiagnostic
     from melder.aether.aetheric_frame.aetheric_frame import AethericFrame
     from melder.aether.aetheric_frame.conduit_cloud import ConduitCloud
@@ -57476,6 +57551,153 @@ class Conduit(Cleanable):
 
         return spell_system_states.get_conduit_resolution_state(conduit_id)
 
+    def _judge_loans(self) -> None:
+        """
+        Internal
+
+        Judge the classes this root's Book borrowed and has no valid verdict for, each as its first meld would, so that
+        a loan nobody melded doesn't keep the Book's flag up (GitHub #592).
+
+        Contract:
+            - Only borrowed classes: the Book's own are judged by its binds, melds and checks.
+            - Only a class that is compiled, with what it is built on, all of which this Book holds. Judging compiles no
+              structure, so a class that a change left to recompile, as during a load or after a notch with
+              `validate=False`, is judged by its first meld. So is a class built with a part that only its lender has:
+              a check of this Book judges that against this Book, and reports it as before.
+            - Each class runs what a meld of it runs before it builds (`Meld._ensure_lineage_resolvable`, and for a
+              class that owes a deferred compile, that lane and the gate once more), so its verdict is the one a meld
+              would publish, judged against its lender's Book. Nothing is built.
+            - Dependencies first, under this Book held as a check holds it and each lender's Book shared, so that a
+              change of either waits. A cleanup or a shutdown, which take no transaction, waits for it as for a check.
+            - Raises nothing for a class that fails: a refusal is recorded as a meld records it (the reasons, and in a
+              dynamic frame the incident) and the class's meld raises it; a pass that fails is logged and the class
+              stays owed; a class that leaves the Book meanwhile is left alone, as is one whose lender's Book isn't
+              held because it moved there while this call waited.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: When the mediator can't admit the window within its wait, or a loan that is still held fails
+                with an error that judging doesn't explain.
+
+        Threading:
+            Called with no claim and no lock held, after the change that lent has committed.
+        """
+        if self._cleaned:
+            return
+        spellbook = self._spellbook
+        # Read once: a shutdown can end this Book while the window waits to be admitted.
+        running_checks = spellbook._aetheric_frame._running_checks
+        lenders = self._lenders_of_owed_loans(spellbook, running_checks)
+        if not lenders:
+            return
+        with spellbook._check_window(lender_spellbook_ids=tuple(sorted(lenders))):
+            self._judge_owed_loans(spellbook, running_checks, lenders)
+
+    def _lenders_of_owed_loans(self, spellbook: Spellbook, running_checks: RunningChecks) -> FrozenSet[str]:
+        """
+        Internal
+
+        Name the Books whose classes this root's Book borrowed and owes a check, read where no cleanup takes one.
+
+        Args:
+            spellbook: This conduit's Book.
+            running_checks: The frame's running checks, read before a shutdown could end the Book.
+
+        Returns:
+            FrozenSet[str]: The lenders' Book ids; empty when nothing is owed or this root has ended.
+
+        Threading:
+            Counted as a running check while it reads, so a cleanup of a loan waits (GitHub #391).
+        """
+        with running_checks.registered(whole_book=True):
+            if self._cleaned:
+                return frozenset()
+            return frozenset(
+                spell._spellbook._id
+                for spell in self._classes_owed_a_check(spellbook, self._id, borrowed_only=True)
+                if spell._spellbook is not None
+            )
+
+    def _judge_owed_loans(self, spellbook: Spellbook, running_checks: RunningChecks,
+                          lenders: FrozenSet[str]) -> None:
+        """
+        Internal
+
+        Judge the owed loans of the held lenders, what each is built on first.
+
+        Args:
+            spellbook: This conduit's Book.
+            running_checks: The frame's running checks.
+            lenders: The ids of the lenders' Books that the caller's window holds.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError, AttributeError: As `_judge_loan` raises.
+
+        Threading:
+            The caller holds the window; counted as a running check, so that a cleanup waits.
+        """
+        with running_checks.registered(whole_book=True):
+            if self._cleaned:
+                return
+            # Read anew: what left the Book while the window waited isn't judged.
+            loans = self._classes_owed_a_check(spellbook, self._id, borrowed_only=True)
+            for spell in self._in_dependency_order(loans):
+                lender = spell._spellbook
+                if lender is not None and lender._id in lenders:
+                    self._judge_loan(spellbook, spell)
+
+    def _judge_loan(self, spellbook: Spellbook, spell: Spell) -> None:
+        """
+        Internal
+
+        Run what a meld of a borrowed class runs before it builds it, and keep every failure to its verdict.
+
+        Args:
+            spellbook: This conduit's Book.
+            spell: The borrowed class.
+
+        Returns:
+            None.
+
+        Raises:
+            AttributeError, RuntimeError: When judging fails while the class is still held.
+
+        Threading:
+            The caller holds the window and the running check of `_judge_loans`; the meld's gates take the class's own
+            holds.
+        """
+        # A shutdown of this root takes no transaction, and ends the Book that the loans are read from.
+        if self._cleaned or spell.cleaned or spellbook._spell_id_pool.get(spell.spell_id) is not spell:
+            return
+        try:
+            if not self._meld._ready_to_judge(spell, spellbook):
+                return
+            self._meld._ensure_lineage_resolvable(spell)
+            if spell.resolution_required:
+                # The deferred compile publishes no verdict: the gate does, as at the class's second meld.
+                self._meld._ensure_runtime_resolution_ready(spell)
+                self._meld._ensure_lineage_resolvable(spell)
+        except SpellbookValidationError:
+            # Recorded as a first meld records it; the class's meld raises it.
+            return
+        except PhaseExecutionError as error:
+            self._logger.warning(
+                f"A borrowed class couldn't be judged; its first meld judges it: {error}", "_judge_loan",
+            )
+        except MeldExecutionError as error:
+            # Another thread's late bind hasn't finished: it marks what takes it once it has.
+            if not error.late_bind_open:
+                raise
+        except (AttributeError, RuntimeError):
+            # A shutdown or a cut link takes no transaction: a root that ended or a class that left is owed nothing.
+            if not self._cleaned and not spell.cleaned and spellbook._spell_id_pool.get(spell.spell_id) is spell:
+                raise
+
     def _check_what_stays(self, spellbook: Spellbook, conduit_id: str, refresh_structural: bool) -> None:
         """
         Internal
@@ -57657,7 +57879,8 @@ class Conduit(Cleanable):
             refusal.add_note(f"Also refused, for what they are built on: {', '.join(dependents)}.")
         return refusal
 
-    def _classes_owed_a_check(self, spellbook: Spellbook, conduit_id: str) -> List[Spell]:
+    def _classes_owed_a_check(self, spellbook: Spellbook, conduit_id: str, *,
+                              borrowed_only: bool = False) -> List[Spell]:
         """
         Internal
 
@@ -57666,6 +57889,7 @@ class Conduit(Cleanable):
         Args:
             spellbook: This conduit's Book.
             conduit_id: The root conduit whose verdicts are read.
+            borrowed_only: True to leave out the classes this Book owns.
 
         Returns:
             List[Spell]: The active, resolvable classes that a change marked or a check refused, apart from those
@@ -57681,6 +57905,8 @@ class Conduit(Cleanable):
             if spell.cleaned or not spell.resolvable or spell.spell_index.selected_spell_id != spell.spell_id:
                 continue
             if late_binding and late_binding.get(spell.spell_id, this_thread) != this_thread:
+                continue
+            if borrowed_only and spell._spellbook is spellbook:
                 continue
             state = spell.system_state
             # Either level of the conduit's verdicts that isn't valid keeps the Book's flag up, whichever a meld
@@ -62077,7 +62303,7 @@ END FILE: src/melder/aether/conduit/conduit_state/conduit_state.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/conduit_ward.py
-CONTENT SHA256: 16b7027441fbe7737d47c5b6ef18270e527056c4ebe73b468fb5da0f5bc7ac70
+CONTENT SHA256: 01932c6803080d960f2208f5ae10bc79f40ed63ee2306cddeb10d1cbd8885e4d
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -65567,6 +65793,11 @@ class ConduitWard(Cleanable):
                     )
             if not borrower_ward._cleaned:
                 borrower_ward._emit_contract_record(contract)
+        # A lender's late bind lends with no session open, so no commit runs the borrowers' judging: run it here (#592).
+        if self._conduit._spellbook._get_required_transaction_mediator().get_active_session() is None:
+            for _contract, borrower_ward in borrowers:
+                if not borrower_ward._cleaned:
+                    borrower_ward._conduit._spellbook._judge_loans()
         return refused
 
     def _lend_moved_to_borrowers_of_all(self, index: SpellIndex, dependencies: Collection[str]) -> None:
@@ -80913,7 +81144,7 @@ END FILE: src/melder/aether/conduit/meld/creation_context/creation_context_rebui
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/meld.py
-CONTENT SHA256: 3bca61782c60368455e7c4d5182c5127e384dd812882876a286c107000c4b273
+CONTENT SHA256: c573cfdcd554ad79d397b0100606c35c1568d5f0d5b21f67531d416cd80007c4
 SOURCE ENCODING: utf-8
 ================================================================================
 from abc import ABC, abstractmethod
@@ -82689,6 +82920,47 @@ class Meld(Cleanable, ABC):
                 if self._is_stale(dependency):
                     self._refresh_dependency_structure(dependency, spell)
                 pending.append(dependency)
+
+    def _ready_to_judge(self, spell: Spell, holder: Spellbook) -> bool:
+        """
+        Report whether a borrowed class can be judged as it arrives: a meld of it would compile no structure, and the
+        borrowing Book holds everything it is built on, so that a check of that Book judges it as a meld does
+        (GitHub #592).
+
+        Contract:
+            - True only when the class's structure is valid and every planned dependency, at any depth, is current
+              (`_is_stale`) and held by `holder`.
+            - Reads states, topology and `holder`'s spells; compiles and refreshes nothing.
+
+        Args:
+            spell: The borrowed class.
+            holder: The borrowing Book.
+
+        Returns:
+            bool: True when the class can be judged now.
+
+        Raises:
+            RuntimeError: When the class has a recorded topology but no Book to resolve it through.
+
+        Threading:
+            Holds no lock while walking; a topology read takes the registry lock for the read only.
+        """
+        state = spell.system_state
+        if state is None or state.validity is not SpellValidity.valid:
+            return False
+        spellbook = spell._spellbook
+        spell_system_states = spell._spell_system_states
+        visited = {spell.spell_id}
+        pending = [spell]
+        while pending:
+            for dependency in self._iter_planned_dependencies(pending.pop(), spellbook, spell_system_states):
+                if dependency.spell_id in visited:
+                    continue
+                if self._is_stale(dependency) or dependency.spell_id not in holder._spell_id_pool:
+                    return False
+                visited.add(dependency.spell_id)
+                pending.append(dependency)
+        return True
 
     def _refuse_planned_late_binds(self, spell: Spell) -> None:
         """
@@ -155481,7 +155753,7 @@ END FILE: src/melder/aether/spellbook/spellbinder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook.py
-CONTENT SHA256: f82d58ea41d1b04aad43786455ddb212f694473bba03ef886975d1bc4a7e0b1e
+CONTENT SHA256: bb2ad144d07b46f32bdb42c62ef58bb73f1a94df41660344706accfe1966937c
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -157576,6 +157848,7 @@ class Spellbook(Cleanable):
             self._register_spell_with_risk_manager(self._conduit._id, spell)
 
         self._mark_for_change(arrived=[spell])
+        self._judge_loans_after_commit()
 
     def _inactivate_contract_spell(self, conduit_id: str, spell_id: str) -> None:
         """
@@ -159142,6 +159415,7 @@ class Spellbook(Cleanable):
         self._try_update_staged_contract_keys(conduit_id)
         if self._conjured and self._conduit is not None:
             self._register_spell_with_risk_manager(self._conduit._id, spell)
+        self._judge_loans_after_commit()
 
     def _add_inactive_contracted_spell(self, spell: Spell, conduit_id: str) -> None:
         """
@@ -166467,7 +166741,8 @@ class Spellbook(Cleanable):
                 self._whitelist_all_spells = False
 
     @contextmanager
-    def _check_window(self, *, beside_binds: bool = False) -> Generator[None, None, None]:
+    def _check_window(self, *, beside_binds: bool = False,
+                      lender_spellbook_ids: Tuple[str, ...] = ()) -> Generator[None, None, None]:
         """
         Internal
 
@@ -166485,9 +166760,13 @@ class Spellbook(Cleanable):
             - Otherwise admits `VALIDATE`, waiting for the Book like any change, and ends it on every way out.
             - A check claims the Book exclusively; with `beside_binds`, a late bind's compile claims only the Book's
               check scope, so binds, staging and index moves go on and only a check waits.
+            - With `lender_spellbook_ids`, as when borrowed classes are judged (GitHub #592), each of those Books is
+              claimed shared as well, so that its changes wait.
+            - Ends by the request it opened, so a Book torn down meanwhile still releases its claims.
 
         Args:
             beside_binds: True for a late bind's compile.
+            lender_spellbook_ids: Books whose classes are judged and whose changes must wait.
 
         Returns:
             Generator[None, None, None]: The held window.
@@ -166502,18 +166781,66 @@ class Spellbook(Cleanable):
             yield
             return
         mediator = self._get_required_transaction_mediator()
-        mediator.start_transaction(
+        request_id = mediator.start_transaction(
             identity=self._transaction_identity,
             transaction_type=ChangeTransactionType.VALIDATE,
-            metadata={"spellbook_id": self._id, "origin_surface": "spellbook.check", "beside_binds": beside_binds},
-        )
+            metadata={"spellbook_id": self._id, "origin_surface": "spellbook.check", "beside_binds": beside_binds,
+                      "lender_spellbook_ids": lender_spellbook_ids},
+        ).request.request_id
+        failed = True
         try:
             yield
+            failed = False
         finally:
-            mediator.end_transaction_for_identity(
-                identity=self._transaction_identity,
-                transaction_type=ChangeTransactionType.VALIDATE,
+            mediator.end_transaction_by_request_id(
+                request_id, expected_type=ChangeTransactionType.VALIDATE, success=not failed,
             )
+
+    def _judge_loans_after_commit(self) -> None:
+        """
+        Internal
+
+        Have the borrowed classes this Book owes a check judged once the change that lent them has committed
+        (GitHub #592).
+
+        Contract:
+            - Only after conjure, which judges everything it holds, and only where the Book can change.
+            - Registers `_judge_loans` on the calling thread's open session, once for each Book, to run after the root
+              session commits and releases its claims. Without one, as when a lender lends what it late-bound, the
+              lender's ward runs `_judge_loans` itself once it has lent.
+
+        Returns:
+            None.
+
+        Threading:
+            Called by the lender's ward under its locks, so it judges nothing here.
+        """
+        if not self._conjured or not self._changes_possible():
+            return
+        session = self._get_required_transaction_mediator().get_active_session()
+        if session is not None:
+            session.register_after_release(f"loans:{self._id}", self._judge_loans)
+
+    def _judge_loans(self) -> None:
+        """
+        Internal
+
+        Judge the borrowed classes of this Book that owe a check, for its root conduit (GitHub #592).
+
+        Contract:
+            - Nothing to do once this Book or its root conduit has ended.
+
+        Returns:
+            None.
+
+        Threading:
+            Called with no claim and no lock of the lender's held.
+        """
+        with self._lock:
+            if self._cleaned or self._conduit is None:
+                return
+            conduit = self._conduit
+        conduit._judge_loans()
 
     def _changes_possible(self) -> bool:
         """

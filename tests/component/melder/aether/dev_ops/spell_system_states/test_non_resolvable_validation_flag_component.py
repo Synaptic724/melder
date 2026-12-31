@@ -269,10 +269,8 @@ def test_component_notch_to_a_definition_and_back_moves_the_flag(gate_entries: D
         root.cleanup()
 
 
-def test_component_borrower_revalidates_a_version_it_gets_back_after_a_repeat_notch(
-        gate_entries: Dict[str, int],
-) -> None:
-    """A borrower that gets v1 back after notching to an already-compiled definition revalidates it at its next meld."""
+def test_component_borrower_revalidates_a_version_it_gets_back_after_a_repeat_notch() -> None:
+    """A borrower that gets v1 back after notching to an already-compiled definition revalidates it at the notch."""
     lender_book = _book("nonres-borrower", dynamic=True)
     borrower_book = _book("nonres-borrower", dynamic=True, configure=False)
     widget_id = lender_book.bind(spell=Widget, spellframe="widgets", binding_name="widget", existence="many",
@@ -298,16 +296,15 @@ def test_component_borrower_revalidates_a_version_it_gets_back_after_a_repeat_no
 
         # At a notch commit only a member never compiled runs phases 1-4, so this second notch to the definition
         # leaves the lineage gated; the notch back then publishes no gate event, and the borrower gets v1 back by
-        # reactivation, which never re-registers it with RiskManager. The re-published validity raises its flag.
+        # reactivation, which never re-registers it with RiskManager. The re-published validity raises its flag, and
+        # the loan is judged once the notch has committed, which lowers it again (GitHub #592).
         lender.notch_spell(spell_index=index, spell=lender_book._inactive_spells[definition_id])
         assert borrower_book._spellbook_validation_required is False
         lender.notch_spell(spell_index=index, spell=lender_book._inactive_spells[widget_id])
-        assert borrower_book._spellbook_validation_required is True
-        gate_entries["count"] = 0
-        assert borrower.meld(spell_id=widget_id).built is True
-        assert gate_entries["count"] >= 1
         resolution = borrower_book._spell_system_states.get_conduit_resolution_state(borrower.id)
         assert resolution.get_spell_validity(widget_id) is SpellValidity.valid
+        assert borrower_book._spellbook_validation_required is False
+        assert borrower.meld(spell_id=widget_id).built is True
         assert WidgetDefinition.calls == 0
     finally:
         borrower.cleanup()

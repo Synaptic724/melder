@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from types import ModuleType, TracebackType
 from typing import (
     TYPE_CHECKING,
+    FrozenSet,
     Optional,
     Union,
     Any,
@@ -61,9 +62,11 @@ from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status impor
 from melder.aether.aetheric_frame.dev_ops.risk_manager.risk_manager import RiskManager
 from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
 from melder.utilities.custom_exceptions.meld_execution_error import MeldExecutionError
+from melder.utilities.custom_exceptions.phase_execution_error import PhaseExecutionError
 from melder.utilities.synchronization.creation_gate import CreationGate
 if TYPE_CHECKING:
     from melder.nexus.nexus import Nexus
+    from melder.utilities.synchronization.running_checks import RunningChecks
     from melder.aether.spellbook.spell_compiler.system.system_diagnostic import SystemDiagnostic
     from melder.aether.aetheric_frame.aetheric_frame import AethericFrame
     from melder.aether.aetheric_frame.conduit_cloud import ConduitCloud
@@ -7783,6 +7786,153 @@ class Conduit(Cleanable):
 
         return spell_system_states.get_conduit_resolution_state(conduit_id)
 
+    def _judge_loans(self) -> None:
+        """
+        Internal
+
+        Judge the classes this root's Book borrowed and has no valid verdict for, each as its first meld would, so that
+        a loan nobody melded doesn't keep the Book's flag up (GitHub #592).
+
+        Contract:
+            - Only borrowed classes: the Book's own are judged by its binds, melds and checks.
+            - Only a class that is compiled, with what it is built on, all of which this Book holds. Judging compiles no
+              structure, so a class that a change left to recompile, as during a load or after a notch with
+              `validate=False`, is judged by its first meld. So is a class built with a part that only its lender has:
+              a check of this Book judges that against this Book, and reports it as before.
+            - Each class runs what a meld of it runs before it builds (`Meld._ensure_lineage_resolvable`, and for a
+              class that owes a deferred compile, that lane and the gate once more), so its verdict is the one a meld
+              would publish, judged against its lender's Book. Nothing is built.
+            - Dependencies first, under this Book held as a check holds it and each lender's Book shared, so that a
+              change of either waits. A cleanup or a shutdown, which take no transaction, waits for it as for a check.
+            - Raises nothing for a class that fails: a refusal is recorded as a meld records it (the reasons, and in a
+              dynamic frame the incident) and the class's meld raises it; a pass that fails is logged and the class
+              stays owed; a class that leaves the Book meanwhile is left alone, as is one whose lender's Book isn't
+              held because it moved there while this call waited.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: When the mediator can't admit the window within its wait, or a loan that is still held fails
+                with an error that judging doesn't explain.
+
+        Threading:
+            Called with no claim and no lock held, after the change that lent has committed.
+        """
+        if self._cleaned:
+            return
+        spellbook = self._spellbook
+        # Read once: a shutdown can end this Book while the window waits to be admitted.
+        running_checks = spellbook._aetheric_frame._running_checks
+        lenders = self._lenders_of_owed_loans(spellbook, running_checks)
+        if not lenders:
+            return
+        with spellbook._check_window(lender_spellbook_ids=tuple(sorted(lenders))):
+            self._judge_owed_loans(spellbook, running_checks, lenders)
+
+    def _lenders_of_owed_loans(self, spellbook: Spellbook, running_checks: RunningChecks) -> FrozenSet[str]:
+        """
+        Internal
+
+        Name the Books whose classes this root's Book borrowed and owes a check, read where no cleanup takes one.
+
+        Args:
+            spellbook: This conduit's Book.
+            running_checks: The frame's running checks, read before a shutdown could end the Book.
+
+        Returns:
+            FrozenSet[str]: The lenders' Book ids; empty when nothing is owed or this root has ended.
+
+        Threading:
+            Counted as a running check while it reads, so a cleanup of a loan waits (GitHub #391).
+        """
+        with running_checks.registered(whole_book=True):
+            if self._cleaned:
+                return frozenset()
+            return frozenset(
+                spell._spellbook._id
+                for spell in self._classes_owed_a_check(spellbook, self._id, borrowed_only=True)
+                if spell._spellbook is not None
+            )
+
+    def _judge_owed_loans(self, spellbook: Spellbook, running_checks: RunningChecks,
+                          lenders: FrozenSet[str]) -> None:
+        """
+        Internal
+
+        Judge the owed loans of the held lenders, what each is built on first.
+
+        Args:
+            spellbook: This conduit's Book.
+            running_checks: The frame's running checks.
+            lenders: The ids of the lenders' Books that the caller's window holds.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError, AttributeError: As `_judge_loan` raises.
+
+        Threading:
+            The caller holds the window; counted as a running check, so that a cleanup waits.
+        """
+        with running_checks.registered(whole_book=True):
+            if self._cleaned:
+                return
+            # Read anew: what left the Book while the window waited isn't judged.
+            loans = self._classes_owed_a_check(spellbook, self._id, borrowed_only=True)
+            for spell in self._in_dependency_order(loans):
+                lender = spell._spellbook
+                if lender is not None and lender._id in lenders:
+                    self._judge_loan(spellbook, spell)
+
+    def _judge_loan(self, spellbook: Spellbook, spell: Spell) -> None:
+        """
+        Internal
+
+        Run what a meld of a borrowed class runs before it builds it, and keep every failure to its verdict.
+
+        Args:
+            spellbook: This conduit's Book.
+            spell: The borrowed class.
+
+        Returns:
+            None.
+
+        Raises:
+            AttributeError, RuntimeError: When judging fails while the class is still held.
+
+        Threading:
+            The caller holds the window and the running check of `_judge_loans`; the meld's gates take the class's own
+            holds.
+        """
+        # A shutdown of this root takes no transaction, and ends the Book that the loans are read from.
+        if self._cleaned or spell.cleaned or spellbook._spell_id_pool.get(spell.spell_id) is not spell:
+            return
+        try:
+            if not self._meld._ready_to_judge(spell, spellbook):
+                return
+            self._meld._ensure_lineage_resolvable(spell)
+            if spell.resolution_required:
+                # The deferred compile publishes no verdict: the gate does, as at the class's second meld.
+                self._meld._ensure_runtime_resolution_ready(spell)
+                self._meld._ensure_lineage_resolvable(spell)
+        except SpellbookValidationError:
+            # Recorded as a first meld records it; the class's meld raises it.
+            return
+        except PhaseExecutionError as error:
+            self._logger.warning(
+                f"A borrowed class couldn't be judged; its first meld judges it: {error}", "_judge_loan",
+            )
+        except MeldExecutionError as error:
+            # Another thread's late bind hasn't finished: it marks what takes it once it has.
+            if not error.late_bind_open:
+                raise
+        except (AttributeError, RuntimeError):
+            # A shutdown or a cut link takes no transaction: a root that ended or a class that left is owed nothing.
+            if not self._cleaned and not spell.cleaned and spellbook._spell_id_pool.get(spell.spell_id) is spell:
+                raise
+
     def _check_what_stays(self, spellbook: Spellbook, conduit_id: str, refresh_structural: bool) -> None:
         """
         Internal
@@ -7964,7 +8114,8 @@ class Conduit(Cleanable):
             refusal.add_note(f"Also refused, for what they are built on: {', '.join(dependents)}.")
         return refusal
 
-    def _classes_owed_a_check(self, spellbook: Spellbook, conduit_id: str) -> List[Spell]:
+    def _classes_owed_a_check(self, spellbook: Spellbook, conduit_id: str, *,
+                              borrowed_only: bool = False) -> List[Spell]:
         """
         Internal
 
@@ -7973,6 +8124,7 @@ class Conduit(Cleanable):
         Args:
             spellbook: This conduit's Book.
             conduit_id: The root conduit whose verdicts are read.
+            borrowed_only: True to leave out the classes this Book owns.
 
         Returns:
             List[Spell]: The active, resolvable classes that a change marked or a check refused, apart from those
@@ -7988,6 +8140,8 @@ class Conduit(Cleanable):
             if spell.cleaned or not spell.resolvable or spell.spell_index.selected_spell_id != spell.spell_id:
                 continue
             if late_binding and late_binding.get(spell.spell_id, this_thread) != this_thread:
+                continue
+            if borrowed_only and spell._spellbook is spellbook:
                 continue
             state = spell.system_state
             # Either level of the conduit's verdicts that isn't valid keeps the Book's flag up, whichever a meld

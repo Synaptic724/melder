@@ -1,4 +1,4 @@
-# Melder 0.2.8397
+# Melder 0.2.8398
 
 **Unreleased**
 
@@ -1294,6 +1294,15 @@ It checks only the classes that a change marked, or that it refused before. What
 The new `MeldExecutionError.late_bind_open` is True when a meld reached a class that another thread is still
 late-binding. A check passes such a class over, and its bind checks it.
 
+## A borrowed class that you never meld no longer slows other melds
+
+A conduit that had borrowed a class and never melded it took the checking path on every warm meld of its own classes,
+about four times slower, until the borrowed class was melded or `validate_resolution()` ran. A borrowed class is now
+checked for the borrower as soon as the borrow, the cluster share, the lender's notch or the lender's late bind brings
+it, as its first meld would check it, so melds keep their speed (GitHub issue #592). Borrowing costs about 1.5
+milliseconds a class for that. A borrowed class that is built with a part the borrower doesn't hold, or that still
+waits to be compiled, as after a load or a notch with `validate=False`, is checked at its first meld, as before.
+
 ## Packaging and documentation
 
 The guides "Link, pull, and choose permissions", "Registration" and "Overrides" say all of the above.
@@ -1425,4 +1434,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy` and `ValidateTransactionStrategy`
 joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8397.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8398.

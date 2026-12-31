@@ -445,6 +445,8 @@ def _borrower_of_lent(frame: str) -> Tuple[Conduit, Conduit]:
     lender.link(borrower)
     with borrower.transaction("link", conduits=[borrower, lender]):
         borrower.add_spell_to_contract(spell_id=lent_id, conduit=lender, permissions="create")
+    # The loan was judged when it arrived (GitHub #592); forget that, so the borrower still owes it a check.
+    borrower.get_resolution_state().forget_spell(lent_id)
     return lender, borrower
 
 

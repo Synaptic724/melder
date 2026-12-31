@@ -35,6 +35,8 @@ class ValidateTransactionStrategy(TransactionStrategy):
         - A check also claims the Book's check scope EXCLUSIVE, and a late bind's compile (`beside_binds` in the
           metadata) claims only that scope, SHARED: a check and a compile wait for each other, while binds, staging and
           index moves go on beside a compile.
+        - The judging of borrowed classes also claims each lender's Book SHARED (`lender_spellbook_ids`), so that the
+          lender's changes wait for it and two borrowers of one lender run side by side (GitHub #592).
         - No conduit, ward or cluster scope is claimed: a check changes verdicts and reasons, not the wiring.
         - Melds take no transaction: the check holds each class as a meld does while it judges it.
         - Envelope-only: the check runs inside the held window; this strategy never reaches into the Spellbook runtime.
@@ -78,13 +80,14 @@ class ValidateTransactionStrategy(TransactionStrategy):
             - A check claims the owning spellbook and its check scope, both EXCLUSIVE.
             - With `beside_binds`, claims only the check scope, SHARED, and names no spellbook on the request: a named
               one would add an exclusive claim on the Book.
+            - Each Book in `lender_spellbook_ids` other than this one is claimed SHARED.
             - Claims nothing else and hashes nothing.
 
         Args:
             transaction_manager: The change-control transaction manager, which makes the scope key.
             devops_information_registry: Not used by a check.
             identity: The Book's DevOps identity, the submitter.
-            metadata: The caller's metadata; `spellbook_id` and `beside_binds` are read.
+            metadata: The caller's metadata; `spellbook_id`, `beside_binds` and `lender_spellbook_ids` are read.
 
         Returns:
             Dict[str, object]: The request inputs.
@@ -103,6 +106,11 @@ class ValidateTransactionStrategy(TransactionStrategy):
             claims = {transaction_manager.make_scope_key_spellbook(spellbook_id): ClaimMode.EXCLUSIVE,
                       check_scope: ClaimMode.EXCLUSIVE}
             claimed_book = spellbook_id
+        lender_ids = metadata.get("lender_spellbook_ids")
+        if isinstance(lender_ids, tuple):
+            for lender_id in lender_ids:
+                if lender_id != spellbook_id:
+                    claims[transaction_manager.make_scope_key_spellbook(lender_id)] = ClaimMode.SHARED
 
         normalized_metadata = dict(metadata)
         normalized_metadata["transaction_identity"] = identity.describe()

@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 22389043cecd1dd40a2679c580ec0209f74fb00ba8d12d5fa8df5a2436e203b0
+SOURCE FINGERPRINT: 56b3de83560ec391c249df827c79933c1afdaaacd8fda10eba6d194ca372bc87
 FILE COUNT: 1390
 
 ================================================================================
@@ -8976,7 +8976,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_change_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_check_beside_other_work.py
-CONTENT SHA256: 5fabcf91b0395c1a0a6215e293df19ee8e8a5336604a0b2bc4596de7f38c2413
+CONTENT SHA256: 36dd0606de67cda7531aff16c623d47c9b42b874dfc10fef19ea7a28443e140d
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -9426,6 +9426,8 @@ def _borrower_of_lent(frame: str) -> Tuple[Conduit, Conduit]:
     lender.link(borrower)
     with borrower.transaction("link", conduits=[borrower, lender]):
         borrower.add_spell_to_contract(spell_id=lent_id, conduit=lender, permissions="create")
+    # The loan was judged when it arrived (GitHub #592); forget that, so the borrower still owes it a check.
+    borrower.get_resolution_state().forget_spell(lent_id)
     return lender, borrower
 
 
@@ -48506,7 +48508,7 @@ END FILE: tests/component/melder/aether/conduit/test_runtime_hook_controls.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_shared_context_rebuild_publication.py
-CONTENT SHA256: 4fd184916343a025527472e8e2713dcc2afc6104874215232a238131ea115361
+CONTENT SHA256: 5c21b0152f47eec1a80ce49ab384780e392fd6d92c5d73b3b9cb4a2839fea30b
 SOURCE ENCODING: utf-8
 ================================================================================
 """Controlled real-meld regressions for shared context rebuild publication."""
@@ -48553,13 +48555,26 @@ class _BlockingService:
                 raise TimeoutError("Test did not release the blocked construction.")
 
 
+def _leave_loans_unjudged(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Switch off the judging of a loan as it arrives (GitHub #592).
+
+    These tests need a peer that never compiled the spell it was lent, so that its first meld rebuilds it.
+
+    Args:
+        monkeypatch: The test's patcher.
+    """
+    monkeypatch.setattr(Conduit, "_judge_loans", lambda conduit: None)
+
+
 @pytest.fixture
-def shared_runtime() -> Iterator[tuple[Conduit, Conduit, Spell]]:
+def shared_runtime(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[Conduit, Conduit, Spell]]:
     """Yield two linked live conduits sharing one warmed class spell.
 
     The owner has completed resolution; the peer has not. Every worker in a
     test must finish before this fixture performs terminal runtime cleanup.
     """
+    _leave_loans_unjudged(monkeypatch)
     Aether._reset_singleton_for_tests()
     aether = Aether()
     Spellbook._aether = aether
@@ -48690,12 +48705,13 @@ def test_owner_meld_waits_for_peer_rebuild_before_using_context_inputs(
 
 
 @pytest.fixture
-def blocking_runtime() -> Iterator[tuple[Conduit, Conduit, Spell]]:
+def blocking_runtime(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[Conduit, Conduit, Spell]]:
     """Yield two linked dynamic conduits sharing one warmed Existence.many spell.
 
     The owner has melded once; the peer has not, so the peer's first meld reruns
     phases 5-11 for the shared spell.
     """
+    _leave_loans_unjudged(monkeypatch)
     Aether._reset_singleton_for_tests()
     aether = Aether()
     Spellbook._aether = aether
@@ -52221,7 +52237,7 @@ END FILE: tests/component/melder/aether/dev_ops/incident_manager/test_incident_m
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/dev_ops/spell_system_states/test_non_resolvable_validation_flag_component.py
-CONTENT SHA256: ccae6f5993394b21408dfb70afaec369abfeaccc21ffdb047d64e82ebfc7aa5b
+CONTENT SHA256: a639ba6b638e702e5a8215cdcf182bfc96f234186a7ffe1fa4611db48116a71f
 SOURCE ENCODING: utf-8
 ================================================================================
 """Component coverage: a resolvable=False definition no longer holds its Book's validation flag (meld_state_gate).
@@ -52495,10 +52511,8 @@ def test_component_notch_to_a_definition_and_back_moves_the_flag(gate_entries: D
         root.cleanup()
 
 
-def test_component_borrower_revalidates_a_version_it_gets_back_after_a_repeat_notch(
-        gate_entries: Dict[str, int],
-) -> None:
-    """A borrower that gets v1 back after notching to an already-compiled definition revalidates it at its next meld."""
+def test_component_borrower_revalidates_a_version_it_gets_back_after_a_repeat_notch() -> None:
+    """A borrower that gets v1 back after notching to an already-compiled definition revalidates it at the notch."""
     lender_book = _book("nonres-borrower", dynamic=True)
     borrower_book = _book("nonres-borrower", dynamic=True, configure=False)
     widget_id = lender_book.bind(spell=Widget, spellframe="widgets", binding_name="widget", existence="many",
@@ -52524,16 +52538,15 @@ def test_component_borrower_revalidates_a_version_it_gets_back_after_a_repeat_no
 
         # At a notch commit only a member never compiled runs phases 1-4, so this second notch to the definition
         # leaves the lineage gated; the notch back then publishes no gate event, and the borrower gets v1 back by
-        # reactivation, which never re-registers it with RiskManager. The re-published validity raises its flag.
+        # reactivation, which never re-registers it with RiskManager. The re-published validity raises its flag, and
+        # the loan is judged once the notch has committed, which lowers it again (GitHub #592).
         lender.notch_spell(spell_index=index, spell=lender_book._inactive_spells[definition_id])
         assert borrower_book._spellbook_validation_required is False
         lender.notch_spell(spell_index=index, spell=lender_book._inactive_spells[widget_id])
-        assert borrower_book._spellbook_validation_required is True
-        gate_entries["count"] = 0
-        assert borrower.meld(spell_id=widget_id).built is True
-        assert gate_entries["count"] >= 1
         resolution = borrower_book._spell_system_states.get_conduit_resolution_state(borrower.id)
         assert resolution.get_spell_validity(widget_id) is SpellValidity.valid
+        assert borrower_book._spellbook_validation_required is False
+        assert borrower.meld(spell_id=widget_id).built is True
         assert WidgetDefinition.calls == 0
     finally:
         borrower.cleanup()
@@ -165482,7 +165495,7 @@ END FILE: tests/integration/melder/conduit/test_conduit_integration_many_child_b
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/conduit/test_conduit_integration_notch_revalidation.py
-CONTENT SHA256: 83ce34908ddb016ef997a558246fef02fac115d5ca29b029d9a113781b0a3341
+CONTENT SHA256: 5ad9e09344bdc79a426203b1c7d9d9efd5d7d8d9c318c2c7be174a4cc30d21ad
 SOURCE ENCODING: utf-8
 ================================================================================
 """Integration regressions for contract_recheck_on_notch_2026_10_16: rule 2 and D2 (melder_1, 2026-10-16).
@@ -165804,7 +165817,8 @@ def test_contract_consumer_follows_notch_notch_back_and_repeat_notch_with_one_re
 ) -> None:
     """
     S1: the consumer follows its lender's notch to B, the notch back to A and a repeat notch to B; each change
-    costs one 5-11 pass at the next meld and warm melds none; an object built before a notch keeps its provider.
+    judges the borrowed version at the notch (GitHub #592) and costs the consumer one 5-11 pass at its next meld and
+    warm melds none; an object built before a notch keeps its provider.
     """
     world = _lend("s1", ImplA)
     try:
@@ -165815,6 +165829,8 @@ def test_contract_consumer_follows_notch_notch_back_and_repeat_notch_with_one_re
         assert resolution_passes == []
 
         b_id = world.notch_to(ImplB)
+        assert resolution_passes == ["ImplB"]
+        resolution_passes.clear()
         assert world.meld_ping() == "B"
         assert resolution_passes == ["Consumer"]
         assert world.meld_ping() == "B"
@@ -165823,12 +165839,16 @@ def test_contract_consumer_follows_notch_notch_back_and_repeat_notch_with_one_re
 
         resolution_passes.clear()
         world.notch_back(world.provider_id)
+        assert resolution_passes == ["ImplA"]
+        resolution_passes.clear()
         assert world.meld_ping() == "A"
         assert world.meld_ping() == "A"
         assert resolution_passes == ["Consumer"]
 
         resolution_passes.clear()
         world.notch_back(b_id)
+        assert resolution_passes == ["ImplB"]
+        resolution_passes.clear()
         assert world.meld_ping() == "B"
         assert world.meld_ping() == "B"
         assert resolution_passes == ["Consumer"]
@@ -165837,7 +165857,10 @@ def test_contract_consumer_follows_notch_notch_back_and_repeat_notch_with_one_re
 
 
 def test_a_notch_marks_the_contract_consumer_and_builds_nothing(resolution_passes: List[str]) -> None:
-    """A notch leaves the consumer gated with `contract_unvalidated` and runs no pass until the consumer melds."""
+    """
+    A notch leaves the consumer gated with `contract_unvalidated` and runs no pass for it until it melds; the only
+    pass is that of the borrowed version, judged for the borrower at the notch (GitHub #592).
+    """
     world = _lend("marked", ImplA)
     try:
         assert world.meld_ping() == "A"
@@ -165848,7 +165871,7 @@ def test_a_notch_marks_the_contract_consumer_and_builds_nothing(resolution_passe
         state = world.borrower_book.find_spell_by_spell_id(world.consumer_id).system_state
         assert state.validity is SpellValidity.gated
         assert state.has_flag(SpellState.contract_unvalidated)
-        assert resolution_passes == []
+        assert resolution_passes == ["ImplB"]
     finally:
         world.cleanup()
 
@@ -165937,8 +165960,9 @@ def test_a_notch_back_reactivates_a_version_grant_and_its_consumer_rebuilds_with
 ) -> None:
     """
     D3: the notch to B parks the borrower's version grant of A, so the consumer fails naming the lost contract; the
-    notch back to A makes that copy active again, the consumer builds A with one 5-11 pass, an object built before
-    keeps its provider, and a linked peer that never borrowed A gains no provider.
+    notch back to A makes that copy active again and judges it for the borrower (GitHub #592), the consumer builds A
+    with one 5-11 pass, an object built before keeps its provider, and a linked peer that never borrowed A gains no
+    provider.
     """
     world = _lend("anchored_back", ImplA, index_link=False)
     bystander_book = Spellbook(aetheric_frame="anchored_back",
@@ -165959,7 +165983,8 @@ def test_a_notch_back_reactivates_a_version_grant_and_its_consumer_rebuilds_with
 
         resolution_passes.clear()
         world.notch_back(world.provider_id)
-        assert resolution_passes == []
+        assert resolution_passes == ["ImplA"]
+        resolution_passes.clear()
         assert world.meld_ping() == "A"
         assert world.meld_ping() == "A"
         assert resolution_passes == ["Consumer"]

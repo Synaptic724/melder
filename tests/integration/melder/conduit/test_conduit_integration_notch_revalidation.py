@@ -317,7 +317,8 @@ def test_contract_consumer_follows_notch_notch_back_and_repeat_notch_with_one_re
 ) -> None:
     """
     S1: the consumer follows its lender's notch to B, the notch back to A and a repeat notch to B; each change
-    costs one 5-11 pass at the next meld and warm melds none; an object built before a notch keeps its provider.
+    judges the borrowed version at the notch (GitHub #592) and costs the consumer one 5-11 pass at its next meld and
+    warm melds none; an object built before a notch keeps its provider.
     """
     world = _lend("s1", ImplA)
     try:
@@ -328,6 +329,8 @@ def test_contract_consumer_follows_notch_notch_back_and_repeat_notch_with_one_re
         assert resolution_passes == []
 
         b_id = world.notch_to(ImplB)
+        assert resolution_passes == ["ImplB"]
+        resolution_passes.clear()
         assert world.meld_ping() == "B"
         assert resolution_passes == ["Consumer"]
         assert world.meld_ping() == "B"
@@ -336,12 +339,16 @@ def test_contract_consumer_follows_notch_notch_back_and_repeat_notch_with_one_re
 
         resolution_passes.clear()
         world.notch_back(world.provider_id)
+        assert resolution_passes == ["ImplA"]
+        resolution_passes.clear()
         assert world.meld_ping() == "A"
         assert world.meld_ping() == "A"
         assert resolution_passes == ["Consumer"]
 
         resolution_passes.clear()
         world.notch_back(b_id)
+        assert resolution_passes == ["ImplB"]
+        resolution_passes.clear()
         assert world.meld_ping() == "B"
         assert world.meld_ping() == "B"
         assert resolution_passes == ["Consumer"]
@@ -350,7 +357,10 @@ def test_contract_consumer_follows_notch_notch_back_and_repeat_notch_with_one_re
 
 
 def test_a_notch_marks_the_contract_consumer_and_builds_nothing(resolution_passes: List[str]) -> None:
-    """A notch leaves the consumer gated with `contract_unvalidated` and runs no pass until the consumer melds."""
+    """
+    A notch leaves the consumer gated with `contract_unvalidated` and runs no pass for it until it melds; the only
+    pass is that of the borrowed version, judged for the borrower at the notch (GitHub #592).
+    """
     world = _lend("marked", ImplA)
     try:
         assert world.meld_ping() == "A"
@@ -361,7 +371,7 @@ def test_a_notch_marks_the_contract_consumer_and_builds_nothing(resolution_passe
         state = world.borrower_book.find_spell_by_spell_id(world.consumer_id).system_state
         assert state.validity is SpellValidity.gated
         assert state.has_flag(SpellState.contract_unvalidated)
-        assert resolution_passes == []
+        assert resolution_passes == ["ImplB"]
     finally:
         world.cleanup()
 
@@ -450,8 +460,9 @@ def test_a_notch_back_reactivates_a_version_grant_and_its_consumer_rebuilds_with
 ) -> None:
     """
     D3: the notch to B parks the borrower's version grant of A, so the consumer fails naming the lost contract; the
-    notch back to A makes that copy active again, the consumer builds A with one 5-11 pass, an object built before
-    keeps its provider, and a linked peer that never borrowed A gains no provider.
+    notch back to A makes that copy active again and judges it for the borrower (GitHub #592), the consumer builds A
+    with one 5-11 pass, an object built before keeps its provider, and a linked peer that never borrowed A gains no
+    provider.
     """
     world = _lend("anchored_back", ImplA, index_link=False)
     bystander_book = Spellbook(aetheric_frame="anchored_back",
@@ -472,7 +483,8 @@ def test_a_notch_back_reactivates_a_version_grant_and_its_consumer_rebuilds_with
 
         resolution_passes.clear()
         world.notch_back(world.provider_id)
-        assert resolution_passes == []
+        assert resolution_passes == ["ImplA"]
+        resolution_passes.clear()
         assert world.meld_ping() == "A"
         assert world.meld_ping() == "A"
         assert resolution_passes == ["Consumer"]

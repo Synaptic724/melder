@@ -42,13 +42,26 @@ class _BlockingService:
                 raise TimeoutError("Test did not release the blocked construction.")
 
 
+def _leave_loans_unjudged(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Switch off the judging of a loan as it arrives (GitHub #592).
+
+    These tests need a peer that never compiled the spell it was lent, so that its first meld rebuilds it.
+
+    Args:
+        monkeypatch: The test's patcher.
+    """
+    monkeypatch.setattr(Conduit, "_judge_loans", lambda conduit: None)
+
+
 @pytest.fixture
-def shared_runtime() -> Iterator[tuple[Conduit, Conduit, Spell]]:
+def shared_runtime(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[Conduit, Conduit, Spell]]:
     """Yield two linked live conduits sharing one warmed class spell.
 
     The owner has completed resolution; the peer has not. Every worker in a
     test must finish before this fixture performs terminal runtime cleanup.
     """
+    _leave_loans_unjudged(monkeypatch)
     Aether._reset_singleton_for_tests()
     aether = Aether()
     Spellbook._aether = aether
@@ -179,12 +192,13 @@ def test_owner_meld_waits_for_peer_rebuild_before_using_context_inputs(
 
 
 @pytest.fixture
-def blocking_runtime() -> Iterator[tuple[Conduit, Conduit, Spell]]:
+def blocking_runtime(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[Conduit, Conduit, Spell]]:
     """Yield two linked dynamic conduits sharing one warmed Existence.many spell.
 
     The owner has melded once; the peer has not, so the peer's first meld reruns
     phases 5-11 for the shared spell.
     """
+    _leave_loans_unjudged(monkeypatch)
     Aether._reset_singleton_for_tests()
     aether = Aether()
     Spellbook._aether = aether

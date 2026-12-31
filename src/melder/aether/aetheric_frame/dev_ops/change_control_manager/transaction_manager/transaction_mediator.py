@@ -912,13 +912,17 @@ class TransactionMediator(Cleanable):
         remaining_depth = session.leave()
         if remaining_depth > 0:
             return session
+        after_release: List[Callable[[], None]] = []
         try:
-            self._finalize_root_session(session)
+            after_release = self._finalize_root_session(session)
         finally:
             with self._lock:
                 self._unregister_transaction_session_locked(request_id)
                 self._sessions_by_request_id.pop(request_id, None)
                 self._wait_condition.notify_all()
+        # Only a committed root has any: they run with its claims released and its session gone (GitHub #592).
+        for callback in after_release:
+            callback()
         return session
 
     def end_frame(self, *, success: bool = True) -> TransactionSession:
@@ -947,13 +951,17 @@ class TransactionMediator(Cleanable):
         remaining_depth = session.leave()
         if remaining_depth > 0:
             return session
+        after_release: List[Callable[[], None]] = []
         try:
-            self._finalize_root_session(session)
+            after_release = self._finalize_root_session(session)
         finally:
             with self._lock:
                 self._unregister_transaction_session_locked(request_id)
                 self._sessions_by_request_id.pop(request_id, None)
                 self._wait_condition.notify_all()
+        # Only a committed root has any: they run with its claims released and its session gone (GitHub #592).
+        for callback in after_release:
+            callback()
         return session
 
     def mark_active_session_abort_only(
@@ -1067,7 +1075,7 @@ class TransactionMediator(Cleanable):
                 "request_ids": tuple(sorted(self._sessions_by_request_id.keys())),
             }
 
-    def _finalize_root_session(self, session: TransactionSession) -> None:
+    def _finalize_root_session(self, session: TransactionSession) -> List[Callable[[], None]]:
         """
         Commit or abort one root session through the existing orchestrator path.
 
@@ -1093,6 +1101,10 @@ class TransactionMediator(Cleanable):
             - A record-write failure propagates (the mediator holds no logger,
               and a silent loss would break the one-record-per-end law); with
               an error already in flight it chains over it, as `on_end`'s does.
+
+        Returns:
+            List[Callable[[], None]]: What the session registered to run after its claims' release, for a committed
+            root only (GitHub #592); the caller runs it once the session is unregistered. Empty otherwise.
         """
         # Holds until a branch completes: an exit that raises before that is a failed change.
         outcome = ChangeRecord.OUTCOME_FAILED
@@ -1106,7 +1118,7 @@ class TransactionMediator(Cleanable):
                     embargo_manager=self._embargo_manager,
                 )
                 outcome = ChangeRecord.OUTCOME_ABORTED
-                return
+                return []
 
             session.mark_committing()
             try:
@@ -1137,6 +1149,7 @@ class TransactionMediator(Cleanable):
             finally:
                 # Runs even when on_end raises: every root end of a change leaves its record.
                 self._write_change_record(session, outcome)
+        return session.take_after_release()
 
     def _write_change_record(self, session: TransactionSession, outcome: str) -> None:
         """

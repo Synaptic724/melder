@@ -1772,6 +1772,47 @@ class Meld(Cleanable, ABC):
                     self._refresh_dependency_structure(dependency, spell)
                 pending.append(dependency)
 
+    def _ready_to_judge(self, spell: Spell, holder: Spellbook) -> bool:
+        """
+        Report whether a borrowed class can be judged as it arrives: a meld of it would compile no structure, and the
+        borrowing Book holds everything it is built on, so that a check of that Book judges it as a meld does
+        (GitHub #592).
+
+        Contract:
+            - True only when the class's structure is valid and every planned dependency, at any depth, is current
+              (`_is_stale`) and held by `holder`.
+            - Reads states, topology and `holder`'s spells; compiles and refreshes nothing.
+
+        Args:
+            spell: The borrowed class.
+            holder: The borrowing Book.
+
+        Returns:
+            bool: True when the class can be judged now.
+
+        Raises:
+            RuntimeError: When the class has a recorded topology but no Book to resolve it through.
+
+        Threading:
+            Holds no lock while walking; a topology read takes the registry lock for the read only.
+        """
+        state = spell.system_state
+        if state is None or state.validity is not SpellValidity.valid:
+            return False
+        spellbook = spell._spellbook
+        spell_system_states = spell._spell_system_states
+        visited = {spell.spell_id}
+        pending = [spell]
+        while pending:
+            for dependency in self._iter_planned_dependencies(pending.pop(), spellbook, spell_system_states):
+                if dependency.spell_id in visited:
+                    continue
+                if self._is_stale(dependency) or dependency.spell_id not in holder._spell_id_pool:
+                    return False
+                visited.add(dependency.spell_id)
+                pending.append(dependency)
+        return True
+
     def _refuse_planned_late_binds(self, spell: Spell) -> None:
         """
         Refuse a compile whose plan would expand a dependency another thread is late-binding (#330, 2026-11-23).
