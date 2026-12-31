@@ -625,6 +625,32 @@ class SpellCrystal(Cleanable):
         """
         return custody_key.split("@", 1)[0]
 
+    @staticmethod
+    def file_target(payload: Mapping[str, object]) -> Optional[Tuple[str, str]]:
+        """
+        Return the module and qualified name that a load imports to rebuild one version from a file.
+
+        Purpose:
+            A file holds one version of a name. Versions with the same answer are rebuilt from one class, so a load or
+            a graft can bind only one of them (GitHub #621).
+
+        Contract:
+            - None for a version that isn't rebuilt by an import (its `rebindability` isn't "hydratable") and for one
+              that keeps its own code (a synthetic module).
+            - Reads the recorded keys only; imports nothing.
+
+        Args:
+            payload: One spell's custody payload (a `describe()` snapshot, as recorded).
+
+        Returns:
+            Optional[Tuple[str, str]]: (module name, qualified name), or None.
+        """
+        if str(payload.get("rebindability")) != "hydratable":
+            return None
+        if str(payload.get("root_module_kind")) == "synthetic_module":
+            return None
+        return str(payload.get("root_module_name")), str(payload.get("root_target_qualname"))
+
     @property
     def root_module_name(self) -> str:
         """

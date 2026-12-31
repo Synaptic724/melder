@@ -19,7 +19,7 @@ skip_resident, identically in both modes. Grafts are user-verb activity
 """
 
 import importlib
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, cast
 
 if TYPE_CHECKING:
     from melder.aether.spellbook.bind.spell_index import SpellIndex
@@ -242,7 +242,9 @@ class GraftRunner(Cleanable):
             makes the instance non-reusable. Per-member hydration failures are
             reported as shortfalls; structural refusals raise. Fresh-index and
             merge modes both mutate only through public transaction-admitting
-            verbs and return newly allocated report containers.
+            verbs and return newly allocated report containers. Versions that
+            one file class would give back twice are settled first
+            (`_keep_the_file_versions`).
 
         Returns:
             Dict[str, object]:
@@ -284,6 +286,7 @@ class GraftRunner(Cleanable):
                 "reason": "captured_without_custody_not_graftable",
             })
 
+        selected_id = self._keep_the_file_versions(members, selected_id, shortfalls)
         self._refuse_or_skip_residents(members, skipped, shortfalls)
 
         # MERGE MODE (finishing slice 3): every graftable member parks
@@ -334,6 +337,71 @@ class GraftRunner(Cleanable):
             "skipped_resident": skipped,
             "shortfalls": shortfalls,
         }
+
+    def _keep_the_file_versions(
+            self,
+            members: Dict[str, Dict[str, object]],
+            selected_id: Optional[object],
+            shortfalls: List[Dict[str, object]],
+    ) -> Optional[object]:
+        """
+        Of the captured versions of one file class, keep the one the file holds and leave the others out (#621).
+
+        Contract:
+            - A file holds one version of a name, so one member of each `SpellCrystal.file_target` group is grafted:
+              the one whose captured spell id is the id of what the file holds now, else the selected one.
+            - Every other one is taken out of `members`: `version_left_out_file_holds_one: <module>.<qualname>`.
+            - When the selected member is left out, the one kept takes its place:
+              `selected_version_left_out_file_version_selected: <id kept>`, on the member left out.
+            - A group whose target can't be imported is left as it is; the binds report it.
+            - Runs before the overlap rule, so that a resident version of the file counts for its whole group.
+
+        Args:
+            members:
+                spell_id -> member entry map; left-out members are removed.
+            selected_id:
+                The recorded selection.
+            shortfalls:
+                Collector for honest rows.
+
+        Returns:
+            Optional[object]: The selection, moved to the version kept when the selected one was left out.
+        """
+        from melder.aether.spellbook.bind.bind import Bind
+
+        payloads = {
+            spell_id: cast(Dict[str, object], entry.get("payload", {})) for spell_id, entry in members.items()
+        }
+        groups: Dict[Tuple[str, str], List[str]] = {}
+        for spell_id in sorted(members, key=lambda member: member != str(selected_id)):
+            target_name = SpellCrystal.file_target(payloads[spell_id])
+            if target_name is not None:
+                groups.setdefault(target_name, []).append(spell_id)
+        for (module_name, qualname), spell_ids in groups.items():
+            if len(spell_ids) < 2:
+                continue
+            found: List[Dict[str, object]] = []
+            target = self._hydrate(spell_ids[0], dict(payloads[spell_ids[0]]), found)
+            if target is None:
+                continue
+            shortfalls.extend(found)
+            live_id = Bind.spell_id_inspector(target, self._host_book._aether._installed_packages)
+            kept_id = live_id if live_id in spell_ids else spell_ids[0]
+            for spell_id in spell_ids:
+                if spell_id == kept_id:
+                    continue
+                members.pop(spell_id)
+                shortfalls.append({
+                    "member": spell_id,
+                    "reason": "version_left_out_file_holds_one: {0}.{1}".format(module_name, qualname),
+                })
+                if spell_id == str(selected_id):
+                    selected_id = kept_id
+                    shortfalls.append({
+                        "member": spell_id,
+                        "reason": "selected_version_left_out_file_version_selected: {0}".format(kept_id),
+                    })
+        return selected_id
 
     def _refuse_or_skip_residents(
             self,

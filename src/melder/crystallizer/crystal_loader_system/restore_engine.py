@@ -581,6 +581,8 @@ class RestoreEngine(Cleanable):
         "_custody_inactive",
         "_spell_translation",
         "_live_spell_ids",
+        "_left_out_versions",
+        "_unhydratable_custody",
         "_live_books",
         "_live_conduits",
         "_held_policies",
@@ -699,6 +701,12 @@ class RestoreEngine(Cleanable):
         # The same translations by recorded id alone, for the reasons inside a loan, which name spells of any
         # Book (GitHub #548). Two Books that rebuild one recorded id write the same value.
         self._live_spell_ids: Dict[str, str] = {}
+        # The versions that no file can give back (#621): (recorded book id, recorded spell id) -> the recorded id of
+        # the version built instead, or None when another Book holds that one. Written by `_settle_file_versions`
+        # before the first Book, and only read after it.
+        self._left_out_versions: Dict[Tuple[str, str], Optional[str]] = {}
+        # Custody keys whose target that step couldn't import; it has reported why, so their binds don't again.
+        self._unhydratable_custody: Set[str] = set()
         # Live handles built during replay (for wiring + rollback).
         # Parallel-driver law (S4): writes are per-key disjoint across
         # units and cross-level reads happen only behind a passed level
@@ -773,6 +781,8 @@ class RestoreEngine(Cleanable):
         del self._custody_inactive
         del self._spell_translation
         del self._live_spell_ids
+        del self._left_out_versions
+        del self._unhydratable_custody
         del self._live_books
         del self._live_conduits
         del self._held_policies
@@ -964,8 +974,10 @@ class RestoreEngine(Cleanable):
         Contract:
             Byte-identical stage chain to the historical `restore()` body;
             stage methods now loop over the shared per-entity unit methods,
-            so both drivers execute the same entity bodies. The last stage,
-            "link_policies", sets the held one-way policies.
+            so both drivers execute the same entity bodies. "file_versions",
+            between the frames and the books, leaves out what no file can
+            give back (#621). The last stage, "link_policies", sets the held
+            one-way policies.
 
         Returns:
             RestoreReport: The completed report (ownership to the caller).
@@ -988,6 +1000,8 @@ class RestoreEngine(Cleanable):
             self._replay_nexus()
             stage = "frames"
             self._replay_frames()
+            stage = "file_versions"
+            self._settle_file_versions()
             stage = "books_and_binds"
             self._replay_books_and_binds()
             stage = "links"
@@ -1020,8 +1034,10 @@ class RestoreEngine(Cleanable):
               graph-derived the moment the record carries nexus-native
               edges), one per frame, one per BOOK (the whole interior
               chain is one node), one per link edge, one per cluster, one
-              per contract.
-            - Edges (dependency -> dependent): frame -> its books; both
+              per contract, and one "file_versions" when two saved versions
+              would be rebuilt from one file class (#621).
+            - Edges (dependency -> dependent): frame -> its books; every
+              frame -> "file_versions" -> every book; both
               endpoint books -> each link edge; member books -> their
               clusters; endpoint books (and the matching link node, when
               one exists) -> each contract.
@@ -1052,6 +1068,11 @@ class RestoreEngine(Cleanable):
                     "frame:{0}".format(frame_name),
                     payload=("frame", frame_name),
                 )
+            settles_file_versions = bool(self._duplicated_file_versions())
+            if settles_file_versions:
+                graph.add_node("file_versions", payload=("file_versions", None))
+                for frame_name in self._frames:
+                    graph.add_dependency("frame:{0}".format(frame_name), "file_versions")
             book_by_conduit: Dict[str, str] = {}
             for spellbook_id, book_payload in self._books.items():
                 book_key = "book:{0}".format(spellbook_id)
@@ -1060,6 +1081,8 @@ class RestoreEngine(Cleanable):
                 frame_key = "frame:{0}".format(frame_name)
                 if frame_name in self._frames:
                     graph.add_dependency(frame_key, book_key)
+                if settles_file_versions:
+                    graph.add_dependency("file_versions", book_key)
             for conduit_id, conduit_payload in self._conduits.items():
                 owner_book = str(conduit_payload.get("spellbook_id", ""))
                 if owner_book:
@@ -1243,6 +1266,9 @@ class RestoreEngine(Cleanable):
                         self._replay_one_frame(name, self._frames[name])
                     )
                     label = "frame:{0}".format(frame_name)
+                elif kind == "file_versions":
+                    func = self._settle_file_versions
+                    label = "file_versions"
                 elif kind == "book":
                     spellbook_id = str(key_data)
                     func = (
@@ -2904,6 +2930,143 @@ class RestoreEngine(Cleanable):
         """
         return self._spell_translation.get((spellbook_id, spell_id), spell_id)
 
+    def _custody_of(self, custody_key: str) -> Dict[str, object]:
+        """
+        Internal
+
+        Return the folded custody payload under one key, active or parked.
+
+        Args:
+            custody_key:
+                The entry's record key.
+
+        Returns:
+            Dict[str, object]: The folded custody payload.
+
+        Raises:
+            KeyError: When neither store holds the key.
+        """
+        if custody_key in self._custody_active:
+            return self._custody_active[custody_key]
+        return self._custody_inactive[custody_key]
+
+    def _duplicated_file_versions(self) -> List[List[str]]:
+        """
+        Internal
+
+        Group the saved versions that one class of one file would give back more than once (#621).
+
+        Contract:
+            - A group holds the custody keys with one `SpellCrystal.file_target` in one scope of the spell ids in
+              force: the process, or a frame under per-frame spell ids. Only groups of two or more are returned.
+            - Only custody of a recorded Book counts, since no other is bound.
+            - Actives come first, so a selected version leads its group.
+            - Reads the folded custody and the Aether's regime; imports and changes nothing.
+
+        Returns:
+            List[List[str]]: The groups of custody keys.
+        """
+        from melder.aether.aether import Aether
+
+        per_frame = not Aether().process_wide_unique_spell_ids
+        groups: Dict[Tuple[str, str, str], List[str]] = {}
+        for store in (self._custody_active, self._custody_inactive):
+            for custody_key, crystal in store.items():
+                target = SpellCrystal.file_target(crystal)
+                if target is not None and crystal.get("spellbook_id") in self._books:
+                    scope = self._custody_frame(crystal) if per_frame else ""
+                    groups.setdefault((scope, *target), []).append(custody_key)
+        return [custody_keys for custody_keys in groups.values() if len(custody_keys) > 1]
+
+    def _settle_file_versions(self) -> None:
+        """
+        Internal
+
+        Leave out, before any Book binds, the saved versions that a file can't give back (#621).
+
+        Contract:
+            - A file holds one version of a name, so one version of each group of `_duplicated_file_versions` is
+              built: the one whose saved spell id is the id of what the file holds now, else the selected one.
+            - Every other one is taken out of the folded custody, named in the report, and what named it goes to the
+              one built (`_leave_version_out`).
+            - A group whose first target can't be imported is left as it is. The report has said why for that version,
+              and the others report as their own binds run.
+
+        Threading:
+            Runs on one thread, after the frames and before the first Book: the sequential driver's own stage, or a
+            node of the parallel plan.
+
+        Returns:
+            None.
+        """
+        from melder.aether.aether import Aether
+        from melder.aether.spellbook.bind.bind import Bind
+
+        for custody_keys in self._duplicated_file_versions():
+            first = custody_keys[0]
+            target = self._hydrate_target(first, self._custody_of(first))
+            if target is None:
+                self._unhydratable_custody.add(first)
+                continue
+            live_id = Bind.spell_id_inspector(target, Aether()._installed_packages)
+            kept_key = next(
+                (key for key in custody_keys if self._recorded_spell_id(key, self._custody_of(key)) == live_id), first,
+            )
+            for custody_key in custody_keys:
+                if custody_key != kept_key:
+                    self._leave_version_out(custody_key, kept_key, live_id)
+
+    def _leave_version_out(self, custody_key: str, kept_key: str, live_id: str) -> None:
+        """
+        Internal
+
+        Take one version out of the load and point what named it at the version built from the file (#621).
+
+        Contract:
+            - Reported on the version: `version_left_out_file_holds_one: <module>.<qualname>`.
+            - In its Book, its recorded id translates to `live_id`, so selections, loan reasons and cluster shares
+              follow the version built. Its loans are handled by `_loans_of_built_versions`.
+            - When it was its index's selection and the version built is parked on that index, that one moves to the
+              actives and binds as the selected version, reported on the index:
+              `selected_version_left_out_file_version_selected: <recorded id>`.
+
+        Args:
+            custody_key:
+                The version to leave out.
+            kept_key:
+                The version of the same file class that is built.
+            live_id:
+                The spell id of what the file holds now.
+
+        Returns:
+            None.
+        """
+        was_selected = custody_key in self._custody_active
+        crystal = (self._custody_active if was_selected else self._custody_inactive).pop(custody_key)
+        kept = self._custody_of(kept_key)
+        book_id = str(crystal.get("spellbook_id"))
+        spell_id = self._recorded_spell_id(custody_key, crystal)
+        kept_id = self._recorded_spell_id(kept_key, kept)
+        same_book = book_id == str(kept.get("spellbook_id"))
+        self._left_out_versions[(book_id, spell_id)] = kept_id if same_book else None
+        self._spell_translation[(book_id, spell_id)] = live_id
+        self._live_spell_ids[spell_id] = live_id
+        self._report.add_shortfall(
+            "spell_crystal", custody_key,
+            "version_left_out_file_holds_one: {0}.{1}".format(
+                crystal.get("root_module_name"), crystal.get("root_target_qualname"),
+            ),
+        )
+        index_id = self._index_id_for_member(book_id, spell_id)
+        if (
+                was_selected and same_book and kept_key in self._custody_inactive
+                and self._index_id_for_member(book_id, kept_id) == index_id
+        ):
+            self._custody_active[kept_key] = self._custody_inactive.pop(kept_key)
+            self._report.add_shortfall(
+                "spell_index", str(index_id), "selected_version_left_out_file_version_selected: {0}".format(spell_id),
+            )
+
     def _index_id_for_member(self, spellbook_id: str, spell_id: str) -> Optional[str]:
         """
         Find the recorded index of one Book that holds one member SHA.
@@ -3407,7 +3570,9 @@ class RestoreEngine(Cleanable):
             )
             hand_index_ids = self._hand_index_ids(payload, details_key)
             cluster_index_ids = self._cluster_index_ids(payload, details_key)
-            for detail in list(payload.get(details_key, [])):
+            for detail in self._loans_of_built_versions(
+                    contract_id, granter_book_id, list(payload.get(details_key, [])),
+            ):
                 # The map holder OWNS the spell (both detail labels);
                 # the peer borrowed it. The live verb is borrower-
                 # called naming the owner (the ward eligibility check
@@ -3427,7 +3592,7 @@ class RestoreEngine(Cleanable):
                 # before the save (#548). A loan without a recorded reason is asked for as one made by hand, and so
                 # is a version of a SpellIndex borrowed by hand. Borrow all's own loans come back when it is
                 # switched on again (#565).
-                sources = [str(reason) for reason in detail.get("sources", [])]
+                sources = [str(reason) for reason in cast(List[object], detail.get("sources", []))]
                 recorded_reasons = [reason for reason in sources if not BorrowAllWay.is_mark(reason)]
                 if not sources and str(detail.get("index_id")) in cluster_index_ids:
                     # A version that only a cluster's share brought over its index; its join lends it again (#599).
@@ -3477,6 +3642,53 @@ class RestoreEngine(Cleanable):
         # A save without the key is an older one, where only a link this load had to make is a pull's for certain.
         if bool(payload.get("made_by_a_pull", relinked)):
             side_a._conduit_ward._mark_made_by_a_pull(side_b)
+
+    def _loans_of_built_versions(
+            self,
+            contract_id: str,
+            book_id: str,
+            details: List[Dict[str, object]],
+    ) -> List[Dict[str, object]]:
+        """
+        Internal
+
+        Return one side's loans with each loan of a left-out version made of the version built instead (#621).
+
+        Contract:
+            - A loan of a version that wasn't left out is returned as it is.
+            - A left-out version's loan is returned as a loan of the version built, with its own permissions and
+              reasons, unless the side already lends that version, whose own loan then stands for both.
+            - A loan whose version built is another Book's is dropped and named:
+              `loan_of_left_out_version: <recorded id>`.
+
+        Args:
+            contract_id:
+                Recorded contract identity, for the report.
+            book_id:
+                Recorded Book that owns the lent versions.
+            details:
+                The side's recorded loans.
+
+        Returns:
+            List[Dict[str, object]]: The loans to ask for.
+        """
+        lent = {
+            str(detail.get("spell_id")) for detail in details
+            if (book_id, str(detail.get("spell_id"))) not in self._left_out_versions
+        }
+        loans: List[Dict[str, object]] = []
+        for detail in details:
+            spell_id = str(detail.get("spell_id"))
+            if (book_id, spell_id) not in self._left_out_versions:
+                loans.append(detail)
+                continue
+            kept_id = self._left_out_versions[(book_id, spell_id)]
+            if kept_id is None:
+                self._report.add_shortfall("contract", contract_id, "loan_of_left_out_version: {0}".format(spell_id))
+            elif kept_id not in lent:
+                lent.add(kept_id)
+                loans.append({**detail, "spell_id": kept_id})
+        return loans
 
     def _link_for_saved_loans(self, side_a: Conduit, side_b: Conduit, payload: Dict[str, object]) -> bool:
         """
@@ -3592,6 +3804,8 @@ class RestoreEngine(Cleanable):
             - Only "hydratable" custody (class/function roots) imports;
               replay_required and synthetic roots become shortfalls.
             - Import/attr failures become shortfalls, never partial binds.
+            - A key that `_settle_file_versions` couldn't import answers
+              None without a second shortfall (#621).
 
         Args:
             custody_key:
@@ -3604,6 +3818,8 @@ class RestoreEngine(Cleanable):
             Optional[Any]:
                 The live class/function target, or None (shortfall filed).
         """
+        if custody_key in self._unhydratable_custody:
+            return None
         spell_id = self._recorded_spell_id(custody_key, crystal)
         if str(crystal.get("rebindability")) != "hydratable":
             self._report.add_shortfall(

@@ -1,6 +1,20 @@
-# Melder 0.2.8419
+# Melder 0.2.8420
 
 **Unreleased**
+
+## A saved world that hot-swapped a class from a file loads again
+
+A load builds a class of your program from its file, and a file holds one version of a name. A world saved after a
+class was edited, reloaded and staged with `bind_inactive` therefore didn't load: the older version came back as the
+newer class, was refused as a duplicate, and the whole load was torn down. Now the version that the file holds is
+built, and each other one is left out and named in the load report (`version_left_out_file_holds_one`). When the
+selected version is one left out, the version from the file is selected
+(`selected_version_left_out_file_version_selected`), and a loan of a left-out version goes to it. A graft of such an
+index does the same (GitHub issue #621).
+
+- **What changes:** a load that failed now completes, without the versions that it can't build. Versions made as
+  synthetic modules, and versions under class names of their own, load as before.
+- **Not brought back:** the kept source of a left-out version isn't used to build it beside your module.
 
 ## A conjured Spellbook holds no worker threads
 
@@ -1609,4 +1623,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy`, `ValidateTransactionStrategy`
 a cluster's `ClusterSwitch` and the Crystallizer's `RecordedPathRule` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8419.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8420.
