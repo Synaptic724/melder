@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 3ff74f885ac19fcee7ec0dfc95b3233f79ee014f951add8abedec9df4ee5aa85
-FILE COUNT: 611
+SOURCE FINGERPRINT: 45252fba69916a73c3e9a1b3113003bd8842a56eb58eb2ef5f06faddf45e7338
+FILE COUNT: 612
 
 ================================================================================
 BEGIN FILE: src/melder/__architecture__.py
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 4cbacb9638fe0bcce237a205f9a9d959a8b8077161d558819603c58370b89a0c
+CONTENT SHA256: 0c77a9b25bc03b81e93bc7883e9a2af35f88c848c4270d97220fc518b9d25572
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8421"
+__version__ = "0.2.8422"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -177868,7 +177868,7 @@ END FILE: src/melder/crystallizer/asset_management/external_persistence_manager_
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/asset_management/mesh_interface_contract.py
-CONTENT SHA256: 1c6d143f7ff2a830d1ea59e9ba580ba6ddc0c7e36dab64459f03b44ac1978bd8
+CONTENT SHA256: 09a2653048512ece5b574606a9dda5cfbeafa4b381bfcf280cf5109682cba32d
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Dict, List, ClassVar
@@ -178009,7 +178009,7 @@ class MeshInterfaceContract:
             "keys": [
                 "record_version", "checkpoint_id", "profile_name",
                 "checkpoint_number", "created_at", "description",
-                "captured_payloads",
+                "manifest", "captured_payloads",
             ],
             "reader_gate": "RecordVersion.check_readable at from_cached_item",
         },
@@ -178018,7 +178018,7 @@ class MeshInterfaceContract:
             "unit_id_semantics": "user-chosen formation name",
             "keys": [
                 "record_version", "formation_name", "profile_name",
-                "scope", "created_at", "description", "payloads",
+                "scope", "created_at", "description", "payloads", "manifest",
             ],
             "reader_gate": "RecordVersion.check_readable at load_formation_record",
         },
@@ -178027,7 +178027,7 @@ class MeshInterfaceContract:
             "unit_id_semantics": "the captured spell_index id (ULID)",
             "keys": [
                 "record_version", "graft_kind", "index_id",
-                "index_payload", "members", "members_without_custody",
+                "index_payload", "members", "members_without_custody", "manifest",
             ],
             "reader_gate": "RecordVersion gate inside GraftRunner",
         },
@@ -188307,7 +188307,7 @@ END FILE: src/melder/crystallizer/crystal_analysis/preflight/source_drift_strate
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_analysis/preflight/synthetic_source_integrity_strategy.py
-CONTENT SHA256: 23be8bc9b62611cb5b7ce0b12c706b47d9ee1196f588f35d57a875473a8efab3
+CONTENT SHA256: a4213653d96f8fa93cd5712403eb197864860c84765ffbf9e603b94231643aa7
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -188324,18 +188324,19 @@ class SyntheticSourceIntegrityStrategy(PersistenceAnalysisStrategy):
     Verify recorded synthetic module sources against their SHA256.
 
     Purpose:
-        Synthetic sources ARE the record (loader chain M3): a corrupted
-        or hand-altered cached payload would execute WRONG CODE at
-        restore. This pass recomputes each recorded source's SHA256 and
-        compares it to the recorded fingerprint before anything runs.
+        Synthetic sources ARE the record (loader chain M3): a damaged
+        payload would execute WRONG CODE at restore. This pass recomputes
+        each recorded source's SHA256 and compares it to the recorded
+        fingerprint before anything runs. It catches damage, and a change
+        that left the fingerprint alone; an edit that changes both passes.
+        A saved record is code, to be trusted like code.
 
     Contract:
         - Severity "blocker" on mismatch: executing unverified source is
           worse than not booting.
-        - Sources whose recorded sha is absent/empty are "info" (older
-          test-authored payloads may carry sentinel fingerprints; the
-          SyntheticModule constructor hashes canonically at runtime, so
-          absence here is a documentation gap, not proven corruption).
+        - Sources whose recorded sha is absent/empty are "info": nothing
+          can be compared, and the load doesn't run such a text (it runs
+          one only when it matches, `SyntheticModule.source_matches`).
 
     Threading:
         Stateless - no instance state and no locks. One analyzer pass
@@ -188450,7 +188451,7 @@ END FILE: src/melder/crystallizer/crystal_analysis/preflight/synthetic_source_in
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_analysis/preflight/user_source_integrity_strategy.py
-CONTENT SHA256: 34dc18a325cc03265d75dcb8dcc6dea54425660dbe9f0f170569efea749aac87
+CONTENT SHA256: ac011dd44236056604c42e660bbb7a64ad002e1aef16fa07cf45e1110c36c453
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -188468,15 +188469,17 @@ class UserSourceIntegrityStrategy(PersistenceAnalysisStrategy):
 
     Purpose:
         Opt-in physical custody retains user source TEXT inside the
-        record; a corrupted/altered payload must never rebuild - the
-        same law as the synthetic integrity pass. This pass owns the
+        record; a damaged payload must never rebuild - the same law as the
+        synthetic integrity pass. The comparison catches damage, and a
+        change that left the fingerprint alone; an edit that changes both
+        passes, since a saved record is code, to be trusted like code. This pass owns the
         record's SELF-CONSISTENCY half only; disk-vs-seal comparison
         moved to SourceDriftStrategy (source_drift_preflight
         2026-07-12), which covers EVERY fingerprinted module regardless
         of retention.
 
     Contract:
-        - TAMPER (retained text vs its own recorded sha): "blocker" -
+        - MISMATCH (retained text vs its own recorded sha): "blocker" -
           executing unverified source is worse than not booting.
         - Scope: modules carried in user_module_sources (retention-on
           payloads); retention-off worlds have no rows here.
@@ -191005,7 +191008,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/graft_runner.py
-CONTENT SHA256: 02a17dc21c467d432133c40a307454f7837d1cc81388d553647dcd84047e8d8a
+CONTENT SHA256: 109970654e298f062a823015e43514c0eefb35ab66fb9a5f84a0d7c305d09964
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -191038,6 +191041,7 @@ from melder.aether.conduit.conduit_ward.permissions.lending_rule import LendingR
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.crystallizer.crystals.spell_crystal import SpellCrystal
 from melder.crystallizer.persistence.record_version import RecordVersion
+from melder.crystallizer.persistence.save_manifest import SaveManifest
 
 
 class GraftRunner(Cleanable):
@@ -191130,6 +191134,7 @@ class GraftRunner(Cleanable):
         "_merge_into_index",
         "_adopt_recorded_selection",
         "_consumed",
+        "_names_python",
     ]
 
     def __init__(
@@ -191176,6 +191181,8 @@ class GraftRunner(Cleanable):
                 written by a newer record major (RecordVersion gate),
                 or adopt_recorded_selection is set without a merge
                 target (selection adoption is a merge-mode concept).
+            RuntimeError: If another Python feature version saved the
+                record (`SaveManifest`); nothing is grafted.
         """
         super().__init__()
         if not isinstance(graft_record, dict):
@@ -191190,6 +191197,11 @@ class GraftRunner(Cleanable):
             )
         RecordVersion.check_readable(
             graft_record,
+            "index graft {0!r}".format(graft_record.get("index_id")),
+        )
+        # Another Python feature version's record is refused before anything is grafted (#625).
+        self._names_python: bool = SaveManifest.check_python(
+            cast(Optional[Dict[str, object]], graft_record.get(SaveManifest.KEY)),
             "index graft {0!r}".format(graft_record.get("index_id")),
         )
         if str(graft_record.get("graft_kind")) != "spell_index":
@@ -191237,6 +191249,7 @@ class GraftRunner(Cleanable):
         del self._merge_into_index
         del self._adopt_recorded_selection
         del self._consumed
+        del self._names_python
 
     def run(self) -> Dict[str, object]:
         """
@@ -191288,6 +191301,8 @@ class GraftRunner(Cleanable):
         selected_id = index_payload.get("selected_spell_id")
         shortfalls: List[Dict[str, object]] = []
         skipped: List[str] = []
+        if not self._names_python:
+            shortfalls.append({"member": str(self._record.get("index_id")), "reason": "save_names_no_python_version"})
         for missing_id in list(
                 self._record.get("members_without_custody", [])
         ):
@@ -191884,7 +191899,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/graft_runner.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/load_admission.py
-CONTENT SHA256: 36680c97e0afa46baee08c889dc30a18eeb3797e1d95ba14a4c5f3a579f418c0
+CONTENT SHA256: 009e3c5eec5425ffe005b0a196d06ea573dbf571afe1fa1e53ee5c6fca37d56f
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -191907,11 +191922,12 @@ Lane: EPIC-2026-07-09-crystallizer-subsystem-decomposition, story S4;
 rename: EPIC-2026-07-11-crystallizer-v3-horizon-iteration, story S1.
 """
 
-from typing import Dict, List, Optional, TYPE_CHECKING
+from typing import Dict, List, Optional, TYPE_CHECKING, cast
 
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.crystallizer.crystal_loader_system.load_plan import LoadPlan
 from melder.crystallizer.crystals.spell_crystal import SpellCrystal
+from melder.crystallizer.persistence.save_manifest import SaveManifest
 
 if TYPE_CHECKING:
     from melder.utilities.synchronization.phase_scheduler import (
@@ -192047,7 +192063,8 @@ class LoadAdmission(Cleanable):
             whole checkpoint alone, and for a part of an older version its
             chain in creation order (0.2.8356, GitHub #512). The returned plan
             owns the detached windows; no replay or preflight
-            runs during planning.
+            runs during planning. Each part's manifest is checked here,
+            before anything is built (#625).
 
         Args:
             checkpoint_id:
@@ -192057,19 +192074,28 @@ class LoadAdmission(Cleanable):
             LoadPlan: World-scoped plan carrying the detached chain.
 
         Raises:
-            RuntimeError: If the admission plane has been cleaned.
+            RuntimeError: If the admission plane has been cleaned, or another
+                Python feature version saved a part (`SaveManifest`).
             KeyError: If no checkpoint exists under `checkpoint_id`.
         """
         self.check_cleaned()
         detached = self._persistence_system.detach_profile_chain(
             checkpoint_id
         )
+        part_ids = cast(List[str], detached["checkpoint_ids"])
+        manifests = cast(List[Optional[Dict[str, str]]], detached["manifests"])
+        unnamed = [
+            ("checkpoint", part_id)
+            for part_id, manifest in zip(part_ids, manifests)
+            if not SaveManifest.check_python(manifest, "checkpoint {0!r}".format(part_id))
+        ]
         return LoadPlan(
             scope="world",
             profile_name=str(detached["profile_name"]),
             source_label=checkpoint_id,
             checkpoint_ids=list(detached["checkpoint_ids"]),
             chain=list(detached["chain"]),
+            unnamed_saves=unnamed,
         )
 
     def plan_formation_load(
@@ -192097,6 +192123,8 @@ class LoadAdmission(Cleanable):
             - Formations are single-frame slices by capture design;
               retargeting a window carrying MORE than one frame twin
               refuses (teach-grade).
+            - The record's manifest is checked here, before anything is
+              built (#625).
 
         Args:
             formation_record:
@@ -192113,7 +192141,8 @@ class LoadAdmission(Cleanable):
             LoadPlan: Conduit- or frame-scoped plan with one window.
 
         Raises:
-            RuntimeError: If the admission plane has been cleaned.
+            RuntimeError: If the admission plane has been cleaned, or another
+                Python feature version saved the record (`SaveManifest`).
             KeyError: If the record lacks its required keys.
             ValueError: If a retarget hits a multi-frame window or a
                 falsy/non-string target name.
@@ -192121,6 +192150,10 @@ class LoadAdmission(Cleanable):
         self.check_cleaned()
         profile_name = str(formation_record["profile_name"])
         formation_name = str(formation_record["formation_name"])
+        named = SaveManifest.check_python(
+            cast(Optional[Dict[str, object]], formation_record.get(SaveManifest.KEY)),
+            "formation {0!r}".format(formation_name),
+        )
         scope_record = dict(formation_record["scope"])
         plan_scope = "conduit" if "conduit_id" in scope_record else "frame"
         payloads = dict(formation_record["payloads"])
@@ -192145,6 +192178,7 @@ class LoadAdmission(Cleanable):
             chain=[window],
             target_frame_name=target_frame_name,
             skip_existing=skip_existing,
+            unnamed_saves=[] if named else [("formation", formation_name)],
         )
 
     @staticmethod
@@ -192289,6 +192323,11 @@ class LoadAdmission(Cleanable):
         try:
             report = engine.restore()
             payload = report.describe()
+            # A save from before manifests says so in the report (#625).
+            cast(List[Dict[str, str]], payload["shortfalls"]).extend(
+                {"kind": kind, "key": key, "reason": "save_names_no_python_version"}
+                for kind, key in plan.unnamed_saves
+            )
             host_findings = report.host_findings()
             report.cleanup()
         finally:
@@ -192904,7 +192943,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/load_collisions.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/load_plan.py
-CONTENT SHA256: 9a9f54576cfefb2ddf144e415102cb1a6cd85ae027cc91a29ec1a942dc6acb8e
+CONTENT SHA256: 00929743cb04f79e90483265433dd32e777963c3187b02dd331ae4d0c06661c6
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -192918,7 +192957,7 @@ mediator builds and the engine consumes.
 Lane: EPIC-2026-07-09-crystallizer-subsystem-decomposition, story S4.
 """
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from melder.utilities.general_base.cleanable import Cleanable
 
@@ -192980,6 +193019,7 @@ class LoadPlan(Cleanable):
         "_kind_key_counts",
         "_target_frame_name",
         "_skip_existing",
+        "_unnamed_saves",
     )
 
     def __init__(
@@ -192992,6 +193032,7 @@ class LoadPlan(Cleanable):
             chain: List[Dict[str, object]],
             target_frame_name: Optional[str] = None,
             skip_existing: bool = False,
+            unnamed_saves: Optional[List[Tuple[str, str]]] = None,
     ) -> None:
         """
         Initialize one declarative load plan.
@@ -193028,6 +193069,9 @@ class LoadPlan(Cleanable):
                 When True, host-collision blockers were downgraded to
                 "skipped_existing" at admission and the engine runs its
                 skip lanes (unnamed conjure fallback, cluster reuse).
+            unnamed_saves:
+                (kind, key) of each saved artifact that names no Python
+                version (`SaveManifest`), for the report (#625).
 
         Returns:
             None.
@@ -193060,6 +193104,7 @@ class LoadPlan(Cleanable):
         }
         self._target_frame_name: Optional[str] = target_frame_name
         self._skip_existing: bool = bool(skip_existing)
+        self._unnamed_saves: List[Tuple[str, str]] = list(unnamed_saves or [])
 
     def cleanup(self) -> None:
         """
@@ -193090,6 +193135,7 @@ class LoadPlan(Cleanable):
         del self._kind_key_counts
         del self._target_frame_name
         del self._skip_existing
+        del self._unnamed_saves
 
     @property
     def scope(self) -> str:
@@ -193188,6 +193234,17 @@ class LoadPlan(Cleanable):
         self.check_cleaned()
         return self._skip_existing
 
+    @property
+    def unnamed_saves(self) -> List[Tuple[str, str]]:
+        """
+        Return the saved artifacts of this load that name no Python version, as a copy.
+
+        Returns:
+            List[Tuple[str, str]]: (kind, key) of each, for the load report (#625).
+        """
+        self.check_cleaned()
+        return list(self._unnamed_saves)
+
     def describe(self) -> Dict[str, Any]:
         """
         Return the plan's inspectable summary (counts, never payloads).
@@ -193219,7 +193276,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/load_plan.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/restore_engine.py
-CONTENT SHA256: 7cf903a9cd8154958b67220dedf639f2af05f8696d44cc156aaa24efa347d2a7
+CONTENT SHA256: 14945b3ceecaef17dfccff95d14016880db23a02747d43590c2b84f77415c96d
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -195214,7 +195271,9 @@ class RestoreEngine(Cleanable):
               without one).
             - The configuration rebuilds through the RELOAD lane
               (NexusConfiguration.load_recorded_dictionary; per-key
-              rejected/backfilled shortfalls) and enables through the
+              rejected/backfilled shortfalls, and
+              "nexus_token_must_be_supplied_again: <name>" for a token that
+              the record says was set, #625) and enables through the
               public verb - Nexus.enable emits the twin for pre-frozen
               reloaded configurations, so the rebuilt root re-records.
             - The folded lifecycle state is later-wins truth: a final
@@ -195259,6 +195318,11 @@ class RestoreEngine(Cleanable):
                 "config_property_backfilled_schema_default: {0}".format(
                     backfilled_key
                 ),
+            )
+        for token_name in reload_outcome["unrecorded"]:
+            # The record says a token was set and holds no value (#625): the program supplies it again.
+            self._report.add_shortfall(
+                "nexus", "root", "nexus_token_must_be_supplied_again: {0}".format(token_name),
             )
         nexus = Nexus()
         # An active Nexus was refused before the first stage. Should another
@@ -197174,6 +197238,9 @@ class RestoreEngine(Cleanable):
             - Parents build before children (module-name dot depth order).
             - Modules already present in sys.modules are SKIPPED
               (idempotent across custody crystals sharing dependencies).
+            - A text runs only when it matches its recorded SHA256; another
+              one files "kept_source_not_run_hash_mismatch: <module>" and
+              ends this world, as a failed build does.
             - Every module this run builds rides _built_stack for the
               all-or-nothing teardown (SyntheticModule.cleanup unpublishes
               and unregisters).
@@ -197204,6 +197271,13 @@ class RestoreEngine(Cleanable):
             if module_name in sys.modules:
                 continue
             payload = dict(sources[module_name])
+            if not SyntheticModule.source_matches(
+                    str(payload.get("source_text", "")), str(payload.get("source_sha256", "")),
+            ):
+                self._report.add_shortfall(
+                    "spell_crystal", spell_id, "kept_source_not_run_hash_mismatch: {0}".format(module_name),
+                )
+                return False
             try:
                 parent_name = payload.get("parent_name")
                 module = SyntheticModule(
@@ -197242,26 +197316,26 @@ class RestoreEngine(Cleanable):
             crystal: Dict[str, object],
     ) -> bool:
         """
-        Rebuild ABSENT user modules from retained source text (S2).
+        Make ABSENT user modules importable from retained source text (S2).
 
         Purpose:
             Opt-in physical custody's restore half: when a fresh pod
             lacks the user source tree, the retained
-            `user_module_sources` payloads rebuild through the SYNTHETIC
-            MODULE LANE (the sanctioned from-text path - normal-verbs
-            law), after which the ordinary import lane resolves the bind
-            target like any other module.
+            `user_module_sources` payloads are registered as
+            SyntheticModules behind Melder's import finder, after which the
+            ordinary import lane resolves the bind target like any other
+            module. A kept module runs when something imports it (GitHub
+            #539).
 
         Contract:
             - THE LIVE FILE ALWAYS WINS: a retained module whose recorded
               backing path still exists on disk is NEVER rebuilt from
               text (drift is the preflight's warning, not this lane's
               override). Modules already in sys.modules are skipped.
-            - Parents build before children (dot-depth order); every
-              rebuilt module rides _built_stack for all-or-nothing
-              teardown and files the honest shortfall
-              "user_module_rebuilt_synthetic_from_retained_source".
-            - Returns True only when at least one module was rebuilt
+            - Every registered module rides _built_stack for
+              all-or-nothing teardown; every kept one files the honest
+              shortfall "user_module_kept_ready_from_retained_source".
+            - Returns True only when at least one module was registered
               (the caller retries the import lane exactly once).
             - Payloads without retention (pre-S2 or retention-off) return
               False untouched - byte-identical legacy behavior.
@@ -197325,7 +197399,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/restore_engine.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py
-CONTENT SHA256: b96542383ba0ddf9a95109ffd30d5b45858388226ed318491a122fd61dec0c70
+CONTENT SHA256: 8132eb3f7eb709fe6023d9dc4b6a5e1c8a4533fa17be77ca2f974940570ada23
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -197337,20 +197411,25 @@ graft lane needs the identical behavior against a live host, so the
 mechanics live here as one free function with collector callbacks - the
 engine keeps its all-or-nothing built-stack semantics, the graft runner
 keeps its shortfall rows, and the LAWS stay in exactly one place: the
-live file always wins, sys.modules entries are never masked, modules
-build in the crystal's recorded topological load order (dot-depth
-parents-first as the pre-load-order fallback), every rebuild files the
-honest shortfall, and a network path outside the user source roots is
-neither contacted nor run.
+live file always wins, sys.modules entries are never masked, modules are
+registered in the crystal's recorded topological load order (dot-depth
+parents-first as the pre-load-order fallback) and run only when something
+imports them (GitHub #539), a saved text runs only when it matches its
+recorded hash, every kept module files the honest shortfall, and a
+network path outside the user source roots is neither contacted nor run.
 """
 
+import importlib.util
 import sys
 from pathlib import Path
-from typing import Any, Callable, Dict
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Mapping
 
 from melder.crystallizer.crystal_analysis.recorded_path_rule import (
     RecordedPathRule,
 )
+
+if TYPE_CHECKING:
+    from melder.crystallizer.synthetic_module import SyntheticModule
 
 
 def rebuild_absent_user_modules(
@@ -197360,32 +197439,42 @@ def rebuild_absent_user_modules(
         on_shortfall: Callable[[str], None],
 ) -> bool:
     """
-    Rebuild ABSENT user modules from retained source text.
+    Make ABSENT user modules importable from their retained source text, without running them.
 
     Purpose:
         The restore half of opt-in physical custody, shared by the
         RestoreEngine (world replays) and the GraftRunner (live-host
-        grafts): retained `user_module_sources` payloads rebuild through
-        the SyntheticModule lifecycle so the ordinary import lane can
-        then resolve the bind target.
+        grafts): retained `user_module_sources` payloads are registered as
+        SyntheticModules behind Melder's import finder, so the ordinary
+        import lane can then resolve the bind target. Importing runs a
+        module and what it imports at its top, as in the program; a module
+        imported inside a function runs when that function first runs
+        (GitHub #539). Until #539 every kept module ran during the load.
 
     Contract:
         - THE LIVE FILE ALWAYS WINS: a retained module whose recorded
           backing path still exists is NEVER rebuilt from text; modules
-          already in sys.modules are skipped.
+          already in sys.modules, or registered already, are skipped.
         - A network path outside the running program's user source roots
           (`RecordedPathRule`) is neither contacted nor rebuilt, and
           `on_shortfall` says so: its text is never run in place of a
           file that wasn't looked at.
-        - Modules build in recorded `module_load_order` when the crystal
-          carries it (dot-depth fallback otherwise); every rebuilt
-          module is handed to `on_built` (teardown custody is the
-          CALLER'S semantics - the engine stacks for all-or-nothing, the
-          graft runner keeps them as normal user activity) and files
-          "user_module_rebuilt_synthetic_from_retained_source" through
-          `on_shortfall`.
-        - Returns True only when at least one module was rebuilt (the
-          caller retries its import exactly once).
+        - A text that doesn't match its recorded SHA256 is not registered:
+          "kept_source_not_run_hash_mismatch: <module>".
+        - Modules are registered in recorded `module_load_order` when the
+          crystal carries it (dot-depth fallback otherwise). A parent
+          package gets an empty shell only when it is nowhere: not
+          imported, not kept and not on disk.
+        - Every registered module, shells included, is handed to
+          `on_built` (teardown custody is the CALLER'S semantics - the
+          engine stacks for all-or-nothing, the graft runner keeps them as
+          normal user activity); every kept module files
+          "user_module_kept_ready_from_retained_source: <module>".
+        - A module that fails when it runs is reported by the import that
+          needed it.
+        - Returns True only when at least one module was registered now
+          (the caller retries its import exactly once); Melder's import
+          finder is then installed.
         - Payloads without retention return False untouched.
 
     Args:
@@ -197395,7 +197484,7 @@ def rebuild_absent_user_modules(
         crystal:
             The custody payload (folded or graft-carried).
         on_built:
-            Receives each live SyntheticModule after execute_source.
+            Receives each SyntheticModule once it is registered.
         on_shortfall:
             Receives each honest reason string.
 
@@ -197408,7 +197497,7 @@ def rebuild_absent_user_modules(
     if not sources:
         return False
     rule = RecordedPathRule.of_this_process()
-    rebuilt_any = False
+    kept_any = False
     # load_order residue fix (patch persistence_loop_load_order_r11_2026_07_12):
     # the crystal's topological module_load_order is the true dependency
     # order when present - dot-depth is only the fallback for payloads
@@ -197424,7 +197513,7 @@ def rebuild_absent_user_modules(
         key=lambda name: (name.count("."), name),
     )
     for module_name in (*recorded_order, *unordered_names):
-        if module_name in sys.modules:
+        if module_name in sys.modules or SyntheticModule.build_registered_spec(module_name) is not None:
             continue
         payload = dict(sources[module_name])
         recorded_path = payload.get("module_path")
@@ -197441,12 +197530,20 @@ def rebuild_absent_user_modules(
                 # Live file wins: never mask a real file with retained
                 # text - whatever made its import fail stays visible.
                 continue
+        source_text = str(payload.get("source_text", ""))
+        source_sha256 = str(payload.get("source_sha256", ""))
+        if not SyntheticModule.source_matches(source_text, source_sha256):
+            on_shortfall("kept_source_not_run_hash_mismatch: {0}".format(module_name))
+            continue
         try:
+            for shell in _missing_parent_shells(module_name, sources, spell_id):
+                shell.register_in_import_registry(auto_parent_package_shells=False)
+                on_built(shell)
             module = SyntheticModule(
                 module_name=module_name,
                 spell_crystal_id=spell_id,
-                source_text=str(payload.get("source_text", "")),
-                source_sha256=str(payload.get("source_sha256", "")),
+                source_text=source_text,
+                source_sha256=source_sha256,
                 binding_signature="user_source_retained",
                 parent_name=(
                     module_name.rsplit(".", 1)[0]
@@ -197455,9 +197552,7 @@ def rebuild_absent_user_modules(
                 ),
                 is_package=bool(payload.get("is_package", False)),
             )
-            module.register_in_import_registry()
-            module.publish_to_sys_modules()
-            module.execute_source()
+            module.register_in_import_registry(auto_parent_package_shells=False)
         except Exception as error:
             on_shortfall(
                 "user_module_rebuild_failed ({0}): {1}".format(
@@ -197467,11 +197562,75 @@ def rebuild_absent_user_modules(
             return False
         on_built(module)
         on_shortfall(
-            "user_module_rebuilt_synthetic_from_retained_source: "
+            "user_module_kept_ready_from_retained_source: "
             "{0}".format(module_name)
         )
-        rebuilt_any = True
-    return rebuilt_any
+        kept_any = True
+    if kept_any:
+        SyntheticModule.install_import_hook()
+    return kept_any
+
+
+def _missing_parent_shells(
+        module_name: str,
+        sources: Mapping[str, object],
+        spell_id: str,
+) -> List["SyntheticModule"]:
+    """
+    Return package shells for the parents of a kept module that are nowhere.
+
+    A parent that is imported, registered, kept in this record or on disk gets none: a shell made for a package that
+    exists would hide it from the import finder.
+
+    Args:
+        module_name:
+            The kept module, such as "shop.parts.widgets".
+        sources:
+            The record's kept modules by name.
+        spell_id:
+            Custody identity, which the shells carry.
+
+    Returns:
+        List[SyntheticModule]: The shells to register, outermost first.
+    """
+    from melder.crystallizer.synthetic_module import SyntheticModule
+
+    shells: List["SyntheticModule"] = []
+    parts = module_name.split(".")
+    for depth in range(1, len(parts)):
+        parent = ".".join(parts[:depth])
+        if (
+                parent not in sys.modules
+                and parent not in sources
+                and SyntheticModule.build_registered_spec(parent) is None
+                and not _package_is_on_disk(parent)
+        ):
+            shells.append(SyntheticModule.create_package_shell(parent, "{0}::{1}".format(spell_id, parent)))
+    return shells
+
+
+def _package_is_on_disk(name: str) -> bool:
+    """
+    Say whether a package of this name can be found on this machine, without importing anything.
+
+    Contract:
+        The finders answer for the top name; a nested package is a folder under one of the top package's search
+        paths. The import system can't describe a nested namespace folder while its parent isn't imported.
+
+    Args:
+        name:
+            A dotted package name.
+
+    Returns:
+        bool: True when the package, or the folder for it, exists.
+    """
+    parts = name.split(".")
+    spec = importlib.util.find_spec(parts[0])
+    if spec is None or spec.submodule_search_locations is None:
+        return False
+    return len(parts) == 1 or any(
+        Path(location).joinpath(*parts[1:]).is_dir() for location in spec.submodule_search_locations
+    )
 ================================================================================
 END FILE: src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py
 ================================================================================
@@ -204969,17 +205128,18 @@ END FILE: src/melder/crystallizer/crystals/spellbook_crystal.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/persistence/persistence_crystal.py
-CONTENT SHA256: aa55a9d6bb06b626610fb4efb0fbc1a53782d61e75cad6257fd1fb277faf99df
+CONTENT SHA256: 4d82e635c03b20da22c28718e3208d71bbe1b8ba15be5d4251435522c6e00a26
 SOURCE ENCODING: utf-8
 ================================================================================
 
 
 from copy import deepcopy
 from datetime import datetime, timezone
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple, cast
 
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.crystallizer.persistence.record_version import RecordVersion
+from melder.crystallizer.persistence.save_manifest import SaveManifest
 
 
 class PersistenceCrystal(Cleanable):
@@ -205063,6 +205223,7 @@ class PersistenceCrystal(Cleanable):
         "_captured_payloads",
         "_sequence_range",
         "_record_version",
+        "_manifest",
     ]
 
     def __init__(
@@ -205077,6 +205238,7 @@ class PersistenceCrystal(Cleanable):
             created_at: Optional[str] = None,
             line_id: Optional[str] = None,
             record_version: Optional[str] = None,
+            manifest: Optional[Dict[str, str]] = None,
     ) -> None:
         """
         Initialize one sealed checkpoint from a profile's captured record.
@@ -205116,6 +205278,9 @@ class PersistenceCrystal(Cleanable):
                 one line, in the order of their numbers, as they did then.
             record_version:
                 The version that wrote it. None for one that is sealed now.
+            manifest:
+                What made it (`SaveManifest`), as a cached item holds it. A seal made now,
+                with no record_version, gets the current one; None for an item saved before 6.6.0.
 
         Returns:
             None.
@@ -205157,6 +205322,11 @@ class PersistenceCrystal(Cleanable):
                     "without" if journal_segment is None else "with",
                 )
             )
+        # What made it (#625): a seal made now says what runs now, and a reloaded one keeps what it came with.
+        self._manifest: Optional[Dict[str, str]] = (
+            SaveManifest.current() if record_version is None
+            else (None if manifest is None else dict(manifest))
+        )
         self._id: str = checkpoint_id
         self._profile_name: str = profile_name
         self._checkpoint_number: int = checkpoint_number
@@ -205216,6 +205386,7 @@ class PersistenceCrystal(Cleanable):
         del self._captured_payloads
         del self._sequence_range
         del self._record_version
+        del self._manifest
 
     @staticmethod
     def _checked_journal(
@@ -205372,6 +205543,18 @@ class PersistenceCrystal(Cleanable):
         """
         self.check_cleaned()
         return self._created_at
+
+    @property
+    def manifest(self) -> Optional[Dict[str, str]]:
+        """
+        Return what made this checkpoint (`SaveManifest`), as a copy.
+
+        Returns:
+            Optional[Dict[str, str]]:
+                The manifest, or None for a checkpoint saved before 6.6.0.
+        """
+        self.check_cleaned()
+        return None if self._manifest is None else dict(self._manifest)
 
     @property
     def description(self) -> Optional[str]:
@@ -205551,6 +205734,8 @@ class PersistenceCrystal(Cleanable):
                 [sequence, kind, key]
                 for sequence, kind, key in self._journal_segment
             ]
+        if self._manifest is not None:
+            item[SaveManifest.KEY] = dict(self._manifest)
         item["captured_payloads"] = self._captured_payloads
         return item
 
@@ -205612,13 +205797,14 @@ class PersistenceCrystal(Cleanable):
             created_at=str(cached_item["created_at"]),
             line_id=None if line_id is None else str(line_id),
             record_version=RecordVersion.of(cached_item),
+            manifest=cast(Optional[Dict[str, str]], cached_item.get(SaveManifest.KEY)),
         )
 ================================================================================
 END FILE: src/melder/crystallizer/persistence/persistence_crystal.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/persistence/persistence_profile.py
-CONTENT SHA256: 4a08bb7c492f64833d08e1d780658dbc8369b5c00fbac33a72c44d462b513a29
+CONTENT SHA256: ab0c9ea9d66e3f9cf8cd39e3316a0e5f6169ab825790af10d47d2754e02b5622
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -206551,8 +206737,8 @@ class PersistenceProfile(Cleanable):
 
         Returns:
             Dict[str, object]:
-                {record_version, "graft_kind": "spell_index", index_id,
-                 "index_payload", "members": {spell_id: {"payload",
+                {record_version, manifest, "graft_kind": "spell_index",
+                 index_id, "index_payload", "members": {spell_id: {"payload",
                  "custody_state"}}, "members_without_custody": [ids]}.
 
         Raises:
@@ -206562,6 +206748,7 @@ class PersistenceProfile(Cleanable):
         from melder.crystallizer.persistence.record_version import (
             RecordVersion,
         )
+        from melder.crystallizer.persistence.save_manifest import SaveManifest
 
         self.check_cleaned()
         with self._lock:
@@ -206588,13 +206775,13 @@ class PersistenceProfile(Cleanable):
                     "payload": crystal.describe(),
                     "custody_state": custody_state,
                 }
-            return RecordVersion.stamp({
+            return SaveManifest.stamp(RecordVersion.stamp({
                 "graft_kind": "spell_index",
                 "index_id": str(index_id),
                 "index_payload": index_payload,
                 "members": members,
                 "members_without_custody": missing,
-            })
+            }))
 
     def _find_book_custody_locked(
             self,
@@ -207158,7 +207345,7 @@ END FILE: src/melder/crystallizer/persistence/persistence_profile.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/persistence/persistence_system.py
-CONTENT SHA256: a446baa59bd2a9926eb3025ae039d221cb5df3b9697360b8fb7cd661d253df82
+CONTENT SHA256: cda8ed465844e0ea93e5622ff50331fe0077ddde5cbcb8f5dd606bd426d0766a
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -208008,7 +208195,9 @@ class PersistenceSystem(Cleanable):
             RecordVersion,
         )
 
-        return RecordVersion.stamp({
+        from melder.crystallizer.persistence.save_manifest import SaveManifest
+
+        return SaveManifest.stamp(RecordVersion.stamp({
             "formation_name": formation_name,
             "profile_name": resolved_name,
             "scope": (
@@ -208019,7 +208208,7 @@ class PersistenceSystem(Cleanable):
             "created_at": IDBuilder.create_id(),
             "description": description,
             "payloads": payloads,
-        })
+        }))
 
     # NOTE (S3 decomposition): load_formation_record and list_formations
     # moved to AssetManagementSystem (formation FILES are bytes at rest);
@@ -208337,8 +208526,9 @@ class PersistenceSystem(Cleanable):
         Returns:
             Dict[str, object]:
                 {"profile_name": str, "checkpoint_ids": [ULIDs in
-                creation order], "chain": [detached replay_data windows]}.
-                One of each for a whole checkpoint.
+                creation order], "chain": [detached replay_data windows],
+                "manifests": [each one's manifest, or None]}. One of each for
+                a whole checkpoint.
 
         Raises:
             RuntimeError:
@@ -208362,6 +208552,10 @@ class PersistenceSystem(Cleanable):
                 ],
                 "chain": [
                     crystal.replay_data() for crystal in chain_crystals
+                ],
+                # What made each one (#625), for the load's check.
+                "manifests": [
+                    crystal.manifest for crystal in chain_crystals
                 ],
             }
 
@@ -208695,7 +208889,7 @@ END FILE: src/melder/crystallizer/persistence/persistence_system.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/persistence/record_version.py
-CONTENT SHA256: dfb1aebec496c9fed32d4a00201d52e90d1a8f5e3857571bf5393ced6ca935a8
+CONTENT SHA256: e9ee7994e911f3c1ea22264797bf31f7334345b245d0ed4da3bf92caa7caaa07
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -208828,7 +209022,11 @@ class RecordVersion:
     # Minor 6.5 (2026-12-31, #599) adds a cluster's `share_by` and, on each shared entry, the `spell_ids` a member
     # shared by hand; a record without them loads a cluster that shares by index. An older reader ignores both, and
     # loads the shares as it loaded them before.
-    CURRENT: ClassVar[str] = "6.5.0"
+    # Minor 6.6 (2026-12-31, #625) adds `manifest` to a checkpoint, a formation record and an index graft record: the
+    # Python and Melder versions that made it, the record format and the day. A load on another Python feature version
+    # refuses it (`SaveManifest.check_python`); older readers ignore the key. A record also holds that a Nexus token
+    # value was set, and not the value.
+    CURRENT: ClassVar[str] = "6.6.0"
     OLDEST_READABLE_MAJOR: ClassVar[int] = 5
     WHOLE_CHECKPOINT_MAJOR: ClassVar[int] = 6
     KEY: ClassVar[str] = "record_version"
@@ -208974,8 +209172,161 @@ class RecordVersion:
 END FILE: src/melder/crystallizer/persistence/record_version.py
 ================================================================================
 ================================================================================
+BEGIN FILE: src/melder/crystallizer/persistence/save_manifest.py
+CONTENT SHA256: c1bf7ead14c4d6c2cc7968aece64e2175cb4b0f41bfa2af908223d759584d52b
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+What made one saved artifact (GitHub #625).
+
+Every artifact that Melder saves for a later load, a checkpoint, a formation record and an index graft record, carries
+a manifest: the Python and Melder versions that made it, its record format and the day. A load and a graft refuse a
+save from another Python feature version before anything is built: every spell id holds the interpreter's feature
+version, and a saved world can't be moved to another one. Any release of the same series loads.
+"""
+
+import platform
+import sys
+from datetime import datetime, timezone
+from typing import ClassVar, Dict, Mapping, Optional, Tuple
+
+from melder.__version__ import __version__
+from melder.crystallizer.persistence.record_version import RecordVersion
+
+
+class SaveManifest:
+    """
+    The manifest of a saved artifact, and the check a load makes of it (GitHub #625).
+
+    Purpose:
+        Say what made a checkpoint, formation record or index graft record, and refuse one that this runtime can't
+        rebuild because another Python feature version saved it.
+
+    Guidance:
+        Producers call `current()` or `stamp()` where they make a new save, and keep the manifest of a save that they
+        only read and write again. Readers call `check_python()` before they build anything.
+
+    Contract:
+        - The manifest holds four values: "python" (the full version), "melder", "record_version" and "made_on" (the
+          day, UTC).
+        - An artifact without one, saved before 6.6.0, is read as before; the caller says so in its report.
+        - A difference in the Python patch release or the Melder version refuses nothing and is not reported.
+        - Static-only surface; never constructed.
+
+    Threading:
+        Stateless class operations over caller-owned values; safe from any thread.
+
+    Lifecycle / Cleanup:
+        None. This class owns no runtime state or external resource.
+
+    Registration:
+        MELDER KERNEL - guarded (internal manifest). A static-only helper of the record: never constructed, never
+        user-held, never a bind target. access=internal.
+
+    Subsystem Context:
+        Beside `RecordVersion`, which gates the record's shape: `PersistenceCrystal`, `PersistenceSystem` and
+        `PersistenceProfile` stamp new saves, and `LoadAdmission` and `GraftRunner` check them before a load or graft.
+
+    System Context:
+        Crystallizer layer of the boot order (position 2, after Aether|AetherUtilitySystem). The check keeps a load
+        from building a world whose spell ids would all be new and whose saved histories would name none of them.
+
+    AGENT_ACCESS: internal
+
+    AGENT_PURPOSE:
+        access: internal. The manifest of a saved artifact and its load-time check. Melder kernel machinery: read it
+        to understand the runtime, do not drive it directly.
+    """
+
+    KEY: ClassVar[str] = "manifest"
+
+    @staticmethod
+    def current() -> Dict[str, str]:
+        """
+        Build the manifest of a save made now.
+
+        Returns:
+            Dict[str, str]: "python", "melder", "record_version" and "made_on" (ISO-8601 date, UTC).
+        """
+        return {
+            "python": platform.python_version(),
+            "melder": __version__,
+            "record_version": RecordVersion.CURRENT,
+            "made_on": datetime.now(timezone.utc).date().isoformat(),
+        }
+
+    @staticmethod
+    def stamp(payload: Dict[str, object]) -> Dict[str, object]:
+        """
+        Put the manifest of a save made now on one outgoing artifact.
+
+        Contract:
+            Mutates and returns the same dictionary. Use only while making a new save.
+
+        Args:
+            payload:
+                The outgoing artifact.
+
+        Returns:
+            Dict[str, object]: The same artifact, with its manifest.
+        """
+        payload[SaveManifest.KEY] = SaveManifest.current()
+        return payload
+
+    @staticmethod
+    def python_series(version_text: str) -> Tuple[int, int]:
+        """
+        Return the feature version of a Python version text, such as (3, 14) for "3.14.2".
+
+        Args:
+            version_text:
+                A version as `platform.python_version()` writes it, pre-releases included.
+
+        Returns:
+            Tuple[int, int]: (major, minor).
+
+        Raises:
+            ValueError: When the text doesn't start with two numbers.
+        """
+        parts = version_text.split(".")
+        return int(parts[0]), int(parts[1])
+
+    @staticmethod
+    def check_python(manifest: Optional[Mapping[str, object]], artifact_label: str) -> bool:
+        """
+        Refuse an artifact that another Python feature version saved; say whether it names a version.
+
+        Args:
+            manifest:
+                The artifact's manifest, or None when it has none.
+            artifact_label:
+                What the artifact is, for the error, such as "checkpoint '01J...'".
+
+        Returns:
+            bool: False when there is no manifest, True when it names this feature version.
+
+        Raises:
+            RuntimeError: When another feature version saved it. The error names both and says how to go on.
+        """
+        if manifest is None:
+            return False
+        saved = str(manifest.get("python"))
+        if SaveManifest.python_series(saved) == sys.version_info[:2]:
+            return True
+        series = "{0}.{1}".format(*SaveManifest.python_series(saved))
+        raise RuntimeError(
+            "{0} was saved under Python {1} (Melder {2}), and this is Python {3}. A saved world can't be moved to "
+            "another Python version. Load it with Python {4}, or record the world again under this Python in a new "
+            "profile. Nothing was built.".format(
+                artifact_label, saved, manifest.get("melder"), platform.python_version(), series,
+            )
+        )
+================================================================================
+END FILE: src/melder/crystallizer/persistence/save_manifest.py
+================================================================================
+================================================================================
 BEGIN FILE: src/melder/crystallizer/synthetic_module.py
-CONTENT SHA256: 771f5702545129839f458a83cd232371464895f4b7aec602e4eda2762fbc551f
+CONTENT SHA256: f4689a3d2f342b2e4f8ed92b7f9c23a144a391f4efa404e5536b6680e0d697f5
 SOURCE ENCODING: utf-8
 ================================================================================
 import hashlib
@@ -210175,6 +210526,27 @@ class SyntheticModule(ModuleType):
                 SHA256 hex digest.
         """
         return hashlib.sha256(source_text.encode("utf-8")).hexdigest()
+
+    @classmethod
+    def source_matches(cls, source_text: str, source_sha256: str) -> bool:
+        """
+        Say whether a saved source text is the one that its recorded hash was taken from.
+
+        Purpose:
+            A load and a graft build a module from saved text only when this holds, so a text that was damaged or
+            changed without its hash never runs. It isn't proof of who wrote the record: a saved record is code, to be
+            trusted like code.
+
+        Args:
+            source_text:
+                The saved source text.
+            source_sha256:
+                The SHA256 hex digest saved beside it.
+
+        Returns:
+            bool: True when the text's SHA256 is the saved one; False for an empty or different hash.
+        """
+        return cls._hash_source_text(source_text) == source_sha256
 
     @classmethod
     def create_package_shell(
@@ -244117,12 +244489,12 @@ END FILE: src/melder/nexus/acl/validator/profiles/view/safe_strategy.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/configuration/nexus_configuration.py
-CONTENT SHA256: 6ebcddf2d032ac5a58925f275d194762f691e6f40f9c190a7edf96e79ab78903
+CONTENT SHA256: 938ce866ca431191d86ce6b1ead546510a17aa913246a36167e858547afce89e
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
 from enum import Enum
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Type, Union
+from typing import Any, ClassVar, Dict, List, Optional, Sequence, Tuple, Type, Union
 
 from melder.nexus.configuration.nexus_frame_mode import (
     NexusFrameMode,
@@ -244200,6 +244572,9 @@ class NexusConfiguration(Cleanable):
         "_properties",
         "available_properties",
     ]
+
+    # The values that a saved record never holds; it says only that one was set (#625).
+    UNRECORDED_VALUES: ClassVar[Tuple[str, ...]] = ("creation_token_value", "rift_access_token_value")
 
     def __init__(self) -> None:
         """
@@ -244538,6 +244913,10 @@ class NexusConfiguration(Cleanable):
               twin emission belongs to `Nexus.enable`, which calls
               `emit_configured_twin_when_recording` for pre-frozen
               configurations.
+            - A record holds no token value (#625); where it says that one was
+              set, the value stays unset and the name is returned under
+              "unrecorded", so that the program can supply it again. A record
+              saved before 6.6.0 holds the values and applies them.
 
         Args:
             recorded_properties:
@@ -244547,7 +244926,8 @@ class NexusConfiguration(Cleanable):
         Returns:
             Dict[str, List[str]]:
                 {"rejected": ["key: reason", ...],
-                 "backfilled": [key, ...]}.
+                 "backfilled": [key, ...],
+                 "unrecorded": [token value name, ...]}.
 
         Raises:
             RuntimeError: If the configuration is cleaned or already
@@ -244564,7 +244944,9 @@ class NexusConfiguration(Cleanable):
         self.load_default_dictionary()
         rejected: List[str] = []
         applied: List[str] = []
-        for key, value in dict(recorded_properties).items():
+        recorded = dict(recorded_properties)
+        unrecorded = [name for name in self.UNRECORDED_VALUES if recorded.pop("{0}_set".format(name), False)]
+        for key, value in recorded.items():
             try:
                 self.set_property(key, self._coerce_recorded_value(key, value))
                 applied.append(key)
@@ -244574,7 +244956,7 @@ class NexusConfiguration(Cleanable):
                 rejected.append("{0}: {1}".format(key, error))
         backfilled = sorted(
             key for key in self.available_properties.keys()
-            if key not in applied
+            if key not in applied and key not in self.UNRECORDED_VALUES
         )
         # Reload seals: load it in, freeze it. The seal bypasses freeze()
         # deliberately - emission belongs to the enable step, and this
@@ -244582,7 +244964,7 @@ class NexusConfiguration(Cleanable):
         if not self.validate():
             raise ValueError("NexusConfiguration validation failed.")
         self._frozen = True
-        return {"rejected": rejected, "backfilled": backfilled}
+        return {"rejected": rejected, "backfilled": backfilled, "unrecorded": unrecorded}
 
     def _coerce_recorded_value(self, key: str, value: Any) -> Any:
         """
@@ -244770,6 +245152,9 @@ class NexusConfiguration(Cleanable):
             - Payload carries plain values only: scalars pass through,
               enums record their member NAME, collections record as lists
               of strings, everything else stringifies whole.
+            - A token value (`UNRECORDED_VALUES`) never leaves the process:
+              the payload says `<name>_set` when one is set, and holds no
+              value (#625).
             - Replace-on-emit in the profile keeps exactly one nexus twin.
 
         Returns:
@@ -244785,7 +245170,11 @@ class NexusConfiguration(Cleanable):
             if crystallizer.activated:
                 configuration_payload: Dict[str, object] = {}
                 for property_name, property_value in self._properties.items():
-                    if isinstance(property_value, Enum):
+                    if property_name in self.UNRECORDED_VALUES:
+                        # The record keeps that a token was set, and never the token.
+                        if property_value is not None:
+                            configuration_payload["{0}_set".format(property_name)] = True
+                    elif isinstance(property_value, Enum):
                         # Record fidelity: member NAME round-trips through
                         # the reload lane's enum conversion.
                         configuration_payload[property_name] = (

@@ -19,9 +19,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8421"
-SOURCE_SHA256 = "9f3edd218560dd9043518d338ff5338e0c93a35c38070e6e9733f5439dc9e5ca"
-MARKED_COUNT = 499
+BUILT_FOR_VERSION = "0.2.8422"
+SOURCE_SHA256 = "0a1eea4d6bc61258720c895a32eaccc3c0d096b2a2de0e167373e489e62b58bf"
+MARKED_COUNT = 500
 EXEMPT_COUNT = 142
 PENDING_COUNT = 23
 
@@ -320,6 +320,7 @@ AGENT_METADATA = {
     ('melder.crystallizer.persistence.persistence_profile', 'PersistenceProfile'): ('internal', 'access: internal. One recorded world: the flat, level-mapped twin store for a single profile. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.crystallizer.persistence.persistence_system', 'PersistenceSystem'): ('internal', "access: internal. The crystallizer's RECORD: profiles and the checkpoint ledger. Melder kernel machinery: read it to understand the runtime, do not drive it directly."),
     ('melder.crystallizer.persistence.record_version', 'RecordVersion'): ('internal', "access: internal. The persistence record's schema version authority. Melder kernel machinery: read it to understand the runtime, do not drive it directly."),
+    ('melder.crystallizer.persistence.save_manifest', 'SaveManifest'): ('internal', 'access: internal. The manifest of a saved artifact and its load-time check. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.crystallizer.synthetic_module', 'SyntheticModule'): ('internal', 'access: internal. Live in-memory module embodiment for crystallized source. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.crystallizer.synthetic_module', '_SyntheticModuleImportLoader'): ('internal', 'access: internal. Loader bridge from importlib into the `SyntheticModule` registry. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.crystallizer.synthetic_module', '_SyntheticModuleMetaPathFinder'): ('internal', 'access: internal. Finder exposing registered synthetic modules to importlib. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),

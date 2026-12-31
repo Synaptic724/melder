@@ -14,9 +14,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8421"
-SOURCE_SHA256 = "9f3edd218560dd9043518d338ff5338e0c93a35c38070e6e9733f5439dc9e5ca"
-ENTRY_COUNT = 664
+BUILT_FOR_VERSION = "0.2.8422"
+SOURCE_SHA256 = "0a1eea4d6bc61258720c895a32eaccc3c0d096b2a2de0e167373e489e62b58bf"
+ENTRY_COUNT = 665
 
 ENTRIES = (
     ('melder.aether.aether', 'Aether'),
@@ -460,6 +460,7 @@ ENTRIES = (
     ('melder.crystallizer.persistence.persistence_profile', 'PersistenceProfile'),
     ('melder.crystallizer.persistence.persistence_system', 'PersistenceSystem'),
     ('melder.crystallizer.persistence.record_version', 'RecordVersion'),
+    ('melder.crystallizer.persistence.save_manifest', 'SaveManifest'),
     ('melder.crystallizer.synthetic_module', 'SyntheticModule'),
     ('melder.crystallizer.synthetic_module', '_SyntheticModuleImportLoader'),
     ('melder.crystallizer.synthetic_module', '_SyntheticModuleMetaPathFinder'),

@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: c7705d74c5aa8d219c46f805a8a9b4715fcec9fd7d9eb1a1bfef8bd8c2d6d669
-FILE COUNT: 1430
+SOURCE FINGERPRINT: bdf8c6e8ccb24205097607f60bdd803332b2ad88641b6dcb6cd5d0e69b3b0644
+FILE COUNT: 1434
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -182964,7 +182964,7 @@ END FILE: tests/integration/melder/crystallizer/test_crystallizer_record_lanes_i
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_crystallizer_restore_integration.py
-CONTENT SHA256: 584fe4df4001266ffe2f2965221ff1bee43384712c8caddf2adc338e746c21d2
+CONTENT SHA256: c2e43e9393ed75a4c5104adfeb81fcbda7b43e3667495651565e3752664ef6d7
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -184060,7 +184060,7 @@ def test_user_source_retention_rebuilds_deleted_files(
         through the synthetic module lane with the honest shortfall.
     Contract:
         The report completes; the rebuild names itself
-        ("user_module_rebuilt_synthetic_from_retained_source"); the
+        ("user_module_kept_ready_from_retained_source"); the
         module is import-resolvable again for the rebuilt bind.
     Returns:
         None.
@@ -184116,7 +184116,7 @@ def test_user_source_retention_rebuilds_deleted_files(
         assert report["status"] == "complete"
         assert report["built_counts"]["spell_active"] == 1
         assert (
-            "user_module_rebuilt_synthetic_from_retained_source"
+            "user_module_kept_ready_from_retained_source"
             in str(report.get("shortfalls", []))
         )
         assert "s2_retained_widget" in sys.modules
@@ -189145,7 +189145,7 @@ END FILE: tests/integration/melder/crystallizer/test_named_lesser_persistence.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_nexus_config_enum_persistence_657.py
-CONTENT SHA256: 76645b2418e261ebd1718d445666df5f3aa2c803889a53cd99190e1b452ccc4f
+CONTENT SHA256: b9bca78974c0669d521d5c9d2e5850272c1cfd2a65b7f6a8b24bb54beb58dd2f
 SOURCE ENCODING: utf-8
 ================================================================================
 """Real Nexus configuration checkpoint and cached reload enum contracts."""
@@ -189233,7 +189233,7 @@ def test_nexus_enum_names_remain_plain_through_checkpoint_and_cached_reload(
     profile = str(recorder.describe_checkpoint(checkpoint_id)["profile_name"])
     cache_file = cache_root / profile / f"{checkpoint_id}.json.gz"
     cached = json.loads(gzip.decompress(cache_file.read_bytes()))
-    assert cached["record_version"] == "6.5.0"
+    assert cached["record_version"] == "6.6.0"
     saved = cached["captured_payloads"]["nexus"]["root"]["configuration_payload"]
     for key, value in expected.items():
         assert saved[key] == value
@@ -189249,6 +189249,198 @@ def test_nexus_enum_names_remain_plain_through_checkpoint_and_cached_reload(
     assert restored.get_property("default_validation_mode") is RiftValidationMode.relaxed
 ================================================================================
 END FILE: tests/integration/melder/crystallizer/test_nexus_config_enum_persistence_657.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/integration/melder/crystallizer/test_nexus_token_values_are_not_saved_integration.py
+CONTENT SHA256: a9be4c09ff847007cff0a826e20312084c2e2cd0b5abdbb10c172b919097a01c
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Integration: a saved record says that a Nexus token was set, and never holds the token (GitHub #625's record 6.6.0).
+
+A load of such a record leaves the token unset and says so, so the requirement refuses every call until the program
+supplies it again. A record saved before 6.6.0 holds the values and applies them as before.
+"""
+
+import gzip
+import json
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Dict, List, Tuple, cast
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.aether_utility_system import AetherUtilitySystem
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.crystallizer.asset_management.external_persistence_manager_configuration import (
+    ExternalPersistenceManagerConfiguration,
+)
+from melder.crystallizer.configuration.crystallizer_configuration import CrystallizerConfiguration
+from melder.crystallizer.crystallizer import Crystallizer
+from melder.nexus.configuration.nexus_configuration import NexusConfiguration
+from melder.nexus.nexus import Nexus
+
+CREATION: str = "creation-value-not-for-the-record"
+ACCESS: str = "access-value-not-for-the-record"
+SUPPLY_AGAIN: str = "nexus_token_must_be_supplied_again: "
+
+
+def _fresh_world() -> None:
+    """Reset the runtime's singletons, as a new process would."""
+    Aether._reset_singleton_for_tests()
+    AetherUtilitySystem._reset_singleton_for_tests()
+    Nexus._reset_singleton_for_tests()
+    Crystallizer._reset_singleton_for_tests()
+    aether = Aether()
+    Spellbook._aether = aether
+    Conduit._aether = aether
+
+
+@pytest.fixture(autouse=True)
+def cache_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """Give each test fresh singletons and a checkpoint folder of its own."""
+    from melder.crystallizer.asset_management import crystallizer_cache
+
+    root = tmp_path / "__melder_cache__" / "__crystallizer_cache__"
+    monkeypatch.setattr(
+        crystallizer_cache.CrystallizerCache, "resolve_cache_root_path", staticmethod(lambda: root),
+    )
+    _fresh_world()
+    yield root
+    _fresh_world()
+
+
+def _activate() -> Crystallizer:
+    """Activate the Aether-hosted crystallizer with its defaults."""
+    configuration = CrystallizerConfiguration().with_defaults()
+    configuration.activate()
+    crystallizer = Crystallizer()
+    crystallizer.activate(configuration)
+    return crystallizer
+
+
+def _policy(creation: str, access: str) -> NexusConfiguration:
+    """A Nexus policy that requires both tokens and sets them to the given values."""
+    configuration = NexusConfiguration().with_defaults()
+    configuration.with_rift_creation_enabled(True)
+    configuration.with_creation_token_required(True)
+    configuration.with_creation_token(creation)
+    configuration.with_rift_access_token_required(True)
+    configuration.with_rift_access_token(access)
+    return configuration
+
+
+def _saved_world() -> Tuple[str, List[Dict[str, object]]]:
+    """
+    Record a world whose Nexus requires both tokens.
+
+    Returns:
+        Tuple[str, List[Dict[str, object]]]: The checkpoint id and every payload that the emission tap was given.
+    """
+    emitted: List[Dict[str, object]] = []
+
+    def store(kind: str, profile_name: str, unit_id: str, payload: Dict[str, object]) -> None:
+        """Keep what is streamed, as a database would."""
+        emitted.append(json.loads(json.dumps(payload)))
+
+    recorder = _activate()
+    recorder.configure_external_persistence_manager(
+        ExternalPersistenceManagerConfiguration().with_store_handler(store).with_stream_emissions(True)
+    )
+    book = Spellbook()
+    book.configure_aether_frame(
+        system_state="dynamic", disposal=None, disposal_method_names=None, rift_enabled=True, ai_native=True,
+    )
+    book.conjure(dynamic=True, name="gate-root")
+    Nexus().activate(_policy(CREATION, ACCESS))
+    checkpoint = recorder.create_checkpoint()
+    recorder.flush_checkpoint(checkpoint)
+    return checkpoint, emitted
+
+
+def _file_text(cache_root: Path, checkpoint: str) -> str:
+    """The whole text of one saved checkpoint."""
+    return gzip.decompress((cache_root / "default" / (checkpoint + ".json.gz")).read_bytes()).decode("utf-8")
+
+
+def _loaded(checkpoint: str) -> Dict[str, object]:
+    """Load the checkpoint in a new world."""
+    _fresh_world()
+    loader = _activate()
+    loader.reload_cached_checkpoint(checkpoint)
+    return loader.load_checkpoint(checkpoint)
+
+
+def _supply_again(report: Dict[str, object]) -> List[str]:
+    """The token names that the report says must be supplied again."""
+    rows = cast(List[Dict[str, str]], report["shortfalls"])
+    return sorted(row["reason"][len(SUPPLY_AGAIN):] for row in rows if row["reason"].startswith(SUPPLY_AGAIN))
+
+
+def test_no_saved_or_streamed_record_holds_a_token_value(cache_root: Path) -> None:
+    """The checkpoint and the emission stream say that both were set, and hold neither."""
+    checkpoint, emitted = _saved_world()
+
+    text = _file_text(cache_root, checkpoint)
+    streamed = json.dumps(emitted)
+
+    assert CREATION not in text and ACCESS not in text
+    assert CREATION not in streamed and ACCESS not in streamed
+    assert '"creation_token_value_set": true' in text
+    assert '"rift_access_token_value_set": true' in text
+    assert any("creation_token_value_set" in json.dumps(payload) for payload in emitted)
+
+
+def test_a_load_refuses_until_the_program_supplies_the_token_again() -> None:
+    """The report names both; creation stays closed; a reconfigure with the value opens it."""
+    checkpoint, _ = _saved_world()
+
+    report = _loaded(checkpoint)
+
+    assert report["status"] == "complete"
+    assert _supply_again(report) == ["creation_token_value", "rift_access_token_value"]
+    nexus = Nexus()
+    with pytest.raises(ValueError, match="requires a token, but none is set"):
+        nexus.create_rift(creation_token=CREATION)
+
+    nexus.deactivate()
+    nexus.activate(_policy(CREATION, ACCESS))
+
+    assert nexus.create_rift(rift_name="again", creation_token=CREATION) is not None
+
+
+def test_a_record_that_holds_the_values_loads_and_applies_them(cache_root: Path) -> None:
+    """A record from before 6.6.0 keeps its values, and a load sets them as before."""
+    checkpoint, _ = _saved_world()
+    item = json.loads(_file_text(cache_root, checkpoint))
+    for payload in item["captured_payloads"]["nexus"].values():
+        configuration = payload["configuration_payload"]
+        for name, value in (("creation_token_value", CREATION), ("rift_access_token_value", ACCESS)):
+            del configuration[name + "_set"]
+            configuration[name] = value
+    path = cache_root / "default" / (checkpoint + ".json.gz")
+    path.write_bytes(gzip.compress(json.dumps(item).encode("utf-8")))
+
+    report = _loaded(checkpoint)
+
+    assert _supply_again(report) == []
+    assert Nexus().create_rift(rift_name="old", creation_token=CREATION) is not None
+
+
+def test_the_reload_lane_returns_what_a_record_does_not_hold() -> None:
+    """A marked token stays unset and is returned; one that was never set is neither returned nor backfilled."""
+    configuration = NexusConfiguration()
+
+    outcome = configuration.load_recorded_dictionary({"creation_token_value_set": True})
+
+    assert outcome["unrecorded"] == ["creation_token_value"]
+    assert configuration.get_property("creation_token_value") is None
+    assert outcome["rejected"] == []
+    assert not {"creation_token_value", "rift_access_token_value"} & set(outcome["backfilled"])
+================================================================================
+END FILE: tests/integration/melder/crystallizer/test_nexus_token_values_are_not_saved_integration.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_one_file_program_restart_integration.py
@@ -190894,7 +191086,7 @@ END FILE: tests/integration/melder/crystallizer/test_restore_borrower_melds_firs
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_restore_hot_swapped_file_class_integration.py
-CONTENT SHA256: f1e136046b163a642f411439899b836334f09d8f1380b090b7c245ba3042b9eb
+CONTENT SHA256: 576d86d2a2b24881c3b8b2d472dcdbb6cf23d75ed95d95586308611a928708a0
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -191452,7 +191644,7 @@ def test_a_graft_from_a_deleted_file_is_built_from_the_selected_versions_kept_so
 
     assert conduit.meld(spellframe="widget").run() == 1
     assert _graft_rows(report, "version_left_out") == [ids[1]]
-    assert _graft_rows(report, "user_module_rebuilt") == [ids[0]]
+    assert _graft_rows(report, "user_module_kept_ready") == [ids[0]]
 
 
 def test_a_graft_of_versions_that_cannot_be_imported_is_refused_as_before(program: Program) -> None:
@@ -194386,6 +194578,446 @@ def test_a_leave_after_a_load_cuts_the_cluster_link_and_keeps_yours(in_parallel:
 END FILE: tests/integration/melder/crystallizer/test_restore_rejoins_several_clusters_integration.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/integration/melder/crystallizer/test_restore_runs_kept_modules_on_import_integration.py
+CONTENT SHA256: 6a85841fbb0daf692b1d817012a0aa0809b4e76e4309de01c162179c702ddf51
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Integration: a load runs only the kept modules that the program would have run (GitHub #539), and a saved text runs only
+when it matches its recorded hash.
+
+Each test writes a small package, binds a class of it with source retention on, saves, deletes files and loads. A module
+that runs appends its name to the environment variable KEPT_RAN, so the order of what ran can be read.
+"""
+
+import importlib
+import json
+import os
+import shutil
+import sys
+import uuid
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Dict, List, Optional, cast
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.aether_utility_system import AetherUtilitySystem
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
+from melder.aether.spellbook.existence.existence import Existence
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.crystallizer.configuration.crystallizer_configuration import CrystallizerConfiguration
+from melder.crystallizer.crystal_loader_system.restore_engine import RestoreEngine
+from melder.crystallizer.crystallizer import Crystallizer
+from melder.crystallizer.synthetic_module import SyntheticModule
+from melder.nexus.nexus import Nexus
+from tests._frame_posture_test_support import apply_dynamic_defaults_for_spellbook_configuration
+
+MARK: str = "import os\nos.environ['KEPT_RAN'] = os.environ.get('KEPT_RAN', '') + {0!r}\n"
+
+
+def _fresh_world() -> None:
+    """Reset the runtime's singletons, as a new process would."""
+    Aether._reset_singleton_for_tests()
+    AetherUtilitySystem._reset_singleton_for_tests()
+    Nexus._reset_singleton_for_tests()
+    Crystallizer._reset_singleton_for_tests()
+    aether = Aether()
+    Spellbook._aether = aether
+    Conduit._aether = aether
+
+
+@pytest.fixture(autouse=True)
+def isolated_world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Give each test fresh singletons, its own checkpoint folder and an empty run marker."""
+    from melder.crystallizer.asset_management import crystallizer_cache
+
+    cache = tmp_path / "__melder_cache__" / "__crystallizer_cache__"
+    monkeypatch.setattr(
+        crystallizer_cache.CrystallizerCache, "resolve_cache_root_path", staticmethod(lambda: cache),
+    )
+    monkeypatch.setenv("KEPT_RAN", "")
+    monkeypatch.delenv("KEPT_FAIL", raising=False)
+    monkeypatch.setattr(sys, "dont_write_bytecode", True)
+    _fresh_world()
+    yield
+    _fresh_world()
+
+
+class Program:
+    """A package of the user's program, written into a folder on the path."""
+
+    def __init__(self, root: Path, files: Dict[str, str]) -> None:
+        """
+        Write the files under a package name that no other test has used.
+
+        Args:
+            root: The user source folder.
+            files: File name inside the package -> text, with "{pkg}" standing for the package name.
+        """
+        self.root: Path = root
+        self.name: str = f"kept_{uuid.uuid4().hex}"
+        self.folder: Path = root / self.name
+        self.folder.mkdir()
+        for file_name, text in files.items():
+            (self.folder / file_name).parent.mkdir(exist_ok=True)
+            (self.folder / file_name).write_text(text.replace("{pkg}", self.name), encoding="utf-8")
+        importlib.invalidate_caches()
+
+    def module(self, short_name: str) -> str:
+        """The full name of one module of the package."""
+        return f"{self.name}.{short_name}"
+
+    def forget(self) -> None:
+        """Drop the package's modules, so that nothing is imported as in a new process."""
+        for name in [name for name in sys.modules if name == self.name or name.startswith(self.name + ".")]:
+            sys.modules.pop(name)
+
+
+WIDGETS: str = (
+    "from {pkg} import top\n" + MARK.format("widgets;") + "\n\n"
+    "class Widget:\n"
+    "    def run(self) -> str:\n"
+    "        from {pkg} import late\n"
+    "        return late.ANSWER\n"
+)
+
+PACKAGE: Dict[str, str] = {
+    "__init__.py": "NAME = '{pkg}'\n",
+    "top.py": MARK.format("top;") + "if os.environ.get('KEPT_FAIL'):\n    raise RuntimeError('top failed')\n",
+    "late.py": MARK.format("late;") + "ANSWER = 'late ran'\n",
+    "widgets.py": WIDGETS,
+}
+
+
+@pytest.fixture()
+def user_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The user source folder, on the path."""
+    root = tmp_path / "userland"
+    root.mkdir()
+    monkeypatch.syspath_prepend(str(root))
+    return root
+
+
+@pytest.fixture()
+def program(user_root: Path) -> Iterator[Program]:
+    """The package with a top import and a late one."""
+    made = Program(user_root, PACKAGE)
+    yield made
+    made.forget()
+
+
+def _activate(user_root: Path) -> Crystallizer:
+    """Activate the crystallizer with source retention on and `user_root` as user source."""
+    configuration = CrystallizerConfiguration().with_defaults()
+    configuration.with_user_source_root_paths((user_root,))
+    configuration.with_retain_user_sources(True)
+    configuration.activate()
+    crystallizer = Crystallizer()
+    crystallizer.activate(configuration)
+    return crystallizer
+
+
+def _book(frame: str = "default") -> Spellbook:
+    """A dynamic Book in `frame`, its configuration finalized before any bind."""
+    configuration = SpellbookConfiguration(aether_frame=frame)
+    apply_dynamic_defaults_for_spellbook_configuration(configuration)
+    configuration.set_property("phase_scheduler_workers_per_spellbook", 1)
+    configuration.finalize()
+    return Spellbook(aetheric_frame=frame, configuration=configuration)
+
+
+def _save(user_root: Path, program: Program) -> str:
+    """Bind the package's Widget, save the world, then run nothing of it in this process any more."""
+    _activate(user_root)
+    widgets = importlib.import_module(program.module("widgets"))
+    book = _book()
+    book.bind(spell=widgets.Widget, existence=Existence.unique, permissions="create", spellframe="widget")
+    book.conjure(dynamic=True, name="root")
+    checkpoint = Aether().crystallizer.create_checkpoint()
+    Aether().crystallizer.flush_checkpoint(checkpoint)
+    program.forget()
+    os.environ["KEPT_RAN"] = ""
+    return checkpoint
+
+
+def _load(user_root: Path, checkpoint: str) -> Dict[str, object]:
+    """Load the checkpoint in a new world."""
+    _fresh_world()
+    loader = _activate(user_root)
+    loader.reload_cached_checkpoint(checkpoint)
+    return loader.load_checkpoint(checkpoint)
+
+
+def _reasons(report: Dict[str, object]) -> List[str]:
+    """The reasons of a load report's shortfalls."""
+    return [row["reason"] for row in cast(List[Dict[str, str]], report["shortfalls"])]
+
+
+def _widget() -> object:
+    """A Widget from the loaded root."""
+    return Aether().get_conduit_by_name("root").meld(spellframe="widget")
+
+
+def test_a_late_import_does_not_run_during_the_load_and_runs_at_its_first_use(
+        user_root: Path, program: Program,
+) -> None:
+    """The load runs the bound class's module and what it imports at the top; the late one waits for its use."""
+    checkpoint = _save(user_root, program)
+    shutil.rmtree(program.folder)
+
+    report = _load(user_root, checkpoint)
+
+    assert report["status"] == "complete"
+    assert os.environ["KEPT_RAN"] == "top;widgets;"
+    assert program.module("late") not in sys.modules
+    assert f"user_module_kept_ready_from_retained_source: {program.module('late')}" in _reasons(report)
+    assert _widget().run() == "late ran"
+    assert os.environ["KEPT_RAN"] == "top;widgets;late;"
+
+
+def test_a_package_that_is_still_on_disk_is_not_replaced_by_a_shell(user_root: Path, program: Program) -> None:
+    """Only the deleted module comes from the kept text; its package is the real one."""
+    checkpoint = _save(user_root, program)
+    (program.folder / "widgets.py").unlink()
+    importlib.invalidate_caches()
+
+    report = _load(user_root, checkpoint)
+
+    assert report["status"] == "complete"
+    assert sys.modules[program.name].NAME == program.name
+    assert Path(sys.modules[program.name].__file__) == program.folder / "__init__.py"
+    assert _widget().run() == "late ran"
+
+
+def test_a_folder_without_an_init_that_is_still_on_disk_gets_no_shell(user_root: Path) -> None:
+    """A namespace folder of another package is found on disk, so only its deleted module comes from the kept text."""
+    library = Program(user_root, {
+        "__init__.py": "NAME = '{pkg}'\n",
+        "parts/helper.py": "ANSWER = 'from the kept text'\n",
+        "parts/other.py": "OTHER = 1\n",
+    })
+    shop = Program(user_root, {
+        "__init__.py": "NAME = '{pkg}'\n",
+        "widgets.py": "class Widget:\n    def run(self) -> str:\n        from "
+                      + library.name + ".parts import helper\n        return helper.ANSWER\n",
+    })
+    try:
+        _activate(user_root)
+        widgets = importlib.import_module(shop.module("widgets"))
+        book = _book()
+        book.bind(spell=widgets.Widget, existence=Existence.unique, permissions="create", spellframe="widget")
+        book.conjure(dynamic=True, name="root")
+        checkpoint = Aether().crystallizer.create_checkpoint()
+        Aether().crystallizer.flush_checkpoint(checkpoint)
+        shop.forget()
+        library.forget()
+        (shop.folder / "widgets.py").unlink()
+        (library.folder / "parts" / "helper.py").unlink()
+        importlib.invalidate_caches()
+
+        assert _load(user_root, checkpoint)["status"] == "complete"
+        assert _widget().run() == "from the kept text"
+        assert not isinstance(sys.modules[library.module("parts")], SyntheticModule)
+    finally:
+        shop.forget()
+        library.forget()
+
+
+def test_modules_that_import_each_other_load(user_root: Path) -> None:
+    """A circle of top imports between kept modules loads as it runs from files."""
+    made = Program(user_root, {
+        "__init__.py": "NAME = '{pkg}'\n",
+        "one.py": "from {pkg} import two\n\n\nclass Widget:\n    def run(self) -> str:\n        return two.BACK\n",
+        "two.py": "from {pkg} import one\nBACK = 'circle'\n",
+    })
+    try:
+        _activate(user_root)
+        one = importlib.import_module(made.module("one"))
+        book = _book()
+        book.bind(spell=one.Widget, existence=Existence.unique, permissions="create", spellframe="widget")
+        book.conjure(dynamic=True, name="root")
+        checkpoint = Aether().crystallizer.create_checkpoint()
+        Aether().crystallizer.flush_checkpoint(checkpoint)
+        made.forget()
+        shutil.rmtree(made.folder)
+
+        assert _load(user_root, checkpoint)["status"] == "complete"
+        assert _widget().run() == "circle"
+    finally:
+        made.forget()
+
+
+def test_a_parent_folder_that_is_gone_gets_an_empty_package(user_root: Path) -> None:
+    """A namespace package has no text of its own, so a deleted one is stood in for."""
+    made = Program(user_root, {
+        "widgets.py": "class Widget:\n    def run(self) -> str:\n        return 'namespace'\n",
+    })
+    try:
+        _activate(user_root)
+        widgets = importlib.import_module(made.module("widgets"))
+        book = _book()
+        book.bind(spell=widgets.Widget, existence=Existence.unique, permissions="create", spellframe="widget")
+        book.conjure(dynamic=True, name="root")
+        checkpoint = Aether().crystallizer.create_checkpoint()
+        Aether().crystallizer.flush_checkpoint(checkpoint)
+        made.forget()
+        shutil.rmtree(made.folder)
+
+        assert _load(user_root, checkpoint)["status"] == "complete"
+        assert _widget().run() == "namespace"
+    finally:
+        made.forget()
+
+
+def test_a_kept_module_that_fails_when_it_runs_is_reported_by_the_import_that_needs_it(
+        user_root: Path, program: Program, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A top import that raises fails the class's import, which the report names."""
+    checkpoint = _save(user_root, program)
+    shutil.rmtree(program.folder)
+    monkeypatch.setenv("KEPT_FAIL", "1")
+
+    report = _load(user_root, checkpoint)
+
+    failed = [reason for reason in _reasons(report) if reason.startswith("hydration_failed")]
+    assert failed and "top failed" in failed[0]
+    assert program.module("widgets") not in sys.modules
+
+
+def test_a_load_that_fails_leaves_no_kept_module_behind(
+        user_root: Path, program: Program, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The load's teardown unregisters the kept modules, run or not."""
+    checkpoint = _save(user_root, program)
+    shutil.rmtree(program.folder)
+
+    def refuse(*_: object) -> None:
+        """Fail the load after its binds."""
+        raise ValueError("conjure refused by the test")
+
+    monkeypatch.setattr(RestoreEngine, "_conjure_for_book", refuse)
+
+    with pytest.raises(RuntimeError, match="restore failed"):
+        _load(user_root, checkpoint)
+
+    for name in (program.name, program.module("widgets"), program.module("late")):
+        assert name not in sys.modules
+        assert SyntheticModule.build_registered_spec(name) is None
+
+
+def _captured(user_root: Path, program: Program) -> Dict[str, object]:
+    """Save a world and capture the graft record of the Widget index, through JSON."""
+    _activate(user_root)
+    widgets = importlib.import_module(program.module("widgets"))
+    book = _book()
+    spell_id = book.bind(spell=widgets.Widget, existence=Existence.unique, permissions="create", spellframe="widget")
+    root = book.conjure(dynamic=True, name="root")
+    index_id = root.get_spell_by_spell_id(spell_id).spell_index.id
+    record = json.loads(json.dumps(Aether().crystallizer.capture_index_graft(index_id)))
+    root.cleanup()
+    book.cleanup()
+    program.forget()
+    os.environ["KEPT_RAN"] = ""
+    return record
+
+
+def _grafted(user_root: Path, record: Dict[str, object]) -> Dict[str, object]:
+    """Graft the record onto a new host root "host" in a frame of its own."""
+    _fresh_world()
+    _activate(user_root)
+    host = _book("host")
+    host.conjure(dynamic=True, name="host")
+    return Aether().crystallizer.graft_index(record, host)
+
+
+def test_a_graft_runs_no_late_import_either(user_root: Path, program: Program) -> None:
+    """A graft makes the kept modules importable and runs none of its own."""
+    record = _captured(user_root, program)
+    shutil.rmtree(program.folder)
+
+    report = _grafted(user_root, record)
+
+    assert report["status"] == "complete"
+    assert os.environ["KEPT_RAN"] == "top;widgets;"
+    assert program.module("late") not in sys.modules
+
+
+def _altered(record: Dict[str, object], module_name: str, text: Optional[str] = None) -> Dict[str, object]:
+    """Change one kept module's text in every member of the record, and leave its hash."""
+    for member in cast(Dict[str, Dict[str, object]], record["members"]).values():
+        sources = cast(Dict[str, Dict[str, object]], member["payload"]["user_module_sources"])
+        sources[module_name]["source_text"] = text or (MARK.format("altered;") + "ANSWER = 'altered'\n")
+    return record
+
+
+def test_a_saved_text_that_does_not_match_its_hash_is_not_run(user_root: Path, program: Program) -> None:
+    """An altered kept module is left out and named; nothing of it runs, at the load or later."""
+    record = _altered(_captured(user_root, program), program.module("late"))
+    shutil.rmtree(program.folder)
+
+    report = _grafted(user_root, record)
+
+    reasons = [row["reason"] for row in cast(List[Dict[str, str]], report["shortfalls"])]
+    assert f"kept_source_not_run_hash_mismatch: {program.module('late')}" in reasons
+    with pytest.raises(ImportError):
+        Aether().get_conduit_by_name("host", "host").meld(spellframe="widget").run()
+    assert "altered;" not in os.environ["KEPT_RAN"]
+
+
+def test_a_synthetic_text_that_does_not_match_its_hash_is_not_run(user_root: Path) -> None:
+    """The synthetic lane compares the same way, also for a load that skips the refusal of the preflight."""
+    name = f"synthetic_{uuid.uuid4().hex}"
+    text = "class Widget:\n    pass\n"
+    module = SyntheticModule(
+        module_name=name, spell_crystal_id="unbound_codegen", source_text=text,
+        source_sha256=SyntheticModule._hash_source_text(text), binding_signature="codegen_materialized",
+        parent_name=None, is_package=False,
+    )
+    module.materialize(install_import_hook=True)
+    _activate(user_root)
+    book = _book()
+    book.bind(spell=module.Widget, existence=Existence.unique, permissions="create", spellframe="widget")
+    book.conjure(dynamic=True, name="root")
+    recorder = Aether().crystallizer
+    checkpoint = recorder.create_checkpoint()
+    detached = recorder._persistence_system.detach_profile_chain(checkpoint)
+    chain = json.loads(json.dumps(detached["chain"]))
+    for payload in chain[0]["payloads"]["spell_crystal"].values():
+        payload["synthetic_module_sources"][name]["source_text"] = MARK.format("altered;") + text
+    module.cleanup()
+    _fresh_world()
+    os.environ["KEPT_RAN"] = ""
+
+    engine = RestoreEngine(profile_name="default", checkpoint_ids=[checkpoint], chain=chain)
+    try:
+        report = engine.restore().describe()
+    finally:
+        engine.cleanup()
+
+    reasons = [row["reason"] for row in cast(List[Dict[str, str]], report["shortfalls"])]
+    assert f"kept_source_not_run_hash_mismatch: {name}" in reasons
+    assert os.environ["KEPT_RAN"] == ""
+
+
+@pytest.mark.parametrize(
+    "text, saved_hash, matches",
+    [
+        ("x = 1\n", SyntheticModule._hash_source_text("x = 1\n"), True),
+        ("x = 2\n", SyntheticModule._hash_source_text("x = 1\n"), False),
+        ("x = 1\n", "", False),
+    ],
+    ids=["as saved", "altered", "no hash"],
+)
+def test_source_matches_compares_a_text_with_its_saved_hash(text: str, saved_hash: str, matches: bool) -> None:
+    """Only the text that the hash was taken from matches."""
+    assert SyntheticModule.source_matches(text, saved_hash) is matches
+================================================================================
+END FILE: tests/integration/melder/crystallizer/test_restore_runs_kept_modules_on_import_integration.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_restore_sealed_aether_regime_integration.py
 CONTENT SHA256: d017ccf25452087a09fc6a08cd8d3ef32ad894e20d46c89fba98fb80fb6de738
 SOURCE ENCODING: utf-8
@@ -195379,6 +196011,320 @@ def test_a_broken_package_stopped_the_bind_of_a_class_from_another_one(site: Mad
     assert _packages(thing_id) == {}
 ================================================================================
 END FILE: tests/integration/melder/crystallizer/test_saved_class_names_the_packages_it_uses_integration.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/integration/melder/crystallizer/test_saved_world_manifest_integration.py
+CONTENT SHA256: 85ec94f5efd5ff81e63e69e635d3f4225e23244c7642401ff5341e8bce77b6d2
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Integration: every save says what made it, and a load on another Python feature version is refused before anything is
+built (GitHub #625).
+
+A save "from another Python" is made by having `platform.python_version` answer that version while it is saved: the
+manifest is what a load reads, and the running interpreter stays itself.
+"""
+
+import gzip
+import json
+import platform
+import sys
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple, cast
+
+import pytest
+
+from melder.__version__ import __version__
+from melder.aether.aether import Aether
+from melder.aether.aether_utility_system import AetherUtilitySystem
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
+from melder.aether.spellbook.existence.existence import Existence
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.crystallizer.asset_management.external_persistence_manager_configuration import (
+    ExternalPersistenceManagerConfiguration,
+)
+from melder.crystallizer.configuration.crystallizer_configuration import CrystallizerConfiguration
+from melder.crystallizer.crystallizer import Crystallizer
+from melder.crystallizer.persistence.record_version import RecordVersion
+from melder.nexus.nexus import Nexus
+from tests._frame_posture_test_support import apply_dynamic_defaults_for_spellbook_configuration
+
+SERIES: str = "{0}.{1}".format(*sys.version_info[:2])
+OTHER_SERIES: str = "3.13.1" if sys.version_info[:2] != (3, 13) else "3.12.9"
+
+
+class Tool:
+    """The class that the saved world binds."""
+
+
+def _fresh_world() -> None:
+    """Reset the runtime's singletons, as a new process would."""
+    Aether._reset_singleton_for_tests()
+    AetherUtilitySystem._reset_singleton_for_tests()
+    Nexus._reset_singleton_for_tests()
+    Crystallizer._reset_singleton_for_tests()
+    aether = Aether()
+    Spellbook._aether = aether
+    Conduit._aether = aether
+
+
+@pytest.fixture(autouse=True)
+def cache_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """Give each test fresh singletons and a checkpoint folder of its own."""
+    from melder.crystallizer.asset_management import crystallizer_cache
+
+    root = tmp_path / "__melder_cache__" / "__crystallizer_cache__"
+    monkeypatch.setattr(
+        crystallizer_cache.CrystallizerCache, "resolve_cache_root_path", staticmethod(lambda: root),
+    )
+    _fresh_world()
+    yield root
+    _fresh_world()
+
+
+def _activate(store: Optional[Dict[str, tuple]] = None) -> Crystallizer:
+    """
+    Activate the crystallizer, with a dictionary as its external store when one is given.
+
+    Args:
+        store: checkpoint id -> (profile name, item), or None for the folder alone.
+
+    Returns:
+        Crystallizer: The activated crystallizer.
+    """
+    configuration = CrystallizerConfiguration().with_defaults()
+    configuration.activate()
+    crystallizer = Crystallizer()
+    crystallizer.activate(configuration)
+    if store is not None:
+        def upload(profile_name: str, checkpoint_id: str, cached_item: Dict[str, object]) -> None:
+            """Keep the item as a database would: as JSON."""
+            store[checkpoint_id] = (profile_name, json.loads(json.dumps(cached_item)))
+
+        def download(checkpoint_id: str) -> Optional[Dict[str, object]]:
+            """Give back the stored item."""
+            entry = store.get(checkpoint_id)
+            return None if entry is None else entry[1]
+
+        def list_ids(profile_name: str) -> List[str]:
+            """List the ids of one profile."""
+            return [key for key, entry in store.items() if entry[0] == profile_name]
+
+        crystallizer.configure_external_persistence_manager(
+            ExternalPersistenceManagerConfiguration()
+            .with_upload_handler(upload)
+            .with_download_handler(download)
+            .with_list_handler(list_ids)
+        )
+    return crystallizer
+
+
+def _book(frame: str = "default") -> Spellbook:
+    """A dynamic Book in `frame`, its configuration finalized before any bind."""
+    configuration = SpellbookConfiguration(aether_frame=frame)
+    apply_dynamic_defaults_for_spellbook_configuration(configuration)
+    configuration.set_property("phase_scheduler_workers_per_spellbook", 1)
+    configuration.finalize()
+    return Spellbook(aetheric_frame=frame, configuration=configuration)
+
+
+def _world() -> Tuple[Conduit, str]:
+    """Build the world that is saved: a root "root" that binds Tool. Returns it and Tool's spell id."""
+    book = _book()
+    spell_id = book.bind(spell=Tool, existence=Existence.unique, permissions="create")
+    return book.conjure(dynamic=True, name="root"), spell_id
+
+
+def _saved_checkpoint() -> str:
+    """Seal and flush the live world."""
+    recorder = Aether().crystallizer
+    checkpoint = recorder.create_checkpoint()
+    recorder.flush_checkpoint(checkpoint)
+    return checkpoint
+
+
+def _checkpoint_file(cache_root: Path, checkpoint: str) -> Path:
+    """The folder's file of one checkpoint of the default profile."""
+    return cache_root / "default" / (checkpoint + ".json.gz")
+
+
+def _read(path: Path) -> Dict[str, object]:
+    """Read one saved file, packed or plain."""
+    content = path.read_bytes()
+    return json.loads(gzip.decompress(content) if path.name.endswith(".gz") else content)
+
+
+def _write(path: Path, item: Dict[str, object]) -> None:
+    """Write one saved file back the way it was kept."""
+    content = json.dumps(item).encode("utf-8")
+    path.write_bytes(gzip.compress(content) if path.name.endswith(".gz") else content)
+
+
+def _load_checkpoint(checkpoint: str, store: Optional[Dict[str, tuple]] = None) -> Dict[str, object]:
+    """Load the checkpoint in a new world, from the folder or from the external store."""
+    _fresh_world()
+    loader = _activate(store)
+    if store is None:
+        loader.reload_cached_checkpoint(checkpoint)
+    else:
+        loader.reload_profile_from_external("default")
+    return loader.load_checkpoint(checkpoint)
+
+
+def _reasons(report: Dict[str, object]) -> List[str]:
+    """The reasons of a load report's shortfalls."""
+    return [row["reason"] for row in cast(List[Dict[str, str]], report["shortfalls"])]
+
+
+def _nothing_was_built() -> bool:
+    """True when the load left no frame behind."""
+    return Aether().list_frame_names() == ()
+
+
+def _assert_manifest(item: Dict[str, object]) -> None:
+    """The item says what runs now."""
+    manifest = cast(Dict[str, str], item["manifest"])
+    assert manifest["python"] == platform.python_version()
+    assert manifest["melder"] == __version__
+    assert manifest["record_version"] == RecordVersion.CURRENT
+
+
+def test_a_checkpoint_keeps_its_manifest_through_a_reload_and_a_second_flush(cache_root: Path) -> None:
+    """The file says what made it, and so does the same checkpoint sent to a database after a reload."""
+    _activate()
+    _world()
+    checkpoint = _saved_checkpoint()
+    original = _read(_checkpoint_file(cache_root, checkpoint))
+    _assert_manifest(original)
+
+    _fresh_world()
+    store: Dict[str, tuple] = {}
+    loader = _activate(store)
+    loader.reload_cached_checkpoint(checkpoint)
+    loader.flush_checkpoint(checkpoint)
+
+    assert store[checkpoint][1]["manifest"] == original["manifest"]
+
+
+def test_a_formation_record_and_a_graft_record_carry_a_manifest(cache_root: Path) -> None:
+    """Every kind of save that a load reads says what made it."""
+    _activate()
+    root, tool_id = _world()
+    recorder = Aether().crystallizer
+    recorder.save_formation("saved", conduit_id=root.id)
+    index_id = root.get_spell_by_spell_id(tool_id).spell_index.id
+
+    record = recorder.capture_index_graft(index_id)
+
+    _assert_manifest(_read(cache_root / "default" / "__formations__" / "saved.json"))
+    _assert_manifest(record)
+
+
+@pytest.mark.parametrize("from_store", [False, True], ids=["from the folder", "from an external store"])
+def test_a_checkpoint_of_another_series_is_refused_and_builds_nothing(
+        monkeypatch: pytest.MonkeyPatch, from_store: bool,
+) -> None:
+    """The load names both versions and leaves no frame behind."""
+    store: Optional[Dict[str, tuple]] = {} if from_store else None
+    _activate(store)
+    _world()
+    with monkeypatch.context() as other:
+        other.setattr(platform, "python_version", lambda: OTHER_SERIES)
+        checkpoint = _saved_checkpoint()
+
+    with pytest.raises(RuntimeError, match=OTHER_SERIES) as refused:
+        _load_checkpoint(checkpoint, store)
+
+    assert platform.python_version() in str(refused.value)
+    assert _nothing_was_built()
+
+
+def test_a_formation_of_another_series_is_refused_and_builds_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A formation load refuses it too."""
+    _activate()
+    root, _ = _world()
+    with monkeypatch.context() as other:
+        other.setattr(platform, "python_version", lambda: OTHER_SERIES)
+        Aether().crystallizer.save_formation("saved", conduit_id=root.id)
+    _fresh_world()
+    loader = _activate()
+
+    with pytest.raises(RuntimeError, match=OTHER_SERIES):
+        loader.restore_formation("saved")
+
+    assert _nothing_was_built()
+
+
+def test_a_graft_of_another_series_is_refused_before_anything_is_bound(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The host Book gets nothing from a record that this Python can't rebuild."""
+    _activate()
+    root, tool_id = _world()
+    index_id = root.get_spell_by_spell_id(tool_id).spell_index.id
+    with monkeypatch.context() as other:
+        other.setattr(platform, "python_version", lambda: OTHER_SERIES)
+        record = json.loads(json.dumps(Aether().crystallizer.capture_index_graft(index_id)))
+    root.cleanup()
+    host = _book("host")
+    host.conjure(dynamic=True, name="host")
+
+    with pytest.raises(RuntimeError, match=OTHER_SERIES):
+        Aether().crystallizer.graft_index(record, host)
+
+    assert host.check_if_bound(Tool) is False
+
+
+def test_another_release_of_the_series_loads_and_says_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only the series matters."""
+    _activate()
+    _world()
+    with monkeypatch.context() as other:
+        other.setattr(platform, "python_version", lambda: f"{SERIES}.99")
+        checkpoint = _saved_checkpoint()
+
+    report = _load_checkpoint(checkpoint)
+
+    assert report["status"] == "complete"
+    assert "save_names_no_python_version" not in _reasons(report)
+    assert Aether().get_conduit_by_name("root") is not None
+
+
+@pytest.mark.parametrize("kind", ["checkpoint", "formation", "graft"])
+def test_a_save_without_a_manifest_loads_and_says_that_it_names_none(cache_root: Path, kind: str) -> None:
+    """A save from before 6.6.0 loads as before; the report says it names no Python."""
+    _activate()
+    root, tool_id = _world()
+    recorder = Aether().crystallizer
+    index_id = root.get_spell_by_spell_id(tool_id).spell_index.id
+    checkpoint = _saved_checkpoint()
+    recorder.save_formation("saved", conduit_id=root.id)
+    record = json.loads(json.dumps(recorder.capture_index_graft(index_id)))
+    for path in (_checkpoint_file(cache_root, checkpoint), cache_root / "default" / "__formations__" / "saved.json"):
+        item = _read(path)
+        del item["manifest"]
+        _write(path, item)
+    del record["manifest"]
+
+    if kind == "graft":
+        root.cleanup()
+        host = _book("host")
+        host.conjure(dynamic=True, name="host")
+        report = Aether().crystallizer.graft_index(record, host)
+        assert "save_names_no_python_version" in [row["reason"] for row in report["shortfalls"]]
+        return
+    if kind == "checkpoint":
+        report = _load_checkpoint(checkpoint)
+    else:
+        _fresh_world()
+        report = _activate().restore_formation("saved")
+
+    assert report["status"] == "complete"
+    rows = [row for row in cast(List[Dict[str, str]], report["shortfalls"])
+            if row["reason"] == "save_names_no_python_version"]
+    assert [row["kind"] for row in rows] == [kind]
+================================================================================
+END FILE: tests/integration/melder/crystallizer/test_saved_world_manifest_integration.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_spell_crystal_integration.py
@@ -363015,7 +363961,7 @@ END FILE: tests/unit/melder/crystallizer/crystal_analysis/test_physical_source_c
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/crystal_analysis/test_recorded_path_rule.py
-CONTENT SHA256: 472d7e5121707de9e0cfc1861acbc097289629e8449c661f4c22f1e9dd19c873
+CONTENT SHA256: 60ea4dd50e1e09d67382610d292e6f43dfbc3ea99e47531eb52a5c718139cbf7
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -363335,7 +364281,7 @@ class TestTheRebuild:
         """A local path outside the roots with no file rebuilds from the record, as on a new machine."""
         result, built, shortfalls = self._rebuild(str(tmp_path / "gone" / "zz_recorded_only.py"))
         assert result is True and len(built) == 1
-        assert shortfalls == ["user_module_rebuilt_synthetic_from_retained_source: zz_recorded_only"]
+        assert shortfalls == ["user_module_kept_ready_from_retained_source: zz_recorded_only"]
 
     def test_a_live_local_file_still_wins(self, roots: Path, tmp_path: Path, no_leftover_module: None) -> None:
         """A file that exists is never masked, inside the roots or not."""
@@ -369992,7 +370938,7 @@ END FILE: tests/unit/melder/crystallizer/persistence/test_persistence_twins.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/persistence/test_record_version_and_json_contract.py
-CONTENT SHA256: 46e249761607a5d9c25b34960870ad4cfdaa1fd4ba816deddc1abc17c56c9f32
+CONTENT SHA256: ea3159b2f93544714882ca5d63ed3f199f3380f08fed05cbfd25e7531fa975a7
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -370059,13 +371005,13 @@ def test_record_version_stamp_and_gate():
     Contract: stamp writes CURRENT (6.0.0 since a checkpoint holds the whole world, #512; 6.1.0 since an index
     records the classes it has served, #408; 6.3.0 since a contract records its pull mark, #579; 6.4.0 since a
     cluster records its kind and a contract the cluster that made it, #584; 6.5.0 since a cluster records how it
-    shares and what was shared by hand, #599)
+    shares and what was shared by hand, #599; 6.6.0 since a save carries a manifest and no token value, #625)
     under the shared key; the read gate passes the current major at any
     minor, and major 5, and refuses a NEWER major with the upgrade
     instruction. A major below 5 is refused too (next test).
     """
     stamped = RecordVersion.stamp({"anything": 1})
-    assert stamped[RecordVersion.KEY] == RecordVersion.CURRENT == "6.5.0"
+    assert stamped[RecordVersion.KEY] == RecordVersion.CURRENT == "6.6.0"
 
     RecordVersion.check_readable(stamped, "self-stamped artifact")
     RecordVersion.check_readable(
@@ -370366,7 +371312,7 @@ END FILE: tests/unit/melder/crystallizer/persistence/test_record_version_and_jso
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/persistence/test_restore_engine.py
-CONTENT SHA256: 105aecd9390a71f291615fcf631c96c8d45658432fb49f2a14db0b0fc0e40ce3
+CONTENT SHA256: 9867607574374de59d9cc869af4b391b5a9c900298a8b90e88e0412566189728
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -370378,6 +371324,8 @@ the full round trip.
 
 Runs only on 3.14t (melder package root import chain).
 """
+import hashlib
+
 import pytest
 
 from melder.crystallizer.crystal_loader_system.restore_engine import (
@@ -371057,7 +372005,8 @@ def test_hydrate_rebuilds_synthetic_world_and_teardown_unpublishes():
     payload["synthetic_module_sources"] = {
         module_name: {
             "source_text": "class M3Rebuilt:\n    pass\n",
-            "source_sha256": "m3-rebuilt-sha",
+            # A load runs saved text only when it matches the hash saved beside it.
+            "source_sha256": hashlib.sha256(b"class M3Rebuilt:\n    pass\n").hexdigest(),
             "binding_signature": "m3-rebuilt-binding",
             "spell_crystal_id": "sha-m3",
             "parent_name": None,
@@ -371169,6 +372118,92 @@ def test_bug163_orphan_emission_without_removal_still_files_shortfall():
     engine.cleanup()
 ================================================================================
 END FILE: tests/unit/melder/crystallizer/persistence/test_restore_engine.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/unit/melder/crystallizer/persistence/test_save_manifest.py
+CONTENT SHA256: a8ea4fe987ed16598d67aa03bb3f97ff88d2e2aaade8a92bd26e58a0d5ea8e6e
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Unit: `SaveManifest` says what made a saved artifact and refuses one from another Python feature version (GitHub #625).
+"""
+
+import platform
+import sys
+from datetime import date
+
+import pytest
+
+from melder.__version__ import __version__
+from melder.crystallizer.persistence.record_version import RecordVersion
+from melder.crystallizer.persistence.save_manifest import SaveManifest
+
+SERIES: str = "{0}.{1}".format(*sys.version_info[:2])
+
+
+def test_a_manifest_names_what_runs_now() -> None:
+    """The four values are the running Python and Melder, the record format and the day."""
+    manifest = SaveManifest.current()
+
+    assert manifest["python"] == platform.python_version()
+    assert manifest["melder"] == __version__
+    assert manifest["record_version"] == RecordVersion.CURRENT
+    assert date.fromisoformat(manifest["made_on"]) <= date.today().replace(year=date.today().year + 1)
+    assert set(manifest) == {"python", "melder", "record_version", "made_on"}
+
+
+def test_stamp_puts_a_manifest_on_the_artifact() -> None:
+    """The artifact that is passed in gets the key and is returned."""
+    artifact = {"formation_name": "saved"}
+
+    stamped = SaveManifest.stamp(artifact)
+
+    assert stamped is artifact
+    assert artifact[SaveManifest.KEY]["python"] == platform.python_version()
+
+
+@pytest.mark.parametrize(
+    "version_text, series", [("3.14.2", (3, 14)), ("3.15.0b2", (3, 15)), ("3.14", (3, 14))],
+)
+def test_python_series_is_the_first_two_numbers(version_text: str, series: tuple) -> None:
+    """Patch releases and pre-releases belong to their series."""
+    assert SaveManifest.python_series(version_text) == series
+
+
+def test_python_series_refuses_a_text_without_two_numbers() -> None:
+    """A manifest whose version can't be read is an error, not a guess."""
+    with pytest.raises((ValueError, IndexError)):
+        SaveManifest.python_series("3")
+
+
+def test_an_artifact_without_a_manifest_is_read_and_said_to_name_none() -> None:
+    """Saves from before 6.6.0 load; the caller reports that they name no Python."""
+    assert SaveManifest.check_python(None, "formation 'old'") is False
+
+
+@pytest.mark.parametrize("release", ["0", "99"])
+def test_any_release_of_the_running_series_is_accepted(release: str) -> None:
+    """The last number doesn't matter."""
+    manifest = {"python": f"{SERIES}.{release}", "melder": "0.2.1"}
+
+    assert SaveManifest.check_python(manifest, "formation 'mine'") is True
+
+
+@pytest.mark.parametrize("saved", ["3.13.7", "3.15.0b2", "2.7.18"])
+def test_another_series_is_refused_and_both_are_named(saved: str) -> None:
+    """The error names what saved the artifact and what runs, and says nothing was built."""
+    manifest = {"python": saved, "melder": "0.2.9"}
+
+    with pytest.raises(RuntimeError) as refused:
+        SaveManifest.check_python(manifest, "checkpoint '01X'")
+
+    message = str(refused.value)
+    assert message.startswith("checkpoint '01X' was saved under Python " + saved)
+    assert platform.python_version() in message
+    assert "Melder 0.2.9" in message
+    assert "Nothing was built." in message
+================================================================================
+END FILE: tests/unit/melder/crystallizer/persistence/test_save_manifest.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/persistence/test_spell_index_crystal.py
@@ -373336,9 +374371,10 @@ END FILE: tests/unit/melder/crystallizer/test_crystallizer_record_sinks.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/test_persistence_loop_residue.py
-CONTENT SHA256: 18c84ac39d440e4aab44fbddb2a65cc92bdf91131c5813ca7045fec478769c1b
+CONTENT SHA256: e39b903489d39b2ce3805656b6ab0edd34aeebdff568f37b56dc8e1cbbdad012
 SOURCE ENCODING: utf-8
 ================================================================================
+import hashlib
 import sys
 
 import pytest
@@ -373391,11 +374427,16 @@ def _module(name: str, deps=None, published: bool = True) -> SyntheticModule:
     return module
 
 
+def _kept(text: str) -> dict:
+    """A retained module's payload, with the hash of its text, without which a load doesn't keep it."""
+    return {"source_text": text, "source_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest()}
+
+
 def test_rebuild_follows_recorded_load_order() -> None:
     """
     The load_order residue contract: when the crystal payload carries a
-    topological module_load_order, absent modules rebuild in EXACTLY that
-    order, not dot-depth order.
+    topological module_load_order, absent modules are registered in EXACTLY
+    that order, not dot-depth order.
     """
     built: list = []
     crystal = {
@@ -373404,8 +374445,8 @@ def test_rebuild_follows_recorded_load_order() -> None:
             # Dot-depth order would build root (0 dots, alphabetical
             # 'lo_probe_leaf' < 'lo_probe_root' actually - so force the
             # recorded order to INVERT the fallback's alphabetical pick.
-            "lo_probe_root": {"source_text": "R = 1\n", "source_sha256": "a"},
-            "lo_probe_leaf": {"source_text": "L = 1\n", "source_sha256": "b"},
+            "lo_probe_root": _kept("R = 1\n"),
+            "lo_probe_leaf": _kept("L = 1\n"),
         },
     }
     result = rebuild_absent_user_modules(
@@ -373426,8 +374467,8 @@ def test_rebuild_without_recorded_order_falls_back_to_dot_depth() -> None:
     built: list = []
     crystal = {
         "user_module_sources": {
-            "lo_probe_pkg_child": {"source_text": "C = 1\n", "source_sha256": "c"},
-            "lo_probe_apkg": {"source_text": "A = 1\n", "source_sha256": "d"},
+            "lo_probe_pkg_child": _kept("C = 1\n"),
+            "lo_probe_apkg": _kept("A = 1\n"),
         },
     }
     rebuild_absent_user_modules(
@@ -374132,7 +375173,7 @@ END FILE: tests/unit/melder/crystallizer/test_spell_crystal_file_target.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/test_spell_crystal_managed_options.py
-CONTENT SHA256: 352e3f398b83b20baa0b12ca2b4d25296ba4abd3ae32427e79c75419ec785b8a
+CONTENT SHA256: 901c4bae05f255bd99230ca2d40c47f412538a27d9b297b576bfe99851595ed3
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -374315,10 +375356,10 @@ def test_record_version_is_6_0_and_refuses_the_4_x_records_that_carried_the_opti
     (a minor, #351) adds the elastic retention settings, and 5.2.0 (a minor, #510) a checkpoint's line of saves.
     6.0.0 (#512) lets a checkpoint hold the whole world; all 5.x records stay readable. 6.1.0 (a minor, #408) adds
     a spell index's served classes, 6.3.0 (a minor, #579) a contract's pull mark, 6.4.0 (a minor, #584) a
-    cluster's kind and the cluster that made a link, and 6.5.0 (a minor, #599) how a cluster shares and what was
-    shared by hand.
+    cluster's kind and the cluster that made a link, 6.5.0 (a minor, #599) how a cluster shares and what was
+    shared by hand, and 6.6.0 (a minor, #625) a save's manifest.
     """
-    assert RecordVersion.CURRENT == "6.5.0"
+    assert RecordVersion.CURRENT == "6.6.0"
     for older in ("4.1.0", "4.2.0", "4.3.0"):
         with pytest.raises(ValueError, match=r"older than the oldest this melder reads \(5\.0\.0\)"):
             RecordVersion.check_readable({RecordVersion.KEY: older}, "older record")
@@ -374327,7 +375368,7 @@ def test_record_version_is_6_0_and_refuses_the_4_x_records_that_carried_the_opti
     RecordVersion.check_readable({RecordVersion.KEY: "5.1.0"}, "record from before the line of saves")
     RecordVersion.check_readable({RecordVersion.KEY: "5.2.0"}, "record from before whole checkpoints")
     RecordVersion.check_readable({RecordVersion.KEY: "6.0.0"}, "current record")
-    with pytest.raises(ValueError, match="newer than this code's 6.5.0"):
+    with pytest.raises(ValueError, match="newer than this code's 6.6.0"):
         RecordVersion.check_readable({RecordVersion.KEY: "7.0.0"}, "future record")
 
 
