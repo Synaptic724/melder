@@ -13,6 +13,8 @@ from melder.crystallizer.persistence.record_version import RecordVersion
 from melder.crystallizer.persistence.save_manifest import SaveManifest
 
 SERIES: str = "{0}.{1}".format(*sys.version_info[:2])
+# A pre-release of the series after the running one, so that it is another series on every Python the tests run on.
+NEXT_PRE_RELEASE: str = "{0}.{1}.0b2".format(sys.version_info[0], sys.version_info[1] + 1)
 
 
 def test_a_manifest_names_what_runs_now() -> None:
@@ -63,7 +65,7 @@ def test_any_release_of_the_running_series_is_accepted(release: str) -> None:
     assert SaveManifest.check_python(manifest, "formation 'mine'") is True
 
 
-@pytest.mark.parametrize("saved", ["3.13.7", "3.15.0b2", "2.7.18"])
+@pytest.mark.parametrize("saved", ["3.13.7", NEXT_PRE_RELEASE, "2.7.18"])
 def test_another_series_is_refused_and_both_are_named(saved: str) -> None:
     """The error names what saved the artifact and what runs, and says nothing was built."""
     manifest = {"python": saved, "melder": "0.2.9"}

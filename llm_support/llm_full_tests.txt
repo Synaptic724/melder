@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: bdf8c6e8ccb24205097607f60bdd803332b2ad88641b6dcb6cd5d0e69b3b0644
+SOURCE FINGERPRINT: 37c31c441ac74a0f3bce2d52294538cfd7ee8e12ee51d0b675f0355c73c161ce
 FILE COUNT: 1434
 
 ================================================================================
@@ -372121,7 +372121,7 @@ END FILE: tests/unit/melder/crystallizer/persistence/test_restore_engine.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/persistence/test_save_manifest.py
-CONTENT SHA256: a8ea4fe987ed16598d67aa03bb3f97ff88d2e2aaade8a92bd26e58a0d5ea8e6e
+CONTENT SHA256: cdb4ce8806cb2856254b16009e27941147504c7c39c9de0ee7613600a19d146e
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -372139,6 +372139,8 @@ from melder.crystallizer.persistence.record_version import RecordVersion
 from melder.crystallizer.persistence.save_manifest import SaveManifest
 
 SERIES: str = "{0}.{1}".format(*sys.version_info[:2])
+# A pre-release of the series after the running one, so that it is another series on every Python the tests run on.
+NEXT_PRE_RELEASE: str = "{0}.{1}.0b2".format(sys.version_info[0], sys.version_info[1] + 1)
 
 
 def test_a_manifest_names_what_runs_now() -> None:
@@ -372189,7 +372191,7 @@ def test_any_release_of_the_running_series_is_accepted(release: str) -> None:
     assert SaveManifest.check_python(manifest, "formation 'mine'") is True
 
 
-@pytest.mark.parametrize("saved", ["3.13.7", "3.15.0b2", "2.7.18"])
+@pytest.mark.parametrize("saved", ["3.13.7", NEXT_PRE_RELEASE, "2.7.18"])
 def test_another_series_is_refused_and_both_are_named(saved: str) -> None:
     """The error names what saved the artifact and what runs, and says nothing was built."""
     manifest = {"python": saved, "melder": "0.2.9"}

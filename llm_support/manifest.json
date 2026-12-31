@@ -6420,13 +6420,13 @@
     },
     "tests": {
       "bundle": {
-        "bytes": 17812946,
-        "lines": 469012,
+        "bytes": 17813159,
+        "lines": 469014,
         "path": "llm_support/llm_full_tests.txt",
-        "sha256": "818444ec0f87f527f411dd1dcc21619de7cadca6e99278304e657b6d056ad083"
+        "sha256": "ae7dd7611227495ad8d8d7bf27e4bd95fc77b0843c9ec1055e9274ec629a9616"
       },
-      "content_bytes": 16936402,
-      "content_lines": 457534,
+      "content_bytes": 16936615,
+      "content_lines": 457536,
       "file_count": 1434,
       "files": {
         "tests/_annotation_audit_support.py": {
@@ -13144,9 +13144,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/crystallizer/persistence/test_save_manifest.py": {
-          "content_bytes": 3079,
-          "content_lines": 78,
-          "content_sha256": "a8ea4fe987ed16598d67aa03bb3f97ff88d2e2aaade8a92bd26e58a0d5ea8e6e",
+          "content_bytes": 3292,
+          "content_lines": 80,
+          "content_sha256": "cdb4ce8806cb2856254b16009e27941147504c7c39c9de0ee7613600a19d146e",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/crystallizer/persistence/test_spell_index_crystal.py": {
@@ -15038,9 +15038,9 @@
         "bytes": 283850,
         "lines": 1456,
         "path": "llm_support/llm_full_tests_index.md",
-        "sha256": "c215a6878dce56db4e23360291a6b015e3ef0afb899eab270869225b20105a4f"
+        "sha256": "dda348b6be268bb532b0c63443121467bda06d6076e354f36f973eaf1f9978f6"
       },
-      "source_fingerprint": "bdf8c6e8ccb24205097607f60bdd803332b2ad88641b6dcb6cd5d0e69b3b0644"
+      "source_fingerprint": "37c31c441ac74a0f3bce2d52294538cfd7ee8e12ee51d0b675f0355c73c161ce"
     }
   },
   "generator_sha256": "d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3",
