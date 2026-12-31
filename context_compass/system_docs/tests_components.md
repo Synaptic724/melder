@@ -2319,6 +2319,19 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: Release Beside A Read Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #624 (0.2.8418).
+Protects:
+- `tests/integration/melder/conduit/test_conduit_integration_release_beside_a_read.py`
+  an owner's release forced beside a borrower's compile.
+Key Files (C1):
+- `tests/integration/melder/conduit/test_conduit_integration_release_beside_a_read.py`
+- `tests/mocks/spellbook/artifact_stand_in.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:

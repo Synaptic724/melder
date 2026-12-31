@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/codegen_planner/data/many_only_codegen_plan.py",
- "source_sha256": "132bdc6ee95c0f8eab91387487fc5ce02678c8d01f633023d5dfa6e2dc5f4b19",
+ "source_sha256": "1662ac5643ddbdc90081a606279aa53938e055006392e324521fdde65621b28b",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.codegen_planner.data.many_only_codegen_plan": {
@@ -290,7 +290,7 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "b12b66b65b0e66974033c23c0bb5311ee395a0fde026413e072289cfe4d3e36f",
+   "span_sha256": "0437e89101cc26d934136661bc143eb3d81d3f1ea8267a855e5f8fa5760232dd",
    "role": "Standalone builder for many-only planner payloads from SpellCodegenModel.",
    "responsibilities": [
     "builds ordered many-only planner steps from graph, order, instance, injection, and runtime model sections",
@@ -304,7 +304,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "b12b66b65b0e66974033c23c0bb5311ee395a0fde026413e072289cfe4d3e36f"
+   "semantics_authored_against": "0437e89101cc26d934136661bc143eb3d81d3f1ea8267a855e5f8fa5760232dd"
   }
  },
  "edges_out": [

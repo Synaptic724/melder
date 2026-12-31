@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_graph.md'
 LINE_COUNT = 30144
-CONTENT_SHA256 = '61ff308ff5ca9e013486a8433ee88191c8e5dd13412e053ff55ff896b671f6f8'
+CONTENT_SHA256 = '80fbf2bb8927bb883bddc2ac16f8ecb223e79f59969cb90a3a3aa921439fae0a'
 
 TEXT = """# src_graph
 
@@ -227,7 +227,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `a10d7e86922be4e3579f32f2659cdc77dfb5519416b01b6d91bc9be53b751ea3`
+- source_sha256: `6c58542a3189987e899d2c1d9f6349d31cec0a35fa8b85d32d8aa542012a19f1`
 - nodes: 1
 
 ### Nodes
@@ -316,7 +316,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `085eae0879dc398fa515b9719656856238a9564e84aaf16ee82bc95da29fd8b9`
+- source_sha256: `8343726825eb5b419388fdddfe6287dd71384cb545cd2424c70ea2b70ca67ffe`
 - nodes: 1
 
 ### Nodes
@@ -395,7 +395,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `f806b58f86c28b3a39c15a29d6e89f32c97a10b468ab947ff1c8419c7b201e61`
+- source_sha256: `10115ba2aa9caf1afe6aa2977d9c3ef145ec4136618df943507a143a11c527d8`
 - nodes: 1
 
 ### Nodes
@@ -473,7 +473,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `42347586f91c14ee7c8177c853c45ba5b2b6810f48a6c60f162485dc316da13d`
+- source_sha256: `57f42f1ae6b67b621de62eb8ae447ef6a21c5ab9380791169d187b6afbc5a025`
 - nodes: 1
 
 ### Nodes
@@ -490,7 +490,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `e620cae312ae2d530a66a28b72d2cfc378eff451ad09a430aa57954b8fb41bbc`
+- source_sha256: `e3de864f1f8cd1df8c1286ac330c20d4a47694822f8ea0d444ff6456785b319b`
 - nodes: 1
 
 ### Nodes
@@ -507,7 +507,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `d1472e664c390d73751250267a07166a4c06d3c5a9c7d61cdad66ab08b4f4ded`
+- source_sha256: `ef54f719619cd860b717c8d130088a7b5c01b3ac7d24f7578acf3cc5a3b409e1`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `95d19af244e3f197db6147f060b1ba1620d67f07025df430d3381e27e731c23d`
+- source_sha256: `89b0d1cf8d780dcdd95b42cfc52496e975af1fdf237f506bf5769e78a5d916c5`
 - nodes: 1
 
 ### Nodes
@@ -544,7 +544,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `34cce403f1bdb7ab77f37fab9a24a367cac5a1664080b19f26b4a11585d186a7`
+- source_sha256: `814cb355035658826c38297b973a9d6b67f96063b28508df3c70fe099a4edf50`
 - nodes: 1
 
 ### Nodes
@@ -561,7 +561,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `068c636edd370d23b02a158f777f2c989f9fca5ba7163709e58457641ea8ae35`
+- source_sha256: `1e5dfabf109fb4e03484ea2970aa074173896ee378aa95e9ca503fb2aa895b0a`
 - nodes: 1
 
 ### Nodes
@@ -8109,7 +8109,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/artifact_processor/strategies/spell_occurrence_contract_processor_strategy.py
 
-- source_sha256: `f8593a7dd4a069f819bba04c13e7409fed9174fbf5cd2bae616d4cf218b176e6`
+- source_sha256: `95688d844c9afe7aa4024e987b471d46845b1491580822d0d4b9b8f30d9366bb`
 - nodes: 2
 
 ### Nodes
@@ -11112,7 +11112,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/codegen_planner/data/many_only_codegen_plan.py
 
-- source_sha256: `132bdc6ee95c0f8eab91387487fc5ce02678c8d01f633023d5dfa6e2dc5f4b19`
+- source_sha256: `1662ac5643ddbdc90081a606279aa53938e055006392e324521fdde65621b28b`
 - nodes: 7
 
 ### Nodes
@@ -11247,7 +11247,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/codegen_planner/data/spell_generalized_codegen_lane_plan.py
 
-- source_sha256: `e403093535dcba0512d788220d1a47b529226b796cbbd58c25a452acd54a084b`
+- source_sha256: `2429dfa46d2df19fcdd7e983a4a03646d50070f8b5504a0e11c0f6deb5225a6a`
 - nodes: 9
 
 ### Nodes
@@ -13120,7 +13120,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/spell_analyzer/strategies/spell_occurrence_graph_analyzer_strategy.py
 
-- source_sha256: `0b69ebbd06b33e74f1f7fc388eb30c13e1416c2804320f6a63fe3b9678740c3a`
+- source_sha256: `9e266269d4e020c00d116b02a7eca920f2903f47fc44d02dceccaec0b808066b`
 - nodes: 2
 
 ### Nodes
@@ -13259,7 +13259,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py
 
-- source_sha256: `e01e9eca0f110546b7bfe9b8d607d9a75751774973e6a0854659888fe5097a2d`
+- source_sha256: `e13953f15b6daec8402c321ab989363f2a1ad279798729024cdb6df0e4175fed`
 - nodes: 2
 
 ### Nodes
@@ -13273,7 +13273,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `SpellCompilerArtifact` (class)
 
 - id: `melder.aether.spellbook.spell_compiler.spell_compiler_artifact.SpellCompilerArtifact`
-- defined at: `src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py:49`
+- defined at: `src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py:50`
 - extends: `Cleanable`
 - role: Spell-scoped mutable container for compiler and planning artifacts.
 - responsibilities:
@@ -13283,7 +13283,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - tracks generic codegen model/plan/creation outputs plus phase8_11 IR freshness state
 - owns_state: `_requirements`, `_symbolic_graph`, `_resolution_frame`, `_validation_result_phase4`, `_validation_result_phase6`, `_root_blueprint_phase5`, `_spell_system_index_phase5`, `_spell_codegen_model`, `_spell_codegen_plan`, `_spell_codegen_creation`, `_codegen_ir`, `_phase8_11_codegen_ir_dirty`
 - phases: `init`, `validation`, `runtime`, `cleanup`
-- public methods: `cleanup`, `cleanup_phase_artifacts`, `clear_phase5_artifacts`, `reset_phase_artifacts`
+- public methods: `cleanup`, `cleanup_phase_artifacts`, `clear_phase5_artifacts`, `reading_requirements`, `reset_phase_artifacts`
 
 ### Edges out
 
@@ -16001,7 +16001,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/validation/strategies/binding_resolution_cycle_strategy.py
 
-- source_sha256: `25f89fc50a0e7581d61fa14acd5ac46dc4a1ebcc268cd4f0fd9c28176a1bc8cf`
+- source_sha256: `626a245db7239786a00fcd8103dd5d60be58b9a753d8a57a36856fdb5cd3b65a`
 - nodes: 2
 
 ### Nodes

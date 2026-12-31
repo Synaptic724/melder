@@ -593,7 +593,7 @@ NODES = {
     'melder.aether.spellbook.spell_compiler.spell_compiler': ('src/melder/aether/spellbook/spell_compiler/spell_compiler.py', 'spell_compiler', 'module', 1, False),
     'melder.aether.spellbook.spell_compiler.spell_compiler.SpellCompiler': ('src/melder/aether/spellbook/spell_compiler/spell_compiler.py', 'SpellCompiler', 'class', 61, False),
     'melder.aether.spellbook.spell_compiler.spell_compiler_artifact': ('src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py', 'spell_compiler_artifact', 'module', 1, False),
-    'melder.aether.spellbook.spell_compiler.spell_compiler_artifact.SpellCompilerArtifact': ('src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py', 'SpellCompilerArtifact', 'class', 49, False),
+    'melder.aether.spellbook.spell_compiler.spell_compiler_artifact.SpellCompilerArtifact': ('src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py', 'SpellCompilerArtifact', 'class', 50, False),
     'melder.aether.spellbook.spell_compiler.spell_compiler_system': ('src/melder/aether/spellbook/spell_compiler/spell_compiler_system.py', 'spell_compiler_system', 'module', 1, False),
     'melder.aether.spellbook.spell_compiler.spell_compiler_system.SpellCompilerSystem': ('src/melder/aether/spellbook/spell_compiler/spell_compiler_system.py', 'SpellCompilerSystem', 'class', 25, False),
     'melder.aether.spellbook.spell_compiler.spell_examiner.inspectors.class_inspector': ('src/melder/aether/spellbook/spell_compiler/spell_examiner/inspectors/class_inspector.py', 'class_inspector', 'module', 1, False),

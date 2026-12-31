@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 17118
-CONTENT_SHA256 = '7ae400695d36750261874c9d799d86e15b836fd42ce9aafc91ca24ad419c2465'
+LINE_COUNT = 17121
+CONTENT_SHA256 = '0a78c086d02c8e9f4bbaa4b7923e26c76f395e60478ac8a6fca26ac67b1e8526'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -1310,14 +1310,13 @@ Native registration capability foundation (2026-09-19):
     registry mutation, spell lookup maps and policy flags. `_block_all_spells`
     and `_whitelist_all_spells` are only ever written under it, so a policy
     change cannot be observed half-applied.
-  - `_phase_run_lock` is SEPARATE AND IS NEVER ACQUIRED INSIDE THIS MODULE. It
-    is owned by `Spellbook` but acquired from `SpellbookCreationSystem`, which
-    reaches in as `spellbook._phase_run_lock`. The reason is stated at the
-    acquisition site: the persistent scheduler's phase registry is PER-RUN
-    state, and meld-time revalidation reaches that path from multiple threads
-    WITHOUT holding the Spellbook lock. The run lock makes register / run /
-    release atomic per run, so concurrent runs QUEUE instead of corrupting each
-    other's phase registrations.
+  - `_phase_run_lock` is SEPARATE. It is owned by `Spellbook` and taken for a run by `SpellbookCreationSystem`, which
+    reaches in as `spellbook._phase_run_lock`; the Spellbook itself takes it only to end its worker pool (0.2.8417). A
+    pass frees its compile data after the run, outside this lock, so a borrower reading that data takes the spell's
+    artifact lock instead (0.2.8418, GitHub #624). The reason is stated at the acquisition site: the persistent
+    scheduler's phase registry is PER-RUN state, and meld-time revalidation reaches that path from multiple threads
+    WITHOUT holding the Spellbook lock. The run lock makes register / run / release atomic per run, so concurrent runs
+    QUEUE instead of corrupting each other's phase registrations.
   - THERE IS AN ORDERING BETWEEN THEM, AND IT IS ONE-WAY: `_lock` BEFORE
     `_phase_run_lock`. NEVER THE REVERSE. Two paths reach the run lock and they
     arrive holding different things:
@@ -1340,7 +1339,7 @@ Native registration capability foundation (2026-09-19):
   EVIDENCE:
   - src/melder/aether/spellbook/spellbook.py:11266-11287 (`_run_structural_phases`; the caller-held-lock
     precondition is stated at :11277; remeasured 2026-12-16 at 0.2.8336)
-  - src/melder/aether/spellbook/spellbook_creation_system.py:2223 (the only
+  - src/melder/aether/spellbook/spellbook_creation_system.py:2223 (the run's
     `_phase_run_lock` acquisition, reached from that path)
 - `_run_structural_phases` documents a CALLER-HELD precondition rather than
   taking a lock itself: the caller must hold the Spellbook lock for
@@ -7964,7 +7963,7 @@ Codegen IR export seams (2026-09-25):
   `planner.build(artifact)`; phase 10 defers the planner subtree import to first use because
   full-hit conjures never run it.
 - EVIDENCE:
-  - `src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py:82-150`
+  - `src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py:83-151`
   - `src/melder/aether/spellbook/spell_compiler/phases/shared_compiler_executions.py:36-107`
   - `src/melder/aether/spellbook/spell_compiler/phases/shared_compiler_executions.py:199-299`
   - `src/melder/aether/spellbook/spell_compiler/phases/shared_compiler_executions.py:403-464`
@@ -8241,7 +8240,7 @@ Invariants/Guarantees:
   after conjure in a dynamic world therefore plans even when its providers annotate `TYPE_CHECKING`-only types.
   EVIDENCE:
   - src/melder/aether/spellbook/spell_compiler/spell_analyzer/strategies/spell_occurrence_graph_analyzer_strategy.py:1137-1179
-  - src/melder/aether/spellbook/spell_compiler/artifact_processor/strategies/spell_occurrence_contract_processor_strategy.py:373-413
+  - src/melder/aether/spellbook/spell_compiler/artifact_processor/strategies/spell_occurrence_contract_processor_strategy.py:374-415
 
 Failure Modes:
 - Validation errors captured in SpellValidationResult and SpellbookValidationError.
@@ -8328,8 +8327,8 @@ Dirty terminology guardrail for this pipeline:
   `ChangeControlManager.is_root_dirty(conduit_id, root_id)` is the meld gate
   checked by `Meld._gated_validation_required(...)`.
 - EVIDENCE:
-  - `src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py:150`,
-    `:207`, `:326` - the IR-freshness bit itself
+  - `src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py:151`,
+    `:208`, `:351` - the IR-freshness bit itself
   - `src/melder/aether/spellbook/spell_compiler/phases/shared_compiler_executions.py:1267`
     (`capture_phase8_11_codegen_ir`)
   - `src/melder/aether/spellbook/spell_compiler/phases/shared_compiler_executions.py:1356-1377`
@@ -10605,6 +10604,10 @@ Data Structures:
   recaptured before `codegen_ir` reads or codegen-creation compile work.
 Concurrency/Threading:
 - SpellCompilerArtifact RLock; PhaseScheduler creates UnitOfWork.
+- A compile reads another spell's requirements, a borrowed one's included, through
+  `SpellCompilerArtifact.reading_requirements`, under the artifact lock that the release takes (0.2.8418, GitHub #624):
+  the occurrence analyzer, the contract processor, both code planners and the binding-cycle check. It yields None once
+  they are released, and the reader takes no other lock inside the span.
 Key Files (C1):
 - `src/melder/aether/spellbook/spell_compiler/spell_compiler.py`
 - `src/melder/aether/spellbook/spell_compiler/system/resolution_run_artifacts.py`
