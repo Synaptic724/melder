@@ -1046,11 +1046,33 @@ class FakeConduitWard:
         self._contracts: Dict[str, Any] = {}
         self._initiated_index: Dict[str, str] = {}
         self.link_calls: List[Any] = []
+        self.mark_calls: List[Tuple[Any, bool, Optional[str]]] = []
+        self.cut_calls: List[Any] = []
         self.add_calls: List[Dict[str, Any]] = []
         self.remove_calls: List[Dict[str, Any]] = []
 
     def _lend_moved_to_borrowers_of_all(self, index: Any, dependencies: Any) -> None:
         """Nobody borrows all in these tests; the transfer tells its new owner what moved."""
+
+    def _mark_new_link(self, peer_conduit: Any, made_by_a_pull: bool, made_by_cluster: Optional[str]) -> None:
+        """
+        Record the marks that a link which was just made gets.
+
+        Args:
+            peer_conduit: The other side.
+            made_by_a_pull: Whether only a pull had made the replaced link.
+            made_by_cluster: The cluster that made it, or for whose loan this one is made.
+        """
+        self.mark_calls.append((peer_conduit, made_by_a_pull, made_by_cluster))
+
+    def _cut_empty_link(self, peer_conduit: Any) -> None:
+        """
+        Record the undo of a link that a transfer made.
+
+        Args:
+            peer_conduit: The other side.
+        """
+        self.cut_calls.append(peer_conduit)
 
     def _link(self, peer: Any) -> None:
         """
@@ -1316,6 +1338,10 @@ class FakeContract:
         self._details_b = {spell_id: build_detail(spell_id)} if details_in_b else {}
         self._peer_a = SimpleNamespace(_conduit=conduit_a)
         self._peer_b = SimpleNamespace(_conduit=conduit_b)
+        # Made with link(), as far as the transfer can tell, and not ended.
+        self._made_by_a_pull: bool = False
+        self._made_by_cluster: Optional[str] = None
+        self._cleaned: bool = False
 
     def _check_if_exists(self, ward: FakeConduitWard, spell_id: str) -> bool:
         """
@@ -3324,6 +3350,7 @@ def build_share(linked_by_owner: bool = False) -> Dict[str, Any]:
         "reason": DetailReason.manual,
         "root_spell_ids": (DEFAULT_SPELL_ID,),
         "linked_by_owner": linked_by_owner,
+        "marks": (False, None),
     }
 
 
@@ -3344,6 +3371,8 @@ def test_a_share_is_given_back_over_a_link_from_the_side_that_had_made_it(linked
     assert env.source_ward.link_calls == ([env.peer] if linked_by_owner else [])
     assert env.peer._conduit_ward.link_calls == ([] if linked_by_owner else [env.source])
     assert [call["permissions"] for call in env.peer._conduit_ward.add_calls] == [Permissions.read]
+    # The link that was made again gets the marks of the one that went (#598).
+    assert env.peer._conduit_ward.mark_calls == [(env.source, False, None)]
 
 
 def test_shares_are_given_back_after_every_other_undo_step() -> None:
@@ -3665,7 +3694,8 @@ def test_a_loan_that_cannot_be_made_again_fails_the_move() -> None:
     with pytest.raises(RuntimeError, match="boom"):
         transfer._repoint_borrowers(moving(env), env.spell)
 
-    assert len(transfer._rollback_actions) == 1
+    # The old share's way back, and the removal of the link that the move was making (#598).
+    assert len(transfer._rollback_actions) == 2
 
 
 def test_enumerate_borrowers_omits_contract_without_details() -> None:
@@ -4484,9 +4514,9 @@ def test_a_keeping_transfer_is_refused_when_the_target_starts_no_link() -> None:
     assert env.peer_ward.add_calls == []
 
 
-def test_a_moved_loan_is_taken_back_in_two_steps() -> None:
+def test_a_moved_loan_is_taken_back_from_the_target_then_given_back() -> None:
     """
-    The rollback takes the loan off the target, then gives it back from the source.
+    The rollback takes the loan off the target, removes the link the move made, then gives it back.
 
     Contract:
     - Two rollback actions; run in `_rollback`'s order they remove from the target and share from the source.
@@ -4496,12 +4526,14 @@ def test_a_moved_loan_is_taken_back_in_two_steps() -> None:
     transfer = keeping(env)
 
     transfer._repoint_borrowers(moving(env), env.spell)
-    assert len(transfer._rollback_actions) == 2
+    assert len(transfer._rollback_actions) == 3
     while transfer._rollback_actions:
         transfer._rollback_actions.pop()()
 
     assert [call["conduit_id"] for call in env.peer_ward.remove_calls] == [env.source._id, env.target._id]
     assert [call["conduit_id"] for call in env.peer_ward.add_calls] == [env.target._id, env.source._id]
+    # The link that the move made goes again, once its loan is off it (#598).
+    assert env.peer_ward.cut_calls == [env.target]
 
 
 def test_a_contract_that_lends_nothing_of_the_spell_is_left_alone() -> None:

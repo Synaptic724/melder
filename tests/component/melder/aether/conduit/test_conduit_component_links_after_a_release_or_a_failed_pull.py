@@ -91,7 +91,7 @@ def refuse_part(monkeypatch: pytest.MonkeyPatch) -> Callable[[Dict[str, Conduit]
 
 
 def test_the_release_of_a_root_leaves_an_empty_link_that_it_took_nothing_from() -> None:
-    """The links that it has emptied end, and the idle one stays."""
+    """The link a pull made ends once emptied; the ones made with `link()` stay, the idle one too (#598)."""
     roots = roots_with_a_dependency("release")
     borrower = roots["borrower"]
     pull(borrower, roots["machines"], "Machine", link_dependencies=True)
@@ -100,7 +100,7 @@ def test_the_release_of_a_root_leaves_an_empty_link_that_it_took_nothing_from() 
     with borrower.transaction("link", conduits=list(roots.values())):
         borrower.remove_root_from_contracts(root_spell_id=spell_id_of(roots["machines"], "Machine"))
 
-    assert (names_of_links(borrower), lent(borrower)) == (["idle"], 0)
+    assert (names_of_links(borrower), lent(borrower)) == (["idle", "machines"], 0)
 
 
 def test_the_release_of_an_unknown_root_ends_no_link() -> None:

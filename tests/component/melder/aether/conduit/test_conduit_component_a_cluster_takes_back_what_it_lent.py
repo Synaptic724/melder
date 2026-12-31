@@ -6,8 +6,9 @@ Until 0.2.8369, a cluster that ended took nothing back. Its members went on meld
 got their own objects with a closed one inside. A leave took back the active versions only, and only from the link
 between the two.
 
-What a leave does to that link has never changed: it cuts it once nothing is lent over it any more. The end of a cluster
-leaves the links alone.
+A link that the program made with `link()` stays through a leave and the end of a cluster, empty or not, until
+`sever_link()`. A link that only a pull or a cluster made is severed once nothing is on it and no cluster has both its
+ends (GitHub #598; until 0.2.8399 a leave cut every link that it emptied).
 """
 import threading
 from collections.abc import Iterator
@@ -138,7 +139,7 @@ class Team:
         self.cloud: ConduitCloud = self.lead.get_conduit_cloud()
 
     def link_member(self) -> None:
-        """Link `member` to the two others, as at the start. A leave cuts these links."""
+        """Link `member` to the two others, as at the start. A leave keeps these links."""
         self.lead.link(self.member)
         self.member.link(self.third)
 
@@ -176,10 +177,9 @@ class Team:
         Bring `member` back into a cluster of that name.
 
         Args:
-            way: How it had left: `part()` has the words. After a leave, it's linked again first.
+            way: How it had left: `part()` has the words. After a leave, the links it had are there still.
         """
         if way == "leave":
-            self.link_member()
             self.cloud.add_conduit_to_cluster(self.member, "team")
         else:
             self.gather()
@@ -332,22 +332,24 @@ def test_the_same_conduits_can_make_another_cluster_at_once(way: str) -> None:
 
 
 @pytest.mark.parametrize("leaver", ["lead", "member", "third"])
-def test_a_leave_cuts_the_links_to_the_others(leaver: str) -> None:
-    """Nothing is lent over them any more, in whichever direction it was. The others stay linked to each other."""
+def test_a_leave_takes_back_what_is_lent_and_keeps_the_links_you_made(leaver: str) -> None:
+    """Nothing is lent over the leaver's links any more, in either direction, and every link stays."""
     team = Team()
     team.gather()
     roots = {"lead": team.lead, "member": team.member, "third": team.third}
 
     team.cloud.remove_conduit_from_cluster(roots[leaver], "team")
 
-    assert names_of_links(roots.pop(leaver)) == []
+    gone = roots.pop(leaver)
     one, other = roots.values()
-    assert names_of_links(one) == [str(other.name)]
-    assert names_of_links(other) == [str(one.name)]
+    assert names_of_links(gone) == sorted([str(one.name), str(other.name)])
+    assert [lent(gone, one), lent(one, gone), lent(gone, other), lent(other, gone)] == [[]] * 4
+    assert names_of_links(one) == sorted([leaver, str(other.name)])
+    assert names_of_links(other) == sorted([leaver, str(one.name)])
 
 
-def test_a_conduit_that_comes_back_is_served_again_once_it_is_linked() -> None:
-    """The leave has cut its links, so they come first."""
+def test_a_conduit_that_comes_back_is_served_again_over_the_links_it_kept() -> None:
+    """The leave has kept its links, so joining again is enough."""
     team = Team()
     team.gather()
     team.part("leave")
@@ -359,7 +361,7 @@ def test_a_conduit_that_comes_back_is_served_again_once_it_is_linked() -> None:
 
 
 def test_a_leave_leaves_a_link_alone_while_something_else_is_lent_over_it() -> None:
-    """Somebody has pulled `Spare` over it. The link to `third` has nothing left, and is cut."""
+    """Somebody has pulled `Spare` over it. The link to `third` has nothing left, and stays too: `link()` made it."""
     team = Team()
     spare = team.lead.bind(spell=Spare, existence="unique", permissions="create")
     team.member.add_spell_to_contract(spell_id=spare, conduit=team.lead)
@@ -367,12 +369,12 @@ def test_a_leave_leaves_a_link_alone_while_something_else_is_lent_over_it() -> N
 
     team.part("leave")
 
-    assert names_of_links(team.member) == ["lead"]
+    assert names_of_links(team.member) == ["lead", "third"]
     assert lent(team.lead, team.member) == [spare]
 
 
 def test_a_leave_leaves_a_link_alone_that_the_cluster_has_never_used() -> None:
-    """`other` and `third` share nothing with each other. The leave takes nothing off their link."""
+    """`other` and `third` share nothing with each other; the leave takes nothing off their link, and keeps both."""
     team = Team()
     other = team.world.root("other")
     other.link(team.third)
@@ -382,21 +384,25 @@ def test_a_leave_leaves_a_link_alone_that_the_cluster_has_never_used() -> None:
 
     team.cloud.remove_conduit_from_cluster(other, "team")
 
-    assert names_of_links(other) == ["third"]
+    assert names_of_links(other) == ["lead", "third"]
 
 
-def test_a_leave_cuts_the_link_to_a_member_that_has_only_lent_a_dependency() -> None:
+@pytest.mark.parametrize("made_by", ["pull", "link()"])
+def test_a_leave_keeps_the_link_to_a_member_that_has_only_lent_a_dependency_when_you_made_it(made_by: str) -> None:
     """`depot` is in the cluster as well. It shares no spell of its own, only what `Bus` needs."""
     team = Team(depot=True)
-    team.member.link(team.depot)
+    if made_by == "link()":
+        team.member.link(team.depot)
     team.gather()
     team.cloud.add_conduit_to_cluster(team.depot, "team")
     assert lent(team.depot, team.member) == [spell_id_of(team.depot, "Config")]
 
     team.part("leave")
 
-    assert names_of_links(team.member) == []
-    assert names_of_links(team.depot) == ["lead", "third"]
+    kept = ["depot"] if made_by == "link()" else []
+    assert names_of_links(team.member) == sorted(kept + ["lead", "third"])
+    assert lent(team.depot, team.member) == []
+    assert names_of_links(team.depot) == sorted(["lead", "third"] + (["member"] if made_by == "link()" else []))
 
 
 @pytest.mark.parametrize("pulled", ["before", "afterward"])

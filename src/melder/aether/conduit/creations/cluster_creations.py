@@ -158,6 +158,27 @@ class ClusterCreations(Cleanable):
         self._store = None
         self._leader_conduit_id = None
 
+    def unbind_from(self, store: Creations) -> None:
+        """
+        Disable the facade when it fronts this store, and leave it as it is otherwise (GitHub #598).
+
+        Contract:
+            - A conduit in several clusters has one window, for the one of them that has a leader. Only that
+              cluster's leave, step-down or drop shuts it; an overlay that goes leaves it open.
+
+        Args:
+            store (Creations): The team store of the cluster that lets go.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: If the facade is cleaned.
+        """
+        self.check_cleaned()
+        if self._store is store:
+            self.unbind()
+
     def is_active(self) -> bool:
         """
         Return whether the facade is bound to the team store under an elected leader.

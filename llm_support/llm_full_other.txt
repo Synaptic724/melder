@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: bc857dd611211a2297b88b9ea1f62c6b302857141e2bd5df272b309101d1bbe5
+SOURCE FINGERPRINT: 76769da1204ad25e9df561df41f8646bec02c4ddcbd874fa5273dba8c27c0155
 FILE COUNT: 447
 
 ================================================================================
@@ -86087,12 +86087,33 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 15436dbe1537896244c2751392b147aac87649688d31934e613019996457c0da
+CONTENT SHA256: cc4b1dfd7fb8aa2a62736efa6346b47ffe304356b32064c1a1f144f3498f5b19
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8399
+# Melder 0.2.8400
 
 **Unreleased**
+
+## A conduit can be in several clusters, and your links stay
+
+A conduit can join more than one cluster, at most one of them with a leader; the others work as overlays that share
+their spells (GitHub issue #598). Until now a second join raised `ValueError`.
+
+```python
+cloud.add_conduit_to_cluster(agent, "team")    # "team" has a leader
+cloud.add_conduit_to_cluster(agent, "tools")   # an overlay
+cloud.add_conduit_to_cluster(agent, "crew")    # ValueError when "crew" has a leader too: leave "team" first
+```
+
+- **One leader per conduit.** A join into a cluster with a leader is refused to a conduit that is in another one with a
+  leader, and an election is refused while a member is in another one. Both name the cluster to leave.
+- **Leaving an overlay** takes back what it lent, and leaves what the cluster with the leader has stored.
+- **Breaking change: a link that you made with `link()` stays until `sever_link()`.** A give-back, a released root, a
+  leave or a deletion no longer cut it, even when it's empty, so `block_all` needs `sever_link()` first.
+- **A link that only a borrow or a cluster made** is cut once nothing is on it and no cluster has both its ends, now
+  also when borrow all ends, an index is unlinked or a version is cleaned up.
+- **A give-back no longer takes a borrowed index with it** (GitHub issue #601). When no version of the index could be
+  lent, the link counted as empty and was cut, and the borrower never got the next one.
 
 ## A room is live, and needs no refresh
 
@@ -86720,9 +86741,8 @@ member.meld(Desk)        # UnresolvedInputError. It went on handing out a desk w
   closed one and all (GitHub issue #603).
 - **A leave missed two things:** a version that wasn't active any more, and a dependency that a conduit outside of the
   cluster had lent.
-- **What happens to the links stays as it was.** A leave cuts the links between the conduit and the others in the
-  cluster, unless something else is lent over them. So link them again before it comes back. A deletion leaves them
-  alone. Only a link that the cluster had made itself, to reach a dependency, ends with it now.
+- **The links you made stay** (GitHub issue #598, above). A leave or a deletion takes back what the cluster lent over
+  them, and cuts only a link that a borrow or the cluster had made, once nothing is on it.
 
 After a load from a checkpoint, what a cluster had lent still counts as lent by hand, so it stays (GitHub issue #548).
 
@@ -87529,7 +87549,7 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy` and `ValidateTransactionStrategy`
 joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8399.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8400.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

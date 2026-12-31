@@ -91,9 +91,12 @@ class ConduitWard(Cleanable):
       Spellbook contract buckets on both sides.
     - Sever: `_remove_contract` (via `_sever_link` or bulk `_sever_all_linked_conduits`)
       tears down Spellbook contracted maps and cleans the Contract.
-    - Give back: `_give_back_shares` returns what a cluster has lent this conduit. A
-      leave cuts the links that it has emptied, and the cluster's end only those that
-      a pull had made.
+    - Give back: `_give_back_shares` returns what a cluster has lent this conduit.
+    - Who holds a link (GitHub #598): the program from `link()` until `sever_link()`; each
+      cluster while both ends are its members; a pull that had to make it while something
+      of it is on it. Whatever takes something off a link severs it only when nothing is
+      on it and nobody holds it (`_link_ends`). `sever_link()` and a root's end sever it
+      whoever holds it.
     - Lesser management: `_link_lesser_conduit` attaches children; cleanup tears
       them down best-effort.
     - Cleanup: idempotent, best-effort; severs peer links, cleans lesser tree,
@@ -2550,6 +2553,8 @@ class ConduitWard(Cleanable):
                 groups=self._log_groups,
                 system_groups=self._log_sysgroups,
             )
+        if not contract._cleaned and self._link_ends(contract, conduit):
+            self._remove_contract(conduit)
 
     def _get_index_links(self, index_id: str) -> List[Conduit]:
         """
@@ -2575,6 +2580,92 @@ class ConduitWard(Cleanable):
                     receivers.append(peer)
                     seen.add(peer._id)
         return receivers
+
+    def _sever_after_cleanup(self, contract: Contract) -> bool:
+        """
+        Internal
+
+        Sever a link that a cleanup has left with nothing on it and that nobody holds (GitHub #598).
+
+        Contract:
+            - Leaves a link whose Books still hold something from each other: a give-back is on its way, and it
+              severs the link itself.
+
+        Args:
+            contract (Contract): A link that the cleanup took something off.
+
+        Returns:
+            bool: True when the link is gone, so there is no record of it to write.
+
+        Threading:
+            Runs outside any transaction window, as the cleanup's emissions do. Checks and severs under both wards'
+            locks, which `sever_link` takes, so nothing is put on the link between the two.
+        """
+        with contract._lock:
+            if contract._cleaned:
+                return True
+            peer_ward = contract._get_peer(self)
+        with SafeGuard(self._lock, peer_ward._lock):
+            with contract._lock:
+                if contract._cleaned:
+                    return True
+                if not self._link_ends(contract, peer_ward._conduit):
+                    return False
+            borrowed = self._conduit._spellbook._keys_borrowed_from(peer_ward._conduit._id)
+            if borrowed or peer_ward._conduit._spellbook._keys_borrowed_from(self._conduit._id):
+                return False
+            self._remove_contract(peer_ward._conduit)
+        return True
+
+    def _cut_empty_link(self, peer_conduit: Conduit) -> None:
+        """
+        Internal
+
+        Remove the link to a peer when nothing is on it, whoever holds it: the undo of what made it (GitHub #598).
+
+        Contract:
+            - A failed transfer calls it for a link that it made, which wasn't there before it.
+            - Does nothing without a link, or while something is on it.
+
+        Args:
+            peer_conduit (Conduit): The other side.
+
+        Returns:
+            None.
+        """
+        contract = self._find_contract(peer_conduit)
+        if contract is None:
+            return
+        with contract._lock:
+            empty = self._is_contract_empty(contract)
+        if empty:
+            self._remove_contract(peer_conduit)
+
+    def _mark_new_link(self, peer_conduit: Conduit, made_by_a_pull: bool, made_by_cluster: Optional[str]) -> None:
+        """
+        Internal
+
+        Give a link that was just made the marks of the one that it replaces, or a cluster's (GitHub #598).
+
+        Contract:
+            - A transfer links a borrower to the spell's new owner when they aren't linked. Without the marks, that
+              link would count as one the program made with `link()`, and would never be severed by itself.
+
+        Args:
+            peer_conduit (Conduit): The other side of the new link.
+            made_by_a_pull (bool): Whether only a pull had made the replaced link.
+            made_by_cluster (Optional[str]): The cluster that made it, or for whose loan this one is made.
+
+        Returns:
+            None.
+        """
+        contract = self._find_contract(peer_conduit)
+        if contract is None:
+            return
+        with contract._lock:
+            contract._made_by_a_pull = made_by_a_pull
+            contract._made_by_cluster = made_by_cluster
+        self._emit_contract_record(contract)
 
     def _emit_contract_record(self, contract: Contract) -> None:
         """
@@ -2744,7 +2835,8 @@ class ConduitWard(Cleanable):
                 index_detail.cleanup()
         # Record: the destroyed index's subscriptions left these contracts.
         for record_contract in record_affected_contracts:
-            self._emit_contract_record(record_contract)
+            if not self._sever_after_cleanup(record_contract):
+                self._emit_contract_record(record_contract)
 
     def _contract_member_spell(
             self,
@@ -2957,8 +3049,8 @@ class ConduitWard(Cleanable):
         (cleanup_releases_contracts_2026_10_19, 0.2.8261)
 
         Contract:
-            - A contract that holds no Detail for the version is untouched; no contract is
-              severed here (an empty contract is a live link with nothing shared).
+            - A contract that holds no Detail for the version is untouched. One that this leaves with nothing on
+              it, and that nobody holds, is severed (GitHub #598).
             - An active borrower entry going marks the borrower's SpellContract consumers of its
               key for revalidation (`Spellbook._remove_contracted_spell`, rule 2).
             - Each contract it changed is re-emitted into the record after the ward lock is
@@ -2999,7 +3091,8 @@ class ConduitWard(Cleanable):
                 self._uncontract_member_spell(contract, self, spell_id)
         # Record: the disposed version left these contracts.
         for record_contract in record_affected_contracts:
-            self._emit_contract_record(record_contract)
+            if not self._sever_after_cleanup(record_contract):
+                self._emit_contract_record(record_contract)
 
     #region Block and whitelist
 
@@ -3405,6 +3498,8 @@ class ConduitWard(Cleanable):
         if not ways:
             return False
         self._end_borrow_all_loans(contract, lender_ward, ways)
+        if not contract._cleaned and self._link_ends(contract, conduit):
+            self._remove_contract(conduit)
         return True
 
     def _refuse_while_borrowing_all(
@@ -3971,12 +4066,73 @@ class ConduitWard(Cleanable):
 
     def _is_contract_empty(self, contract: Contract) -> bool:
         """
-        Determine if a contract has any remaining details, or borrow all on, on either side.
+        Determine if a contract has any remaining details, index links, or borrow all on, on either side.
+
+        Contract:
+            - An index link counts, also while no version of its index can be lent: the borrower follows it to the
+              next one (GitHub #601).
         """
         return not (
             contract._details_a or contract._details_b or contract._borrow_all_a or contract._borrow_all_b
             or contract._cluster_all_a or contract._cluster_all_b
+            or contract._index_details_a or contract._index_details_b
         )
+
+    def _another_cluster_holds(self, peer_conduit: Conduit, ending_cluster: Optional[str]) -> bool:
+        """
+        Internal
+
+        Say whether a cluster other than the ending one has both this conduit and the peer as members (#598).
+
+        Args:
+            peer_conduit (Conduit): The other side of the link.
+            ending_cluster (Optional[str]): The cluster that is being left or ended, whose memberships don't count;
+                None outside a cluster's leave or end.
+
+        Returns:
+            bool: True when such a cluster is there.
+
+        Threading:
+            Reads the memberships through the cloud, which takes its lock; nothing under the cloud's lock takes a
+            ward or a contract lock, so a caller may hold them.
+        """
+        theirs = set(self._conduit_cloud.get_clusters_for_conduit(peer_conduit._id))
+        return any(
+            name != ending_cluster and name in theirs
+            for name in self._conduit_cloud.get_clusters_for_conduit(self._conduit._id)
+        )
+
+    def _link_ends(self, contract: Contract, peer_conduit: Conduit, ending_cluster: Optional[str] = None) -> bool:
+        """
+        Internal
+
+        Say whether a link that something has just come off is severed (GitHub #598).
+
+        Contract:
+            - Severed only when nothing is on it, index links included; when the program didn't make it with `link()`
+              (it carries the mark of a pull or of a cluster that made it); and when no cluster other than
+              `ending_cluster` has both its ends, also one that has lent nothing over it yet.
+            - A link that has ended meanwhile gives False: a cleanup severs outside any transaction window, so it
+              can end while a give-back looks at it.
+
+        Args:
+            contract (Contract): The link.
+            peer_conduit (Conduit): The other side.
+            ending_cluster (Optional[str]): The cluster that is being left or ended, if any.
+
+        Returns:
+            bool: True when the caller severs it.
+
+        Threading:
+            Reads the link under its lock, which may be held already; the memberships are read under the Cloud lock
+            inside it, which never takes a link's lock.
+        """
+        with contract._lock:
+            if contract._cleaned or not self._is_contract_empty(contract):
+                return False
+            if not contract._made_by_a_pull and contract._made_by_cluster is None:
+                return False
+            return not self._another_cluster_holds(peer_conduit, ending_cluster)
 
     def _remove_root_from_contracts(
             self,
@@ -3997,18 +4153,22 @@ class ConduitWard(Cleanable):
         contracted spells were pulled in transitively for one specific root
         spell. This helper removes one `root_spell_id` source from matching
         details, drops now-orphaned contracted spells from peer spellbooks, and
-        severs any contract that it has emptied.
+        severs a contract that it has emptied and that nobody holds (GitHub #598).
 
         This is the rollback/cleanup counterpart to dependency-linked contract
         expansion.
 
         Contract:
             - A release severs only a contract that it has taken the last share
-              from. An empty link that it took nothing from stays (GitHub #414).
+              from, and only when nobody holds it (`_link_ends`, GitHub #598). An empty
+              link that it took nothing from stays (GitHub #414).
             - A pull that failed names what it has added. Then only those shares go,
               and only an empty link that wasn't there before the pull is severed.
               A link from before stays, also when the pull was the only one that had
               shared something over it.
+            - With `links_before`, this undoes what made a link: an empty link that
+              wasn't there before is severed whoever holds it, because it was never
+              there without what is undone (GitHub #598).
             - A borrower that has nothing left from a lender is no longer registered
               as borrowing from it.
             - One contract that fails doesn't stop the others.
@@ -4106,10 +4266,13 @@ class ConduitWard(Cleanable):
                                     if not detail_map:
                                         borrower = contract._get_peer(ward)._conduit
                                         borrower._transaction_identity.unregister_provider_conduit(ward._id)
-                ends_here = removed_any if links_before is None else contract._id not in links_before
-                if ends_here and self._is_contract_empty(contract):
-                    if peer_conduit is not None:
-                        contracts_to_sever.append(peer_conduit)
+                if links_before is None:
+                    ends_here = removed_any and peer_conduit is not None and self._link_ends(contract, peer_conduit)
+                else:
+                    # An undo: a link made by what is undone goes with it, also one that a cluster holds (#598).
+                    ends_here = contract._id not in links_before and self._is_contract_empty(contract)
+                if ends_here and peer_conduit is not None:
+                    contracts_to_sever.append(peer_conduit)
                 if removed_any:
                     success_contract_ids.append(contract._id)
             except Exception as e:
@@ -4239,8 +4402,13 @@ class ConduitWard(Cleanable):
         """
         Internal
 
-        Once a leave or the cluster's end has taken back what a sharing cluster lent over a link, end the link if the
-        cluster made it and nothing is left on it, else make it an ordinary link (#584).
+        Once a leave or a cluster's end has taken back what the cluster lent, end the link between two of its
+        members if nobody holds it any more (#584, #598).
+
+        Contract:
+            - Severed when `_link_ends` says so without this cluster: nothing on it, not made by `link()`, and no
+              other cluster with both ends. Else it stays, and keeps the mark of the cluster that made it, so that a
+              later last holder can end it.
 
         Args:
             peer_conduit (Conduit): The other side.
@@ -4256,17 +4424,11 @@ class ConduitWard(Cleanable):
         if contract is None:
             return
         with contract._lock:
-            if contract._made_by_cluster != cluster_name:
-                return
-            empty = self._is_contract_empty(contract)
-            if not empty:
-                contract._made_by_cluster = None
-        if empty:
+            ends = self._link_ends(contract, peer_conduit, cluster_name)
+        if ends:
             self._remove_contract(peer_conduit)
             self._conduit._publish_conduit_record_to_nexus()
             peer_conduit._publish_conduit_record_to_nexus()
-        else:
-            self._emit_contract_record(contract)
 
     def _drop_built_with(self, index_ids: Collection[str]) -> Set[str]:
         """
@@ -4306,7 +4468,7 @@ class ConduitWard(Cleanable):
                 dropped.add(state.current_spell_id)
         return dropped
 
-    def _give_back_shares(self, mark: str, cut_from: Collection[str] = ()) -> Set[str]:
+    def _give_back_shares(self, mark: str) -> Set[str]:
         """
         Internal
 
@@ -4325,14 +4487,12 @@ class ConduitWard(Cleanable):
             - This conduit's store lets go of what was built with it, undisposed, as after any other
               removal (`_invalidate_contract_consumers`, D48). A conduit that is ending keeps its
               objects, and closes them itself.
-            - Ends a link that it has emptied, in both directions, when the other side is in `cut_from`.
-              A leave cuts its links like that. A link that a pull had made for a dependency, and that
-              nobody has asked for since, ends like that, too. Every other link stays, also an empty one.
+            - Severs a link that it has emptied and that nobody holds (`_link_ends`, GitHub #598), such as one that
+              a pull made for a dependency. Every other link stays, also an empty one; a leave or a deletion then
+              ends each link between its members that nobody holds (`_end_cluster_link`).
 
         Args:
             mark (str): What the root ids begin with.
-            cut_from (Collection[str]): The ids of the conduits whose link to this one ends with the last share.
-                None of them, when left out.
 
         Returns:
             Set[str]: The ids of the SpellIndexes that left this conduit's Book.
@@ -4346,7 +4506,7 @@ class ConduitWard(Cleanable):
         addresses: Set[Tuple[str, str]] = set()
         gone: Set[str] = set()
         for contract in contracts:
-            addresses.update(self._give_back_over_link(contract, mark, cut_from, gone))
+            addresses.update(self._give_back_over_link(contract, mark, gone))
         if addresses:
             self._invalidate_contract_consumers(addresses)
         return gone
@@ -4355,7 +4515,6 @@ class ConduitWard(Cleanable):
             self,
             contract: Contract,
             mark: str,
-            cut_from: Collection[str],
             gone: Set[str],
     ) -> Set[Tuple[str, str]]:
         """
@@ -4369,14 +4528,13 @@ class ConduitWard(Cleanable):
             - Without anything left from the other side, this conduit is no longer registered as
               borrowing from it.
             - The link's record is written anew when something has changed. The link itself ends when this
-              has emptied it, and a pull had made it, or the other side is in `cut_from`
-              (`_give_back_shares`). When it can't be ended, that is logged, and it stays, empty.
+              has emptied it and nobody holds it (`_link_ends`). When it can't be ended, that is logged, and it
+              stays, empty.
             - Does nothing for a link that has ended meanwhile.
 
         Args:
             contract (Contract): The link.
             mark (str): What the root ids begin with.
-            cut_from (Collection[str]): The ids of the conduits whose link to this one ends with the last share.
             gone (Set[str]): Gets the ids of the SpellIndexes that have left this conduit's Book.
 
         Returns:
@@ -4429,11 +4587,10 @@ class ConduitWard(Cleanable):
             if changed and not lent:
                 self._conduit._transaction_identity.unregister_provider_conduit(lender._id)
             emptied = changed and self._is_contract_empty(contract)
-            ends = emptied and (contract._made_by_a_pull or lender._id in cut_from)
             lender_conduit = lender._conduit
         if changed:
             self._emit_contract_record(contract)
-        if ends:
+        if emptied and self._link_ends(contract, lender_conduit):
             try:
                 self._remove_contract(lender_conduit)
             except Exception as error:
@@ -4982,13 +5139,14 @@ class ConduitWard(Cleanable):
                     )
                     raise
                 with contract._lock:
-                    if not contract._get_detail_map(conduit._conduit_ward):
+                    # A link that a cleanup has severed meanwhile lends nothing either (#598).
+                    if contract._cleaned or not contract._get_detail_map(conduit._conduit_ward):
                         self._conduit._transaction_identity.unregister_provider_conduit(
                             conduit_id,
                         )
                 self._invalidate_contract_consumers((contract_key,))
 
-            if self._is_contract_empty(contract):
+            if self._link_ends(contract, conduit):
                 try:
                     self._remove_contract(conduit)
                 except Exception as e:

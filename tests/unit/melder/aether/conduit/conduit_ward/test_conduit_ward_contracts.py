@@ -485,7 +485,9 @@ class FakeConduit:
             _conduit_cloud=SimpleNamespace(
                 get_conduit_by_id=lambda conduit_id: self._known_conduits.get(
                     conduit_id
-                )
+                ),
+                # No conduit of these tests is in a cluster.
+                get_clusters_for_conduit=lambda conduit_id: [],
             ),
             devops_information_registry=self._devops_information_registry,
         )
@@ -655,6 +657,17 @@ def _link_contract(initiator: FakeConduit, target: FakeConduit):
     """Create a contract from initiator to target and return the contract."""
     initiator._conduit_ward._create_new_contract(target)
     return initiator._conduit_ward._find_contract(target)
+
+
+def _mark_as_pulled(borrower: FakeConduit, owner: FakeConduit) -> None:
+    """
+    Mark the link between two fakes as made by a pull, so that it is severed once nothing is on it (#598).
+
+    Args:
+        borrower: One side.
+        owner: The other side.
+    """
+    borrower._conduit_ward._find_contract(owner)._made_by_a_pull = True
 
 
 def _register_spell(
@@ -999,7 +1012,7 @@ def test_add_spell_to_contract_rejects_blocked_spell_without_whitelist(
 def test_remove_spell_from_contract_removes_detail_and_severs_contract_when_empty(
     linked_pair: tuple[FakeConduit, FakeConduit],
 ) -> None:
-    """Verify removing the last detail severs the contract. Spellbook buckets should be removed for both sides."""
+    """Verify removing the last detail severs a link that a pull made. Both sides' Spellbook buckets go."""
     owner, borrower = linked_pair
     spell = _register_spell(owner, "spell-7", permissions=Permissions.create)
 
@@ -1010,6 +1023,7 @@ def test_remove_spell_from_contract_removes_detail_and_severs_contract_when_empt
         permissions="create",
     )
 
+    _mark_as_pulled(borrower, owner)
     result = borrower._conduit_ward._remove_spell_from_contract(
         spell=spell,
         spell_id=spell.spell_id,
@@ -1168,6 +1182,7 @@ def test_remove_spell_from_contract_swallows_invalidate_contract_consumers_error
         conduit=owner,
         permissions="create",
     )
+    _mark_as_pulled(borrower, owner)
     states = MagicMock()
     states.mark_contract_dependents_dirty.side_effect = RuntimeError("invalidate boom")
     borrower._spellbook._spell_system_states = states
@@ -1186,7 +1201,7 @@ def test_remove_spell_from_contract_swallows_invalidate_contract_consumers_error
 def test_remove_spell_from_contract_raises_when_contract_cleanup_fails(
     linked_pair: tuple[FakeConduit, FakeConduit],
 ) -> None:
-    """Verify removal logs and re-raises when final contract cleanup fails after the spell is removed."""
+    """Verify removal logs and re-raises when severing a pull's link fails after the spell is removed."""
     owner, borrower = linked_pair
     spell = _register_spell(owner, "spell-cleanup-fail", permissions=Permissions.create)
 
@@ -1197,6 +1212,7 @@ def test_remove_spell_from_contract_raises_when_contract_cleanup_fails(
         permissions="create",
     )
 
+    _mark_as_pulled(borrower, owner)
     with patch.object(
         ConduitWard,
         "_remove_contract",
@@ -1577,7 +1593,7 @@ def test_remove_spells_from_contract_reports_success_and_failure(
 def test_remove_root_from_contracts_severs_when_empty(
     linked_pair: tuple[FakeConduit, FakeConduit],
 ) -> None:
-    """Verify removing a root deletes the detail and severs empty contracts. Spellbook removal should occur."""
+    """Verify removing a root deletes the detail and severs the empty link that a pull made."""
     owner, borrower = linked_pair
     spell = _register_spell(owner, "spell-22", permissions=Permissions.create)
 
@@ -1588,6 +1604,7 @@ def test_remove_root_from_contracts_severs_when_empty(
         permissions="create",
         root_spell_id="root-x",
     )
+    _mark_as_pulled(borrower, owner)
     contract = borrower._conduit_ward._find_contract(owner)
 
     report = borrower._conduit_ward._remove_root_from_contracts(
@@ -2957,7 +2974,7 @@ def test_get_contracted_conduits_returns_multiple_peers() -> None:
 
 
 def test_remove_root_from_contracts_across_all_contracts() -> None:
-    """Verify removing a root across all contracts severs each empty contract. All peers should be cleaned."""
+    """Verify removing a root across all contracts severs each empty link that a pull made."""
     owner, borrower = _build_conduit_pair()
     owner_two = FakeConduit("owner-3", name="OwnerThree", policy=Policies.default, dynamic=True)
     borrower.register_conduit(owner_two)
@@ -2984,6 +3001,8 @@ def test_remove_root_from_contracts_across_all_contracts() -> None:
         root_spell_id="root-shared",
     )
 
+    _mark_as_pulled(borrower, owner)
+    _mark_as_pulled(borrower, owner_two)
     contract_ids = {contract._id for contract in borrower._conduit_ward._contracts.values()}
 
     report = borrower._conduit_ward._remove_root_from_contracts(root_spell_id="root-shared")
@@ -3173,7 +3192,7 @@ def test_remove_root_from_contracts_no_matching_sources(
 def test_remove_root_from_contracts_logs_contract_sever_failure(
     linked_pair: tuple[FakeConduit, FakeConduit],
 ) -> None:
-    """Verify root removal logs and continues when empty-contract severing fails."""
+    """Verify root removal logs and continues when severing an empty link that a pull made fails."""
     owner, borrower = linked_pair
     spell = _register_spell(owner, "spell-root-sever-fail", permissions=Permissions.create)
 
@@ -3184,6 +3203,7 @@ def test_remove_root_from_contracts_logs_contract_sever_failure(
         permissions="create",
         root_spell_id="root-sever-fail",
     )
+    _mark_as_pulled(borrower, owner)
     contract = borrower._conduit_ward._find_contract(owner)
 
     with patch.object(
@@ -3396,3 +3416,28 @@ def test_the_record_of_a_contract_is_written_only_while_it_lives(ended: bool) ->
 
     assert crystallizer.create_contract_crystal.called is not ended
     assert free == ([] if ended else [True])
+
+
+@pytest.mark.parametrize("by_root", [False, True], ids=["by spell", "by root"])
+def test_a_link_made_with_link_stays_when_its_last_loan_goes(
+    linked_pair: tuple[FakeConduit, FakeConduit],
+    by_root: bool,
+) -> None:
+    """A link the program made is held until `sever_link`, so removing its last loan leaves it, empty (#598)."""
+    owner, borrower = linked_pair
+    spell = _register_spell(owner, "spell-kept-link", permissions=Permissions.create)
+    borrower._conduit_ward._add_spell_to_contract(
+        spell=spell,
+        spell_id=spell.spell_id,
+        conduit=owner,
+        permissions="create",
+        root_spell_id="root-kept",
+    )
+
+    if by_root:
+        borrower._conduit_ward._remove_root_from_contracts(root_spell_id="root-kept", conduit=owner)
+    else:
+        borrower._conduit_ward._remove_spell_from_contract(spell=spell, spell_id=spell.spell_id, conduit=owner)
+
+    assert borrower._conduit_ward._find_contract(owner) is not None
+    assert borrower._spellbook._remove_contracted_calls == [(owner._id, spell.spell_id)]

@@ -4,7 +4,7 @@ Shared helpers for tests about roots that lend to each other, and about who clos
 A `World` makes roots in one frame. Its classes write down when they are closed, how often, and whether what they had
 taken from a lender was still open then.
 """
-from typing import Any, Collection, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
@@ -52,24 +52,33 @@ class WardStandIn:
     Stands in for a conduit's ward in tests of a cluster alone, and writes down what the conduit was to give back.
 
     Contract:
-        - `given_back` has the mark of each call, in its order, and `cut_from` the conduits whose links it may cut.
+        - `given_back` has the mark of each call, in its order, and `ended` each link that a leave or a cluster's end
+          asked it to end, as the peer's id and the cluster's name.
     """
 
     def __init__(self) -> None:
         """Start with nothing given back."""
         self.given_back: List[str] = []
-        self.cut_from: List[List[str]] = []
+        self.ended: List[Tuple[str, str]] = []
 
-    def _give_back_shares(self, mark: str, cut_from: Collection[str] = ()) -> None:
+    def _give_back_shares(self, mark: str) -> None:
         """
         Write one call down.
 
         Args:
             mark: What the root ids begin with of everything that goes back.
-            cut_from: The ids of the conduits whose link ends with its last share.
         """
         self.given_back.append(mark)
-        self.cut_from.append(sorted(cut_from))
+
+    def _end_cluster_link(self, peer_conduit: Any, cluster_name: str) -> None:
+        """
+        Write down a link that the cluster asks to end.
+
+        Args:
+            peer_conduit: The other side.
+            cluster_name: The cluster.
+        """
+        self.ended.append((peer_conduit._id, cluster_name))
 
 
 class World:

@@ -1017,8 +1017,8 @@ class Conduit(Cleanable):
 
         Contract:
             - Finds the root's clusters through the frame's DevOps conduit->cluster
-              index: one keyed read, and membership is exclusive, so at most one
-              cluster. A root in no cluster pays only that read.
+              index: one keyed read, and each of them is left in turn. A root in no
+              cluster pays only that read.
             - While the frame is live, runs the cluster's ordered exit
               (`ConduitCluster.release_member`: unelect first when this root leads,
               unshare both directions, then drop the membership) inside its
@@ -9733,8 +9733,9 @@ class Conduit(Cleanable):
         Public API
 
         Removes a root spell_id (and any dependency Details attributed to it) from one
-        contract or all contracts. Orphaned Details trigger contracted spell removal;
-        empty contracts are severed.
+        contract or all contracts. Orphaned Details trigger contracted spell removal.
+        A link that this empties is severed only when nobody holds it: not one made
+        with `link()`, nor one between two members of a cluster (GitHub #598).
 
         Contract mutations require an active link transaction that includes the
         borrower and the peer conduits involved in the contract cleanup.

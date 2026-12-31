@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 0d71288bd6415ef8a3231bb3d8ab57411a26a939252ca0521cde2e367b6cc6e7
-FILE COUNT: 1392
+SOURCE FINGERPRINT: 44547f3c70730b15191dbee8dade863879eb13c1c27997bfb24e463a75db6d29
+FILE COUNT: 1394
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -1447,7 +1447,7 @@ END FILE: tests/_frame_posture_test_support.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/_linked_roots_support.py
-CONTENT SHA256: d31cb55b96970f2a3272c8812282d093e474bacb2695972c7530196eee31379d
+CONTENT SHA256: 7aa14b07bcdbc1dc785dc1c32de41150b68eeeadce7b47372b8008315129cd67
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -1456,7 +1456,7 @@ Shared helpers for tests about roots that lend to each other, and about who clos
 A `World` makes roots in one frame. Its classes write down when they are closed, how often, and whether what they had
 taken from a lender was still open then.
 """
-from typing import Any, Collection, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
@@ -1504,24 +1504,33 @@ class WardStandIn:
     Stands in for a conduit's ward in tests of a cluster alone, and writes down what the conduit was to give back.
 
     Contract:
-        - `given_back` has the mark of each call, in its order, and `cut_from` the conduits whose links it may cut.
+        - `given_back` has the mark of each call, in its order, and `ended` each link that a leave or a cluster's end
+          asked it to end, as the peer's id and the cluster's name.
     """
 
     def __init__(self) -> None:
         """Start with nothing given back."""
         self.given_back: List[str] = []
-        self.cut_from: List[List[str]] = []
+        self.ended: List[Tuple[str, str]] = []
 
-    def _give_back_shares(self, mark: str, cut_from: Collection[str] = ()) -> None:
+    def _give_back_shares(self, mark: str) -> None:
         """
         Write one call down.
 
         Args:
             mark: What the root ids begin with of everything that goes back.
-            cut_from: The ids of the conduits whose link ends with its last share.
         """
         self.given_back.append(mark)
-        self.cut_from.append(sorted(cut_from))
+
+    def _end_cluster_link(self, peer_conduit: Any, cluster_name: str) -> None:
+        """
+        Write down a link that the cluster asks to end.
+
+        Args:
+            peer_conduit: The other side.
+            cluster_name: The cluster.
+        """
+        self.ended.append((peer_conduit._id, cluster_name))
 
 
 class World:
@@ -10883,7 +10892,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_cluster
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_cluster_takes_back_what_it_lent.py
-CONTENT SHA256: 6461998eafb9011d9424f24c11f330c1914d53b31fb6582fefe808a21872e98f
+CONTENT SHA256: 9834e71579202a8fa063ba027a9ba75522ff440f535506acf597580fec117331
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -10894,8 +10903,9 @@ Until 0.2.8369, a cluster that ended took nothing back. Its members went on meld
 got their own objects with a closed one inside. A leave took back the active versions only, and only from the link
 between the two.
 
-What a leave does to that link has never changed: it cuts it once nothing is lent over it any more. The end of a cluster
-leaves the links alone.
+A link that the program made with `link()` stays through a leave and the end of a cluster, empty or not, until
+`sever_link()`. A link that only a pull or a cluster made is severed once nothing is on it and no cluster has both its
+ends (GitHub #598; until 0.2.8399 a leave cut every link that it emptied).
 """
 import threading
 from collections.abc import Iterator
@@ -11026,7 +11036,7 @@ class Team:
         self.cloud: ConduitCloud = self.lead.get_conduit_cloud()
 
     def link_member(self) -> None:
-        """Link `member` to the two others, as at the start. A leave cuts these links."""
+        """Link `member` to the two others, as at the start. A leave keeps these links."""
         self.lead.link(self.member)
         self.member.link(self.third)
 
@@ -11064,10 +11074,9 @@ class Team:
         Bring `member` back into a cluster of that name.
 
         Args:
-            way: How it had left: `part()` has the words. After a leave, it's linked again first.
+            way: How it had left: `part()` has the words. After a leave, the links it had are there still.
         """
         if way == "leave":
-            self.link_member()
             self.cloud.add_conduit_to_cluster(self.member, "team")
         else:
             self.gather()
@@ -11220,22 +11229,24 @@ def test_the_same_conduits_can_make_another_cluster_at_once(way: str) -> None:
 
 
 @pytest.mark.parametrize("leaver", ["lead", "member", "third"])
-def test_a_leave_cuts_the_links_to_the_others(leaver: str) -> None:
-    """Nothing is lent over them any more, in whichever direction it was. The others stay linked to each other."""
+def test_a_leave_takes_back_what_is_lent_and_keeps_the_links_you_made(leaver: str) -> None:
+    """Nothing is lent over the leaver's links any more, in either direction, and every link stays."""
     team = Team()
     team.gather()
     roots = {"lead": team.lead, "member": team.member, "third": team.third}
 
     team.cloud.remove_conduit_from_cluster(roots[leaver], "team")
 
-    assert names_of_links(roots.pop(leaver)) == []
+    gone = roots.pop(leaver)
     one, other = roots.values()
-    assert names_of_links(one) == [str(other.name)]
-    assert names_of_links(other) == [str(one.name)]
+    assert names_of_links(gone) == sorted([str(one.name), str(other.name)])
+    assert [lent(gone, one), lent(one, gone), lent(gone, other), lent(other, gone)] == [[]] * 4
+    assert names_of_links(one) == sorted([leaver, str(other.name)])
+    assert names_of_links(other) == sorted([leaver, str(one.name)])
 
 
-def test_a_conduit_that_comes_back_is_served_again_once_it_is_linked() -> None:
-    """The leave has cut its links, so they come first."""
+def test_a_conduit_that_comes_back_is_served_again_over_the_links_it_kept() -> None:
+    """The leave has kept its links, so joining again is enough."""
     team = Team()
     team.gather()
     team.part("leave")
@@ -11247,7 +11258,7 @@ def test_a_conduit_that_comes_back_is_served_again_once_it_is_linked() -> None:
 
 
 def test_a_leave_leaves_a_link_alone_while_something_else_is_lent_over_it() -> None:
-    """Somebody has pulled `Spare` over it. The link to `third` has nothing left, and is cut."""
+    """Somebody has pulled `Spare` over it. The link to `third` has nothing left, and stays too: `link()` made it."""
     team = Team()
     spare = team.lead.bind(spell=Spare, existence="unique", permissions="create")
     team.member.add_spell_to_contract(spell_id=spare, conduit=team.lead)
@@ -11255,12 +11266,12 @@ def test_a_leave_leaves_a_link_alone_while_something_else_is_lent_over_it() -> N
 
     team.part("leave")
 
-    assert names_of_links(team.member) == ["lead"]
+    assert names_of_links(team.member) == ["lead", "third"]
     assert lent(team.lead, team.member) == [spare]
 
 
 def test_a_leave_leaves_a_link_alone_that_the_cluster_has_never_used() -> None:
-    """`other` and `third` share nothing with each other. The leave takes nothing off their link."""
+    """`other` and `third` share nothing with each other; the leave takes nothing off their link, and keeps both."""
     team = Team()
     other = team.world.root("other")
     other.link(team.third)
@@ -11270,21 +11281,25 @@ def test_a_leave_leaves_a_link_alone_that_the_cluster_has_never_used() -> None:
 
     team.cloud.remove_conduit_from_cluster(other, "team")
 
-    assert names_of_links(other) == ["third"]
+    assert names_of_links(other) == ["lead", "third"]
 
 
-def test_a_leave_cuts_the_link_to_a_member_that_has_only_lent_a_dependency() -> None:
+@pytest.mark.parametrize("made_by", ["pull", "link()"])
+def test_a_leave_keeps_the_link_to_a_member_that_has_only_lent_a_dependency_when_you_made_it(made_by: str) -> None:
     """`depot` is in the cluster as well. It shares no spell of its own, only what `Bus` needs."""
     team = Team(depot=True)
-    team.member.link(team.depot)
+    if made_by == "link()":
+        team.member.link(team.depot)
     team.gather()
     team.cloud.add_conduit_to_cluster(team.depot, "team")
     assert lent(team.depot, team.member) == [spell_id_of(team.depot, "Config")]
 
     team.part("leave")
 
-    assert names_of_links(team.member) == []
-    assert names_of_links(team.depot) == ["lead", "third"]
+    kept = ["depot"] if made_by == "link()" else []
+    assert names_of_links(team.member) == sorted(kept + ["lead", "third"])
+    assert lent(team.depot, team.member) == []
+    assert names_of_links(team.depot) == sorted(["lead", "third"] + (["member"] if made_by == "link()" else []))
 
 
 @pytest.mark.parametrize("pulled", ["before", "afterward"])
@@ -11596,6 +11611,857 @@ def test_nothing_stays_lent_when_a_cluster_ends_beside_another_change(beside: st
         assert not any(lent(lender, borrower) for lender, borrower in pairs)
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_cluster_takes_back_what_it_lent.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_conduit_in_several_clusters.py
+CONTENT SHA256: e1026d1b0d1124a25030885ccc7687ec4dd65c0e8877ce1fd579522eefb6f628
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component tests: a conduit can be in several clusters, at most one of them with a leader (GitHub #598).
+
+A cluster without a leader shares as an overlay. Joining a cluster with a leader, and electing one, are refused when
+they would give a conduit two clusters with leaders. A link knows who holds it: the program from `link()` until
+`sever_link()`, each cluster while both ends are its members, and it is severed only when nothing is on it and nobody
+holds it. Index links count as something on a link (GitHub #601).
+"""
+import threading
+from collections.abc import Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
+from typing import Callable, Protocol, Tuple
+
+import pytest
+
+from melder.aether.aetheric_frame.conduit_cloud import ConduitCloud
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.conduit_cluster import ConduitCluster
+from melder.aether.conduit.conduit_ward.policies.policies import Policies
+from melder.aether.conduit.creations.cluster_creations import ClusterCreations
+from melder.aether.conduit.creations.creations import Creations
+from melder.aether.spellbook.bind.spell_index import SpellIndex
+from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
+from tests._linked_roots_support import World, names_of_links, pull, spell_id_of
+from tests._threads_beside_changes_support import new_book, reset_aether
+
+
+class Role:
+    """What a led cluster's leader owns, one for the cluster."""
+
+
+class Crew:
+    """What another led cluster's leader owns, one for the cluster."""
+
+
+class Widget:
+    """What an overlay's member owns, one for each cluster that uses it."""
+
+
+class Tool:
+    """What an overlay's member owns, one for everybody."""
+
+
+class Skill:
+    """What another overlay's member owns."""
+
+
+class Spare:
+    """Something lent by hand."""
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Give each test a fresh Aether."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+def root(name: str, *binds: Tuple[type, str]) -> Conduit:
+    """
+    Conjure a dynamic root of one frame with a Book of its own.
+
+    Args:
+        name: The root's name.
+        *binds: Each class with its existence, bound readable by everybody.
+
+    Returns:
+        Conduit: The root.
+    """
+    book = new_book("several", disposal=["close"])
+    for thing, existence in binds:
+        book.bind(spell=thing, existence=existence, permissions="create")
+    return book.conjure(dynamic=True, name=name)
+
+
+def led(cloud: ConduitCloud, name: str, leader: Conduit, *members: Conduit) -> None:
+    """
+    Make a cluster of the default kind with a leader.
+
+    Args:
+        cloud: The frame's cloud.
+        name: The cluster's name.
+        leader: Who leads. It joins too.
+        *members: The others, linked to the leader before they join.
+    """
+    cloud.create_cluster(name)
+    cloud.add_conduit_to_cluster(leader, name)
+    for member in members:
+        member.link(leader)
+        cloud.add_conduit_to_cluster(member, name)
+    cloud.get_cluster(name).elect_leader(leader.id)
+
+
+def overlay(cloud: ConduitCloud, name: str, *members: Conduit) -> None:
+    """
+    Make a cluster that shares everything and has no leader.
+
+    Args:
+        cloud: The frame's cloud.
+        name: The cluster's name.
+        *members: Who joins, in this order.
+    """
+    cloud.create_cluster(name, share_everything=True)
+    for member in members:
+        cloud.add_conduit_to_cluster(member, name)
+
+
+def links(conduit: Conduit) -> list[str]:
+    """
+    Name whom a root is linked to.
+
+    Args:
+        conduit: The root.
+
+    Returns:
+        list[str]: Their names, sorted.
+    """
+    return names_of_links(conduit)
+
+
+def test_a_conduit_joins_a_second_cluster_and_gets_what_each_shares() -> None:
+    """Two overlays give their members' spells to one conduit."""
+    smith, coach, w = root("smith", (Tool, "unique")), root("coach", (Skill, "unique")), root("w")
+    cloud = w.get_conduit_cloud()
+    overlay(cloud, "tools", smith, w)
+    overlay(cloud, "skills", coach, w)
+
+    assert sorted(cloud.get_clusters_for_conduit(w.id)) == ["skills", "tools"]
+    assert w.meld(Tool) is smith.meld(Tool)
+    assert w.meld(Skill) is coach.meld(Skill)
+
+
+def test_joining_the_same_cluster_twice_is_refused() -> None:
+    """A second join of one cluster changes nothing and names it."""
+    smith, w = root("smith", (Tool, "unique")), root("w")
+    cloud = w.get_conduit_cloud()
+    overlay(cloud, "tools", smith, w)
+
+    with pytest.raises(ValueError, match="already in cluster 'tools'"):
+        cloud.add_conduit_to_cluster(w, "tools")
+
+    assert cloud.get_clusters_for_conduit(w.id) == ["tools"]
+
+
+def test_a_join_into_a_second_cluster_with_a_leader_is_refused() -> None:
+    """The refusal names the cluster to leave, and nothing changes."""
+    boss, chief, w = root("boss", (Role, "unique_per_conduit_cluster")), root("chief"), root("w")
+    cloud = w.get_conduit_cloud()
+    led(cloud, "team", boss, w)
+    led(cloud, "crew", chief)
+
+    with pytest.raises(ValueError, match="Leave 'team' first"):
+        cloud.add_conduit_to_cluster(w, "crew")
+
+    assert cloud.get_clusters_for_conduit(w.id) == ["team"]
+    assert cloud.get_cluster("crew").get_members() == {chief.id}
+
+
+def test_an_election_is_refused_while_a_member_is_in_another_cluster_with_a_leader() -> None:
+    """The refusal names the member and its cluster; the cluster stays without a leader."""
+    boss, chief, w = root("boss", (Role, "unique_per_conduit_cluster")), root("chief"), root("w")
+    cloud = w.get_conduit_cloud()
+    led(cloud, "team", boss, w)
+    cloud.create_cluster("crew")
+    for member in (chief, w):
+        cloud.add_conduit_to_cluster(member, "crew")
+
+    with pytest.raises(RuntimeError, match="'w' is in 'team'"):
+        cloud.get_cluster("crew").elect_leader(chief.id)
+
+    assert cloud.get_cluster("crew").master_conduit_id is None
+
+
+def test_an_election_goes_through_after_the_member_left_the_other_cluster() -> None:
+    """Once no member is in another led cluster, the cluster elects, and its spells are served."""
+    boss = root("boss", (Role, "unique_per_conduit_cluster"))
+    chief, w = root("chief", (Crew, "unique_per_conduit_cluster")), root("w")
+    cloud = w.get_conduit_cloud()
+    led(cloud, "team", boss, w)
+    cloud.create_cluster("crew")
+    w.link(chief)
+    cloud.add_conduit_to_cluster(chief, "crew")
+    cloud.add_conduit_to_cluster(w, "crew")
+    cloud.remove_conduit_from_cluster(w, "team")
+
+    cloud.get_cluster("crew").elect_leader(chief.id)
+
+    assert w.meld(Crew) is chief.meld(Crew)
+
+
+def test_a_join_under_way_counts_against_a_second_join(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A join that has been admitted but not finished already counts, so two joins at once give one."""
+    boss, chief, w = root("boss", (Role, "unique_per_conduit_cluster")), root("chief"), root("w")
+    cloud = w.get_conduit_cloud()
+    led(cloud, "team", boss)
+    led(cloud, "crew", chief)
+    w.link(boss)
+    w.link(chief)
+    held, release = threading.Event(), threading.Event()
+    add = ConduitCluster.add_member
+
+    def held_add(cluster: ConduitCluster, conduit_id: str) -> None:
+        """Hold the join of `crew` between its admission and its membership."""
+        if cluster.name == "crew":
+            held.set()
+            assert release.wait(10)
+        add(cluster, conduit_id)
+
+    monkeypatch.setattr(ConduitCluster, "add_member", held_add)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        first: Future[None] = pool.submit(cloud.add_conduit_to_cluster, w, "crew")
+        assert held.wait(10)
+        try:
+            with pytest.raises(ValueError, match="'crew'"):
+                cloud.add_conduit_to_cluster(w, "team")
+        finally:
+            release.set()
+        first.result(10)
+
+    assert cloud.get_clusters_for_conduit(w.id) == ["crew"]
+
+
+def test_a_join_during_an_election_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A cluster that is electing counts as one with a leader for a join."""
+    boss, chief, w = root("boss", (Role, "unique_per_conduit_cluster")), root("chief"), root("w")
+    cloud = w.get_conduit_cloud()
+    led(cloud, "team", boss)
+    cloud.create_cluster("crew")
+    for member in (chief, w):
+        cloud.add_conduit_to_cluster(member, "crew")
+    w.link(boss)
+    held, release = threading.Event(), threading.Event()
+    bind = ClusterCreations.bind
+
+    def held_bind(window: ClusterCreations, store: Creations, leader_conduit_id: str) -> None:
+        """Hold the election while it binds its members."""
+        held.set()
+        assert release.wait(10)
+        bind(window, store, leader_conduit_id)
+
+    monkeypatch.setattr(ClusterCreations, "bind", held_bind)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        election: Future[None] = pool.submit(cloud.get_cluster("crew").elect_leader, chief.id)
+        assert held.wait(10)
+        try:
+            with pytest.raises(ValueError, match="'crew'"):
+                cloud.add_conduit_to_cluster(w, "team")
+        finally:
+            release.set()
+        election.result(10)
+
+    assert cloud.get_cluster("crew").master_conduit_id == chief.id
+    assert cloud.get_clusters_for_conduit(w.id) == ["crew"]
+
+
+def test_an_election_during_a_join_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A join under way into a cluster with a leader refuses another election of the joiner's cluster."""
+    boss, chief, w = root("boss", (Role, "unique_per_conduit_cluster")), root("chief"), root("w")
+    cloud = w.get_conduit_cloud()
+    led(cloud, "team", boss)
+    cloud.create_cluster("crew")
+    for member in (chief, w):
+        cloud.add_conduit_to_cluster(member, "crew")
+    w.link(boss)
+    held, release = threading.Event(), threading.Event()
+    add = ConduitCluster.add_member
+
+    def held_add(cluster: ConduitCluster, conduit_id: str) -> None:
+        """Hold the join of `team`."""
+        held.set()
+        assert release.wait(10)
+        add(cluster, conduit_id)
+
+    monkeypatch.setattr(ConduitCluster, "add_member", held_add)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        join: Future[None] = pool.submit(cloud.add_conduit_to_cluster, w, "team")
+        assert held.wait(10)
+        try:
+            with pytest.raises(RuntimeError, match="'w' is in 'team'"):
+                cloud.get_cluster("crew").elect_leader(chief.id)
+        finally:
+            release.set()
+        join.result(10)
+
+    assert cloud.get_cluster("crew").master_conduit_id is None
+
+
+@pytest.mark.parametrize("ending", ["leave", "delete"])
+def test_an_overlay_that_goes_leaves_the_objects_of_the_led_cluster_served(ending: str) -> None:
+    """Leaving or deleting an overlay shuts nothing of the led cluster."""
+    boss, smith, w = root("boss", (Role, "unique_per_conduit_cluster")), root("smith", (Tool, "unique")), root("w")
+    cloud = w.get_conduit_cloud()
+    led(cloud, "team", boss, w)
+    overlay(cloud, "tools", smith, w)
+    role = w.meld(Role)
+
+    if ending == "leave":
+        cloud.remove_conduit_from_cluster(w, "tools")
+    else:
+        cloud.delete_cluster("tools")
+
+    assert w.meld(Role) is role
+
+
+def test_an_overlays_spell_per_cluster_is_built_in_the_led_store_and_stays_there() -> None:
+    """The object is the led cluster's: the overlay's loan brings it back after a rejoin."""
+    boss, w = root("boss", (Role, "unique_per_conduit_cluster")), root("w")
+    smith = root("smith", (Widget, "unique_per_conduit_cluster"))
+    cloud = w.get_conduit_cloud()
+    led(cloud, "team", boss, w)
+    overlay(cloud, "tools", smith, w)
+    widget = w.meld(Widget)
+
+    cloud.remove_conduit_from_cluster(w, "tools")
+    with pytest.raises(KeyError):
+        w.meld(Widget)
+    cloud.add_conduit_to_cluster(w, "tools")
+
+    assert w.meld(Widget) is widget
+
+
+def test_a_member_that_ends_leaves_every_cluster() -> None:
+    """A torn-down root is in no cluster, and the clusters go on."""
+    boss, smith, w = root("boss", (Role, "unique_per_conduit_cluster")), root("smith", (Tool, "unique")), root("w")
+    cloud = w.get_conduit_cloud()
+    led(cloud, "team", boss, w)
+    overlay(cloud, "tools", smith, w)
+    member_id = w.id
+
+    w.cleanup()
+
+    assert cloud.get_cluster("team").get_members() == {boss.id}
+    assert member_id not in cloud.get_cluster("tools").get_members()
+    assert boss.meld(Role) is not None
+
+
+def test_a_leader_that_steps_down_lets_another_cluster_of_its_member_elect() -> None:
+    """After a step-down the cluster has no leader, so the member's other cluster may have one."""
+    boss = root("boss", (Role, "unique_per_conduit_cluster"))
+    chief, w = root("chief", (Crew, "unique_per_conduit_cluster")), root("w")
+    cloud = w.get_conduit_cloud()
+    led(cloud, "team", boss, w)
+    cloud.create_cluster("crew")
+    w.link(chief)
+    cloud.add_conduit_to_cluster(chief, "crew")
+    cloud.add_conduit_to_cluster(w, "crew")
+
+    cloud.get_cluster("team").unelect_leader()
+    cloud.get_cluster("crew").elect_leader(chief.id)
+
+    assert w.meld(Crew) is chief.meld(Crew)
+
+
+def test_a_link_you_made_stays_after_you_give_back_what_you_borrowed() -> None:
+    """`link()` holds the link until `sever_link()`."""
+    smith, w = root("smith", (Spare, "unique")), root("w")
+    w.link(smith)
+    pull(w, smith, "Spare")
+
+    with w.transaction("link", conduits=[w, smith]):
+        w.remove_spell_from_contract(spell=smith.get_spell_by_spell_id(spell_id_of(smith, "Spare")), conduit=smith)
+
+    assert links(w) == ["smith"]
+    w.sever_link(smith)
+    assert links(w) == []
+
+
+@pytest.mark.parametrize("ending", ["leave", "delete"])
+def test_a_link_you_made_stays_after_a_plain_cluster_that_lent_over_it_goes(ending: str) -> None:
+    """A plain cluster's leave or deletion gives its loans back and leaves your link."""
+    boss, w = root("boss", (Role, "unique_per_conduit_cluster")), root("w")
+    cloud = w.get_conduit_cloud()
+    led(cloud, "team", boss, w)
+
+    if ending == "leave":
+        cloud.remove_conduit_from_cluster(w, "team")
+    else:
+        cloud.delete_cluster("team")
+
+    assert links(w) == ["boss"]
+    with pytest.raises(KeyError):
+        w.meld(Role)
+
+
+def test_a_link_you_made_stays_after_a_share_everything_cluster() -> None:
+    """Joining over your link and leaving again leaves it."""
+    smith, w = root("smith", (Tool, "unique")), root("w")
+    w.link(smith)
+    cloud = w.get_conduit_cloud()
+    overlay(cloud, "tools", smith, w)
+
+    cloud.remove_conduit_from_cluster(w, "tools")
+
+    assert links(w) == ["smith"]
+
+
+@pytest.mark.parametrize("ending", ["leave", "delete"])
+def test_a_link_that_a_cluster_made_goes_with_the_cluster(ending: str) -> None:
+    """Nobody else holds it, so it is severed once empty."""
+    smith, w = root("smith", (Tool, "unique")), root("w")
+    cloud = w.get_conduit_cloud()
+    overlay(cloud, "tools", smith, w)
+
+    if ending == "leave":
+        cloud.remove_conduit_from_cluster(w, "tools")
+    else:
+        cloud.delete_cluster("tools")
+
+    assert links(w) == []
+
+
+@pytest.mark.parametrize("first_left", ["tools", "more"])
+def test_a_link_that_two_clusters_hold_goes_only_with_the_last(first_left: str) -> None:
+    """In either order, the link stays while one cluster has both ends."""
+    smith, w = root("smith", (Tool, "unique")), root("w")
+    cloud = w.get_conduit_cloud()
+    overlay(cloud, "tools", smith, w)
+    overlay(cloud, "more", smith, w)
+    last = "more" if first_left == "tools" else "tools"
+
+    cloud.remove_conduit_from_cluster(w, first_left)
+
+    assert links(w) == ["smith"]
+    assert w.meld(Tool) is smith.meld(Tool)
+    cloud.remove_conduit_from_cluster(w, last)
+    assert links(w) == []
+
+
+def test_a_plain_cluster_holds_a_link_before_it_has_lent_anything() -> None:
+    """The link another cluster made stays for the plain one, whose later share arrives over it."""
+    smith, w = root("smith", (Tool, "unique"), (Spare, "unique")), root("w")
+    cloud = w.get_conduit_cloud()
+    overlay(cloud, "tools", smith, w)
+    cloud.create_cluster("squad")
+    cloud.add_conduit_to_cluster(smith, "squad")
+    cloud.add_conduit_to_cluster(w, "squad")
+
+    cloud.remove_conduit_from_cluster(w, "tools")
+    assert links(w) == ["smith"]
+
+    cloud.get_cluster("squad").add_and_share_spell(smith, smith.get_spell_by_spell_id(spell_id_of(smith, "Spare")))
+    assert w.meld(Spare) is smith.meld(Spare)
+    cloud.remove_conduit_from_cluster(w, "squad")
+    assert links(w) == []
+
+
+def test_a_link_that_a_pull_made_goes_once_it_is_empty_and_your_own_stays() -> None:
+    """Releasing the pulled root empties both links: the pull's is severed, the one from `link()` stays."""
+    world = World("pulled")
+    part = world.make("Part")
+    parts = world.root("parts", {"spell": part, "existence": "unique", "permissions": "create"})
+    machines = world.root("machines")
+    pull(machines, parts, "Part")
+
+    def __init__(self: object, part: part) -> None:
+        """Take a part by its type."""
+
+    machine = type("Machine", (), {"__module__": __name__, "__qualname__": "Machine", "__init__": __init__,
+                                   "frame": "pulled"})
+    machines.bind(spell=machine, existence="unique", permissions="create")
+    machines.meld("Machine")
+    borrower = world.root("borrower")
+    pull(borrower, machines, "Machine", link_dependencies=True)
+    assert links(borrower) == ["machines", "parts"]
+
+    with borrower.transaction("link", conduits=[borrower, machines, parts]):
+        borrower.remove_root_from_contracts(root_spell_id=spell_id_of(machines, "Machine"))
+
+    assert links(borrower) == ["machines"]
+
+
+def test_borrow_all_ending_severs_a_link_that_nobody_holds() -> None:
+    """A link that only the cluster made is severed when its last loan goes, however it goes."""
+    smith, w = root("smith", (Tool, "unique")), root("w")
+    cloud = w.get_conduit_cloud()
+    overlay(cloud, "tools", smith, w)
+    w.borrow_all_spell_ids(conduit=smith)
+    cloud.remove_conduit_from_cluster(w, "tools")
+    assert links(w) == ["smith"]
+
+    w.stop_borrowing_all(conduit=smith)
+
+    assert links(w) == []
+
+
+def test_block_all_is_refused_while_your_link_is_there() -> None:
+    """A link you made stays when empty, so `block_all` asks for `sever_link()` first."""
+    smith, w = root("smith", (Spare, "unique")), root("w")
+    w.link(smith)
+
+    with pytest.raises(RuntimeError, match="block_all"):
+        w.set_new_policy("block_all")
+
+    w.sever_link(smith)
+    w.set_new_policy("block_all")
+    assert w.policy is Policies.block_all
+
+
+def test_a_transfer_gives_the_new_link_the_marks_of_the_one_it_replaces() -> None:
+    """A link the transfer makes for a cluster's loan is the cluster's, and goes when the member leaves."""
+    old, new, w = root("old", (Tool, "unique")), root("new"), root("w")
+    w.link(old)
+    cloud = w.get_conduit_cloud()
+    cloud.create_cluster("kit")
+    for member in (old, new, w):
+        cloud.add_conduit_to_cluster(member, "kit")
+    spell = old.get_spell_by_spell_id(spell_id_of(old, "Tool"))
+    cloud.get_cluster("kit").add_and_share_spell(old, spell)
+
+    old.transfer_spell_ownership(spell=spell, target_conduit=new)
+
+    assert links(w) == ["new", "old"]
+    assert w.meld(Tool) is new.meld(Tool)
+    cloud.remove_conduit_from_cluster(w, "kit")
+    assert links(w) == ["old"]
+
+
+@pytest.mark.parametrize("how", ["give-back", "released root", "cluster leave"])
+def test_an_index_link_keeps_a_link_that_would_end_while_no_version_can_be_lent(how: str) -> None:
+    """Nothing lendable in the borrowed index, and the rest comes off: the link and the index stay (#601)."""
+    if how == "cluster leave":
+        owner, borrower = root("smith", (Tool, "unique")), root("w")
+        cloud = borrower.get_conduit_cloud()
+        overlay(cloud, "tools", owner, borrower)
+        index = index_of(owner, "Tool")
+        borrower.add_index_to_contract(index=index, conduit=owner)
+        leave_nothing_to_lend(owner, index)
+        cloud.remove_conduit_from_cluster(borrower, "tools")
+        peers = ["smith"]
+    elif how == "released root":
+        borrower, owner, index = a_pulled_link_with_an_index("kept-root", release=False)
+        leave_nothing_to_lend(owner, index)
+        release_machine(borrower)
+        peers = ["machines", "parts"]
+    else:
+        borrower, owner, index = a_pulled_link_with_an_index("kept-back")
+        lent_by_hand = owner.bind(spell=type("Spare", (), {"__module__": __name__, "__qualname__": "Spare"}),
+                                  existence="unique", permissions="create")
+        borrower.add_spell_to_contract(spell_id=lent_by_hand, conduit=owner)
+        leave_nothing_to_lend(owner, index)
+        with borrower.transaction("link", conduits=[borrower, owner]):
+            borrower.remove_spell_from_contract(spell_id=lent_by_hand, conduit=owner)
+        peers = ["machines", "parts"]
+
+    assert links(borrower) == peers
+    another_version(owner, index, "newer", "create")
+    assert type(borrower.meld(spell_index_id=index.id)).version == "newer"
+
+
+def index_of(conduit: Conduit, name: str) -> SpellIndex:
+    """
+    Return the SpellIndex of a root's spell.
+
+    Args:
+        conduit: The owner.
+        name: The class's name.
+
+    Returns:
+        SpellIndex: The index of its active version.
+    """
+    return conduit.get_spell_by_spell_id(spell_id_of(conduit, name)).spell_index
+
+
+def left_with_an_index(smith: Conduit, w: Conduit) -> SpellIndex:
+    """
+    Leave w linked to smith by a cluster's link that carries only an index link of w's own.
+
+    Args:
+        smith: Owns `Tool`.
+        w: The borrower.
+
+    Returns:
+        SpellIndex: The borrowed index.
+    """
+    cloud = w.get_conduit_cloud()
+    overlay(cloud, "tools", smith, w)
+    index = index_of(smith, "Tool")
+    w.add_index_to_contract(index=index, conduit=smith)
+    cloud.remove_conduit_from_cluster(w, "tools")
+    assert links(w) == ["smith"]
+    return index
+
+
+def test_unlinking_an_index_severs_a_link_that_nobody_holds() -> None:
+    """The cluster made the link and the member left, so it goes with its last thing."""
+    smith, w = root("smith", (Tool, "unique")), root("w")
+    index = left_with_an_index(smith, w)
+
+    w.remove_index_from_contract(index_id=index.id, conduit=smith)
+
+    assert links(w) == []
+
+
+def release_machine(borrower: Conduit) -> None:
+    """
+    Release `Machine`, and with it the `Part` that was pulled for it.
+
+    Args:
+        borrower: Who pulled them.
+    """
+    peers = list(borrower.get_links())
+    machines = next(peer for peer in peers if peer.name == "machines")
+    with borrower.transaction("link", conduits=[borrower, *peers]):
+        borrower.remove_root_from_contracts(root_spell_id=spell_id_of(machines, "Machine"))
+
+
+def another_version(owner: Conduit, index: SpellIndex, version: str, permissions: str) -> str:
+    """
+    Bind one more version of an index's spell, parked, and notch to it.
+
+    Args:
+        owner: Who owns the index.
+        index: The index.
+        version: What tells this version from the others.
+        permissions: Its lending rule.
+
+    Returns:
+        str: Its spell_id.
+    """
+    name = owner.get_spell_by_spell_id(index.selected_spell_id).spell_name
+    newer = type(name, (), {"__module__": __name__, "__qualname__": name, "version": version})
+    spell_id = owner.bind_inactive(spell=newer, spell_index=index, existence="unique", permissions=permissions)
+    owner.notch_spell(spell_index=index, spell_id=spell_id)
+    return spell_id
+
+
+def leave_nothing_to_lend(owner: Conduit, index: SpellIndex) -> None:
+    """
+    Make the index's active version one that nobody may borrow, and clean the old one up.
+
+    Args:
+        owner: Who owns the index.
+        index: The index.
+    """
+    old = index.selected_spell_id
+    another_version(owner, index, "blocked", "block")
+    owner.cleanup_spell(spell_id=old)
+
+
+def a_pulled_link_with_an_index(frame: str, release: bool = True) -> Tuple[Conduit, Conduit, SpellIndex]:
+    """
+    Leave a borrower linked to `parts` by a pull's link that carries only an index link of its own.
+
+    The borrower pulls `Machine` with its dependency `Part`, which makes the link to `parts`, borrows the index of
+    `parts`' `Gear`, and then releases `Machine`.
+
+    Args:
+        frame: A frame name of this test's own.
+        release: Whether `Machine` is released at the end; `release_machine` does it later otherwise.
+
+    Returns:
+        Tuple[Conduit, Conduit, SpellIndex]: The borrower, `parts` and the borrowed index of `Gear`.
+    """
+    world = World(frame)
+    part, gear = world.make("Part"), world.make("Gear")
+    parts = world.root(
+        "parts",
+        {"spell": part, "existence": "unique", "permissions": "create"},
+        {"spell": gear, "existence": "unique", "permissions": "create"},
+    )
+    machines = world.root("machines")
+    pull(machines, parts, "Part")
+
+    def __init__(self: object, part: part) -> None:
+        """Take a part by its type."""
+
+    machine = type("Machine", (), {"__module__": __name__, "__qualname__": "Machine", "__init__": __init__,
+                                   "frame": frame})
+    machines.bind(spell=machine, existence="unique", permissions="create")
+    machines.meld("Machine")
+    borrower = world.root("borrower")
+    pull(borrower, machines, "Machine", link_dependencies=True)
+    index = index_of(parts, "Gear")
+    borrower.add_index_to_contract(index=index, conduit=parts)
+    if release:
+        release_machine(borrower)
+    assert links(borrower) == ["machines", "parts"]
+    assert borrower.meld(spell_index_id=index.id) is parts.meld("Gear")
+    return borrower, parts, index
+
+
+def test_a_lender_cleaning_up_a_borrowed_index_severs_a_pulled_link() -> None:
+    """The index dies with its only version, and nothing and nobody is left on the link."""
+    borrower, parts, _ = a_pulled_link_with_an_index("cleaned-index")
+
+    parts.cleanup_spell(spell_id=spell_id_of(parts, "Gear"))
+
+    assert links(borrower) == ["machines"]
+
+
+@pytest.mark.parametrize("force_unshare", [False, True], ids=["moved", "ended"])
+def test_a_transfer_of_an_index_that_is_alone_on_its_link(force_unshare: bool) -> None:
+    """The old link ends with the index loan; a moved loan arrives from the new owner, held as before."""
+    borrower, parts, index = a_pulled_link_with_an_index(f"moved-{force_unshare}")
+    spares = World(f"moved-{force_unshare}").root("spares")
+
+    parts.transfer_spell_ownership(
+        spell=parts.get_spell_by_spell_id(spell_id_of(parts, "Gear")), target_conduit=spares,
+        force_unshare=force_unshare,
+    )
+
+    if force_unshare:
+        assert links(borrower) == ["machines"]
+        return
+    assert links(borrower) == ["machines", "spares"]
+    assert borrower.meld(spell_index_id=index.id) is spares.meld("Gear")
+    borrower.remove_index_from_contract(index_id=index.id, conduit=spares)
+    assert links(borrower) == ["machines"]
+
+
+def test_a_lender_cleaning_up_the_only_loan_severs_a_pulled_link() -> None:
+    """A pull made the link to the dependency's owner; the cleanup takes its only loan, so it is severed."""
+    world = World("cleaned")
+    part = world.make("Part")
+    parts = world.root("parts", {"spell": part, "existence": "unique", "permissions": "create"})
+    machines = world.root("machines")
+    pull(machines, parts, "Part")
+
+    def __init__(self: object, part: part) -> None:
+        """Take a part by its type."""
+
+    machine = type("Machine", (), {"__module__": __name__, "__qualname__": "Machine", "__init__": __init__,
+                                   "frame": "cleaned"})
+    machines.bind(spell=machine, existence="unique", permissions="create")
+    machines.meld("Machine")
+    borrower = world.root("borrower")
+    pull(borrower, machines, "Machine", link_dependencies=True)
+    assert links(borrower) == ["machines", "parts"]
+
+    parts.cleanup_spell(spell_id=spell_id_of(parts, "Part"))
+
+    assert links(borrower) == ["machines"]
+    assert links(machines) == ["borrower", "parts"]
+
+
+def test_two_joins_at_once_into_clusters_with_leaders_let_one_in() -> None:
+    """Forced at once again and again: exactly one join gets in, never both."""
+    boss, chief, w = root("boss", (Role, "unique_per_conduit_cluster")), root("chief"), root("w")
+    cloud = w.get_conduit_cloud()
+    led(cloud, "team", boss)
+    led(cloud, "crew", chief)
+
+    for _ in range(50):
+        barrier = threading.Barrier(2)
+
+        def join(name: str) -> str:
+            """Join one cluster as the other thread joins the other."""
+            barrier.wait(10)
+            try:
+                cloud.add_conduit_to_cluster(w, name)
+            except ValueError:
+                return "refused"
+            return "joined"
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            outcomes = sorted(pool.map(join, ["team", "crew"]))
+
+        assert outcomes == ["joined", "refused"]
+        assert len(cloud.get_clusters_for_conduit(w.id)) == 1
+        cloud.remove_conduit_from_cluster(w, cloud.get_clusters_for_conduit(w.id)[0])
+
+
+def test_a_join_and_an_election_at_once_leave_one_cluster_with_a_leader() -> None:
+    """Forced at once again and again: the join or the election is refused, never neither."""
+    boss, chief, w = root("boss", (Role, "unique_per_conduit_cluster")), root("chief"), root("w")
+    cloud = w.get_conduit_cloud()
+    led(cloud, "team", boss)
+    cloud.create_cluster("crew")
+    cloud.add_conduit_to_cluster(chief, "crew")
+    cloud.add_conduit_to_cluster(w, "crew")
+
+    for _ in range(50):
+        barrier = threading.Barrier(2)
+
+        def join() -> str:
+            """Join the led cluster as the other thread elects."""
+            barrier.wait(10)
+            try:
+                cloud.add_conduit_to_cluster(w, "team")
+            except ValueError:
+                return "join refused"
+            return "joined"
+
+        def elect() -> str:
+            """Elect the overlay's leader as the other thread joins."""
+            barrier.wait(10)
+            try:
+                cloud.get_cluster("crew").elect_leader(chief.id)
+            except RuntimeError:
+                return "election refused"
+            return "elected"
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first, second = pool.submit(join), pool.submit(elect)
+            outcomes = (first.result(10), second.result(10))
+
+        assert outcomes in (("joined", "election refused"), ("join refused", "elected"))
+        if outcomes[0] == "joined":
+            cloud.remove_conduit_from_cluster(w, "team")
+        else:
+            cloud.get_cluster("crew").unelect_leader()
+
+
+class Cutter(Protocol):
+    """What two overlays each offer a provider of."""
+
+
+class Saw:
+    """One provider."""
+
+
+class Knife:
+    """The other."""
+
+
+class Bench:
+    """Takes a Cutter and names no provider."""
+
+    def __init__(self, cutter: Cutter) -> None:
+        """
+        Keep the cutter.
+
+        Args:
+            cutter: Filled in by Melder.
+        """
+        self.cutter: Cutter = cutter
+
+
+def test_two_overlays_offering_one_interface_raise_for_a_class_that_names_none() -> None:
+    """Neither overlay wins: the next meld of the class raises instead of picking one (design row 9, D96)."""
+    providers = []
+    for name, thing in (("smith", Saw), ("coach", Knife)):
+        book = new_book("several", disposal=["close"])
+        book.bind(spell=thing, spellframe=Cutter, binding_name=name, existence="unique", permissions="create")
+        providers.append(book.conjure(dynamic=True, name=name))
+    w = root("w", (Bench, "unique"))
+    cloud = w.get_conduit_cloud()
+    for cluster_name, lender in zip(("tools", "more"), providers):
+        overlay(cloud, cluster_name, lender, w)
+
+    with pytest.raises(SpellbookValidationError):
+        w.meld(Bench)
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_conduit_in_several_clusters.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_definition_only_input_is_refused_clearly.py
@@ -15494,7 +16360,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_transfe
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_transfer_moves_every_loan.py
-CONTENT SHA256: ff34df34c9a8b90a3cc79289f8db88a08df3811eef2df991fc64625278081c99
+CONTENT SHA256: 0f65ed735ec2d55b6014816d6a52bbeb399faf75362883b9182b758f453a6f93
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -15767,6 +16633,7 @@ def test_a_failed_transfer_gives_every_loan_back_to_the_old_owner(monkeypatch: p
     for borrower in (lent.borrower, indexed):
         assert holders(borrower, lent.thing, lent.lender, lent.target) == ["lender"]
         assert borrower.meld("Thing") is lent.lender.meld("Thing")
+        assert names_of_links(borrower) == ["lender"]
 
 
 def _refused_setup(lent: Lent, way: str) -> None:
@@ -16014,6 +16881,8 @@ def test_a_link_that_the_old_owner_made_is_made_by_the_new_owner(
 
     assert holders(lent.borrower, lent.thing, lent.lender, lent.target) == (["lender"] if fails else ["target"])
     assert type(lent.borrower.meld("Thing")).version == 1
+    # The old link stays, made with link(); a failed move leaves no link to the new owner (#598).
+    assert names_of_links(lent.borrower) == (["lender"] if fails else ["lender", "target"])
 
 
 @pytest.mark.parametrize(("kind", "method", "caller", "whole_index"), [
@@ -20273,7 +21142,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_cleanup_s
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_cluster.py
-CONTENT SHA256: 0aeef1b8357f985fac532ca55ed4a250031ce0da08105f6858c099e0d7d3f344
+CONTENT SHA256: 139ef381bbe089b080fdf100cdd5638ce2ad5cae070620049493ee9295f9c514
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -20970,9 +21839,10 @@ def test_component_cluster_handle_leave_strips_roots_in_both_directions() -> Non
     cluster.handle_leave(owner)
 
     assert peer._conduit_ward.given_back == [cluster._mark(owner._id)]
-    assert peer._conduit_ward.cut_from == [[owner._id]]
     assert owner._conduit_ward.given_back == [cluster._mark()]
-    assert owner._conduit_ward.cut_from == [[peer._id]]
+    # The leaver asks to end its link to each peer; the ward ends it only when nobody holds it (#598).
+    assert owner._conduit_ward.ended == [(peer._id, cluster.name)]
+    assert peer._conduit_ward.ended == []
 
 
 def test_component_cluster_add_and_share_spell_uses_cluster_policy_when_override_missing() -> None:
@@ -21198,7 +22068,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_cluster.p
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_cluster_transactions.py
-CONTENT SHA256: 2e9ee8d35964b821de059342b66e6b8a89bce2161aa1207f636c917d894e8517
+CONTENT SHA256: 0d3f78db9cf995410e64bb439b9df661c3191578cb2e53ba0f8eeb2de3d8fca4
 SOURCE ENCODING: utf-8
 ================================================================================
 from contextlib import contextmanager
@@ -21685,7 +22555,7 @@ def test_remove_shared_from_borrower_default_opens_cluster_link() -> None:
 
     assert borrower.transaction_calls == [ChangeTransactionType.CLUSTER_LINK]
     assert borrower._conduit_ward.given_back == [cluster._mark("owner-1")]
-    assert borrower._conduit_ward.cut_from == [["owner-1"]]
+    assert borrower._conduit_ward.ended == []
 
 
 # ---------------------------------------------------------------------------
@@ -21860,7 +22730,7 @@ def test_the_end_of_a_cluster_is_one_cluster_leave_over_every_member() -> None:
     second = _stub_with_cluster_spell("m-b", mediator, BasicConfig)
     cluster = _cluster_with((first, second))
     cluster.members.update({"m-a", "m-b", "has-ended"})
-    cluster_id, mark = cluster.id, cluster._mark()
+    cluster_id, cluster_name, mark = cluster.id, cluster.name, cluster._mark()
 
     cluster.cleanup()
     alone = _cluster_with(())
@@ -21875,7 +22745,8 @@ def test_the_end_of_a_cluster_is_one_cluster_leave_over_every_member() -> None:
     }
     assert mediator.end_calls == [{"expected_type": ChangeTransactionType.CLUSTER_LEAVE, "success": True}]
     assert first._conduit_ward.given_back == second._conduit_ward.given_back == [mark]
-    assert first._conduit_ward.cut_from == second._conduit_ward.cut_from == [[]]
+    assert first._conduit_ward.ended == [("m-b", cluster_name)]
+    assert second._conduit_ward.ended == []
     assert first.transaction_calls == second.transaction_calls == []
     assert cluster.cleaned and alone.cleaned
 
@@ -27362,7 +28233,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_link_poli
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_links_after_a_release_or_a_failed_pull.py
-CONTENT SHA256: 2a77b7a8157fc4a524e99e64a80367921b62632b5ac6ab185ce8c3d662541b67
+CONTENT SHA256: 7ff460e8f8884765e75cf1a6f9a50750711e37ffe1b66a121a52382cffa04c7c
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -27458,7 +28329,7 @@ def refuse_part(monkeypatch: pytest.MonkeyPatch) -> Callable[[Dict[str, Conduit]
 
 
 def test_the_release_of_a_root_leaves_an_empty_link_that_it_took_nothing_from() -> None:
-    """The links that it has emptied end, and the idle one stays."""
+    """The link a pull made ends once emptied; the ones made with `link()` stay, the idle one too (#598)."""
     roots = roots_with_a_dependency("release")
     borrower = roots["borrower"]
     pull(borrower, roots["machines"], "Machine", link_dependencies=True)
@@ -27467,7 +28338,7 @@ def test_the_release_of_a_root_leaves_an_empty_link_that_it_took_nothing_from() 
     with borrower.transaction("link", conduits=list(roots.values())):
         borrower.remove_root_from_contracts(root_spell_id=spell_id_of(roots["machines"], "Machine"))
 
-    assert (names_of_links(borrower), lent(borrower)) == (["idle"], 0)
+    assert (names_of_links(borrower), lent(borrower)) == (["idle", "machines"], 0)
 
 
 def test_the_release_of_an_unknown_root_ends_no_link() -> None:
@@ -145852,7 +146723,7 @@ END FILE: tests/integration/melder/aether/test_aether_integration_change_records
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/aether/test_aether_integration_cluster_membership_transactions.py
-CONTENT SHA256: 62a75318bdd39f030ab74bdb02f5f003c772ea2a055c9e13f384f32384515df7
+CONTENT SHA256: dfb7605efaec41b23f3a95f7af26b3d2b76c89cb96b3bb03b647f4d942c522f8
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import List, Optional, Tuple
@@ -146373,34 +147244,41 @@ def test_join_then_membership_is_discoverable_both_directions() -> None:
         _cleanup([book], [conduit])
 
 
-def test_conduit_cannot_join_a_second_cluster() -> None:
+def test_conduit_joins_a_second_cluster_unless_both_have_leaders() -> None:
     """
     Purpose:
-        Verify the single-cluster exclusivity blocker: a conduit already in one cluster
-        cannot be added to another (cluster membership is one-per-conduit).
+        Verify the one-leader rule of membership (GitHub #598): a conduit can be in several clusters, and in at
+        most one of them that has a leader.
     Contract:
-        - Adding an already-clustered conduit to a second cluster raises ValueError.
-        - The conduit remains a member of only its original cluster.
+        - A second cluster without a leader is joined.
+        - A cluster with a leader is refused to a conduit that is in another with a leader, with a ValueError that
+          names the one to leave, and its memberships stay as they were.
     Returns:
         None.
     Raises:
-        AssertionError: If a conduit is allowed into two clusters.
+        AssertionError: If a conduit gets two clusters with leaders, or is refused an overlay.
     """
     aether = Aether()
     frame_name = "frame-exclusive"
     book, conduit = _cluster_conduit(frame_name, name="root-a")
+    first_book, first = _cluster_conduit(frame_name, name="lead-a")
+    second_book, second = _cluster_conduit(frame_name, name="lead-c")
     try:
         cloud = aether._ensure_frame(frame_name)._conduit_cloud
-        cloud.create_cluster("cluster-a")
-        cloud.create_cluster("cluster-b")
+        for cluster_name in ("cluster-a", "cluster-b", "cluster-c"):
+            cloud.create_cluster(cluster_name)
+        for leader, cluster_name in ((first, "cluster-a"), (second, "cluster-c")):
+            cloud.add_conduit_to_cluster(leader, cluster_name)
+            cloud.get_cluster(cluster_name).elect_leader(leader.id)
         cloud.add_conduit_to_cluster(conduit, "cluster-a")
+        cloud.add_conduit_to_cluster(conduit, "cluster-b")
 
-        with pytest.raises(ValueError, match="exclusive"):
-            cloud.add_conduit_to_cluster(conduit, "cluster-b")
+        with pytest.raises(ValueError, match="Leave 'cluster-a' first"):
+            cloud.add_conduit_to_cluster(conduit, "cluster-c")
 
-        assert set(cloud.get_clusters_for_conduit(conduit.id)) == {"cluster-a"}
+        assert set(cloud.get_clusters_for_conduit(conduit.id)) == {"cluster-a", "cluster-b"}
     finally:
-        _cleanup([book], [conduit])
+        _cleanup([book, first_book, second_book], [conduit, first, second])
 ================================================================================
 END FILE: tests/integration/melder/aether/test_aether_integration_cluster_membership_transactions.py
 ================================================================================
@@ -146640,12 +147518,12 @@ END FILE: tests/integration/melder/aether/test_aether_integration_cluster_sharin
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/aether/test_aether_integration_cluster_transactions_concurrency.py
-CONTENT SHA256: fd5f8bd7e35b1cc96f733716568691aade3d4af2dbfbfd329c264692933ae473
+CONTENT SHA256: 948daa0dab994a76fd1011f8639bb1fbf4c2b178ad7cffd44efd41bc7067e9d9
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
 from types import TracebackType
-from typing import Callable, List, Optional, Set, Tuple
+from typing import Callable, Dict, List, Optional, Set, Tuple
 
 import pytest
 
@@ -146988,7 +147866,7 @@ def test_concurrent_mixed_join_and_leave_reach_consistent_state() -> None:
     [
         pytest.param(("cluster-a",), False, id="natural-same-cluster"),
         pytest.param(("cluster-a",), True, id="forced-same-cluster"),
-        pytest.param(("cluster-a", "cluster-b"), True, id="forced-two-clusters"),
+        pytest.param(("cluster-a", "cluster-b"), True, id="forced-two-led-clusters"),
     ],
 )
 def test_concurrent_adds_of_same_conduit_admit_exactly_one(
@@ -146998,26 +147876,37 @@ def test_concurrent_adds_of_same_conduit_admit_exactly_one(
 ) -> None:
     """
     Purpose:
-        Verify the single-cluster exclusivity invariant holds atomically under contention:
-        when eight threads race to add the SAME conduit to one or two clusters, exactly one
-        succeeds and every loser is rejected with the exclusivity error. Keep natural
-        contention and force the empty-read-before-add schedule that CI exposed.
+        Verify admission stays atomic under contention: when eight threads race to add the SAME
+        conduit to one cluster, or to two clusters that each have a leader, exactly one succeeds and
+        every loser gets a ValueError (GitHub #598). Keep natural contention and force the
+        empty-read-before-add schedule that CI exposed.
     Contract:
-        - One cluster holds exactly {conduit.id}; other targets stay empty.
-        - Exactly seven calls raise the exclusivity ValueError.
+        - One cluster holds the conduit; another target holds only its leader.
+        - Exactly seven calls raise ValueError: it is in the cluster already, or the other has a leader.
         - The DevOps membership index and shared roots agree with the winning cluster.
     Returns:
         None.
     Raises:
-        AssertionError: If exclusivity is not enforced atomically under contention.
+        AssertionError: If admission is not atomic under contention.
     """
     aether = Aether()
     frame_name = "frame-cc-same"
     book, conduit = _make_cluster_conduit(frame_name, name="root-0")
+    books, conduits = [book], [conduit]
     try:
         cloud = aether._ensure_frame(frame_name)._conduit_cloud
         for cluster_name in cluster_names:
             cloud.create_cluster(cluster_name)
+        leaders: Dict[str, str] = {}
+        if len(cluster_names) > 1:
+            # A leader in each, so that the conduit can be in only one of the two.
+            for position, cluster_name in enumerate(cluster_names):
+                leader_book, leader = _make_cluster_conduit(frame_name, name=f"lead-{position}")
+                books.append(leader_book)
+                conduits.append(leader)
+                cloud.add_conduit_to_cluster(leader, cluster_name)
+                cloud.get_cluster(cluster_name).elect_leader(leader.id)
+                leaders[cluster_name] = leader.id
         clusters = {name: cloud.get_cluster(name) for name in cluster_names}
         worker_count = 8
 
@@ -147052,17 +147941,18 @@ def test_concurrent_adds_of_same_conduit_admit_exactly_one(
         members = {name: cluster.get_members() for name, cluster in clusters.items()}
         winners = [name for name, member_ids in members.items() if conduit.id in member_ids]
         assert len(winners) == 1
-        assert members == {
-            name: {conduit.id} if name == winners[0] else set() for name in cluster_names
-        }
         assert cloud.get_clusters_for_conduit(conduit.id) == winners
         for name, cluster in clusters.items():
-            assert set(cluster.get_shared_spells()) == ({conduit.id} if name == winners[0] else set())
+            held = {leaders[name]} if name in leaders else set()
+            if name == winners[0]:
+                held.add(conduit.id)
+            assert members[name] == held
+            assert set(cluster.get_shared_spells()) == held
         assert len(errors) == worker_count - 1
         assert all(isinstance(exc, ValueError) for exc in errors)
-        assert all("exclusive (one per conduit)" in str(exc) for exc in errors)
+        assert all("already in cluster" in str(exc) or "which has one too" in str(exc) for exc in errors)
     finally:
-        _cleanup([book], [conduit])
+        _cleanup(books, conduits)
 
 
 # ---------------------------------------------------------------------------
@@ -174935,7 +175825,7 @@ END FILE: tests/integration/melder/crystallizer/test_crystallizer_lifecycle_inte
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_crystallizer_membership_integration.py
-CONTENT SHA256: 4190d17c977740fe600e5730386c355e5dda2cc56bddbcac348873a010624398
+CONTENT SHA256: 59a972c4d1d8460a97359ec818a322a586bc3770eb64e98e9a1ee75880b7c6a9
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -175384,18 +176274,17 @@ def test_contract_detail_mutations_re_snapshot_the_relationship():
     assert all_details[0]["permissions"] == "create"
 
 
-def test_severing_the_last_detail_evicts_the_contract_record():
+def test_the_last_loan_leaves_your_link_recorded_until_you_sever_it() -> None:
     """
     Purpose:
-        Verify auto-severance reaches the record.
+        Verify the record follows the link rule (GitHub #598): a link made with `link()` outlives its last loan.
     Contract:
-        Removing the last borrowed spell severs the contract (runtime
-        behavior), which must EVICT the relationship twin, so no checkpoint
-        holds it any more.
+        Removing the last borrowed spell keeps the link and its relationship twin; `sever_link` evicts it, so no
+        checkpoint holds it any more.
     Returns:
         None.
     Raises:
-        AssertionError: If a severed relationship survives in the record.
+        AssertionError: If the record drops a link that is there, or keeps a severed one.
     """
     crystallizer, _book, conduit_a, spell_id = _recorded_world()
     _book_b, conduit_b = _second_conduit(name="severed-peer")
@@ -175413,6 +176302,33 @@ def test_severing_the_last_detail_evicts_the_contract_record():
             spell_id=spell_id,
             conduit=conduit_a,
         )
+    assert crystallizer.describe_profile()["contract_count"] == 1
+    conduit_b.sever_link(conduit_a)
+    assert crystallizer.describe_profile()["contract_count"] == 0
+    assert _contract_snapshots(crystallizer) == {}
+
+
+def test_a_link_that_a_cluster_made_leaves_the_record_when_the_cluster_cuts_it() -> None:
+    """
+    Purpose:
+        Verify auto-severance reaches the record: nobody holds a sharing cluster's link once a member leaves.
+    Contract:
+        The leave severs the link, which evicts its relationship twin.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If a severed relationship survives in the record.
+    """
+    crystallizer, _book, conduit_a, _spell_id = _recorded_world()
+    _book_b, conduit_b = _second_conduit(name="clustered-peer")
+    cloud = conduit_a.get_conduit_cloud()
+    cloud.create_cluster("tools", share_everything=True)
+    cloud.add_conduit_to_cluster(conduit_a, "tools")
+    cloud.add_conduit_to_cluster(conduit_b, "tools")
+    assert crystallizer.describe_profile()["contract_count"] == 1
+
+    cloud.remove_conduit_from_cluster(conduit_b, "tools")
+
     assert crystallizer.describe_profile()["contract_count"] == 0
     assert _contract_snapshots(crystallizer) == {}
 ================================================================================
@@ -186408,6 +187324,145 @@ def test_a_load_of_a_default_cluster_stays_a_default_cluster() -> None:
     assert cloud.get_conduit("alpha").get_links() == []
 ================================================================================
 END FILE: tests/integration/melder/crystallizer/test_restore_rejoins_a_sharing_cluster_integration.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/integration/melder/crystallizer/test_restore_rejoins_several_clusters_integration.py
+CONTENT SHA256: bdfa66245766aa60a1dc5b77d71e29fb402b187bc67ed3a08f4dbaf483565030
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Integration: a load joins a conduit to each cluster it was in, and keeps which links the clusters made (#598).
+
+The saved world has one conduit in a cluster with a leader and in an overlay that shares everything. A load joins it
+to both again, with no leader (electing one is a runtime act), and a link the program made with `link()` stays when a
+cluster goes. Both load drivers are run.
+"""
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Dict
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.aether_utility_system import AetherUtilitySystem
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.existence.existence import Existence
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.crystallizer.crystallizer import Crystallizer
+from melder.nexus.nexus import Nexus
+from tests._linked_roots_support import names_of_links
+from tests.integration.melder.crystallizer.test_restore_leaves_out_refused_links_integration import (
+    _dynamic_book,
+    _recorder,
+)
+from tests.integration.melder.crystallizer.test_restore_rejoins_a_sharing_cluster_integration import _loaded, _saved
+
+
+class Role:
+    """What the led cluster has one of."""
+
+
+class Tool:
+    """What the overlay's member owns."""
+
+
+@pytest.fixture(autouse=True)
+def reset_world_singletons() -> Iterator[None]:
+    """Give each test fresh runtime singletons, and leave fresh ones behind."""
+
+    def reset() -> None:
+        """Reset every singleton that a load touches, and point new Books and conduits at a fresh Aether."""
+        Aether._reset_singleton_for_tests()
+        AetherUtilitySystem._reset_singleton_for_tests()
+        Nexus._reset_singleton_for_tests()
+        Crystallizer._reset_singleton_for_tests()
+        aether = Aether()
+        Spellbook._aether = aether
+        Conduit._aether = aether
+
+    reset()
+    yield
+    reset()
+
+
+@pytest.fixture(autouse=True)
+def cache_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Route the crystallizer cache into a folder of its own."""
+    from melder.crystallizer.asset_management import crystallizer_cache
+
+    root = tmp_path / "__melder_cache__" / "__crystallizer_cache__"
+    monkeypatch.setattr(
+        crystallizer_cache.CrystallizerCache, "resolve_cache_root_path", staticmethod(lambda: root),
+    )
+    return root
+
+
+def _root(name: str, *binds: tuple[type, Existence]) -> Conduit:
+    """Conjure a dynamic root of the default frame with a Book of its own."""
+    book = _dynamic_book()
+    for thing, existence in binds:
+        book.bind(spell=thing, existence=existence, permissions="create")
+    return book.conjure(dynamic=True, name=name)
+
+
+def _world() -> None:
+    """Put `w` in the led cluster `team`, over its own link to `boss`, and in the overlay `tools` with `smith`."""
+    boss = _root("boss", (Role, Existence.unique_per_conduit_cluster))
+    smith = _root("smith", (Tool, Existence.unique))
+    w = _root("w")
+    w.link(boss)
+    cloud = w.get_conduit_cloud()
+    cloud.create_cluster("team")
+    cloud.add_conduit_to_cluster(boss, "team")
+    cloud.add_conduit_to_cluster(w, "team")
+    cloud.get_cluster("team").elect_leader(boss.id)
+    cloud.create_cluster("tools", share_everything=True)
+    cloud.add_conduit_to_cluster(smith, "tools")
+    cloud.add_conduit_to_cluster(w, "tools")
+
+
+def _roots() -> Dict[str, Conduit]:
+    """Return the loaded roots by name."""
+    cloud = Aether()._aetheric_frames["default"].conduit_cloud
+    return {name: cloud.get_conduit(name) for name in ("boss", "smith", "w")}
+
+
+@pytest.mark.parametrize("in_parallel", [False, True], ids=["one thread", "parallel"])
+def test_a_load_puts_a_conduit_back_into_each_of_its_clusters(in_parallel: bool) -> None:
+    """Memberships, links and shares come back; electing the leader again serves the led cluster's object."""
+    recorder = _recorder()
+    _world()
+
+    report = _loaded(_saved(recorder), in_parallel)
+
+    roots = _roots()
+    w, boss, smith = roots["w"], roots["boss"], roots["smith"]
+    cloud = w.get_conduit_cloud()
+    assert report["status"] == "complete"
+    assert sorted(cloud.get_clusters_for_conduit(w.id)) == ["team", "tools"]
+    assert names_of_links(w) == ["boss", "smith"]
+    assert w.meld(Tool) is smith.meld(Tool)
+    cloud.get_cluster("team").elect_leader(boss.id)
+    assert w.meld(Role) is boss.meld(Role)
+
+
+@pytest.mark.parametrize("in_parallel", [False, True], ids=["one thread", "parallel"])
+def test_a_leave_after_a_load_cuts_the_cluster_link_and_keeps_yours(in_parallel: bool) -> None:
+    """The load keeps who made each link: leaving both clusters severs the overlay's and keeps the program's."""
+    recorder = _recorder()
+    _world()
+    _loaded(_saved(recorder), in_parallel)
+    roots = _roots()
+    w = roots["w"]
+    cloud = w.get_conduit_cloud()
+
+    cloud.remove_conduit_from_cluster(w, "tools")
+
+    assert names_of_links(w) == ["boss"]
+    cloud.remove_conduit_from_cluster(w, "team")
+    assert names_of_links(w) == ["boss"]
+================================================================================
+END FILE: tests/integration/melder/crystallizer/test_restore_rejoins_several_clusters_integration.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_restore_sealed_aether_regime_integration.py
@@ -242027,7 +243082,7 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/test_conduit_ward.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/test_conduit_ward_contracts.py
-CONTENT SHA256: 66bf6371b7f6426addf7ec99e361ff68563b8eb3eb2be086d6bd73cf5366fac2
+CONTENT SHA256: ef65b50ee730895546c2c62ea72e8dcc14815ef7c6df194c17372de2c55474c0
 SOURCE ENCODING: utf-8-bom
 ================================================================================
 from __future__ import annotations
@@ -242517,7 +243572,9 @@ class FakeConduit:
             _conduit_cloud=SimpleNamespace(
                 get_conduit_by_id=lambda conduit_id: self._known_conduits.get(
                     conduit_id
-                )
+                ),
+                # No conduit of these tests is in a cluster.
+                get_clusters_for_conduit=lambda conduit_id: [],
             ),
             devops_information_registry=self._devops_information_registry,
         )
@@ -242687,6 +243744,17 @@ def _link_contract(initiator: FakeConduit, target: FakeConduit):
     """Create a contract from initiator to target and return the contract."""
     initiator._conduit_ward._create_new_contract(target)
     return initiator._conduit_ward._find_contract(target)
+
+
+def _mark_as_pulled(borrower: FakeConduit, owner: FakeConduit) -> None:
+    """
+    Mark the link between two fakes as made by a pull, so that it is severed once nothing is on it (#598).
+
+    Args:
+        borrower: One side.
+        owner: The other side.
+    """
+    borrower._conduit_ward._find_contract(owner)._made_by_a_pull = True
 
 
 def _register_spell(
@@ -243031,7 +244099,7 @@ def test_add_spell_to_contract_rejects_blocked_spell_without_whitelist(
 def test_remove_spell_from_contract_removes_detail_and_severs_contract_when_empty(
     linked_pair: tuple[FakeConduit, FakeConduit],
 ) -> None:
-    """Verify removing the last detail severs the contract. Spellbook buckets should be removed for both sides."""
+    """Verify removing the last detail severs a link that a pull made. Both sides' Spellbook buckets go."""
     owner, borrower = linked_pair
     spell = _register_spell(owner, "spell-7", permissions=Permissions.create)
 
@@ -243042,6 +244110,7 @@ def test_remove_spell_from_contract_removes_detail_and_severs_contract_when_empt
         permissions="create",
     )
 
+    _mark_as_pulled(borrower, owner)
     result = borrower._conduit_ward._remove_spell_from_contract(
         spell=spell,
         spell_id=spell.spell_id,
@@ -243200,6 +244269,7 @@ def test_remove_spell_from_contract_swallows_invalidate_contract_consumers_error
         conduit=owner,
         permissions="create",
     )
+    _mark_as_pulled(borrower, owner)
     states = MagicMock()
     states.mark_contract_dependents_dirty.side_effect = RuntimeError("invalidate boom")
     borrower._spellbook._spell_system_states = states
@@ -243218,7 +244288,7 @@ def test_remove_spell_from_contract_swallows_invalidate_contract_consumers_error
 def test_remove_spell_from_contract_raises_when_contract_cleanup_fails(
     linked_pair: tuple[FakeConduit, FakeConduit],
 ) -> None:
-    """Verify removal logs and re-raises when final contract cleanup fails after the spell is removed."""
+    """Verify removal logs and re-raises when severing a pull's link fails after the spell is removed."""
     owner, borrower = linked_pair
     spell = _register_spell(owner, "spell-cleanup-fail", permissions=Permissions.create)
 
@@ -243229,6 +244299,7 @@ def test_remove_spell_from_contract_raises_when_contract_cleanup_fails(
         permissions="create",
     )
 
+    _mark_as_pulled(borrower, owner)
     with patch.object(
         ConduitWard,
         "_remove_contract",
@@ -243609,7 +244680,7 @@ def test_remove_spells_from_contract_reports_success_and_failure(
 def test_remove_root_from_contracts_severs_when_empty(
     linked_pair: tuple[FakeConduit, FakeConduit],
 ) -> None:
-    """Verify removing a root deletes the detail and severs empty contracts. Spellbook removal should occur."""
+    """Verify removing a root deletes the detail and severs the empty link that a pull made."""
     owner, borrower = linked_pair
     spell = _register_spell(owner, "spell-22", permissions=Permissions.create)
 
@@ -243620,6 +244691,7 @@ def test_remove_root_from_contracts_severs_when_empty(
         permissions="create",
         root_spell_id="root-x",
     )
+    _mark_as_pulled(borrower, owner)
     contract = borrower._conduit_ward._find_contract(owner)
 
     report = borrower._conduit_ward._remove_root_from_contracts(
@@ -244989,7 +246061,7 @@ def test_get_contracted_conduits_returns_multiple_peers() -> None:
 
 
 def test_remove_root_from_contracts_across_all_contracts() -> None:
-    """Verify removing a root across all contracts severs each empty contract. All peers should be cleaned."""
+    """Verify removing a root across all contracts severs each empty link that a pull made."""
     owner, borrower = _build_conduit_pair()
     owner_two = FakeConduit("owner-3", name="OwnerThree", policy=Policies.default, dynamic=True)
     borrower.register_conduit(owner_two)
@@ -245016,6 +246088,8 @@ def test_remove_root_from_contracts_across_all_contracts() -> None:
         root_spell_id="root-shared",
     )
 
+    _mark_as_pulled(borrower, owner)
+    _mark_as_pulled(borrower, owner_two)
     contract_ids = {contract._id for contract in borrower._conduit_ward._contracts.values()}
 
     report = borrower._conduit_ward._remove_root_from_contracts(root_spell_id="root-shared")
@@ -245205,7 +246279,7 @@ def test_remove_root_from_contracts_no_matching_sources(
 def test_remove_root_from_contracts_logs_contract_sever_failure(
     linked_pair: tuple[FakeConduit, FakeConduit],
 ) -> None:
-    """Verify root removal logs and continues when empty-contract severing fails."""
+    """Verify root removal logs and continues when severing an empty link that a pull made fails."""
     owner, borrower = linked_pair
     spell = _register_spell(owner, "spell-root-sever-fail", permissions=Permissions.create)
 
@@ -245216,6 +246290,7 @@ def test_remove_root_from_contracts_logs_contract_sever_failure(
         permissions="create",
         root_spell_id="root-sever-fail",
     )
+    _mark_as_pulled(borrower, owner)
     contract = borrower._conduit_ward._find_contract(owner)
 
     with patch.object(
@@ -245428,6 +246503,31 @@ def test_the_record_of_a_contract_is_written_only_while_it_lives(ended: bool) ->
 
     assert crystallizer.create_contract_crystal.called is not ended
     assert free == ([] if ended else [True])
+
+
+@pytest.mark.parametrize("by_root", [False, True], ids=["by spell", "by root"])
+def test_a_link_made_with_link_stays_when_its_last_loan_goes(
+    linked_pair: tuple[FakeConduit, FakeConduit],
+    by_root: bool,
+) -> None:
+    """A link the program made is held until `sever_link`, so removing its last loan leaves it, empty (#598)."""
+    owner, borrower = linked_pair
+    spell = _register_spell(owner, "spell-kept-link", permissions=Permissions.create)
+    borrower._conduit_ward._add_spell_to_contract(
+        spell=spell,
+        spell_id=spell.spell_id,
+        conduit=owner,
+        permissions="create",
+        root_spell_id="root-kept",
+    )
+
+    if by_root:
+        borrower._conduit_ward._remove_root_from_contracts(root_spell_id="root-kept", conduit=owner)
+    else:
+        borrower._conduit_ward._remove_spell_from_contract(spell=spell, spell_id=spell.spell_id, conduit=owner)
+
+    assert borrower._conduit_ward._find_contract(owner) is not None
+    assert borrower._spellbook._remove_contracted_calls == [(owner._id, spell.spell_id)]
 ================================================================================
 END FILE: tests/unit/melder/aether/conduit/conduit_ward/test_conduit_ward_contracts.py
 ================================================================================
@@ -246319,7 +247419,7 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/test_permission_policy_s
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership.py
-CONTENT SHA256: e35c505585d2d294c657ad689a7c1af62779c26dc53a76bd351be465d4aa3185
+CONTENT SHA256: 65e9d95ed033bd9cd60bcc3e361d5e0a46bf5686161356bd535fd6acc817d809
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -247370,11 +248470,33 @@ class FakeConduitWard:
         self._contracts: Dict[str, Any] = {}
         self._initiated_index: Dict[str, str] = {}
         self.link_calls: List[Any] = []
+        self.mark_calls: List[Tuple[Any, bool, Optional[str]]] = []
+        self.cut_calls: List[Any] = []
         self.add_calls: List[Dict[str, Any]] = []
         self.remove_calls: List[Dict[str, Any]] = []
 
     def _lend_moved_to_borrowers_of_all(self, index: Any, dependencies: Any) -> None:
         """Nobody borrows all in these tests; the transfer tells its new owner what moved."""
+
+    def _mark_new_link(self, peer_conduit: Any, made_by_a_pull: bool, made_by_cluster: Optional[str]) -> None:
+        """
+        Record the marks that a link which was just made gets.
+
+        Args:
+            peer_conduit: The other side.
+            made_by_a_pull: Whether only a pull had made the replaced link.
+            made_by_cluster: The cluster that made it, or for whose loan this one is made.
+        """
+        self.mark_calls.append((peer_conduit, made_by_a_pull, made_by_cluster))
+
+    def _cut_empty_link(self, peer_conduit: Any) -> None:
+        """
+        Record the undo of a link that a transfer made.
+
+        Args:
+            peer_conduit: The other side.
+        """
+        self.cut_calls.append(peer_conduit)
 
     def _link(self, peer: Any) -> None:
         """
@@ -247640,6 +248762,10 @@ class FakeContract:
         self._details_b = {spell_id: build_detail(spell_id)} if details_in_b else {}
         self._peer_a = SimpleNamespace(_conduit=conduit_a)
         self._peer_b = SimpleNamespace(_conduit=conduit_b)
+        # Made with link(), as far as the transfer can tell, and not ended.
+        self._made_by_a_pull: bool = False
+        self._made_by_cluster: Optional[str] = None
+        self._cleaned: bool = False
 
     def _check_if_exists(self, ward: FakeConduitWard, spell_id: str) -> bool:
         """
@@ -249648,6 +250774,7 @@ def build_share(linked_by_owner: bool = False) -> Dict[str, Any]:
         "reason": DetailReason.manual,
         "root_spell_ids": (DEFAULT_SPELL_ID,),
         "linked_by_owner": linked_by_owner,
+        "marks": (False, None),
     }
 
 
@@ -249668,6 +250795,8 @@ def test_a_share_is_given_back_over_a_link_from_the_side_that_had_made_it(linked
     assert env.source_ward.link_calls == ([env.peer] if linked_by_owner else [])
     assert env.peer._conduit_ward.link_calls == ([] if linked_by_owner else [env.source])
     assert [call["permissions"] for call in env.peer._conduit_ward.add_calls] == [Permissions.read]
+    # The link that was made again gets the marks of the one that went (#598).
+    assert env.peer._conduit_ward.mark_calls == [(env.source, False, None)]
 
 
 def test_shares_are_given_back_after_every_other_undo_step() -> None:
@@ -249989,7 +251118,8 @@ def test_a_loan_that_cannot_be_made_again_fails_the_move() -> None:
     with pytest.raises(RuntimeError, match="boom"):
         transfer._repoint_borrowers(moving(env), env.spell)
 
-    assert len(transfer._rollback_actions) == 1
+    # The old share's way back, and the removal of the link that the move was making (#598).
+    assert len(transfer._rollback_actions) == 2
 
 
 def test_enumerate_borrowers_omits_contract_without_details() -> None:
@@ -250808,9 +251938,9 @@ def test_a_keeping_transfer_is_refused_when_the_target_starts_no_link() -> None:
     assert env.peer_ward.add_calls == []
 
 
-def test_a_moved_loan_is_taken_back_in_two_steps() -> None:
+def test_a_moved_loan_is_taken_back_from_the_target_then_given_back() -> None:
     """
-    The rollback takes the loan off the target, then gives it back from the source.
+    The rollback takes the loan off the target, removes the link the move made, then gives it back.
 
     Contract:
     - Two rollback actions; run in `_rollback`'s order they remove from the target and share from the source.
@@ -250820,12 +251950,14 @@ def test_a_moved_loan_is_taken_back_in_two_steps() -> None:
     transfer = keeping(env)
 
     transfer._repoint_borrowers(moving(env), env.spell)
-    assert len(transfer._rollback_actions) == 2
+    assert len(transfer._rollback_actions) == 3
     while transfer._rollback_actions:
         transfer._rollback_actions.pop()()
 
     assert [call["conduit_id"] for call in env.peer_ward.remove_calls] == [env.source._id, env.target._id]
     assert [call["conduit_id"] for call in env.peer_ward.add_calls] == [env.target._id, env.source._id]
+    # The link that the move made goes again, once its loan is off it (#598).
+    assert env.peer_ward.cut_calls == [env.target]
 
 
 def test_a_contract_that_lends_nothing_of_the_spell_is_left_alone() -> None:
@@ -251784,7 +252916,7 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_o
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership_contracts.py
-CONTENT SHA256: 5d234a2523f4121adca8f187caab3ac6aa96590c47197e1fd6e9d10b82cec0fa
+CONTENT SHA256: fb8eb903a763fca36576125b4f4b768379dbfa4d079047826c7f84c20bfd4cb6
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -252746,11 +253878,33 @@ class FakeConduitWard:
         self._contracts: Dict[str, Any] = {}
         self._initiated_index: Dict[str, str] = {}
         self.link_calls: List[Any] = []
+        self.mark_calls: List[Tuple[Any, bool, Optional[str]]] = []
+        self.cut_calls: List[Any] = []
         self.add_calls: List[Dict[str, Any]] = []
         self.remove_calls: List[Dict[str, Any]] = []
 
     def _lend_moved_to_borrowers_of_all(self, index: Any, dependencies: Any) -> None:
         """Nobody borrows all in these tests; the transfer tells its new owner what moved."""
+
+    def _mark_new_link(self, peer_conduit: Any, made_by_a_pull: bool, made_by_cluster: Optional[str]) -> None:
+        """
+        Record the marks that a link which was just made gets.
+
+        Args:
+            peer_conduit: The other side.
+            made_by_a_pull: Whether only a pull had made the replaced link.
+            made_by_cluster: The cluster that made it, or for whose loan this one is made.
+        """
+        self.mark_calls.append((peer_conduit, made_by_a_pull, made_by_cluster))
+
+    def _cut_empty_link(self, peer_conduit: Any) -> None:
+        """
+        Record the undo of a link that a transfer made.
+
+        Args:
+            peer_conduit: The other side.
+        """
+        self.cut_calls.append(peer_conduit)
 
     def _link(self, peer: Any) -> None:
         """
@@ -253012,6 +254166,10 @@ class FakeContract:
         self._details_b = {spell_id: build_detail(spell_id)} if details_in_b else {}
         self._peer_a = SimpleNamespace(_conduit=conduit_a)
         self._peer_b = SimpleNamespace(_conduit=conduit_b)
+        # Made with link(), as far as the transfer can tell, and not ended.
+        self._made_by_a_pull: bool = False
+        self._made_by_cluster: Optional[str] = None
+        self._cleaned: bool = False
 
     def _check_if_exists(self, ward: FakeConduitWard, spell_id: str) -> bool:
         """

@@ -692,9 +692,10 @@ def test_component_cluster_handle_leave_strips_roots_in_both_directions() -> Non
     cluster.handle_leave(owner)
 
     assert peer._conduit_ward.given_back == [cluster._mark(owner._id)]
-    assert peer._conduit_ward.cut_from == [[owner._id]]
     assert owner._conduit_ward.given_back == [cluster._mark()]
-    assert owner._conduit_ward.cut_from == [[peer._id]]
+    # The leaver asks to end its link to each peer; the ward ends it only when nobody holds it (#598).
+    assert owner._conduit_ward.ended == [(peer._id, cluster.name)]
+    assert peer._conduit_ward.ended == []
 
 
 def test_component_cluster_add_and_share_spell_uses_cluster_policy_when_override_missing() -> None:

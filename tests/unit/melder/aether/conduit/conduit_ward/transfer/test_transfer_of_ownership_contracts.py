@@ -957,11 +957,33 @@ class FakeConduitWard:
         self._contracts: Dict[str, Any] = {}
         self._initiated_index: Dict[str, str] = {}
         self.link_calls: List[Any] = []
+        self.mark_calls: List[Tuple[Any, bool, Optional[str]]] = []
+        self.cut_calls: List[Any] = []
         self.add_calls: List[Dict[str, Any]] = []
         self.remove_calls: List[Dict[str, Any]] = []
 
     def _lend_moved_to_borrowers_of_all(self, index: Any, dependencies: Any) -> None:
         """Nobody borrows all in these tests; the transfer tells its new owner what moved."""
+
+    def _mark_new_link(self, peer_conduit: Any, made_by_a_pull: bool, made_by_cluster: Optional[str]) -> None:
+        """
+        Record the marks that a link which was just made gets.
+
+        Args:
+            peer_conduit: The other side.
+            made_by_a_pull: Whether only a pull had made the replaced link.
+            made_by_cluster: The cluster that made it, or for whose loan this one is made.
+        """
+        self.mark_calls.append((peer_conduit, made_by_a_pull, made_by_cluster))
+
+    def _cut_empty_link(self, peer_conduit: Any) -> None:
+        """
+        Record the undo of a link that a transfer made.
+
+        Args:
+            peer_conduit: The other side.
+        """
+        self.cut_calls.append(peer_conduit)
 
     def _link(self, peer: Any) -> None:
         """
@@ -1223,6 +1245,10 @@ class FakeContract:
         self._details_b = {spell_id: build_detail(spell_id)} if details_in_b else {}
         self._peer_a = SimpleNamespace(_conduit=conduit_a)
         self._peer_b = SimpleNamespace(_conduit=conduit_b)
+        # Made with link(), as far as the transfer can tell, and not ended.
+        self._made_by_a_pull: bool = False
+        self._made_by_cluster: Optional[str] = None
+        self._cleaned: bool = False
 
     def _check_if_exists(self, ward: FakeConduitWard, spell_id: str) -> bool:
         """

@@ -268,6 +268,7 @@ def test_a_failed_transfer_gives_every_loan_back_to_the_old_owner(monkeypatch: p
     for borrower in (lent.borrower, indexed):
         assert holders(borrower, lent.thing, lent.lender, lent.target) == ["lender"]
         assert borrower.meld("Thing") is lent.lender.meld("Thing")
+        assert names_of_links(borrower) == ["lender"]
 
 
 def _refused_setup(lent: Lent, way: str) -> None:
@@ -515,6 +516,8 @@ def test_a_link_that_the_old_owner_made_is_made_by_the_new_owner(
 
     assert holders(lent.borrower, lent.thing, lent.lender, lent.target) == (["lender"] if fails else ["target"])
     assert type(lent.borrower.meld("Thing")).version == 1
+    # The old link stays, made with link(); a failed move leaves no link to the new owner (#598).
+    assert names_of_links(lent.borrower) == (["lender"] if fails else ["lender", "target"])
 
 
 @pytest.mark.parametrize(("kind", "method", "caller", "whole_index"), [

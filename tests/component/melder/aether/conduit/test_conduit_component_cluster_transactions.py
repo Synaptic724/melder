@@ -482,7 +482,7 @@ def test_remove_shared_from_borrower_default_opens_cluster_link() -> None:
 
     assert borrower.transaction_calls == [ChangeTransactionType.CLUSTER_LINK]
     assert borrower._conduit_ward.given_back == [cluster._mark("owner-1")]
-    assert borrower._conduit_ward.cut_from == [["owner-1"]]
+    assert borrower._conduit_ward.ended == []
 
 
 # ---------------------------------------------------------------------------
@@ -657,7 +657,7 @@ def test_the_end_of_a_cluster_is_one_cluster_leave_over_every_member() -> None:
     second = _stub_with_cluster_spell("m-b", mediator, BasicConfig)
     cluster = _cluster_with((first, second))
     cluster.members.update({"m-a", "m-b", "has-ended"})
-    cluster_id, mark = cluster.id, cluster._mark()
+    cluster_id, cluster_name, mark = cluster.id, cluster.name, cluster._mark()
 
     cluster.cleanup()
     alone = _cluster_with(())
@@ -672,7 +672,8 @@ def test_the_end_of_a_cluster_is_one_cluster_leave_over_every_member() -> None:
     }
     assert mediator.end_calls == [{"expected_type": ChangeTransactionType.CLUSTER_LEAVE, "success": True}]
     assert first._conduit_ward.given_back == second._conduit_ward.given_back == [mark]
-    assert first._conduit_ward.cut_from == second._conduit_ward.cut_from == [[]]
+    assert first._conduit_ward.ended == [("m-b", cluster_name)]
+    assert second._conduit_ward.ended == []
     assert first.transaction_calls == second.transaction_calls == []
     assert cluster.cleaned and alone.cleaned
 

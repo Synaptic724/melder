@@ -1,6 +1,6 @@
 import threading
 from contextlib import contextmanager, nullcontext
-from typing import TYPE_CHECKING, Callable, Dict, Iterator, Set, Optional, List, ClassVar
+from typing import TYPE_CHECKING, Callable, ContextManager, Dict, Iterator, Set, Optional, List, ClassVar
 
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.conduit.conduit_state.conduit_state import ConduitState
@@ -50,8 +50,8 @@ class ConduitCluster(Cleanable):
           peer's roots TO it (both directions).
         - `handle_leave(conduit)`: remove the conduit from `members`, take back
           what the cluster has lent in both directions, and drop its
-          `shared_spells` entry. A link between the leaver and another member
-          ends with the last thing that was lent over it.
+          `shared_spells` entry. A link between the leaver and another member is
+          severed once nothing is on it and nobody holds it (GitHub #598).
         - `release_member(conduit)`: the ordered exit every leave takes -
           `handle_leave` first (it unelects first when the leaver leads), then
           `remove_member` (the DevOps membership edge and the record). The
@@ -61,7 +61,7 @@ class ConduitCluster(Cleanable):
           start then) or whose transactional exit failed in its teardown.
         - `cleanup()`: every member gives back everything that the cluster has
           lent it, in one change (`_take_back_shares`, 0.2.8370, GitHub #527).
-          The links between the members stay.
+          The links made with `link()` stay; one that nobody holds is severed.
         - A join and a leave are one change each, over every member. A refresh
           (`refresh_member_shares`) shares pair by pair, each in a `cluster_link`
           change of its own.
@@ -141,10 +141,12 @@ class ConduitCluster(Cleanable):
         - `master_conduit_id` is the single source of truth for "is a leader
           elected": set by `bind_elected_leader`, cleared by
           `unbind_elected_leader`, `None` when inert.
-        - One cluster per conduit: a conduit owns a single
+        - One cluster with a leader per conduit: a conduit owns a single
           `_cluster_creations` facade, so it can only ever front ONE cluster's
-          team store; `ConduitCloud.add_conduit_to_cluster` refuses a join when
-          the conduit is already clustered.
+          team store. A conduit can be in several clusters, at most one of them
+          with a leader: the cloud refuses a join or an election that would
+          give it two (GitHub #598). Only that cluster's leave, step-down or
+          drop shuts the facade.
         - A torn-down root is never a member: a normal root's teardown leaves
           its cluster first (`Conduit._leave_cluster_for_teardown`), so
           `members` and `master_conduit_id` only ever hold live roots and every
@@ -162,8 +164,8 @@ class ConduitCluster(Cleanable):
           over. In a world that was loaded from a checkpoint, what a cluster had lent
           before counts as lent by hand (GitHub #548).
         - A link that the cluster made itself, to reach a dependency, ends with what
-          was lent over it. A link that somebody has made only ends like that when
-          one of the two leaves the cluster of both.
+          was lent over it, unless another cluster has both ends. A link made with
+          `link()` stays until `sever_link()` (GitHub #598).
 
     Threading:
         One internal `_lock` (RLock) guards membership and shared-root state.
@@ -234,6 +236,8 @@ class ConduitCluster(Cleanable):
         "_name",
         "_registry",
         "_leave_register",
+        "_claim_leader",
+        "_elections_under_way",
         "_ending",
         "_aetheric_frame_name",
         "members",
@@ -259,7 +263,8 @@ class ConduitCluster(Cleanable):
             auto_link_dependencies: bool = True,
             leave_register: Optional[Callable[[ConduitCluster], bool]] = None,
             share_everything: bool = False,
-    ):
+            claim_leader: Optional[Callable[[ConduitCluster], ContextManager[None]]] = None,
+    ) -> None:
         """
         Initialize a cluster container.
 
@@ -297,6 +302,10 @@ class ConduitCluster(Cleanable):
         self._name: str = name
         self._registry: Dict[str, Conduit] = registry
         self._leave_register: Optional[Callable[[ConduitCluster], bool]] = leave_register
+        # Borrowed from the cloud: held around an election, so no conduit gets two clusters with leaders (#598). The
+        # count of elections under way is written under the cloud's lock.
+        self._claim_leader: Optional[Callable[[ConduitCluster], ContextManager[None]]] = claim_leader
+        self._elections_under_way: int = 0
         # Whether a thread is ending this cluster right now (0.2.8367, GitHub #494). It's set under the lock.
         self._ending: bool = False
         self._aetheric_frame_name: str = aetheric_frame_name
@@ -507,15 +516,18 @@ class ConduitCluster(Cleanable):
 
         Purpose:
             The end of a cluster does for all members at once what a leave does for one
-            (0.2.8370, GitHub #527). Only the links between the members stay, so that the
-            same conduits can make another cluster at once.
+            (0.2.8370, GitHub #527). The links made with `link()` stay, so that the same
+            conduits can make another cluster at once.
 
         Contract:
             - Holds every member in one CLUSTER_LEAVE transaction, as a leave does.
             - Each member gives back whatever carries this cluster's mark, over all its
               links (`ConduitWard._give_back_shares`).
-            - A sharing cluster also lets go of what each member built with what goes back,
-              and ends the links it made once they're empty (#584).
+            - A sharing cluster also lets go of what each member built with what goes back
+              (#584).
+            - Each link between two members that nobody holds any more is severed: nothing
+              on it, not made with `link()`, and no other cluster with both ends
+              (`ConduitWard._end_cluster_link`, GitHub #598).
             - Afterward, nobody is a member, neither here nor in the DevOps index. So a
               share that has waited for this change lends nothing (`share_to_borrower`).
             - A member that has ended meanwhile has left by itself, and is passed over.
@@ -554,10 +566,9 @@ class ConduitCluster(Cleanable):
                 gone = member._conduit_ward._give_back_shares(self._mark())
                 if self.share_everything:
                     member._conduit_ward._drop_built_with(gone)
-            if self.share_everything:
-                for position, member in enumerate(members):
-                    for peer in members[position + 1:]:
-                        member._conduit_ward._end_cluster_link(peer, self._name)
+            for position, member in enumerate(members):
+                for peer in members[position + 1:]:
+                    member._conduit_ward._end_cluster_link(peer, self._name)
             with self._lock:
                 self.shared_spells.clear()
                 for member_id in tuple(self.members):
@@ -640,6 +651,8 @@ class ConduitCluster(Cleanable):
             del self._devops_identity
             del self._registry
             del self._leave_register
+            del self._claim_leader
+            del self._elections_under_way
             del self._ending
             del self._aetheric_frame_name
             del self._name
@@ -716,6 +729,20 @@ class ConduitCluster(Cleanable):
         Name of the cluster.
         """
         return self._name
+
+    def _leads(self) -> bool:
+        """
+        Internal
+
+        Say whether this cluster has a leader or is electing one, for the one-leader rule of a conduit (GitHub #598).
+
+        Returns:
+            bool: True while a leader is elected or an election is under way.
+
+        Threading:
+            The cloud reads it under its lock, which also guards the count of elections under way.
+        """
+        return self.master_conduit_id is not None or self._elections_under_way > 0
 
     def add_member(self, conduit_id: str) -> None:
         """
@@ -962,9 +989,10 @@ class ConduitCluster(Cleanable):
               cluster has lent it: every version, and every dependency, whoever has
               lent it. Until 0.2.8369, only the active versions went back
               (GitHub #527).
-            - Cuts the link between the leaver and a peer when the leave has taken the
-              last thing off it. A link over which something else is lent stays, and so
-              do the links of the peers among each other.
+            - Severs the link between the leaver and a peer only when nothing is left on
+              it and nobody holds it: the program didn't make it with `link()`, and no
+              other cluster has both of them (GitHub #598). The links of the peers among
+              each other stay.
             - Drops the leaver's shared-root registry entry after teardown.
             - Callers take the ordered exit `release_member`, which calls this first
               and `remove_member` (which pops the leaver's share record) after. Until
@@ -1035,7 +1063,10 @@ class ConduitCluster(Cleanable):
             # needs. Peer by peer, the order would decide which of the links end.
             for peer in peers:
                 self.remove_shared_from_borrower(conduit, peer, open_transaction=False)
-            conduit._conduit_ward._give_back_shares(self._mark(), cut_from={peer._id for peer in peers})
+            conduit._conduit_ward._give_back_shares(self._mark())
+            # Each link between the leaver and a member goes when nobody holds it any more (GitHub #598).
+            for peer in peers:
+                conduit._conduit_ward._end_cluster_link(peer, self._name)
 
             with self._lock:
                 self.shared_spells.pop(leaver_id, None)
@@ -1174,7 +1205,7 @@ class ConduitCluster(Cleanable):
         ):
             self.unbind_elected_leader()
         self.remove_member(conduit._id)
-        conduit._cluster_creations.unbind()
+        conduit._cluster_creations.unbind_from(self._team_store)
 
     # ------------------------------------------------------------------
     # Cluster leader election (bind / unbind the shared team store)
@@ -1249,10 +1280,12 @@ class ConduitCluster(Cleanable):
             raise RuntimeError(
                 "Cannot elect a cluster leader: leader conduit could not be resolved."
             )
-        for member_id in self.members:
-            member = self._resolve_conduit_by_id(member_id)
-            member._cluster_creations.bind(self._team_store, leader_conduit_id)
-        self.master_conduit_id = leader_conduit_id
+        claim = nullcontext() if self._claim_leader is None else self._claim_leader(self)
+        with claim:
+            for member_id in self.members:
+                member = self._resolve_conduit_by_id(member_id)
+                member._cluster_creations.bind(self._team_store, leader_conduit_id)
+            self.master_conduit_id = leader_conduit_id
         with self._lock:
             self._emit_cluster_record()
 
@@ -1289,7 +1322,7 @@ class ConduitCluster(Cleanable):
         self.check_cleaned()
         for member_id in self.members:
             member = self._resolve_conduit_by_id(member_id)
-            member._cluster_creations.unbind()
+            member._cluster_creations.unbind_from(self._team_store)
         self.master_conduit_id = None
         with self._lock:
             self._emit_cluster_record()
@@ -1368,7 +1401,7 @@ class ConduitCluster(Cleanable):
             RuntimeError: If the cluster has been cleaned.
         """
         self.check_cleaned()
-        conduit._cluster_creations.unbind()
+        conduit._cluster_creations.unbind_from(self._team_store)
 
     def elect_leader(self, leader_conduit_id: str) -> None:
         """
@@ -1803,9 +1836,10 @@ class ConduitCluster(Cleanable):
             - Goes by the mark that the cluster has lent it under, and not by what is
               active or shared now. So an older version goes back as well, and so does
               a dependency that a third conduit has lent.
-            - What the two have lent each other by themselves stays. Their link ends when
-              this has taken the last thing off it (`ConduitWard._give_back_shares` has
-              the rest).
+            - What the two have lent each other by themselves stays. A link that this
+              empties stays while the program made it with `link()` or a cluster holds
+              it, and is severed when nobody does (`ConduitWard._link_ends`,
+              GitHub #598).
 
         Args:
             owner: Conduit that owns the shared spells.
@@ -1837,7 +1871,7 @@ class ConduitCluster(Cleanable):
             else nullcontext()
         )
         with unshare_window:
-            borrower._conduit_ward._give_back_shares(self._mark(owner._id), cut_from=(owner._id,))
+            borrower._conduit_ward._give_back_shares(self._mark(owner._id))
 
     # ------------------------------------------------------------------
     # Internals

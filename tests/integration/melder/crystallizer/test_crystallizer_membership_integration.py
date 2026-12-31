@@ -444,18 +444,17 @@ def test_contract_detail_mutations_re_snapshot_the_relationship():
     assert all_details[0]["permissions"] == "create"
 
 
-def test_severing_the_last_detail_evicts_the_contract_record():
+def test_the_last_loan_leaves_your_link_recorded_until_you_sever_it() -> None:
     """
     Purpose:
-        Verify auto-severance reaches the record.
+        Verify the record follows the link rule (GitHub #598): a link made with `link()` outlives its last loan.
     Contract:
-        Removing the last borrowed spell severs the contract (runtime
-        behavior), which must EVICT the relationship twin, so no checkpoint
-        holds it any more.
+        Removing the last borrowed spell keeps the link and its relationship twin; `sever_link` evicts it, so no
+        checkpoint holds it any more.
     Returns:
         None.
     Raises:
-        AssertionError: If a severed relationship survives in the record.
+        AssertionError: If the record drops a link that is there, or keeps a severed one.
     """
     crystallizer, _book, conduit_a, spell_id = _recorded_world()
     _book_b, conduit_b = _second_conduit(name="severed-peer")
@@ -473,5 +472,32 @@ def test_severing_the_last_detail_evicts_the_contract_record():
             spell_id=spell_id,
             conduit=conduit_a,
         )
+    assert crystallizer.describe_profile()["contract_count"] == 1
+    conduit_b.sever_link(conduit_a)
+    assert crystallizer.describe_profile()["contract_count"] == 0
+    assert _contract_snapshots(crystallizer) == {}
+
+
+def test_a_link_that_a_cluster_made_leaves_the_record_when_the_cluster_cuts_it() -> None:
+    """
+    Purpose:
+        Verify auto-severance reaches the record: nobody holds a sharing cluster's link once a member leaves.
+    Contract:
+        The leave severs the link, which evicts its relationship twin.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If a severed relationship survives in the record.
+    """
+    crystallizer, _book, conduit_a, _spell_id = _recorded_world()
+    _book_b, conduit_b = _second_conduit(name="clustered-peer")
+    cloud = conduit_a.get_conduit_cloud()
+    cloud.create_cluster("tools", share_everything=True)
+    cloud.add_conduit_to_cluster(conduit_a, "tools")
+    cloud.add_conduit_to_cluster(conduit_b, "tools")
+    assert crystallizer.describe_profile()["contract_count"] == 1
+
+    cloud.remove_conduit_from_cluster(conduit_b, "tools")
+
     assert crystallizer.describe_profile()["contract_count"] == 0
     assert _contract_snapshots(crystallizer) == {}
