@@ -35,7 +35,7 @@ against the rule, and one that joins after the notch gets the new version.
 A cluster without share-everything doesn't carry a notch or a later bind of its cluster spells today (melder_1, run on
 0.2.8408).
 
-**The rule, in one sentence** (the owner, 2026-12-31; D101): a cluster only adds its own loans on top of
+**The rule, in one sentence** (*proposed*; the owner is open to it, and hasn't ruled, 2026-12-31): a cluster only adds its own loans on top of
 what a member holds, and leaving takes off only those. There is no state to save or restore, because what the member
 asked for is never changed.
 
@@ -72,14 +72,24 @@ details are melder_architect's):
 
 **Stays:** the call that shares a spell. The permissions, the blocks, the leader. Nothing on the meld path.
 
-## Being explored (the owner, 2026-12-31; not decided, and not part of #599)
+## Where a cluster keeps its books (being weighed; the owner, 2026-12-31: not ruled)
 
-A cluster with a ward of its own, beside its store of objects: it keeps the books of what it does for its members,
-laid over the links between conduits, so that a conduit doesn't have to remember what a cluster did to it. Open:
-whether members stay linked to each other underneath, or only to the cluster.
+The question: the links between conduits carry what a cluster did, or the cluster has a ward of its own for it, laid
+over the links. In both, a borrowed spell can stay in the member's Book, so melding doesn't change.
 
-melder_architect's view: move the books into the cluster first, and keep the borrowed spell in the member's Book as
-today, so that melding doesn't change. A cluster as the only link would need a new lookup in front of the Book.
+| | On the links (today) | In the cluster (a ward of its own) |
+| --- | --- | --- |
+| Record of a cluster's loan | A reason on each pair's link | One list in the cluster, per member |
+| Leave | Each link drops the cluster's reasons (run: works) | The cluster takes back what its list holds; same result |
+| Links, sharing everything | One for each pair: 10 members, 45 links | The same, unless members link only to the cluster: 10 |
+| What a conduit carries | What the cluster did, on its links | Only the borrowed spells themselves |
+| Save and load | As today | The cluster's record gains its list; Melder migrates nothing (D69) |
+| Faults found so far | Were here: holders and marks (#598, #601) | New code, its faults unknown |
+| Work | None | A rewrite of how both kinds of cluster lend and take back |
+| Members linked only to the cluster | Not possible | Needs a new lookup in front of the Book, on the meld path |
+
+melder_architect's recommendation: stay on the links for now. A ward of the cluster's own earns its place when the
+cluster has to know something the links can't hold, such as which member built what, or when clusters grow large.
 
 ## Its checks
 
