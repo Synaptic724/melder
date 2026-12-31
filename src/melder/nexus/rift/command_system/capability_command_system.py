@@ -1,6 +1,9 @@
-from typing import Optional, Tuple, Union
+from typing import TYPE_CHECKING, Optional, Tuple, Union
 
 from melder.nexus.rift.command_system.command_system import CommandSystem
+
+if TYPE_CHECKING:
+    from melder.mutation_research.mutation_research import MutationResearch
 
 
 class CapabilityCommandSystem(CommandSystem):
@@ -20,6 +23,8 @@ class CapabilityCommandSystem(CommandSystem):
           `meld_existing_spell(...)` command methods explicitly.
         - Represents the broad manual-runtime posture between static and later
           slimmer codegen command surfaces.
+        - Its research reads answer only for versions that a linked world
+          holds (#428): see `CommandSystem`.
 
     Registration:
         MELDER KERNEL - guarded. Built by `CapabilityRiftSpace` through the
@@ -1140,7 +1145,7 @@ class CapabilityCommandSystem(CommandSystem):
     # Research surface (MutationResearch) - READ ONLY in this room
     # ------------------------------------------------------------------
 
-    def _require_live_mutation_research(self) -> object:
+    def _require_live_mutation_research(self) -> MutationResearch:
         """
         Return the Aether-hosted MutationResearch root, when it is live.
 
@@ -1149,7 +1154,7 @@ class CapabilityCommandSystem(CommandSystem):
             - Teach-grade refusal when research is absent or inactive.
 
         Returns:
-            object: The live, activated MutationResearch root.
+            MutationResearch: The live, activated root.
 
         Raises:
             RuntimeError: If the root does not exist, is cleaned, or is
@@ -1168,6 +1173,8 @@ class CapabilityCommandSystem(CommandSystem):
         """
         Return one research lane's line of versions (read-only).
 
+        Only versions that a linked world holds are listed (#428).
+
         Args:
             lane: Lane name or id; the default lane when omitted.
 
@@ -1179,42 +1186,43 @@ class CapabilityCommandSystem(CommandSystem):
                 action_name="research_walk",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().research_set().walk(
-                lane,
-            )
+            return self._room_research_walk(self._require_live_mutation_research(), lane)
 
     def research_history(self, spell_id: str) -> object:
         """
         Return everything the research record knows about one identity.
+
+        Only a version that a linked world holds is answered, and others are left out (#428).
 
         Args:
             spell_id: Binding-signature SHA256 to report on.
 
         Returns:
             object: History payload (detached).
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_history",
                 frame_name=None,
         ), self._lock:
-            return (
-                self._require_live_mutation_research()
-                .research_set()
-                .history(spell_id)
-            )
+            return self._room_research_history(self._require_live_mutation_research(), spell_id)
 
     def research_heads(self) -> object:
         """
         Return the tip identity of every open research lane.
 
         Contract:
-            - Each tip is the newest version recorded on its lane - the last one
-              registered there - not the version the spell's SpellIndex has
-              active. After a notch back to an older version, the tip still
-              names the newer one; `research_residency(spell_id)` says which
-              version is active (GitHub #339).
-            - Open lanes only; an open lane with no node yet maps to None.
+            - Each tip is the newest version recorded on its lane that a linked
+              world holds (#428) - the last such one registered there - and
+              not the version the spell's SpellIndex has active. After a notch
+              back to an older version, the tip still names the newer one;
+              `research_residency(spell_id)` says which version is active
+              (GitHub #339).
+            - Open lanes only; a lane with none that is held, an empty one
+              included, maps to None.
 
         Returns:
             object: lane name -> tip spell id mapping (detached).
@@ -1224,28 +1232,29 @@ class CapabilityCommandSystem(CommandSystem):
                 action_name="research_heads",
                 frame_name=None,
         ), self._lock:
-            return (
-                self._require_live_mutation_research().research_set().heads()
-            )
+            return self._room_research_heads(self._require_live_mutation_research())
 
     def research_residency(self, spell_id: str) -> object:
         """
         Return the query-time residency join for one identity.
+
+        Where the version lives is read from the linked worlds that hold it (#428).
 
         Args:
             spell_id: Binding-signature SHA256 to locate.
 
         Returns:
             object: Residency payload (detached).
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_residency",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().residency_view(
-                spell_id,
-            )
+            return self._room_research_residency(self._require_live_mutation_research(), spell_id)
 
     def research_diff(
             self,
@@ -1257,6 +1266,8 @@ class CapabilityCommandSystem(CommandSystem):
         """
         Return a derived diff between two research identities (read-only).
 
+        Both versions must be held by a linked world (#428).
+
         Args:
             left_spell_id: Left version identity.
             right_spell_id: Right version identity.
@@ -1264,21 +1275,23 @@ class CapabilityCommandSystem(CommandSystem):
 
         Returns:
             object: Detached diff verdict.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_diff",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().diff_research(
-                left_spell_id,
-                right_spell_id,
-                strategy=strategy,
-            )
+            research = self._require_live_mutation_research()
+            return self._room_research_diff(research, left_spell_id, right_spell_id, strategy)
 
     def research_campaign_view(self, campaign: str) -> object:
         """
         Return everything the record knows about one research campaign.
+
+        Only versions that a linked world holds are listed (#428).
 
         Args:
             campaign: Campaign stamp to gather.
@@ -1291,11 +1304,7 @@ class CapabilityCommandSystem(CommandSystem):
                 action_name="research_campaign_view",
                 frame_name=None,
         ), self._lock:
-            return (
-                self._require_live_mutation_research()
-                .research_set()
-                .campaign_view(campaign)
-            )
+            return self._room_research_campaign_view(self._require_live_mutation_research(), campaign)
 
     # ------------------------------------------------------------------
     # Foresight reads (MutationResearch) - source / impact / graph /
@@ -1312,6 +1321,8 @@ class CapabilityCommandSystem(CommandSystem):
         """
         Return the code of one spell's module world (or one module of it).
 
+        Only a version that a linked world holds is read (#428).
+
         Args:
             spell_id: Binding-signature SHA256 whose world to read.
             module_name: Optional single module to return.
@@ -1319,15 +1330,18 @@ class CapabilityCommandSystem(CommandSystem):
         Returns:
             object: Per-module source rows (recorded-first, live-disk
                 fallback, honest text_unavailable).
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_source",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().source_view(
-                spell_id,
-                module_name=module_name,
+            research = self._require_live_mutation_research()
+            return self._research_version_read(
+                research, spell_id, lambda version: research.source_view(version, module_name=module_name),
             )
 
     def research_impact(
@@ -1339,6 +1353,8 @@ class CapabilityCommandSystem(CommandSystem):
         """
         Return one blast radius joined with research residency.
 
+        Only versions that a linked world holds are counted and can be at the centre (#428).
+
         Args:
             spell_id: Optional spell SHA256 at the blast center.
             module_name: Optional canonical module name at the blast center.
@@ -1346,20 +1362,22 @@ class CapabilityCommandSystem(CommandSystem):
         Returns:
             object: Radius payload plus the per-spell `research` join
                 (declared/lane/campaign rows).
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_impact",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().impact_view(
-                spell_id=spell_id,
-                module_name=module_name,
-            )
+            return self._room_research_impact(self._require_live_mutation_research(), spell_id, module_name)
 
     def research_module_graph(self, spell_id: str) -> object:
         """
         Return one spell's module world as a walkable graph payload.
+
+        Only a version that a linked world holds is read (#428).
 
         Args:
             spell_id: Binding-signature SHA256 whose world to walk.
@@ -1367,19 +1385,23 @@ class CapabilityCommandSystem(CommandSystem):
         Returns:
             object: Modules, dependency edges, local reverse edges,
                 export surfaces, fingerprints, paths, and load order.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_module_graph",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().module_graph_view(
-                spell_id,
-            )
+            research = self._require_live_mutation_research()
+            return self._research_version_read(research, spell_id, research.module_graph_view)
 
     def research_source_drift(self) -> object:
         """
         Return the full recorded-vs-disk drift report with radii.
+
+        Only the modules of versions that a linked world holds are reported (#428).
 
         Returns:
             object: Drift statuses per sealed module plus blast radii for
@@ -1390,9 +1412,7 @@ class CapabilityCommandSystem(CommandSystem):
                 action_name="research_source_drift",
                 frame_name=None,
         ), self._lock:
-            return (
-                self._require_live_mutation_research().source_drift_view()
-            )
+            return self._room_research_source_drift(self._require_live_mutation_research())
 
     def research_module(
             self,
@@ -1402,6 +1422,8 @@ class CapabilityCommandSystem(CommandSystem):
         """
         Return the full crystal dossier for one module of one version.
 
+        Only a version that a linked world holds is read (#428).
+
         Args:
             spell_id: Binding-signature SHA256 whose world carries it.
             module_name: Module to gather.
@@ -1409,15 +1431,18 @@ class CapabilityCommandSystem(CommandSystem):
         Returns:
             object: Source (labeled synthetic/user/live_disk), fingerprint,
                 path, deps, local importers, export surface, drift.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_module",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().module_view(
-                spell_id,
-                module_name,
+            research = self._require_live_mutation_research()
+            return self._research_version_read(
+                research, spell_id, lambda version: research.module_view(version, module_name),
             )
 
     def research_part(
@@ -1431,6 +1456,8 @@ class CapabilityCommandSystem(CommandSystem):
         """
         Return one named top-level function/class's text from a version.
 
+        Only a version that a linked world holds is searched (#428).
+
         Args:
             spell_id: Binding-signature SHA256 whose world to search.
             part_name: Top-level part name.
@@ -1439,18 +1466,17 @@ class CapabilityCommandSystem(CommandSystem):
 
         Returns:
             object: Part text + span + carrying module, or an honest miss.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_part",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().part_view(
-                spell_id,
-                part_name,
-                kind=kind,
-                module_name=module_name,
-            )
+            research = self._require_live_mutation_research()
+            return self._room_research_part(research, spell_id, part_name, kind, module_name)
 
     def research_part_diff(
             self,
@@ -1464,6 +1490,8 @@ class CapabilityCommandSystem(CommandSystem):
         """
         Unified text diff of one named part between two versions + radius.
 
+        Both versions must be held by a linked world (#428).
+
         Args:
             left_spell_id: Left version identity.
             right_spell_id: Right version identity.
@@ -1475,19 +1503,17 @@ class CapabilityCommandSystem(CommandSystem):
             object: Per-side found flags/modules/kinds, unified diff of the
                 part text (recorded material only), and the carrying
                 module's residency-joined blast radius.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_part_diff",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().part_diff(
-                left_spell_id,
-                right_spell_id,
-                part_name,
-                kind=kind,
-                module_name=module_name,
-            )
+            research = self._require_live_mutation_research()
+            return self._room_research_part_diff(research, left_spell_id, right_spell_id, part_name, kind, module_name)
 
     def research_parts(
             self,
@@ -1498,6 +1524,8 @@ class CapabilityCommandSystem(CommandSystem):
         """
         Return every top-level class/function of a version, with code.
 
+        Only a version that a linked world holds is listed (#428).
+
         Args:
             spell_id: Binding-signature SHA256 whose world to inventory.
             module_name: Optional single module to inventory.
@@ -1505,35 +1533,41 @@ class CapabilityCommandSystem(CommandSystem):
         Returns:
             object: Per-module part rows (name/kind/span/text) with
                 per-module honesty (text_unavailable / parse_error).
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_parts",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().parts_view(
-                spell_id,
-                module_name=module_name,
+            research = self._require_live_mutation_research()
+            return self._research_version_read(
+                research, spell_id, lambda version: research.parts_view(version, module_name=module_name),
             )
 
     def research_group_view(self, group_id: str) -> object:
         """
         Return one composition's roster with residence and drift truth.
 
+        Only the members that a linked world holds are listed and counted (#428).
+
         Args:
             group_id: Composition identity to gather.
 
         Returns:
             object: Roster + per-member lane joins + behind drift flags.
+
+        Raises:
+            ValueError: If no member of the composition is held by a world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_view",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().group_view(
-                group_id,
-            )
+            return self._room_research_group_view(self._require_live_mutation_research(), group_id)
 
     def research_group_diff(
             self,
@@ -1545,6 +1579,8 @@ class CapabilityCommandSystem(CommandSystem):
         """
         Return a derived diff between two recorded compositions.
 
+        Only the members that a linked world holds are compared (#428).
+
         Args:
             left_group_id: Left composition identity.
             right_group_id: Right composition identity.
@@ -1553,22 +1589,23 @@ class CapabilityCommandSystem(CommandSystem):
 
         Returns:
             object: Detached grouped-diff verdict.
+
+        Raises:
+            ValueError: If no member of the composition is held by a world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_diff",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research(
-            ).group_diff_research(
-                left_group_id,
-                right_group_id,
-                strategy=strategy,
-            )
+            research = self._require_live_mutation_research()
+            return self._room_research_group_diff(research, left_group_id, right_group_id, strategy)
 
     def research_group_impact(self, group_id: str) -> object:
         """
         Return one composition's union blast radius with closure math.
+
+        Only the members and versions that a linked world holds are counted (#428).
 
         Args:
             group_id: Composition identity at the blast center.
@@ -1576,18 +1613,22 @@ class CapabilityCommandSystem(CommandSystem):
         Returns:
             object: Union radius, internal/outbound split, closure
                 fraction, affected compositions, residency join.
+
+        Raises:
+            ValueError: If no member of the composition is held by a world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_impact",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research(
-            ).group_impact_view(group_id)
+            return self._room_research_group_impact(self._require_live_mutation_research(), group_id)
 
     def research_group_footprint(self, group_id: str) -> object:
         """
         Return one composition's physical shadow (module footprint).
+
+        Only the modules of members that a linked world holds are listed (#428).
 
         Args:
             group_id: Composition identity to shadow.
@@ -1595,32 +1636,38 @@ class CapabilityCommandSystem(CommandSystem):
         Returns:
             object: Union of member module worlds, per-module member map,
                 shared modules, honest unknown-custody members.
+
+        Raises:
+            ValueError: If no member of the composition is held by a world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_footprint",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research(
-            ).group_footprint_view(group_id)
+            return self._room_research_group_footprint(self._require_live_mutation_research(), group_id)
 
     def research_group_drift(self, group_id: str) -> object:
         """
         Return recorded-vs-disk drift filtered to one composition.
+
+        Only the modules of members that a linked world holds are reported (#428).
 
         Args:
             group_id: Composition identity to check.
 
         Returns:
             object: Footprint-narrowed drift statuses, radii, and counts.
+
+        Raises:
+            ValueError: If no member of the composition is held by a world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_drift",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research(
-            ).group_drift_view(group_id)
+            return self._room_research_group_drift(self._require_live_mutation_research(), group_id)
 
     def research_group_history(
             self,
@@ -1631,6 +1678,8 @@ class CapabilityCommandSystem(CommandSystem):
         """
         Return the journal story of one subsystem area.
 
+        Members and events of versions that no linked world holds are left out (#428).
+
         Args:
             group_id: Composition identity to gather around.
             campaign: Optional campaign stamp - narrow the area's story
@@ -1639,18 +1688,22 @@ class CapabilityCommandSystem(CommandSystem):
         Returns:
             object: Subsystem-lane, member, and member-lane events in
                 journal order, campaign stamps intact.
+
+        Raises:
+            ValueError: If no member of the composition is held by a world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_history",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research(
-            ).group_history_view(group_id, campaign=campaign)
+            return self._room_research_group_history(self._require_live_mutation_research(), group_id, campaign)
 
     def research_recent(self, *, limit: int = 50) -> object:
         """
         Return the newest journal events across the whole record.
+
+        Only events of versions that a linked world holds are listed (#428).
 
         Purpose:
             The cold-landing read: "what happened here lately" in one
@@ -1668,8 +1721,7 @@ class CapabilityCommandSystem(CommandSystem):
                 action_name="research_recent",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research(
-            ).recent_activity_view(limit=limit)
+            return self._room_research_recent(self._require_live_mutation_research(), limit)
 
     def _list_supported_command_methods_tuple(self) -> Tuple[str, ...]:
         """

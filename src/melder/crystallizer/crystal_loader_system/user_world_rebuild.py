@@ -10,12 +10,17 @@ keeps its shortfall rows, and the LAWS stay in exactly one place: the
 live file always wins, sys.modules entries are never masked, modules
 build in the crystal's recorded topological load order (dot-depth
 parents-first as the pre-load-order fallback), every rebuild files the
-honest shortfall.
+honest shortfall, and a network path outside the user source roots is
+neither contacted nor run.
 """
 
 import sys
 from pathlib import Path
 from typing import Any, Callable, Dict
+
+from melder.crystallizer.crystal_analysis.recorded_path_rule import (
+    RecordedPathRule,
+)
 
 
 def rebuild_absent_user_modules(
@@ -38,6 +43,10 @@ def rebuild_absent_user_modules(
         - THE LIVE FILE ALWAYS WINS: a retained module whose recorded
           backing path still exists is NEVER rebuilt from text; modules
           already in sys.modules are skipped.
+        - A network path outside the running program's user source roots
+          (`RecordedPathRule`) is neither contacted nor rebuilt, and
+          `on_shortfall` says so: its text is never run in place of a
+          file that wasn't looked at.
         - Modules build in recorded `module_load_order` when the crystal
           carries it (dot-depth fallback otherwise); every rebuilt
           module is handed to `on_built` (teardown custody is the
@@ -68,6 +77,7 @@ def rebuild_absent_user_modules(
     sources = dict(crystal.get("user_module_sources", {}))
     if not sources:
         return False
+    rule = RecordedPathRule.of_this_process()
     rebuilt_any = False
     # load_order residue fix (patch persistence_loop_load_order_r11_2026_07_12):
     # the crystal's topological module_load_order is the true dependency
@@ -88,13 +98,19 @@ def rebuild_absent_user_modules(
             continue
         payload = dict(sources[module_name])
         recorded_path = payload.get("module_path")
-        if (
-            recorded_path is not None
-            and Path(str(recorded_path)).exists()
-        ):
-            # Live file wins: never mask a real file with retained
-            # text - whatever made its import fail stays visible.
-            continue
+        if recorded_path is not None:
+            recorded = str(recorded_path)
+            if rule.is_network(recorded) and not rule.allows(recorded):
+                on_shortfall(
+                    "user_module_not_rebuilt: {0} was recorded on a network share outside the user source roots "
+                    "({1}), so the share wasn't contacted and its saved copy wasn't run; add it to "
+                    "user_source_root_paths to restore it".format(module_name, recorded)
+                )
+                continue
+            if Path(recorded).exists():
+                # Live file wins: never mask a real file with retained
+                # text - whatever made its import fail stays visible.
+                continue
         try:
             module = SyntheticModule(
                 module_name=module_name,

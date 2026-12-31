@@ -1,6 +1,25 @@
-# Melder 0.2.8409
+# Melder 0.2.8410
 
 **Unreleased**
+
+## A room's research stays in its worlds, and record checks in your source folders
+
+The research commands of a capability or codegen room answer only for versions that a world the room is linked to
+holds, active or parked. Naming any other version raises `ValueError`, lists leave it out, and the codegen room's
+lane, group, ancestry, preview and synthesis commands take only such versions.
+
+- **Breaking change:** a room can't read a version that no linked world holds, one that was cleaned up included. Link
+  the room to the world that holds a version to read it.
+
+Checking or loading a saved record no longer opens whatever paths the record names:
+
+- **Drift checks** (`analyze_formation`, `analyze_checkpoint`, a load's preflight, `analyze_impact` and the rooms'
+  drift reads) open a file only under the program's `user_source_root_paths`, or the working directory when none is
+  set. Any other path, a network share included, is reported and not opened; the drift view counts it as
+  `not_checked`.
+- **Breaking change:** restore and graft don't contact a network share outside those roots, and don't run the saved
+  copy of a module recorded there; the report says so. If your project lives on a share, add it to
+  `user_source_root_paths`.
 
 ## A cluster carries every change, and shares by index or by spell id
 
@@ -1533,12 +1552,12 @@ The docstrings of `Conduit.validate_resolution`, of `MeldExecutionError` and of 
 `ValidateTransactionStrategy` say what a check looks at now, and so does the guide on governed change (GitHub issue
 #531).
 
-The internal-bind guard manifest holds 663 entries (639 at 0.2.8330): the new value records `ChangeRecord`
+The internal-bind guard manifest holds 664 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts`, the frame's `RunningChecks`, the Aether's
 `StorageFolders` and its error `StorageFolderError`, the loader's `LoadCollisions`, the binding pipeline's
 `InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, the Crystallizer's
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy`, `ValidateTransactionStrategy`
-and a cluster's `ClusterSwitch` joined it.
+a cluster's `ClusterSwitch` and the Crystallizer's `RecordedPathRule` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8409.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8410.
