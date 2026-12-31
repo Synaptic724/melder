@@ -1,6 +1,20 @@
-# Melder 0.2.8413
+# Melder 0.2.8414
 
 **Unreleased**
+
+## A required Nexus token that was never set no longer lets everybody in
+
+With `with_creation_token_required(True)` and no `with_creation_token(...)`, `create_rift()` without a token made a
+room, although the requirement without a value was meant to close creation. The same held for
+`with_rift_access_token_required(True)` with `get_rift()` and `get_rift_by_name()`. Now such a requirement refuses
+every call, and the error says how to set the token. **Breaking change:** a setup that relied on it must set the token.
+
+## Code in a room imports only what the rules name
+
+A `precision` layer over `safe` turned imports on, and allowing one root that a profile didn't list, such as `os` on
+`hybrid`, opened every root that wasn't refused. Now a layer only narrows the profile under it, and the roots that you
+allow are exactly what code may import: an empty result means nothing. **Breaking change:** once you allow a root, the
+profile's own list no longer applies, so name every root the code needs, such as `math` and `json`.
 
 ## `research_module` lists the names a module exports
 
@@ -1571,4 +1585,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy`, `ValidateTransactionStrategy`
 a cluster's `ClusterSwitch` and the Crystallizer's `RecordedPathRule` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8411.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8414.

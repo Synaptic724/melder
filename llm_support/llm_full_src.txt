@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 1db5ca1998e1b5d6ce76f1ba53dad3efc4399d25319bf4a5aa2e644f7ee30259
+SOURCE FINGERPRINT: 1b775d2cbcdf3f05a48def3379057e9eed03e6d5b68d11ece6f06607e8689fe1
 FILE COUNT: 611
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: db320c07fdbfd3e40270855730f53a602c9ddeab0d00be205f5ccdfd5c052f23
+CONTENT SHA256: 92d52925b1387b53c53fc5a055fe123b60f6b0fa971ba22cf199e5248753792f
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8413"
+__version__ = "0.2.8414"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -226088,7 +226088,7 @@ END FILE: src/melder/nexus/acl/builder/frame_acl_builder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/acl/builder/frame_acl_codegen_builder.py
-CONTENT SHA256: b778b17c22c35fb4d404fd0587010bd32f1833f32ff6f68c22bccafce602b7e1
+CONTENT SHA256: 15d5ae4189a87a7860530d4cd9c8f6190b3c110f2c105032979c7df52ce7c70a
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -226428,6 +226428,10 @@ class FrameACLCodegenBuilder(Cleanable):
     ) -> FrameACLCodegenBuilder:
         """
         Merge allowed import roots into the active draft.
+
+        Contract:
+            - The roots named here are exactly what code may import: once any is named, the profile's own list no
+              longer applies, so name every root the code needs. A denied root stays refused.
 
         Args:
             *module_roots: Import module root names to allow.
@@ -235657,7 +235661,7 @@ END FILE: src/melder/nexus/acl/configurations/profiles/view/safe_profile.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/acl/frame_acl_compiled_access_surface.py
-CONTENT SHA256: 3dd203ad093ba6bf08f16eb7cc068ef2f2966b49792bdb7a2761b89b5280a6b5
+CONTENT SHA256: 983c65be7a439b3a4841ea47085bfb81669ee948f6af2bf445ecc7a334ac8a63
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -235761,7 +235765,7 @@ class CompiledFrameACLAccessSurface(Cleanable):
             codegen_profile_name: str,
             codegen_profile_version: str,
             codegen_imports_enabled: bool = False,
-            allowed_import_module_roots: Tuple[str, ...] = tuple(),
+            allowed_import_module_roots: Optional[Tuple[str, ...]] = None,
             denied_import_module_roots: Tuple[str, ...] = tuple(),
             denied_builtin_names: Tuple[str, ...] = tuple(),
             static_only_denied_builtin_names: Tuple[str, ...] = tuple(),
@@ -235849,8 +235853,8 @@ class CompiledFrameACLAccessSurface(Cleanable):
         self._codegen_profile_name: str = codegen_profile_name
         self._codegen_profile_version: str = codegen_profile_version
         self._codegen_imports_enabled: bool = bool(codegen_imports_enabled)
-        self._allowed_import_module_roots: Tuple[str, ...] = tuple(
-            allowed_import_module_roots
+        self._allowed_import_module_roots: Optional[Tuple[str, ...]] = (
+            tuple(allowed_import_module_roots) if allowed_import_module_roots is not None else None
         )
         self._denied_import_module_roots: Tuple[str, ...] = tuple(
             denied_import_module_roots
@@ -236041,12 +236045,13 @@ class CompiledFrameACLAccessSurface(Cleanable):
         return self._codegen_imports_enabled
 
     @property
-    def allowed_import_module_roots(self) -> Tuple[str, ...]:
+    def allowed_import_module_roots(self) -> Optional[Tuple[str, ...]]:
         """
         Return the allowed import module roots for codegen validation.
 
         Returns:
-            Tuple[str, ...]: Allowed import module roots.
+            Optional[Tuple[str, ...]]: Allowed import module roots; None when no allow list applies, so only the
+                denied ones are refused, and empty when nothing may be imported.
         """
         self.check_cleaned()
         return self._allowed_import_module_roots
@@ -236443,7 +236448,7 @@ END FILE: src/melder/nexus/acl/frame_acl_compiled_access_surface.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/acl/frame_acl_compiler.py
-CONTENT SHA256: 9781b16e1c520bf9765a96a085323dc26385432e3e0d5d3060f916f1b169e004
+CONTENT SHA256: 31114a4ef8454fa3257cebf2a218d9bfc7b3f1d2b7df395286c00046e6a8e607
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -236747,7 +236752,9 @@ class FrameACLCompiler(Cleanable):
             codegen_profile_name=codegen_profile.name,
             codegen_profile_version=codegen_profile.version,
             codegen_imports_enabled=codegen_imports_enabled,
-            allowed_import_module_roots=tuple(sorted(allowed_import_module_roots)),
+            allowed_import_module_roots=(
+                tuple(sorted(allowed_import_module_roots)) if allowed_import_module_roots is not None else None
+            ),
             denied_import_module_roots=tuple(sorted(denied_import_module_roots)),
             denied_builtin_names=tuple(sorted(denied_builtin_names)),
             static_only_denied_builtin_names=tuple(
@@ -237088,41 +237095,46 @@ class FrameACLCompiler(Cleanable):
             codegen_profile: FrameACLCodegenProfile,
             precision_profile: Optional[FrameACLCodegenProfile],
             configuration: FrameACLConfiguration,
-    ) -> Tuple[bool, Set[str], Set[str]]:
+    ) -> Tuple[bool, Optional[Set[str]], Set[str]]:
         """
         Derive codegen import posture from the capability ruleset family.
 
+        Contract:
+            - Imports are on when the profile or the user's own rules allow `enable_imports` and no ruleset denies
+              it. A precision layer narrows only: its allow never turns imports on under a profile without them.
+            - Which roots may be imported is what `_collect_import_module_roots_from_rulesets` says.
+
+        Args:
+            codegen_profile: The frame's codegen profile.
+            precision_profile: The precision layer over it, or None.
+            configuration: The frame's configuration, for the user's own rules.
+
         Returns:
-            Tuple[bool, Set[str], Set[str]]: Imports-enabled flag, allowed
-                import roots, and denied import roots.
+            Tuple[bool, Optional[Set[str]], Set[str]]: Imports-enabled flag; the allowed import roots, None when no
+                rules list roots (only the denied ones are refused) and empty when nothing may be imported; and the
+                denied import roots.
         """
-        rulesets = (
-            codegen_profile.capability_ruleset,
-            precision_profile.capability_ruleset if precision_profile is not None else None,
-            FrameACLCompiler._as_frame_acl_ruleset(
-                configuration.codegen_configuration.capability_override_ruleset
-            ),
+        precision_ruleset = precision_profile.capability_ruleset if precision_profile is not None else None
+        override_ruleset = FrameACLCompiler._as_frame_acl_ruleset(
+            configuration.codegen_configuration.capability_override_ruleset
         )
-        allow_operations, deny_operations = (
-            FrameACLCompiler._collect_effective_operation_effects_from_rulesets(
-                *rulesets
-            )
+        _, deny_operations = FrameACLCompiler._collect_effective_operation_effects_from_rulesets(
+            codegen_profile.capability_ruleset, precision_ruleset, override_ruleset,
         )
-        imports_enabled = (
-            "enable_imports" in allow_operations
-            and "enable_imports" not in deny_operations
+        # The layer's allows aren't read here: a layer narrows what's under it, and never widens it.
+        own_allows, _ = FrameACLCompiler._collect_effective_operation_effects_from_rulesets(
+            codegen_profile.capability_ruleset, override_ruleset,
         )
+        imports_enabled = "enable_imports" in own_allows and "enable_imports" not in deny_operations
         (
             allowed_import_module_roots,
             denied_import_module_roots,
-        ) = FrameACLCompiler._collect_import_module_roots_from_rulesets(*rulesets)
+        ) = FrameACLCompiler._collect_import_module_roots_from_rulesets(
+            codegen_profile.capability_ruleset, precision_ruleset, override_ruleset,
+        )
         if not imports_enabled:
             return False, set(), denied_import_module_roots
-        return (
-            True,
-            allowed_import_module_roots.difference(denied_import_module_roots),
-            denied_import_module_roots,
-        )
+        return True, allowed_import_module_roots, denied_import_module_roots
 
     @staticmethod
     def _compile_codegen_generation_controls(
@@ -237208,7 +237220,7 @@ class FrameACLCompiler(Cleanable):
     @staticmethod
     def _compile_codegen_static_import_name_control(
             imports_enabled: bool,
-            allowed_import_module_roots: Set[str],
+            allowed_import_module_roots: Optional[Set[str]],
             denied_import_module_roots: Set[str],
     ) -> Set[str]:
         """
@@ -237220,8 +237232,8 @@ class FrameACLCompiler(Cleanable):
             of an allowed root keeps working at run time through the wrapped runtime `__import__`.
 
         Contract:
-            - Returns `set(IMPORT_BUILTIN_NAMES)` (the `__import__` name) when `imports_enabled` is True AND at
-              least one of the allowed or denied import-root sets is non-empty.
+            - Returns `set(IMPORT_BUILTIN_NAMES)` (the `__import__` name) when `imports_enabled` is True AND an
+              allow list applies (even an empty one) or a root is denied.
             - Returns an empty set otherwise. With imports off, `__import__` is already added to
               `denied_builtin_names` by `_compile_codegen_builtin_controls`, so it is fully denied; with imports
               on and no list (full_access), `__import__` stays usable.
@@ -237233,7 +237245,7 @@ class FrameACLCompiler(Cleanable):
             imports_enabled:
                 Whether the compiled posture enables import statements.
             allowed_import_module_roots:
-                Compiled allowed import roots (narrowed across profiles).
+                Compiled allowed import roots, or None when no allow list applies.
             denied_import_module_roots:
                 Compiled denied import roots (united across profiles).
 
@@ -237241,7 +237253,7 @@ class FrameACLCompiler(Cleanable):
             Set[str]: The import builtin names to deny statically, or an empty set.
         """
         import_list_applies = (
-            len(allowed_import_module_roots) > 0
+            allowed_import_module_roots is not None
             or len(denied_import_module_roots) > 0
         )
         if imports_enabled and import_list_applies:
@@ -237415,22 +237427,33 @@ class FrameACLCompiler(Cleanable):
 
     @staticmethod
     def _collect_import_module_roots_from_rulesets(
-            *rulesets: Optional[FrameACLRuleSet],
-    ) -> Tuple[Set[str], Set[str]]:
+            profile_ruleset: FrameACLRuleSet,
+            precision_ruleset: Optional[FrameACLRuleSet],
+            override_ruleset: FrameACLRuleSet,
+    ) -> Tuple[Optional[Set[str]], Set[str]]:
         """
-        Collect import-module roots using narrowing intersection semantics.
+        Say which import roots may be imported, and which are refused.
 
         Contract:
-            - Allowed import roots intersect across allow-bearing rulesets so
-              precision profiles can narrow broader base profiles.
-            - Denied import roots always union across the rulesets.
+            - Roots that the user's own rules allow are exactly what may be imported: naming a root is the user's
+              choice to open it, and the profile's list no longer applies.
+            - Without them, the lists of the profile and the precision layer intersect, so a layer narrows the
+              profile under it. A list that comes out empty means nothing may be imported.
+            - When no ruleset lists a root, the allowed roots are None: only the denied roots are refused.
+            - Denied roots union across the three, and are never among the allowed ones.
+
+        Args:
+            profile_ruleset: The codegen profile's capability rules.
+            precision_ruleset: The precision layer's, or None.
+            override_ruleset: The user's own.
 
         Returns:
-            Tuple[Set[str], Set[str]]: Allowed and denied import roots.
+            Tuple[Optional[Set[str]], Set[str]]: Allowed import roots, or None for no list; and denied roots.
         """
-        allowed_value_sets: List[Set[str]] = []
         denied_values: Set[str] = set()
-        for ruleset in rulesets:
+        listed: List[Set[str]] = []
+        named_by_user: Set[str] = set()
+        for ruleset in (profile_ruleset, precision_ruleset, override_ruleset):
             if ruleset is None:
                 continue
             ruleset_allowed_values: Set[str] = set()
@@ -237442,14 +237465,15 @@ class FrameACLCompiler(Cleanable):
                     ruleset_allowed_values.update(module_roots)
                 elif rule.effect == "deny":
                     denied_values.update(module_roots)
-            if len(ruleset_allowed_values) > 0:
-                allowed_value_sets.append(ruleset_allowed_values)
-        if len(allowed_value_sets) == 0:
-            return set(), denied_values
-        allowed_values = set(allowed_value_sets[0])
-        for value_set in allowed_value_sets[1:]:
-            allowed_values.intersection_update(value_set)
-        return allowed_values, denied_values
+            if ruleset is override_ruleset:
+                named_by_user = ruleset_allowed_values
+            elif ruleset_allowed_values:
+                listed.append(ruleset_allowed_values)
+        if named_by_user:
+            return named_by_user.difference(denied_values), denied_values
+        if not listed:
+            return None, denied_values
+        return set.intersection(*listed).difference(denied_values), denied_values
 
     @staticmethod
     def _collect_effective_spell_operation_effects_for_record(
@@ -243545,7 +243569,7 @@ END FILE: src/melder/nexus/acl/validator/profiles/view/safe_strategy.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/configuration/nexus_configuration.py
-CONTENT SHA256: c3cc16974411a43c5255ad9bcbf0031a1961d0ee028d3aadbd4a0e27c4c56916
+CONTENT SHA256: 6ebcddf2d032ac5a58925f275d194762f691e6f40f9c190a7edf96e79ab78903
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -244551,7 +244575,8 @@ class NexusConfiguration(Cleanable):
         Contract:
             - Demands an access token on the read path. Independent of
               `creation_token_required`; the two protect different operations and
-              neither implies the other.
+              neither implies the other. Setting this True without also setting a
+              token value leaves retrieval unreachable rather than open.
             - Writes the `rift_access_token_required` property, declared as `bool`. ALL enforcement
               lives in `set_property`: it rejects unknown keys, enforces the
               declared type, normalizes enum and frame-list values, and refuses
@@ -250462,7 +250487,7 @@ END FILE: src/melder/nexus/frame_descriptor_manager.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/nexus.py
-CONTENT SHA256: 1d1d51b87881e5a3cb4ebb69447b4892b87002d9178dc0aa0af4dfbc0d1ad75d
+CONTENT SHA256: a106ae061314be07bd32e62716cc9c80a5ba65ba72f9741dfb3aafc6bc4277c7
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -253875,16 +253900,28 @@ class Nexus(Cleanable):
             - Requires Nexus to be enabled first.
             - Enforces both the global creation flag and the optional
               creation-token gate.
+            - A required token that was never set refuses every call: a
+              requirement without a value closes the gate, it never opens it.
 
         Returns:
             None.
+
+        Raises:
+            ValueError: Creation is disabled, or a token is required and none
+                is set, or the one passed isn't it.
         """
         self._require_activated()
         configuration = self.configuration
         if not configuration.get_property("allow_rift_creation"):
             raise ValueError("Rift creation is disabled.")
         if configuration.get_property("creation_token_required"):
-            if creation_token != configuration.get_property("creation_token_value"):
+            expected_token = configuration.get_property("creation_token_value")
+            if expected_token is None:
+                raise ValueError(
+                    "Rift creation requires a token, but none is set, so every creation is refused. Set one with "
+                    "NexusConfiguration.with_creation_token(...) before Nexus is activated."
+                )
+            if creation_token != expected_token:
                 raise ValueError("Valid creation token is required.")
 
     def _require_rift_access_allowed(self, access_token: Optional[str]) -> None:
@@ -253901,16 +253938,28 @@ class Nexus(Cleanable):
             - Requires Nexus to be enabled first.
             - Enforces both the global direct-access flag and the optional
               access-token gate.
+            - A required token that was never set refuses every call: a
+              requirement without a value closes the gate, it never opens it.
 
         Returns:
             None.
+
+        Raises:
+            ValueError: Direct access is disabled, or a token is required and
+                none is set, or the one passed isn't it.
         """
         self._require_activated()
         configuration = self.configuration
         if not configuration.get_property("allow_direct_rift_access"):
             raise ValueError("Direct Rift access is disabled.")
         if configuration.get_property("rift_access_token_required"):
-            if access_token != configuration.get_property("rift_access_token_value"):
+            expected_token = configuration.get_property("rift_access_token_value")
+            if expected_token is None:
+                raise ValueError(
+                    "Direct Rift access requires a token, but none is set, so every retrieval is refused. Set one "
+                    "with NexusConfiguration.with_rift_access_token(...) before Nexus is activated."
+                )
+            if access_token != expected_token:
                 raise ValueError("Valid Rift access token is required.")
 
     def _validate_target_frame_runtime_requirements(
@@ -256292,7 +256341,7 @@ END FILE: src/melder/nexus/nexus_frame_manager.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/rift/codegen_system/codegen_system.py
-CONTENT SHA256: 7468cd147356e5770a93c52d35a4a6fbe9b711d0f528986d61def5250fcc42dc
+CONTENT SHA256: d1ddda0d555c92223d5c388c2189967897b893de56d23cefe3855adbafccbea8
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -256798,7 +256847,7 @@ class CodegenSystem(Cleanable):
             CodegenNamespaceConfiguration: Default namespace configuration.
         """
         imports_enabled = False
-        allowed_import_module_roots: Tuple[str, ...] = tuple()
+        allowed_import_module_roots: Optional[Tuple[str, ...]] = tuple()
         denied_import_module_roots: Tuple[str, ...] = tuple()
         # No projection means the safe posture: imports are off, so `__import__`
         # is denied with everything the safe profile denies.
@@ -258783,7 +258832,7 @@ END FILE: src/melder/nexus/rift/codegen_system/namespace/codegen_namespace_build
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/rift/codegen_system/namespace/codegen_namespace_configuration.py
-CONTENT SHA256: 34b49b9a714cc872f7b23e2ce99372d06466b59ceb1b3ba1490eb21248eaba8a
+CONTENT SHA256: d9b9e57b3bce2858161534b76414cf3c8e34ee781bad92293cdc2adcc66a631d
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -258863,7 +258912,7 @@ class CodegenNamespaceConfiguration(Cleanable):
             include_command: bool = True,
             include_codegen: bool = True,
             imports_enabled: bool = False,
-            allowed_import_module_roots: Tuple[str, ...] = tuple(),
+            allowed_import_module_roots: Optional[Tuple[str, ...]] = None,
             denied_import_module_roots: Tuple[str, ...] = tuple(),
             denied_builtin_names: Tuple[str, ...] = tuple(),
             static_only_denied_builtin_names: Tuple[str, ...] = tuple(),
@@ -258891,7 +258940,7 @@ class CodegenNamespaceConfiguration(Cleanable):
             imports_enabled:
                 Whether import statements are enabled.
             allowed_import_module_roots:
-                Allowed import module roots.
+                Allowed import module roots; None for no allow list, empty when nothing may be imported.
             denied_import_module_roots:
                 Denied import module roots.
             denied_builtin_names:
@@ -258926,8 +258975,8 @@ class CodegenNamespaceConfiguration(Cleanable):
         self._include_command: bool = include_command
         self._include_codegen: bool = include_codegen
         self._imports_enabled: bool = imports_enabled
-        self._allowed_import_module_roots: Tuple[str, ...] = tuple(
-            allowed_import_module_roots
+        self._allowed_import_module_roots: Optional[Tuple[str, ...]] = (
+            tuple(allowed_import_module_roots) if allowed_import_module_roots is not None else None
         )
         self._denied_import_module_roots: Tuple[str, ...] = tuple(
             denied_import_module_roots
@@ -258982,7 +259031,7 @@ class CodegenNamespaceConfiguration(Cleanable):
             frame_name: str,
             include_target: bool = True,
             imports_enabled: bool = False,
-            allowed_import_module_roots: Tuple[str, ...] = tuple(),
+            allowed_import_module_roots: Optional[Tuple[str, ...]] = None,
             denied_import_module_roots: Tuple[str, ...] = tuple(),
             denied_builtin_names: Tuple[str, ...] = tuple(),
             static_only_denied_builtin_names: Tuple[str, ...] = tuple(),
@@ -259002,7 +259051,7 @@ class CodegenNamespaceConfiguration(Cleanable):
             imports_enabled:
                 Whether import statements are enabled.
             allowed_import_module_roots:
-                Allowed import module roots.
+                Allowed import module roots; None for no allow list, empty when nothing may be imported.
             denied_import_module_roots:
                 Denied import module roots.
             denied_builtin_names:
@@ -259084,12 +259133,13 @@ class CodegenNamespaceConfiguration(Cleanable):
             return self._imports_enabled
 
     @property
-    def allowed_import_module_roots(self) -> Tuple[str, ...]:
+    def allowed_import_module_roots(self) -> Optional[Tuple[str, ...]]:
         """
         Return the allowed import module roots.
 
         Returns:
-            Tuple[str, ...]: Allowed import module roots.
+            Optional[Tuple[str, ...]]: Allowed import module roots; None when no allow list applies, and empty when
+                nothing may be imported.
         """
         self.check_cleaned()
         with self._lock:
@@ -259427,7 +259477,7 @@ END FILE: src/melder/nexus/rift/codegen_system/namespace/codegen_output_capture.
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/rift/codegen_system/namespace/strategies/codegen_builtins_strategy.py
-CONTENT SHA256: 3d7d17340188237311295ed6677726a957c57cf9489c2b0d24f118840ba0e574
+CONTENT SHA256: d3be80b3d0afa9d7a4400f536260f5053c91df018495f79b1582fd5657c7fab0
 SOURCE ENCODING: utf-8
 ================================================================================
 import builtins
@@ -259576,9 +259626,9 @@ class CodegenBuiltinsStrategy(Cleanable):
             run time, so that callable must itself check each import's root against the compiled roots.
 
         Contract:
-            - Installs the wrapper only when imports are enabled AND at least one of the allowed or denied
-              import-root sets is non-empty (hybrid, precision, permissive). full_access (imports on, no list)
-              and safe (imports off, `__import__` already stripped) keep the plain builtin.
+            - Installs the wrapper only when imports are enabled AND an allow list applies, even an empty one, or a
+              root is denied (hybrid, precision, permissive). full_access (imports on, no list) and safe (imports
+              off, `__import__` already stripped) keep the plain builtin.
             - Replaces each name in `IMPORT_BUILTIN_NAMES` in-place; no name is added that was not present.
             - Mutates `builtins_dict` in place and returns None. Policy and defence in depth, run in the room's
               own process, not isolation.
@@ -259593,7 +259643,7 @@ class CodegenBuiltinsStrategy(Cleanable):
             None.
         """
         import_list_applies = (
-            len(configuration.allowed_import_module_roots) > 0
+            configuration.allowed_import_module_roots is not None
             or len(configuration.denied_import_module_roots) > 0
         )
         if not (configuration.imports_enabled and import_list_applies):
@@ -259612,7 +259662,7 @@ class CodegenBuiltinsStrategy(Cleanable):
     @staticmethod
     def _build_guarded_import(
             real_import: Callable[..., object],
-            allowed_import_module_roots: Tuple[str, ...],
+            allowed_import_module_roots: Optional[Tuple[str, ...]],
             denied_import_module_roots: Tuple[str, ...],
     ) -> Callable[..., object]:
         """
@@ -259626,7 +259676,7 @@ class CodegenBuiltinsStrategy(Cleanable):
             - Returns a callable with the `__import__` call shape; the IMPORT_NAME opcode and a direct call both
               reach it. A denied root is refused before the real import runs; an allowed root delegates to it.
             - The root-denial rule matches `CodegenImportPolicyStrategy._import_root_is_denied`: denied when the
-              root is in the denied set, or when the allowed set is non-empty and the root is not in it.
+              root is in the denied set, or when an allow list applies and the root is not in it.
             - Pure per call: it closes over the real import and the two immutable root sets, holds no mutable
               state, and raises `ImportError` (never a bare import side effect) when a root is refused.
 
@@ -259634,14 +259684,15 @@ class CodegenBuiltinsStrategy(Cleanable):
             real_import:
                 The real `__import__` the wrapper delegates allowed roots to.
             allowed_import_module_roots:
-                Allowed import roots; an empty tuple means "no allow list, only the deny list applies".
+                Allowed import roots; None means no allow list, only the deny list applies; an empty tuple allows
+                nothing.
             denied_import_module_roots:
                 Denied import roots, always refused.
 
         Returns:
             Callable[..., object]: The guarded `__import__` wrapper.
         """
-        allowed_roots = frozenset(allowed_import_module_roots)
+        allowed_roots = frozenset(allowed_import_module_roots) if allowed_import_module_roots is not None else None
         denied_roots = frozenset(denied_import_module_roots)
 
         def _guarded_import(
@@ -259671,12 +259722,12 @@ class CodegenBuiltinsStrategy(Cleanable):
 
             Raises:
                 ImportError:
-                    When the root is denied or not on a non-empty allow list.
+                    When the root is denied, or an allow list applies and the root isn't on it.
             """
             module_root = name.split(".")[0] if name else name
             root_is_denied = (
                 module_root in denied_roots
-                or (len(allowed_roots) > 0 and module_root not in allowed_roots)
+                or (allowed_roots is not None and module_root not in allowed_roots)
             )
             if root_is_denied:
                 raise ImportError(
@@ -261953,7 +262004,7 @@ END FILE: src/melder/nexus/rift/codegen_system/validation/strategies/codegen_bui
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/rift/codegen_system/validation/strategies/codegen_import_policy_strategy.py
-CONTENT SHA256: be52268127aa4c9e0708978fc489b2aec941e92e3f84e6edcfb34efc1421a051
+CONTENT SHA256: 15db926ebbceaaec7456756e557b9ea472de987e61022e531acf220c62e7cb19
 SOURCE ENCODING: utf-8
 ================================================================================
 import ast
@@ -262147,10 +262198,9 @@ class CodegenImportPolicyStrategy(Cleanable):
         denied_module_roots = set(namespace_configuration.denied_import_module_roots)
         if module_root in denied_module_roots:
             return True
-        allowed_module_roots = set(namespace_configuration.allowed_import_module_roots)
-        if len(allowed_module_roots) == 0:
-            return False
-        return module_root not in allowed_module_roots
+        allowed_module_roots = namespace_configuration.allowed_import_module_roots
+        # None is no allow list; an empty list allows nothing.
+        return allowed_module_roots is not None and module_root not in allowed_module_roots
 
     @staticmethod
     def _reject(

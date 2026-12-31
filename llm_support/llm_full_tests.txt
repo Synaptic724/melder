@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 91659c07ec127a53d7901610287d246d4d050e27c612c74045ae5ed3251f5f4d
-FILE COUNT: 1411
+SOURCE FINGERPRINT: 2aac38a10416a658ee3d7f08f7874cb86588dd2b51fefaec052968f7084b99a1
+FILE COUNT: 1413
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -909,11 +909,11 @@ END FILE: tests/_cleanup_recheck_support.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/_codegen_system_support.py
-CONTENT SHA256: 1d88b3f25a96b4f863c71ccb684330d8b0cb5d6191177da2c4beab6ef55c3bfd
+CONTENT SHA256: 1532ee47b66fceb5219c03f262cc01967364f0182dee643e59dc27d535226408
 SOURCE ENCODING: utf-8
 ================================================================================
 from types import SimpleNamespace
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
 
 from melder.aether.aether import Aether
 from melder.aether.aether_utility_system import AetherUtilitySystem
@@ -1113,7 +1113,7 @@ def build_namespace_configuration(
         frame_name: str = "ops",
         include_target: bool = True,
         imports_enabled: bool = False,
-        allowed_import_module_roots: Tuple[str, ...] = tuple(),
+        allowed_import_module_roots: Optional[Tuple[str, ...]] = None,
         denied_import_module_roots: Tuple[str, ...] = tuple(),
         denied_builtin_names: Tuple[str, ...] = tuple(),
         allow_unsafe_reflection: bool = False,
@@ -67872,6 +67872,132 @@ def test_the_readmes_way_of_ending_a_room_and_its_root() -> None:
     assert md.Nexus().list_rift_ids() == []
 ================================================================================
 END FILE: tests/component/melder/aether/test_rift_component_cleanup_ends_the_whole_room.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/test_rift_component_codegen_imports_follow_the_rules.py
+CONTENT SHA256: 20e421497e7b6f519ccc6a64d2f275e6993375c97b3cea1ab425c2a797f909f7
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: what code run inside a room may import follows the rules that were set.
+
+A precision layer narrows the profile under it and never turns imports on. Roots that the user's own rules allow are
+exactly what may be imported. A list that comes out empty means nothing may be imported, never everything that isn't
+refused. A refused root stays refused. Each case asks by an `import` statement and by calling `__import__`, as room
+code would.
+"""
+from collections.abc import Iterator
+from typing import Dict, List, Sequence, Tuple
+
+import pytest
+
+from tests._codegen_system_support import reset_runtime_singletons
+from tests._rooms_support import Rooms
+
+
+@pytest.fixture(autouse=True)
+def fresh_runtime() -> Iterator[None]:
+    """Give each test a runtime of its own."""
+    reset_runtime_singletons()
+    yield
+    reset_runtime_singletons()
+
+
+def _imports_in_a_room(
+    preset: str, layered: bool, allowed: Sequence[str], roots: Sequence[str],
+) -> Dict[str, Tuple[bool, bool]]:
+    """
+    Set a frame's codegen rules, and ask room code to import each root.
+
+    Args:
+        preset: The codegen profile.
+        layered: Whether the precision layer lies over it.
+        allowed: Roots that the user's own rules allow; empty for none.
+        roots: The roots to try.
+
+    Returns:
+        Dict[str, Tuple[bool, bool]]: For each root, whether it came by statement and by `__import__`.
+    """
+    rooms = Rooms("imports")
+    change = rooms.rules("imports").begin_codegen_change()
+    change.use_profile(preset)
+    if layered:
+        change.use_precision_profile("precision")
+    if allowed:
+        change.allow_import_module_roots(*allowed)
+    change.commit_change()
+    commands = rooms.open("agent", "imports").space.command_system
+
+    def ran(code: str) -> bool:
+        """Run code in the room, and tell whether it ran to its end."""
+        answer = commands.execute_codegen(code, frame_name="imports")
+        return bool(answer.get("accepted")) and answer.get("result") == 1
+
+    return {
+        root: (ran(f"import {root}\nresult = 1\n"), ran(f"__import__({root!r})\nresult = 1\n"))
+        for root in roots
+    }
+
+
+def _came(result: Dict[str, Tuple[bool, bool]]) -> List[str]:
+    """The roots that came by an `import` statement."""
+    return sorted(root for root, (statement, _) in result.items() if statement)
+
+
+ROOTS = ("math", "csv", "json", "calendar", "os", "shutil", "subprocess", "pickle")
+
+
+@pytest.mark.parametrize(
+    "preset, layered, allowed, expected",
+    [
+        ("safe", False, (), []),
+        ("safe", True, (), []),
+        ("hybrid", False, (), ["csv", "json", "math"]),
+        ("hybrid", True, (), ["json", "math"]),
+        ("hybrid", False, ("math",), ["math"]),
+        ("hybrid", False, ("math", "json"), ["json", "math"]),
+        ("hybrid", False, ("os",), ["os"]),
+        ("hybrid", True, ("os",), ["os"]),
+        ("hybrid", False, ("subprocess",), []),
+        ("permissive", False, ("pickle",), ["pickle"]),
+        ("full_access", True, (), ["json", "math"]),
+        ("full_access", False, ("calendar",), ["calendar"]),
+    ],
+    ids=lambda value: str(value),
+)
+def test_room_code_imports_what_the_rules_name_and_nothing_else(
+    preset: str, layered: bool, allowed: Tuple[str, ...], expected: List[str],
+) -> None:
+    """With an allow list, `__import__` stays refused, and only the named roots come by statement."""
+    result = _imports_in_a_room(preset, layered, allowed, ROOTS)
+
+    assert _came(result) == expected
+    assert [root for root, (_, by_call) in result.items() if by_call] == []
+
+
+def test_full_access_without_a_list_imports_anything_both_ways() -> None:
+    """No list anywhere leaves only the refused roots out, by statement and by call."""
+    result = _imports_in_a_room("full_access", False, (), ROOTS)
+
+    assert result == {root: (True, True) for root in ROOTS}
+
+
+def test_a_module_list_that_comes_out_empty_creates_no_module() -> None:
+    """Module names follow the same rule: a list with nothing left in it allows none, not every other name."""
+    rooms = Rooms("modules")
+    change = rooms.rules("modules").begin_codegen_change()
+    change.use_profile("permissive")
+    change.allow_materialize_module_roots("made_here")
+    change.deny_materialize_module_roots("made_here")
+    change.commit_change()
+    commands = rooms.open("agent", "modules").space.command_system
+
+    answer = commands.materialize_codegen("VALUE = 1\n", module_name="elsewhere.one", frame_name="modules")
+
+    assert not answer.get("accepted")
+    assert "no roots" in str(answer)
+================================================================================
+END FILE: tests/component/melder/aether/test_rift_component_codegen_imports_follow_the_rules.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/test_rift_component_concurrent_attach_and_refresh.py
@@ -189401,6 +189527,100 @@ def test_the_borrower_melds_first_after_a_load(cache_root: Path, parallel: bool,
     assert type(loaded["machines"].meld(spell=Press).part) is Part
 ================================================================================
 END FILE: tests/integration/melder/crystallizer/test_restore_borrower_melds_first_integration.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/integration/melder/crystallizer/test_restore_keeps_a_required_token_closed_integration.py
+CONTENT SHA256: 10a4e2c9929c480609dd4e5208d25247fec4dc705d5f9192f6f68ebd497b869c
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Integration: a loaded world that requires a token it never had keeps refusing.
+
+A saved world keeps the requirement and no value, because none was set. After a load, creation must stay closed, as it
+is promised for a requirement without a value, and not open up.
+
+Runs only on 3.14t (melder package root import chain).
+"""
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.aether_utility_system import AetherUtilitySystem
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.crystallizer.configuration.crystallizer_configuration import CrystallizerConfiguration
+from melder.crystallizer.crystallizer import Crystallizer
+from melder.nexus.nexus import Nexus
+
+
+def _reset_world() -> None:
+    """Reset every world singleton and rebind the static Aether references."""
+    Aether._reset_singleton_for_tests()
+    AetherUtilitySystem._reset_singleton_for_tests()
+    Nexus._reset_singleton_for_tests()
+    Crystallizer._reset_singleton_for_tests()
+    aether = Aether()
+    Spellbook._aether = aether
+    Conduit._aether = aether
+
+
+@pytest.fixture(autouse=True)
+def reset_world_singletons() -> Iterator[None]:
+    """Isolate each test behind fresh singletons."""
+    _reset_world()
+    yield
+    _reset_world()
+
+
+@pytest.fixture(autouse=True)
+def cache_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Route the crystallizer cache into a per-test directory."""
+    from melder.crystallizer.asset_management import crystallizer_cache
+
+    root = tmp_path / "__melder_cache__" / "__crystallizer_cache__"
+    monkeypatch.setattr(
+        crystallizer_cache.CrystallizerCache, "resolve_cache_root_path", staticmethod(lambda: root),
+    )
+    return root
+
+
+def _activate_crystallizer() -> Crystallizer:
+    """Activate the Aether-hosted crystallizer with default knobs."""
+    configuration = CrystallizerConfiguration().with_defaults()
+    configuration.activate()
+    crystallizer = Crystallizer()
+    crystallizer.activate(configuration)
+    return crystallizer
+
+
+def test_a_loaded_world_keeps_a_token_requirement_without_a_value_closed() -> None:
+    """Creation is refused before the world is saved, and still refused after it's loaded."""
+    recorder = _activate_crystallizer()
+    book = Spellbook()
+    book.configure_aether_frame(
+        system_state="dynamic", disposal=None, disposal_method_names=None, rift_enabled=True, ai_native=True,
+    )
+    book.conjure(dynamic=True, name="gate-root")
+    nexus = Nexus()
+    configuration = nexus.create_configuration()
+    configuration.with_rift_creation_enabled(True)
+    configuration.with_creation_token_required(True)
+    nexus.activate(configuration)
+    checkpoint = recorder.create_checkpoint()
+    recorder.flush_checkpoint(checkpoint)
+
+    _reset_world()
+    loader = _activate_crystallizer()
+    loader.reload_cached_checkpoint(checkpoint)
+    report = loader.load_checkpoint(checkpoint)
+
+    assert report["status"] == "complete"
+    with pytest.raises(ValueError, match="requires a token, but none is set"):
+        Nexus().create_rift()
+================================================================================
+END FILE: tests/integration/melder/crystallizer/test_restore_keeps_a_required_token_closed_integration.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_restore_keeps_blocks_and_whitelists_integration.py
@@ -324810,7 +325030,7 @@ END FILE: tests/unit/melder/aether/test_frame_acl_codegen_safe_profile.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/test_frame_acl_codegen_validation_profiles.py
-CONTENT SHA256: dd64e5ce192b2a35d6fa57e0f91ad85e747ad9c3249ac29e06ba39d1c1f7ea03
+CONTENT SHA256: f334d001e6502b5c20a86cf97ec4e984fe088102058e1a2e12565b46e20c6499
 SOURCE ENCODING: utf-8
 ================================================================================
 from types import SimpleNamespace
@@ -325005,7 +325225,7 @@ def test_frame_acl_compiler_full_access_codegen_profile_leaves_import_roots_open
     )
 
     assert compiled_surface.codegen_imports_enabled is True
-    assert compiled_surface.allowed_import_module_roots == tuple()
+    assert compiled_surface.allowed_import_module_roots is None
     assert compiled_surface.denied_import_module_roots == tuple()
     assert compiled_surface.denied_builtin_names == tuple()
     assert compiled_surface.codegen_unsafe_reflection_allowed is True
@@ -325817,7 +326037,7 @@ END FILE: tests/unit/melder/aether/test_frame_acl_compiled_access_surface.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/test_frame_acl_compiler_contracts.py
-CONTENT SHA256: c2d4a75b7cb5b125a6a4ad52effddf2917f0b2c9499b406062a435131d24751d
+CONTENT SHA256: fa5c5ee733163ae433354296db1cddbaaf07a67fbc912758e21c49d72e5d60da
 SOURCE ENCODING: utf-8
 ================================================================================
 from melder.aether.conduit.conduit_state.conduit_state import ConduitState
@@ -326409,8 +326629,8 @@ def test_frame_acl_compiler_metadata_counts_follow_visible_entities() -> None:
 def test_frame_acl_compiler_static_import_name_helper_matrix() -> None:
     """
     Verify the compiler's static-only import-name helper denies the `__import__` name exactly when imports are
-    enabled and an allow or deny import list applies, and returns an empty set otherwise (imports off, or
-    imports on with no list - full_access).
+    enabled and an allow or deny import list applies, also an allow list with nothing left in it, and returns an
+    empty set otherwise (imports off, or imports on with no list - full_access).
 
     Returns:
         None.
@@ -326419,7 +326639,8 @@ def test_frame_acl_compiler_static_import_name_helper_matrix() -> None:
     assert deny(True, {"json"}, {"subprocess"}) == {"__import__"}
     assert deny(True, {"json"}, set()) == {"__import__"}
     assert deny(True, set(), {"subprocess"}) == {"__import__"}
-    assert deny(True, set(), set()) == set()
+    assert deny(True, set(), set()) == {"__import__"}
+    assert deny(True, None, set()) == set()
     assert deny(False, set(), set()) == set()
     assert deny(False, {"json"}, {"subprocess"}) == set()
 
@@ -335966,7 +336187,7 @@ END FILE: tests/unit/melder/aether/test_lookup_container_repoint.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/test_nexus.py
-CONTENT SHA256: 1ad4ddb2ff3fca53c2cd1136866d2998c9b82db8a54179e8d6317803fd52cb76
+CONTENT SHA256: c5f2de04dfe1e621c0f2dc597a64cf054b959e23058b0294e23bbac262fbaba4
 SOURCE ENCODING: utf-8
 ================================================================================
 import gc
@@ -341776,6 +341997,97 @@ def test_direct_rift_access_can_be_token_gated() -> None:
         nexus.get_rift(rift.id)
 
     assert nexus.get_rift(rift.id, access_token="secret") is rift
+
+
+@pytest.mark.parametrize("given", [None, "", "a-guess"])
+def test_a_required_creation_token_that_was_never_set_refuses_everyone(given: Optional[str]) -> None:
+    """
+    Verify that requiring a creation token without setting one closes creation, whatever the caller passes.
+
+    Args:
+        given:
+            The token the caller passes, or None for no token.
+
+    Returns:
+        None.
+    """
+    nexus = Nexus()
+    configuration = nexus.create_configuration()
+    configuration.with_rift_creation_enabled(True)
+    configuration.with_creation_token_required(True)
+    nexus.activate(configuration)
+
+    with pytest.raises(ValueError, match="requires a token, but none is set"):
+        nexus.create_rift(creation_token=given)
+
+    assert nexus.list_rift_ids() == []
+
+
+@pytest.mark.parametrize("given", [None, "", "a-guess"])
+def test_a_required_access_token_that_was_never_set_refuses_everyone(given: Optional[str]) -> None:
+    """
+    Verify that requiring an access token without setting one closes direct retrieval, by id and by name.
+
+    Args:
+        given:
+            The token the caller passes, or None for no token.
+
+    Returns:
+        None.
+    """
+    nexus = Nexus()
+    configuration = nexus.create_configuration()
+    configuration.with_rift_creation_enabled(True)
+    configuration.with_direct_rift_access(True)
+    configuration.with_rift_access_token_required(True)
+    nexus.activate(configuration)
+    rift = nexus.create_rift(rift_name="alpha")
+
+    with pytest.raises(ValueError, match="requires a token, but none is set"):
+        nexus.get_rift(rift.id, access_token=given)
+    with pytest.raises(ValueError, match="requires a token, but none is set"):
+        nexus.get_rift_by_name("alpha", access_token=given)
+
+
+def test_a_set_creation_token_admits_only_itself() -> None:
+    """
+    Verify a set creation token keeps working as before: nothing and a wrong value are refused, the value passes.
+
+    Returns:
+        None.
+    """
+    nexus = Nexus()
+    configuration = nexus.create_configuration()
+    configuration.with_rift_creation_enabled(True)
+    configuration.with_creation_token_required(True)
+    configuration.with_creation_token("make-it")
+    nexus.activate(configuration)
+
+    for wrong in (None, "", "a-guess"):
+        with pytest.raises(ValueError, match="Valid creation token is required"):
+            nexus.create_rift(creation_token=wrong)
+
+    assert nexus.create_rift(creation_token="make-it") is not None
+
+
+def test_an_empty_token_that_was_set_counts_as_set() -> None:
+    """
+    Verify an empty string that was set is a token like any other: it passes, and no token doesn't.
+
+    Returns:
+        None.
+    """
+    nexus = Nexus()
+    configuration = nexus.create_configuration()
+    configuration.with_rift_creation_enabled(True)
+    configuration.with_creation_token_required(True)
+    configuration.with_creation_token("")
+    nexus.activate(configuration)
+
+    with pytest.raises(ValueError, match="Valid creation token is required"):
+        nexus.create_rift()
+
+    assert nexus.create_rift(creation_token="") is not None
 
 
 def test_target_frame_allow_and_deny_lists_are_enforced() -> None:

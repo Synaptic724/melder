@@ -10,9 +10,9 @@ Line numbers are 1-based and inclusive.
 | bundle | llm_full_other.txt |
 | schema_version | 1.0.0 |
 | generator_sha256 | d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3 |
-| source_fingerprint | b55eb7d5d0e938098394cbb0058748a4243e31701902ce94b25fb54ad87bbdfa |
-| bundle_sha256 | d0a184a864488d0d2bd7d621445f7609706e9132967e5933979f7fe9382e2ca8 |
-| bundle_line_count | 88880 |
+| source_fingerprint | 7b88674769bf71e137e098e4ebbf9ff32ef47ad070898436959e1de5169abee4 |
+| bundle_sha256 | 6a2084d535f8ef3ee5899e7ddacace00dc90048a6bc82c33c30a9861476eccc6 |
+| bundle_line_count | 88894 |
 | bundle_line_ending | lf |
 | files | 448 |
 
@@ -463,8 +463,8 @@ Line numbers are 1-based and inclusive.
 | 85239-85516 | 85244-85513 | 19844 | utf-8 | d4d2094cfda18c5e30c0069e012bfcb79f0ee7627c2517afdfc95d36a9dbcaf7 | release_docs/0.2.8300.md |
 | 85517-85730 | 85522-85727 | 16872 | utf-8 | 6893a75eed5a1276c7e846e3345d96f35377df628bcee1c25ac7c29b7f8de541 | release_docs/0.2.8310.md |
 | 85731-86213 | 85736-86210 | 34698 | utf-8 | 478bfd632f9bd481bfb978b260a288ff4c6de8593c2251bc5be1d59d6643610c | release_docs/0.2.8330.md |
-| 86214-87795 | 86219-87792 | 112285 | utf-8 | e715ff831ef9398fb624e7fddfbb43efe6ba6990751deaefc9721ac108211f2f | release_docs/next_version_release.md |
-| 87796-87866 | 87801-87863 | 2570 | utf-8 | fa1313e7bdf5593ff76e92896118e61d7d4d35b22d93df32e741ee187e16c558 | requirements.txt |
-| 87867-87893 | 87872-87890 | 1035 | utf-8 | f2d8050c4a7c4e4ee7cd5067e7d71636969e0387f7a8dd6b7e9c3fbbc1d5cc52 | roadmap.md |
-| 87894-88394 | 87899-88391 | 26171 | utf-8 | c88d2075a3fdea71e193bb3a1082ce0fba894e11d2259b283940453c0cc7ed23 | roadmap/melder-roadmap-expanded.md |
-| 88395-88880 | 88400-88877 | 22675 | utf-8 | 83f37b9881d1f47c25415e94e5b018b5c130677d8adc59e587456ca1d104e32f | roadmap/melder-roadmap-source-notes.md |
+| 86214-87809 | 86219-87806 | 113313 | utf-8 | d1177f4dbd2addf8d6200999afc7ad854e6660fc7ed9be8246f5318d554681c6 | release_docs/next_version_release.md |
+| 87810-87880 | 87815-87877 | 2570 | utf-8 | fa1313e7bdf5593ff76e92896118e61d7d4d35b22d93df32e741ee187e16c558 | requirements.txt |
+| 87881-87907 | 87886-87904 | 1035 | utf-8 | f2d8050c4a7c4e4ee7cd5067e7d71636969e0387f7a8dd6b7e9c3fbbc1d5cc52 | roadmap.md |
+| 87908-88408 | 87913-88405 | 26171 | utf-8 | c88d2075a3fdea71e193bb3a1082ce0fba894e11d2259b283940453c0cc7ed23 | roadmap/melder-roadmap-expanded.md |
+| 88409-88894 | 88414-88891 | 22675 | utf-8 | 83f37b9881d1f47c25415e94e5b018b5c130677d8adc59e587456ca1d104e32f | roadmap/melder-roadmap-source-notes.md |
