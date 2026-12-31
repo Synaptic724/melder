@@ -1,4 +1,4 @@
-# Melder 0.2.8420
+# Melder 0.2.8421
 
 **Unreleased**
 
@@ -1499,6 +1499,24 @@ or in an object's data, couldn't be bound: computing its spell_id raised `TypeEr
 reference does, by its type and not by what it stands in for. No spell_id that worked before changes (GitHub issue
 #560).
 
+## A class whose set changes while it is bound no longer raises
+
+Computing a spell_id walked each set it met, so a set that one of your threads changed at that moment made the bind
+raise `RuntimeError: Set changed size during iteration`. A copy of the set, made in one step, is read now, which costs
+one copy of each set met while an id is worked out. No spell_id changes (GitHub issue #562).
+
+## A function from `create_autospec` can be bound
+
+`unittest.mock.create_autospec(your_function)` returns a function that keeps a mock, and binding it raised `TypeError`.
+It binds and melds now, with the same spell_id in every process (GitHub issue #563).
+
+## A `singledispatch` function keeps its spell_id
+
+Once a case was registered on an abstract class, the spell_id of a `functools.singledispatch` function depended on how
+many `ABC.register` calls the process had made, so it differed from one process to the next. It stays the same now. A
+function whose cases are all on concrete classes keeps the id it had; one with a case on an abstract class, which got a
+new id in each process, has a fixed one (GitHub issue #566).
+
 ## Packaging and documentation
 
 The guides "Link, pull, and choose permissions", "Registration" and "Overrides" say all of the above.
@@ -1630,4 +1648,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy`, `ValidateTransactionStrategy`
 a cluster's `ClusterSwitch` and the Crystallizer's `RecordedPathRule` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8420.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8421.
