@@ -24,7 +24,7 @@ between members that were linked by hand.
 | 3 | What a member blocks stays with it, by the rules of borrow all and blocking: the narrower setting wins. | the owner |
 | 4 | It's the index that is shared, so members follow a notch and a transfer. | signed |
 | 5 | A member that leaves loses what it got, and the others lose what it gave. A deleted cluster takes it all back. | the owner |
-| 6 | What two members had shared by hand stays. What was built with a spell that is gone isn't handed out again, and Melder doesn't close it (D48, D85). | signed, as clusters do today |
+| 6 | What two members had shared by hand stays. What was built with a spell that is gone isn't handed out again, and Melder doesn't close it (D48, D85). **Replaced by the owner on 2026-12-31, once built:** what is in your own creations stays usable (`583_several_clusters/sdd_links.md`, Settled). | signed, as clusters do today |
 | 7 | A request that names no binding, with two to choose from, is a validation error, as today (D9). Whoever wants one names it, with a `SpellMap`. | the owner |
 | 8 | Meld catches it: when sharing leaves a member's class with two to choose from, the next meld of that class raises and names both (D9, D13). Conjure needn't. | the owner |
 | 9 | A `block_all` conduit may join, and gives only what it whitelisted. Today it can't join. | the owner |

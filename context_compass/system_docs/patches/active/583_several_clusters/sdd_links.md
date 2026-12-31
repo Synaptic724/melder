@@ -65,8 +65,8 @@ link stays from then on as if you had made it (run).
 | A link that it made with `link()` | Stays, with the rule below. Today a plain cluster can sever it |
 | A spell that it borrowed by hand | Stays |
 | What the cluster lent it | Taken back |
-| An object of its own built with a lent spell, share-everything | Not handed out again (see the open question) |
-| The same, plain cluster | Handed out again (wanted, #588). With a `SpellContract` parameter it isn't |
+| An object of its own built with a lent spell, share-everything | Not handed out again today. The rule says it should be |
+| The same, plain cluster | Handed out again, as the rule says. With a `SpellContract` parameter it isn't today |
 | An object that its code already holds | Keeps working |
 | What the store of a cluster with a leader holds | Stays there until it's purged (#598) |
 
@@ -132,9 +132,7 @@ back.
 ## Settled
 
 - A link that you made with `link()` stays until you call `sever_link()` (the owner, 2026-12-31).
-
-## Open question for the owner
-
-What a borrower built and keeps in its own store stays usable after the loan ends (the owner, as melder_1 reported
-it). A share-everything cluster and a `SpellContract` parameter don't hand it out again today, and a signed line
-says that a leave doesn't (D85). Does the rule reach them too?
+- What a conduit has in its own creations stays usable after a loan ends, in every kind of cluster and however the
+  class took what was lent. An error comes only when something new would have to be made from it (the owner,
+  2026-12-31). *Differs today:* after a share-everything cluster's leave, and with a `SpellContract` parameter, it
+  isn't handed out. Both need a code change. That replaces the line accepted on #527 (D85) and row 6 of #518.
