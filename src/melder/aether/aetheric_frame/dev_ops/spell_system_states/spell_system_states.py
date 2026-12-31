@@ -1288,6 +1288,49 @@ class SpellSystemStates(Cleanable):
                 if index_id in self._states_by_index_id
             }
 
+    def takers_of(self, index_id: str) -> Set[str]:
+        """
+        Return the indexes built directly with the class of `index_id`, marking nothing (GitHub #387).
+
+        Purpose:
+            `cleanup_spell` names each class that takes the class it removes; what is built further up isn't named.
+
+        Contract:
+            - The first step of the downstream walk (`_walk_dependents_locked`) and no further: the reverse
+              dependency edges (`direct_dependents`) and the SpellContract consumers, in every Spellbook of the frame,
+              of the binding key the index was registered under.
+            - The index itself is left out, as is one with no registered state.
+            - Marks nothing.
+
+        Args:
+            index_id:
+                The spell-index id of the class.
+
+        Returns:
+            Set[str]:
+                The spell-index ids that take it.
+
+        Raises:
+            RuntimeError:
+                If the registry has been cleaned (`check_cleaned`), before or while waiting for its lock.
+
+        Threading:
+            Runs under the registry lock; reads the state's reverse edges under its own lock (registry -> state).
+        """
+        self.check_cleaned()
+        with self._lock:
+            self.check_cleaned()
+            takers: Set[str] = set()
+            state = self._states_by_index_id.get(index_id)
+            if state is not None:
+                takers.update(state.direct_dependents)
+            binding_key = self._binding_key_by_index.get(index_id)
+            if binding_key is not None:
+                for book_index in self._contract_dependents_by_spellbook.values():
+                    takers.update(book_index.get(binding_key, ()))
+            takers.discard(index_id)
+            return {taker for taker in takers if taker in self._states_by_index_id}
+
     def _walk_dependents_locked(
             self,
             seeds: Set[str],

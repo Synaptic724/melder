@@ -190,7 +190,7 @@ def test_cleanup_spell_writes_its_record_from_values_read_before_the_disposal(
     conduit = conduit_dynamic_normal
     saved = (conduit._transaction_identity, conduit._id, conduit._aetheric_frame, conduit._spellbook)
 
-    def _torn_down_meanwhile(spell: object, *, release_contracts: object) -> None:
+    def _torn_down_meanwhile(spell: object, *, release_contracts: object, change_id: str) -> None:
         """The root's teardown, landing inside the disposal: the fields the record names are gone."""
         del conduit._transaction_identity
         del conduit._id
@@ -207,6 +207,8 @@ def test_cleanup_spell_writes_its_record_from_values_read_before_the_disposal(
     assert (record.initiator_kind, record.initiator_id) == ("conduit", saved[1])
     assert (record.spellbook_id, record.conduit_ids) == ("spellbook-1", (saved[1],))
     assert (record.spell_id, record.spell_index_id, record.outcome) == ("v1", None, ChangeRecord.OUTCOME_COMMITTED)
+    # The disposal gets the record's id, which the incidents of the classes that took the version carry (#387).
+    assert disposal.book._dispose_spell.call_args.kwargs["change_id"] == record.change_id
 
 
 def test_cleanup_spell_raises_a_record_write_failure_after_the_disposal(

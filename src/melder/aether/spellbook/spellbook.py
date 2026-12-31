@@ -6249,6 +6249,7 @@ class Spellbook(Cleanable):
             spell: Spell,
             *,
             release_contracts: Optional[Callable[[str], None]] = None,
+            change_id: Optional[str] = None,
     ) -> Optional[str]:
         """
         Internal
@@ -6274,12 +6275,19 @@ class Spellbook(Cleanable):
               from it ends the call with nothing disposed, and the finally
               clears the in-flight mark. (cleanup_releases_contracts_2026_10_19,
               0.2.8261)
+            - With `change_id`, once conjured, each class that takes a removed
+              active version gets a `validation_required` incident naming it
+              (`_record_cleanup_incidents`, GitHub #387); a parked version has
+              no takers. Named before anything is released or removed, opened
+              after the removal, best-effort.
 
         Args:
             spell: The owned spell to dispose.
             release_contracts: Optional hook taking the spell_id, run between the
                 decision and the disposal; None disposes with no contract release
                 (an unconjured Book holds no contract).
+            change_id: The id of the change the takers' incidents carry, or None
+                to record none; `Conduit.cleanup_spell` passes its operation id.
 
         Returns:
             Optional[str]: The destroyed index's id, or None.
@@ -6373,6 +6381,10 @@ class Spellbook(Cleanable):
             # leave a contract or a list while one is running.
             wait_until = RunningChecks.deadline()
             self._wait_for_running_checks(spell_id, until=wait_until, whole_book_only=True)
+            # Who takes the class is read while its registry state and edges still stand (#387).
+            takers = (self._classes_that_took(index_id)
+                      if change_id is not None and is_active and self._conjured else [])
+            removed_name = spell.spell_name
             # CONTRACTS FIRST (the owner's order, 2026-10-19): the caller's hook takes the version out of every
             # contract that holds it while it is still live, before anything below invalidates or disposes it;
             # a raise here leaves it undisposed and the finally clears the mark
@@ -6397,6 +6409,8 @@ class Spellbook(Cleanable):
                 if self._conjured:
                     spell.invalidate_spell(change_reason=SpellStateChangeReason.cleaned_up_spell)
                 self._cleanup_and_remove_spell(spell, wait_until=wait_until)
+                if takers and change_id is not None:
+                    self._record_cleanup_incidents(takers, removed_name, spell_id, change_id)
                 return index_id
             else:
                 # Inactive member: drop just this member; the shared index and its other
@@ -7350,6 +7364,90 @@ class Spellbook(Cleanable):
             except Exception as failure:
                 # Documented best-effort recording (invariant 9): a note on the report, or an ERROR line.
                 self._report_incident_failure(spell, failure, report, "_compile_committed_late_binds")
+
+    def _classes_that_took(self, index_id: str) -> list[Spell]:
+        """
+        Internal
+
+        Return the active, resolvable classes of any Book of the frame that are built directly with this index's class
+        (GitHub #387).
+
+        Contract:
+            - The takers are `SpellSystemStates.takers_of`, each as the Spell its owner Book holds under its current
+              version; one with no owner or a non-resolvable version is left out.
+            - Reads only, another Book's map by one `dict.get`.
+
+        Args:
+            index_id (str): The class's SpellIndex id.
+
+        Returns:
+            list[Spell]: The takers, in the order of their index ids.
+
+        Raises:
+            RuntimeError: If the frame's registry has been cleaned.
+        """
+        states = self._spell_system_states
+        takers: list[Spell] = []
+        for taker_id in sorted(states.takers_of(index_id)):
+            state = states.get_by_index_id(taker_id)
+            current = None if state is None else state.current_spell_id
+            if current is None:
+                continue
+            owner = self._spell_id_registry.owner_of(current)
+            taker = None if owner is None else owner._spells_by_id.get(current)
+            if taker is not None and taker.resolvable:
+                takers.append(taker)
+        return takers
+
+    def _record_cleanup_incidents(
+            self,
+            takers: Sequence[Spell],
+            removed_name: str,
+            removed_spell_id: str,
+            change_id: str,
+    ) -> None:
+        """
+        Internal
+
+        Open or refresh the `validation_required` incident of each class that takes a class this Book just removed:
+        the cleanup's incident producer (GitHub #387, design D25).
+
+        Contract:
+            - `_record_validation_required_incident` with the cleanup's change id, pinned to each taker's owner Book;
+              a taker cleaned meanwhile is left out.
+            - The next passing check of the class resolves it: a missing input is legal, so a class that now only
+              lacks one passes. What was built before stays usable.
+            - Documented best-effort (invariant 9): each class's recording sits in its own broad `except`, so one
+              failure never stops the next, and `_report_incident_failure` logs it.
+
+        Args:
+            takers (Sequence[Spell]): The classes, from `_classes_that_took`.
+            removed_name (str): The removed class's name.
+            removed_spell_id (str): The removed version's spell id.
+            change_id (str): The cleanup's operation id.
+
+        Returns:
+            None.
+
+        Threading:
+            Runs on the cleanup's thread holding no Book lock.
+        """
+        for taker in takers:
+            try:
+                if not taker.cleaned:
+                    self._record_validation_required_incident(
+                        taker,
+                        summary=(
+                            f"'{taker.spell_name}' (spell_id {taker.spell_id}) takes '{removed_name}' (spell_id "
+                            f"{removed_spell_id}), which cleanup_spell removed; it still owes its full check without "
+                            "it, which its next direct meld or devops_validate_pending in a Nexus capability or "
+                            "codegen room runs."
+                        ),
+                        change_id=change_id,
+                    )
+            except Exception as failure:
+                # Documented best-effort recording (invariant 9): an ERROR line.
+                self._report_incident_failure(taker, failure, None, "_dispose_spell")
 
     def _record_broken_spell_incident(
             self,

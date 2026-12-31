@@ -7139,6 +7139,10 @@ class Conduit(Cleanable):
             - Not admitted through a transaction (no cleanup strategy exists), so
               a link or grant of the same version that lands between the release
               and the disposal is not ordered against it.
+            - AN INCIDENT FOR EACH CLASS THAT TAKES IT (GitHub #387): once the
+              active version is removed, each class built directly with it, in
+              any Book, gets a `validation_required` incident naming it, with
+              this call's change id; its next passing check resolves it.
             - ONE CHANGE RECORD PER CALL THAT REACHED THE DISPOSAL (0.2.8335,
               patch incidents_and_change_records_2026_12_15): since no transaction
               records it, the call writes its own `ChangeRecord` to the frame's
@@ -7252,7 +7256,9 @@ class Conduit(Cleanable):
             # what the Spellbook then did (cross_object_lock_gaps, 0.2.8231). Between that decision and the
             # disposal the Book hands the version to `release_contracts`, so every contract drops it while it is
             # still live (the owner's order, 2026-10-19: contracts first, then the cleanup).
-            destroyed_index_id = self._spellbook._dispose_spell(spell, release_contracts=ward._emit_spell_disposed)
+            destroyed_index_id = self._spellbook._dispose_spell(
+                spell, release_contracts=ward._emit_spell_disposed, change_id=operation_id,
+            )
             # A destroyed SpellIndex shared by index link must be dropped on its receivers so they
             # do not keep a subscription to a dead index. Its member already left every contract, so no member id.
             if destroyed_index_id is not None:
