@@ -3949,7 +3949,12 @@ class Meld(Cleanable, ABC):
             RuntimeError:
                 If a SpellIndex is found in the local lookup map but
                 the owned spell map does not contain the corresponding
-                spell object.
+                spell object, also once nothing is changing the maps.
+
+        Threading:
+            Takes no lock while the maps agree. A writer takes a spell out before its name, so a name with no spell
+            behind it is read again under the Book lock, which every writer holds: then it is gone, or it has a spell
+            (GitHub #618).
         """
         spell_index = self._lookup_owned_spells.get(lookup_key)
         if spell_index is None:
@@ -3957,10 +3962,16 @@ class Meld(Cleanable, ABC):
 
         result = self._owned_spells.get(spell_index)
         if result is None:
-            raise RuntimeError(
-                f"[MELD] Local SpellIndex {spell_index} resolved for key "
-                f"{lookup_key}, but no spell object found."
-            )
+            with self._spellbook._lock:
+                spell_index = self._lookup_owned_spells.get(lookup_key)
+                if spell_index is None:
+                    return None
+                result = self._owned_spells.get(spell_index)
+                if result is None:
+                    raise RuntimeError(
+                        f"[MELD] Local SpellIndex {spell_index} resolved for key "
+                        f"{lookup_key}, but no spell object found."
+                    )
 
         return result
 
@@ -3988,11 +3999,13 @@ class Meld(Cleanable, ABC):
             RuntimeError:
                 If a contracted lookup map resolves a SpellIndex but:
                   * the spell map does not contain a spell object for
-                     the resolved SpellIndex.
+                     the resolved SpellIndex, also once nothing is changing the maps.
 
         Threading:
-            Takes no lock. The borrowed maps are walked as a one-step copy, so a link or a sever on another thread,
-            which adds or removes a peer's map, can't fail the walk (#589).
+            Takes no lock while the maps agree. The borrowed maps are walked as a one-step copy, so a link or a sever on
+            another thread, which adds or removes a peer's map, can't fail the walk (#589). A writer takes a spell out
+            before its name, so a name with no spell behind it, a loan taken back between the two reads, is read again
+            under the Book lock, which every writer holds (GitHub #618).
         """
         # If contracted lookup maps exist, we expect contracted spell maps
         # to exist as well. We only enforce this when we actually find a hit.
@@ -4006,11 +4019,19 @@ class Meld(Cleanable, ABC):
                 continue
             result = spell_map.get(spell_index)
             if result is None:
-                raise RuntimeError(
-                    f"[MELD] SpellIndex {spell_index} resolved for key "
-                    f"{lookup_key} in conduit '{conduit_id}', but no "
-                    f"spell object found."
-                )
+                with self._spellbook._lock:
+                    lookup_map = self._lookup_contracted_spells.get(conduit_id)
+                    spell_map = self._contracted_spells.get(conduit_id)
+                    spell_index = None if lookup_map is None else lookup_map.get(lookup_key)
+                    if spell_index is None or spell_map is None:
+                        continue
+                    result = spell_map.get(spell_index)
+                    if result is None:
+                        raise RuntimeError(
+                            f"[MELD] SpellIndex {spell_index} resolved for key "
+                            f"{lookup_key} in conduit '{conduit_id}', but no "
+                            f"spell object found."
+                        )
 
             return result
 

@@ -1,7 +1,7 @@
 import threading
 from contextlib import contextmanager, nullcontext
 from functools import partial
-from typing import TYPE_CHECKING, Callable, ContextManager, Dict, Iterator, Set, Optional, List, ClassVar
+from typing import TYPE_CHECKING, Callable, ContextManager, Dict, Iterable, Iterator, Set, Optional, List, ClassVar
 
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.conduit.conduit_state.conduit_state import ConduitState
@@ -1691,6 +1691,46 @@ class ConduitCluster(Cleanable):
         owner_id = owner._id
         for spell in shareables:
             self.add_shared_spell(owner_id, spell.spell_index)
+
+    def _list_late_binds(self, owner_id: str, spells: Iterable[Spell]) -> None:
+        """
+        Internal
+
+        List the cluster spells that a member bound after it joined, as `refresh_shareable_roots` would (GitHub #619).
+
+        The member's links carry such a spell to the others at once, over their switches. This records it, so that
+        `get_shared_spells()` and a saved record name it without a refresh.
+
+        Contract:
+            - Lists those of the given spells that are unique per cluster, and nothing else: a share that was stopped
+              stays stopped.
+            - A cluster that shares everything lists no spells, and one that has ended records nothing.
+
+        Args:
+            owner_id: The member that bound them.
+            spells: The spells it bound.
+
+        Returns:
+            None.
+
+        Raises:
+            Whatever emitting the cluster's record raises.
+
+        Threading:
+            Records under the cluster lock.
+        """
+        if self._cleaned:
+            return
+        with self._lock:
+            if self._cleaned or self.share_everything:
+                return
+            indexes = {
+                spell.spell_index for spell in spells if spell.existence == Existence.unique_per_conduit_cluster
+            }
+            if not indexes:
+                return
+            self.shared_spells.setdefault(owner_id, set()).update(indexes)
+            self._emit_cluster_record()
 
     def refresh_member_shares(self, conduit: Conduit) -> None:
         """

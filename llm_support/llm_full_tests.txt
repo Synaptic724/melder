@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 6ca0737092583d87f9cbca264d9e8f39d4b4ec555bf805f62b711a22f671bfa4
-FILE COUNT: 1414
+SOURCE FINGERPRINT: c7e06c3a84f23cad1b66001ed60b88e1a495899bb4771313d1bc9057b94e051f
+FILE COUNT: 1415
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -11487,7 +11487,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_check_t
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_cluster_shares_by_index_or_by_id.py
-CONTENT SHA256: 48a92a5a865c743b5d1c4111fb931f315f4b91dc2c2fa95f57807bc438c8dad3
+CONTENT SHA256: 0f797e797bbb5a79949714c14e8e7498c32ec1319b773e1d51eb02b584273dbc
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -11503,6 +11503,7 @@ from typing import Any, List, Optional
 
 import pytest
 
+from melder.aether.aetheric_frame.conduit_cloud import ConduitCloud
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.conduit.conduit_ward.contract.borrow_all_way import BorrowAllWay
 from melder.aether.spellbook.bind.spell_index import SpellIndex
@@ -11953,6 +11954,75 @@ def test_a_cluster_spell_bound_after_the_join_follows_a_transfer(force_unshare: 
     assert [spell.spell_id for _, spell in member.get_all_spells_in_contracts(validate=False)[heir.id]] == [late]
     cloud.remove_conduit_from_cluster(member, "team")
     assert member.find_contracted_spell(late) is None
+
+
+def bind_late(team: Team, existence: str = "unique_per_conduit_cluster") -> str:
+    """Bind a new spell on the owner after the join, and return its spell_id."""
+    return team.owner.bind(spell=team.world.make("Later"), existence=existence, permissions="create")
+
+
+def listed(team: Team, spell_id: str, owner: Conduit) -> bool:
+    """Say whether the cluster lists the spell's index for that owner."""
+    index = owner.get_spell_by_spell_id(spell_id).spell_index
+    return index in team.cluster.get_shared_spells().get(owner.id, set())
+
+
+@pytest.mark.parametrize("share_by", BOTH_WAYS)
+def test_a_cluster_spell_bound_after_a_join_is_listed_at_once(share_by: str) -> None:
+    """As a refresh would list it, and lent (#619)."""
+    team = cluster_spells(f"listed-late-{share_by}", share_by)
+
+    late = bind_late(team)
+
+    assert listed(team, late, team.owner)
+    assert team.member.find_contracted_spell(late) is not None
+
+
+@pytest.mark.parametrize("share_everything", [False, True], ids=["another existence", "shares everything"])
+def test_other_late_binds_are_not_listed(share_everything: bool) -> None:
+    """A spell of another existence isn't listed, and a cluster that shares everything lists nothing (#619)."""
+    team = Team(f"unlisted-{share_everything}", share_everything=share_everything)
+
+    late = bind_late(team, "unique_per_conduit_cluster" if share_everything else "unique")
+
+    assert not listed(team, late, team.owner)
+
+
+def test_a_stopped_share_stays_off_the_list_when_another_spell_is_bound() -> None:
+    """Only what was just bound is listed (#619)."""
+    team = cluster_spells("stopped-late", "indexes")
+    team.stop()
+
+    late = bind_late(team)
+
+    assert listed(team, late, team.owner)
+    assert not listed(team, team.first, team.owner)
+
+
+def test_a_cluster_spell_bound_late_is_listed_under_its_new_owner_after_a_transfer() -> None:
+    """The listing moves with the spell (#619)."""
+    team = cluster_spells("moved-listing", "indexes")
+    team.join_late()
+    late = bind_late(team)
+
+    team.owner.transfer_spell_ownership(spell=late, target_conduit=team.late, force_unshare=False)
+
+    assert listed(team, late, team.late)
+    index = team.late.get_spell_by_spell_id(late).spell_index
+    assert index not in team.cluster.get_shared_spells().get(team.owner.id, set())
+
+
+def test_a_late_bind_passes_over_a_cluster_that_was_deleted_meanwhile(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The bind goes through, and the clusters that are still there list it (#619)."""
+    team = cluster_spells("gone-cluster", "indexes")
+    names = ConduitCloud.get_clusters_for_conduit
+    monkeypatch.setattr(
+        ConduitCloud, "get_clusters_for_conduit", lambda cloud, conduit_id: [*names(cloud, conduit_id), "gone"],
+    )
+
+    late = bind_late(team)
+
+    assert listed(team, late, team.owner)
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_cluster_shares_by_index_or_by_id.py
 ================================================================================
@@ -17080,6 +17150,225 @@ def test_leases_and_changes_at_the_same_time_never_miss_the_pool() -> None:
     assert pool.count == pool.idle_count, "nothing is out any more, and every place is counted"
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_managed_consumer_keeps_its_pool.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_meld_beside_a_take_back.py
+CONTENT SHA256: 543aa072ead9e28863f97cb1bd00abf670c61b03b534fd0cc95dd3e7be0e5866
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: a meld beside a loan that is taken back, or beside the cleanup of a conduit's own spell (GitHub #618).
+
+A meld finds a spell in two reads of the Book's maps, name to SpellIndex and SpellIndex to spell, and takes no lock.
+A writer takes the spell out before the name, so a meld between the two found the name and no spell, and raised
+`RuntimeError`. It reads both again with the writers held off now. These tests run the writer between the two reads.
+"""
+from collections.abc import Iterator, Mapping
+from typing import Any, Callable, Optional
+
+import pytest
+
+from melder.aether.conduit.conduit import Conduit
+from tests._linked_roots_support import World, spell_id_of
+from tests._threads_beside_changes_support import Threads, reset_aether
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Give each test an Aether of its own, and leave a fresh one behind."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+def on_a_thread_of_its_own(change: Callable[[], None]) -> None:
+    """
+    Run a change on another thread, and wait until it's done.
+
+    Args:
+        change: The change.
+    """
+    with Threads() as threads:
+        threads.start(change, "the change")
+
+
+class InterruptedMap(dict):
+    """A spell map of a Book that lets a change run before its first read answers, and another one after it."""
+
+    def __init__(
+            self, spells: dict, change: Callable[[], None], after: Optional[Callable[[], None]] = None,
+    ) -> None:
+        """
+        Copy the map that this one takes the place of.
+
+        Args:
+            spells: The Book's map for one lender.
+            change: Runs before the first read.
+            after: Runs once the first read has its answer.
+        """
+        super().__init__(spells)
+        self._change: Callable[[], None] = change
+        self._after: Optional[Callable[[], None]] = after
+        self.interrupted: bool = False
+
+    def get(self, key: Any, default: Any = None) -> Any:
+        """
+        Answer, with the changes run around the first read.
+
+        Args:
+            key: The SpellIndex.
+            default: What to answer when it isn't there.
+
+        Returns:
+            Any: The spell, or the default.
+        """
+        if self.interrupted:
+            return super().get(key, default)
+        self.interrupted = True
+        on_a_thread_of_its_own(self._change)
+        found = super().get(key, default)
+        if self._after is not None:
+            on_a_thread_of_its_own(self._after)
+        return found
+
+
+class InterruptedView(Mapping):
+    """A meld's view of a Book's map that lets a change run before its first read answers."""
+
+    def __init__(self, spells: dict, change: Callable[[], None]) -> None:
+        """
+        Look through to the Book's map, which the writers go on changing.
+
+        Args:
+            spells: The Book's map.
+            change: Runs before the first read.
+        """
+        self._spells: dict = spells
+        self._change: Callable[[], None] = change
+        self.interrupted: bool = False
+
+    def __getitem__(self, key: Any) -> Any:
+        """Read the Book's map."""
+        return self._spells[key]
+
+    def __iter__(self) -> Iterator[Any]:
+        """Walk the Book's map."""
+        return iter(self._spells)
+
+    def __len__(self) -> int:
+        """Count the Book's map."""
+        return len(self._spells)
+
+    def get(self, key: Any, default: Any = None) -> Any:
+        """
+        Answer, with the change run before the first read.
+
+        Args:
+            key: The SpellIndex.
+            default: What to answer when it isn't there.
+
+        Returns:
+            Any: The spell, or the default.
+        """
+        if not self.interrupted:
+            self.interrupted = True
+            on_a_thread_of_its_own(self._change)
+        return self._spells.get(key, default)
+
+
+class Borrowing:
+    """An owner of `Thing` and a root that borrows it over a link of its own."""
+
+    def __init__(self, frame: str) -> None:
+        """
+        Make the two roots, link them and lend `Thing`.
+
+        Args:
+            frame: The world's frame name.
+        """
+        self.world: World = World(frame)
+        self.thing_class: type = self.world.make("Thing")
+        self.owner: Conduit = self.world.root(
+            "owner", {"spell": self.thing_class, "existence": "many", "permissions": "create"},
+        )
+        self.borrower: Conduit = self.world.root("borrower")
+        self.borrower.link(self.owner)
+        self.thing: str = spell_id_of(self.owner, "Thing")
+        self.lend()
+
+    def lend(self) -> None:
+        """Lend `Thing` to the borrower."""
+        self.borrower.add_spell_to_contract(spell_id=self.thing, conduit=self.owner)
+
+    def take_back(self) -> None:
+        """Give `Thing` back, in a link change."""
+        with self.borrower.transaction("link", conduits=[self.borrower, self.owner]):
+            self.borrower.remove_spell_from_contract(spell_id=self.thing, conduit=self.owner)
+
+    def interrupt(self, change: Callable[[], None], after: Optional[Callable[[], None]] = None) -> InterruptedMap:
+        """
+        Run changes around the next read of the borrower's spells of the owner.
+
+        Args:
+            change: Runs before the read.
+            after: Runs after it.
+
+        Returns:
+            InterruptedMap: The map in place, which says whether it was read.
+        """
+        book = self.borrower._spellbook
+        interrupted = InterruptedMap(book._contracted_spells[self.owner.id], change, after)
+        book._contracted_spells[self.owner.id] = interrupted
+        return interrupted
+
+
+def test_a_meld_whose_loan_is_taken_back_between_its_reads_finds_nothing() -> None:
+    """The meld says that the spell isn't there."""
+    borrowing = Borrowing("meld-taken-back")
+    read = borrowing.interrupt(borrowing.take_back)
+
+    with pytest.raises(KeyError, match="No spell found"):
+        borrowing.borrower.meld("Thing")
+
+    assert read.interrupted
+
+
+def test_a_meld_whose_loan_is_taken_back_and_lent_again_between_its_reads_builds_it() -> None:
+    """The read with the writers held off finds the spell that is lent again."""
+    borrowing = Borrowing("meld-lent-again")
+    read = borrowing.interrupt(borrowing.take_back, after=borrowing.lend)
+
+    assert isinstance(borrowing.borrower.meld("Thing"), borrowing.thing_class)
+
+    assert read.interrupted
+
+
+def test_a_meld_whose_own_spell_is_cleaned_up_between_its_reads_finds_nothing() -> None:
+    """The lookup of the conduit's own spells reads again the same way."""
+    world = World("meld-cleaned-up")
+    owner = world.root("owner", {"spell": world.make("Thing"), "existence": "many", "permissions": "create"})
+    thing = spell_id_of(owner, "Thing")
+    meld = owner._meld
+    read = InterruptedView(meld._owned_spells, lambda: owner.cleanup_spell(spell_id=thing))
+    meld._owned_spells = read
+
+    with pytest.raises(KeyError, match="No spell found"):
+        owner.meld("Thing")
+
+    assert read.interrupted
+
+
+def test_a_borrowed_name_with_no_spell_and_no_writer_is_still_an_error() -> None:
+    """Maps that are wrong stay an error: nothing is changing them, so reading again doesn't help."""
+    borrowing = Borrowing("meld-broken-maps")
+    book = borrowing.borrower._spellbook
+    index = borrowing.owner.get_spell_by_spell_id(borrowing.thing).spell_index
+    del book._contracted_spells[borrowing.owner.id][index]
+
+    with pytest.raises(RuntimeError, match="no spell object found"):
+        borrowing.borrower.meld("Thing")
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_meld_beside_a_take_back.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_meld_beside_links.py
@@ -151896,7 +152185,7 @@ END FILE: tests/integration/melder/aether/test_aether_integration_cluster_member
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/aether/test_aether_integration_cluster_sharing_internal.py
-CONTENT SHA256: 3474a231749caa6af3862186a1a8f2a6e71afd9ca23608216b2f85e8f5e0c75d
+CONTENT SHA256: 795b524415d095d2eb94b3372473300d16873299a20f3d7046ca146b41001572
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -151970,9 +152259,9 @@ def _make_configuration(
 def test_aether_share_new_spell_to_clusters_registers_shared_spell() -> None:
     """
     Purpose:
-        Validate _share_new_spell_to_clusters registers new shareables.
+        Validate that a cluster spell bound after the join is registered at once (GitHub #619).
     Contract:
-        - Shareable spell is added to the cluster shared registry.
+        - Shareable spell is added to the cluster shared registry when it is bound, and a refresh keeps it.
     Returns:
         None.
     Raises:
@@ -152007,7 +152296,7 @@ def test_aether_share_new_spell_to_clusters_registers_shared_spell() -> None:
             spell for idx, spell in spellbook._spells.items() if idx.selected_spell_id == shareable_id
         )
         cluster = cloud._get_cluster("cluster-a")
-        assert shareable_spell.spell_index not in cluster.get_shared_spells().get(conduit.id, set())
+        assert shareable_spell.spell_index in cluster.get_shared_spells().get(conduit.id, set())
 
         cloud.refresh_cluster_shares_for_conduit(conduit)
 
@@ -152067,12 +152356,13 @@ def test_aether_share_new_spell_to_clusters_ignores_non_shareable() -> None:
         spellbook.cleanup()
 
 
-def test_aether_refresh_cluster_shares_for_conduit_picks_up_new_shareables() -> None:
+def test_aether_refresh_cluster_shares_for_conduit_lists_a_shareable_again() -> None:
     """
     Purpose:
-        Validate refresh_cluster_shares adds newly bound shareables.
+        Validate refresh_cluster_shares lists a shareable that is off the list.
     Contract:
-        - New shareable spell indexes appear in the shared registry after refresh.
+        - Shareables bound after the join are listed at once (GitHub #619).
+        - One taken off the list appears in the shared registry again after a refresh.
     Returns:
         None.
     Raises:
@@ -152115,7 +152405,8 @@ def test_aether_refresh_cluster_shares_for_conduit_picks_up_new_shareables() -> 
             idx for idx in spellbook._spells.keys() if idx.selected_spell_id == logger_id
         )
         cluster = cloud._get_cluster("cluster-a")
-        assert cluster.get_shared_spells().get(conduit.id, set()) == set()
+        assert cluster.get_shared_spells().get(conduit.id, set()) == {config_index, logger_index}
+        cluster.remove_shared_spell(conduit.id, logger_index)
 
         cloud.refresh_cluster_shares_for_conduit(conduit)
 
@@ -180031,7 +180322,7 @@ END FILE: tests/integration/melder/crystallizer/test_crystallizer_aether_twin_in
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_crystallizer_cluster_sharing_and_recorded_links_integration.py
-CONTENT SHA256: 5b97a05795039282b6b8e1064e60484e8d6de878ac1efb77f0f48b78e603b95e
+CONTENT SHA256: a9cee944f0fff39bdb767a248664f55d02d1fdf59beb05549a3806a2a554f11b
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -180257,6 +180548,26 @@ def test_the_record_holds_how_the_cluster_shares() -> None:
     clusters = recorder._persistence_system.active_profile.capture_whole()["cluster"]
 
     assert [payload["share_by"] for payload in clusters.values()] == ["spell_ids"]
+
+
+def test_a_cluster_spell_bound_after_a_join_is_in_the_saved_record() -> None:
+    """The record lists it under its owner, as the running cluster does (#619)."""
+    recorder = _recorder()
+    owner, member = _root("owner"), _root("member")
+    member.link(owner)
+    cloud = owner.get_conduit_cloud()
+    cloud.create_cluster("team")
+    for conduit in (owner, member):
+        cloud.add_conduit_to_cluster(conduit, "team")
+
+    late = owner.bind(spell=Tool, existence=Existence.unique_per_conduit_cluster, permissions="create")
+
+    index = owner.get_spell_by_spell_id(late).spell_index
+    cluster_id = cloud.get_cluster("team").id
+    record = recorder._persistence_system.active_profile.capture_whole()["cluster"][cluster_id]
+    assert [(entry["owner_conduit_id"], entry["index_id"]) for entry in record["shared_spells"]] == [
+        (owner.id, index.id),
+    ]
 ================================================================================
 END FILE: tests/integration/melder/crystallizer/test_crystallizer_cluster_sharing_and_recorded_links_integration.py
 ================================================================================
@@ -270169,7 +270480,7 @@ END FILE: tests/unit/melder/aether/conduit/meld/test_concrete_meld_subclasses.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/meld/test_meld.py
-CONTENT SHA256: 114cf53c7337ba9ef4e43b03071189a109e1fa861769bea1ce86608c085bbe64
+CONTENT SHA256: c59664f58c3ee93f43bdd9a97594026ddf6dc36b3793e049455f9b5d7a8d6fed
 SOURCE ENCODING: utf-8
 ================================================================================
 """Contract tests for Meld resolution, gating, and activation flow."""
@@ -270726,6 +271037,8 @@ class _SpellbookStub:
         self._contracted_indexes: Dict[str, Any] = {}
         # Borrowed copies held back for a lender's block (#569); a miss reads them.
         self._held_back_contracted_spells: Dict[str, Dict[str, _SpellStub]] = {}
+        # The Book's lock: a lookup reads again under it when a name has no spell behind it (GitHub #618).
+        self._lock: RLock = RLock()
         self._logger = MagicMock()
 
     def _run_resolution_phases_for_target_spell(
@@ -453300,7 +453613,7 @@ END FILE: tests/unit/melder/utilities/data_structures/test_abstract_elastic_pool
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/utilities/data_structures/weak_data_structures/test_weak_concurrent_dict.py
-CONTENT SHA256: d16a7ea370c56712e15de2d0191e4a3210ac430a09f589fb9e35d198d7aa8bde
+CONTENT SHA256: c1e006af6e14810b5fbe83aa00f42575d98cfac8b83cd9b28e04887794388582
 SOURCE ENCODING: utf-8
 ================================================================================
 import gc
@@ -453832,7 +454145,9 @@ def test_concurrent_auto_prune_heavy() -> None:
     """
     Churn threads insert, drop and count entries under forced GC while the dict auto-prunes, and every thread must
     finish without an error. A thread that died on "dictionary changed size during iteration" used to show only as a
-    warning (GitHub #209, note 7810393574); its error is now captured and asserted.
+    warning (GitHub #209, note 7810393574); its error is now captured and asserted. The threads force fifty full
+    collections, which a large test process on a slow runner takes long over, so each is given up to a minute: long
+    enough for a slow machine, and a hang is still caught (GitHub #618).
     """
     keep = []
     d = WeakConcurrentDict(auto_prune=True)
@@ -453857,7 +454172,7 @@ def test_concurrent_auto_prune_heavy() -> None:
 
     threads = [threading.Thread(target=churn, args=(i,)) for i in range(5)]
     for t in threads: t.start()
-    for t in threads: t.join(timeout=5)
+    for t in threads: t.join(timeout=60)
     # Dictionary should remain usable
     len(d)
     assert errors == []

@@ -552,6 +552,8 @@ class _SpellbookStub:
         self._contracted_indexes: Dict[str, Any] = {}
         # Borrowed copies held back for a lender's block (#569); a miss reads them.
         self._held_back_contracted_spells: Dict[str, Dict[str, _SpellStub]] = {}
+        # The Book's lock: a lookup reads again under it when a name has no spell behind it (GitHub #618).
+        self._lock: RLock = RLock()
         self._logger = MagicMock()
 
     def _run_resolution_phases_for_target_spell(

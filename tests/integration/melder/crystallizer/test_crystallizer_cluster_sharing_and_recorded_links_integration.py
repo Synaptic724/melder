@@ -221,3 +221,23 @@ def test_the_record_holds_how_the_cluster_shares() -> None:
     clusters = recorder._persistence_system.active_profile.capture_whole()["cluster"]
 
     assert [payload["share_by"] for payload in clusters.values()] == ["spell_ids"]
+
+
+def test_a_cluster_spell_bound_after_a_join_is_in_the_saved_record() -> None:
+    """The record lists it under its owner, as the running cluster does (#619)."""
+    recorder = _recorder()
+    owner, member = _root("owner"), _root("member")
+    member.link(owner)
+    cloud = owner.get_conduit_cloud()
+    cloud.create_cluster("team")
+    for conduit in (owner, member):
+        cloud.add_conduit_to_cluster(conduit, "team")
+
+    late = owner.bind(spell=Tool, existence=Existence.unique_per_conduit_cluster, permissions="create")
+
+    index = owner.get_spell_by_spell_id(late).spell_index
+    cluster_id = cloud.get_cluster("team").id
+    record = recorder._persistence_system.active_profile.capture_whole()["cluster"][cluster_id]
+    assert [(entry["owner_conduit_id"], entry["index_id"]) for entry in record["shared_spells"]] == [
+        (owner.id, index.id),
+    ]

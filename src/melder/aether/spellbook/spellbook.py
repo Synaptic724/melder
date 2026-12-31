@@ -7116,7 +7116,8 @@ class Spellbook(Cleanable):
         """
         Internal
 
-        Lend the window's late binds to every conduit that borrows all from this Book's conduit (#565).
+        Lend the window's late binds to every conduit that borrows all from this Book's conduit (#565), and list the
+        cluster spells among them in the conduit's clusters (GitHub #619).
 
         Args:
             window: The record of the committed window.
@@ -7125,14 +7126,24 @@ class Spellbook(Cleanable):
             list[str]: The loans that failed (`ConduitWard._lend_to_borrowers_of_all`); [] without a conduit.
 
         Threading:
-            Runs on the window's thread after its claims are released, with no Book lock held while lending.
+            Runs on the window's thread after its claims are released, with no Book lock held while listing and
+            lending.
         """
         if self._conduit is None:
             return []
         late_bound = self._committed_late_binds(window)
         if not late_bound:
             return []
-        return self._get_required_conduit_surface()._conduit_ward._lend_to_borrowers_of_all(late_bound)
+        conduit = self._get_required_conduit_surface()
+        cloud = conduit.get_conduit_cloud()
+        for cluster_name in cloud.get_clusters_for_conduit(conduit._id):
+            try:
+                cluster = cloud.get_cluster(cluster_name)
+            except ValueError:
+                # Deleted since it was named: there is nothing to list in it.
+                continue
+            cluster._list_late_binds(conduit._id, late_bound)
+        return conduit._conduit_ward._lend_to_borrowers_of_all(late_bound)
 
     @staticmethod
     def _refused_loans_line(refused: list[str]) -> str:

@@ -1,4 +1,4 @@
-# Melder 0.2.8414
+# Melder 0.2.8415
 
 **Unreleased**
 
@@ -59,7 +59,8 @@ cloud.create_cluster("pinned", share_by="spell_ids")  # members keep the version
 
 - **What a cluster shares by itself** (its members' `unique_per_conduit_cluster` spells, or everything) carries every
   change in either setting: a new version, a later bind, a block, a transfer. Until now a later bind or version of a
-  cluster spell reached the members only after a refresh.
+  cluster spell reached the members only after a refresh. A later bind is also listed by `get_shared_spells()`, and
+  saved, at once (GitHub issue #619).
 - **A spell shared by hand** (`add_and_share_spell`) follows its index too, for members there and for later joiners.
 - **A class shared without its parts** reaches the members that are there, alone. Until now they got nothing (GitHub
   issue #610).
@@ -1387,6 +1388,10 @@ links. While another thread linked or cut a link of the same conduit, that could
 size during iteration`; in a trial of 3,000 links and cuts beside melds, it did 170 times (GitHub issue #589). A meld
 that has found its spell once doesn't look again, and its time is unchanged.
 
+A meld could also raise `RuntimeError: ... no spell object found` when another thread took a loan back, or cleaned up
+the conduit's own spell, in the middle of the lookup. It now finds the spell, or raises `KeyError` as for any spell that
+isn't there (GitHub issue #618).
+
 ## A refused meld names every missing input at once
 
 A class without dependencies that lacked both an input that nothing provides and a definition-only one was told of
@@ -1585,4 +1590,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy`, `ValidateTransactionStrategy`
 a cluster's `ClusterSwitch` and the Crystallizer's `RecordedPathRule` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8414.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8415.

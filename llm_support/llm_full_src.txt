@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 1b775d2cbcdf3f05a48def3379057e9eed03e6d5b68d11ece6f06607e8689fe1
+SOURCE FINGERPRINT: 36b8f5db847eafbf2ecd554488f7d47726e48c453629b60bd6bc516888d302f5
 FILE COUNT: 611
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 92d52925b1387b53c53fc5a055fe123b60f6b0fa971ba22cf199e5248753792f
+CONTENT SHA256: 545fa074514606125c603444edd2b23e951197ef5e8c566c535d38839d253c5b
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8414"
+__version__ = "0.2.8415"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -60644,13 +60644,13 @@ END FILE: src/melder/aether/conduit/conduit.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_cluster.py
-CONTENT SHA256: 29e69c26e00f985bc793fa9fb2bb99a9cd9f7e7e124797ffc2a74cf9c5d2abb3
+CONTENT SHA256: d40a9cda9a0294d51af7dedb6311677d1b79c50c01b510d442f683850be0be3b
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
 from contextlib import contextmanager, nullcontext
 from functools import partial
-from typing import TYPE_CHECKING, Callable, ContextManager, Dict, Iterator, Set, Optional, List, ClassVar
+from typing import TYPE_CHECKING, Callable, ContextManager, Dict, Iterable, Iterator, Set, Optional, List, ClassVar
 
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.conduit.conduit_state.conduit_state import ConduitState
@@ -62340,6 +62340,46 @@ class ConduitCluster(Cleanable):
         owner_id = owner._id
         for spell in shareables:
             self.add_shared_spell(owner_id, spell.spell_index)
+
+    def _list_late_binds(self, owner_id: str, spells: Iterable[Spell]) -> None:
+        """
+        Internal
+
+        List the cluster spells that a member bound after it joined, as `refresh_shareable_roots` would (GitHub #619).
+
+        The member's links carry such a spell to the others at once, over their switches. This records it, so that
+        `get_shared_spells()` and a saved record name it without a refresh.
+
+        Contract:
+            - Lists those of the given spells that are unique per cluster, and nothing else: a share that was stopped
+              stays stopped.
+            - A cluster that shares everything lists no spells, and one that has ended records nothing.
+
+        Args:
+            owner_id: The member that bound them.
+            spells: The spells it bound.
+
+        Returns:
+            None.
+
+        Raises:
+            Whatever emitting the cluster's record raises.
+
+        Threading:
+            Records under the cluster lock.
+        """
+        if self._cleaned:
+            return
+        with self._lock:
+            if self._cleaned or self.share_everything:
+                return
+            indexes = {
+                spell.spell_index for spell in spells if spell.existence == Existence.unique_per_conduit_cluster
+            }
+            if not indexes:
+                return
+            self.shared_spells.setdefault(owner_id, set()).update(indexes)
+            self._emit_cluster_record()
 
     def refresh_member_shares(self, conduit: Conduit) -> None:
         """
@@ -83253,7 +83293,7 @@ END FILE: src/melder/aether/conduit/meld/creation_context/creation_context_rebui
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/meld.py
-CONTENT SHA256: 0476511beee3b56bc1aa58d60d29767746b4333112c8b8ebbc2428dce9816664
+CONTENT SHA256: da39a81e6fc3a412b5620d89a56ff805287256b5121e04a6b91b136d1c4f9b6a
 SOURCE ENCODING: utf-8
 ================================================================================
 from abc import ABC, abstractmethod
@@ -87207,7 +87247,12 @@ class Meld(Cleanable, ABC):
             RuntimeError:
                 If a SpellIndex is found in the local lookup map but
                 the owned spell map does not contain the corresponding
-                spell object.
+                spell object, also once nothing is changing the maps.
+
+        Threading:
+            Takes no lock while the maps agree. A writer takes a spell out before its name, so a name with no spell
+            behind it is read again under the Book lock, which every writer holds: then it is gone, or it has a spell
+            (GitHub #618).
         """
         spell_index = self._lookup_owned_spells.get(lookup_key)
         if spell_index is None:
@@ -87215,10 +87260,16 @@ class Meld(Cleanable, ABC):
 
         result = self._owned_spells.get(spell_index)
         if result is None:
-            raise RuntimeError(
-                f"[MELD] Local SpellIndex {spell_index} resolved for key "
-                f"{lookup_key}, but no spell object found."
-            )
+            with self._spellbook._lock:
+                spell_index = self._lookup_owned_spells.get(lookup_key)
+                if spell_index is None:
+                    return None
+                result = self._owned_spells.get(spell_index)
+                if result is None:
+                    raise RuntimeError(
+                        f"[MELD] Local SpellIndex {spell_index} resolved for key "
+                        f"{lookup_key}, but no spell object found."
+                    )
 
         return result
 
@@ -87246,11 +87297,13 @@ class Meld(Cleanable, ABC):
             RuntimeError:
                 If a contracted lookup map resolves a SpellIndex but:
                   * the spell map does not contain a spell object for
-                     the resolved SpellIndex.
+                     the resolved SpellIndex, also once nothing is changing the maps.
 
         Threading:
-            Takes no lock. The borrowed maps are walked as a one-step copy, so a link or a sever on another thread,
-            which adds or removes a peer's map, can't fail the walk (#589).
+            Takes no lock while the maps agree. The borrowed maps are walked as a one-step copy, so a link or a sever on
+            another thread, which adds or removes a peer's map, can't fail the walk (#589). A writer takes a spell out
+            before its name, so a name with no spell behind it, a loan taken back between the two reads, is read again
+            under the Book lock, which every writer holds (GitHub #618).
         """
         # If contracted lookup maps exist, we expect contracted spell maps
         # to exist as well. We only enforce this when we actually find a hit.
@@ -87264,11 +87317,19 @@ class Meld(Cleanable, ABC):
                 continue
             result = spell_map.get(spell_index)
             if result is None:
-                raise RuntimeError(
-                    f"[MELD] SpellIndex {spell_index} resolved for key "
-                    f"{lookup_key} in conduit '{conduit_id}', but no "
-                    f"spell object found."
-                )
+                with self._spellbook._lock:
+                    lookup_map = self._lookup_contracted_spells.get(conduit_id)
+                    spell_map = self._contracted_spells.get(conduit_id)
+                    spell_index = None if lookup_map is None else lookup_map.get(lookup_key)
+                    if spell_index is None or spell_map is None:
+                        continue
+                    result = spell_map.get(spell_index)
+                    if result is None:
+                        raise RuntimeError(
+                            f"[MELD] SpellIndex {spell_index} resolved for key "
+                            f"{lookup_key} in conduit '{conduit_id}', but no "
+                            f"spell object found."
+                        )
 
             return result
 
@@ -158371,7 +158432,7 @@ END FILE: src/melder/aether/spellbook/spellbinder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook.py
-CONTENT SHA256: c07a99763489bc9c1edbf0d1b377e6cb7ccf5415ca69cab10213a931b7e1f4ed
+CONTENT SHA256: 51828b2f52aa2812140e8965543818664f09de480ac1b0452148bd9814c8db22
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -165492,7 +165553,8 @@ class Spellbook(Cleanable):
         """
         Internal
 
-        Lend the window's late binds to every conduit that borrows all from this Book's conduit (#565).
+        Lend the window's late binds to every conduit that borrows all from this Book's conduit (#565), and list the
+        cluster spells among them in the conduit's clusters (GitHub #619).
 
         Args:
             window: The record of the committed window.
@@ -165501,14 +165563,24 @@ class Spellbook(Cleanable):
             list[str]: The loans that failed (`ConduitWard._lend_to_borrowers_of_all`); [] without a conduit.
 
         Threading:
-            Runs on the window's thread after its claims are released, with no Book lock held while lending.
+            Runs on the window's thread after its claims are released, with no Book lock held while listing and
+            lending.
         """
         if self._conduit is None:
             return []
         late_bound = self._committed_late_binds(window)
         if not late_bound:
             return []
-        return self._get_required_conduit_surface()._conduit_ward._lend_to_borrowers_of_all(late_bound)
+        conduit = self._get_required_conduit_surface()
+        cloud = conduit.get_conduit_cloud()
+        for cluster_name in cloud.get_clusters_for_conduit(conduit._id):
+            try:
+                cluster = cloud.get_cluster(cluster_name)
+            except ValueError:
+                # Deleted since it was named: there is nothing to list in it.
+                continue
+            cluster._list_late_binds(conduit._id, late_bound)
+        return conduit._conduit_ward._lend_to_borrowers_of_all(late_bound)
 
     @staticmethod
     def _refused_loans_line(refused: list[str]) -> str:

@@ -11,6 +11,7 @@ from typing import Any, List, Optional
 
 import pytest
 
+from melder.aether.aetheric_frame.conduit_cloud import ConduitCloud
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.conduit.conduit_ward.contract.borrow_all_way import BorrowAllWay
 from melder.aether.spellbook.bind.spell_index import SpellIndex
@@ -461,3 +462,72 @@ def test_a_cluster_spell_bound_after_the_join_follows_a_transfer(force_unshare: 
     assert [spell.spell_id for _, spell in member.get_all_spells_in_contracts(validate=False)[heir.id]] == [late]
     cloud.remove_conduit_from_cluster(member, "team")
     assert member.find_contracted_spell(late) is None
+
+
+def bind_late(team: Team, existence: str = "unique_per_conduit_cluster") -> str:
+    """Bind a new spell on the owner after the join, and return its spell_id."""
+    return team.owner.bind(spell=team.world.make("Later"), existence=existence, permissions="create")
+
+
+def listed(team: Team, spell_id: str, owner: Conduit) -> bool:
+    """Say whether the cluster lists the spell's index for that owner."""
+    index = owner.get_spell_by_spell_id(spell_id).spell_index
+    return index in team.cluster.get_shared_spells().get(owner.id, set())
+
+
+@pytest.mark.parametrize("share_by", BOTH_WAYS)
+def test_a_cluster_spell_bound_after_a_join_is_listed_at_once(share_by: str) -> None:
+    """As a refresh would list it, and lent (#619)."""
+    team = cluster_spells(f"listed-late-{share_by}", share_by)
+
+    late = bind_late(team)
+
+    assert listed(team, late, team.owner)
+    assert team.member.find_contracted_spell(late) is not None
+
+
+@pytest.mark.parametrize("share_everything", [False, True], ids=["another existence", "shares everything"])
+def test_other_late_binds_are_not_listed(share_everything: bool) -> None:
+    """A spell of another existence isn't listed, and a cluster that shares everything lists nothing (#619)."""
+    team = Team(f"unlisted-{share_everything}", share_everything=share_everything)
+
+    late = bind_late(team, "unique_per_conduit_cluster" if share_everything else "unique")
+
+    assert not listed(team, late, team.owner)
+
+
+def test_a_stopped_share_stays_off_the_list_when_another_spell_is_bound() -> None:
+    """Only what was just bound is listed (#619)."""
+    team = cluster_spells("stopped-late", "indexes")
+    team.stop()
+
+    late = bind_late(team)
+
+    assert listed(team, late, team.owner)
+    assert not listed(team, team.first, team.owner)
+
+
+def test_a_cluster_spell_bound_late_is_listed_under_its_new_owner_after_a_transfer() -> None:
+    """The listing moves with the spell (#619)."""
+    team = cluster_spells("moved-listing", "indexes")
+    team.join_late()
+    late = bind_late(team)
+
+    team.owner.transfer_spell_ownership(spell=late, target_conduit=team.late, force_unshare=False)
+
+    assert listed(team, late, team.late)
+    index = team.late.get_spell_by_spell_id(late).spell_index
+    assert index not in team.cluster.get_shared_spells().get(team.owner.id, set())
+
+
+def test_a_late_bind_passes_over_a_cluster_that_was_deleted_meanwhile(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The bind goes through, and the clusters that are still there list it (#619)."""
+    team = cluster_spells("gone-cluster", "indexes")
+    names = ConduitCloud.get_clusters_for_conduit
+    monkeypatch.setattr(
+        ConduitCloud, "get_clusters_for_conduit", lambda cloud, conduit_id: [*names(cloud, conduit_id), "gone"],
+    )
+
+    late = bind_late(team)
+
+    assert listed(team, late, team.owner)

@@ -527,7 +527,9 @@ def test_concurrent_auto_prune_heavy() -> None:
     """
     Churn threads insert, drop and count entries under forced GC while the dict auto-prunes, and every thread must
     finish without an error. A thread that died on "dictionary changed size during iteration" used to show only as a
-    warning (GitHub #209, note 7810393574); its error is now captured and asserted.
+    warning (GitHub #209, note 7810393574); its error is now captured and asserted. The threads force fifty full
+    collections, which a large test process on a slow runner takes long over, so each is given up to a minute: long
+    enough for a slow machine, and a hang is still caught (GitHub #618).
     """
     keep = []
     d = WeakConcurrentDict(auto_prune=True)
@@ -552,7 +554,7 @@ def test_concurrent_auto_prune_heavy() -> None:
 
     threads = [threading.Thread(target=churn, args=(i,)) for i in range(5)]
     for t in threads: t.start()
-    for t in threads: t.join(timeout=5)
+    for t in threads: t.join(timeout=60)
     # Dictionary should remain usable
     len(d)
     assert errors == []
