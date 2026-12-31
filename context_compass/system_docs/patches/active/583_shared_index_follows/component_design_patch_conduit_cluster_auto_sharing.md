@@ -35,6 +35,9 @@ against the rule, and one that joins after the notch gets the new version.
 A cluster without share-everything doesn't carry a notch or a later bind of its cluster spells today (melder_1, run on
 0.2.8408).
 
+**A plain borrow** outside a cluster, handed the spell or its id, keeps that version; only a borrow by index follows
+(the owner, 2026-12-31). No change.
+
 **Stays:** the call that shares a spell. The permissions, the blocks, the leader. Nothing on the meld path.
 
 ## Its checks
