@@ -2,13 +2,13 @@
   "corpora": {
     "other": {
       "bundle": {
-        "bytes": 4138962,
-        "lines": 88841,
+        "bytes": 4139814,
+        "lines": 88859,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "f878014e45b75908a83959e048787d2339e77834827b06467a61723ef026744f"
+        "sha256": "31b3ec3cf871c39d6a1694a17f3895ab96a08228adba972b0fe6efa70b261896"
       },
-      "content_bytes": 3888979,
-      "content_lines": 85251,
+      "content_bytes": 3889831,
+      "content_lines": 85269,
       "file_count": 448,
       "files": {
         ".gitattributes": {
@@ -2274,9 +2274,9 @@
           "source_encoding": "utf-8"
         },
         "docs/intermediate/configuration.md": {
-          "content_bytes": 4250,
-          "content_lines": 89,
-          "content_sha256": "4674c223dbc5f488033fd4fcf6a50d6281288a63ae815289561ffb411c8724c8",
+          "content_bytes": 4921,
+          "content_lines": 106,
+          "content_sha256": "7eae4ddab53c0b119eaeff51158459e64610356960e8974010b3b8dade731ac3",
           "source_encoding": "utf-8"
         },
         "docs/intermediate/connected-subsystems.md": {
@@ -2376,9 +2376,9 @@
           "source_encoding": "utf-8"
         },
         "docs/reference/troubleshooting.md": {
-          "content_bytes": 4383,
-          "content_lines": 36,
-          "content_sha256": "b88a241dee0a878b8ba57da561ad1d95364207fa2e6d03b3c9f8c177582e9cd4",
+          "content_bytes": 4564,
+          "content_lines": 37,
+          "content_sha256": "885cf4d33f7392c7f5ed0f3db37d9ec1846716a83ff0cd3cf29727e07569a011",
           "source_encoding": "utf-8"
         },
         "docs/requirements.txt": {
@@ -2704,9 +2704,9 @@
         "bytes": 75618,
         "lines": 470,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "c62061cb476f101252c6f46be7c7e4b87d805f711da4b73c41ec7c092eb0b5a8"
+        "sha256": "9439df67ae3fc344052caa631926d17e14cf4cbd6acb09646bfcc58062f126d2"
       },
-      "source_fingerprint": "816fdfd9927f2239554356ba94116663cf7a3c5abc9bb77a1735e09bb57d47c7"
+      "source_fingerprint": "43a308a71617d92684ce702e417d589afc8ac742a1468e37950bb8f2628fb790"
     },
     "src": {
       "bundle": {
