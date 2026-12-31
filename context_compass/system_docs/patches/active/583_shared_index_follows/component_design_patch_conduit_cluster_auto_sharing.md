@@ -35,6 +35,21 @@ against the rule, and one that joins after the notch gets the new version.
 A cluster without share-everything doesn't carry a notch or a later bind of its cluster spells today (melder_1, run on
 0.2.8408).
 
+**The rule, in one sentence** (*proposed*, melder_architect, 2026-12-31): a cluster only adds its own loans on top of
+what a member holds, and leaving takes off only those. There is no state to save or restore, because what the member
+asked for is never changed.
+
+Run on 2026-12-31 on a cluster that shares everything (the member holds it, the owner notches to V2 while it's in):
+
+| Before joining | As a member | After leaving |
+| --- | --- | --- |
+| Nothing | Melds V2 | Holds nothing |
+| V1 by id | Melds V2 | Holds V1 only; refused until the owner is back on V1 or V2 is borrowed |
+| V1 by index | Melds V2 | Still follows, melds V2 |
+| V1 by id, `read` | Melds V2 | Holds V1 only, `read` again |
+
+Leaving restores what can be borrowed, not what was built: stored objects stay (D98), and so does a `link()` (D97).
+
 **How it's kept** (the owner's direction, 2026-12-31: copy the mechanics of borrow all, with low overhead; the
 details are melder_architect's):
 
