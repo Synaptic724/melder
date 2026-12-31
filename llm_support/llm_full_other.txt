@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 4dbd02ae624a1940141db951838ba488e7a653a6561d1654d82a26971e95f1bc
+SOURCE FINGERPRINT: 955625c06af850b196dd6c5537ac26ebb61df82fd7296ccdd2b897997237d26a
 FILE COUNT: 449
 
 ================================================================================
@@ -80323,7 +80323,7 @@ END FILE: docs/tools/site_model.py
 ================================================================================
 ================================================================================
 BEGIN FILE: new_tickets/full_lifecycle_investigation/00_EPIC_full_runtime_evolution_workspace_and_bytecode_investigation.md
-CONTENT SHA256: f1971542debaa43c7e23f7068a247f005a75c5dcb6d80353328ccb6ec065aaf9
+CONTENT SHA256: 56841878a8a8788939b05b12af93c1aaf447b20e0418aaf2a5bc11c9bc19a4e5
 SOURCE ENCODING: utf-8
 ================================================================================
 # Epic: Holistic Melder Runtime Lifecycle Investigation — Scoped Modules, Module Spells & `ModuleCrystal`, Grouped Notch Transactions, Nexus Room Parity, Workspace Scan/Emit, and Pure-Bytecode Execution
@@ -80360,7 +80360,7 @@ SOURCE ENCODING: utf-8
 
 Melder `0.2.8316` already has an extraordinarily strong core Dependency Graph Runtime (DGR), persistence chain, diff/synthesis engine, and room architecture (`Aether`, `Spellbook`, `Conduit`, `SpellCodeDigest`, `TransactionMediator`, `Crystallizer` checkpoints + named Formations + `ExternalPersistenceManager`, `MutationResearch` + `StructuralSynthesizer`, `Nexus` + `Rift` + `CommandCatalog` + `RiftMemorySystem` + `FrameViewer` + `Workstation`, and `ProtocolCrafter`).
 
-However, when we walked step-by-step through what actually happens when a team—or an external caller/actor system (`MelderOps` / LangGraph / CLI / CI) coupled to Melder—tries to build, evolve, test, emit, ship, and hot-patch real library-backed Python applications from A to Z on `Python 3.14t`, **critical cross-layer gaps emerged across the entire stack** (not just file I/O, and not just one subsystem):
+However, when we walked step-by-step through what actually happens when a team—or an external caller/actor system (LangGraph / CLI / CI) coupled to Melder—tries to build, evolve, test, emit, ship, and hot-patch real library-backed Python applications from A to Z on `Python 3.14t`, **critical cross-layer gaps emerged across the entire stack** (not just file I/O, and not just one subsystem):
 
 1. **Process-Global `sys.modules` & `importlib` Isolation Gap (`Aether`):**
    - Python's `sys.modules` and `SyntheticModule._registered_modules_by_name` are single process-wide dictionaries. Concurrent Rifts or multiple Frames authoring/evolving `payments.checkout` trample each other and Userland on `3.14t`, while bypassing `sys.modules` breaks `@dataclass`, `pydantic`, `typing.get_type_hints()`, `inspect`, and tracebacks.
@@ -80388,7 +80388,7 @@ However, when we walked step-by-step through what actually happens when a team�
 
 1. **Guardrail 1 — Melder Is NOT Responsible for Agents, Actors, Prompts, Task Leasing, or Orchestration:**
    - Melder owns code representation, module/spell isolation, DI compilation/resolution, atomic promotion transactions, custody/persistence, and deterministic workspace/bytecode I/O—exposed via clean Python APIs and `Nexus` `CommandCatalog` rooms.
-   - Actor systems (`MelderOps`, LangGraph, etc.), multi-agent module/class leasing, external test/lint execution (`pytest`, `pyright`, `ruff`), `uv` environment installs, DB schema migrations, and external Cypher graph databases sit **outside** Melder and consume its clean interfaces.
+   - Actor systems (LangGraph, etc.), multi-agent module/class leasing, external test/lint execution (`pytest`, `pyright`, `ruff`), `uv` environment installs, DB schema migrations, and external Cypher graph databases sit **outside** Melder and consume its clean interfaces.
 2. **Guardrail 2 — "Structure Is the Contract" (`context_compass/system_docs/src_architecture.md:28-56`, Owner Ruling 2026-10-14):**
    - Melder is **not** a traditional DI container that owns, mutates, or forcefully evicts/destroys live user instances on `notch_spell`.
    - `Creations` keys cached slots by `store_key = <spell_id>:<binding_hash>`. An `Existence.unique` spell intentionally supports **one live singleton per version** simultaneously. Notching moves `SpellIndex.selected_spell_id` forward; linked borrowers rebuild at their next `meld()`; existing `v1` instances remain untouched until callers explicitly clean/purge them. Never propose magical `__melder_adopt__(old_obj)` state-migration hooks or automatic destruction of in-use `v1` objects.
@@ -80488,7 +80488,7 @@ END FILE: new_tickets/full_lifecycle_investigation/00_EPIC_full_runtime_evolutio
 ================================================================================
 ================================================================================
 BEGIN FILE: new_tickets/full_lifecycle_investigation/01_EXPLORATION_STYLE_1_greenfield_in_memory_to_project_or_formation.md
-CONTENT SHA256: 079078796049af02b5e67e95a9d42ab97ec9252a1d3b9bc1655e8bdea4796faa
+CONTENT SHA256: 5346af6ff1a8ff6b4602ff1888b88748fedd9005bb290b42607ab59f874435f7
 SOURCE ENCODING: utf-8
 ================================================================================
 # Exploratory Style 1: Greenfield In-Memory Build (`0` Files on Disk) -> Live Running World -> Scratch External Tooling -> Sealed Formation or Brand-New Project Scaffold
@@ -80501,7 +80501,7 @@ SOURCE ENCODING: utf-8
 
 ## 1. What Style 1 Is & Why We Explored It
 
-In **Exploratory Style 1**, development starts at `t = 0` inside a live `Python 3.14t` process with **zero application files on disk**. A caller (human developer, CLI, or external actor system such as `MelderOps` driving `Nexus` -> `Rift` rooms or Melder's Python API directly) constructs a complete, multi-package, third-party-library-backed application **purely in RAM**, runs and evolves it live across multiple versions, validates candidates both in-process and with external OS tools (`pyright`, `mypy`, `ruff`, `pytest`), and then exits through either (or both!) of two paths:
+In **Exploratory Style 1**, development starts at `t = 0` inside a live `Python 3.14t` process with **zero application files on disk**. A caller (human developer, CLI, or external actor system driving `Nexus` -> `Rift` rooms or Melder's Python API directly) constructs a complete, multi-package, third-party-library-backed application **purely in RAM**, runs and evolves it live across multiple versions, validates candidates both in-process and with external OS tools (`pyright`, `mypy`, `ruff`, `pytest`), and then exits through either (or both!) of two paths:
 
 - **Exit Path 1A — Pure Runtime / Sealed Formation Custody (Zero `.py` Repo Ever):**
   Store the Frame + `ModuleCrystal`s + `SpellCrystal`s + `EntrypointSpec` as a named Formation via `AssetManagementSystem.store_formation` + `ExternalPersistenceManager` (Postgres/S3/SQLite), and boot worker pods directly via `CrystallizerBootstrap` + `EntrypointSpec` (`python -m melder run --profile payments_prod`).
@@ -81120,7 +81120,7 @@ END FILE: new_tickets/full_lifecycle_investigation/06_INVESTIGATION_grouped_notc
 ================================================================================
 ================================================================================
 BEGIN FILE: new_tickets/full_lifecycle_investigation/07_INVESTIGATION_same_module_concurrency_synthesizer_and_name_collisions.md
-CONTENT SHA256: 1ea07be5858116e09d42c71ae1440cf9015abaedb63ce8addb3c4af20453ca69
+CONTENT SHA256: 81b0562f72a56acd11741378bc0e3f109a5a3fd2d5d1a7831875badab359e2b1
 SOURCE ENCODING: utf-8
 ================================================================================
 # Investigation 07: Same-Module Multi-Caller Concurrency, `StructuralSynthesizer` `<module_body>` Imports, and All 4 Class/`Protocol`/Module Name Collision Mechanisms
@@ -81150,7 +81150,7 @@ flowchart TD
 
     B --> B1["While Drafting: Isolated in Rifts + Separate ResearchLanes from spell_0"]
     B1 --> B2["Caller 1 promotes spell_1 -> Caller 2 hits ResearchSet._join_locked:\nRaises RuntimeError: Divergent join"]
-    B2 --> B3["External Coordinator (MelderOps / Human) Chooses:\n1. Winner supersedes (force=True), OR\n2. Reconcile via part_diff + stage_ancestry([spell_1, spell_2]) -> spell_3"]
+    B2 --> B3["External Coordinator (actor system / Human) Chooses:\n1. Winner supersedes (force=True), OR\n2. Reconcile via part_diff + stage_ancestry([spell_1, spell_2]) -> spell_3"]
 ```
 
 ### 1.1 Case A — Disjoint Classes in One Module (`CheckoutService` vs. `RefundService`) & The `<module_body>` Import Gap
@@ -81168,11 +81168,11 @@ flowchart TD
 1. **Why Intra-Class Method Auto-Splicing Must NEVER Be Added:**
    - `PartDiffStrategy` (`line 28`) explicitly states: *"methods ride their class's text — the class IS the part."* Auto-merging Caller 1's edited `__init__` / `charge()` with Caller 2's edited `refund()` silently corrupts `self._state` and `__slots__` invariants.
 2. **Divergence Detection Is Already Built:**
-   - When Caller 1 promotes `spell_1` first and Caller 2 attempts to join its lane (still anchored at `spell_0`), [`ResearchSet._join_locked`](../../src/melder/mutation_research/research_set/research_set.py) (`lines 2244–2257`) raises `RuntimeError: Divergent join`, giving external coordinators (`MelderOps` or human developers) two explicit, clean paths:
+   - When Caller 1 promotes `spell_1` first and Caller 2 attempts to join its lane (still anchored at `spell_0`), [`ResearchSet._join_locked`](../../src/melder/mutation_research/research_set/research_set.py) (`lines 2244–2257`) raises `RuntimeError: Divergent join`, giving external coordinators (actor systems or human developers) two explicit, clean paths:
      - **Path 1 (Competitive A/B Tournament):** Evaluator promotes the winning candidate with `force=True`.
      - **Path 2 (Cooperative Reconciliation):** Reconciler reads `MutationResearch.part_diff(left=spell_1, right=spell_2, part_name="CheckoutService")` (`mutation_research.py:2621-2738`), authors `CheckoutService@v3`, calls `stage_ancestry([spell_1, spell_2])` (minting a multi-parent `ResearchNode`), and promotes via `PROMOTE_GROUP`.
 
-*(Note on Guardrail 1 — Keeping Git Out of Melder: Cooperative task leasing—such as Stage 1 "1 actor leases 1 module", Stage 2 "1 commit actor per module serializes part-scoped packets", or Stage 3 "competitive A/B lanes"—lives 100% outside Melder in `MelderOps`!)*
+*(Note on Guardrail 1 — Keeping Git Out of Melder: Cooperative task leasing—such as Stage 1 "1 actor leases 1 module", Stage 2 "1 commit actor per module serializes part-scoped packets", or Stage 3 "competitive A/B lanes"—lives 100% outside Melder, in the external actor layer!)*
 
 ---
 
@@ -81223,7 +81223,7 @@ END FILE: new_tickets/full_lifecycle_investigation/07_INVESTIGATION_same_module_
 ================================================================================
 ================================================================================
 BEGIN FILE: new_tickets/full_lifecycle_investigation/08_INVESTIGATION_nexus_rooms_command_parity_provenance_and_libraries.md
-CONTENT SHA256: 2e7a1865122da1d22a99abb1bf7b1bd1b168e932c3691b80fc6d993e52c33459
+CONTENT SHA256: 13b7b58130f0a77842c158eda49c87433da3bde8a1a42095f67a0f2768a59a13
 SOURCE ENCODING: utf-8
 ================================================================================
 # Investigation 08: `CodegenCommandSystem` Lifecycle Completion, Provenance Metadata Continuity, Codegen ACL / Disposal / PEP 649 Seams, & Cypher Graph Export
@@ -81299,7 +81299,7 @@ During our exploration, Mark challenged whether Melder actually logs version cha
 
 ## 4. Zero-Dependency Property-Graph / Cypher Export Seam (Supporting External Actor Radar)
 
-Mark highlighted a high-leverage goal for his external actor system (`MelderOps` + Cypher DB): instead of an agent burning thousands of tokens chaining 30 narrow `FrameViewer` calls, `MelderOps` wants to query a **Cypher property graph** (e.g., Kùzu, Memgraph, FalkorDB, Neo4j) for 1-hop context packing, pre-commit blast radius, bypassed-DI detection (`Module A` directly importing concrete `Spell B` instead of its `Protocol`!), and disjoint parallel task sharding.
+Mark highlighted a high-leverage goal for his external actor system (with a Cypher DB): instead of an agent burning thousands of tokens chaining 30 narrow `FrameViewer` calls, that system wants to query a **Cypher property graph** (e.g., Kùzu, Memgraph, FalkorDB, Neo4j) for 1-hop context packing, pre-commit blast radius, bypassed-DI detection (`Module A` directly importing concrete `Spell B` instead of its `Protocol`!), and disjoint parallel task sharding.
 
 **Keeping Guardrail 1 intact (Melder core stays 100% zero-DB-dependency and owns zero actor logic):**
 - Verify whether Melder already exposes 100% of the raw facts needed across `FrameViewer`, `PersistenceProfile` (`ModuleCrystal` + `SpellCrystal` + `ConduitCrystal` + `ContractCrystal`), and `MutationResearch`, **or** whether adding one tiny plain-dict export verb—e.g., `FrameViewer.export_property_graph()` returning `{"nodes": [...], "edges": [...]}` covering:
@@ -82123,7 +82123,7 @@ END FILE: new_tickets/investigation_first_class_module_spells_and_module_crystal
 ================================================================================
 ================================================================================
 BEGIN FILE: new_tickets/investigation_grouped_notch_promotion_transactions.md
-CONTENT SHA256: 93455f6164db9a4abbd7fc31bff7b865ac0dcfdad685b3c526a7f5dbc0dce98a
+CONTENT SHA256: 8d19d12e906c00b602278c3afe1819de005ae359cf9609093b945b1a751ae7fc
 SOURCE ENCODING: utf-8
 ================================================================================
 # Investigation: First-Class Grouped Notch / Promotion Transactions via Frame `TransactionMediator`
@@ -82210,7 +82210,7 @@ sequenceDiagram
      - `committed: True`
      - `promoted`: ordered `(binding_key, from_spell_id, to_spell_id)` transitions
      - `composition_group_id`: optional `GroupedResearchNode` minted in `MutationResearch`
-     - `dirtied_dependents` / `outbound_blast_radius`: downstream spells marked dirty in `SpellSystemStates` so the agent (or `MelderOps` coordinator) immediately sees what needs attention next.
+     - `dirtied_dependents` / `outbound_blast_radius`: downstream spells marked dirty in `SpellSystemStates` so the agent (or an external coordinator) immediately sees what needs attention next.
 
 ---
 
@@ -82223,21 +82223,21 @@ END FILE: new_tickets/investigation_grouped_notch_promotion_transactions.md
 ================================================================================
 ================================================================================
 BEGIN FILE: new_tickets/investigation_repo_scan_emit_and_same_module_concurrency.md
-CONTENT SHA256: c18506d3d8c216be88969d3dc507166cf4978a3dd952c1458ecf474be59fa2d9
+CONTENT SHA256: 05ecaa1bb4375c958f7990433c5ae3cc7a3dc6aee920616f91e6fed84ac4fdcc
 SOURCE ENCODING: utf-8
 ================================================================================
 # Investigation: Repo Scan / OS Emit Bootstrap and Same-Module Multi-Agent Concurrency
 
 - **Type:** Investigation / Architecture Spike
 - **Status:** Proposed
-- **Target Runtime:** Python 3.14+ free-threading (`3.14t`) · Melder (`Spellbook.scan` / `Crystallizer` / `MutationResearch`) + `MelderOps`
+- **Target Runtime:** Python 3.14+ free-threading (`3.14t`) · Melder (`Spellbook.scan` / `Crystallizer` / `MutationResearch`) + an external actor system
 - **Companion Investigations:**
   - [`investigation_first_class_module_spells_and_module_crystal.md`](./investigation_first_class_module_spells_and_module_crystal.md)
   - [`investigation_grouped_notch_promotion_transactions.md`](./investigation_grouped_notch_promotion_transactions.md)
   - [`investigation_scoped_sys_modules.md`](./investigation_scoped_sys_modules.md)
 
 > [!IMPORTANT]
-> **Division of Responsibility:** Melder provides the **runtime environment, module/spell custody, AST part-diff/synthesis primitives, and atomic promotion transactions**. Multi-agent task routing and module/class leasing belong in **`MelderOps` (the external actor/communication layer)** so Melder stays fast and simple instead of turning into a line-merge Git clone.
+> **Division of Responsibility:** Melder provides the **runtime environment, module/spell custody, AST part-diff/synthesis primitives, and atomic promotion transactions**. Multi-agent task routing and module/class leasing belong in **the external actor/communication layer** so Melder stays fast and simple instead of turning into a line-merge Git clone.
 
 ---
 
@@ -82257,7 +82257,7 @@ To work against an existing repository (or emit an in-memory built system out to
    Walk `.py` files under `repo_root` (excluding environment roots and ignored dirs) in topological load order:
    - Hydrate each module into the Frame's `ScopedSysModules` + `ModuleCrystal` with its relative `physical_file_path` attached (even if the module has zero `@scan_bind` declarations).
    - Run `Spellbook.scan(module)` on modules containing `@scan_bind` targets.
-   - Optionally project `(Module)-[:DEFINES]->(Class|Function)` and import/DI edges into `MelderOps`'s external graph index (e.g., Cypher) for agent navigation.
+   - Optionally project `(Module)-[:DEFINES]->(Class|Function)` and import/DI edges into an external graph index (e.g., Cypher) for agent navigation.
 3. **Controlled OS Emission on Promotion:**
    When a Grouped Notch / Promotion Transaction commits in the Frame (or at an explicit checkpoint), any `SyntheticModule` / `ModuleCrystal` whose `source_sha256` differs from its recorded disk hash atomically writes `source_text` back to its relative `physical_file_path`.
 
@@ -82279,8 +82279,8 @@ flowchart TD
     PromoteA -->|"Part-scoped packet via StructuralSynthesizer"| CleanA["Splices ClassB_v2 into ClassA_v2 module,\nruns preview + Grouped Notch Transaction"]
 
     CaseB --> DraftB["Drafting: Isolated in Rifts + Separate ResearchLanes anchored at spell_A0"]
-    DraftB --> PromoteB{"Intent in MelderOps?"}
-    PromoteB -->|"Cooperative feature work"| LeaseB["Prevent upfront via MelderOps Actor Lease\non (app.orders, ClassA) — sequential handoff"]
+    DraftB --> PromoteB{"Intent in the actor layer?"}
+    PromoteB -->|"Cooperative feature work"| LeaseB["Prevent upfront via actor lease\non (app.orders, ClassA) — sequential handoff"]
     PromoteB -->|"Competitive A/B exploration"| TournamentB["ResearchSet.join flags Divergent Join:\nWinner supersedes (force=True) or Synthesizer reconciles via part_diff"]
 ```
 
@@ -82298,9 +82298,9 @@ flowchart TD
 
 ---
 
-## 3. Recommended `MelderOps` Actor Coordination Rules (Simple v1 -> Scalable v2)
+## 3. Recommended Actor Coordination Rules (Simple v1 -> Scalable v2)
 
-| Progression Stage | Rule in `MelderOps` Actor Layer | Complexity Required in Melder |
+| Progression Stage | Rule in the actor layer | Complexity Required in Melder |
 | :--- | :--- | :--- |
 | **Stage 1 (Fastest Path to Running Actors)** | **1 Actor leases 1 Module at a time** (sequential handoff via actor messages). | **Zero merge logic needed.** Single-owner module evolution + Grouped Notch Promotion handles 100% of workflows cleanly. |
 | **Stage 2 (Parallel Same-Module Feature Work)** | Actors lease `(module_name, part_name)` in the graph and submit **part-scoped packets** (`touched_parts=["ClassB"]`, `base_module_sha`) to a **single Module-Commit Actor** per module. | Commit Actor uses `StructuralSynthesizer` when `<module_body>` is clean (or additive-imports-only), and bounces `part_diff` back to the second actor if `<module_body>` collided. |
@@ -82420,17 +82420,17 @@ END FILE: new_tickets/investigation_rift_cleanup_vs_nexus_remove_rift.md
 ================================================================================
 ================================================================================
 BEGIN FILE: new_tickets/investigation_scoped_sys_modules.md
-CONTENT SHA256: d6cb55d64433bbee29cd4a83d84748c8f5e584263fa735fbe031d7223c6dd848
+CONTENT SHA256: 5b7026abe0bbd57a1375424ed44b3900f57bd4d938b81436366da011e516db7f
 SOURCE ENCODING: utf-8
 ================================================================================
 # Investigation: Scoped `sys.modules` Overlay (`Rift -> Frame -> Userland`) for Plain-Python Agent Workflows
 
 - **Type:** Investigation / Architecture Spike
 - **Status:** Proposed
-- **Target Runtime:** Python 3.14+ free-threading (`3.14t`) · Melder (`Aether` / `Nexus` / `Crystallizer`) + `MelderOps`
+- **Target Runtime:** Python 3.14+ free-threading (`3.14t`) · Melder (`Aether` / `Nexus` / `Crystallizer`) + an external actor system
 
 > [!IMPORTANT]
-> **Design North Star — Keep Agent Work Plain Python:** Agents should only need to write ordinary Python (`import`, `from pkg.sub import X`, `@dataclass`, third-party libraries) and make straightforward Melder calls (`SyntheticModule`, `Spellbook`, `Conduit`). Multi-agent coordination and change-packet orchestration belong in the external agent communication layer (`MelderOps`), **not** by turning Melder into a second Git.
+> **Design North Star — Keep Agent Work Plain Python:** Agents should only need to write ordinary Python (`import`, `from pkg.sub import X`, `@dataclass`, third-party libraries) and make straightforward Melder calls (`SyntheticModule`, `Spellbook`, `Conduit`). Multi-agent coordination and change-packet orchestration belong in the external agent communication layer, **not** by turning Melder into a second Git.
 
 ---
 

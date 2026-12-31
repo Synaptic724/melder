@@ -2,12 +2,12 @@
   "corpora": {
     "other": {
       "bundle": {
-        "bytes": 3997693,
+        "bytes": 3997621,
         "lines": 86842,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "96244c055443d57acc44c8307684778fa526fcd44aa69ea575b211553d6e8861"
+        "sha256": "621ce739f8bb60cbc9fdfa353f4939953a59840addc2a0051f13204495ade241"
       },
-      "content_bytes": 3747146,
+      "content_bytes": 3747074,
       "content_lines": 83244,
       "file_count": 449,
       "files": {
@@ -2520,15 +2520,15 @@
           "source_encoding": "utf-8"
         },
         "new_tickets/full_lifecycle_investigation/00_EPIC_full_runtime_evolution_workspace_and_bytecode_investigation.md": {
-          "content_bytes": 34399,
+          "content_bytes": 34372,
           "content_lines": 157,
-          "content_sha256": "f1971542debaa43c7e23f7068a247f005a75c5dcb6d80353328ccb6ec065aaf9",
+          "content_sha256": "56841878a8a8788939b05b12af93c1aaf447b20e0418aaf2a5bc11c9bc19a4e5",
           "source_encoding": "utf-8"
         },
         "new_tickets/full_lifecycle_investigation/01_EXPLORATION_STYLE_1_greenfield_in_memory_to_project_or_formation.md": {
-          "content_bytes": 11255,
+          "content_bytes": 11235,
           "content_lines": 72,
-          "content_sha256": "079078796049af02b5e67e95a9d42ab97ec9252a1d3b9bc1655e8bdea4796faa",
+          "content_sha256": "5346af6ff1a8ff6b4602ff1888b88748fedd9005bb290b42607ab59f874435f7",
           "source_encoding": "utf-8"
         },
         "new_tickets/full_lifecycle_investigation/02_EXPLORATION_STYLE_2_existing_repo_scan_evolve_and_emit.md": {
@@ -2562,15 +2562,15 @@
           "source_encoding": "utf-8"
         },
         "new_tickets/full_lifecycle_investigation/07_INVESTIGATION_same_module_concurrency_synthesizer_and_name_collisions.md": {
-          "content_bytes": 11498,
+          "content_bytes": 11517,
           "content_lines": 95,
-          "content_sha256": "1ea07be5858116e09d42c71ae1440cf9015abaedb63ce8addb3c4af20453ca69",
+          "content_sha256": "81b0562f72a56acd11741378bc0e3f109a5a3fd2d5d1a7831875badab359e2b1",
           "source_encoding": "utf-8"
         },
         "new_tickets/full_lifecycle_investigation/08_INVESTIGATION_nexus_rooms_command_parity_provenance_and_libraries.md": {
-          "content_bytes": 15786,
+          "content_bytes": 15779,
           "content_lines": 95,
-          "content_sha256": "2e7a1865122da1d22a99abb1bf7b1bd1b168e932c3691b80fc6d993e52c33459",
+          "content_sha256": "13b7b58130f0a77842c158eda49c87433da3bde8a1a42095f67a0f2768a59a13",
           "source_encoding": "utf-8"
         },
         "new_tickets/full_lifecycle_investigation/09_INVESTIGATION_rift_cleanup_vs_nexus_remove_rift_contract.md": {
@@ -2612,13 +2612,13 @@
         "new_tickets/investigation_grouped_notch_promotion_transactions.md": {
           "content_bytes": 8751,
           "content_lines": 92,
-          "content_sha256": "93455f6164db9a4abbd7fc31bff7b865ac0dcfdad685b3c526a7f5dbc0dce98a",
+          "content_sha256": "8d19d12e906c00b602278c3afe1819de005ae359cf9609093b945b1a751ae7fc",
           "source_encoding": "utf-8"
         },
         "new_tickets/investigation_repo_scan_emit_and_same_module_concurrency.md": {
-          "content_bytes": 9749,
+          "content_bytes": 9713,
           "content_lines": 86,
-          "content_sha256": "c18506d3d8c216be88969d3dc507166cf4978a3dd952c1458ecf474be59fa2d9",
+          "content_sha256": "05ecaa1bb4375c958f7990433c5ae3cc7a3dc6aee920616f91e6fed84ac4fdcc",
           "source_encoding": "utf-8"
         },
         "new_tickets/investigation_rift_cleanup_vs_nexus_remove_rift.md": {
@@ -2628,9 +2628,9 @@
           "source_encoding": "utf-8"
         },
         "new_tickets/investigation_scoped_sys_modules.md": {
-          "content_bytes": 8712,
+          "content_bytes": 8711,
           "content_lines": 90,
-          "content_sha256": "d6cb55d64433bbee29cd4a83d84748c8f5e584263fa735fbe031d7223c6dd848",
+          "content_sha256": "5b7026abe0bbd57a1375424ed44b3900f57bd4d938b81436366da011e516db7f",
           "source_encoding": "utf-8"
         },
         "pages/assets/fonts/LICENSE-lato.txt": {
@@ -2710,9 +2710,9 @@
         "bytes": 75771,
         "lines": 471,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "f2f924277a14846ca7e5af32eca06711fb1baf4c3ffe2c1f7f081eb2eadae511"
+        "sha256": "69d446cd6f58d8e1e67683ffac5c3cb9977ddd128e3902a5666aec3c8e31a88c"
       },
-      "source_fingerprint": "4dbd02ae624a1940141db951838ba488e7a653a6561d1654d82a26971e95f1bc"
+      "source_fingerprint": "955625c06af850b196dd6c5537ac26ebb61df82fd7296ccdd2b897997237d26a"
     },
     "src": {
       "bundle": {

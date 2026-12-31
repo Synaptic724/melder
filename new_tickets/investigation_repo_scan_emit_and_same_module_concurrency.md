@@ -2,14 +2,14 @@
 
 - **Type:** Investigation / Architecture Spike
 - **Status:** Proposed
-- **Target Runtime:** Python 3.14+ free-threading (`3.14t`) · Melder (`Spellbook.scan` / `Crystallizer` / `MutationResearch`) + `MelderOps`
+- **Target Runtime:** Python 3.14+ free-threading (`3.14t`) · Melder (`Spellbook.scan` / `Crystallizer` / `MutationResearch`) + an external actor system
 - **Companion Investigations:**
   - [`investigation_first_class_module_spells_and_module_crystal.md`](./investigation_first_class_module_spells_and_module_crystal.md)
   - [`investigation_grouped_notch_promotion_transactions.md`](./investigation_grouped_notch_promotion_transactions.md)
   - [`investigation_scoped_sys_modules.md`](./investigation_scoped_sys_modules.md)
 
 > [!IMPORTANT]
-> **Division of Responsibility:** Melder provides the **runtime environment, module/spell custody, AST part-diff/synthesis primitives, and atomic promotion transactions**. Multi-agent task routing and module/class leasing belong in **`MelderOps` (the external actor/communication layer)** so Melder stays fast and simple instead of turning into a line-merge Git clone.
+> **Division of Responsibility:** Melder provides the **runtime environment, module/spell custody, AST part-diff/synthesis primitives, and atomic promotion transactions**. Multi-agent task routing and module/class leasing belong in **the external actor/communication layer** so Melder stays fast and simple instead of turning into a line-merge Git clone.
 
 ---
 
@@ -29,7 +29,7 @@ To work against an existing repository (or emit an in-memory built system out to
    Walk `.py` files under `repo_root` (excluding environment roots and ignored dirs) in topological load order:
    - Hydrate each module into the Frame's `ScopedSysModules` + `ModuleCrystal` with its relative `physical_file_path` attached (even if the module has zero `@scan_bind` declarations).
    - Run `Spellbook.scan(module)` on modules containing `@scan_bind` targets.
-   - Optionally project `(Module)-[:DEFINES]->(Class|Function)` and import/DI edges into `MelderOps`'s external graph index (e.g., Cypher) for agent navigation.
+   - Optionally project `(Module)-[:DEFINES]->(Class|Function)` and import/DI edges into an external graph index (e.g., Cypher) for agent navigation.
 3. **Controlled OS Emission on Promotion:**
    When a Grouped Notch / Promotion Transaction commits in the Frame (or at an explicit checkpoint), any `SyntheticModule` / `ModuleCrystal` whose `source_sha256` differs from its recorded disk hash atomically writes `source_text` back to its relative `physical_file_path`.
 
@@ -51,8 +51,8 @@ flowchart TD
     PromoteA -->|"Part-scoped packet via StructuralSynthesizer"| CleanA["Splices ClassB_v2 into ClassA_v2 module,\nruns preview + Grouped Notch Transaction"]
 
     CaseB --> DraftB["Drafting: Isolated in Rifts + Separate ResearchLanes anchored at spell_A0"]
-    DraftB --> PromoteB{"Intent in MelderOps?"}
-    PromoteB -->|"Cooperative feature work"| LeaseB["Prevent upfront via MelderOps Actor Lease\non (app.orders, ClassA) — sequential handoff"]
+    DraftB --> PromoteB{"Intent in the actor layer?"}
+    PromoteB -->|"Cooperative feature work"| LeaseB["Prevent upfront via actor lease\non (app.orders, ClassA) — sequential handoff"]
     PromoteB -->|"Competitive A/B exploration"| TournamentB["ResearchSet.join flags Divergent Join:\nWinner supersedes (force=True) or Synthesizer reconciles via part_diff"]
 ```
 
@@ -70,9 +70,9 @@ flowchart TD
 
 ---
 
-## 3. Recommended `MelderOps` Actor Coordination Rules (Simple v1 -> Scalable v2)
+## 3. Recommended Actor Coordination Rules (Simple v1 -> Scalable v2)
 
-| Progression Stage | Rule in `MelderOps` Actor Layer | Complexity Required in Melder |
+| Progression Stage | Rule in the actor layer | Complexity Required in Melder |
 | :--- | :--- | :--- |
 | **Stage 1 (Fastest Path to Running Actors)** | **1 Actor leases 1 Module at a time** (sequential handoff via actor messages). | **Zero merge logic needed.** Single-owner module evolution + Grouped Notch Promotion handles 100% of workflows cleanly. |
 | **Stage 2 (Parallel Same-Module Feature Work)** | Actors lease `(module_name, part_name)` in the graph and submit **part-scoped packets** (`touched_parts=["ClassB"]`, `base_module_sha`) to a **single Module-Commit Actor** per module. | Commit Actor uses `StructuralSynthesizer` when `<module_body>` is clean (or additive-imports-only), and bounces `part_diff` back to the second actor if `<module_body>` collided. |

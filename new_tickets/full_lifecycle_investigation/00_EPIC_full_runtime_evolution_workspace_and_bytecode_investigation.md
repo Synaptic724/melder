@@ -32,7 +32,7 @@
 
 Melder `0.2.8316` already has an extraordinarily strong core Dependency Graph Runtime (DGR), persistence chain, diff/synthesis engine, and room architecture (`Aether`, `Spellbook`, `Conduit`, `SpellCodeDigest`, `TransactionMediator`, `Crystallizer` checkpoints + named Formations + `ExternalPersistenceManager`, `MutationResearch` + `StructuralSynthesizer`, `Nexus` + `Rift` + `CommandCatalog` + `RiftMemorySystem` + `FrameViewer` + `Workstation`, and `ProtocolCrafter`).
 
-However, when we walked step-by-step through what actually happens when a team—or an external caller/actor system (`MelderOps` / LangGraph / CLI / CI) coupled to Melder—tries to build, evolve, test, emit, ship, and hot-patch real library-backed Python applications from A to Z on `Python 3.14t`, **critical cross-layer gaps emerged across the entire stack** (not just file I/O, and not just one subsystem):
+However, when we walked step-by-step through what actually happens when a team—or an external caller/actor system (LangGraph / CLI / CI) coupled to Melder—tries to build, evolve, test, emit, ship, and hot-patch real library-backed Python applications from A to Z on `Python 3.14t`, **critical cross-layer gaps emerged across the entire stack** (not just file I/O, and not just one subsystem):
 
 1. **Process-Global `sys.modules` & `importlib` Isolation Gap (`Aether`):**
    - Python's `sys.modules` and `SyntheticModule._registered_modules_by_name` are single process-wide dictionaries. Concurrent Rifts or multiple Frames authoring/evolving `payments.checkout` trample each other and Userland on `3.14t`, while bypassing `sys.modules` breaks `@dataclass`, `pydantic`, `typing.get_type_hints()`, `inspect`, and tracebacks.
@@ -60,7 +60,7 @@ However, when we walked step-by-step through what actually happens when a team�
 
 1. **Guardrail 1 — Melder Is NOT Responsible for Agents, Actors, Prompts, Task Leasing, or Orchestration:**
    - Melder owns code representation, module/spell isolation, DI compilation/resolution, atomic promotion transactions, custody/persistence, and deterministic workspace/bytecode I/O—exposed via clean Python APIs and `Nexus` `CommandCatalog` rooms.
-   - Actor systems (`MelderOps`, LangGraph, etc.), multi-agent module/class leasing, external test/lint execution (`pytest`, `pyright`, `ruff`), `uv` environment installs, DB schema migrations, and external Cypher graph databases sit **outside** Melder and consume its clean interfaces.
+   - Actor systems (LangGraph, etc.), multi-agent module/class leasing, external test/lint execution (`pytest`, `pyright`, `ruff`), `uv` environment installs, DB schema migrations, and external Cypher graph databases sit **outside** Melder and consume its clean interfaces.
 2. **Guardrail 2 — "Structure Is the Contract" (`context_compass/system_docs/src_architecture.md:28-56`, Owner Ruling 2026-10-14):**
    - Melder is **not** a traditional DI container that owns, mutates, or forcefully evicts/destroys live user instances on `notch_spell`.
    - `Creations` keys cached slots by `store_key = <spell_id>:<binding_hash>`. An `Existence.unique` spell intentionally supports **one live singleton per version** simultaneously. Notching moves `SpellIndex.selected_spell_id` forward; linked borrowers rebuild at their next `meld()`; existing `v1` instances remain untouched until callers explicitly clean/purge them. Never propose magical `__melder_adopt__(old_obj)` state-migration hooks or automatic destruction of in-use `v1` objects.

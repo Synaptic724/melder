@@ -82,7 +82,7 @@ sequenceDiagram
      - `committed: True`
      - `promoted`: ordered `(binding_key, from_spell_id, to_spell_id)` transitions
      - `composition_group_id`: optional `GroupedResearchNode` minted in `MutationResearch`
-     - `dirtied_dependents` / `outbound_blast_radius`: downstream spells marked dirty in `SpellSystemStates` so the agent (or `MelderOps` coordinator) immediately sees what needs attention next.
+     - `dirtied_dependents` / `outbound_blast_radius`: downstream spells marked dirty in `SpellSystemStates` so the agent (or an external coordinator) immediately sees what needs attention next.
 
 ---
 

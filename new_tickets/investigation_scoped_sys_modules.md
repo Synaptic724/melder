@@ -2,10 +2,10 @@
 
 - **Type:** Investigation / Architecture Spike
 - **Status:** Proposed
-- **Target Runtime:** Python 3.14+ free-threading (`3.14t`) · Melder (`Aether` / `Nexus` / `Crystallizer`) + `MelderOps`
+- **Target Runtime:** Python 3.14+ free-threading (`3.14t`) · Melder (`Aether` / `Nexus` / `Crystallizer`) + an external actor system
 
 > [!IMPORTANT]
-> **Design North Star — Keep Agent Work Plain Python:** Agents should only need to write ordinary Python (`import`, `from pkg.sub import X`, `@dataclass`, third-party libraries) and make straightforward Melder calls (`SyntheticModule`, `Spellbook`, `Conduit`). Multi-agent coordination and change-packet orchestration belong in the external agent communication layer (`MelderOps`), **not** by turning Melder into a second Git.
+> **Design North Star — Keep Agent Work Plain Python:** Agents should only need to write ordinary Python (`import`, `from pkg.sub import X`, `@dataclass`, third-party libraries) and make straightforward Melder calls (`SyntheticModule`, `Spellbook`, `Conduit`). Multi-agent coordination and change-packet orchestration belong in the external agent communication layer, **not** by turning Melder into a second Git.
 
 ---
 

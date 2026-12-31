@@ -8,7 +8,7 @@
 
 ## 1. What Style 1 Is & Why We Explored It
 
-In **Exploratory Style 1**, development starts at `t = 0` inside a live `Python 3.14t` process with **zero application files on disk**. A caller (human developer, CLI, or external actor system such as `MelderOps` driving `Nexus` -> `Rift` rooms or Melder's Python API directly) constructs a complete, multi-package, third-party-library-backed application **purely in RAM**, runs and evolves it live across multiple versions, validates candidates both in-process and with external OS tools (`pyright`, `mypy`, `ruff`, `pytest`), and then exits through either (or both!) of two paths:
+In **Exploratory Style 1**, development starts at `t = 0` inside a live `Python 3.14t` process with **zero application files on disk**. A caller (human developer, CLI, or external actor system driving `Nexus` -> `Rift` rooms or Melder's Python API directly) constructs a complete, multi-package, third-party-library-backed application **purely in RAM**, runs and evolves it live across multiple versions, validates candidates both in-process and with external OS tools (`pyright`, `mypy`, `ruff`, `pytest`), and then exits through either (or both!) of two paths:
 
 - **Exit Path 1A — Pure Runtime / Sealed Formation Custody (Zero `.py` Repo Ever):**
   Store the Frame + `ModuleCrystal`s + `SpellCrystal`s + `EntrypointSpec` as a named Formation via `AssetManagementSystem.store_formation` + `ExternalPersistenceManager` (Postgres/S3/SQLite), and boot worker pods directly via `CrystallizerBootstrap` + `EntrypointSpec` (`python -m melder run --profile payments_prod`).

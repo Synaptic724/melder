@@ -71,7 +71,7 @@ During our exploration, Mark challenged whether Melder actually logs version cha
 
 ## 4. Zero-Dependency Property-Graph / Cypher Export Seam (Supporting External Actor Radar)
 
-Mark highlighted a high-leverage goal for his external actor system (`MelderOps` + Cypher DB): instead of an agent burning thousands of tokens chaining 30 narrow `FrameViewer` calls, `MelderOps` wants to query a **Cypher property graph** (e.g., Kùzu, Memgraph, FalkorDB, Neo4j) for 1-hop context packing, pre-commit blast radius, bypassed-DI detection (`Module A` directly importing concrete `Spell B` instead of its `Protocol`!), and disjoint parallel task sharding.
+Mark highlighted a high-leverage goal for his external actor system (with a Cypher DB): instead of an agent burning thousands of tokens chaining 30 narrow `FrameViewer` calls, that system wants to query a **Cypher property graph** (e.g., Kùzu, Memgraph, FalkorDB, Neo4j) for 1-hop context packing, pre-commit blast radius, bypassed-DI detection (`Module A` directly importing concrete `Spell B` instead of its `Protocol`!), and disjoint parallel task sharding.
 
 **Keeping Guardrail 1 intact (Melder core stays 100% zero-DB-dependency and owns zero actor logic):**
 - Verify whether Melder already exposes 100% of the raw facts needed across `FrameViewer`, `PersistenceProfile` (`ModuleCrystal` + `SpellCrystal` + `ConduitCrystal` + `ContractCrystal`), and `MutationResearch`, **or** whether adding one tiny plain-dict export verb—e.g., `FrameViewer.export_property_graph()` returning `{"nodes": [...], "edges": [...]}` covering:

@@ -25,7 +25,7 @@ flowchart TD
 
     B --> B1["While Drafting: Isolated in Rifts + Separate ResearchLanes from spell_0"]
     B1 --> B2["Caller 1 promotes spell_1 -> Caller 2 hits ResearchSet._join_locked:\nRaises RuntimeError: Divergent join"]
-    B2 --> B3["External Coordinator (MelderOps / Human) Chooses:\n1. Winner supersedes (force=True), OR\n2. Reconcile via part_diff + stage_ancestry([spell_1, spell_2]) -> spell_3"]
+    B2 --> B3["External Coordinator (actor system / Human) Chooses:\n1. Winner supersedes (force=True), OR\n2. Reconcile via part_diff + stage_ancestry([spell_1, spell_2]) -> spell_3"]
 ```
 
 ### 1.1 Case A — Disjoint Classes in One Module (`CheckoutService` vs. `RefundService`) & The `<module_body>` Import Gap
@@ -43,11 +43,11 @@ flowchart TD
 1. **Why Intra-Class Method Auto-Splicing Must NEVER Be Added:**
    - `PartDiffStrategy` (`line 28`) explicitly states: *"methods ride their class's text — the class IS the part."* Auto-merging Caller 1's edited `__init__` / `charge()` with Caller 2's edited `refund()` silently corrupts `self._state` and `__slots__` invariants.
 2. **Divergence Detection Is Already Built:**
-   - When Caller 1 promotes `spell_1` first and Caller 2 attempts to join its lane (still anchored at `spell_0`), [`ResearchSet._join_locked`](../../src/melder/mutation_research/research_set/research_set.py) (`lines 2244–2257`) raises `RuntimeError: Divergent join`, giving external coordinators (`MelderOps` or human developers) two explicit, clean paths:
+   - When Caller 1 promotes `spell_1` first and Caller 2 attempts to join its lane (still anchored at `spell_0`), [`ResearchSet._join_locked`](../../src/melder/mutation_research/research_set/research_set.py) (`lines 2244–2257`) raises `RuntimeError: Divergent join`, giving external coordinators (actor systems or human developers) two explicit, clean paths:
      - **Path 1 (Competitive A/B Tournament):** Evaluator promotes the winning candidate with `force=True`.
      - **Path 2 (Cooperative Reconciliation):** Reconciler reads `MutationResearch.part_diff(left=spell_1, right=spell_2, part_name="CheckoutService")` (`mutation_research.py:2621-2738`), authors `CheckoutService@v3`, calls `stage_ancestry([spell_1, spell_2])` (minting a multi-parent `ResearchNode`), and promotes via `PROMOTE_GROUP`.
 
-*(Note on Guardrail 1 — Keeping Git Out of Melder: Cooperative task leasing—such as Stage 1 "1 actor leases 1 module", Stage 2 "1 commit actor per module serializes part-scoped packets", or Stage 3 "competitive A/B lanes"—lives 100% outside Melder in `MelderOps`!)*
+*(Note on Guardrail 1 — Keeping Git Out of Melder: Cooperative task leasing—such as Stage 1 "1 actor leases 1 module", Stage 2 "1 commit actor per module serializes part-scoped packets", or Stage 3 "competitive A/B lanes"—lives 100% outside Melder, in the external actor layer!)*
 
 ---
 

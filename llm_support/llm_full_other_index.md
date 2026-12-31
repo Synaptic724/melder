@@ -10,8 +10,8 @@ Line numbers are 1-based and inclusive.
 | bundle | llm_full_other.txt |
 | schema_version | 1.0.0 |
 | generator_sha256 | d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3 |
-| source_fingerprint | 4dbd02ae624a1940141db951838ba488e7a653a6561d1654d82a26971e95f1bc |
-| bundle_sha256 | 96244c055443d57acc44c8307684778fa526fcd44aa69ea575b211553d6e8861 |
+| source_fingerprint | 955625c06af850b196dd6c5537ac26ebb61df82fd7296ccdd2b897997237d26a |
+| bundle_sha256 | 621ce739f8bb60cbc9fdfa353f4939953a59840addc2a0051f13204495ade241 |
 | bundle_line_count | 86842 |
 | bundle_line_ending | lf |
 | files | 449 |
@@ -438,25 +438,25 @@ Line numbers are 1-based and inclusive.
 | 80169-80248 | 80174-80245 | 3510 | utf-8 | 9c406c13a3d2fe9700bc9d18cd96a4ccf0c1977224e7b597a079e2f66e000050 | docs/tools/install_tectonic.py |
 | 80249-80294 | 80254-80291 | 1595 | utf-8 | 455b2395dc270ae50b546d78518a8110b4f9dc09f35bbc96a4ded2cec87464d6 | docs/tools/page_metadata.py |
 | 80295-80323 | 80300-80320 | 464 | utf-8 | 8c616af406d11267294c71aa8814e29115fa1956d3e9f8c1085b4cf42707429d | docs/tools/site_model.py |
-| 80324-80488 | 80329-80485 | 34399 | utf-8 | f1971542debaa43c7e23f7068a247f005a75c5dcb6d80353328ccb6ec065aaf9 | new_tickets/full_lifecycle_investigation/00_EPIC_full_runtime_evolution_workspace_and_bytecode_investigation.md |
-| 80489-80568 | 80494-80565 | 11255 | utf-8 | 079078796049af02b5e67e95a9d42ab97ec9252a1d3b9bc1655e8bdea4796faa | new_tickets/full_lifecycle_investigation/01_EXPLORATION_STYLE_1_greenfield_in_memory_to_project_or_formation.md |
+| 80324-80488 | 80329-80485 | 34372 | utf-8 | 56841878a8a8788939b05b12af93c1aaf447b20e0418aaf2a5bc11c9bc19a4e5 | new_tickets/full_lifecycle_investigation/00_EPIC_full_runtime_evolution_workspace_and_bytecode_investigation.md |
+| 80489-80568 | 80494-80565 | 11235 | utf-8 | 5346af6ff1a8ff6b4602ff1888b88748fedd9005bb290b42607ab59f874435f7 | new_tickets/full_lifecycle_investigation/01_EXPLORATION_STYLE_1_greenfield_in_memory_to_project_or_formation.md |
 | 80569-80672 | 80574-80669 | 10489 | utf-8 | 7baeee2142f22248db370003e7708632ad6d6bf569f661b6ba5920de9de6b5a4 | new_tickets/full_lifecycle_investigation/02_EXPLORATION_STYLE_2_existing_repo_scan_evolve_and_emit.md |
 | 80673-80755 | 80678-80752 | 9277 | utf-8 | 5c2bb5c697fd29997198f7bdaa620b00069732cb487effe92a392b3141f62391 | new_tickets/full_lifecycle_investigation/03_EXPLORATION_STYLE_3_pure_bytecode_build_run_and_hot_patch.md |
 | 80756-80864 | 80761-80861 | 12517 | utf-8 | 2707cb8829ec307b1a1cfe6e607c28586e39643051a0c71e2166515635e6ea8c | new_tickets/full_lifecycle_investigation/04_INVESTIGATION_scoped_sys_modules_and_importlib_isolation.md |
 | 80865-80988 | 80870-80985 | 16076 | utf-8 | 31cea047328e374fe3f091dc86c5fda695a1a7fcd93f708ad573dfa9ea61e1ea | new_tickets/full_lifecycle_investigation/05_INVESTIGATION_first_class_synthetic_module_spells_and_module_crystal.md |
 | 80989-81120 | 80994-81117 | 15105 | utf-8 | 22692934b1254bbbf368518c878645166167c17e5edb2ba59023a89783733738 | new_tickets/full_lifecycle_investigation/06_INVESTIGATION_grouped_notch_promotion_transactions_and_mediator_forks.md |
-| 81121-81223 | 81126-81220 | 11498 | utf-8 | 1ea07be5858116e09d42c71ae1440cf9015abaedb63ce8addb3c4af20453ca69 | new_tickets/full_lifecycle_investigation/07_INVESTIGATION_same_module_concurrency_synthesizer_and_name_collisions.md |
-| 81224-81326 | 81229-81323 | 15786 | utf-8 | 2e7a1865122da1d22a99abb1bf7b1bd1b168e932c3691b80fc6d993e52c33459 | new_tickets/full_lifecycle_investigation/08_INVESTIGATION_nexus_rooms_command_parity_provenance_and_libraries.md |
+| 81121-81223 | 81126-81220 | 11517 | utf-8 | 81b0562f72a56acd11741378bc0e3f109a5a3fd2d5d1a7831875badab359e2b1 | new_tickets/full_lifecycle_investigation/07_INVESTIGATION_same_module_concurrency_synthesizer_and_name_collisions.md |
+| 81224-81326 | 81229-81323 | 15779 | utf-8 | 13b7b58130f0a77842c158eda49c87433da3bde8a1a42095f67a0f2768a59a13 | new_tickets/full_lifecycle_investigation/08_INVESTIGATION_nexus_rooms_command_parity_provenance_and_libraries.md |
 | 81327-81417 | 81332-81414 | 6010 | utf-8 | 20cc67bbd2f59d471fe0d1ba11a6a9163f176f0f3f270950c0770f92b75418a1 | new_tickets/full_lifecycle_investigation/09_INVESTIGATION_rift_cleanup_vs_nexus_remove_rift_contract.md |
 | 81418-81553 | 81423-81550 | 12923 | utf-8 | f2f933632447a2b4cabc101280b82bd54c49613c06e6271e6bccb3ab6ff4cb74 | new_tickets/full_lifecycle_investigation/10_INVESTIGATION_workspace_subsystem_scanner_wiring_scaffolder_and_emitter.md |
 | 81554-81653 | 81559-81650 | 10034 | utf-8 | 02be0ba353e70358103d094009376b7716ed0d95a1c4b95efd06a5d34c37c4f0 | new_tickets/full_lifecycle_investigation/11_INVESTIGATION_bytecode_packaging_entrypoint_spec_and_debug_symbols.md |
 | 81654-81894 | 81659-81891 | 15050 | utf-8 | 441b3fba2fabffc4e9903cc32f4dee9d733ac18c81f085ff647edcdd70465dd1 | new_tickets/full_lifecycle_investigation/12_EMPIRICAL_PROBE_SUITE_python_314t_findings_and_repro_harness.md |
 | 81895-82021 | 81900-82018 | 13614 | utf-8 | b66f7567b89da9947595f52cfb612ec8f788753ea54093bc2e524f9088e3f169 | new_tickets/investigation_findings_runtime_assumptions.md |
 | 82022-82123 | 82027-82120 | 10740 | utf-8 | b1a838093e235501f35c26669ae8ad5479363c3d4c08511b79e6bd9fdea77a87 | new_tickets/investigation_first_class_module_spells_and_module_crystal.md |
-| 82124-82223 | 82129-82220 | 8751 | utf-8 | 93455f6164db9a4abbd7fc31bff7b865ac0dcfdad685b3c526a7f5dbc0dce98a | new_tickets/investigation_grouped_notch_promotion_transactions.md |
-| 82224-82317 | 82229-82314 | 9749 | utf-8 | c18506d3d8c216be88969d3dc507166cf4978a3dd952c1458ecf474be59fa2d9 | new_tickets/investigation_repo_scan_emit_and_same_module_concurrency.md |
+| 82124-82223 | 82129-82220 | 8751 | utf-8 | 8d19d12e906c00b602278c3afe1819de005ae359cf9609093b945b1a751ae7fc | new_tickets/investigation_grouped_notch_promotion_transactions.md |
+| 82224-82317 | 82229-82314 | 9713 | utf-8 | 05ecaa1bb4375c958f7990433c5ae3cc7a3dc6aee920616f91e6fed84ac4fdcc | new_tickets/investigation_repo_scan_emit_and_same_module_concurrency.md |
 | 82318-82420 | 82323-82417 | 7297 | utf-8 | 5a6c921c63eed3c66f459884cbe21ffdcf6f05d36a6a6efb31481d6ca13e84cb | new_tickets/investigation_rift_cleanup_vs_nexus_remove_rift.md |
-| 82421-82518 | 82426-82515 | 8712 | utf-8 | d6cb55d64433bbee29cd4a83d84748c8f5e584263fa735fbe031d7223c6dd848 | new_tickets/investigation_scoped_sys_modules.md |
+| 82421-82518 | 82426-82515 | 8711 | utf-8 | 5b7026abe0bbd57a1375424ed44b3900f57bd4d938b81436366da011e516db7f | new_tickets/investigation_scoped_sys_modules.md |
 | 82519-82619 | 82524-82616 | 6074 | utf-8 | 9648253641ec1d1f8ba2fbe8997909f7bfc48cc38537946f6272321788465b84 | pages/assets/fonts/LICENSE-lato.txt |
 | 82620-82828 | 82625-82825 | 11404 | utf-8 | 58fde637cb64b89166884b28067832233d8440e409b1666d6455c578bf135cf8 | pages/assets/fonts/LICENSE-roboto-slab.txt |
 | 82829-83086 | 82834-83083 | 8069 | utf-8 | 9148261fcef89249080fec2a5a85f03bee76b68013b29df194b88009b3c08071 | pyproject.toml |
