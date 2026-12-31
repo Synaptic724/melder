@@ -8719,7 +8719,7 @@ Concurrency/Threading:
   second per retry rather than the whole `_max_transaction_wait_time_in_seconds`.
   EVIDENCE:
   - src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_mediator.py:221 (`_wait_condition` bound to `_lock`)
-  - src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_mediator.py:546-584 (wait outside, lock after)
+  - src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_mediator.py:547-548 and :584-590 (wait outside, lock after)
   - src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_mediator.py:1440-1510 (`_admit_with_scope_wait`, no lock held)
 - The `LoadGate` wait happens at NEW-ROOT ingress only and outside the mediator
   lock; nested same-thread joins never consult it, and the loading thread passes
