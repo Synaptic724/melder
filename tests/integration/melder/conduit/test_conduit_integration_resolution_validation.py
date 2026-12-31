@@ -4,6 +4,7 @@ from typing import Iterable
 
 import pytest
 
+from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
 from melder.aether.aether import Aether
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.conduit_resolution_state import (
@@ -114,6 +115,7 @@ def test_conduit_validate_resolution_reports_missing_contract_dependencies() -> 
     Contract:
         - Contracting only a root spell without dependencies emits visibility gap errors.
         - ConduitResolutionState records error diagnostics for the conduit.
+        - The check raises for them (GitHub #531).
     Returns:
         None.
     Raises:
@@ -146,7 +148,9 @@ def test_conduit_validate_resolution_reports_missing_contract_dependencies() -> 
                 link_dependencies=False,
             )
 
-        state = borrower.validate_resolution()
+        with pytest.raises(SpellbookValidationError):
+            borrower.validate_resolution()
+        state = borrower.get_resolution_state()
         assert state is not None
         assert state.has_errors() is True
         assert "visibility_gap_dependency_filtered" in _diagnostic_codes(state)
@@ -164,6 +168,7 @@ def test_conduit_validate_resolution_recovers_after_contract_changes() -> None:
         - Initial validation passes with full dependencies.
         - Removing a dependency causes visibility gap errors.
         - Re-adding the dependency restores valid resolution state.
+        - A check over the removed dependency raises (GitHub #531).
     Returns:
         None.
     Raises:
@@ -207,7 +212,9 @@ def test_conduit_validate_resolution_recovers_after_contract_changes() -> None:
                 conduit=owner,
             )
 
-        broken_state = borrower.validate_resolution()
+        with pytest.raises(SpellbookValidationError):
+            borrower.validate_resolution()
+        broken_state = borrower.get_resolution_state()
         assert broken_state is not None
         assert broken_state.has_errors() is True
         assert "visibility_gap_dependency_filtered" in _diagnostic_codes(broken_state)

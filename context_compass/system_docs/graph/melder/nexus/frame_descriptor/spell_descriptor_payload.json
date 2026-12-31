@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/frame_descriptor/spell_descriptor_payload.py",
- "source_sha256": "960028e3e19638a4d12d859a48401c825a0df614c669bf5c93829c00ae9b70e9",
+ "source_sha256": "36f722579e3a7828676662f84ad03eaf4cddf11b24b22bad29b90075cebc94a7",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.frame_descriptor.spell_descriptor_payload": {
@@ -39,7 +39,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "14bb6acaaf4f2ab255fdd3feee4119489f4d0aa02a72d323dc4780b0e06ee918",
+   "span_sha256": "5da4115393e0abcdbcae9d3182459f63d829b0e225083a7f3f022e28af1f5443",
    "role": "Descriptor-safe published spell payload.",
    "responsibilities": [
     "stores published spell-facing detail without live runtime object references"
@@ -57,7 +57,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "14bb6acaaf4f2ab255fdd3feee4119489f4d0aa02a72d323dc4780b0e06ee918"
+   "semantics_authored_against": "5da4115393e0abcdbcae9d3182459f63d829b0e225083a7f3f022e28af1f5443"
   }
  },
  "edges_out": [

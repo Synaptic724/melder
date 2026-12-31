@@ -1,0 +1,184 @@
+{
+ "schema_version": 1,
+ "source": "src/melder/nexus/acl/frame_acl_published_access.py",
+ "source_sha256": "83cb2ba58c62d0699b4cf414534cd721f4a5357fdd32d850a92c902910dde8ce",
+ "generator": "tools/system_documents/python/extract_graph.py",
+ "nodes": {
+  "melder.nexus.acl.frame_acl_published_access": {
+   "id": "melder.nexus.acl.frame_acl_published_access",
+   "label": "frame_acl_published_access",
+   "kind": "module",
+   "file": "src/melder/nexus/acl/frame_acl_published_access.py",
+   "lineno": 1,
+   "role": "Module holding FrameACLPublishedAccess and its value types (0.2.8396, GitHub #594).",
+   "responsibilities": [
+    "defines the live-room access types"
+   ],
+   "owns_state": [],
+   "phases": [
+    "init"
+   ],
+   "semantics_authored_against": ""
+  },
+  "melder.nexus.acl.frame_acl_published_access.FrameACLRuleView": {
+   "id": "melder.nexus.acl.frame_acl_published_access.FrameACLRuleView",
+   "label": "FrameACLRuleView",
+   "kind": "record",
+   "file": "src/melder/nexus/acl/frame_acl_published_access.py",
+   "lineno": 11,
+   "bases": [],
+   "markers": [
+    "NamedTuple"
+   ],
+   "public_methods": [],
+   "shape": {
+    "method_count": 0,
+    "has_bases": true,
+    "trivial": false
+   },
+   "span_sha256": "7fca8a4bd9942b9f8657090893c7c985c9a5baa4dcbcddbcdb570fa735dc04be",
+   "role": "One spell rule as the judge reads it, as plain values.",
+   "responsibilities": [
+    "carries operation, effect and conditions"
+   ],
+   "owns_state": [],
+   "phases": [
+    "runtime"
+   ],
+   "semantics_authored_against": "7fca8a4bd9942b9f8657090893c7c985c9a5baa4dcbcddbcdb570fa735dc04be"
+  },
+  "melder.nexus.acl.frame_acl_published_access.FrameACLRecordAnswer": {
+   "id": "melder.nexus.acl.frame_acl_published_access.FrameACLRecordAnswer",
+   "label": "FrameACLRecordAnswer",
+   "kind": "record",
+   "file": "src/melder/nexus/acl/frame_acl_published_access.py",
+   "lineno": 26,
+   "bases": [],
+   "markers": [
+    "NamedTuple"
+   ],
+   "public_methods": [],
+   "shape": {
+    "method_count": 0,
+    "has_bases": true,
+    "trivial": false
+   },
+   "span_sha256": "4936258404394008b40c5c6821b3bca93dd0c590cdee8548174414f39caf6260",
+   "role": "What one room's rules say about one published spell.",
+   "responsibilities": [
+    "carries visible, sections and enabled"
+   ],
+   "owns_state": [],
+   "phases": [
+    "runtime"
+   ],
+   "semantics_authored_against": "4936258404394008b40c5c6821b3bca93dd0c590cdee8548174414f39caf6260"
+  },
+  "melder.nexus.acl.frame_acl_published_access.FrameACLAccessLists": {
+   "id": "melder.nexus.acl.frame_acl_published_access.FrameACLAccessLists",
+   "label": "FrameACLAccessLists",
+   "kind": "record",
+   "file": "src/melder/nexus/acl/frame_acl_published_access.py",
+   "lineno": 41,
+   "bases": [],
+   "markers": [
+    "NamedTuple"
+   ],
+   "public_methods": [],
+   "shape": {
+    "method_count": 0,
+    "has_bases": true,
+    "trivial": false
+   },
+   "span_sha256": "ac875bd41b787eb77efd753883e20021a35b6ca8d4b5ff1f354e09ededfa8633",
+   "role": "The per-record lists of one frame as published at one moment.",
+   "responsibilities": [
+    "carries the visible and enabled lists from one copy of the records"
+   ],
+   "owns_state": [],
+   "phases": [
+    "runtime"
+   ],
+   "semantics_authored_against": "ac875bd41b787eb77efd753883e20021a35b6ca8d4b5ff1f354e09ededfa8633"
+  },
+  "melder.nexus.acl.frame_acl_published_access.FrameACLPublishedAccess": {
+   "id": "melder.nexus.acl.frame_acl_published_access.FrameACLPublishedAccess",
+   "label": "FrameACLPublishedAccess",
+   "kind": "class",
+   "file": "src/melder/nexus/acl/frame_acl_published_access.py",
+   "lineno": 64,
+   "bases": [
+    "Cleanable"
+   ],
+   "markers": [],
+   "public_methods": [
+    "allows_command_conduit",
+    "allows_command_spell_index",
+    "cleanup",
+    "clone",
+    "read",
+    "read_enabled_conduit_ids",
+    "read_visible_conduits"
+   ],
+   "shape": {
+    "method_count": 8,
+    "has_bases": true,
+    "trivial": false
+   },
+   "span_sha256": "767b48bb7157cfc98c2128c6bc4e81de7d3f396fa4b60c002f3a9e198befea6a",
+   "role": "Answers for one frame and one set of rules about whatever is published now (0.2.8396, GitHub #594).",
+   "responsibilities": [
+    "judges each spell record once and keeps the answer until the record is replaced",
+    "owns the rule values and kept answers; borrows the descriptor and the judge"
+   ],
+   "owns_state": [
+    "_answers"
+   ],
+   "phases": [
+    "runtime"
+   ],
+   "semantics_authored_against": "767b48bb7157cfc98c2128c6bc4e81de7d3f396fa4b60c002f3a9e198befea6a"
+  }
+ },
+ "edges_out": [
+  {
+   "from": "melder.nexus.acl.frame_acl_published_access.FrameACLPublishedAccess",
+   "to_label": "Cleanable",
+   "relation": "specializes",
+   "to": "melder.utilities.general_base.cleanable.Cleanable"
+  }
+ ],
+ "edge_candidates": [
+  {
+   "from": "melder.nexus.acl.frame_acl_published_access.FrameACLPublishedAccess",
+   "to_label": "WeakKeyDictionary",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.nexus.acl.frame_acl_published_access.FrameACLPublishedAccess",
+   "to_label": "FrameACLPublishedAccess",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.nexus.acl.frame_acl_published_access.FrameACLPublishedAccess",
+   "to_label": "FrameACLAccessLists",
+   "relation": "creates",
+   "confidence": "candidate"
+  }
+ ],
+ "published_aliases": [],
+ "imports": {
+  "weakref": "weakref",
+  "TYPE_CHECKING": "typing.TYPE_CHECKING",
+  "Callable": "typing.Callable",
+  "Dict": "typing.Dict",
+  "NamedTuple": "typing.NamedTuple",
+  "Tuple": "typing.Tuple",
+  "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
+  "FrameDescriptor": "melder.nexus.frame_descriptor.frame_descriptor.FrameDescriptor",
+  "SpellRecord": "melder.nexus.frame_descriptor.spell_record.SpellRecord"
+ },
+ "collapse_candidate": null
+}

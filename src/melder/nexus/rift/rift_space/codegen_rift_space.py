@@ -10,6 +10,7 @@ from melder.nexus.rift.command_system.codegen_command_system import (
     CodegenCommandSystem,
 )
 from melder.nexus.rift.codegen_system.codegen_system import CodegenSystem
+from melder.nexus.rift.rift_space.devops_system.rift_devops_system import RiftDevOpsSystem
 from melder.nexus.rift.rift_space.rift_space import RiftSpace
 from melder.nexus.rift.rift_gate.rift_gate import RiftGate
 
@@ -34,7 +35,9 @@ class CodegenRiftSpace(RiftSpace):
 
     Owned State:
         One `_codegen_system` - the only room type that owns an internal
-        engine, attached to its `CodegenCommandSystem` during room init.
+        engine, attached to its `CodegenCommandSystem` during room init - and
+        one `_devops_system`, the `RiftDevOpsSystem` behind the DevOps commands
+        (GitHub #380), attached the same way.
 
     Registration:
         MELDER KERNEL - guarded. Programmed by `Rift` from
@@ -68,6 +71,7 @@ class CodegenRiftSpace(RiftSpace):
 
     __slots__ = [
         "_codegen_system",
+        "_devops_system",
     ]
 
     def __init__(
@@ -105,7 +109,8 @@ class CodegenRiftSpace(RiftSpace):
         Contract:
             Delegates all storage and lifecycle behavior to `RiftSpace` while
             fixing the room kind to `codegen` and composing the codegen command
-            surface.
+            surface; builds the room's `CodegenSystem` and `RiftDevOpsSystem`
+            and attaches both to that surface.
         """
         super().__init__(
             owner_rift_id,
@@ -121,6 +126,11 @@ class CodegenRiftSpace(RiftSpace):
             space=self,
         )
         self.command_system.attach_codegen_system(self._codegen_system)
+        self._devops_system: RiftDevOpsSystem = RiftDevOpsSystem(
+            rift_id=owner_rift_id,
+            space_id=self.space_id,
+        )
+        self.command_system.attach_devops_system(self._devops_system)
 
     def _create_command_system(self, rift: "Rift") -> "CommandSystem":
         """
@@ -162,7 +172,8 @@ class CodegenRiftSpace(RiftSpace):
         """
         Internal
 
-        Idempotently cleanup the owned codegen system before base room teardown.
+        Idempotently clean the owned codegen and DevOps systems before the base
+        room teardown.
 
         Returns:
             None.
@@ -172,5 +183,7 @@ class CodegenRiftSpace(RiftSpace):
         if self._codegen_system is not None:
             self._codegen_system.cleanup()
             del self._codegen_system
+        self._devops_system.cleanup()
+        del self._devops_system
         super().cleanup()
 

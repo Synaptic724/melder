@@ -1,5 +1,5 @@
 from threading import RLock
-from typing import Any, ClassVar, Dict, List, Optional, Tuple, TYPE_CHECKING, Union
+from typing import Any, ClassVar, Dict, List, Optional, Set, Tuple, TYPE_CHECKING, Union
 
 from melder.aether.conduit.creations.managed_spell_quantity import ManagedSpellQuantity
 from melder.aether.conduit.creations.release_managed_spell import ReleaseManagedSpell
@@ -1145,6 +1145,37 @@ class Creations(Cleanable):
                 count += len(value) if shapes[key] else 1
             return count
 
+    def taken_places(self, spell_id: str) -> Set[str]:
+        """
+        Return the places of one spell that hold their one object already.
+
+        Purpose:
+            An object that arrives from another store never replaces one. So an ownership transfer looks here first,
+            and refuses when an arriving object would need a place that is taken (D71, GitHub #458).
+
+        Contract:
+            - A place is a store key whose slot has room for one object. A `many` slot has room for all of them, so
+              its key is never in the answer, and neither is a managed spell's pool.
+            - Reads only.
+
+        Args:
+            spell_id:
+                The spell whose places are asked for.
+
+        Returns:
+            Set[str]: The store keys that are taken; empty when the store has none of them.
+
+        Threading:
+            Runs under the store lock, so the answer is one consistent reading of the shelf. A build that is still
+            running can take a place afterward; `restore_spell_creations` looks again.
+        """
+        with self._lock:
+            return {
+                key
+                for key in self._shelves.get(spell_id, ())
+                if self._creations.get(key) is not None and not self._slot_shapes[key]
+            }
+
     def ensure_managed_quantity(self, spell: Spell) -> ManagedSpellQuantity:
         """
         Return the pool of one managed spell version in this store, composing it on first use.
@@ -1622,8 +1653,9 @@ class Creations(Cleanable):
               where it was.
             - Preserves enough metadata for later restore.
             - Supports both singleton and `many` storage shapes, read from each
-              slot's recorded shape. A singleton slot holding a dict is left in
-              place, as before.
+              slot's recorded shape. What the object is doesn't matter: one that
+              is a dict leaves like any other (GitHub #468; until 0.2.8357 it was
+              left in place).
             - Does not reach into external owners or adjacent scopes.
             - Returns raw stored objects plus disposal metadata, not a richer
               wrapper object.
@@ -1676,7 +1708,7 @@ class Creations(Cleanable):
                         if methods is not None:
                             entry["disposal_methods"] = methods
                         extracted.append(entry)
-                elif not isinstance(live_value, dict):
+                else:
                     stored_value = creations.pop(key)
                     disposable_entry = (
                         disposables.pop(key)
@@ -1698,6 +1730,91 @@ class Creations(Cleanable):
             self._unregister_managed_quantities([pool])
         return extracted
 
+    def let_go_of_spell_creations(self, spell_id: str) -> None:
+        """
+        Drop everything this store holds for one spell id, undisposed, and stay ready for new objects.
+
+        Purpose:
+            What a change of a contract does to a SpellContract consumer: its objects were built on something that is
+            borrowed no longer, or that somebody else lends now (D48).
+
+        Contract:
+            - Drops the spell's whole shelf here, without a disposal and for good.
+            - A managed spell keeps its pool, because nothing would compose another one (GitHub #404). Only the idle
+              objects go (`ManagedSpellQuantity.let_go_of_idle`). One that is out comes back into the pool as always.
+            - Unlike `extract_spell_creations`, it hands nothing over.
+
+        Args:
+            spell_id:
+                The consumer whose objects go.
+
+        Returns:
+            None.
+
+        Threading:
+            Empties the slots under the store lock. The pool then empties itself under its own lock, so no store lock
+            is held around it, and a lease always finds the pool.
+        """
+        with self._lock:
+            for key in self._shelves.get(spell_id, ()):
+                self._creations.pop(key, None)
+                self._disposable_creations.pop(key, None)
+            pool = self._managed_quantities.get(spell_id)
+        if pool is not None:
+            pool.let_go_of_idle()
+
+    def take_out_arrived(self, spell_id: str, creations: List[Dict[str, Any]]) -> None:
+        """
+        Take out again what a restore had put here, and nothing else.
+
+        Purpose:
+            The way back of an ownership transfer that fails: the objects go home, and the ones that this store had
+            itself stay (GitHub #458).
+
+        Contract:
+            - Finds each object by its identity under the row's key. One that isn't here is passed over, such as when
+              the restore had refused.
+            - Leaves the store's own `many` objects of the same key in their order, with their disposal methods.
+            - Takes a pool out only when it's the very pool of the row, and unregisters it from
+              `ReleaseManagedSpell` after the store lock, as `extract_spell_creations` does.
+            - Disposes nothing.
+
+        Args:
+            spell_id:
+                The spell whose rows had arrived.
+            creations:
+                The rows that were handed to `restore_spell_creations`.
+
+        Returns:
+            None.
+
+        Threading:
+            Runs under the store lock, so nobody sees the store without its own objects.
+        """
+        arrived_by_key: Dict[str, Set[int]] = {}
+        pools: List[ManagedSpellQuantity] = []
+        with self._lock:
+            for entry in creations:
+                if entry["scope"] == "managed":
+                    if self._managed_quantities.get(spell_id) is entry["stored"]:
+                        pools.append(self._managed_quantities.pop(spell_id))
+                    continue
+                arrived_by_key.setdefault(entry.get("key", spell_id), set()).add(id(entry["stored"]))
+            for key, arrived in arrived_by_key.items():
+                live_value = self._creations.get(key)
+                if live_value is None:
+                    continue
+                if self._slot_shapes[key]:
+                    # In place: a disposal record holds the same list.
+                    live_value[:] = [stored for stored in live_value if id(stored) not in arrived]
+                    emptied = not live_value
+                else:
+                    emptied = id(live_value) in arrived
+                if emptied:
+                    del self._creations[key]
+                    self._disposable_creations.pop(key, None)
+        self._unregister_managed_quantities(pools)
+
     def restore_spell_creations(
             self,
             spell_id: str,
@@ -1707,10 +1824,12 @@ class Creations(Cleanable):
         Restore locally owned creations previously extracted for one spell id.
 
         Contract:
-            - Rebuilds this scoped store from the extracted payload only.
-            - Replaces any current local state for the spell id: every slot on
-              its shelf here, and the bare spell id key, is dropped undisposed
-              before the rows are installed.
+            - Adds the extracted payload to what this store holds, and replaces
+              no object (D71, GitHub #458). Until 0.2.8357, everything that the
+              store held for the spell id was dropped undisposed first.
+            - A `many` joins the ones that are here already. A singleton needs its
+              place for itself: when another object has it, the restore raises
+              before anything has changed.
             - Files each object row under its `"key"` - the store key it was
               extracted from - and a row without one under the spell id, which
               is its own shelf; each key is recorded on its shelf first
@@ -1735,7 +1854,9 @@ class Creations(Cleanable):
 
         Raises:
             RuntimeError:
-                For a row that does not fit the local slot shape.
+                When a singleton's place is taken by another object; then the
+                store is as it was. For a row that does not fit the local slot
+                shape.
             ExceptionGroup:
                 When cleaning a replaced pool failed; raised after the restore
                 completed, with the moved pool in place.
@@ -1752,11 +1873,16 @@ class Creations(Cleanable):
             owner_conduit_id = self._owner_conduit_id
             live = self._creations
             disposables = self._disposable_creations
-            for key in self._shelves.get(spell_id, ()):
-                live.pop(key, None)
-                disposables.pop(key, None)
-            live.pop(spell_id, None)
-            disposables.pop(spell_id, None)
+            # All places first, so that a refusal leaves the store as it was.
+            for entry in creations:
+                if entry["scope"] == "unique":
+                    key = entry.get("key", spell_id)
+                    existing = live.get(key)
+                    if existing is not None and existing is not entry["stored"]:
+                        raise RuntimeError(
+                            f"Cannot restore an object of spell '{spell_id}': its place '{key}' has another object "
+                            f"already, and an arriving object never replaces one. Purge one of the two first."
+                        )
 
             for entry in creations:
                 scope = entry["scope"]
@@ -1774,11 +1900,6 @@ class Creations(Cleanable):
 
                 key = entry.get("key", spell_id)
                 if scope == "unique":
-                    existing = live.get(key)
-                    if isinstance(existing, dict):
-                        raise RuntimeError(
-                            f"Cannot restore unique creation for spell '{spell_id}' into non-singleton slot."
-                        )
                     if self._slot_shapes.get(key) is not False:
                         self._note_slot(key, False)
                     live[key] = stored_value

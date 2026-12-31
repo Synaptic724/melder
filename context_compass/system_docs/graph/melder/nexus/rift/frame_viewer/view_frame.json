@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/rift/frame_viewer/view_frame.py",
- "source_sha256": "56c93550b268ad0f9bee4746049159663f2c97e14250e3ea8fdbaf43e446f32c",
+ "source_sha256": "acb2d7e770305d8e1052a26bd2a2306d555d9bca42aa814137bd5809448fcfd7",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.rift.frame_viewer.view_frame": {
@@ -64,25 +64,25 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "acd62f1accaacb2d4503d0a502a62d57ae348df13fbaa551f9473661acf45684",
+   "span_sha256": "2bf45d37785d0bec42403d47a8bb1d87472f5b8dd693502a69f54e4f1d93ace9",
    "role": "Frame-scoped helper surface for one selected view projection.",
    "responsibilities": [
     "converts one descriptor and compiled ACL surface into visible target links and frame summaries",
-    "returns ACL-filtered frame payload and inventory views"
+    "returns ACL-filtered frame payload and inventory views",
+    "describe_missing_surface names what the view surface hides (payload fields and sections, conduit ids, spell source ids) without payload bodies",
+    "is built per call by FrameViewer.get_view_frame; it borrows the descriptor, ACL configuration and compiled surface and cleanup() drops them uncleaned"
    ],
    "owns_state": [
     "_frame_name",
-    "_frame_descriptor",
-    "_frame_acl_configuration",
-    "_compiled_access_surface",
-    "_default_detail_level"
+    "_default_detail_level",
+    "_lock"
    ],
    "phases": [
     "runtime",
     "refresh",
     "cleanup"
    ],
-   "semantics_authored_against": "41e7d58d4f9c5279a3564eb286d8bed005867efdf3c5a3466ce3f7929c37e993"
+   "semantics_authored_against": "2bf45d37785d0bec42403d47a8bb1d87472f5b8dd693502a69f54e4f1d93ace9"
   }
  },
  "edges_out": [

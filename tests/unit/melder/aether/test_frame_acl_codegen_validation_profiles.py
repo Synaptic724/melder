@@ -190,7 +190,7 @@ def test_frame_acl_compiler_full_access_codegen_profile_leaves_import_roots_open
     )
 
     assert compiled_surface.codegen_imports_enabled is True
-    assert compiled_surface.allowed_import_module_roots == tuple()
+    assert compiled_surface.allowed_import_module_roots is None
     assert compiled_surface.denied_import_module_roots == tuple()
     assert compiled_surface.denied_builtin_names == tuple()
     assert compiled_surface.codegen_unsafe_reflection_allowed is True

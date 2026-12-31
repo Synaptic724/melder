@@ -122,18 +122,25 @@ READS = RECORD_READS + FORESIGHT_READS
 
 
 def _room(nexus, kind, name):
-    """Open one rift of the given kind and hand back its command surface."""
+    """Open one rift of the given kind."""
     configuration = nexus.create_rift_configuration()
     configuration.with_space_type(kind)
     rift = nexus.create_rift(configuration=configuration, rift_name=name)
     rift.mark_active()
-    return rift.space.command_system
+    return rift
+
+
+def _version(world, name):
+    """Bind one small class in the world and return its version id; research records it as it is bound."""
+    return world.bind(spell=type(name, (), {}), existence="unique")
 
 
 def main() -> None:
     nexus = md.Nexus()
     system_configuration = nexus.create_configuration()
     system_configuration.with_rift_creation_enabled(True)
+    system_configuration.with_nexus_frame_mode(md.NexusFrameMode.indexed)
+    system_configuration.with_max_nexus_frame_count(2)
     nexus.activate(system_configuration)
 
     # The research family reaches the Aether-hosted root through a
@@ -144,8 +151,15 @@ def main() -> None:
     research.activate(research_configuration)
     print("research root live -", research.activated)
 
-    codegen = _room(nexus, "codegen", "composer")
-    capability = _room(nexus, "capability", "reviewer")
+    codegen_rift = _room(nexus, "codegen", "composer")
+    capability_rift = _room(nexus, "capability", "reviewer")
+    # A room reads only the versions that a world it is linked to holds, so
+    # both rooms are linked to the one world whose classes we record.
+    world = codegen_rift.create_nexus_frame(frame_name="shop")
+    codegen_rift.create_frame_link("shop")
+    capability_rift.create_frame_link("shop")
+    codegen = codegen_rift.space.command_system
+    capability = capability_rift.space.command_system
 
     # THE SPLIT, MEASURED. Six reads in both rooms; two writes in one.
     print()
@@ -166,10 +180,8 @@ def main() -> None:
     # DECLARE A SUBSYSTEM. Members must already be resident - a composition
     # PINS declared versions, it does not introduce them.
     research_set = research.research_set()
-    invoices = "a" * 64
-    payments = "b" * 64
-    research_set.register_spell(invoices)
-    research_set.register_spell(payments)
+    invoices = _version(world, "Invoices")
+    payments = _version(world, "Payments")
     research_set.create_lane("billing", lane_type="production")
 
     payload = codegen.research_group_register(
@@ -200,8 +212,7 @@ def main() -> None:
 
     # RECOMPOSE SUCCEEDS THE OLD ONE. New id, previous recorded as parent,
     # same lane - and the old composition still resolves untouched.
-    refunds = "c" * 64
-    research_set.register_spell(refunds)
+    refunds = _version(world, "Refunds")
     second = codegen.research_group_recompose(
         group_id, add=[refunds], reason="refunds joined billing",
     )

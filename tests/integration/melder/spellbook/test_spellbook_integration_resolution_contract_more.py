@@ -1292,16 +1292,18 @@ def test_bind_rejects_module_as_spell() -> None:
         )
 
 
-def test_type_hint_di_concrete_class_bound_only_under_binding_names_refuses_conjure_naming_both() -> None:
+def test_type_hint_di_concrete_class_bound_only_under_binding_names_refuses_conjure_naming_the_asked_one() -> None:
     """
     Purpose:
         Validate type-hint DI for one concrete class does not reach the class bound
-        under binding names, and refuses the consumer naming both bindings: not
-        ambiguous, not an unresolved input.
+        under binding names, and refuses the consumer naming where that class is
+        bound: not ambiguous, not an unresolved input.
     Contract:
         - One class is one spell (S1 of EPIC-2026-10-18-spell_identity_is_the_code):
           binding _Repo again under another binding name is refused, so the second
-          provider is a version of _Repo - its name, other code - under 'secondary'.
+          provider, under 'secondary', has _Repo's name and other code. It is made
+          here inside the test, so it is another class (GitHub #408), and the
+          report names only where _Repo itself is bound.
         - A binding name hides the class from a class annotation (2026-11-07, the
           owner's rulings E2-E3; Autofac's rule that a declared service hides the
           component's own type), so a consumer whose constructor type-hints the
@@ -1311,14 +1313,14 @@ def test_type_hint_di_concrete_class_bound_only_under_binding_names_refuses_conj
         - From 2026-11-07 conjure succeeded and melding the consumer raised
           UnresolvedInputError unless an override supplied the value. Since patch
           hidden_provider_2026_11_07 a class lookup whose class is bound only under
-          binding names is a HIDDEN_PROVIDER error: conjure is refused, naming both
-          bindings, the SpellMap that reaches each, and the expected type as the
+          binding names is a HIDDEN_PROVIDER error: conjure is refused, naming the
+          binding, the SpellMap that reaches it, and the expected type as the
           report renders it (its qualname).
     Returns:
         None.
     Raises:
         AssertionError: If the class annotation reaches a named binding, or the
-            refusal does not name both bindings.
+            refusal does not name the binding of the class it asks for.
     """
     class _Repo:
         """
@@ -1395,8 +1397,7 @@ def test_type_hint_di_concrete_class_bound_only_under_binding_names_refuses_conj
         f"  - Parameter 'repo' on spell '_Consumer' expects {expected_type}, but a class lookup reaches "
         f"{expected_type} only where it is bound bare (no spellframe, the default binding), and {expected_type} is "
         "bound only under a binding name: _Repo at (spellframe=None, binding_name='primary') - use SpellMap(_Repo, "
-        "binding_name='primary'); _Repo at (spellframe=None, binding_name='secondary') - use SpellMap(_Repo, "
-        "binding_name='secondary'). Ask for it where it is bound - the SpellMap of the one it needs, as the "
+        "binding_name='primary'). Ask for it where it is bound - the SpellMap shown, as the "
         f"parameter's default - or bind {expected_type} bare. [HIDDEN_PROVIDER]"
     )
 

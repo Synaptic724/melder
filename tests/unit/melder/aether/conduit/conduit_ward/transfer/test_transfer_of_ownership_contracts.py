@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import threading
 from types import SimpleNamespace
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 import pytest
 
@@ -16,6 +16,7 @@ from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
 from melder.aether.aetheric_frame.spell_id_registry import SpellIdRegistry
 from melder.aether.spellbook.bind.spell_index import SpellIndex
+from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spell_compiler.spell_compiler_artifact import (
     SpellCompilerArtifact,
 )
@@ -36,6 +37,7 @@ class FakeState:
     Contract:
     - set_validity updates stored validity and change_reason.
     - Calls are recorded for later assertions.
+    - `cleaned` mirrors the Cleanable flag a real SpellSystemState carries.
     """
 
     def __init__(
@@ -54,6 +56,7 @@ class FakeState:
         self.validity = validity
         self.change_reason = change_reason
         self.calls: List[Dict[str, Any]] = []
+        self.cleaned = False
 
     def set_validity(
         self,
@@ -106,6 +109,17 @@ class FakeSpellStatesSystem:
         self.mark_calls: List[Dict[str, Any]] = []
         self.unregister_calls: List[Dict[str, Any]] = []
         self.conduit_dirty_calls: List[Dict[str, Any]] = []
+
+    def owner_spellbook_id(self, index_id: str) -> Optional[str]:
+        """
+        Answer that the registry records no owner Book, so a failed transfer pins its incidents to the source Book.
+
+        Args:
+            index_id: SpellIndex id to look up.
+        Returns:
+            None.
+        """
+        return None
 
     def get_by_index_id(self, index_id: str) -> Optional[FakeState]:
         """
@@ -212,6 +226,15 @@ class FakeChangeControlManager:
         self._cleared: List[str] = []
         self._revalidate_fn = None
 
+    def transaction_mediator(self) -> FakeTransactionMediator:
+        """
+        Return a mediator with no active request (the transfers here run outside a transaction).
+
+        Returns:
+            FakeTransactionMediator: The mediator stand-in.
+        """
+        return FakeTransactionMediator()
+
     def get_pending_change(self, index_id: str) -> Optional[Dict[str, Any]]:
         """
         Return a pending change entry by index id.
@@ -264,19 +287,60 @@ class FakeChangeControlManager:
         self._pending.pop(index_id, None)
 
 
+class FakeTransactionMediator:
+    """
+    Minimal mediator with no active root request.
+    """
+
+    def get_active_request(self) -> None:
+        """
+        Answer that no transaction is active on this thread.
+
+        Returns:
+            None.
+        """
+        return None
+
+
+class FakeRiskManager:
+    """
+    Minimal RiskManager for the transfer's post-open check.
+
+    Contract:
+    - The two settled outcomes are the RiskManager's fixed values; every lineage keeps an open reason.
+    """
+
+    LINEAGE_SETTLED_VALIDATED = "validated"
+    LINEAGE_SETTLED_REMOVED = "removed"
+
+    def lineage_has_open_reason(self, spellbook_id: str, lineage_id: str) -> bool:
+        """
+        Answer that the lineage still has an open reason (a failed transfer leaves it gated).
+
+        Args:
+            spellbook_id: The Book asked about.
+            lineage_id: The lineage asked about.
+        Returns:
+            True.
+        """
+        return True
+
+
 class FakeIncidentManager:
     """
     Minimal incident manager recording emitted incidents.
 
     Contract:
-    - create_incident records the payload for inspection.
+    - create_incident records the payload for inspection, with the arguments of the 0.2.8335 signature.
+    - on_lineage_settled records each announcement.
     """
 
     def __init__(self) -> None:
         """
-        Initialize the incident list.
+        Initialize the incident and settlement lists.
         """
         self.incidents: List[Dict[str, Any]] = []
+        self.settlements: List[Any] = []
 
     def create_incident(
         self,
@@ -284,9 +348,16 @@ class FakeIncidentManager:
         kind: str,
         severity: IncidentSeverity,
         summary: str,
+        spellbook_id: str,
         spell_index_id: str,
-        root_ids: List[str],
-        details: Dict[str, Any],
+        root_cause_code: str,
+        root_cause_details: str,
+        root_ids: Optional[List[str]] = None,
+        details: Optional[Dict[str, Any]] = None,
+        conduit_ids: Any = (),
+        change_id: Optional[str] = None,
+        found_by: Optional[str] = None,
+        repair_owed: bool = False,
     ) -> None:
         """
         Record an incident payload.
@@ -295,20 +366,42 @@ class FakeIncidentManager:
             kind: Incident kind identifier.
             severity: Severity of the incident.
             summary: Human-readable summary.
+            spellbook_id: Book the incident is pinned to.
             spell_index_id: SpellIndex id associated with the incident.
+            root_cause_code: The root cause's code.
+            root_cause_details: The root cause's text.
             root_ids: Root spell ids involved.
             details: Additional incident details.
+            conduit_ids: The conduits the incident names.
+            change_id: The change that surfaced it.
+            found_by: The check that found it.
+            repair_owed: Whether a passed check must not close it.
         """
         self.incidents.append(
             {
                 "kind": kind,
                 "severity": severity,
                 "summary": summary,
+                "spellbook_id": spellbook_id,
                 "spell_index_id": spell_index_id,
-                "root_ids": list(root_ids),
-                "details": dict(details),
+                "root_cause_code": root_cause_code,
+                "root_ids": list(root_ids or []),
+                "details": dict(details or {}),
+                "conduit_ids": tuple(conduit_ids),
+                "change_id": change_id,
             }
         )
+
+    def on_lineage_settled(self, spellbook_id: Optional[str], lineage_id: str, outcome: str) -> None:
+        """
+        Record one settled announcement.
+
+        Args:
+            spellbook_id: The Book, or None for the frame.
+            lineage_id: The lineage.
+            outcome: The announced outcome.
+        """
+        self.settlements.append((spellbook_id, lineage_id, outcome))
 
 
 class FakeCreations:
@@ -377,6 +470,7 @@ class FakeCluster:
         """
         Initialize an empty shared-spell registry.
         """
+        self.id: str = "cluster-id"
         self.members: Set[str] = set()
         self.shared_spells: Dict[str, set[SpellIndex]] = {}
 
@@ -488,9 +582,21 @@ class FakeAether:
         self._aetheric_frames = {"default": frame}
         self._change_control_manager = change_control_manager
         self._incident_manager = incident_manager
+        self._risk_manager = FakeRiskManager()
         self.configuration = None
         self.add_calls: List[Dict[str, Any]] = []
         self.remove_calls: List[Dict[str, Any]] = []
+
+    def _get_devops_manager(self, frame_name: str) -> SimpleNamespace:
+        """
+        Return the frame's DevOps plane, as far as the transfer reads it: its RiskManager.
+
+        Args:
+            frame_name: Frame name requested.
+        Returns:
+            A namespace carrying `risk_manager`.
+        """
+        return SimpleNamespace(risk_manager=self._risk_manager)
 
     def get_conduit_cloud(self, frame_name: str):
         """Return the frame-local cloud service for the requested frame."""
@@ -699,6 +805,11 @@ class FakeSpellbook:
         def get_property(self, key: str) -> bool:
             raise KeyError(key)
 
+    @property
+    def spells(self) -> Dict[SpellIndex, Any]:
+        """The active spells by index, as the real Book keeps them."""
+        return self._spells
+
     def __init__(
         self,
         states_system: FakeSpellStatesSystem,
@@ -732,6 +843,8 @@ class FakeSpellbook:
         )
         self._risk_register_calls: List[Dict[str, Any]] = []
         self._risk_unregister_calls: List[Dict[str, Any]] = []
+        # What the transfer announced as arrived or departed, as the real Book is told (GitHub #531).
+        self.change_announcements: List[Tuple[List[object], List[object]]] = []
         self._nexus_publish_enabled: bool = True
         self._nexus_publish_calls: List[Any] = []
         self._configuration = self._ConfigurationStub()
@@ -742,6 +855,16 @@ class FakeSpellbook:
         # but not recording" (activated=False) makes the record seam skip,
         # matching a world where the crystallizer was never activated.
         self._crystallizer = SimpleNamespace(cleaned=False, activated=False)
+
+    def _mark_for_change(self, *, arrived: Iterable[object] = (), departed: Iterable[object] = ()) -> None:
+        """
+        Record a change announcement.
+
+        Args:
+            arrived: Classes now in this Book.
+            departed: Classes that left it.
+        """
+        self.change_announcements.append((list(arrived), list(departed)))
 
     def _register_spell_with_risk_manager(self, conduit_id: str, spell_obj: Any) -> None:
         """
@@ -838,9 +961,39 @@ class FakeConduitWard:
         """
         self._policy = policy
         self._contracts: Dict[str, Any] = {}
+        self._initiated_index: Dict[str, str] = {}
         self.link_calls: List[Any] = []
+        self.mark_calls: List[Tuple[Any, bool, Optional[str]]] = []
+        self.cut_calls: List[Any] = []
         self.add_calls: List[Dict[str, Any]] = []
         self.remove_calls: List[Dict[str, Any]] = []
+
+    def _lend_moved_to_borrowers_of_all(self, index: Any, dependencies: Any) -> None:
+        """Nobody borrows all in these tests; the transfer tells its new owner what moved."""
+
+    def _mark_new_link(self, peer_conduit: Any, made_by_a_pull: bool, made_by_cluster: Optional[str]) -> None:
+        """
+        Record the marks that a link which was just made gets.
+
+        Args:
+            peer_conduit: The other side.
+            made_by_a_pull: Whether only a pull had made the replaced link.
+            made_by_cluster: The cluster that made it, or for whose loan this one is made.
+        """
+        self.mark_calls.append((peer_conduit, made_by_a_pull, made_by_cluster))
+
+    def _cut_empty_link(self, peer_conduit: Any) -> None:
+        """
+        Record the undo of a link that a transfer made.
+
+        Args:
+            peer_conduit: The other side.
+        """
+        self.cut_calls.append(peer_conduit)
+
+    def _is_cluster_spell(self, spell: Any) -> bool:
+        """Tell whether a spell is a cluster spell, by its existence."""
+        return spell.existence is Existence.unique_per_conduit_cluster
 
     def _link(self, peer: Any) -> None:
         """
@@ -850,6 +1003,15 @@ class FakeConduitWard:
             peer: Peer conduit to link.
         """
         self.link_calls.append(peer)
+
+    def _link_recorded(self, peer: Any) -> None:
+        """
+        Link, as the real ward does; a fake keeps no saved record.
+
+        Args:
+            peer: Peer conduit to link.
+        """
+        self._link(peer)
 
     def _add_spell_to_contract(
         self,
@@ -861,6 +1023,7 @@ class FakeConduitWard:
         reason: DetailReason,
         root_spell_id: str,
         link_dependencies: bool,
+        moving: bool = False,
     ) -> None:
         """
         Record a contract add operation.
@@ -886,12 +1049,26 @@ class FakeConduitWard:
             }
         )
 
+    def _find_contract(self, conduit: Any) -> Optional[Any]:
+        """
+        Answer that the two aren't linked, as for a pair that nobody linked.
+
+        Args:
+            conduit: Peer conduit.
+
+        Returns:
+            None; a test that needs a link replaces the method.
+        """
+        return None
+
     def _remove_spell_from_contract(
         self,
         *,
         spell_id: str,
         conduit: Any,
         conduit_id: str,
+        root_spell_id: Optional[str] = None,
+        aetheric_frame: str = "default",
     ) -> None:
         """
         Record a contract remove operation.
@@ -903,6 +1080,17 @@ class FakeConduitWard:
         """
         self.remove_calls.append({"spell_id": spell_id, "conduit": conduit, "conduit_id": conduit_id})
 
+    def _find_contract_by_id(self, conduit_id: str) -> Optional[Any]:
+        """
+        Answer that no contract with the peer is left, as after a contract's last share went.
+
+        Args:
+            conduit_id: Peer conduit id.
+        Returns:
+            None; a test that needs a contract replaces the method.
+        """
+        return None
+
     def _get_contracted_conduits(self) -> List[Any]:
         """
         Return contracted conduits for this ward.
@@ -913,15 +1101,52 @@ class FakeConduitWard:
         return []
 
 
+class FakeLogger:
+    """
+    Minimal SafeLogger stand-in that records ERROR lines.
+
+    Contract:
+    - `error` records (message, method name); TransferOfOwnership logs nothing at other levels.
+    """
+
+    def __init__(self) -> None:
+        """
+        Initialize the record list.
+        """
+        self.errors: List[tuple] = []
+
+    def error(self, msg: str, method_name: str, **_kwargs: Any) -> None:
+        """
+        Record one ERROR line.
+
+        Args:
+            msg: The logged message.
+            method_name: The method that logged it.
+        """
+        self.errors.append((msg, method_name))
+
+
 class FakeConduit:
     """
     Minimal conduit implementation for transfer tests.
 
     Contract:
     - get_spell_by_spell_id returns spells stored in the spellbook.
+    - `_logger` is a FakeLogger: a real Conduit always carries its SafeLogger, which the transfer borrows for its
+      failure path's ERROR line (C11 of GitHub #209, 0.2.8332).
     """
 
     _aether: Optional[FakeAether] = None
+
+    @property
+    def name(self) -> Optional[str]:
+        """
+        Return the conduit's name, as `Conduit.name` does.
+
+        Returns:
+            Optional[str]: The name, or None.
+        """
+        return self._name
 
     def __init__(
         self,
@@ -953,12 +1178,15 @@ class FakeConduit:
         self._spellbook = spellbook
         self._creations = creations
         self._conduit_ward = ward
+        ward._conduit = self
         self._creation_gate_controller = CreationGateController()
         self._conduit_cloud = FakeConduitCloud(
             self._aether._get_frame(frame_name),
             frame_name,
         )
         self._lock = threading.RLock()
+        self._logger = FakeLogger()
+        self._cleaned: bool = False
 
     def get_conduit_cloud(self) -> FakeConduitCloud:
         """
@@ -984,6 +1212,19 @@ class FakeConduit:
                 if spell.spell_id == spell_id:
                     return spell
         return None
+
+
+def build_detail(spell_id: str, permissions: Permissions = Permissions.create) -> SimpleNamespace:
+    """
+    Build the detail of one share: what the transfer reads before it takes the share away.
+
+    Args:
+        spell_id: The shared spell_id, which is also the root it was pulled for.
+        permissions: The permission it was shared with.
+    Returns:
+        SimpleNamespace: The detail stand-in.
+    """
+    return SimpleNamespace(permissions=permissions, reason=DetailReason.manual, sources={spell_id})
 
 
 class FakeContract:
@@ -1019,10 +1260,14 @@ class FakeContract:
         self._id = contract_id
         self._ward_a = ward_a
         self._ward_b = ward_b
-        self._details_a = {spell_id: "detail"} if details_in_a else {}
-        self._details_b = {spell_id: "detail"} if details_in_b else {}
+        self._details_a = {spell_id: build_detail(spell_id)} if details_in_a else {}
+        self._details_b = {spell_id: build_detail(spell_id)} if details_in_b else {}
         self._peer_a = SimpleNamespace(_conduit=conduit_a)
         self._peer_b = SimpleNamespace(_conduit=conduit_b)
+        # Made with link(), as far as the transfer can tell, and not ended.
+        self._made_by_a_pull: bool = False
+        self._made_by_cluster: Optional[str] = None
+        self._cleaned: bool = False
 
     def _check_if_exists(self, ward: FakeConduitWard, spell_id: str) -> bool:
         """
@@ -1039,6 +1284,40 @@ class FakeContract:
         if ward is self._ward_b:
             return spell_id in self._details_b
         return False
+
+    def _get_index_detail_map(self, ward: FakeConduitWard) -> Dict[str, Any]:
+        """
+        Return the index loans kept under a ward, as the real contract does; the fake lends no whole index.
+
+        Args:
+            ward: The lender's ward.
+
+        Returns:
+            Dict[str, Any]: Always empty.
+        """
+        return {}
+
+    def _shares_unless_cleaned(self, spell_id: str) -> bool:
+        """
+        Say whether one side lends the spell. This stand-in never ends.
+
+        Args:
+            spell_id: Spell id to find.
+        Returns:
+            True when either ward's details have it.
+        """
+        return spell_id in self._details_a or spell_id in self._details_b
+
+    def _get_detail_map(self, ward: FakeConduitWard) -> Dict[str, SimpleNamespace]:
+        """
+        Return the details kept under one ward.
+
+        Args:
+            ward: Ward to read.
+        Returns:
+            The ward's own map, spell id to detail.
+        """
+        return self._details_a if ward is self._ward_a else self._details_b
 
     def _get_peer(self, ward: FakeConduitWard) -> SimpleNamespace:
         """
@@ -1502,13 +1781,17 @@ def test_execute_force_unshare_removes_contract_entries() -> None:
 
 def test_execute_repoint_borrowers_moves_contract_to_target() -> None:
     """
-    Verify repointing adds a contract to the target and removes the source entry.
+    Verify keeping the loans moves the borrower's contract entry from the source to the target.
 
     Contract:
-    - Target ward links and adds the spell to the contract.
-    - Source ward removes its contract entry.
+    - The borrower's ward removes its entry from the source, links the target and borrows from it.
     """
-    env = build_environment(include_contract=True, contract_details_in_a=True, contract_details_in_b=False)
+    env = build_environment()
+    contract = FakeContract(
+        "lent", env.source_ward, env.peer_ward, env.source, env.peer,
+        spell_id=env.spell.spell_id, details_in_a=True, details_in_b=False,
+    )
+    env.source_ward._contracts = {contract._id: contract}
     transfer = TransferOfOwnership(
         source_conduit=env.source,
         target_conduit=env.target,
@@ -1516,11 +1799,13 @@ def test_execute_repoint_borrowers_moves_contract_to_target() -> None:
         force_unshare=False,
         invalidate_after_transfer=False,
     )
+
     transfer.preflight()
     transfer.execute()
-    assert len(env.target_ward.link_calls) == 1
-    assert len(env.target_ward.add_calls) == 1
-    assert len(env.source_ward.remove_calls) == 1
+
+    assert [call["conduit_id"] for call in env.peer_ward.remove_calls] == [env.source._id]
+    assert [call["conduit_id"] for call in env.peer_ward.add_calls] == [env.target._id]
+    assert env.peer_ward.link_calls == [env.target]
 
 
 def test_execute_marks_dependencies_dirty_when_requested() -> None:

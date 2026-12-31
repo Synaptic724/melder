@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/remove_from_index_transaction_strategy.py",
- "source_sha256": "0ae1afc595888cb95685c756fffbab237ebff2e4294f4d009fa9a34f16f929b0",
+ "source_sha256": "67b3db68de7dad218efb2ca9c68e73a8736122ff9f3f9e184b2f86534812d47b",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.remove_from_index_transaction_strategy": {
@@ -34,18 +34,19 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "c275990733ca2c2950c5a355be6138a73354fc19b74b4844747a220cf091321b",
+   "span_sha256": "cfe7d7dd5135660cf2c8d46501565b6b0bf03f564b34d56a58ec343a98e10bb7",
    "include": true,
    "role": "Move-out counterpart to add-to-index: a removal is a move to a fresh index established in the same transaction, because a spell is always in exactly one index.",
    "responsibilities": [
-    "seal the owning spellbook and conduit EXCLUSIVE plus the moved spell's binding key",
-    "establish the fresh index (the split) inside the held window via the Spellbook-owned apply verb",
-    "preserve the one-index-per-spell invariant it shares with the move-in flow"
+    "seal the owning spellbook and conduit EXCLUSIVE, the conduits linked to it, and the moved spell's binding key",
+    "plans the claims only: the split into a fresh index runs in the Spellbook, inside the window",
+    "preserve the one-index-per-spell invariant it shares with the move-in flow",
+    "on_start would pause the lineages of the sealed conduits, but only when the metadata carries conduit_lineage_gate_ops; Conduit's remove_from_spell_index sends none, so no creation gate is frozen"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "461ab87b61a05d9e437b0b649d3faef805334aee9bd8fe0d50803c77be9ba853"
+   "semantics_authored_against": "cfe7d7dd5135660cf2c8d46501565b6b0bf03f564b34d56a58ec343a98e10bb7"
   }
  },
  "edges_out": [

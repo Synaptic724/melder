@@ -392,8 +392,14 @@ def test_component_spell_compiler_system_phase4_preserves_required_hole_as_non_b
         spellbook.cleanup()
 
 
-def test_component_spell_compiler_system_phase5_frame_wide_attaches_root_blueprint_and_index() -> None:
-    """Frame-wide Phase 5 should attach root blueprint and system index."""
+def test_component_spell_compiler_system_phase5_frame_wide_gives_each_owner_its_part() -> None:
+    """
+    Frame-wide Phase 5 should give the spell its own blueprint and keep the root map and system index on the run.
+
+    Contract:
+        - The spell holds its blueprint, the same one the run's map lists, and no map or index.
+        - Cleaning the compiler system ends the run's index and leaves the spell's blueprint live.
+    """
     spellbook = make_spellbook()
     compiler_system = SpellCompilerSystem()
     conduit_id = "component-phase5"
@@ -416,10 +422,16 @@ def test_component_spell_compiler_system_phase5_frame_wide_attaches_root_bluepri
         run_foundational_phases(compiler_system, spellbook, consumer_spell, conduit_id)
 
         artifact = consumer_spell._compiler_artifact
-        assert artifact._root_blueprint_phase5 is not None
-        assert artifact._spell_system_index_phase5 is not None
-        assert artifact._entire_dag_blueprint_phase5 is not None
-        assert consumer_id in artifact._entire_dag_blueprint_phase5
+        run_index = compiler_system._run_artifacts.system_index
+        blueprint = artifact._root_blueprint_phase5
+        assert run_index.get_node(consumer_id) is not None
+        assert compiler_system._run_artifacts.root_blueprints[consumer_id] is blueprint
+        assert artifact._spell_system_index_phase5 is None
+        assert artifact._entire_dag_blueprint_phase5 is None
+
+        compiler_system.cleanup()
+        assert run_index.cleaned
+        assert blueprint.root_spell_id == consumer_id
     finally:
         compiler_system.cleanup()
         spellbook.cleanup()
@@ -528,7 +540,7 @@ def test_component_spell_compiler_system_phase7_frame_wide_registers_revalidator
         run_structural_phases(compiler_system, spellbook, spell)
         run_foundational_phases(compiler_system, spellbook, spell, conduit_id)
 
-        manager = Spellbook._aether._get_change_control_manager(spellbook._aetheric_frame_name)
+        manager = spellbook._aether._get_change_control_manager(spellbook._aetheric_frame_name)
         assert conduit_id in manager._revalidate_fn_by_conduit
     finally:
         compiler_system.cleanup()
@@ -549,7 +561,7 @@ def test_component_spell_compiler_system_phase7_local_registers_revalidator() ->
         compiler_system.run_phase_root_blueprints_local(spellbook, spell, conduit_id)
         compiler_system.run_phase_change_control_local(spellbook, spell, conduit_id)
 
-        manager = Spellbook._aether._get_change_control_manager(spellbook._aetheric_frame_name)
+        manager = spellbook._aether._get_change_control_manager(spellbook._aetheric_frame_name)
         assert conduit_id in manager._revalidate_fn_by_conduit
     finally:
         compiler_system.cleanup()

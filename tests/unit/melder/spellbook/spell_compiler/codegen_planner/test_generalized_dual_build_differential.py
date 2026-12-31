@@ -46,6 +46,7 @@ from melder.aether.spellbook.spell_compiler.codegen_planner.data.spell_generaliz
 from melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.codegen_creation_schema_helpers import (
     CodegenCreationSchemaHelpers,
 )
+from tests.mocks.spellbook.artifact_stand_in import ArtifactStandIn
 
 
 def param(name):
@@ -58,7 +59,7 @@ def make_spell(callable_kind="class", param_names=None):
     if param_names is not None:
         requirements = SimpleNamespace(
             parameters=[param(n) for n in param_names])
-    return SimpleNamespace(
+    spell = SimpleNamespace(
         is_class_spell=callable_kind == "class",
         is_method_spell=False,
         is_lambda_spell=callable_kind == "lambda",
@@ -68,6 +69,8 @@ def make_spell(callable_kind="class", param_names=None):
         spell=object(),
         user_created_object=None,
     )
+    spell._compiler_artifact = ArtifactStandIn(spell)
+    return spell
 
 def source(deps=(), override_key=None, contract_key=None):
     return SimpleNamespace(
@@ -256,8 +259,11 @@ def test_dual_build_matches_two_build_multi_instance_key_payload_and_positional(
             "dep": [("dep", "pathA"), ("dep", "pathB")], "root": [("root", None)],
         },
         specs_by_key={
-            ("dep", "pathA"): spec(payload={"cfg": 1}),
-            ("dep", "pathB"): spec(payload={"__args__": (1, 2), "z": 3}, uses_pos=True),
+            ("dep", "pathA"): spec(payload={"cfg": 1}, payload_refs={"cfg": ("ref", "cfg")}),
+            ("dep", "pathB"): spec(
+                payload={"__args__": (1, 2), "z": 3}, uses_pos=True,
+                payload_refs={"__args__": (("ref", 0), ("ref", 1)), "z": ("ref", "z")},
+            ),
             ("root", None): spec({
                 "d": source([("dep", "pathA"), ("dep", "pathB")], override_key="ov"),
             }, allow_list=True),

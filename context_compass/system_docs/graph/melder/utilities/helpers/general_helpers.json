@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/helpers/general_helpers.py",
- "source_sha256": "9cbb796bacc003e28844a91505862127c3fce8c667c8b24871b5bf195c09f55e",
+ "source_sha256": "4cb8504cd8776bd95eb5282a23c81f6868f64f557e4dcdd82ccdb345f73a2549",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.helpers.general_helpers": {
@@ -72,7 +72,7 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "fe64ce3ae2389bffbb7366cad39a8393cbc0672fe64fae705ab4b1a685939c15",
+   "span_sha256": "0a67c5e20e5c387b5bed05d54e96a88d96ba208a78bc749bc66594cb55758b22",
    "role": "Canonical spell-key normalization helper.",
    "responsibilities": [
     "normalizes frame keys and binding names into canonical lowercase lookup keys",
@@ -87,7 +87,7 @@
     "init",
     "runtime"
    ],
-   "semantics_authored_against": "16c4561acb2558276d8d3ab0a36ff9443b6414aadf1448bcf5ecf681272ca307"
+   "semantics_authored_against": "0a67c5e20e5c387b5bed05d54e96a88d96ba208a78bc749bc66594cb55758b22"
   }
  },
  "edges_out": [],

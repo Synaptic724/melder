@@ -7,6 +7,8 @@ the full round trip.
 
 Runs only on 3.14t (melder package root import chain).
 """
+import hashlib
+
 import pytest
 
 from melder.crystallizer.crystal_loader_system.restore_engine import (
@@ -686,7 +688,8 @@ def test_hydrate_rebuilds_synthetic_world_and_teardown_unpublishes():
     payload["synthetic_module_sources"] = {
         module_name: {
             "source_text": "class M3Rebuilt:\n    pass\n",
-            "source_sha256": "m3-rebuilt-sha",
+            # A load runs saved text only when it matches the hash saved beside it.
+            "source_sha256": hashlib.sha256(b"class M3Rebuilt:\n    pass\n").hexdigest(),
             "binding_signature": "m3-rebuilt-binding",
             "spell_crystal_id": "sha-m3",
             "parent_name": None,

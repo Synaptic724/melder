@@ -9,7 +9,6 @@ import melder.aether.spellbook.spell_compiler.phases.compiler_phase_4 as compile
 from melder.aether.spellbook.spell_compiler.phases.compiler_phase_4 import (
     CompilerPhase4,
 )
-from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
 from tests.unit.melder.spellbook.spell_compiler.support.compiler_test_support import (
     make_spell,
 )
@@ -176,8 +175,11 @@ def test_run_marks_lineage_invalid_when_validation_has_errors() -> None:
     )
 
 
-def test_run_marks_lineage_gated_when_contract_provider_is_missing() -> None:
-    """Phase 4 should gate the lineage when a SpellContract provider is missing."""
+def test_run_marks_the_lineage_valid_when_a_contract_has_no_provider() -> None:
+    """
+    An open SpellContract stops no spell: Phase 4 marks the lineage valid, and takes the contract mark off
+    (0.2.8367, GitHub #532; until then it gated the lineage).
+    """
     spell = make_spell("spell-1")
     artifact = spell._compiler_artifact
     _prime_structural_artifacts(artifact)
@@ -202,11 +204,11 @@ def test_run_marks_lineage_gated_when_contract_provider_is_missing() -> None:
     finally:
         monkeypatch.undo()
 
-    assert state.set_validity_calls[-1]["validity"] is compiler_phase_4_module.SpellValidity.gated
+    assert state.set_validity_calls[-1]["validity"] is compiler_phase_4_module.SpellValidity.valid
     assert state.set_validity_calls[-1]["change_reason"] is (
-        compiler_phase_4_module.SpellStateChangeReason.contract_unvalidated
+        compiler_phase_4_module.SpellStateChangeReason.validation_passed
     )
-    assert state.set_validity_calls[-1]["flags_to_add"] == [
+    assert state.set_validity_calls[-1]["flags_to_remove"] == [
         compiler_phase_4_module.SpellState.contract_unvalidated
     ]
 
@@ -227,24 +229,10 @@ def _phase4_validity_for_warning(monkeypatch: pytest.MonkeyPatch, code: str) -> 
     return state.set_validity_calls[-1]["validity"]
 
 
-def test_run_gates_the_lineage_on_every_code_the_report_lists_as_a_reason(
-        monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """
-    Phase 4 gates a lineage on exactly the warnings SpellbookValidationError lists as a spell's reason, so a meld
-    refused for a gated lineage always names why.
-    """
-    assert SpellbookValidationError.GATING_WARNING_CODES
-    for code in sorted(SpellbookValidationError.GATING_WARNING_CODES):
-        assert _phase4_validity_for_warning(monkeypatch, code) is compiler_phase_4_module.SpellValidity.gated
-
-
-def test_run_marks_the_lineage_valid_on_a_warning_outside_the_reported_reasons(
-        monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A warning the report only counts leaves the lineage valid."""
-    assert "REQUIRED_HOLE" not in SpellbookValidationError.GATING_WARNING_CODES
-    assert _phase4_validity_for_warning(monkeypatch, "REQUIRED_HOLE") is compiler_phase_4_module.SpellValidity.valid
+@pytest.mark.parametrize("code", ["REQUIRED_HOLE", "UNRESOLVED_INPUT", "SPELL_CONTRACT_MISSING_PROVIDER"])
+def test_run_marks_the_lineage_valid_whatever_the_warning(monkeypatch: pytest.MonkeyPatch, code: str) -> None:
+    """No warning gates a lineage: the report only counts them, so a refusal for one would name no reason."""
+    assert _phase4_validity_for_warning(monkeypatch, code) is compiler_phase_4_module.SpellValidity.valid
 
 
 def test_run_skips_revalidation_when_cached_and_still_valid() -> None:

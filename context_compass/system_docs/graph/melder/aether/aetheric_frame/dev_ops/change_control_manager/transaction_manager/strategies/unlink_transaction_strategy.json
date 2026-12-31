@@ -44,7 +44,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "b710b41073b05bb003bcfe5f928e17e4352a017b6ada17099c609ec5ef01197c"
+   "semantics_authored_against": "5437d2bc6d2c99c3ecb6277abc41f020e8a1bb0b0373ee5a1bca59d73745077c"
   }
  },
  "edges_out": [
@@ -113,7 +113,7 @@
    "from": "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.unlink_transaction_strategy.UnlinkTransactionStrategy",
    "to": "melder.aether.aetheric_frame.dev_ops.devops_identity.DevopsIdentity",
    "relation": "uses",
-   "why": "UnlinkTransactionStrategy uses DevopsIdentity as the initiating owner and capability source for unlink requests.",
+   "why": "UnlinkTransactionStrategy uses DevopsIdentity for the initiating owner and for each participant's available transactions, which become scope keys.",
    "cardinality": "one_to_one",
    "phase": [
     "runtime"

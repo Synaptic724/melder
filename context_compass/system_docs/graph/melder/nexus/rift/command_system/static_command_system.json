@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/rift/command_system/static_command_system.py",
- "source_sha256": "b6b7e17468242da19c9039e5194b971f88ff5c3479574b6062f96a989db852b5",
+ "source_sha256": "90811ca59b6ca8768dbb095abb3461f31553f14e5c4415c460301ed17c6c44f1",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.rift.command_system.static_command_system": {
@@ -42,7 +42,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "1a28ab1affe9eb628dfe09864c99229b9c5ec5f0b49dc6f606c481426098cfff",
+   "span_sha256": "3b129cdabe0bb794e0da993ff65027f22bce09acb65ec64628b9c0ae2e87e59b",
    "role": "Static-room command specialization.",
    "responsibilities": [
     "preserves the shared command API while denying topology mutation and direct create-path spell activation",
@@ -56,7 +56,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "1a28ab1affe9eb628dfe09864c99229b9c5ec5f0b49dc6f606c481426098cfff"
+   "semantics_authored_against": "3b129cdabe0bb794e0da993ff65027f22bce09acb65ec64628b9c0ae2e87e59b"
   }
  },
  "edges_out": [

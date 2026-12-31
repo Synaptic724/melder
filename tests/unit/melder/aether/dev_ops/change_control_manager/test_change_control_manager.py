@@ -471,16 +471,19 @@ def test_revalidate_does_nothing_if_clean(manager):
     validator.assert_not_called()
 
 
-def test_default_structural_validator_resolves_spellbook_from_conduit_ids(manager, mock_sss):
+def test_staged_notch_resolves_its_spellbook_from_conduit_ids_and_its_commit_compiles_nothing(manager, mock_sss):
     """
-    Verify the default structural validator resolves staged notch targets.
+    Verify a staged notch resolves its Spellbook and its live spells through the conduit ids, and that the default
+    structural validator compiles nothing at its commit.
 
     Contract:
-    - `spellbook:` initiator ids are skipped during conduit resolution.
-    - Conduit ids are used to resolve the owning Spellbook.
-    - Only never-compiled spells (no Phase-4 result, no Phase-5 root blueprint) are passed to the post-conjure
-      structural run.
-    - A notch is the request this validator serves: since #362 (0.2.8328) a bind compiles nothing at its commit.
+    - `spellbook:` initiator ids are skipped during conduit resolution; the conduit ids resolve the owning Spellbook
+      (`_resolve_spellbook_for_staged`), and its binding keys resolve its live spells, each key once
+      (`_resolve_spells_for_binding_keys`) - the resolution the dirty marker's type keys use.
+    - Since C15 of GitHub #209 (0.2.8334) a notch commit compiles nothing, as a bind commit has since #362
+      (0.2.8328): the notch entry checks the version it makes active itself, and `notch_spell(validate=False)` runs no
+      check. Until 0.2.8334 this validator passed a never-compiled member (no Phase-4 result, no Phase-5 root
+      blueprint) to the post-conjure structural run.
     """
     spell_index = MagicMock(spec=SpellIndex)
     spell = MagicMock()
@@ -516,9 +519,12 @@ def test_default_structural_validator_resolves_spellbook_from_conduit_ids(manage
         metadata=None,
     )
 
+    assert manager._resolve_spellbook_for_staged(staged) is spellbook
+    assert manager._resolve_spells_for_binding_keys(spellbook, staged.binding_keys) == [spell]
+
     manager._default_structural_validator(staged)
 
-    spellbook._run_post_conjure_structural_phases.assert_called_once_with([spell])
+    spellbook._run_post_conjure_structural_phases.assert_not_called()
 
 
 def test_default_dirty_marker_marks_collection_and_contract_dependents(manager, mock_sss):

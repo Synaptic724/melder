@@ -1,5 +1,5 @@
 from threading import RLock
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Iterable
 
 from melder.utilities.general_base.cleanable import Cleanable
 
@@ -49,7 +49,7 @@ class ConduitLineageGateOps(Cleanable):
         The runtime-gate seam the change-control transaction strategies reach
         through. Strategies whose `on_start` must freeze runtime work (notch, the
         index moves) carry this facade in metadata and call
-        `quiesce_conduit_lineage` / `enable_conduit_lineage` on it, keyed by
+        `quiesce_conduit_lineages` / `enable_conduit_lineage` on it, keyed by
         `root_conduit_id`. It wraps the frame's single `CreationGateController`
         (owned by `DevOpsManager`) BY REFERENCE and covers every root in the
         frame.
@@ -181,21 +181,21 @@ class ConduitLineageGateOps(Cleanable):
             interval=interval,
         )
 
-    def quiesce_conduit_lineage(
+    def quiesce_conduit_lineages(
             self,
-            root_conduit_id: str,
+            root_conduit_ids: Iterable[str],
             *,
             timeout: float = 30.0,
-            interval: float = 0.1,
+            interval: float = 0.001,
     ) -> None:
         """
-        Temporarily freeze one root lineage: park new melds and drain
-        in-flight creation tickets, WITHOUT terminal closure.
+        Temporarily freeze the root lineages of one change: park new melds and
+        drain in-flight creation tickets, WITHOUT terminal closure.
 
         Purpose:
             The exclusivity primitive a coordinating transaction strategy
             (e.g. the SpellIndex notch freeze) runs while its scope claims
-            are held: every in-flight guarded call on the lineage finishes
+            are held: every in-flight guarded call on the lineages finishes
             (a meld holds its gate ticket across its whole executor,
             meld-time validators included), new callers park at their
             gate, and the strategy's reopen path
@@ -207,31 +207,61 @@ class ConduitLineageGateOps(Cleanable):
               `enable_conduit_lineage` fully restores admission - unlike
               `close_and_wait_conduit_lineage`, whose terminal closure is
               reserved for shutdown paths.
-            - A drain timeout raises with the lineage left frozen-parked;
+            - A change hands in all its lineages at once, so that a thread that
+              is inside one of them is not kept waiting at another (0.2.8357,
+              GitHub #473; until then each lineage had a call of its own).
+            - A caller that is itself inside one of the gates is refused at
+              once, with nothing closed.
+            - A drain timeout raises with the lineages left frozen-parked;
               the caller's reopen path (on_end, every exit path) owns
               recovery.
 
         Args:
-            root_conduit_id:
-                Lineage root whose conduit gates are frozen and drained.
+            root_conduit_ids:
+                Lineage roots whose conduit gates are frozen and drained. Empty
+                and unknown ones are skipped.
             timeout:
-                Maximum seconds to wait per gate for its tickets to drain.
+                Maximum seconds to wait, in all, for the tickets to drain.
             interval:
-                Poll interval in seconds while draining each gate.
+                Seconds between two looks.
 
         Returns:
             None.
 
         Raises:
             RuntimeError:
-                If the facade or controller is cleaned, or a gate drain
-                times out.
+                If the facade or controller is cleaned, the calling thread is
+                inside one of the gates, or the drain times out.
         """
-        self._controller().close_and_drain_conduit_lineage(
-            root_conduit_id,
+        self._controller().close_and_drain_conduit_lineages(
+            root_conduit_ids,
             timeout=timeout,
             interval=interval,
         )
+
+    def refuse_calling_thread_inside(self, root_conduit_ids: Iterable[str]) -> None:
+        """
+        Refuse a change of these lineages when it is made from inside one of their melds.
+
+        Purpose:
+            A change that quiesces lineages waits for every running meld in them. Made from a constructor, a factory or
+            a hook, it would wait for its own (0.2.8357, GitHub #473). The caller asks before it starts the transaction,
+            because the claims of another change could keep it waiting there already.
+
+        Contract:
+            - Changes nothing. `quiesce_conduit_lineages` looks again.
+
+        Args:
+            root_conduit_ids: Lineage roots that the change is going to quiesce. Empty and unknown ones are skipped.
+
+        Raises:
+            RuntimeError: If the facade or controller is cleaned, or the calling thread is inside one of the gates; the
+                message says why the change can't run and what to do.
+
+        Returns:
+            None.
+        """
+        self._controller().refuse_calling_thread_inside(root_conduit_ids)
 
     def enable_conduit_lineage(self, root_conduit_id: str) -> None:
         """
@@ -241,6 +271,10 @@ class ConduitLineageGateOps(Cleanable):
             Restore admission after a coordinated window, on every exit path
             (commit, abort, or error), so a lineage is never left permanently
             gated.
+
+        Contract:
+            - A gate that ends meanwhile is passed over, and the others open
+              all the same (0.2.8357, GitHub #479).
 
         Args:
             root_conduit_id:
@@ -253,9 +287,7 @@ class ConduitLineageGateOps(Cleanable):
             RuntimeError:
                 If the facade or controller is cleaned.
         """
-        controller = self._controller()
-        for gate in controller.get_conduit_lineage_gates(root_conduit_id).values():
-            gate.open()
+        self._controller().open_conduit_lineage(root_conduit_id)
 
     def disable_conduit_lineage(self, root_conduit_id: str) -> None:
         """

@@ -1,11 +1,16 @@
 
 
+import functools
 import importlib
 import sys
 import threading
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple, TYPE_CHECKING, cast
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Tuple, Union, TYPE_CHECKING, cast
 
+from melder.aether.conduit.conduit_ward.contract.borrow_all_way import BorrowAllWay
+from melder.aether.conduit.conduit_ward.permissions.lending_rule import LendingRule
+from melder.aether.conduit.conduit_ward.permissions.permissions import Permissions
+from melder.aether.conduit.conduit_ward.policies.policies import Policies
 from melder.crystallizer.crystal_analysis.conduit_hierarchy import ConduitHierarchy
 from melder.crystallizer.crystals.spell_crystal import SpellCrystal
 
@@ -18,9 +23,16 @@ from melder.utilities.custom_exceptions.phase_timeout_error import (
 )
 
 if TYPE_CHECKING:
+    from melder.aether.aetheric_frame.aetheric_frame import AethericFrame
+    from melder.aether.aetheric_frame.aetheric_frame_configuration import AethericFrameConfiguration
     from melder.aether.conduit.conduit import Conduit
     from melder.aether.spellbook.spell import Spell
     from melder.aether.spellbook.spellbook import Spellbook
+    from melder.crystallizer.synthetic_module import SyntheticModule
+    from melder.mutation_research.mutation_configuration import MutationResearchConfiguration
+    from melder.mutation_research.mutation_research import MutationResearch
+    from melder.nexus.configuration.nexus_configuration import NexusConfiguration
+    from melder.nexus.nexus import Nexus
     from melder.utilities.synchronization.phase_scheduler import (
         PhaseScheduler,
     )
@@ -105,6 +117,7 @@ class RestoreReport(Cleanable):
         "_failed_stage",
         "_preflight",
         "_plan_summary",
+        "_host_findings",
     ]
 
     def __init__(self, profile_name: str, checkpoint_ids: List[str]) -> None:
@@ -149,6 +162,8 @@ class RestoreReport(Cleanable):
         # S4 diagnostics: the parallel driver's level plan summary
         # (level count + nodes per level); empty for sequential runs.
         self._plan_summary: Dict[str, object] = {}
+        # What the check against the live world found and what was no reason to refuse (GitHub #499).
+        self._host_findings: List[Dict[str, str]] = []
 
     def cleanup(self) -> None:
         """
@@ -185,6 +200,7 @@ class RestoreReport(Cleanable):
             del self._failed_stage
             del self._preflight
             del self._plan_summary
+            del self._host_findings
         # Lock deleted last (cleanup discipline).
         del self._lock
 
@@ -231,6 +247,43 @@ class RestoreReport(Cleanable):
         self.check_cleaned()
         with self._lock:
             self._plan_summary = dict(plan_summary)
+
+    def set_host_findings(self, findings: List[Dict[str, str]]) -> None:
+        """
+        Keep what the check against the live world found, when the load goes on (GitHub #499).
+
+        Args:
+            findings:
+                The rows of `LoadCollisions.find`: frames that the load creates, and taken names that it was allowed to
+                skip. The report keeps copies.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: If the report has been cleaned.
+        """
+        self.check_cleaned()
+        with self._lock:
+            self._host_findings = [dict(row) for row in findings]
+
+    def host_findings(self) -> List[Dict[str, str]]:
+        """
+        Return what the check against the live world found.
+
+        Contract:
+            `describe()` leaves these rows out. `LoadAdmission` puts them into the admission view, as
+            `admission.host.findings`, where callers have always found them.
+
+        Returns:
+            List[Dict[str, str]]: Copies of the rows.
+
+        Raises:
+            RuntimeError: If the report has been cleaned.
+        """
+        self.check_cleaned()
+        with self._lock:
+            return [dict(row) for row in self._host_findings]
 
     def record_built(self, kind: str) -> None:
         """
@@ -443,16 +496,26 @@ class RestoreEngine(Cleanable):
         payloads win per (kind, key); tombstones delete), then replay the
         folded world in canon order - spellbook configs -> conjure -> binds
         by bind_order -> staged members onto their index anchors -> notch to
-        recorded selections -> links -> clusters -> contracts LAST - minting
-        fresh identities and REPORTING every shortfall.
+        recorded selections -> links -> clusters -> contracts -> the one-way
+        link policies (a conduit saved with one is conjured as `default` until
+        then) - minting fresh identities and REPORTING every shortfall.
 
     Contract:
         - Consumes DETACHED chain data only (replay_data dicts); never touches
           PersistenceSystem internals or holds its lock (replay re-enters the
           emit path, which must be free to record the rebuilt world).
-        - All-or-nothing: a stage failure tears down every unit this run
+        - A checkpoint holds the whole world, so its chain has one window and no
+          tombstones (0.2.8356, GitHub #512). Longer chains, with tombstones,
+          come only from the parts that an older version has saved.
+        - Never over something that is there (GitHub #499): once the record is
+          folded, `LoadCollisions` compares what this run brings with what is
+          alive. When anything is taken, the run is refused before it builds
+          anything, and the error names each thing and how to clear it.
+        - All-or-nothing: a stage failure takes back everything this run
           built (reverse build order), then raises RuntimeError chaining the
-          stage error.
+          stage error. That includes the frames that it has created. Nexus and
+          MutationResearch belong to the program: they are switched off again
+          with what they held before, and never ended (GitHub #517).
         - Re-emission is intended: the rebuilt world re-records itself into
           the ACTIVE profile under fresh identities.
         - Single-use: `restore()` raises on a second call.
@@ -479,10 +542,12 @@ class RestoreEngine(Cleanable):
         the emit path).
 
     System Context:
-        Crystallizer layer (position 2), the boot lane. All-or-nothing: any stage failure tears
-        down every unit this run built (reverse order) and re-raises with the stage cause
-        chained. Fresh identities are always minted (never-rehydrate-ULIDs), and re-emission is
-        intended - the rebuilt world re-records itself into the active profile as it comes up.
+        Crystallizer layer (position 2), the boot lane. It never builds over a live world: what is
+        taken there is found before the first stage, and refuses the run. All-or-nothing: any
+        stage failure takes back everything this run built (reverse order) and re-raises with the
+        stage cause chained. Fresh identities are always minted (never-rehydrate-ULIDs), and
+        re-emission is intended - the rebuilt world re-records itself into the active profile as
+        it comes up.
 
     AGENT_ACCESS: internal
 
@@ -515,12 +580,22 @@ class RestoreEngine(Cleanable):
         "_custody_active",
         "_custody_inactive",
         "_spell_translation",
+        "_live_spell_ids",
+        "_left_out_versions",
+        "_unhydratable_custody",
         "_live_books",
         "_live_conduits",
+        "_held_policies",
+        "_held_blocks",
         "_build_lock",
         "_built_stack",
         "_scheduler",
     ]
+
+    # Policies a load holds back until every link, cluster and loan is back: each forbids one direction of a link
+    # that the world may have made under an earlier policy (GitHub #575). block_all, which keeps no link today,
+    # would join here if it ever did.
+    _HELD_POLICIES: ClassVar[Tuple[str, ...]] = (Policies.inbound_only.value, Policies.outbound_only.value)
 
     def __init__(
             self,
@@ -551,15 +626,16 @@ class RestoreEngine(Cleanable):
                 False preserves the legacy direct-engine behavior for
                 existing unit suites.
             skip_existing:
-                S1 skip lanes: when True, live-host name collisions met
-                DURING replay skip instead of failing - a taken conduit
+                S1 skip lanes: when True, live-host name collisions skip
+                instead of refusing the run - a taken conduit
                 name conjures UNNAMED with shortfall
                 "conduit_name_taken_built_unnamed", and an existing
                 cluster is REUSED (members join it) with shortfall
-                "cluster_existed_members_joined". False preserves the
-                fail-fast behavior (host preflight normally refused these
-                rows already; mid-replay collisions then surface as
-                stage failures).
+                "cluster_existed_members_joined". It is for names only:
+                anything else that is taken refuses the run with it, too.
+                With False, a taken name refuses the run before the replay;
+                one that another thread takes during the replay then
+                surfaces as a stage failure.
             scheduler:
                 Optional BORROWED PhaseScheduler (S4,
                 parallel_restore_ulid_identity). None selects the
@@ -622,6 +698,15 @@ class RestoreEngine(Cleanable):
         # through their own Book. Writes are per-key disjoint across the
         # parallel driver's Book units (same law as the live-handle maps).
         self._spell_translation: Dict[Tuple[str, str], str] = {}
+        # The same translations by recorded id alone, for the reasons inside a loan, which name spells of any
+        # Book (GitHub #548). Two Books that rebuild one recorded id write the same value.
+        self._live_spell_ids: Dict[str, str] = {}
+        # The versions that no file can give back (#621): (recorded book id, recorded spell id) -> the recorded id of
+        # the version built instead, or None when another Book holds that one. Written by `_settle_file_versions`
+        # before the first Book, and only read after it.
+        self._left_out_versions: Dict[Tuple[str, str], Optional[str]] = {}
+        # Custody keys whose target that step couldn't import; it has reported why, so their binds don't again.
+        self._unhydratable_custody: Set[str] = set()
         # Live handles built during replay (for wiring + rollback).
         # Parallel-driver law (S4): writes are per-key disjoint across
         # units and cross-level reads happen only behind a passed level
@@ -629,10 +714,18 @@ class RestoreEngine(Cleanable):
         # single-key operations atomic, so no extra lock guards these.
         self._live_books: Dict[str, Any] = {}
         self._live_conduits: Dict[str, Any] = {}
+        # Conduits conjured with `default` and the policy each takes once the links are back. Book units append
+        # (a list's append is atomic); it is read after the last level.
+        self._held_policies: List[Tuple[Conduit, str]] = []
+        # Blocks a load applies once every loan is back, as (book, a named version, whether on its index) (#569).
+        self._held_blocks: List[Tuple[Spellbook, Spell, bool]] = []
         # Build bookkeeping: append order IS teardown order, so the stack
-        # is lock-serialized under the parallel driver.
-        self._build_lock: threading.Lock = threading.Lock()
-        self._built_stack: List[Tuple[str, Any]] = []
+        # is lock-serialized under the parallel driver. Each entry holds what
+        # takes one built thing back. The lock is reentrant, because the
+        # fallback posture creates its frame, and notes it here, while it
+        # already holds the lock.
+        self._build_lock: threading.RLock = threading.RLock()
+        self._built_stack: List[Tuple[str, Callable[[], None]]] = []
         # Borrowed execution pool (None = sequential driver).
         self._scheduler: Optional[PhaseScheduler] = scheduler
 
@@ -687,17 +780,44 @@ class RestoreEngine(Cleanable):
         del self._custody_active
         del self._custody_inactive
         del self._spell_translation
+        del self._live_spell_ids
+        del self._left_out_versions
+        del self._unhydratable_custody
         del self._live_books
         del self._live_conduits
+        del self._held_policies
+        del self._held_blocks
         del self._built_stack
         # Borrowed collaborator: dereferenced, never cleaned here.
         del self._scheduler
         # Lock deleted last of the engine-owned surfaces.
         del self._build_lock
 
-    def _record_built_unit(self, kind: str, unit: Any) -> None:
+    def _record_built_unit(self, kind: str, unit: Union[Cleanable, SyntheticModule]) -> None:
         """
         Record one built unit for all-or-nothing teardown (lock-ordered).
+
+        Contract:
+            When the run fails, the unit is cleaned up, unless something else
+            has done that by then. See `_record_way_back` for the order.
+
+        Args:
+            kind:
+                Unit kind label carried on the teardown stack.
+            unit:
+                The live built unit. A SyntheticModule isn't a Cleanable, but
+                has the same `cleaned` and `cleanup()`.
+
+        Returns:
+            None.
+        """
+        self._record_way_back(kind, functools.partial(self._end_unit, unit))
+
+    def _record_way_back(self, kind: str, take_back: Callable[[], None]) -> None:
+        """
+        Internal
+
+        Record how one thing that this run has done is taken back, should the run fail (lock-ordered).
 
         Contract:
             Append order IS the global teardown order (newest first on
@@ -707,14 +827,31 @@ class RestoreEngine(Cleanable):
         Args:
             kind:
                 Unit kind label carried on the teardown stack.
-            unit:
-                The live built unit (must expose cleaned/cleanup()).
+            take_back:
+                What takes it back. It is called at most once.
 
         Returns:
             None.
         """
         with self._build_lock:
-            self._built_stack.append((kind, unit))
+            self._built_stack.append((kind, take_back))
+
+    @staticmethod
+    def _end_unit(unit: Union[Cleanable, SyntheticModule]) -> None:
+        """
+        Internal
+
+        Clean up one unit that this run has built, unless that has happened already.
+
+        Args:
+            unit:
+                The built unit. A Spellbook, for example, has ended with its conduit by then.
+
+        Returns:
+            None.
+        """
+        if not unit.cleaned:
+            unit.cleanup()
 
     def restore(self) -> RestoreReport:
         """
@@ -722,6 +859,8 @@ class RestoreEngine(Cleanable):
 
         Contract:
             - Single-use; a second call raises RuntimeError.
+            - The record is checked first, then the live world: when something
+              that this run brings is there already, nothing is built.
             - All-or-nothing: on stage failure every built unit is torn down
               in reverse order, then RuntimeError raises chaining the cause.
 
@@ -731,8 +870,9 @@ class RestoreEngine(Cleanable):
 
         Raises:
             RuntimeError:
-                If the engine was cleaned, already consumed, or a replay
-                stage failed (after teardown; original error chained).
+                If the engine was cleaned or already consumed, the record can't
+                be rebuilt, something that it brings is there already, or a
+                replay stage failed (after teardown; original error chained).
         """
         self.check_cleaned()
         if self._consumed:
@@ -763,7 +903,11 @@ class RestoreEngine(Cleanable):
             raise RuntimeError(
                 "admission refused the load: the folded chain pre-flighted "
                 "with {0} blocker finding(s) - {1}. Fix the recorded world "
-                "(or its environment) and retry; nothing was built.".format(
+                "(or its environment) and retry; nothing was built. When another "
+                "program has saved this world, let each program name a profile of "
+                "its own (CrystallizerBootstrap.with_profile, "
+                "Crystallizer.create_profile), or give it a MELDER_HOME of its "
+                "own.".format(
                     len(blocker_rows),
                     "; ".join(
                         "{0}[{1}:{2}] {3}".format(
@@ -784,9 +928,44 @@ class RestoreEngine(Cleanable):
         except ValueError as error:
             self._report.mark_failed("conduit_hierarchy")
             raise RuntimeError(f"Conduit hierarchy cannot be restored: {error}; nothing was built.") from error
+        self._refuse_collisions()
         if self._scheduler is None:
             return self._restore_sequential()
         return self._restore_parallel()
+
+    def _refuse_collisions(self) -> None:
+        """
+        Internal
+
+        Refuse the run when something that it brings is there already (owner decision, 2026-12-29, GitHub #499).
+
+        Contract:
+            - Runs once the record is folded, which is when the run knows everything that it will bring, and before the
+              first stage, so a refused run has changed nothing.
+            - A Nexus or MutationResearch that had ended before the save isn't rebuilt, so it isn't brought.
+            - What was found and is no reason to refuse goes into the report, for the admission view.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: If anything is taken. The error names each thing and how to clear it.
+        """
+        # Lazy imports mirror the engine's runtime-surface import law.
+        from melder.aether.aether import Aether
+        from melder.crystallizer.crystal_loader_system.load_collisions import LoadCollisions
+
+        brought = self._folded_world()
+        if self._nexus_state_name in ("cleaned", "CLEANED"):
+            brought.pop("nexus", None)
+        if self._mutation_research_state_name in ("cleaned", "CLEANED"):
+            brought.pop("mutation_research", None)
+        findings = LoadCollisions.find(Aether(), brought, self._skip_existing)
+        blockers = [row for row in findings if row["severity"] == "blocker"]
+        if blockers:
+            self._report.mark_failed("admission")
+            raise RuntimeError(LoadCollisions.refusal(blockers))
+        self._report.set_host_findings(findings)
 
     def _restore_sequential(self) -> RestoreReport:
         """
@@ -795,7 +974,10 @@ class RestoreEngine(Cleanable):
         Contract:
             Byte-identical stage chain to the historical `restore()` body;
             stage methods now loop over the shared per-entity unit methods,
-            so both drivers execute the same entity bodies.
+            so both drivers execute the same entity bodies. "file_versions",
+            between the frames and the books, leaves out what no file can
+            give back (#621). The last stage, "link_policies", sets the held
+            one-way policies.
 
         Returns:
             RestoreReport: The completed report (ownership to the caller).
@@ -818,6 +1000,8 @@ class RestoreEngine(Cleanable):
             self._replay_nexus()
             stage = "frames"
             self._replay_frames()
+            stage = "file_versions"
+            self._settle_file_versions()
             stage = "books_and_binds"
             self._replay_books_and_binds()
             stage = "links"
@@ -826,6 +1010,10 @@ class RestoreEngine(Cleanable):
             self._replay_clusters()
             stage = "contracts"
             self._replay_contracts()
+            stage = "link_policies"
+            self._apply_held_policies()
+            stage = "held_blocks"
+            self._apply_held_blocks()
         except Exception as error:
             self._report.mark_failed(stage)
             self._teardown_built()
@@ -846,8 +1034,10 @@ class RestoreEngine(Cleanable):
               graph-derived the moment the record carries nexus-native
               edges), one per frame, one per BOOK (the whole interior
               chain is one node), one per link edge, one per cluster, one
-              per contract.
-            - Edges (dependency -> dependent): frame -> its books; both
+              per contract, and one "file_versions" when two saved versions
+              would be rebuilt from one file class (#621).
+            - Edges (dependency -> dependent): frame -> its books; every
+              frame -> "file_versions" -> every book; both
               endpoint books -> each link edge; member books -> their
               clusters; endpoint books (and the matching link node, when
               one exists) -> each contract.
@@ -878,6 +1068,11 @@ class RestoreEngine(Cleanable):
                     "frame:{0}".format(frame_name),
                     payload=("frame", frame_name),
                 )
+            settles_file_versions = bool(self._duplicated_file_versions())
+            if settles_file_versions:
+                graph.add_node("file_versions", payload=("file_versions", None))
+                for frame_name in self._frames:
+                    graph.add_dependency("frame:{0}".format(frame_name), "file_versions")
             book_by_conduit: Dict[str, str] = {}
             for spellbook_id, book_payload in self._books.items():
                 book_key = "book:{0}".format(spellbook_id)
@@ -886,6 +1081,8 @@ class RestoreEngine(Cleanable):
                 frame_key = "frame:{0}".format(frame_name)
                 if frame_name in self._frames:
                     graph.add_dependency(frame_key, book_key)
+                if settles_file_versions:
+                    graph.add_dependency("file_versions", book_key)
             for conduit_id, conduit_payload in self._conduits.items():
                 owner_book = str(conduit_payload.get("spellbook_id", ""))
                 if owner_book:
@@ -920,6 +1117,11 @@ class RestoreEngine(Cleanable):
                             "book:{0}".format(owner_book),
                             cluster_key,
                         )
+                # A cluster lends over its members' saved links, so they're replayed first (#584, #599).
+                members = set(map(str, cluster_payload.get("member_conduit_ids", [])))
+                for edge, link_key in link_keys.items():
+                    if edge[0] in members and edge[1] in members:
+                        graph.add_dependency(link_key, cluster_key)
             for contract_id, contract_payload in self._contracts.items():
                 contract_key = "contract:{0}".format(contract_id)
                 graph.add_node(
@@ -962,6 +1164,8 @@ class RestoreEngine(Cleanable):
               built unit in reverse global build order, and raises with
               the cause chained (scheduler fail-fast cancels the rest of
               the run).
+            - After the last level, the held one-way link policies are set
+              inline ("link_policies"), as the sequential driver does.
             - The report additionally carries the level-plan summary
               ("plan" key) for diagnostics.
 
@@ -969,8 +1173,8 @@ class RestoreEngine(Cleanable):
             RestoreReport: The completed report (ownership to the caller).
 
         Raises:
-            RuntimeError: On head-stage, plan, or level failure, after
-                all-or-nothing teardown.
+            RuntimeError: On head-stage, plan, level or link-policy failure,
+                after all-or-nothing teardown.
         """
         stage = "aether_configuration"
         try:
@@ -1005,6 +1209,10 @@ class RestoreEngine(Cleanable):
                 # phase_name (the failing level label). No probing.
                 stage = str(level_error.phase_name)
                 raise
+            stage = "link_policies"
+            self._apply_held_policies()
+            stage = "held_blocks"
+            self._apply_held_blocks()
         except Exception as error:
             self._report.mark_failed(stage)
             self._teardown_built()
@@ -1058,6 +1266,9 @@ class RestoreEngine(Cleanable):
                         self._replay_one_frame(name, self._frames[name])
                     )
                     label = "frame:{0}".format(frame_name)
+                elif kind == "file_versions":
+                    func = self._settle_file_versions
+                    label = "file_versions"
                 elif kind == "book":
                     spellbook_id = str(key_data)
                     func = (
@@ -1131,6 +1342,25 @@ class RestoreEngine(Cleanable):
             PersistenceAnalyzer,
         )
 
+        analyzer = PersistenceAnalyzer()
+        try:
+            return analyzer.analyze(self._folded_world())
+        finally:
+            analyzer.cleanup()
+
+    def _folded_world(self) -> Dict[str, Dict[str, Dict[str, object]]]:
+        """
+        Internal
+
+        Return the folded record in one map, for the checks that run before the replay.
+
+        Contract:
+            - The maps are new, the payloads in them are the engine's own. Callers only read them.
+            - The kinds of single things, such as "nexus", are only in it when the record has them, with the key "root".
+
+        Returns:
+            Dict[str, Dict[str, Dict[str, object]]]: kind -> recorded key -> payload.
+        """
         bundle: Dict[str, Dict[str, Dict[str, object]]] = {
             "frame": dict(self._frames),
             "spellbook": dict(self._books),
@@ -1155,11 +1385,7 @@ class RestoreEngine(Cleanable):
             bundle["mutation_research"] = {
                 "root": dict(self._mutation_research_payload)
             }
-        analyzer = PersistenceAnalyzer()
-        try:
-            return analyzer.analyze(bundle)
-        finally:
-            analyzer.cleanup()
+        return bundle
 
     def _fold_chain(self) -> None:
         """
@@ -1422,6 +1648,10 @@ class RestoreEngine(Cleanable):
               default regime and reports the key missing.
             - Property failures degrade to shortfall entries (the root config
               is advisory for the world structure that follows).
+            - When a later stage fails, the settings installed here stay. An
+              Aether that has settings can't go back to having none. The
+              program's own replace them, because no frame is left by then.
+
         Returns:
             None.
         """
@@ -1639,6 +1869,11 @@ class RestoreEngine(Cleanable):
               config only + shortfall "composition_not_recorded_pre_phase_b".
             - Folded "disabled" later-wins replays
               activate-then-deactivate (both acts are recorded history).
+            - The live root is off when this stage begins: a run that brings
+              one while it is active was refused before the first stage
+              (GitHub #499). Its settings and its research sets are replaced.
+              When the run fails, they come back
+              (`_switch_mutation_research_off`).
 
         Returns:
             None.
@@ -1680,13 +1915,21 @@ class RestoreEngine(Cleanable):
                 ),
             )
         root = Aether()._get_mutation_research()
-        # Live-world loads (LoadGate authority spans make them real): a
-        # root that is ALREADY active refuses reconfiguration, and a
-        # world-scope load REPLACES the world - deactivate first (a
-        # truthful recorded act), then rebuild from folded truth.
-        if root.activated:
-            root.deactivate()
-        root.activate(configuration, hydrate_from_record=False)
+        # An active root was refused before the first stage. Should another
+        # thread have switched it on since then, `configure` raises, and this
+        # run leaves it alone. Only from here on is there something to take back.
+        earlier_configuration = root.configuration
+        # With the whole journal of each set. The record itself keeps only the
+        # newest entries, so its form of them would lose the others.
+        earlier_research: Dict[str, object] = {
+            name: root.research_set(name).describe_composition(recent_transitions=None)
+            for name in root.list_research_set_names()
+        }
+        root.configure(configuration)
+        self._record_way_back("mutation_research", functools.partial(
+            self._switch_mutation_research_off, root, earlier_configuration, earlier_research,
+        ))
+        root.activate(hydrate_from_record=False)
         composition_payload = dict(
             self._mutation_research_payload.get("composition_payload", {})
         )
@@ -1701,8 +1944,42 @@ class RestoreEngine(Cleanable):
             # Recorded history: the world sealed with a deactivated MR -
             # activate-then-deactivate replays both truthful acts.
             root.deactivate()
-        self._record_built_unit("mutation_research", root)
         self._report.record_built("mutation_research")
+
+    @staticmethod
+    def _switch_mutation_research_off(
+            root: MutationResearch,
+            earlier_configuration: Optional[MutationResearchConfiguration],
+            earlier_research: Dict[str, object],
+    ) -> None:
+        """
+        Internal
+
+        Take stage 3 back when the run fails: MutationResearch is off again, and holds what it held before.
+
+        Contract:
+            - It is never ended. It belongs to the program, and without it no Spellbook could be built any more (GitHub
+              #517).
+            - Its research comes back while it is on, because only then does the record follow. Otherwise the next
+              checkpoint, or the next time somebody switches it on, would bring back what the failed run had put in.
+
+        Args:
+            root:
+                The live MutationResearch.
+            earlier_configuration:
+                The settings that it had before the run, or None when it had none. Then it keeps those of the run, and
+                the program's own replace them when it switches MutationResearch on.
+            earlier_research:
+                Its research sets from before the run: name -> `ResearchSet.describe_composition()`.
+
+        Returns:
+            None.
+        """
+        root.activate(hydrate_from_record=False)
+        root.load_recorded_composition(earlier_research)
+        root.deactivate()
+        if earlier_configuration is not None:
+            root.configure(earlier_configuration)
 
     def _replay_nexus(self) -> None:
         """
@@ -1713,18 +1990,19 @@ class RestoreEngine(Cleanable):
               without one).
             - The configuration rebuilds through the RELOAD lane
               (NexusConfiguration.load_recorded_dictionary; per-key
-              rejected/backfilled shortfalls) and enables through the
+              rejected/backfilled shortfalls, and
+              "nexus_token_must_be_supplied_again: <name>" for a token that
+              the record says was set, #625) and enables through the
               public verb - Nexus.enable emits the twin for pre-frozen
               reloaded configurations, so the rebuilt root re-records.
             - The folded lifecycle state is later-wins truth: a final
               "disabled" replays enable-then-disable (both acts are the
               recorded history); a final "CLEANED" or legacy "cleaned" skips the rebuild with
               an honest report (the world sealed AFTER its Nexus died).
-            - A Nexus that is ALREADY active (a live-world load) is
-              deactivated first: an active Nexus refuses reconfiguration
-              (0.2.8210), and a world-scope load replaces the world, so the
-              deactivation is a truthful recorded act - exactly as stage 3
-              does for MutationResearch.
+            - The live Nexus is off when this stage begins: a run that brings
+              one while it is active was refused before the first stage
+              (GitHub #499). Its settings are replaced. When the run fails,
+              they come back (`_switch_nexus_off`).
 
         Returns:
             None.
@@ -1760,21 +2038,51 @@ class RestoreEngine(Cleanable):
                     backfilled_key
                 ),
             )
+        for token_name in reload_outcome["unrecorded"]:
+            # The record says a token was set and holds no value (#625): the program supplies it again.
+            self._report.add_shortfall(
+                "nexus", "root", "nexus_token_must_be_supplied_again: {0}".format(token_name),
+            )
         nexus = Nexus()
-        # Live-world loads (LoadGate authority spans make them real): an
-        # ALREADY active Nexus refuses reconfiguration, and a world-scope
-        # load REPLACES the world - deactivate first (a truthful recorded
-        # act, as stage 3 does for MutationResearch), then activate the
-        # reloaded configuration.
-        if nexus.activated:
-            nexus.deactivate()
-        nexus.activate(configuration)
+        # An active Nexus was refused before the first stage. Should another
+        # thread have switched it on since then, `configure` raises, and this
+        # run leaves it alone. Only from here on is there something to take back.
+        earlier_configuration = nexus.configuration if nexus.configured else None
+        nexus.configure(configuration)
+        self._record_way_back(
+            "nexus", functools.partial(self._switch_nexus_off, nexus, earlier_configuration),
+        )
+        nexus.activate()
         if self._nexus_state_name == "disabled":
             # Recorded history: the world sealed with a disabled Nexus -
             # enable-then-disable replays both truthful acts.
             nexus.deactivate()
-        self._record_built_unit("nexus", nexus)
         self._report.record_built("nexus")
+
+    @staticmethod
+    def _switch_nexus_off(nexus: Nexus, earlier_configuration: Optional[NexusConfiguration]) -> None:
+        """
+        Internal
+
+        Take stage 4 back when the run fails: Nexus is off again, with the settings that it had before.
+
+        Contract:
+            - It is never ended. It belongs to the program, and without it no Spellbook could be built any more (GitHub
+              #517).
+
+        Args:
+            nexus:
+                The live Nexus.
+            earlier_configuration:
+                The settings that it had before the run, or None when it had none. Then it keeps those of the run, and
+                the program's own replace them when it switches Nexus on.
+
+        Returns:
+            None.
+        """
+        nexus.deactivate()
+        if earlier_configuration is not None:
+            nexus.configure(earlier_configuration)
 
     def _replay_frames(self) -> None:
         """
@@ -1903,7 +2211,7 @@ class RestoreEngine(Cleanable):
     def _posture_frame(
             self,
             frame_name: str,
-            posture: Any,
+            posture: AethericFrameConfiguration,
     ) -> None:
         """
         Bind one built posture object onto the live frame (then freeze).
@@ -1915,7 +2223,17 @@ class RestoreEngine(Cleanable):
               (the rebuilt world re-records its frames).
             - Idempotent against an already-frozen MATCHING posture; a
               frozen conflicting posture keeps the canonical frame truth
-              (the frame logs the conflict).
+              (the frame logs the conflict), and since 0.2.8340 the run
+              reports it: the shortfall
+              `live_frame_posture_kept_recorded_posture_skipped` for the frame
+              (patch plane_load_claims_2026_12_17), as the Aether stage
+              reports a configured root whose recorded payload it skipped.
+            - The frame is fetched or born through `_frame_to_build_in`: on the
+              loading thread nested under the load's plane session (0.2.8341), on
+              an enrolled restore worker covered by its claim - never waiting on it.
+              It is always a new one when the record brings the frame itself. Only
+              a saved conduit goes into a live frame, so the shortfall above is
+              about one of these (GitHub #499).
             - Posture construction belongs to the callers: the frames
               stage RELOADS recorded twins via
               AethericFrameConfiguration.from_recorded_posture; the
@@ -1925,20 +2243,50 @@ class RestoreEngine(Cleanable):
             frame_name:
                 Canonical frame name (twin anchor + live frame key).
             posture:
-                The built, unfrozen AethericFrameConfiguration to bind
-                (typed Any: the engine lazy-imports runtime surfaces).
+                The built, unfrozen AethericFrameConfiguration to bind; its
+                type is a TYPE_CHECKING import, the runtime import stays lazy.
 
         Returns:
             None.
         """
-        from melder.aether.aether import Aether
-
-        # Deliberate private seam (same class as frame._conduit_cloud in
-        # the cluster stage): Aether exposes no public frame accessor yet;
-        # the public-accessor follow-up is tracked in the story ticket.
-        frame = Aether()._ensure_frame(frame_name)
+        frame = self._frame_to_build_in(frame_name)
+        # Checked BEFORE the bind, which cleans the attempted posture when it
+        # conflicts: a live frame of this name frozen under another posture
+        # keeps it, and the record's posture is reported as not applied.
+        live = frame.frame_configuration
+        if live is not None and live.frozen and not live.matches_posture(posture):
+            self._report.add_shortfall(
+                "frame", frame_name,
+                "live_frame_posture_kept_recorded_posture_skipped",
+            )
         frame.bind_frame_configuration(posture)
         self._postured_frames.add(frame_name)
+
+    def _frame_to_build_in(self, frame_name: str) -> AethericFrame:
+        """
+        Internal
+
+        Return the live frame of this name, or create it.
+
+        Contract:
+            A frame that this run creates ends with it when the run fails. One that was there before is never ended.
+
+        Args:
+            frame_name:
+                Canonical frame name.
+
+        Returns:
+            AethericFrame: The live frame.
+        """
+        from melder.aether.aether import Aether
+
+        aether = Aether()
+        frame = aether.find_frame(frame_name)
+        if frame is None:
+            # Deliberate private seam: Aether creates frames for its own parts only.
+            frame = aether._ensure_frame(frame_name)
+            self._record_built_unit("frame", frame)
+        return frame
 
     def _replay_books_and_binds(self) -> None:
         """
@@ -2070,6 +2418,9 @@ class RestoreEngine(Cleanable):
         Contract:
             Select the normal row explicitly; a lesser can never become the
             Book's root because it appears first in a captured mapping.
+            A conduit saved as `inbound_only` or `outbound_only` is conjured as
+            `default` and held for `_apply_held_policies`: its links were made
+            under whatever policy it had then (GitHub #575).
 
         Args:
             spellbook_id:
@@ -2110,16 +2461,114 @@ class RestoreEngine(Cleanable):
             self._report.add_shortfall(
                 "conduit", conduit_id, "conduit_name_taken_built_unnamed"
             )
+        recorded_policy = str(payload.get("policy_name", "default"))
+        held = recorded_policy in self._HELD_POLICIES
         conduit = spellbook.conjure(
-            policy=str(payload.get("policy_name", "default")),
+            policy=Policies.default.value if held else recorded_policy,
             dynamic=bool(payload.get("dynamic", True)),
             name=recorded_name,
         )
+        if held:
+            self._held_policies.append((conduit, recorded_policy))
         self._record_built_unit("conduit", conduit)
         self._live_conduits[conduit_id] = conduit
         self._report.record_built("conduit")
         self._report.map_identity(conduit_id, conduit._id)
         return conduit
+
+    @staticmethod
+    def _takes_no_contract(conduit: "Conduit") -> bool:
+        """
+        Whether a rebuilt conduit is `block_all` with nothing whitelisted, so that no link of it is replayed (#422,
+        #569).
+
+        Args:
+            conduit: The rebuilt conduit, its Book's rules applied.
+
+        Returns:
+            bool: True when a replayed link would be refused.
+        """
+        return conduit.policy is Policies.block_all and not conduit._conduit_ward._lends_something_whitelisted()
+
+    def _take_recorded_rules(
+            self, spellbook: "Spellbook", spell: "Spell", crystal: Dict[str, object],
+            index_payload: Dict[str, object],
+    ) -> None:
+        """
+        Give a replayed version the rules it was saved with (#569): a whitelist now, a block once the loans are back.
+
+        Contract:
+            - A whitelist goes on at once, so that a `block_all` lender links again and lends it.
+            - A block waits (`_apply_held_blocks`): the loans replay first, and the block then holds them back, as it
+              did when the world was saved.
+
+        Args:
+            spellbook: The rebuilt Book that owns the version.
+            spell: The replayed version.
+            crystal: Its custody payload.
+            index_payload: Its recorded index's payload.
+
+        Returns:
+            None.
+        """
+        for recorded, whole_index in (
+                (crystal.get("lending_rule"), False), (index_payload.get("lending_rule"), True),
+        ):
+            if recorded == LendingRule.whitelisted.value:
+                target = spell.spell_index if whole_index else spell
+                target._lending_rule = LendingRule.whitelisted
+                spellbook._record_lending_rules([spell], whole_index=whole_index)
+            elif recorded == LendingRule.blocked.value:
+                self._held_blocks.append((spellbook, spell, whole_index))
+
+    def _apply_held_blocks(self) -> None:
+        """
+        Block what the saved world had blocked, now that every link, cluster and loan is back (#569).
+
+        Contract:
+            - The last step of both load drivers: each loan of a blocked version is held back, so that taking the
+              block off gives it back.
+            - A recording world records each rule again.
+
+        Returns:
+            None.
+
+        Threading:
+            On the loading thread, after every level has run.
+        """
+        for spellbook, spell, whole_index in self._held_blocks:
+            index = spell.spell_index
+            target = index if whole_index else spell
+            target._lending_rule = LendingRule.blocked
+            spellbook._record_lending_rules([spell], whole_index=whole_index)
+            conduit = spellbook._conduit
+            if conduit is None:
+                continue
+            reached = [spell] if not whole_index else [
+                member for member in map(spellbook._get_owned_spell, index.spells_in_index()) if member is not None
+            ]
+            conduit._conduit_ward._apply_lending(reached)
+
+    def _apply_held_policies(self) -> None:
+        """
+        Give each conduit the one-way policy it was saved with, once every link, cluster and loan is back.
+
+        Contract:
+            - The last step of both load drivers, after the clusters and the contracts (borrow all among them), so
+              that nothing replayed meets the policy that now forbids its direction (GitHub #575).
+            - Goes through `set_new_policy`, so a recording world records what the conduit now has.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: As `set_new_policy` raises; the load then tears down what it built.
+
+        Threading:
+            On the loading thread, after every level has run.
+        """
+        for conduit, policy in self._held_policies:
+            conduit.set_new_policy(policy)
 
     def _replay_lesser_conduits(self, spellbook_id: str) -> None:
         """Reconstruct one Book's lesser tree after its root, bindings and selections.
@@ -2258,6 +2707,14 @@ class RestoreEngine(Cleanable):
             self._report.map_identity(
                 recorded_index_id, live_spell.spell_index.id
             )
+            # Before conjure wires the consumers: what the index had served, a removed version's class among it.
+            live_spell.spell_index._remember_recorded_classes(
+                self._indexes.get(recorded_index_id, {}).get("served_classes", [])
+            )
+        if live_spell is not None:
+            self._take_recorded_rules(
+                spellbook, live_spell, crystal, self._indexes.get(recorded_index_id, {}),
+            )
 
     def _bind_one_staged(
             self,
@@ -2330,8 +2787,14 @@ class RestoreEngine(Cleanable):
         )
         self._map_spell_identity(spellbook_id, spell_id, new_spell_id)
         # The exact lookup (0.2.8253) answers the parked version itself.
-        self._record_binding_change(custody_key, crystal, spellbook.find_spell_by_spell_id(new_spell_id))
+        parked_spell = spellbook.find_spell_by_spell_id(new_spell_id)
+        self._record_binding_change(custody_key, crystal, parked_spell)
         self._report.record_built("spell_staged")
+        if parked_spell is not None:
+            index_id = self._index_id_for_member(spellbook_id, spell_id)
+            self._take_recorded_rules(
+                spellbook, parked_spell, crystal, {} if index_id is None else self._indexes.get(index_id, {}),
+            )
 
     def _enforce_selections(
             self,
@@ -2419,6 +2882,7 @@ class RestoreEngine(Cleanable):
             return
         self._report.map_identity(spell_id, new_spell_id)
         self._spell_translation[(spellbook_id, spell_id)] = new_spell_id
+        self._live_spell_ids[spell_id] = new_spell_id
 
     def _record_binding_change(
             self,
@@ -2472,6 +2936,143 @@ class RestoreEngine(Cleanable):
             str: The live id; the recorded id when the bind kept it.
         """
         return self._spell_translation.get((spellbook_id, spell_id), spell_id)
+
+    def _custody_of(self, custody_key: str) -> Dict[str, object]:
+        """
+        Internal
+
+        Return the folded custody payload under one key, active or parked.
+
+        Args:
+            custody_key:
+                The entry's record key.
+
+        Returns:
+            Dict[str, object]: The folded custody payload.
+
+        Raises:
+            KeyError: When neither store holds the key.
+        """
+        if custody_key in self._custody_active:
+            return self._custody_active[custody_key]
+        return self._custody_inactive[custody_key]
+
+    def _duplicated_file_versions(self) -> List[List[str]]:
+        """
+        Internal
+
+        Group the saved versions that one class of one file would give back more than once (#621).
+
+        Contract:
+            - A group holds the custody keys with one `SpellCrystal.file_target` in one scope of the spell ids in
+              force: the process, or a frame under per-frame spell ids. Only groups of two or more are returned.
+            - Only custody of a recorded Book counts, since no other is bound.
+            - Actives come first, so a selected version leads its group.
+            - Reads the folded custody and the Aether's regime; imports and changes nothing.
+
+        Returns:
+            List[List[str]]: The groups of custody keys.
+        """
+        from melder.aether.aether import Aether
+
+        per_frame = not Aether().process_wide_unique_spell_ids
+        groups: Dict[Tuple[str, str, str], List[str]] = {}
+        for store in (self._custody_active, self._custody_inactive):
+            for custody_key, crystal in store.items():
+                target = SpellCrystal.file_target(crystal)
+                if target is not None and crystal.get("spellbook_id") in self._books:
+                    scope = self._custody_frame(crystal) if per_frame else ""
+                    groups.setdefault((scope, *target), []).append(custody_key)
+        return [custody_keys for custody_keys in groups.values() if len(custody_keys) > 1]
+
+    def _settle_file_versions(self) -> None:
+        """
+        Internal
+
+        Leave out, before any Book binds, the saved versions that a file can't give back (#621).
+
+        Contract:
+            - A file holds one version of a name, so one version of each group of `_duplicated_file_versions` is
+              built: the one whose saved spell id is the id of what the file holds now, else the selected one.
+            - Every other one is taken out of the folded custody, named in the report, and what named it goes to the
+              one built (`_leave_version_out`).
+            - A group whose first target can't be imported is left as it is. The report has said why for that version,
+              and the others report as their own binds run.
+
+        Threading:
+            Runs on one thread, after the frames and before the first Book: the sequential driver's own stage, or a
+            node of the parallel plan.
+
+        Returns:
+            None.
+        """
+        from melder.aether.aether import Aether
+        from melder.aether.spellbook.bind.bind import Bind
+
+        for custody_keys in self._duplicated_file_versions():
+            first = custody_keys[0]
+            target = self._hydrate_target(first, self._custody_of(first))
+            if target is None:
+                self._unhydratable_custody.add(first)
+                continue
+            live_id = Bind.spell_id_inspector(target, Aether()._installed_packages)
+            kept_key = next(
+                (key for key in custody_keys if self._recorded_spell_id(key, self._custody_of(key)) == live_id), first,
+            )
+            for custody_key in custody_keys:
+                if custody_key != kept_key:
+                    self._leave_version_out(custody_key, kept_key, live_id)
+
+    def _leave_version_out(self, custody_key: str, kept_key: str, live_id: str) -> None:
+        """
+        Internal
+
+        Take one version out of the load and point what named it at the version built from the file (#621).
+
+        Contract:
+            - Reported on the version: `version_left_out_file_holds_one: <module>.<qualname>`.
+            - In its Book, its recorded id translates to `live_id`, so selections, loan reasons and cluster shares
+              follow the version built. Its loans are handled by `_loans_of_built_versions`.
+            - When it was its index's selection and the version built is parked on that index, that one moves to the
+              actives and binds as the selected version, reported on the index:
+              `selected_version_left_out_file_version_selected: <recorded id>`.
+
+        Args:
+            custody_key:
+                The version to leave out.
+            kept_key:
+                The version of the same file class that is built.
+            live_id:
+                The spell id of what the file holds now.
+
+        Returns:
+            None.
+        """
+        was_selected = custody_key in self._custody_active
+        crystal = (self._custody_active if was_selected else self._custody_inactive).pop(custody_key)
+        kept = self._custody_of(kept_key)
+        book_id = str(crystal.get("spellbook_id"))
+        spell_id = self._recorded_spell_id(custody_key, crystal)
+        kept_id = self._recorded_spell_id(kept_key, kept)
+        same_book = book_id == str(kept.get("spellbook_id"))
+        self._left_out_versions[(book_id, spell_id)] = kept_id if same_book else None
+        self._spell_translation[(book_id, spell_id)] = live_id
+        self._live_spell_ids[spell_id] = live_id
+        self._report.add_shortfall(
+            "spell_crystal", custody_key,
+            "version_left_out_file_holds_one: {0}.{1}".format(
+                crystal.get("root_module_name"), crystal.get("root_target_qualname"),
+            ),
+        )
+        index_id = self._index_id_for_member(book_id, spell_id)
+        if (
+                was_selected and same_book and kept_key in self._custody_inactive
+                and self._index_id_for_member(book_id, kept_id) == index_id
+        ):
+            self._custody_active[kept_key] = self._custody_inactive.pop(kept_key)
+            self._report.add_shortfall(
+                "spell_index", str(index_id), "selected_version_left_out_file_version_selected: {0}".format(spell_id),
+            )
 
     def _index_id_for_member(self, spellbook_id: str, spell_id: str) -> Optional[str]:
         """
@@ -2547,7 +3148,9 @@ class RestoreEngine(Cleanable):
         Stage 7: re-establish links from each initiator's outbound edges.
 
         Contract:
-            - Every edge replays through the PUBLIC link verb; the live ward
+            - Every edge replays through the PUBLIC link verb, except one that
+              a sharing cluster made (`made_by_cluster`, #584), which replays
+              through the cluster's own linking; either way the live ward
               mints a fresh Contract (fresh ULID) for each re-established
               edge, exactly like a user-initiated link.
             - Link identity mapping (S1, parallel_restore_ulid_identity
@@ -2620,6 +3223,9 @@ class RestoreEngine(Cleanable):
             - Missing initiator: silent skip (its book unit already
               reported the build failure surface); missing target files
               the honest `link_target_not_rebuilt` shortfall.
+            - A link that a sharing cluster made (#584) is made again by
+              `ConduitWard._link_for_cluster`, also for a `block_all` member,
+              and keeps the cluster's name, so that a leave ends it.
             - S1 identity law: the recorded contract ULID (when the folded
               contract twin exists for this edge) maps onto the fresh
               contract the live ward minted; legacy edges rebuild without
@@ -2649,7 +3255,27 @@ class RestoreEngine(Cleanable):
                 ),
             )
             return
-        initiator.link(target)
+        recorded = self._contracts.get(recorded_edge_contracts.get((conduit_id, target_recorded_id), ""), {})
+        cluster_name = recorded.get("made_by_cluster")
+        if cluster_name is not None:
+            # A sharing cluster made it, so it's linked again whatever a member's policy says (#584).
+            with initiator.transaction("link", conduits=[initiator, target]):
+                if not initiator._conduit_ward._link_for_cluster(target, str(cluster_name)):
+                    self._report.add_shortfall(
+                        "conduit", conduit_id,
+                        "cluster_link_left_out: {0}".format(target_recorded_id),
+                    )
+                    return
+        # A `block_all` conduit takes part in no contract (#422) unless it whitelists something (#569). A load is
+        # all-or-nothing, so a link that an older version let through is left out and named, rather than failing it.
+        elif self._takes_no_contract(initiator) or self._takes_no_contract(target):
+            self._report.add_shortfall(
+                "conduit", conduit_id,
+                "link_left_out_block_all: {0}".format(target_recorded_id),
+            )
+            return
+        else:
+            initiator.link(target)
         self._report.record_built("link")
         # S1 identity surface: translate the recorded contract ULID
         # onto the fresh contract this link just minted, so links
@@ -2699,8 +3325,13 @@ class RestoreEngine(Cleanable):
             existence + membership restore through the frame ConduitCloud,
             recorded leaders and explicit share entries REPORTED, and the
             S1 skip lane reuses an existing same-name cluster honestly.
+            A cluster that shares everything (#584) is made so again, takes a
+            `block_all` member, and joins its members over the links already
+            replayed, making none; what it can't share is reported as
+            `not_shared`.
             Clusters are independent of one another; the parallel driver
-            runs one unit per cluster behind its member books' barriers.
+            runs one unit per cluster behind its member books' barriers, and a
+            sharing cluster's behind its members' links.
 
         Args:
             cluster_id:
@@ -2711,8 +3342,6 @@ class RestoreEngine(Cleanable):
         Returns:
             None.
         """
-        from melder.aether.aether import Aether
-
         cluster_name = payload.get("cluster_name")
         frame_name = str(payload.get("frame_name", "default"))
         if cluster_name is None:
@@ -2720,7 +3349,7 @@ class RestoreEngine(Cleanable):
                 "cluster", cluster_id, "recorded_cluster_has_no_name"
             )
             return
-        frame = Aether()._ensure_frame(frame_name)
+        frame = self._frame_to_build_in(frame_name)
         # NOTE (public_cloud_seams 2026-07-12): the documented
         # private seam here retired - the frame now exposes a public
         # conduit_cloud accessor and the cloud a has_cluster_name
@@ -2738,8 +3367,14 @@ class RestoreEngine(Cleanable):
                 "cluster", cluster_id, "cluster_existed_members_joined"
             )
         else:
-            cloud.create_cluster(str(cluster_name))
+            cloud.create_cluster(
+                str(cluster_name), share_everything=bool(payload.get("share_everything", False)),
+                share_by=str(payload.get("share_by", "indexes")),
+            )
             self._report.record_built("cluster")
+        share_everything = cloud.get_cluster(str(cluster_name)).share_everything
+        # What members shared by hand is recorded before they join, so that each join lends it (#599).
+        self._replay_hand_shares(cluster_id, cloud.get_cluster(str(cluster_name)), payload)
         for member_recorded_id in list(
                 payload.get("member_conduit_ids", [])
         ):
@@ -2752,29 +3387,74 @@ class RestoreEngine(Cleanable):
                     ),
                 )
                 continue
-            cloud.add_conduit_to_cluster(member, str(cluster_name))
+            if member.policy is Policies.block_all and not share_everything:
+                # A `block_all` conduit joins no default cluster (#422); an older version could record one as a member.
+                self._report.add_shortfall(
+                    "cluster", cluster_id,
+                    "member_left_out_block_all: {0}".format(member_recorded_id),
+                )
+                continue
+            # A sharing cluster borrows all again over the saved links and makes no other (#584).
+            for line in cloud._add_conduit_to_cluster(member, str(cluster_name), link_members=False):
+                self._report.add_shortfall("cluster", cluster_id, "not_shared: {0}".format(line))
             self._report.record_built("cluster_member")
         if payload.get("leader_conduit_id") is not None:
             self._report.add_shortfall(
                 "cluster", cluster_id,
                 "leader_election_is_runtime_act_not_replayed",
             )
-        shared_entries = list(payload.get("shared_spells", []))
-        if shared_entries:
-            # Auto-share on member join re-grants the shareable spells;
-            # whether it reproduces EVERY recorded entry cannot be
-            # verified at replay time - one honest signal per cluster.
+        # A save from before 6.5 doesn't say which shares were made by hand, so only what the cluster shares by
+        # itself is sure to come back: one honest signal per cluster.
+        entries = cast(List[Dict[str, object]], payload.get("shared_spells", []))
+        unsure = [entry for entry in entries if "spell_ids" not in entry]
+        if unsure:
             self._report.add_shortfall(
                 "cluster", cluster_id,
                 "shared_entries_recorded_auto_share_governs: "
-                "{0}".format(len(shared_entries)),
+                "{0}".format(len(unsure)),
             )
+
+    def _replay_hand_shares(self, cluster_id: str, cluster: Any, payload: Dict[str, object]) -> None:
+        """
+        Record again on a rebuilt cluster what its members had shared by hand (#599).
+
+        Contract:
+            - The owner, its index and the spell ids are translated to the rebuilt ones. An entry whose owner or index
+              wasn't rebuilt is named in the report.
+            - Records only; each member's join lends it.
+
+        Args:
+            cluster_id: The recorded cluster identity, for the report.
+            cluster: The rebuilt cluster.
+            payload: The folded cluster twin payload.
+
+        Returns:
+            None.
+        """
+        for entry in cast(List[Dict[str, object]], payload.get("shared_spells", [])):
+            spell_ids = cast(List[str], entry.get("spell_ids", []))
+            if not spell_ids:
+                continue
+            recorded_owner = str(entry.get("owner_conduit_id"))
+            owner = self._live_conduits.get(recorded_owner)
+            index = None if owner is None else self._live_index_for(owner._spellbook, str(entry.get("index_id")))
+            if owner is None or index is None:
+                self._report.add_shortfall(
+                    "cluster", cluster_id, "shared_by_hand_not_rebuilt: {0}".format(entry.get("index_id")),
+                )
+                continue
+            book_id = str(self._conduits.get(recorded_owner, {}).get("spellbook_id"))
+            cluster.add_shared_spell(owner.id, index)
+            for spell_id in spell_ids:
+                cluster.add_hand_share(owner.id, self._translate_spell(book_id, str(spell_id)), index)
 
     def _replay_contracts(self) -> None:
         """
         Stage 9 (LAST): re-grant recorded contract details.
 
         Contract:
+            - A contract of a `block_all` conduit, and a loan asked as `block`, are left out and named in the
+              report (0.2.8371, GitHub #422).
             - Detail spell_ids follow the recorded-to-live translation when a
               replayed bind returned another spell_id (its code moved since the
               record), within the granting conduit's Book (0.2.8214); unchanged
@@ -2786,8 +3466,13 @@ class RestoreEngine(Cleanable):
               under the owner per the ward eligibility check). Either way
               the PEER is the borrower, and the live re-grant verb is
               borrower-called naming the owner - so EVERY detail replays
-              as peer.add_spell_to_contract(conduit=owning_side) inside a
+              as peer._add_spell_to_contract(conduit=owning_side), Melder's own
+              call, which the frame's contract switch doesn't refuse, inside a
               borrower-opened link-transaction window.
+            - A loan is asked for once with each reason it was recorded with, its ids translated
+              (`_live_reason`, GitHub #548): a pull by hand, a dependency of a pulled root, and a cluster's mark.
+              So a leave, the end of a cluster or the taking back of a root takes it back as before the save.
+              Until #548 every loan loaded as one made by hand.
             - Replayed details re-record as "received" regardless of the
               original label; the relationship is identical, the label
               drift is a documented first-cut tolerance.
@@ -2801,6 +3486,33 @@ class RestoreEngine(Cleanable):
         """
         for contract_id, payload in self._contracts.items():
             self._replay_one_contract(contract_id, payload)
+
+    def _live_reason(self, reason: str) -> Optional[str]:
+        """
+        Internal
+
+        Rewrite one recorded reason of a loan with this load's ids.
+
+        Contract:
+            - A reason is the spell_id that asked (a pull by hand asks for itself, a dependency's loan for the root
+              it was pulled with), or a cluster's mark, `cluster:<name>:<owner conduit id>:<spell id>`.
+            - A spell id is translated when a replayed bind returned another one; a mark's conduit id to the id of
+              the rebuilt conduit.
+
+        Args:
+            reason: The reason as the record holds it.
+
+        Returns:
+            Optional[str]: The reason with live ids, or None for a mark whose conduit wasn't rebuilt.
+        """
+        if reason.startswith("cluster:"):
+            # The name may hold a colon; the two ids at the end don't.
+            prefix, owner_id, spell_id = reason.rsplit(":", 2)
+            owner = self._live_conduits.get(owner_id)
+            if owner is None:
+                return None
+            return f"{prefix}:{owner.id}:{self._live_spell_ids.get(spell_id, spell_id)}"
+        return self._live_spell_ids.get(reason, reason)
 
     def _replay_one_contract(
             self,
@@ -2816,9 +3528,17 @@ class RestoreEngine(Cleanable):
             re-grants run borrower-called inside link-transaction windows;
             changed Spell IDs translate to the actual rebuilt bind identities;
             endpoint absence files the honest shortfall; index
-            subscriptions are reported (first cut). Contracts are
+            subscriptions are reported (first cut). A loan that the loaded
+            lender no longer lends, such as a blocked version recorded on a
+            link (D90), is left out and named. Borrow all (#565) is switched on
+            again after the loans: a loan that only borrow all had made is not
+            asked for on its own, and the lender's spells are lent again as it
+            lends them now. Contracts are
             independent of one another; the parallel driver runs one unit
             per contract behind its endpoints' (and link's) barriers.
+            A contract with a loan whose two sides aren't linked gets its
+            link first (`_link_for_saved_loans`), and a contract saved as
+            made by a pull is marked so again (GitHub #579).
 
         Args:
             contract_id:
@@ -2841,6 +3561,11 @@ class RestoreEngine(Cleanable):
                 "endpoint_not_rebuilt",
             )
             return
+        if self._takes_no_contract(side_a) or self._takes_no_contract(side_b):
+            # The link of a `block_all` conduit was left out, so there is nothing to lend over (#422).
+            self._report.add_shortfall("contract", contract_id, "contract_left_out_block_all")
+            return
+        relinked = self._link_for_saved_loans(side_a, side_b, payload)
         for granter, granter_key, details_key in (
                 (side_a, "conduit_a_id", "details_a"),
                 (side_b, "conduit_b_id", "details_b"),
@@ -2850,7 +3575,11 @@ class RestoreEngine(Cleanable):
             granter_book_id = str(
                 self._conduits.get(str(payload.get(granter_key)), {}).get("spellbook_id")
             )
-            for detail in list(payload.get(details_key, [])):
+            hand_index_ids = self._hand_index_ids(payload, details_key)
+            cluster_index_ids = self._cluster_index_ids(payload, details_key)
+            for detail in self._loans_of_built_versions(
+                    contract_id, granter_book_id, list(payload.get(details_key, [])),
+            ):
                 # The map holder OWNS the spell (both detail labels);
                 # the peer borrowed it. The live verb is borrower-
                 # called naming the owner (the ward eligibility check
@@ -2858,26 +3587,217 @@ class RestoreEngine(Cleanable):
                 borrower = side_b if granter is side_a else side_a
                 recorded_spell_id = str(detail.get("spell_id"))
                 live_spell_id = self._translate_spell(granter_book_id, recorded_spell_id)
+                permissions = str(detail.get("permissions", "create")).lower()
+                if permissions == Permissions.block.value:
+                    # Nobody can ask for `block` (#422); an older version could, so the loan is left out.
+                    self._report.add_shortfall(
+                        "contract", contract_id,
+                        "loan_asked_as_block_left_out: {0}".format(live_spell_id),
+                    )
+                    continue
+                # Every reason that the loan was recorded with is asked for again, so that it's taken back as
+                # before the save (#548). A loan without a recorded reason is asked for as one made by hand, and so
+                # is a version of a SpellIndex borrowed by hand. Borrow all's own loans come back when it is
+                # switched on again (#565).
+                sources = [str(reason) for reason in cast(List[object], detail.get("sources", []))]
+                recorded_reasons = [reason for reason in sources if not BorrowAllWay.is_mark(reason)]
+                if not sources and str(detail.get("index_id")) in cluster_index_ids:
+                    # A version that only a cluster's share brought over its index; its join lends it again (#599).
+                    continue
+                if not recorded_reasons and (not sources or str(detail.get("index_id")) in hand_index_ids):
+                    recorded_reasons = [recorded_spell_id]
+                reasons = [reason for reason in map(self._live_reason, recorded_reasons) if reason is not None]
+                if not reasons:
+                    continue
+                lent = granter._spellbook._get_owned_spell(live_spell_id)
+                if lent is not None and granter._conduit_ward._permission_for_version(
+                        lent, Permissions(permissions),
+                ) is None:
+                    self._report.add_shortfall(
+                        "contract", contract_id,
+                        "loan_blocked_left_out: {0}".format(live_spell_id),
+                    )
+                    continue
                 with borrower.transaction(
                         "link", conduits=[borrower, granter]
                 ):
-                    borrower.add_spell_to_contract(
-                        spell_id=live_spell_id,
-                        conduit=granter,
-                        permissions=str(
-                            detail.get("permissions", "create")
-                        ).lower(),
-                    )
+                    for reason in reasons:
+                        # Melder's own call: `disable_contract_mutation` refuses the program's, not a load (#482).
+                        borrower._add_spell_to_contract(
+                            spell_id=live_spell_id,
+                            conduit=granter,
+                            permissions=permissions,
+                            root_spell_id=reason,
+                        )
                 self._report.record_built("contract_detail")
-        for subscriptions_key in ("index_details_a", "index_details_b"):
+        for granter, borrower, borrow_key in ((side_a, side_b, "borrow_all_a"), (side_b, side_a, "borrow_all_b")):
+            for switched in list(payload.get(borrow_key, [])):
+                self._switch_borrow_all_on(contract_id, granter, borrower, switched)
+        for details_key, subscriptions_key in (("details_a", "index_details_a"), ("details_b", "index_details_b")):
             for subscription in list(
                     payload.get(subscriptions_key, [])
             ):
+                sources = [str(reason) for reason in subscription.get("sources", [])]
+                if sources and all(BorrowAllWay.is_mark(reason) or reason.startswith("cluster:") for reason in sources):
+                    # A cluster's join and borrow all make theirs again.
+                    continue
                 self._report.add_shortfall(
                     "contract", contract_id,
                     "index_subscription_reported_not_replayed: "
                     "{0}".format(subscription.get("index_id")),
                 )
+        # A save without the key is an older one, where only a link this load had to make is a pull's for certain.
+        if bool(payload.get("made_by_a_pull", relinked)):
+            side_a._conduit_ward._mark_made_by_a_pull(side_b)
+
+    def _loans_of_built_versions(
+            self,
+            contract_id: str,
+            book_id: str,
+            details: List[Dict[str, object]],
+    ) -> List[Dict[str, object]]:
+        """
+        Internal
+
+        Return one side's loans with each loan of a left-out version made of the version built instead (#621).
+
+        Contract:
+            - A loan of a version that wasn't left out is returned as it is.
+            - A left-out version's loan is returned as a loan of the version built, with its own permissions and
+              reasons, unless the side already lends that version, whose own loan then stands for both.
+            - A loan whose version built is another Book's is dropped and named:
+              `loan_of_left_out_version: <recorded id>`.
+
+        Args:
+            contract_id:
+                Recorded contract identity, for the report.
+            book_id:
+                Recorded Book that owns the lent versions.
+            details:
+                The side's recorded loans.
+
+        Returns:
+            List[Dict[str, object]]: The loans to ask for.
+        """
+        lent = {
+            str(detail.get("spell_id")) for detail in details
+            if (book_id, str(detail.get("spell_id"))) not in self._left_out_versions
+        }
+        loans: List[Dict[str, object]] = []
+        for detail in details:
+            spell_id = str(detail.get("spell_id"))
+            if (book_id, spell_id) not in self._left_out_versions:
+                loans.append(detail)
+                continue
+            kept_id = self._left_out_versions[(book_id, spell_id)]
+            if kept_id is None:
+                self._report.add_shortfall("contract", contract_id, "loan_of_left_out_version: {0}".format(spell_id))
+            elif kept_id not in lent:
+                lent.add(kept_id)
+                loans.append({**detail, "spell_id": kept_id})
+        return loans
+
+    def _link_for_saved_loans(self, side_a: Conduit, side_b: Conduit, payload: Dict[str, object]) -> bool:
+        """
+        Link two conduits that have a saved loan and no saved link (GitHub #579).
+
+        Contract:
+            - The links step has made every saved link by now, so a loan without one is from a world an older version
+              saved: a pull started the link and recorded nothing, and a later borrow recorded the loan.
+            - `side_a`, which the contract names as the side that linked, links again.
+            - Does nothing for a contract with no loan and no borrow all, and for two conduits that are linked.
+
+        Args:
+            side_a: The conduit that started the saved contract's link.
+            side_b: The other side.
+            payload: The folded contract twin payload.
+
+        Returns:
+            bool: True when the link was made here.
+
+        Raises:
+            RuntimeError: As `Conduit.link` raises; the load then tears down what it built.
+        """
+        if not any(payload.get(key) for key in ("details_a", "details_b", "borrow_all_a", "borrow_all_b")):
+            return False
+        if side_b in side_a.get_links():
+            return False
+        side_a.link(side_b)
+        self._report.record_built("link")
+        return True
+
+    @staticmethod
+    def _hand_index_ids(payload: Dict[str, object], details_key: str) -> Set[str]:
+        """
+        The recorded ids of one side's SpellIndexes that were borrowed by hand, borrow all aside.
+
+        Args:
+            payload: The folded contract twin payload.
+            details_key: "details_a" or "details_b"; its subscriptions are read.
+
+        Returns:
+            Set[str]: The recorded index ids.
+        """
+        subscriptions = payload.get("index_{0}".format(details_key), [])
+        return {
+            str(subscription.get("index_id")) for subscription in list(subscriptions)
+            if not subscription.get("sources")
+            or any(not BorrowAllWay.is_mark(str(reason)) and not str(reason).startswith("cluster:")
+                   for reason in subscription.get("sources", []))
+        }
+
+    @staticmethod
+    def _cluster_index_ids(payload: Dict[str, object], details_key: str) -> Set[str]:
+        """
+        The recorded ids of one side's SpellIndexes that only clusters and borrow all followed (#599).
+
+        Args:
+            payload: The folded contract twin payload.
+            details_key: "details_a" or "details_b"; its subscriptions are read.
+
+        Returns:
+            Set[str]: The recorded index ids.
+        """
+        subscriptions = payload.get("index_{0}".format(details_key), [])
+        return {
+            str(subscription.get("index_id")) for subscription in list(subscriptions)
+            if subscription.get("sources")
+            and any(str(reason).startswith("cluster:") for reason in subscription.get("sources", []))
+            and all(BorrowAllWay.is_mark(str(reason)) or str(reason).startswith("cluster:")
+                    for reason in subscription.get("sources", []))
+        }
+
+    def _switch_borrow_all_on(
+            self,
+            contract_id: str,
+            granter: Conduit,
+            borrower: Conduit,
+            switched: Dict[str, object],
+    ) -> None:
+        """
+        Switch one recorded way of borrow all on again, lender to borrower (#565).
+
+        Args:
+            contract_id: The recorded contract, for the report.
+            granter: The rebuilt lender.
+            borrower: The rebuilt borrower.
+            switched: The recorded row: `way` and `permissions`.
+
+        Returns:
+            None. A way that can't be switched on is left out and named.
+        """
+        try:
+            with borrower.transaction("link", conduits=[borrower, granter]):
+                # Melder's own call, as for a loan: a frame that disables contract mutation still loads (#482).
+                borrower._conduit_ward._borrow_all(
+                    BorrowAllWay(str(switched.get("way"))),
+                    conduit=granter,
+                    permissions=str(switched.get("permissions")),
+                )
+        except RuntimeError as error:
+            self._report.add_shortfall("contract", contract_id, "borrow_all_left_out: {0}".format(error))
+            return
+        self._report.record_built("borrow_all")
 
     def _hydrate_target(
             self,
@@ -2891,6 +3811,8 @@ class RestoreEngine(Cleanable):
             - Only "hydratable" custody (class/function roots) imports;
               replay_required and synthetic roots become shortfalls.
             - Import/attr failures become shortfalls, never partial binds.
+            - A key that `_settle_file_versions` couldn't import answers
+              None without a second shortfall (#621).
 
         Args:
             custody_key:
@@ -2903,6 +3825,8 @@ class RestoreEngine(Cleanable):
             Optional[Any]:
                 The live class/function target, or None (shortfall filed).
         """
+        if custody_key in self._unhydratable_custody:
+            return None
         spell_id = self._recorded_spell_id(custody_key, crystal)
         if str(crystal.get("rebindability")) != "hydratable":
             self._report.add_shortfall(
@@ -3033,6 +3957,9 @@ class RestoreEngine(Cleanable):
             - Parents build before children (module-name dot depth order).
             - Modules already present in sys.modules are SKIPPED
               (idempotent across custody crystals sharing dependencies).
+            - A text runs only when it matches its recorded SHA256; another
+              one files "kept_source_not_run_hash_mismatch: <module>" and
+              ends this world, as a failed build does.
             - Every module this run builds rides _built_stack for the
               all-or-nothing teardown (SyntheticModule.cleanup unpublishes
               and unregisters).
@@ -3063,6 +3990,13 @@ class RestoreEngine(Cleanable):
             if module_name in sys.modules:
                 continue
             payload = dict(sources[module_name])
+            if not SyntheticModule.source_matches(
+                    str(payload.get("source_text", "")), str(payload.get("source_sha256", "")),
+            ):
+                self._report.add_shortfall(
+                    "spell_crystal", spell_id, "kept_source_not_run_hash_mismatch: {0}".format(module_name),
+                )
+                return False
             try:
                 parent_name = payload.get("parent_name")
                 module = SyntheticModule(
@@ -3101,26 +4035,26 @@ class RestoreEngine(Cleanable):
             crystal: Dict[str, object],
     ) -> bool:
         """
-        Rebuild ABSENT user modules from retained source text (S2).
+        Make ABSENT user modules importable from retained source text (S2).
 
         Purpose:
             Opt-in physical custody's restore half: when a fresh pod
             lacks the user source tree, the retained
-            `user_module_sources` payloads rebuild through the SYNTHETIC
-            MODULE LANE (the sanctioned from-text path - normal-verbs
-            law), after which the ordinary import lane resolves the bind
-            target like any other module.
+            `user_module_sources` payloads are registered as
+            SyntheticModules behind Melder's import finder, after which the
+            ordinary import lane resolves the bind target like any other
+            module. A kept module runs when something imports it (GitHub
+            #539).
 
         Contract:
             - THE LIVE FILE ALWAYS WINS: a retained module whose recorded
               backing path still exists on disk is NEVER rebuilt from
               text (drift is the preflight's warning, not this lane's
               override). Modules already in sys.modules are skipped.
-            - Parents build before children (dot-depth order); every
-              rebuilt module rides _built_stack for all-or-nothing
-              teardown and files the honest shortfall
-              "user_module_rebuilt_synthetic_from_retained_source".
-            - Returns True only when at least one module was rebuilt
+            - Every registered module rides _built_stack for
+              all-or-nothing teardown; every kept one files the honest
+              shortfall "user_module_kept_ready_from_retained_source".
+            - Returns True only when at least one module was registered
               (the caller retries the import lane exactly once).
             - Payloads without retention (pre-S2 or retention-off) return
               False untouched - byte-identical legacy behavior.
@@ -3155,9 +4089,12 @@ class RestoreEngine(Cleanable):
 
     def _teardown_built(self) -> None:
         """
-        Tear down every unit this run built, newest first.
+        Take back what this run has built, newest first.
 
         Contract:
+            - Ends what the run has built, its frames included, and switches Nexus and MutationResearch off again
+              (GitHub #517). What was there before the run is never ended.
+            - The settings that stage 1 gave to an Aether without any stay (`_replay_aether_configuration`).
             - Best-effort per unit (teardown must reach the bottom of the
               stack even when one cleanup raises); the run's failure is the
               caller-visible error, not teardown noise.
@@ -3166,13 +4103,13 @@ class RestoreEngine(Cleanable):
             None.
         """
         while self._built_stack:
-            _kind, unit = self._built_stack.pop()
+            _kind, take_back = self._built_stack.pop()
             try:
-                if not unit.cleaned:
-                    unit.cleanup()
+                take_back()
             except Exception:
                 # Best-effort by contract: the original stage error is the
                 # signal; teardown noise must not mask it.
                 continue
         self._live_books.clear()
         self._live_conduits.clear()
+        self._held_policies.clear()

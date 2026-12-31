@@ -11,11 +11,12 @@
    "file": "src/melder/aether/aetheric_mediator/strategies/checkpoint_load_transaction_strategy.py",
    "lineno": 1,
    "include": true,
-   "role": "The whole-world load family - the plane's restatement of the crystallizer LoadGate.",
+   "role": "The whole-world load family: claims 'world' EXCLUSIVE; CrystalLoaderSystem.load_checkpoint holds that claim beside the Aether load gate.",
    "phases": [
     "init",
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   },
   "melder.aether.aetheric_mediator.strategies.checkpoint_load_transaction_strategy.CheckpointLoadTransactionStrategy": {
    "id": "melder.aether.aetheric_mediator.strategies.checkpoint_load_transaction_strategy.CheckpointLoadTransactionStrategy",

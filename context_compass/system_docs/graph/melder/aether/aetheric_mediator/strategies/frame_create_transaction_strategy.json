@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_mediator/strategies/frame_create_transaction_strategy.py",
- "source_sha256": "69f6e75c85380d072c43af6102d5afd2795a0023db4eb16a02571928625ea572",
+ "source_sha256": "3041ccdeb0ac0d0af662aca2492859733459c122b4e2527a3430b2715073d3d0",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_mediator.strategies.frame_create_transaction_strategy": {
@@ -15,7 +15,8 @@
    "phases": [
     "init",
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   },
   "melder.aether.aetheric_mediator.strategies.frame_create_transaction_strategy.FrameCreateTransactionStrategy": {
    "id": "melder.aether.aetheric_mediator.strategies.frame_create_transaction_strategy.FrameCreateTransactionStrategy",
@@ -35,20 +36,20 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "ba34e54e416ab2800d0bb7ee919906d370b0e04741e8d47b6249ff9871aba5bb",
+   "span_sha256": "65fdaaf224f53de4e457d398912df9471b22d5ebc080efd02351857bb4d6d9ec",
    "include": true,
    "role": "Claim one frame exclusively while it is brought into existence.",
    "responsibilities": [
     "Claim `world` ix plus `frame:<name>` x - EXCLUSIVE because creation is a whole-unit write with no piece-work beneath it",
     "Give frame creation the admission it never had: the only prior authority was the frame-local mediator, owned BY the frame being created",
-    "Aether opens this ONLY when the calling thread holds no plane session; re-entrancy, not contention, is the hazard here",
+    "Re-entrancy, not contention, is the hazard: a birth on a thread already inside a plane session (a load's own thread) nests this transaction under that session through begin(existing_request_id=...), its claims added to the outer session's, so it never opens a root that would wait on its own caller (since 0.2.8341, GitHub #382; until then Aether skipped the plane there)",
     "Does NOT span the posture call that follows - a caller needing atomicity across both must hold ONE session"
    ],
    "phases": [
     "init",
     "runtime"
    ],
-   "semantics_authored_against": "ba34e54e416ab2800d0bb7ee919906d370b0e04741e8d47b6249ff9871aba5bb"
+   "semantics_authored_against": "65fdaaf224f53de4e457d398912df9471b22d5ebc080efd02351857bb4d6d9ec"
   }
  },
  "edges_out": [

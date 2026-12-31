@@ -425,6 +425,29 @@ def _late_bind_refusal(action: Callable[[], Any]) -> str:
     return report
 
 
+def _meld_refusal(action: Callable[[], Any]) -> str:
+    """
+    Run a meld that must be refused and return its report without the incident line, when it has one.
+
+    Since 0.2.8335 (patch incidents_and_change_records_2026_12_15, producer P3) a dynamic meld whose structural rerun
+    finds its spell broken records the lineage's `spell_broken` incident, and its SpellbookValidationError opens with a
+    line naming it before the report. A meld that meets the pin a failed rerun left (a hard block) reruns nothing and
+    raises the report alone. This checks the incident line when present and returns the report after it, so both
+    compare with the report a late bind's refusal carries.
+
+    Args:
+        action: The meld to run.
+
+    Returns:
+        str: The report after the incident line; otherwise what `_refusal` returned, so a failed assertion shows it.
+    """
+    message = _refusal(action)
+    first, _, report = message.partition("\n")
+    if "failed its structural check at this meld; incident inc-" not in first:
+        return message
+    return report
+
+
 def _refusal(action: Callable[[], Any]) -> str:
     """
     Run a bind, meld or conjure that must be refused and return what it raised.
@@ -537,11 +560,11 @@ def test_waiting_class_consumer_is_refused_once_its_class_is_bound_under_a_frame
     assert late == _hidden_provider_report("LateByClass", HIDDEN_AT[shape]), (
         f"LateByClass, bound after English was filed at the {shape} address, is not refused as HIDDEN_PROVIDER"
     )
-    waiting = _refusal(lambda: root.meld(ByClass))
+    waiting = _meld_refusal(lambda: root.meld(ByClass))
     assert waiting == _hidden_provider_report("ByClass", HIDDEN_AT[shape]), (
         "ByClass, waiting since conjure, is not refused at its next meld while its late twin is: a key split"
     )
-    overridden = _refusal(lambda: root.meld(ByClass, override={"greeter": English()}))
+    overridden = _meld_refusal(lambda: root.meld(ByClass, override={"greeter": English()}))
     assert overridden == waiting, "an override let a refused ByClass meld"
     woken = _melded(root, frame_consumer)
     assert woken == _frame_holds(frame_consumer, "English"), (
@@ -606,11 +629,11 @@ def test_waiting_name_consumer_is_refused_once_its_class_is_bound_under_a_frame(
     assert late == _hidden_provider_report("LateByName", HIDDEN_AT[shape]), (
         f"LateByName, bound after English was filed at the {shape} address, is not refused as HIDDEN_PROVIDER"
     )
-    waiting = _refusal(lambda: root.meld(ByName))
+    waiting = _meld_refusal(lambda: root.meld(ByName))
     assert waiting == _hidden_provider_report("ByName", HIDDEN_AT[shape]), (
         "ByName, waiting since conjure, is not refused at its next meld while its late twin is: a key split"
     )
-    assert _refusal(lambda: root.meld(ByName, override={"greeter": English()})) == waiting, (
+    assert _meld_refusal(lambda: root.meld(ByName, override={"greeter": English()})) == waiting, (
         "an override let a refused ByName meld"
     )
     woken = _melded(root, frame_consumer)
@@ -742,7 +765,7 @@ def test_class_consumer_refused_for_a_framed_index_is_released_by_a_notch_away_a
     _given(_melded(root, frame_consumer), _frame_holds(frame_consumer, "English"),
            f"{frame_consumer.__name__} with English active")
     assert _late_bind_refusal(lambda: _bind(root, ByClass)) == report, "ByClass is not refused at its bind"
-    assert _refusal(lambda: root.meld(ByClass)) == report, "ByClass is not refused at its meld with English active"
+    assert _meld_refusal(lambda: root.meld(ByClass)) == report, "ByClass is not refused at its meld with English active"
     root.notch_spell(spell_index=index, spell_id=french_id)
     _given(_melded(root, frame_consumer), _frame_holds(frame_consumer, "French"),
            f"{frame_consumer.__name__} with French active")
@@ -754,7 +777,7 @@ def test_class_consumer_refused_for_a_framed_index_is_released_by_a_notch_away_a
     assert supplied == "English", f"the released ByClass melds {supplied} with English supplied"
     root.notch_spell(spell_index=index, spell_id=english_id)
     _late_twin_resolves(root, frame_consumer, _frame_holds(frame_consumer, "English"))
-    assert _refusal(lambda: root.meld(ByClass)) == report, "ByClass is not refused again after the notch back"
+    assert _meld_refusal(lambda: root.meld(ByClass)) == report, "ByClass is not refused again after the notch back"
     late_report = _hidden_provider_report("LateByClass", HIDDEN_AT[shape])
     assert _late_bind_refusal(lambda: _bind(root, LateByClass)) == late_report, (
         "LateByClass, bound after the notch back, is not refused at its bind"
@@ -764,7 +787,7 @@ def test_class_consumer_refused_for_a_framed_index_is_released_by_a_notch_away_a
     root.notch_spell(spell_index=index, spell_id=edited_id)
     _given(_melded(root, frame_consumer), _frame_holds(frame_consumer, "Edited.English"),
            f"{frame_consumer.__name__} with Edited.English active")
-    assert _refusal(lambda: root.meld(ByClass)) == report, (
+    assert _meld_refusal(lambda: root.meld(ByClass)) == report, (
         "a version of the same name released ByClass: Edited.English is English to a class lookup"
     )
 
@@ -832,7 +855,7 @@ def test_waiting_class_consumer_is_refused_once_its_class_is_notched_in_under_a_
     assert late == _hidden_provider_report("LateByClass", HIDDEN_AT["category"]), (
         "LateByClass, bound after English was notched in under 'langs', is not refused as HIDDEN_PROVIDER"
     )
-    waiting = _refusal(lambda: root.meld(ByClass))
+    waiting = _meld_refusal(lambda: root.meld(ByClass))
     assert waiting == _hidden_provider_report("ByClass", HIDDEN_AT["category"]), (
         "ByClass, waiting since conjure, is not refused at its next meld while its late twin is: a key split"
     )
@@ -853,8 +876,8 @@ def test_override_only_consumer_uses_a_real_provider_once_one_arrives(definition
     F1: the consumer's only match is a definition bound resolvable=False, so it compiled an OVERRIDE_REQUIRED
         socket; then a real provider of that type arrives by `bind`.
 
-    Contract: without an override the meld fails while only the definition matches (the constructor misses its
-        argument); once a resolvable provider the consumer matches is bound the meld builds the consumer with it.
+    Contract: without an override the meld fails while only the definition matches, naming the missing input
+        (#551); once a resolvable provider the consumer matches is bound the meld builds the consumer with it.
         F2's provider arrives under a frame its class consumer does not match:
         `test_override_only_consumer_keeps_its_definition_when_a_provider_arrives_under_a_frame`.
     """
@@ -862,7 +885,9 @@ def test_override_only_consumer_uses_a_real_provider_once_one_arrives(definition
     _bind(book, definition, resolvable=False)
     _bind(book, consumer)
     root = book.conjure(dynamic=True, name="root")
-    _given(_held(root, consumer), "raises TypeError", f"{consumer.__name__} with only the definition bound")
+    _given(
+        _held(root, consumer), "raises UnresolvedInputError", f"{consumer.__name__} with only the definition bound",
+    )
     _bind(root, provider, shape)
     _late_twin_resolves(root, consumer, expected)
     held = _held(root, consumer)
@@ -876,7 +901,7 @@ def test_override_only_consumer_keeps_its_definition_when_a_provider_arrives_und
         under the category "langs", beside a waiting `ListByLabel`.
 
     Contract (2026-11-07): the category hides Edited.English from the class lookup, so the definition stays
-        `ByClass`'s only match and its meld still fails without an override (the constructor misses its argument),
+        `ByClass`'s only match and its meld still fails without an override, naming the missing input (#551),
         LIVE and FRESH alike - no key split - while `list["langs"]` wakes with Edited.English.
     """
     book = _book("override-ByClass-framed")
@@ -884,16 +909,16 @@ def test_override_only_consumer_keeps_its_definition_when_a_provider_arrives_und
     _bind(book, ByClass)
     _bind(book, ListByLabel)
     root = book.conjure(dynamic=True, name="root")
-    _given(_held(root, ByClass), "raises TypeError", "ByClass with only the definition bound")
+    _given(_held(root, ByClass), "raises UnresolvedInputError", "ByClass with only the definition bound")
     _given(_gathered(root, ListByLabel), [], "ListByLabel before Edited.English is bound")
     _bind(root, Edited.English, "category")
     _late_twin_resolves(root, ListByLabel, ["Edited.English"])
     fresh = _late_twin(root, ByClass)
-    assert fresh == "raises TypeError", (
+    assert fresh == "raises UnresolvedInputError", (
         f"LateByClass melds {fresh}: a class lookup reached Edited.English under 'langs'"
     )
     held = _held(root, ByClass)
-    assert held == "raises TypeError", f"ByClass melds {held} while its late twin melds {fresh}: a key split"
+    assert held == "raises UnresolvedInputError", f"ByClass melds {held} while its late twin melds {fresh}: a split"
     woken = _gathered(root, ListByLabel)
     assert woken == ["Edited.English"], f"ListByLabel gathers {woken} although Edited.English is live under 'langs'"
 
@@ -970,7 +995,7 @@ def test_waiting_borrower_is_refused_once_its_class_is_granted_from_under_a_fram
         f"the borrower's LateByClass, bound after the grant ({shape}), is not refused as HIDDEN_PROVIDER naming the "
         "borrowed English's address"
     )
-    waiting = _refusal(lambda: borrower.meld(ByClass))
+    waiting = _meld_refusal(lambda: borrower.meld(ByClass))
     assert waiting == _hidden_provider_report("ByClass", HIDDEN_AT[shape]), (
         f"the borrower's waiting ByClass is not refused at its next meld while its late twin is ({shape})"
     )

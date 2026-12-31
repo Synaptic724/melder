@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/codegen_planner/data/spell_generalized_codegen_lane_plan.py",
- "source_sha256": "884d078523517efdbeb9a75d619f9b34b87fa1e26075d53dc24f4e9e092cbc5e",
+ "source_sha256": "2429dfa46d2df19fcdd7e983a4a03646d50070f8b5504a0e11c0f6deb5225a6a",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.codegen_planner.data.spell_generalized_codegen_lane_plan": {
@@ -154,12 +154,11 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "983910b9ca9feff2609256413d1c35432ecb0886f29cfc483fc2b2035ef5cdbb",
+   "span_sha256": "caeb51b19a67c2a25d59cb8aa5068a3557ed45c545062f0e18c3d2a850583957",
    "role": "Reusable generalized planner step object for one execution occurrence.",
    "responsibilities": [
     "stores generalized spell, occurrence, dependency, override, and contract payload metadata for one step",
     "stores runtime lock, spellspace, owner-conduit, registration, and disposal metadata for later phase-11 compilation",
-    "preserves the old execution-plan step semantics in planner-owned form",
     "retains required_override_params independently of optional override metadata in either lane"
    ],
    "owns_state": [
@@ -170,9 +169,11 @@
     "_creations_target_kind",
     "_shared_instance",
     "_inject_spec",
+    "_required_override_params",
     "_dependency_keys",
     "_dependency_keys_by_param",
     "_dependency_resolution_order",
+    "_collection_param_names",
     "_override_keys",
     "_override_match_prefix",
     "_override_match_prefix_len",
@@ -181,6 +182,7 @@
     "_allow_list_aggregation",
     "_uses_positional_override",
     "_contract_payload",
+    "_contract_payload_refs",
     "_contract_positional_override",
     "_has_contract_payload",
     "_lock_hint",
@@ -191,10 +193,9 @@
     "_disposal_method_names"
    ],
    "phases": [
-    "runtime",
-    "cleanup"
+    "runtime"
    ],
-   "semantics_authored_against": "977783eaa7984f5056cd48087b4ed92b0a7985e6ed4ea586d99be02477e2ddf0"
+   "semantics_authored_against": "caeb51b19a67c2a25d59cb8aa5068a3557ed45c545062f0e18c3d2a850583957"
   },
   "melder.aether.spellbook.spell_compiler.codegen_planner.data.spell_generalized_codegen_lane_plan.SpellGeneralizedCodegenLanePlan": {
    "id": "melder.aether.spellbook.spell_compiler.codegen_planner.data.spell_generalized_codegen_lane_plan.SpellGeneralizedCodegenLanePlan",
@@ -278,16 +279,17 @@
    "responsibilities": [
     "builds generalized lane-plan steps from graph, order, instance, injection, and runtime model sections",
     "derives generalized fast-path arrays and transient-only plans for no-overrides lanes when eligible",
-    "creates the planner-owned generalized lane-plan carrier for the selected lane variant"
+    "creates the planner-owned generalized lane-plan carrier for the selected lane variant",
+    "build_dual() builds both lane plans from one model walk, sharing the step objects, and ignores the plan variant",
+    "its fast-path and helper methods call the implementations on the subclass SpellManyOnlyCodegenPlanBuilder"
    ],
    "owns_state": [
-    "_state",
     "_plan_variant"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "fe4b93104c0d84f8a6dcc8092faa19538cf7c15ba9170685f4555a8ef6c0e94c"
+   "semantics_authored_against": "c96dd7e34528aba7a76515cad9e9c142f6f997a62ff20f10f0ad664660330aef"
   },
   "melder.aether.spellbook.spell_compiler.codegen_planner.data.spell_generalized_codegen_lane_plan.SpellSoloCodegenPlanBuilder": {
    "id": "melder.aether.spellbook.spell_compiler.codegen_planner.data.spell_generalized_codegen_lane_plan.SpellSoloCodegenPlanBuilder",
@@ -336,7 +338,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "c59a92966802e80c443527078546e5e69d15db4c2fb2f42d8e17ec4bd52fe744",
+   "span_sha256": "2449f24065cc8212cbaf48bbc436e9afd88e744fbcf7aacbdfc49a4605d01d12",
    "role": "Many-only-specialized builder over the generalized lane-plan base.",
    "responsibilities": [
     "enforces all-visible-spells-are-Existence.many preconditions before reusing generalized lane synthesis",
@@ -345,7 +347,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "c59a92966802e80c443527078546e5e69d15db4c2fb2f42d8e17ec4bd52fe744"
+   "semantics_authored_against": "2449f24065cc8212cbaf48bbc436e9afd88e744fbcf7aacbdfc49a4605d01d12"
   }
  },
  "edges_out": [

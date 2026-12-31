@@ -794,8 +794,8 @@ def _row_contract_call_extras(
         - Payload VALUES never appear in emitted source (identity-free
           emission); they ride the `step_contract_values` /
           `step_positional_args` bindings.
-        - A row straight from a manifest may carry phase-9 REFERENCES in place
-          of object values (2026-09-26); this helper reads only names and the
+        - A row straight from a manifest carries phase-9 REFERENCES in place
+          of the values (2026-09-26); this helper reads only names and the
           positional container's shape, so it is correct on raw and on resolved
           rows alike. `_build_step_bindings` resolves the values before binding.
 
@@ -969,9 +969,9 @@ def resolve_contract_payload_rows(
     Purpose:
         The single resolution point of the manifest-first no-overrides lane
         (2026-09-26): rows persist a contract override payload entry as a
-        scalar or as a reference to the consumer's descriptor, and this turns
-        every reference back into the object the descriptor holds right now,
-        before runtime rows, bindings or specialization read the rows.
+        reference to the consumer's descriptor, and this turns every reference
+        back into the value the descriptor holds right now, before runtime
+        rows, bindings or specialization read the rows.
 
     Contract:
         - Rows without a payload and without a positional override are returned

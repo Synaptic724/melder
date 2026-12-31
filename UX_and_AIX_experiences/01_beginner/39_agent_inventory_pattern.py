@@ -30,7 +30,11 @@ def main() -> None:
     for group, names in groups.items():
         print(f"{group:10s} ({len(names):2d}):", ", ".join(sorted(names)[:6]),
               "..." if len(names) > 6 else "")
-    assert len(groups["errors"]) == 9
+    # The count is not pinned: Melder gains error classes, and an inventory
+    # that walks md.__all__ picks each new one up by itself. What has to hold
+    # is that the errors an agent meets first are found as errors.
+    assert {"HookExecutionError", "MeldExecutionError",
+            "SpellIdCollisionError"} <= set(groups["errors"])
     assert "scan_bind" in groups["functions"]
     print("agent inventory complete:", sum(map(len, groups.values())), "names classified")
 

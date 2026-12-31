@@ -1,6 +1,7 @@
 import threading
 from typing import (
     Callable,
+    Dict,
     Iterable,
     List,
     Optional,
@@ -108,6 +109,7 @@ class TransactionSession(Cleanable):
         "_commit_hooks",
         "_abort_hooks",
         "_rollback_actions",
+        "_after_release",
     ]
 
     def __init__(
@@ -163,6 +165,8 @@ class TransactionSession(Cleanable):
         self._commit_hooks: List[Callable[[ChangeControlStagedMutation], None]] = []
         self._abort_hooks: List[Callable[[ChangeControlStagedMutation], None]] = []
         self._rollback_actions: List[Callable[[], object]] = []
+        # What runs once this session has committed and released its claims, one per key (GitHub #592).
+        self._after_release: Dict[str, Callable[[], None]] = {}
 
     def cleanup(self) -> None:
         """
@@ -188,6 +192,7 @@ class TransactionSession(Cleanable):
             self._commit_hooks.clear()
             self._abort_hooks.clear()
             self._rollback_actions.clear()
+            self._after_release.clear()
             del self._request
             del self._staged
             del self._submitter_identity
@@ -201,6 +206,7 @@ class TransactionSession(Cleanable):
             del self._commit_hooks
             del self._abort_hooks
             del self._rollback_actions
+            del self._after_release
         del self._lock
 
     @property
@@ -477,6 +483,51 @@ class TransactionSession(Cleanable):
         
         with self._lock:
             self._rollback_actions.append(fn)
+
+    def register_after_release(self, key: str, fn: Callable[[], None]) -> None:
+        """
+        Register one callback that runs after this session commits and releases its claims (GitHub #592).
+
+        Contract:
+            - One callback for each key: a later one under the same key is dropped, so a change that touches one Book
+              many times has it judged once.
+            - A session that aborts runs none of them.
+
+        Args:
+            key: What the callback is for, such as the loans of one Book.
+            fn: Callable with no arguments.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: If the session is cleaned.
+
+        Threading:
+            Holds the session lock while it stores the callback.
+        """
+        self.check_cleaned()
+        with self._lock:
+            self._after_release.setdefault(key, fn)
+
+    def take_after_release(self) -> List[Callable[[], None]]:
+        """
+        Return the callbacks registered for after the claims' release, and forget them.
+
+        Returns:
+            List[Callable[[], None]]: In the order they were registered.
+
+        Raises:
+            RuntimeError: If the session is cleaned.
+
+        Threading:
+            Holds the session lock while it takes them.
+        """
+        self.check_cleaned()
+        with self._lock:
+            callbacks = list(self._after_release.values())
+            self._after_release.clear()
+        return callbacks
 
     def run_commit_pipeline(self) -> None:
         """

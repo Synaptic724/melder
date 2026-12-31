@@ -43,13 +43,15 @@
     "keep build_start_plan PURE - it reads identity and metadata and returns a claim map, mutating nothing",
     "be REGISTERED AS A CLASS, never an instance: every hook is static or class level, so there is no per-strategy state to guard and concurrency lives entirely in the mediator",
     "run apply_commit_delta AT COMMIT WHILE CLAIMS ARE STILL HELD - that invariant is what makes any registry write it performs race-free, and it is where families that claim identically differ from one another",
-    "DEFAULT on_start and on_end to nothing rather than making them abstract, so that an override MEANS SOMETHING: most families have no work there, and forcing empty overrides buries the few that freeze real state",
-    "keep build_start_plan ABSTRACT for the opposite reason - there is no defensible default claim set, and a guessed one is exactly how isolation is lost quietly"
+    "DEFAULT on_start and on_end to nothing rather than making them abstract; no built-in family does work in either (agent_repair, checkpoint_load and formation_load override them as no-ops)",
+    "keep build_start_plan ABSTRACT for the opposite reason - there is no defensible default claim set, and a guessed one is exactly how isolation is lost quietly",
+    "apply_commit_delta has a default too: it reports one fact per granted scope through InformationRegistry.report_fact",
+    "a nested join runs only the joined family's build_start_plan; on_start, on_end and apply_commit_delta run for the root transaction's family only"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "cb03b95b746e08e173973dd51b211b4da165b20062ee4f382da006078bfc17ee"
+   "semantics_authored_against": "9a917202197522d7b76f5b496f1308aa7428b6b32e0a8036f6f5717125a142bd"
   }
  },
  "edges_out": [],

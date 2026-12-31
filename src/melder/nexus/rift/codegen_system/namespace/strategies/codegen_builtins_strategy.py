@@ -144,9 +144,9 @@ class CodegenBuiltinsStrategy(Cleanable):
             run time, so that callable must itself check each import's root against the compiled roots.
 
         Contract:
-            - Installs the wrapper only when imports are enabled AND at least one of the allowed or denied
-              import-root sets is non-empty (hybrid, precision, permissive). full_access (imports on, no list)
-              and safe (imports off, `__import__` already stripped) keep the plain builtin.
+            - Installs the wrapper only when imports are enabled AND an allow list applies, even an empty one, or a
+              root is denied (hybrid, precision, permissive). full_access (imports on, no list) and safe (imports
+              off, `__import__` already stripped) keep the plain builtin.
             - Replaces each name in `IMPORT_BUILTIN_NAMES` in-place; no name is added that was not present.
             - Mutates `builtins_dict` in place and returns None. Policy and defence in depth, run in the room's
               own process, not isolation.
@@ -161,7 +161,7 @@ class CodegenBuiltinsStrategy(Cleanable):
             None.
         """
         import_list_applies = (
-            len(configuration.allowed_import_module_roots) > 0
+            configuration.allowed_import_module_roots is not None
             or len(configuration.denied_import_module_roots) > 0
         )
         if not (configuration.imports_enabled and import_list_applies):
@@ -180,7 +180,7 @@ class CodegenBuiltinsStrategy(Cleanable):
     @staticmethod
     def _build_guarded_import(
             real_import: Callable[..., object],
-            allowed_import_module_roots: Tuple[str, ...],
+            allowed_import_module_roots: Optional[Tuple[str, ...]],
             denied_import_module_roots: Tuple[str, ...],
     ) -> Callable[..., object]:
         """
@@ -194,7 +194,7 @@ class CodegenBuiltinsStrategy(Cleanable):
             - Returns a callable with the `__import__` call shape; the IMPORT_NAME opcode and a direct call both
               reach it. A denied root is refused before the real import runs; an allowed root delegates to it.
             - The root-denial rule matches `CodegenImportPolicyStrategy._import_root_is_denied`: denied when the
-              root is in the denied set, or when the allowed set is non-empty and the root is not in it.
+              root is in the denied set, or when an allow list applies and the root is not in it.
             - Pure per call: it closes over the real import and the two immutable root sets, holds no mutable
               state, and raises `ImportError` (never a bare import side effect) when a root is refused.
 
@@ -202,14 +202,15 @@ class CodegenBuiltinsStrategy(Cleanable):
             real_import:
                 The real `__import__` the wrapper delegates allowed roots to.
             allowed_import_module_roots:
-                Allowed import roots; an empty tuple means "no allow list, only the deny list applies".
+                Allowed import roots; None means no allow list, only the deny list applies; an empty tuple allows
+                nothing.
             denied_import_module_roots:
                 Denied import roots, always refused.
 
         Returns:
             Callable[..., object]: The guarded `__import__` wrapper.
         """
-        allowed_roots = frozenset(allowed_import_module_roots)
+        allowed_roots = frozenset(allowed_import_module_roots) if allowed_import_module_roots is not None else None
         denied_roots = frozenset(denied_import_module_roots)
 
         def _guarded_import(
@@ -239,12 +240,12 @@ class CodegenBuiltinsStrategy(Cleanable):
 
             Raises:
                 ImportError:
-                    When the root is denied or not on a non-empty allow list.
+                    When the root is denied, or an allow list applies and the root isn't on it.
             """
             module_root = name.split(".")[0] if name else name
             root_is_denied = (
                 module_root in denied_roots
-                or (len(allowed_roots) > 0 and module_root not in allowed_roots)
+                or (allowed_roots is not None and module_root not in allowed_roots)
             )
             if root_is_denied:
                 raise ImportError(

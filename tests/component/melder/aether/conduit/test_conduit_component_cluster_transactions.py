@@ -17,6 +17,7 @@ from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_req
 )
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spellbook import Spellbook
+from tests._linked_roots_support import WardStandIn
 from tests.mocks.spellbook.core_classes import BasicConfig, BasicService
 
 
@@ -90,7 +91,8 @@ class _MembershipConduitStub:
     Purpose:
         Satisfy everything `ConduitCluster.handle_join` / `handle_leave` and the
         share helpers touch: identity + state, a shared recording mediator, a
-        recording `transaction()` context manager, and recording contract calls.
+        recording `transaction()` context manager, recording contract calls, and a
+        ward that writes down what goes back.
     """
 
     def __init__(
@@ -109,8 +111,12 @@ class _MembershipConduitStub:
         self._mediator = mediator
         self.transaction_calls: List[Union[ChangeTransactionType, str]] = []
         self.contract_calls: List[Dict[str, object]] = []
-        self.remove_root_calls: List[Dict[str, object]] = []
+        self._conduit_ward = WardStandIn()
         self._cluster_creations = ClusterCreations()
+
+    def check_cleaned(self) -> None:
+        """A stub is never cleaned up, so there is nothing to refuse."""
+        return None
 
     def _get_required_transaction_mediator(self) -> _RecordingMediator:
         """Return the shared recording mediator (the cluster opens its tx through this)."""
@@ -128,7 +134,7 @@ class _MembershipConduitStub:
         self.transaction_calls.append(transaction_type)
         yield self
 
-    def add_spell_to_contract(
+    def _add_spell_to_contract(
         self,
         *,
         spell: object,
@@ -143,16 +149,6 @@ class _MembershipConduitStub:
         self.contract_calls.append(
             {"spell": spell, "conduit": conduit, "root_spell_id": root_spell_id}
         )
-
-    def remove_root_from_contracts(
-        self,
-        *,
-        root_spell_id: str,
-        conduit: object,
-        aetheric_frame: str,
-    ) -> None:
-        """Record a removal (unshare) call."""
-        self.remove_root_calls.append({"root_spell_id": root_spell_id, "conduit": conduit})
 
 
 def _make_spellbook() -> Spellbook:
@@ -406,6 +402,7 @@ def _seed_owner_with_cluster_spell() -> Tuple[_MembershipConduitStub, _Membershi
     )
     borrower = _MembershipConduitStub(conduit_id="borrower-1", spellbook=_make_spellbook(), mediator=mediator)
     cluster = _cluster_with((owner, borrower))
+    cluster.members.update({"owner-1", "borrower-1"})
     cluster.add_shared_spell("owner-1", _spell_index_for(owner_spellbook, spell_id))
     return owner, borrower, cluster
 
@@ -428,7 +425,7 @@ def test_share_to_borrower_open_transaction_false_skips_inner_cluster_link() -> 
     cluster.share_to_borrower(owner, borrower, open_transaction=False)
 
     assert borrower.transaction_calls == []
-    assert len(borrower.contract_calls) == 1
+    assert len(borrower._conduit_ward.switched) == 1
 
 
 def test_share_to_borrower_open_transaction_true_opens_cluster_link() -> None:
@@ -448,7 +445,7 @@ def test_share_to_borrower_open_transaction_true_opens_cluster_link() -> None:
     cluster.share_to_borrower(owner, borrower, open_transaction=True)
 
     assert borrower.transaction_calls == [ChangeTransactionType.CLUSTER_LINK]
-    assert len(borrower.contract_calls) == 1
+    assert len(borrower._conduit_ward.switched) == 1
 
 
 def test_remove_shared_from_borrower_open_transaction_false_skips_inner_cluster_link() -> None:
@@ -466,10 +463,10 @@ def test_remove_shared_from_borrower_open_transaction_false_skips_inner_cluster_
     """
     owner, borrower, cluster = _seed_owner_with_cluster_spell()
 
-    cluster.remove_shared_from_borrower(owner, borrower, "default", open_transaction=False)
+    cluster.remove_shared_from_borrower(owner, borrower, open_transaction=False)
 
     assert borrower.transaction_calls == []
-    assert len(borrower.remove_root_calls) == 1
+    assert borrower._conduit_ward.given_back == [cluster._mark("owner-1")]
 
 
 def test_remove_shared_from_borrower_default_opens_cluster_link() -> None:
@@ -485,10 +482,11 @@ def test_remove_shared_from_borrower_default_opens_cluster_link() -> None:
     """
     owner, borrower, cluster = _seed_owner_with_cluster_spell()
 
-    cluster.remove_shared_from_borrower(owner, borrower, "default")
+    cluster.remove_shared_from_borrower(owner, borrower)
 
     assert borrower.transaction_calls == [ChangeTransactionType.CLUSTER_LINK]
-    assert len(borrower.remove_root_calls) == 1
+    assert borrower._conduit_ward.given_back == [cluster._mark("owner-1")]
+    assert borrower._conduit_ward.ended == []
 
 
 # ---------------------------------------------------------------------------
@@ -608,8 +606,8 @@ def test_handle_join_fans_out_shares_in_both_directions_without_nested_transacti
 
     cluster.handle_join(joiner)
 
-    assert len(member.contract_calls) == 1
-    assert len(joiner.contract_calls) == 1
+    assert len(member._conduit_ward.switched) == 1
+    assert len(joiner._conduit_ward.switched) == 1
     assert member.transaction_calls == []
     assert joiner.transaction_calls == []
 
@@ -621,7 +619,7 @@ def test_handle_leave_tears_down_shares_in_both_directions_without_nested_transa
         the member's from the leaver, all under the held CLUSTER_LEAVE seal with NO
         nested cluster_link.
     Contract:
-        - Both the leaver and the remaining member receive a removal call.
+        - Both the leaver and the remaining member give back what the other one's spells have brought.
         - Neither conduit opens its own cluster_link transaction.
     Returns:
         None.
@@ -638,10 +636,50 @@ def test_handle_leave_tears_down_shares_in_both_directions_without_nested_transa
 
     cluster.handle_leave(leaver)
 
-    assert len(member.remove_root_calls) == 1
-    assert len(leaver.remove_root_calls) == 1
+    assert member._conduit_ward.given_back == [cluster._mark("l-1")]
+    assert leaver._conduit_ward.given_back == [cluster._mark()]
     assert member.transaction_calls == []
     assert leaver.transaction_calls == []
+
+
+def test_the_end_of_a_cluster_is_one_cluster_leave_over_every_member() -> None:
+    """
+    Purpose:
+        Verify `cleanup()` lets every member give back in one held change (GitHub #527).
+    Contract:
+        - One CLUSTER_LEAVE names every member, says where it comes from, and commits.
+        - Each member gives back whatever carries the cluster's mark, without a nested cluster_link.
+        - No link between two members may end with that.
+        - Without a member that is still there, no transaction is opened.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If the end takes several changes, or leaves a member out.
+    """
+    mediator = _RecordingMediator()
+    first = _stub_with_cluster_spell("m-a", mediator)
+    second = _stub_with_cluster_spell("m-b", mediator, BasicConfig)
+    cluster = _cluster_with((first, second))
+    cluster.members.update({"m-a", "m-b", "has-ended"})
+    cluster_id, cluster_name, mark = cluster.id, cluster.name, cluster._mark()
+
+    cluster.cleanup()
+    alone = _cluster_with(())
+    alone.members.add("has-ended")
+    alone.cleanup()
+
+    assert [call["transaction_type"] for call in mediator.start_calls] == [ChangeTransactionType.CLUSTER_LEAVE]
+    assert mediator.start_calls[0]["metadata"] == {
+        "origin_surface": "conduit_cluster.cleanup",
+        "cluster_id": cluster_id,
+        "conduit_ids": ("has-ended", "m-a", "m-b"),
+    }
+    assert mediator.end_calls == [{"expected_type": ChangeTransactionType.CLUSTER_LEAVE, "success": True}]
+    assert first._conduit_ward.given_back == second._conduit_ward.given_back == [mark]
+    assert first._conduit_ward.ended == [("m-b", cluster_name)]
+    assert second._conduit_ward.ended == []
+    assert first.transaction_calls == second.transaction_calls == []
+    assert cluster.cleaned and alone.cleaned
 
 
 def test_handle_join_is_leaderless_and_does_not_require_an_elected_leader() -> None:

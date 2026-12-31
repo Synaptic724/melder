@@ -12,11 +12,12 @@
    "lineno": 1,
    "role": "Factory module for reusable safe view ACL profile.",
    "responsibilities": [
-    "constructs one reusable ACL profile variant"
+    "SafeViewProfileStrategy.build() returns a new FrameACLViewProfile 'safe' (spell payload 'general', validation strategy 'safe'): hides conduit policy and peer links, spell class and callable profiles, instance members, dynamic access and dunder members; FrameACLViewProfile.create_default() and create_safe() return it"
    ],
    "phases": [
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   },
   "melder.nexus.acl.configurations.profiles.view.safe_profile.SafeViewProfileStrategy": {
    "id": "melder.nexus.acl.configurations.profiles.view.safe_profile.SafeViewProfileStrategy",

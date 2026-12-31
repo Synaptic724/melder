@@ -12,11 +12,12 @@
    "lineno": 1,
    "role": "Factory module for reusable precision view ACL profile.",
    "responsibilities": [
-    "constructs one reusable ACL profile variant"
+    "PrecisionViewProfileStrategy.build() returns a new FrameACLViewProfile 'precision' with the permissive rules, but spell payload 'detailed' and validation strategy 'precision'"
    ],
    "phases": [
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   },
   "melder.nexus.acl.configurations.profiles.view.precision.PrecisionViewProfileStrategy": {
    "id": "melder.nexus.acl.configurations.profiles.view.precision.PrecisionViewProfileStrategy",

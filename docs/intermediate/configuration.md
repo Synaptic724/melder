@@ -48,10 +48,10 @@ configuration order; spell-only methods keep their own order beside it. Missing
 names are omitted and each accepted name runs once. An empty per-bind list does
 not suppress book methods.
 
-The existing matching scope is class-profile methods declared on the class;
-inherited-only methods, factory returns, and prebuilt-instance methods are not
-discovered by this binding path. Supply a class with explicit methods when you
-want automatic disposal registration.
+The names are matched against the methods of the class, the inherited ones
+included. What a function returns, and an object that exists already, aren't
+matched, so Melder calls none of their methods. Bind a class when you want Melder
+to dispose the object, or dispose it yourself.
 
 The method-name property is set-once; choose it before `with_defaults()` fills it.
 The priority flag can be adjusted during configuration assembly and freezes with
@@ -78,6 +78,23 @@ binding hash; the restore report lists that binding under `binding_changes`.
 A larger timeout allows slower work to complete; it does not repair a dependency
 error. The scheduler lesson checks that constructor DI still works with one worker
 and an explicitly chosen barrier timeout.
+
+## Long dependency chains make conjure slower
+
+`conjure` builds, for every class, a plan of everything that class depends on, directly or
+through others, so its time grows with the total size of those plans. In a chain where each
+class takes the one before it, that total grows with the square of the chain's length.
+
+Measured on 0.2.8408, for a chain of `unique` classes with saved plans off:
+
+| Classes in the chain | `conjure` |
+| --- | --- |
+| 150 | 0.26 s |
+| 300 | 0.84 s |
+| 600 | 3.3 s |
+
+A restart that uses the saved plans conjured the chain of 600 in 1.05 s. Another machine
+gives other numbers; the growth stays. It shows in chains hundreds of classes long.
 
 ## Share policy intentionally
 

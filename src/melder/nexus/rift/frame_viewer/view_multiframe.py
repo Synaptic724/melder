@@ -814,8 +814,9 @@ class ViewMultiFrame(Cleanable):
         frame_names = [frame_name] if frame_name is not None else self.list_frame_names()
         total_count = 0
         for current_frame_name in frame_names:
-            descriptor = self._get_required_frame_descriptor(current_frame_name)
-            total_count += len(descriptor.spell_records_by_key)
+            # What the room shows: its rules' answer about what is published now.
+            compiled_access_surface = self._viewer._get_required_compiled_access_surface(current_frame_name)
+            total_count += len(compiled_access_surface.read().visible_spell_keys)
         return total_count
 
     def describe_frame(self, frame_name: str) -> Dict[str, object]:
@@ -1897,9 +1898,10 @@ class ViewMultiFrame(Cleanable):
         """
         self.check_cleaned()
         descriptor = self._get_required_frame_descriptor(frame_name)
+        spell_records = descriptor.spell_records_by_key
         return [
-            self._build_spell_source_id(descriptor.spell_records_by_key[record_key])
-            for record_key in sorted(descriptor.spell_records_by_key.keys())
+            self._build_spell_source_id(spell_records[record_key])
+            for record_key in sorted(spell_records)
         ]
 
     def list_frame_ids(
@@ -2022,7 +2024,11 @@ class ViewMultiFrame(Cleanable):
             int: Published conduit-record count.
         """
         self.check_cleaned()
-        return len(self.list_conduit_record_ids(frame_name=frame_name))
+        frame_names = [frame_name] if frame_name is not None else self.list_frame_names()
+        return sum(
+            len(self._viewer._get_required_compiled_access_surface(current_frame_name).visible_conduit_ids)
+            for current_frame_name in frame_names
+        )
 
     def list_conduit_record_ids(
             self,
@@ -2656,9 +2662,12 @@ class ViewMultiFrame(Cleanable):
                 [],
             ).append(conduit_record.conduit_id)
         spell_source_ids_by_conduit_id: Dict[str, List[str]] = {}
+        spell_records = descriptor.spell_records_by_key
         for conduit_id, record_keys in descriptor.spell_keys_by_conduit_id.items():
             for record_key in sorted(record_keys):
-                spell_record = descriptor.spell_records_by_key[record_key]
+                spell_record = spell_records.get(record_key)
+                if spell_record is None:
+                    continue
                 spell_source_ids_by_conduit_id.setdefault(conduit_id, []).append(
                     self._build_spell_source_id(spell_record)
                 )

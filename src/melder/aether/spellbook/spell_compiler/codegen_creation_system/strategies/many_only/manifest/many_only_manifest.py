@@ -149,9 +149,9 @@ def _build_many_only_no_overrides_row(step: Any) -> Dict[str, Any]:
         - The shared generalized row builder is NOT usable here: it reads
           `step.existence`, which many_only steps do not expose.
         - Contract payload entries are projected by
-          `CodegenSignature.project_contract_payload_entry`: a scalar as itself, any
-          other value as its phase-9 reference, resolved live at hydration
-          (2026-09-26).
+          `CodegenSignature.project_contract_payload_entry`: each value as its
+          phase-9 reference, resolved live at hydration (2026-09-26, plain values
+          since 0.2.8361).
     """
     contract_payload_items: Tuple[Any, ...] = ()
     if step.contract_payload:

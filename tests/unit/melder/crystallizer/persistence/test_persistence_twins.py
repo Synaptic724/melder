@@ -228,22 +228,21 @@ def test_profile_clear_resets_content_but_stays_usable():
     assert profile.describe()["has_aether_crystal"] is True
 
 
-def test_profile_clear_resets_capture_baseline():
+def test_a_capture_after_clear_holds_only_what_came_since() -> None:
     """
     Purpose:
-        Verify clear() resets the incremental journal baseline.
+        Verify clear() takes everything out of later captures.
     Contract:
-        After clear(), capture_segment_since(0) reflects only NEW
-        emissions (the next checkpoint captures from zero).
+        After clear(), a capture holds only NEW emissions, also when it
+        was captured before.
     Returns:
         None.
     Raises:
-        AssertionError: If stale journal entries survive clear().
+        AssertionError: If something from before survives clear().
     """
     profile = PersistenceProfile("p")
-    profile.record(AetherCrystal())
-    profile.record(AetherCrystal())
+    profile.record(NexusCrystal(configured=True, enabled=True))
+    assert list(profile.capture_whole()) == ["nexus"]
     profile.clear()
     profile.record(AetherCrystal())
-    _payloads, entries, _rng = profile.capture_segment_since(0)
-    assert [entry[1] for entry in entries] == ["aether"]
+    assert list(profile.capture_whole()) == ["aether"]

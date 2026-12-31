@@ -1,0 +1,23 @@
+python 3.14.7 | GIL enabled: False
+LEAD broken spell bound first
+    Phase-5 lead spell (first in _spells): SelfMade
+    conjure returned its conduit
+    left out: ['SelfMade', 'UsesSelf']
+    plan group ran for: ['Car', 'Engine']
+    gate would raise: nothing
+    verdicts (structural, conduit): SelfMade=(invalid,unknown) UsesSelf=(invalid,unknown) Engine=(valid,valid) Car=(valid,valid)
+    Book validation flag: True
+    meld SelfMade: SpellbookValidationError: Spellbook validation failed. Broken spells: SelfMade. | names ['SelfMade']
+    meld UsesSelf: SpellbookValidationError: Spellbook validation failed. Broken spells: UsesSelf. | names ['UsesSelf']
+    meld Engine: built Engine
+    meld Car: built Car
+ALL every spell broken
+    Phase-5 lead spell (first in _spells): SelfMade
+    conjure returned its conduit
+    left out: ['SelfMade', 'UsesSelf']
+    plan group ran for: []
+    gate would raise: nothing
+    verdicts (structural, conduit): SelfMade=(invalid,unknown) UsesSelf=(invalid,unknown)
+    Book validation flag: True
+    meld SelfMade: SpellbookValidationError: Spellbook validation failed. Broken spells: SelfMade. | names ['SelfMade']
+    meld UsesSelf: SpellbookValidationError: Spellbook validation failed. Broken spells: UsesSelf. | names ['UsesSelf']

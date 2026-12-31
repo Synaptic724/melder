@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py",
- "source_sha256": "e97de4390170ff5ec0a2c111dcc79537086f1e10d2f8b7981e73c95b21227cfe",
+ "source_sha256": "b96542383ba0ddf9a95109ffd30d5b45858388226ed318491a122fd61dec0c70",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_loader_system.user_world_rebuild": {
@@ -13,13 +13,14 @@
    "role": "Shared retained-text rebuild lane: reconstructs absent user modules from a custody crystal through the SyntheticModule lifecycle.",
    "responsibilities": [
     "rebuilds ABSENT user-module files only (the live file always wins)",
-    "skips sys.modules residents and orders parents-first by dot depth",
+    "skips sys.modules residents; follows the crystal's module_load_order, then any unlisted module parents-first by dot depth",
     "routes every rebuild through the normal SyntheticModule register/publish/execute verbs",
-    "reports honest shortfalls through caller callbacks (engine built-stack vs runner no-op)"
+    "reports through callbacks: on_built per module (RestoreEngine records it for teardown, GraftRunner ignores it) and on_shortfall for each rebuild and for the first failure, which stops it"
    ],
    "phases": [
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   }
  },
  "edges_out": [],
@@ -31,6 +32,7 @@
   "Any": "typing.Any",
   "Callable": "typing.Callable",
   "Dict": "typing.Dict",
+  "RecordedPathRule": "melder.crystallizer.crystal_analysis.recorded_path_rule.RecordedPathRule",
   "SyntheticModule": "melder.crystallizer.synthetic_module.SyntheticModule"
  },
  "collapse_candidate": null

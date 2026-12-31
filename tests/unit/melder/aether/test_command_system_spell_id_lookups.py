@@ -24,6 +24,7 @@ from melder.aether.spellbook.existence.existence import Existence
 from melder.nexus.rift.command_system.capability_command_system import CapabilityCommandSystem
 from melder.nexus.rift.command_system.command_system import CommandSystem
 from melder.nexus.rift.command_system.static_command_system import StaticCommandSystem
+from tests.mocks.nexus.room_doubles import FrameDescriptorDouble, answer_one_record_checks
 
 
 def _make_spell_record(
@@ -43,6 +44,7 @@ def _make_spell_record(
         spell_name="OpsSpell",
         binding_name="ops_spell",
         existence=existence,
+        cleaned=False,
     )
 
 
@@ -56,18 +58,16 @@ class _Projection:
 
     def __init__(self) -> None:
         """Publish both versions of `lineage-1` and open the frame, the index and the owner conduit."""
-        self.frame_descriptor = SimpleNamespace(
-            spell_records_by_key={
-                "ops-spellbook:sha-new": _make_spell_record(spell_id="sha-new"),
-                "ops-spellbook:sha-old": _make_spell_record(spell_id="sha-old"),
-            },
-            conduit_records_by_id={},
-        )
-        self.compiled_access_surface = SimpleNamespace(
+        self.frame_descriptor = FrameDescriptorDouble()
+        self.frame_descriptor.spell_records_by_key.update({
+            "ops-spellbook:sha-new": _make_spell_record(spell_id="sha-new"),
+            "ops-spellbook:sha-old": _make_spell_record(spell_id="sha-old"),
+        })
+        self.compiled_access_surface = answer_one_record_checks(SimpleNamespace(
             command_frame_enabled=True,
             enabled_conduit_ids=("ops-conduit",),
             enabled_spell_index_ids=("lineage-1",),
-        )
+        ))
 
 
 def _make_room_doubles(projection: _Projection) -> dict[str, Any]:

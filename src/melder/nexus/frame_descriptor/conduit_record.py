@@ -129,13 +129,13 @@ class ConduitRecord(Cleanable):
 
     def cleanup(self) -> None:
         """
-        Idempotently clear the record and its owned payload.
+        Idempotently mark the record and its owned payload cleaned.
 
         Contract:
             - Safe to call more than once.
-            - Clears every stored publication field.
-            - Cleans the owned descriptor payload before dropping the payload
-              reference.
+            - Keeps the published values readable, so a read that started before this record was replaced
+              or removed finishes with them (GitHub #594); only the lock and the record id are let go.
+            - Marks the owned descriptor payload cleaned as well.
             - Leaves future callers to fail through `check_cleaned()`.
             - Runs grouped teardown under the record-owned instance lock.
 
@@ -151,12 +151,5 @@ class ConduitRecord(Cleanable):
             if self.payload is not None:
                 self.payload.cleanup()
 
-            del self.nexus_label
-            del self.nexus_version
-            del self.conduit_id
-            del self.root_conduit_id
-            del self.frame_name
-            del self.origin_spellbook_id
-            del self.payload
             del self._id
         del self._lock

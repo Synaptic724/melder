@@ -13,20 +13,17 @@ HOUSE RULE - STRINGS, NOT ENUMS
   through EnumHelpers.convert_enum_and_check. Measured convention across
   the corpus: 113 string uses vs 8 enum uses. Enum references survive ONLY
   where the enum itself is the subject (the RiftSpaceType doc-drift check
-  at lesson 10, the auto()/.value footgun at lesson 16).
+  at lesson 10, the `.value` check at lesson 16).
 
-  AND HERE IS THE REASON IT IS A RULE AND NOT A STYLE (measured
-  2026-08-02, after `.value` assertions went red on the owner's run):
-  MELDER'S ENUMS ARE NOT CONSISTENT ABOUT `.value`.
-      SystemState     auto()  -> .value is an INT (automatic == 1)
-      Policies        auto()  -> .value is an INT (block_all == 3)
-      Existence       auto()  -> .value is an INT
-      RiftSpaceType   str     -> .value == "static"
-      NexusFrameMode  str     -> .value == "single"
-  So `SomeEnum.member.value` gives you the mode name for two of them and
-  a number for the other three. `.name` is the string form EVERYWHERE.
-  Reading a property back? Use `.name`. Passing one in? Use a literal.
-  Never reach for `.value` unless you have checked which kind it is.
+  ONE SPELLING EVERYWHERE (corrected 2026-12-28, GitHub #505).
+  MELDER'S ENUMS AGREE ABOUT `.value`: SystemState, Policies, Existence,
+  RiftSpaceType and NexusFrameMode are all StrEnums, so `.value`, `.name`
+  and the literal are the same text - "automatic", "block_all", "unique",
+  "static", "single". What you pass in is what you read back.
+  HISTORY, and why this began as a rule and not a style: until release
+  0.2.8300 the first three were built on auto(), and their `.value` was a
+  number (automatic == 1, block_all == 3). `.value` assertions went red
+  over it on the owner's run of 2026-08-02.
 
 RETIRED LESSONS (numbers RECLAIMED by the 2026-08-02 renumber - these
 titles no longer correspond to any slot, they are kept as history)
@@ -42,8 +39,9 @@ AUTHORED (01-18, sequential, no gaps - renumbered 2026-08-02)
   01 deep_spell_override_paths ("transport>credentials" path form;
      flat form is intermediate 08)
   02 frames_as_worlds (categories arc ACT 3: aetheric_frame= births an
-     isolated world; same class + same name in two frames, zero
-     collision; unique = one singleton PER FRAME)
+     isolated world; a class per world at one address, zero collision;
+     the SAME class in two frames is refused at bind, because its
+     spell_id is its code; unique = one singleton PER FRAME)
   03 frame_posture_public_door (configure_aether_frame sets the world's
      system_state BEFORE conjure; plain conjures inherit; the posture
      freezes at first conjure - reconfigure refuses)

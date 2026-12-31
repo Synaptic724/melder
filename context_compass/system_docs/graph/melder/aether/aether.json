@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aether.py",
- "source_sha256": "f0cdb0cd3e547b8380e90649ea213abf29bc33db3bab1374b4958da7695a1d46",
+ "source_sha256": "6c23669ff931b53e3390a35b26b1af0ca6949a9f06f8ca1adb2a7913b7ac092c",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aether": {
@@ -29,7 +29,7 @@
    "label": "Aether",
    "kind": "class",
    "file": "src/melder/aether/aether.py",
-   "lineno": 50,
+   "lineno": 55,
    "bases": [
     "Cleanable"
    ],
@@ -70,40 +70,58 @@
     "nexus",
     "process_wide_unique_spell_ids",
     "release_load_authority",
+    "storage_folders",
     "withdraw_load_worker"
    ],
    "shape": {
-    "method_count": 68,
+    "method_count": 72,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "6c29d79dc3232ba0b0be72c3ea782d510b0a511d1ab02a0369b9ed83a41e11f4",
+   "span_sha256": "a7852b836623821fc8ec548f814cc8b3d5a845fd88dbeec7a461590200233fd1",
    "role": "Global Melder substrate root.",
    "responsibilities": [
     "owns frames and frame registries",
-    "hosts hidden support roots",
-    "binds frame configuration",
-    "registers conduits and spell lineage state",
-    "answers frame-scoped conduit lookups: root maps (*_root_*), the frame Cloud's named scopes (get_conduit_by_name) and every live conduit via root-ward lineage snapshots (get_conduit_by_id), which never answer a pooled lesser or, since 0.2.8319 (#354), one torn down with permanent_cleanup(): both have left their parent's lesser registry",
+    "builds and cleans its support roots: Crystallizer, AetherUtilitySystem, LoadGate, the root AethericMediator, MutationResearch, Nexus, ReleaseManagedSpell and the process-wide SpellIdRegistry",
+    "binds a SpellbookConfiguration to a frame that has none (_bind_configuration)",
+    "forwards a root conduit's SpellIndex registrations and removals to its frame; root conduits register themselves with their AethericFrame, not through Aether",
+    "answers frame-scoped conduit lookups: root maps (*_root_*), the frame Cloud's named scopes (get_conduit_by_name) and any live conduit by id (get_conduit_by_id: the roots, then a snapshot of each root's lesser tree); a pooled or permanently cleaned lesser has left its parent's registry and is not answered. A missing named frame raises, but these lookups create the 'default' frame when it does not exist (_ensure_default_frame)",
     "answers non-creating frame lookups (find_frame, get_frame, list_frame_names)",
-    "seals the spell-id regime at the first frame and refuses configure/activate of a configuration with a different process_wide_unique_spell_ids while frames exist",
+    "seals the spell-id regime at the process's first frame, from either creator (_ensure_frame_locked, or _create_frame_locked on Nexus's strict path), in the Aether lock hold that inserts it: installs a default AetherConfiguration when none is set, records process_wide_unique_spell_ids and freezes the configuration; configure/activate then refuse a configuration with the other value while frames exist",
     "reports the spell-id regime in force (process_wide_unique_spell_ids, lock-free): the sealed value once a frame exists, else the installed configuration's, else True",
-    "owns the process-wide SpellIdRegistry every frame borrows under process-wide unique spell ids, built in __init__ and cleaned after ReleaseManagedSpell, and answers _check_for_spell as a bool from the named frame's registry, one lookup whatever the number of frames - the cross-frame sweeps, _get_all_spell_ids and the frame view they read are retired (#361, 0.2.8327)",
+    "owns the process-wide SpellIdRegistry that every frame borrows under process-wide unique spell ids (built in __init__, cleaned after ReleaseManagedSpell); _check_for_spell answers a bool from the named frame's registry (SpellIdRegistry.owner_of)",
     "hosts ReleaseManagedSpell, the class-keyed registry of managed pools: builds it last at boot (ReleaseManagedSpell(aether=self), after Nexus) and cleans it right after the frames, whose root stores unregister their pools as they are torn down (0.2.8244)",
-    "drops a torn-down root's whole spell-registry entry through _remove_spells_from_aether(conduit_id, aetheric_frame_name), which forwards AethericFrame.unregister_conduit_spells and takes no index set; one index leaves through _remove_single_spell_index (#343, 0.2.8318); the entry is the root's SpellIndex set alone since 0.2.8327"
+    "drops a torn-down root's whole spell-registry entry through _remove_spells_from_aether(conduit_id, aetheric_frame_name), which takes no index set and forwards AethericFrame.unregister_conduit_spells; one index leaves through _remove_single_spell_index",
+    "is a process singleton; cleanup() resets the class, so the next Aether() builds a new root",
+    "creates a frame directly only on a thread of a running load that holds no mediator session (with no load running the gate admits nobody), else inside a FRAME_CREATE transaction on the root AethericMediator; _ensure_frame returns an existing frame, _create_frame raises ValueError for one",
+    "holds load authority over frame transactions: acquire_load_authority takes the LoadGate and waits until no frame's change-control mediator reports an active session (RuntimeError after drain_timeout); release_load_authority returns it, enroll/withdraw_load_worker forward to the gate",
+    "activate() validates the configuration and applies its logger settings to AetherUtilitySystem",
+    "detaches a frame that cleaned itself (_detach_cleaned_frame) and tells Nexus through check_for_aetheric_frame",
+    "owns the one StorageFolders, built before everything else and lent to the Crystallizer and every Spellbook (storage_folders); configure and activate take over the configuration's melder_home and refuse another home while a frame exists; creating a frame raises ValueError when MELDER_HOME holds a relative path (0.2.8354, GitHub #488)",
+    "owns the InstalledPackages that every Spellbook and load borrows, made right after the spell-id registry and cleaned right after it (0.2.8363, GitHub #486)",
+    "releases the compiled-plan caches and normalize_frame_key's cache at the end of cleanup, on every path (0.2.8367, GitHub #492)"
    ],
    "owns_state": [
     "_aetheric_frames",
     "_default_frame",
-    "_logger",
-    "_spell_id_registry"
+    "_spell_id_registry",
+    "_installed_packages",
+    "_configuration",
+    "_crystallizer",
+    "_aether_utility_system",
+    "_load_gate",
+    "_aetheric_mediator",
+    "_mutation_research",
+    "_nexus",
+    "_release_managed_spell",
+    "_logger"
    ],
    "phases": [
     "init",
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "63e2ba66406c03ae226fd6631684ea72ff00c56fec2a5fcd0b50072ed6cfe1b4"
+   "semantics_authored_against": "a7852b836623821fc8ec548f814cc8b3d5a845fd88dbeec7a461590200233fd1"
   }
  },
  "edges_out": [
@@ -165,6 +183,12 @@
   },
   {
    "from": "melder.aether.aether.Aether",
+   "to_label": "StorageFolders",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.aether.aether.Aether",
    "to_label": "Crystallizer",
    "relation": "creates",
    "confidence": "candidate"
@@ -172,6 +196,12 @@
   {
    "from": "melder.aether.aether.Aether",
    "to_label": "SpellIdRegistry",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.aether.aether.Aether",
+   "to_label": "InstalledPackages",
    "relation": "creates",
    "confidence": "candidate"
   },
@@ -222,6 +252,7 @@
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "Any": "typing.Any",
   "ClassVar": "typing.ClassVar",
+  "Iterator": "typing.Iterator",
   "Optional": "typing.Optional",
   "Union": "typing.Union",
   "AetherConfiguration": "melder.aether.aether_configuration.AetherConfiguration",
@@ -234,14 +265,19 @@
   "AethericMediator": "melder.aether.aetheric_mediator.mediator.Mediator",
   "TransactionType": "melder.aether.aetheric_mediator.transaction_type.TransactionType",
   "ReleaseManagedSpell": "melder.aether.conduit.creations.release_managed_spell.ReleaseManagedSpell",
+  "InstalledPackages": "melder.aether.spellbook.bind.installed_packages.InstalledPackages",
   "SpellIndex": "melder.aether.spellbook.bind.spell_index.SpellIndex",
+  "clear_executor_code_cache": "melder.aether.spellbook.spell_compiler.executor_code_cache.clear_executor_code_cache",
+  "clear_executor_factory_cache": "melder.aether.spellbook.spell_compiler.executor_factory_cache.clear_executor_factory_cache",
   "Crystallizer": "melder.crystallizer.crystallizer.Crystallizer",
   "MutationResearch": "melder.mutation_research.mutation_research.MutationResearch",
   "Nexus": "melder.nexus.nexus.Nexus",
   "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
+  "SpellInputUtils": "melder.utilities.helpers.general_helpers.SpellInputUtils",
   "InitHelpers": "melder.utilities.helpers.init_helpers.InitHelpers",
   "new_ulid": "melder.utilities.helpers.ulid_factory.new_ulid",
   "IChannelLogger": "melder.utilities.interfaces.ichannellogger.IChannelLogger",
+  "StorageFolders": "melder.utilities.storage.storage_folders.StorageFolders",
   "LoadGate": "melder.utilities.synchronization.load_gate.LoadGate",
   "ConduitCloud": "melder.aether.aetheric_frame.conduit_cloud.ConduitCloud",
   "ChangeControlManager": "melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager.ChangeControlManager",
@@ -323,7 +359,7 @@
    "from": "melder.aether.aether.Aether",
    "to": "melder.mutation_research.mutation_research.MutationResearch",
    "relation": "owns_lifecycle_of",
-   "why": "Aether lazily hosts the process-wide MutationResearch singleton root.",
+   "why": "Aether builds the process-wide MutationResearch singleton in __init__ and cleans it at teardown.",
    "cardinality": "one_to_one",
    "phase": [
     "init",
@@ -352,8 +388,7 @@
    "why": "Aether uses the internal ulid_factory module when minting its runtime identifier.",
    "cardinality": "many_to_one",
    "phase": [
-    "init",
-    "runtime"
+    "init"
    ],
    "strength": "borrowed"
   },
@@ -387,6 +422,29 @@
     "cleanup"
    ],
    "strength": "hard"
+  },
+  {
+   "from": "melder.aether.aether.Aether",
+   "to": "melder.aether.aetheric_mediator.mediator.Mediator",
+   "relation": "owns_lifecycle_of",
+   "cardinality": "one_to_one",
+   "phase": [
+    "init",
+    "runtime",
+    "cleanup"
+   ],
+   "why": "Aether builds the root mediator in __init__, runs FRAME_CREATE transactions on it and cleans it before its frames."
+  },
+  {
+   "from": "melder.aether.aether.Aether",
+   "to": "melder.aether.spellbook.bind.installed_packages.InstalledPackages",
+   "relation": "owns_lifecycle_of",
+   "why": "Aether builds the one InstalledPackages every Book and load borrows and cleans it after the frames (0.2.8363).",
+   "cardinality": "one_to_one",
+   "phase": [
+    "init",
+    "cleanup"
+   ]
   }
  ]
 }

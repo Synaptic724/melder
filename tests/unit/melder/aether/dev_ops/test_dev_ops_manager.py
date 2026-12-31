@@ -1,10 +1,17 @@
 import pytest
 import threading
+from typing import Dict, Iterator
 from unittest.mock import MagicMock, patch
 from melder.aether.aetheric_frame.dev_ops.devops_information_registry import (
     DevopsInformationRegistry,
 )
 from melder.aether.aetheric_frame.dev_ops.dev_ops_manager import DevOpsManager
+from melder.aether.aetheric_frame.dev_ops.incident_manager.incident import Incident
+from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_manager import IncidentManager
+from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_severity import IncidentSeverity
+from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status import IncidentStatus
+from melder.aether.aetheric_frame.dev_ops.risk_manager.risk_manager import RiskManager
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states import SpellSystemStates
 from melder.utilities.synchronization.cancellation_event_signal import CancellationEvent
 from tests._cleanup_recheck_support import CleanupRecheckHandshake
@@ -646,3 +653,111 @@ def test_cleanup_rechecks_cleaned_inside_lock(manager: DevOpsManager) -> None:
 
     assert manager._cleaned is True
     assert not hasattr(manager, '_lock')
+
+
+# ----------------------------------------------------------------------
+# Incident wiring: the RiskManager's settled announcement reaches the IncidentManager
+# (patch incidents_and_change_records_2026_12_15, lifecycle W)
+# ----------------------------------------------------------------------
+
+@pytest.fixture
+def wired_manager(registry: DevopsInformationRegistry) -> Iterator[DevOpsManager]:
+    """
+    Yield a DevOpsManager whose IncidentManager and RiskManager are real (only SpellSystemStates is a mock).
+
+    Yields:
+        DevOpsManager: The manager, cleaned after the test.
+    """
+    manager = DevOpsManager(MagicMock(), registry)
+    yield manager
+    manager.cleanup()
+
+
+def _record_transfer_incident(incident_manager: IncidentManager) -> Incident:
+    """
+    Record one per-event incident on (book-1, idx-1) through the real IncidentManager.
+
+    Returns:
+        Incident: The incident.
+    """
+    return incident_manager.create_incident(
+        kind="ownership_transfer_failed",
+        severity=IncidentSeverity.error,
+        summary="transfer failed",
+        spellbook_id="book-1",
+        spell_index_id="idx-1",
+        root_cause_code="RuntimeError",
+        root_cause_details="boom",
+    )
+
+
+def test_init_registers_the_incident_listener_before_publishing_the_risk_manager(
+        mock_dependencies: Dict[str, MagicMock], registry: DevopsInformationRegistry,
+) -> None:
+    """
+    Verify the wiring order: the listener is registered before SpellSystemStates can publish to the RiskManager.
+
+    Contract:
+    - `add_lineage_settled_listener` receives the IncidentManager's bound `on_lineage_settled`.
+    - It runs before `spell_system_states.set_risk_manager(...)`, so no announcement precedes the wiring.
+    """
+    calls = MagicMock()
+    spell_system_states = calls.spell_system_states
+    with patch("melder.aether.aetheric_frame.dev_ops.dev_ops_manager.RiskManager") as risk_manager_cls:
+        calls.attach_mock(risk_manager_cls.return_value.add_lineage_settled_listener, "add_lineage_settled_listener")
+        DevOpsManager(spell_system_states, registry)
+
+    names = [name for name, _args, _kwargs in calls.mock_calls]
+    assert "add_lineage_settled_listener" in names
+    assert "spell_system_states.set_risk_manager" in names
+    assert names.index("add_lineage_settled_listener") < names.index("spell_system_states.set_risk_manager")
+    listener_call = calls.mock_calls[names.index("add_lineage_settled_listener")]
+    assert listener_call.args == (mock_dependencies["mock_im"].on_lineage_settled,)
+
+
+def test_an_announcement_from_the_risk_manager_reaches_the_incident_manager(wired_manager: DevOpsManager) -> None:
+    """
+    Verify a real announcement resolves a real incident.
+
+    Contract:
+    - A lineage leaving the frame (`on_structural_validity_change(L, CLEANED)`) is announced `(None, L, "removed")`,
+      and the IncidentManager resolves the lineage's incident "removed".
+    """
+    incident = _record_transfer_incident(wired_manager.incident_manager)
+
+    wired_manager.risk_manager.on_structural_validity_change("idx-1", SpellValidity.CLEANED)
+
+    assert incident.status is IncidentStatus.resolved
+    assert incident.resolved_by == RiskManager.LINEAGE_SETTLED_REMOVED
+
+
+def test_an_announcement_after_the_incident_managers_cleanup_changes_nothing(wired_manager: DevOpsManager) -> None:
+    """
+    Verify the teardown window: the plane cleans the IncidentManager before the RiskManager.
+
+    Contract:
+    - An announcement landing between the two cleanups raises nothing, and the listener itself returns without
+      effect.
+    """
+    incident_manager = wired_manager.incident_manager
+    _record_transfer_incident(incident_manager)
+    incident_manager.cleanup()
+
+    wired_manager.risk_manager.on_structural_validity_change("idx-1", SpellValidity.CLEANED)
+    assert incident_manager.on_lineage_settled(None, "idx-1", RiskManager.LINEAGE_SETTLED_REMOVED) is None
+
+
+def test_the_listener_accepts_the_risk_managers_two_outcomes_only(wired_manager: DevOpsManager) -> None:
+    """
+    Verify the outcomes the IncidentManager accepts are the RiskManager's own constants, read, not copied.
+
+    Contract:
+    - LINEAGE_SETTLED_VALIDATED and LINEAGE_SETTLED_REMOVED are accepted; any other outcome raises ValueError.
+    """
+    incident_manager = wired_manager.incident_manager
+    _record_transfer_incident(incident_manager)
+
+    incident_manager.on_lineage_settled("book-1", "idx-1", RiskManager.LINEAGE_SETTLED_VALIDATED)
+    incident_manager.on_lineage_settled("book-1", "idx-1", RiskManager.LINEAGE_SETTLED_REMOVED)
+    with pytest.raises(ValueError):
+        incident_manager.on_lineage_settled("book-1", "idx-1", "settled")

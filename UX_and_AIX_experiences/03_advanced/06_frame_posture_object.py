@@ -64,9 +64,9 @@ def main() -> None:
         rift_enabled=False,
     )
     # The property hands back a SystemState member, not the string you
-    # passed - normalization happens at the door. `.name` is the string
-    # form; `.value` is an int, because SystemState is built on auto()
-    # (see lesson 16 for why that trips people).
+    # passed - normalization happens at the door. SystemState is a StrEnum,
+    # so `.name` and `.value` are both the string form (lesson 16 says what
+    # they were before release 0.2.8300).
     print("constructed:", posture.system_state)
     assert isinstance(posture.system_state, md.SystemState)
     assert posture.system_state.name == "automatic"

@@ -29,9 +29,9 @@
    "id": "src.melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies",
    "kind": "package",
    "file": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/",
-   "member_count": 17,
+   "member_count": 19,
    "shared_suffix": "strategy",
-   "cohesion": 0.94
+   "cohesion": 0.95
   },
   {
    "id": "src.melder.aether.aetheric_frame.dev_ops.information_strategies",
@@ -261,7 +261,7 @@
    "id": "src.melder.utilities.custom_exceptions",
    "kind": "package",
    "file": "src/melder/utilities/custom_exceptions/",
-   "member_count": 14,
+   "member_count": 15,
    "shared_suffix": "error",
    "cohesion": 1.0
   }

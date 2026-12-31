@@ -14,7 +14,6 @@ itself imports it as a top-level module (no `__init__.py` under `tests/`), which
 consumer class's `__module__` and therefore its spell id, so the writer must not be this process.
 """
 
-import inspect
 import json
 import os
 import shutil
@@ -89,19 +88,14 @@ class MapPayloadConsumer:
         self.service = service
 
 
-def _package_root() -> Path:
-    """Return the melder package root the runtime anchors relative cache fragments against."""
-    return Path(inspect.getfile(AethericFrameConfiguration)).resolve().parents[2]
-
-
 def _cache_root_fragment(name: str) -> Path:
-    """Return the package-relative cache root fragment for one test directory name."""
-    return Path("tests/component/melder/spellbook") / name
+    """Return the folder for one test, relative to Melder's cache folder."""
+    return Path(name)
 
 
 def _prepare_cache_root(fragment: Path) -> Path:
-    """Reset the repo-local cache root for the test and return its absolute path."""
-    path = _package_root() / fragment
+    """Empty the test's folder for build plans and return its absolute path."""
+    path = Aether().storage_folders.cache_folder / fragment
     if path.exists():
         shutil.rmtree(path)
     path.mkdir(parents=True, exist_ok=True)
@@ -110,7 +104,7 @@ def _prepare_cache_root(fragment: Path) -> Path:
 
 def _bundle_path(fragment: Path) -> Path:
     """Return the root conduit's `.meldercache` path under the default frame for one cache root."""
-    return (_package_root() / fragment / "__conjure_cache__" / "default" / "root.meldercache").resolve()
+    return (Aether().storage_folders.cache_folder / fragment / "default__root.meldercache").resolve()
 
 
 def _activate_cache(fragment: Path, *, enabled: bool) -> None:

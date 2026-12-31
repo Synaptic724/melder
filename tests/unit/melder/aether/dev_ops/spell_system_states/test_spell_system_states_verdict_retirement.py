@@ -2,7 +2,9 @@
 
 `unregister_index` retires the removed spell id's resolution verdicts in every registered conduit state and
 `register_index` retires any verdict already held for the spell_id it publishes, so a definition bound
-again under the same content-stable id is resolved again by each conduit before it is built there.
+again under the same content-stable id is resolved again by each conduit before it is built there. Since
+0.2.8335 every retirement call reports the lineage to the RiskManager (`on_resolution_verdicts_retired`),
+so every conduit tracking it waits for a check again.
 """
 
 from typing import List, Optional, Tuple
@@ -20,12 +22,14 @@ from melder.aether.spellbook.bind.spell_index import SpellIndex
 
 
 class _RecordingRiskManager:
-    """Risk-manager double recording structural and resolution callbacks separately."""
+    """Risk-manager double recording structural, spell-level, root-level and retirement callbacks separately."""
 
     def __init__(self) -> None:
         """Start with no recorded callbacks."""
         self.structural: List[Tuple[str, Optional[SpellValidity]]] = []
         self.resolution: List[Tuple[str, str, Optional[SpellValidity]]] = []
+        self.root_resolution: List[Tuple[str, str, Optional[SpellValidity]]] = []
+        self.retired: List[str] = []
 
     def on_structural_validity_change(self, lineage_id: str, validity: Optional[SpellValidity]) -> None:
         """Record a structural callback."""
@@ -37,8 +41,21 @@ class _RecordingRiskManager:
             spell_id: str,
             validity: Optional[SpellValidity],
     ) -> None:
-        """Record a resolution callback."""
+        """Record a spell-level resolution callback."""
         self.resolution.append((conduit_id, spell_id, validity))
+
+    def on_root_resolution_validity_change(
+            self,
+            conduit_id: str,
+            root_id: str,
+            validity: Optional[SpellValidity],
+    ) -> None:
+        """Record a root-level resolution callback."""
+        self.root_resolution.append((conduit_id, root_id, validity))
+
+    def on_resolution_verdicts_retired(self, lineage_id: str) -> None:
+        """Record a verdict retirement for a lineage."""
+        self.retired.append(lineage_id)
 
 
 @pytest.fixture
@@ -214,27 +231,80 @@ def test_unregister_then_register_same_id_leaves_no_verdict_for_the_replacement(
     assert _verdicts(states, "root", "spell-same") == (SpellValidity.unknown, SpellValidity.unknown)
 
 
-def test_retirement_fires_no_resolution_callback_and_keeps_the_structural_pattern(
+def test_retirement_notifies_the_lineage_once_per_registration_and_removal_and_publishes_no_verdict(
         states: SpellSystemStates,
 ) -> None:
-    """Forgetting notifies no RiskManager; the structural gated/cleaned pattern of the lineage is unchanged."""
+    """
+    Each register and unregister reports the lineage's retired verdicts once (0.2.8335), also when no conduit held
+    one; forgetting publishes no resolution verdict, and the structural gated/cleaned pattern is unchanged.
+    """
     risk_manager = _RecordingRiskManager()
     states.set_risk_manager(risk_manager)
     index = _index("spell-a")
     states.register_index(index)
     _seed_verdicts(states, "spell-a", ("root",))
-    resolution_calls_after_seed = len(risk_manager.resolution)
-    assert resolution_calls_after_seed == 2
+    assert risk_manager.resolution == [("root", "spell-a", SpellValidity.valid)]
+    assert risk_manager.root_resolution == [("root", "spell-a", SpellValidity.valid)]
 
     states.unregister_index(index)
-    states.register_index(_index("spell-a"))
+    replacement = _index("spell-a")
+    states.register_index(replacement)
 
-    assert len(risk_manager.resolution) == resolution_calls_after_seed
+    assert risk_manager.retired == [index.id, index.id, replacement.id]
+    assert len(risk_manager.resolution) == 1
+    assert len(risk_manager.root_resolution) == 1
     assert [validity for _, validity in risk_manager.structural] == [
         SpellValidity.gated,
         SpellValidity.CLEANED,
         SpellValidity.gated,
     ]
+
+
+def test_retirement_is_reported_under_the_registry_lock(states: SpellSystemStates) -> None:
+    """The registry calls the RiskManager while it holds its own lock: the order registry -> RiskManager."""
+    lock_held: List[bool] = []
+
+    class _LockProbe(_RecordingRiskManager):
+        """Record whether the registry lock is held when a retirement is reported."""
+
+        def on_resolution_verdicts_retired(self, lineage_id: str) -> None:
+            """Record the lock state, then the retirement."""
+            lock_held.append(states._lock._is_owned())
+            super().on_resolution_verdicts_retired(lineage_id)
+
+    states.set_risk_manager(_LockProbe())
+    index = _index("spell-a")
+    states.register_index(index)
+    states.unregister_index(index)
+
+    assert lock_held == [True, True]
+
+
+def test_unregister_index_of_a_missing_lineage_still_reports_the_retirement(states: SpellSystemStates) -> None:
+    """The 'state missing' branch retires the selected id's verdicts and reports the lineage as well."""
+    risk_manager = _RecordingRiskManager()
+    states.set_risk_manager(risk_manager)
+    orphan = _index("spell-orphan")
+
+    assert states.unregister_index(orphan) is None
+
+    assert risk_manager.retired == [orphan.id]
+
+
+def test_forget_spell_resolution_verdicts_reports_the_lineage_its_spell_id_map_names(
+        states: SpellSystemStates,
+) -> None:
+    """The public verb names the lineage registered for the id; an id it does not know reports nothing."""
+    risk_manager = _RecordingRiskManager()
+    states.set_risk_manager(risk_manager)
+    index = _index("spell-a")
+    states.register_index(index)
+    risk_manager.retired.clear()
+
+    states.forget_spell_resolution_verdicts("spell-a")
+    states.forget_spell_resolution_verdicts("never-registered")
+
+    assert risk_manager.retired == [index.id]
 
 
 def test_retirement_never_creates_a_conduit_state(states: SpellSystemStates) -> None:

@@ -16,6 +16,24 @@ from melder.crystallizer.crystal_analysis.physical_source_cache import (
 from melder.crystallizer.crystal_analysis.preflight.source_drift_strategy import (
     SourceDriftStrategy,
 )
+from melder.crystallizer.crystal_analysis.recorded_path_rule import (
+    RecordedPathRule,
+)
+
+
+@pytest.fixture(autouse=True)
+def program_roots(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """
+    The running program keeps its sources in the test's directory, so drift reads the scratch files.
+
+    Args:
+        monkeypatch: Stands in for the program's configured roots.
+        tmp_path: The test's own directory.
+
+    Returns:
+        None.
+    """
+    monkeypatch.setattr(RecordedPathRule, "of_this_process", classmethod(lambda cls: cls((tmp_path,))))
 
 
 @pytest.fixture(autouse=True)

@@ -2,8 +2,8 @@
 Unit tests for contract override references (owner ruling 2026-09-26).
 
 A `SpellContract` / `SpellMap` override payload may hold any object. Phase 9 records a value-only
-reference beside every payload entry; the phase-11 row builders of every codegen family write a
-scalar entry as itself and any other entry as that reference; the no-overrides hydration sites
+reference beside every payload entry; the phase-11 row builders of every codegen family write each
+entry as that reference, a number or a text too (since 0.2.8361); the no-overrides hydration sites
 resolve the reference back to the consumer's LIVE descriptor value, so the provider's constructor
 receives the object by identity, in-process and after a cache load alike. The former emission gate
 (owner option B) is retired: the manifest package builder packages every plan (the legacy
@@ -110,7 +110,7 @@ def test_reference_shape_is_a_scalar_tuple_and_is_recognised() -> None:
     [None, True, False, 0, -7, 1.5, "", "marker", (), (1, "a", None), (("nested", 2), (3.5,))],
 )
 def test_replayable_values_are_the_freeze_fixed_points(value: Any) -> None:
-    """Every value the rows keep as-is freezes to itself, in the leaf and through the facade."""
+    """Every plain value freezes to itself, in the leaf and through the facade."""
     assert CodegenSignature.is_replayable_contract_payload_value(value) is True
     assert CodegenCreationSchemaHelpers.is_replayable_contract_payload_value(value) is True
     assert CodegenSignature.freeze_phase11_schema_value(value) == value
@@ -124,8 +124,8 @@ def test_replayable_values_are_the_freeze_fixed_points(value: Any) -> None:
         (1, [2]), ("ok", {"nested": "dict"}),
     ],
 )
-def test_non_replayable_values_become_references(value: Any) -> None:
-    """Containers other than tuples, scalar subclasses, enums, classes, callables and objects are refs."""
+def test_other_values_are_not_replayable(value: Any) -> None:
+    """Containers other than tuples, scalar subclasses, enums, classes, callables and objects are no plain values."""
     assert CodegenSignature.is_replayable_contract_payload_value(value) is False
     assert CodegenCreationSchemaHelpers.is_replayable_contract_payload_value(value) is False
 
@@ -134,34 +134,35 @@ def test_non_replayable_values_become_references(value: Any) -> None:
 # Row projection rule
 # ---------------------------------------------------------------------------
 
-def test_projection_keeps_scalars_and_substitutes_references() -> None:
-    """A scalar entry is written as itself; an object entry as its reference; the facade delegates."""
+def test_projection_gives_the_reference_for_every_value() -> None:
+    """A number, None and an object all go into a row as their reference; the facade delegates."""
     refs = {"marker": _ref("cfg", "marker"), "level": _ref("cfg", "level")}
 
-    assert CodegenSignature.project_contract_payload_entry("level", 3, refs) == 3
+    assert CodegenSignature.project_contract_payload_entry("level", 3, refs) == refs["level"]
+    assert CodegenSignature.project_contract_payload_entry("level", None, refs) == refs["level"]
     assert CodegenSignature.project_contract_payload_entry("marker", _MARKER, refs) == refs["marker"]
-    assert CodegenCreationSchemaHelpers.project_contract_payload_entry("marker", _MARKER, refs) == refs["marker"]
-    assert CodegenSignature.project_contract_payload_entry("marker", ("a", 1), None) == ("a", 1)
+    assert CodegenCreationSchemaHelpers.project_contract_payload_entry("level", 3, refs) == refs["level"]
 
 
-def test_projection_of_positional_payload_is_elementwise() -> None:
-    """`__args__` projects element by element into a tuple; None stays None; a scalar stays itself."""
-    refs = {"__args__": (None, _ref("args_only", 1))}
+def test_projection_of_a_positional_payload_gives_a_reference_for_each_position() -> None:
+    """`__args__` projects into the tuple of references; a step without a positional payload stays None."""
+    refs = {"__args__": (_ref("args_only", 0), _ref("args_only", 1))}
 
-    assert CodegenSignature.project_contract_payload_entry("__args__", [1, _HOOK], refs) == (1, refs["__args__"][1])
-    assert CodegenSignature.project_contract_payload_entry("__args__", (1, "b"), None) == (1, "b")
+    assert CodegenSignature.project_contract_payload_entry("__args__", [1, _HOOK], refs) == refs["__args__"]
+    assert CodegenSignature.project_contract_payload_entry("__args__", (), {"__args__": ()}) == ()
     assert CodegenSignature.project_contract_payload_entry("__args__", None, None) is None
-    assert CodegenSignature.project_contract_payload_entry("__args__", 5, None) == 5
 
 
-def test_projection_refuses_an_object_without_a_reference() -> None:
-    """A step built without references cannot write an object into a row: the builder fails loudly."""
-    with pytest.raises(RuntimeError, match="carries no reference"):
-        CodegenSignature.project_contract_payload_entry("marker", _MARKER, None)
-    with pytest.raises(RuntimeError, match="positional contract payload item 1"):
-        CodegenSignature.project_contract_payload_entry("__args__", [1, _HOOK], {"__args__": (None,)})
-    with pytest.raises(RuntimeError, match="neither a list/tuple nor a scalar"):
-        CodegenSignature.project_contract_payload_entry("__args__", _HOOK, None)
+@pytest.mark.parametrize("value", ["a_text_of_the_user", 3, None, _MARKER])
+def test_projection_refuses_a_value_without_a_reference(value: Any) -> None:
+    """A step built without references cannot write a value into a row, and the error doesn't show it either."""
+    with pytest.raises(RuntimeError, match="'cfg' carries no reference") as refusal:
+        CodegenSignature.project_contract_payload_entry("cfg", value, None)
+    assert "a_text_of_the_user" not in str(refusal.value)
+    with pytest.raises(RuntimeError, match="'cfg' carries no reference"):
+        CodegenSignature.project_contract_payload_entry("cfg", value, {"other": _ref("cfg", "other")})
+    with pytest.raises(RuntimeError, match="'__args__' carries no reference"):
+        CodegenSignature.project_contract_payload_entry("__args__", (value,), {})
 
 
 # ---------------------------------------------------------------------------
@@ -300,51 +301,44 @@ def _step(
     )
 
 
-def test_generalized_rows_write_scalars_as_is_and_objects_as_references() -> None:
-    """Both generalized row builders emit the projection rule; the object never enters a row."""
-    refs = {"marker": _ref("cfg", "marker"), "__args__": (None, _ref("args_only", 1))}
+def _refs_of_a_step() -> Dict[str, Any]:
+    """The references that phase 9 builds beside the payload `{"level": 3, "marker": _MARKER}` and `[1, _HOOK]`."""
+    return {
+        "level": _ref("cfg", "level"), "marker": _ref("cfg", "marker"),
+        "__args__": (_ref("args_only", 0), _ref("args_only", 1)),
+    }
+
+
+def test_generalized_rows_write_every_value_as_a_reference() -> None:
+    """Both generalized row builders emit the projection rule; neither the number nor the object enters a row."""
+    refs = _refs_of_a_step()
     step = _step({"level": 3, "marker": _MARKER}, refs, positional=[1, _HOOK])
 
     row = CodegenCreationSchemaHelpers.build_phase11_step_ir_row(step, include_override_metadata=False)
     signature_row = CodegenCreationSchemaHelpers.build_no_overrides_codegen_creation_step_signature_row(step)
 
-    assert row["contract_payload_items"] == (("level", 3), ("marker", refs["marker"]))
-    assert row["contract_positional_override"] == (1, refs["__args__"][1])
-    assert signature_row[7] == (1, refs["__args__"][1])
-    assert signature_row[9] == (("level", 3), ("marker", refs["marker"]))
-    assert _MARKER not in (value for _name, value in row["contract_payload_items"])
+    assert row["contract_payload_items"] == (("level", refs["level"]), ("marker", refs["marker"]))
+    assert row["contract_positional_override"] == refs["__args__"]
+    assert signature_row[7] == refs["__args__"]
+    assert signature_row[9] == (("level", refs["level"]), ("marker", refs["marker"]))
 
 
-def test_generalized_rows_keep_previous_bytes_for_scalar_payloads() -> None:
-    """A scalar-only payload rows exactly as the frozen rows did, so payload-free books keep their cache."""
-    step = _step({"marker": "override", "count": (1, 2)}, None, positional=(9,))
-
-    row = CodegenCreationSchemaHelpers.build_phase11_step_ir_row(step)
-
-    assert row["contract_payload_items"] == (("count", (1, 2)), ("marker", "override"))
-    assert row["contract_positional_override"] == (9,)
-    assert CodegenCreationSchemaHelpers.hash_codegen_signature(row["contract_payload_items"]) == (
-        CodegenCreationSchemaHelpers.hash_codegen_signature(
-            (("count", CodegenSignature.freeze_phase11_schema_value((1, 2))), ("marker", "override")),
-        )
-    )
-
-
-def test_generalized_rows_refuse_an_object_without_a_reference() -> None:
-    """A plan step that carries an object but no references fails the row build instead of freezing it."""
+@pytest.mark.parametrize("value", ["a_text_of_the_user", _MARKER])
+def test_generalized_rows_refuse_a_value_without_a_reference(value: Any) -> None:
+    """A plan step that carries a value but no references fails the row build instead of writing it."""
     with pytest.raises(RuntimeError, match="carries no reference"):
-        CodegenCreationSchemaHelpers.build_phase11_step_ir_row(_step({"marker": _MARKER}, None))
+        CodegenCreationSchemaHelpers.build_phase11_step_ir_row(_step({"marker": value}, None))
 
 
 def test_many_only_rows_follow_the_same_projection_rule() -> None:
-    """The many-only signature row writes scalars as-is and objects as references."""
-    refs = {"marker": _ref("cfg", "marker"), "__args__": (None, _ref("args_only", 1))}
+    """The many-only signature row writes each value as its reference, too."""
+    refs = _refs_of_a_step()
     step = _step({"level": 3, "marker": _MARKER}, refs, positional=[1, _HOOK])
 
     signature_row = ManyOnlyCodegenCreationHelpers.build_no_overrides_step_signature_row(step)
 
-    assert signature_row[5] == (1, refs["__args__"][1])
-    assert signature_row[7] == (("level", 3), ("marker", refs["marker"]))
+    assert signature_row[5] == refs["__args__"]
+    assert signature_row[7] == (("level", refs["level"]), ("marker", refs["marker"]))
 
 
 # ---------------------------------------------------------------------------

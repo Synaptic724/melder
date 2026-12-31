@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_4.py",
- "source_sha256": "a244a783272b9fa95cf1e8c489bc87d4b80116a2951e056304ff2650ebfa7324",
+ "source_sha256": "1e8a93365b13016a750dd12db621b289b7dffd6b010b177b144eb8648f0094a7",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.phases.compiler_phase_4": {
@@ -30,17 +30,19 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "fbe46c980d656a185495fb79e6ed127369df951d63f529e174b60001587fd1a4",
+   "span_sha256": "4fc04398d415f78059134e2347e851f852895d03bdf020fcce892540d7409310",
    "role": "Compiler-owned phase-4 structural validation surface.",
    "responsibilities": [
     "runs SpellValidationSystem over phase-1 to phase-3 artifacts",
     "publishes SpellValidationResult and broken-state flags onto SpellCompilerArtifact",
-    "updates SpellSystemStates structural validity and contract gating when available"
+    "updates SpellSystemStates structural validity and contract gating when available",
+    "reuses a stored result while the lineage is still valid, or when no states are tracked",
+    "an open SpellContract is a warning that gates nothing (0.2.8367, GitHub #532)"
    ],
    "phases": [
     "validation"
    ],
-   "semantics_authored_against": "23783ed315b3f002902eebd256034996f149503bc1ae620b9cb3b5d1a9fb3c8d"
+   "semantics_authored_against": "4fc04398d415f78059134e2347e851f852895d03bdf020fcce892540d7409310"
   }
  },
  "edges_out": [],

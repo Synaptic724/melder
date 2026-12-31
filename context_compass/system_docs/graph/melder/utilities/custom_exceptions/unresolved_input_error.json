@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/custom_exceptions/unresolved_input_error.py",
- "source_sha256": "4c0043c8455230ad18fcd728a1747e0a24c61bb1374b775a03157c87ec6459c4",
+ "source_sha256": "bdf0bb5c56ac0d6f82aaaff2b0b0d96613e21c02bf3d7a8d493248db0db7112b",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.custom_exceptions.unresolved_input_error": {
@@ -26,7 +26,7 @@
    "label": "UnresolvedInputError",
    "kind": "class",
    "file": "src/melder/utilities/custom_exceptions/unresolved_input_error.py",
-   "lineno": 19,
+   "lineno": 21,
    "bases": [
     "MeldExecutionError"
    ],
@@ -36,11 +36,11 @@
     "for_unsupplied"
    ],
    "shape": {
-    "method_count": 9,
+    "method_count": 14,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "57dadf60fcb1832835992f6a405a186105f74fdbd782829687a3ef5123dd2fa6",
+   "span_sha256": "e284fe6a34d92cb5b691a7e00e2d450fb66d766d513c20fde9e7f2ad833c72d8",
    "include": true,
    "role": "MeldExecutionError subclass for an UNRESOLVED_INPUT socket the constructing call did not supply.",
    "responsibilities": [
@@ -49,7 +49,8 @@
     "expected_type_name renders Optional, ForwardRef, quoted-string and class annotations as one display name shared with the Phase-4 warning",
     "reads the expected type from the constructor signature when the error is built, because Phase 1-4 artifacts are released after resolution",
     "on the failure path looks up, live, the spells of the first missing parameter's class that a class lookup cannot reach (_hidden_candidates: Phase 3's annotation helpers and CompilerPhase3._hidden_type_key over a copy of the consumer's Book pool, method and lambda spells excluded) and, with any, renders HiddenProviderReport.unresolved_input_message and carries their ids in hidden_spell_ids (0.2.8281)",
-    "names a parameter whose default is a SpellMap by that SpellMap as written (_spellmap_address_name, shared with the Phase-4 warning; the default read by identity from the constructor signature by _constructor_spell_map) and asks for a spell at that address, running no class-lookup search for it (0.2.8303)"
+    "names a parameter whose default is a SpellMap by that SpellMap as written (_spellmap_address_name, shared with the Phase-4 warning; the default read by identity from the constructor signature by _constructor_spell_map) and asks for a spell at that address, running no class-lookup search for it (0.2.8303)",
+    "walks the Book's spell pool for hidden providers as a registered check of the frame (0.2.8351)"
    ],
    "owns_state": [
     "expected_type",
@@ -59,7 +60,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "57dadf60fcb1832835992f6a405a186105f74fdbd782829687a3ef5123dd2fa6"
+   "semantics_authored_against": "e284fe6a34d92cb5b691a7e00e2d450fb66d766d513c20fde9e7f2ad833c72d8"
   }
  },
  "edges_out": [
@@ -96,10 +97,14 @@
   "Dict": "typing.Dict",
   "List": "typing.List",
   "Optional": "typing.Optional",
+  "Set": "typing.Set",
   "Tuple": "typing.Tuple",
+  "Union": "typing.Union",
+  "SpellContract": "melder.aether.conduit.meld.contracts.spell_contract.SpellContract",
   "SpellMap": "melder.aether.conduit.meld.contracts.spell_map.SpellMap",
   "SocketKind": "melder.aether.spellbook.spell_compiler.dag.socket_kind.SocketKind",
   "CompilerPhase3": "melder.aether.spellbook.spell_compiler.phases.compiler_phase_3.CompilerPhase3",
+  "StructuralSnapshot": "melder.aether.spellbook.spell_compiler.structural_snapshot.structural_snapshot.StructuralSnapshot",
   "HiddenProviderReport": "melder.aether.spellbook.spell_compiler.validation.hidden_provider_report.HiddenProviderReport",
   "SpellType": "melder.aether.spellbook.spell_types.spell_types.SpellType",
   "MeldExecutionError": "melder.utilities.custom_exceptions.meld_execution_error.MeldExecutionError",

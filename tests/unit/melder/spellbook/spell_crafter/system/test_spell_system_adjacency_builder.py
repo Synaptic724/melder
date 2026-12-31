@@ -1,5 +1,6 @@
 import pytest
 from threading import RLock
+from typing import Any, List, Set, Tuple
 
 from melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder import (
     SpellSystemAdjacencyBuilder,
@@ -30,6 +31,23 @@ class _StatesStub:
     def get_local_topology_by_id(self, spell_id):
         self.get_local_topology_calls.append(spell_id)
         return self._local_topologies.get(spell_id)
+
+    def adjacency_rows(self) -> List[Tuple[Any, Set[str], Any]]:
+        """
+        The rows `SpellSystemStates.adjacency_rows()` returns, which the builder reads since 0.2.8345: per state,
+        its spell id, a copy of its direct dependencies and its topology (None where the stub holds none).
+
+        Returns:
+            List[Tuple[Any, Set[str], Any]]: One row per state, in the stub's order.
+        """
+        return [
+            (
+                state._current_spell_id,
+                set(state._direct_dependencies),
+                self._local_topologies.get(state._current_spell_id),
+            )
+            for state in self._states_by_index_id.values()
+        ]
 
 
 def test_build_raises_on_none_states():

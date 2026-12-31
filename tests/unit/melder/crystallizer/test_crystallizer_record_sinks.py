@@ -95,7 +95,7 @@ def test_emit_verbs_are_noops_while_not_activated():
     Contract:
         Emits before activation record NOTHING: after activating, the
         active profile describes an empty world and a sealed checkpoint
-        captures zero journal entries.
+        holds nothing of them.
     Returns:
         None.
     Raises:
@@ -116,13 +116,9 @@ def test_emit_verbs_are_noops_while_not_activated():
     assert summary["spell_crystal_count"] == 0
     assert summary["nexus_state"] is None
     checkpoint_id = crystallizer.create_checkpoint()
-    # Exactly TWO journal entries exist: the policy twin's activation
-    # emission plus its per-seal re-emission (every snapshot is
-    # self-describing); none of the pre-activation emits landed.
-    assert (
-        crystallizer.describe_checkpoint(checkpoint_id)["journal_entry_count"]
-        == 2
-    )
+    # Only the policy twin is there (every snapshot is self-describing);
+    # none of the pre-activation emits landed.
+    assert crystallizer.describe_checkpoint(checkpoint_id)["captured_counts"] == {"crystallizer": 1}
 
 
 def test_profile_and_checkpoint_facades_require_activation():
@@ -149,8 +145,9 @@ def test_activated_sinks_route_to_the_active_profile():
     Purpose:
         Verify the full sink surface against the real record.
     Contract:
-        Custody emission, activity move, removal, and both state switches
-        land in the active profile and count in a sealed checkpoint.
+        Custody emission, activity move, removal, and a state switch
+        land in the active profile, and a sealed checkpoint holds what is
+        left of them.
     Returns:
         None.
     Raises:
@@ -170,10 +167,10 @@ def test_activated_sinks_route_to_the_active_profile():
     checkpoint_id = crystallizer.create_checkpoint()
     # 6 = the 4 sink emits above + the policy twin's activation emission
     # + its per-seal re-emission (every snapshot is self-describing).
-    assert (
-        crystallizer.describe_checkpoint(checkpoint_id)["journal_entry_count"]
-        == 6
-    )
+    assert crystallizer.describe_profile()["emission_sequence"] == 6
+    assert crystallizer.describe_checkpoint(checkpoint_id)["captured_counts"] == {
+        "crystallizer": 1, "nexus_state": 1,
+    }
 
 
 def test_activate_installs_retention_from_configuration():

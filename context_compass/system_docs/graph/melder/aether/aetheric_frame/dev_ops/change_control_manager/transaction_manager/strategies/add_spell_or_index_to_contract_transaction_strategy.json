@@ -40,12 +40,12 @@
    "responsibilities": [
     "seal both the borrower conduit and the provider peer, and their wards, EXCLUSIVE - the mutation writes the borrower ward and reads the provider surface",
     "block link, unlink, transfer, cluster and other contract work on either side for the duration",
-    "claim the owning spellbook(s) alongside the conduit scope"
+    "claim the owning spellbook INTENT and the contract's binding key EXCLUSIVE, when the metadata names them"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "f1b5092e20ec78fbf42d8008724982ec117cdf4cd41c52fe4eda78ccba856fbf"
+   "semantics_authored_against": "26e3051b29f84aedd48b1f8c5e6803314d694444a7789bcae68172b9acf1184b"
   }
  },
  "edges_out": [

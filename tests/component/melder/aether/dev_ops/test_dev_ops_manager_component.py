@@ -144,6 +144,10 @@ def test_component_dev_ops_cleanup_cleans_children_and_states() -> None:
         kind="cleanup",
         summary="cleanup incident",
         severity=IncidentSeverity.info,
+        spellbook_id="book-cleanup",
+        spell_index_id=index.id,
+        root_cause_code="CODE",
+        root_cause_details="details",
     )
     try:
         devops.cleanup()

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/acl/builder/frame_acl_codegen_builder.py",
- "source_sha256": "b778b17c22c35fb4d404fd0587010bd32f1833f32ff6f68c22bccafce602b7e1",
+ "source_sha256": "15d5ae4189a87a7860530d4cd9c8f6190b3c110f2c105032979c7df52ce7c70a",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.acl.builder.frame_acl_codegen_builder": {
@@ -57,7 +57,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "6e052f7720ac73ac4f50e7dfd7dca91c3ee076c54d8d06ed60ccf57b85c30a7f",
+   "span_sha256": "8d0e7430f69185f7689ccce04ece59de9cc2add6fc844d9951e055629b25158d",
    "role": "Fluent authoring surface for one active codegen-family ACL draft.",
    "responsibilities": [
     "borrows one active codegen draft from the generic ACL builder",
@@ -73,7 +73,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "6e052f7720ac73ac4f50e7dfd7dca91c3ee076c54d8d06ed60ccf57b85c30a7f"
+   "semantics_authored_against": "8d0e7430f69185f7689ccce04ece59de9cc2add6fc844d9951e055629b25158d"
   }
  },
  "edges_out": [

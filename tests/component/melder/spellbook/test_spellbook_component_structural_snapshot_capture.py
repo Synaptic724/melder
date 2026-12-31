@@ -114,13 +114,11 @@ def test_conjure_end_captures_a_structural_payload_per_owned_spell() -> None:
     car_hash = book.find_spell_by_spell_id(car_id).binding_hash
     assert engine_payload["key"] == {
         "format": StructuralSnapshot.PAYLOAD_FORMAT, "spell_id": engine_id, "binding_hash": engine_hash,
-        "annotation_refs": [],
     }
     assert car_payload["key"] == {
         "format": StructuralSnapshot.PAYLOAD_FORMAT,
         "spell_id": car_id,
         "binding_hash": car_hash,
-        "annotation_refs": [(Engine.__module__, Engine.__qualname__)],
     }
     assert engine_payload["world_stamp"] == car_payload["world_stamp"] == StructuralSnapshot.world_stamp(book)
     assert engine_payload["replayable"] is True and car_payload["replayable"] is True

@@ -33,7 +33,8 @@
    "span_sha256": "ab8f34bd48485531e7718e782cf7001f9e7cd6144aee98b586a843de81c6f882",
    "role": "Enum classifying how one parameter is satisfied during resolution.",
    "responsibilities": [
-    "labels the current IGNORE, PLAIN, SINGLE_BY_ANNOTATION, COLLECTION_BY_ANNOTATION, SPELLMAP_DEFAULT, SPELL_CONTRACT categories"
+    "labels the current IGNORE, PLAIN, SINGLE_BY_ANNOTATION, COLLECTION_BY_ANNOTATION, SPELLMAP_DEFAULT, SPELL_CONTRACT categories",
+    "reads a recorded integer from 1 to 6 as the member it stood for (_missing_); any other value raises ValueError"
    ],
    "owns_state": [
     "IGNORE",
@@ -47,7 +48,7 @@
     "validation",
     "runtime"
    ],
-   "semantics_authored_against": "978d0126c49a6ae234b7ef287b9264240ec5751631f7abc5ec5d7ef15b46e359"
+   "semantics_authored_against": "ab8f34bd48485531e7718e782cf7001f9e7cd6144aee98b586a843de81c6f882"
   }
  },
  "edges_out": [],

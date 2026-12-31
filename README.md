@@ -332,7 +332,7 @@ anything earlier.
 |:--|:---|:---|:---|:---|
 | 🟢 | **Beginner** | The core runtime. Bind, resolve, categorize, scope, clean up. | Everyone. Start here. | [`01_beginner/`](https://github.com/Synaptic724/melder/tree/prod/UX_and_AIX_experiences/01_beginner) |
 | 🟡 | **Intermediate** | Pooled resources, module registration, dynamic linking, late binding across subsystems. | When objects need reuse or subsystems need to connect. | [`02_intermediate/`](https://github.com/Synaptic724/melder/tree/prod/UX_and_AIX_experiences/02_intermediate) |
-| 🟠 | **Advanced** | Frame isolation, read-only introspection rooms, clusters, deep overrides. | Multi-tenant or multi-world systems. | [`03_advanced/`](https://github.com/Synaptic724/melder/tree/prod/UX_and_AIX_experiences/03_advanced) |
+| 🟠 | **Advanced** | Frame isolation, introspection rooms, clusters, deep overrides. | Multi-tenant or multi-world systems. | [`03_advanced/`](https://github.com/Synaptic724/melder/tree/prod/UX_and_AIX_experiences/03_advanced) |
 | 🔵 | **Expert** | Agent rooms, transactions, checkpoints, governed mutation. Mostly machine-facing. | Building on Melder, or handing it to an AI. | [`04_expert/`](https://github.com/Synaptic724/melder/tree/prod/UX_and_AIX_experiences/04_expert) |
 
 This README is the tour. For system shape and design decisions, open
@@ -446,8 +446,9 @@ object in separate categories, even though both bindings are named `users`.
 Same `binding_name`, two categories, **two distinct addresses** — names never
 collide across spellframes. A string frame is only a label: it groups, it is
 addressable, and it never makes its members providers of anything. A `Protocol`
-frame is a label **and a contract**: `bind()` checks the spell against the
-Protocol's own public members, records the Protocol on the binding, and a
+frame is a label **and a contract**: `bind()` checks the spell against the public
+members of the Protocol and of the Protocols that it builds on, records the
+Protocol on the binding, and a
 parameter annotated with that Protocol resolves exactly its recorded
 implementers — which is what collection DI gathers:
 
@@ -532,9 +533,13 @@ class Consumer:
 it reaches `PrimaryStore` bound bare under the default binding;
 `SpellMap(PrimaryStore, binding_name="primary")` reaches it bound bare under
 that name; a store bound under a spellframe is named through the frame,
-`SpellMap(spellframe=Store, binding_name="primary")`. It obeys an
-**exactly-one law** — a target that matches zero spells or several fails at
-`conjure()`, not at runtime.
+`SpellMap(spellframe=Store, binding_name="primary")`. It **never guesses**: a
+target names one address, and only what is bound there is taken. When nothing is,
+the parameter waits for you: `conjure()` goes through, and `meld()` takes the object
+from `override={"store": obj}`. Without it, the meld raises `UnresolvedInputError`,
+which names the parameter and the target. One mistake fails at `conjure()` already:
+the target names a class that is bound at another address only. The error then shows
+the target that reaches it.
 When a single Protocol-annotated parameter has several registered implementations,
 `conjure()` refuses with an `AMBIGUOUS_PROVIDER`
 report that lists every candidate's address and the fix — a `SpellMap`
@@ -624,6 +629,9 @@ matching class methods once at bind time and preserves their order:
 - If the connection implements both names, `close()` runs before `shutdown()`.
 - The worker uses its own `shutdown()` declaration.
 - Missing names are omitted; duplicate names execute once.
+- Only a **class** has its methods matched. For an object that you've built
+  yourself, and for what a function returns, the names do nothing: Melder calls
+  none of its methods. Close those yourself.
 
 For book-wide methods, use `SpellbookConfiguration`. Its matching methods form
 one ordered block: last by default, or first with
@@ -667,6 +675,87 @@ with book.conjure() as root:
 
 Expected outcome: both assertions pass, with no printed output. The child scope
 ends first, then the root; a child does not create another book or another root.
+
+## 🟡 Purge One Target, Keep the Rest
+<sub>**Intermediate.** Dispose what's live for one address. The binding and the
+scope stay.</sub>
+
+`cleanup()` ends a whole scope. `purge()` disposes what Melder holds for **one
+target** and leaves the rest alone: the binding, the compiled graph, and the
+scope itself. When one object goes bad, you replace that object. You don't build
+a second container around it:
+
+```python
+import melder as md
+
+
+class Connection:
+    """A link that can die while the program runs."""
+
+    def __init__(self) -> None:
+        self.alive = True
+
+    def close(self) -> None:
+        self.alive = False
+
+
+class Importer:
+    """Refuses to start on a dead connection."""
+
+    def __init__(self, connection: Connection) -> None:
+        if not connection.alive:
+            raise ConnectionError("dead connection")
+        self.connection = connection
+
+
+book = md.Spellbook()
+book.bind(spell=Connection, existence="unique", disposal_method_names=["close"])
+book.bind(spell=Importer, existence="many")
+
+with book.conjure() as conduit:
+    old = conduit.meld("Connection")
+    old.alive = False                             # the other side hung up
+
+    try:
+        conduit.meld("Importer")                  # fails every time: same Connection
+    except md.MeldExecutionError:
+        assert conduit.purge("Connection") == 1   # disposed, and no longer held
+
+    importer = conduit.meld("Importer")           # same conduit, fresh Connection
+    assert importer.connection is not old
+```
+
+Expected outcome: both assertions pass, with no printed output.
+
+`purge` takes the same selectors as `meld` and returns how many objects it
+removed. By default (`purge_all=True`) that's every one that this scope holds for
+the target. To retire a single object, pass it:
+`conduit.purge(job, purge_all=False)`.
+
+**Purge does not cascade.** It disposes the target you name, with that target's
+own disposal methods. What the object was built with stays until you purge that,
+too. So does whatever was built with *it*: a `unique` service that took the old
+connection goes on holding it. One call doesn't unwind a whole build. You purge
+each part that went bad.
+
+What it leaves alone:
+
+- **A `many` without disposal methods.** Melder doesn't track those, so there's
+  nothing to purge, and you get `0`.
+- **Other scopes.** A conduit never reaches into an active spell space. Call
+  `space.purge(...)` there. A shared object is purged by the conduit that owns it.
+- **Managed spells.** You get `0`. Their objects go back to the pool instead.
+- **An object that you supplied.** Its registration keeps it: nothing gets
+  closed, and the next `meld()` hands out the same one.
+
+> **It's not a toy.** Purge asks nobody and tells nobody. Code that still holds
+> the object keeps its reference, and that object is closed now. Know who has it
+> before you purge it.
+
+The [scopes guide](https://github.com/Synaptic724/melder/blob/prod/docs/intermediate/scopes.md#purge-creations-while-keeping-the-scope)
+says who may purge which lifetime, and
+[lesson 39](https://github.com/Synaptic724/melder/blob/prod/UX_and_AIX_experiences/02_intermediate/39_purge_unneeded_objects.py)
+runs it all, spell spaces included.
 
 ## 🟡 Managed Spell Quantities
 <sub>**Intermediate.** Lease, reset, and reuse objects across requests.</sub>
@@ -1024,12 +1113,13 @@ boundary than the last:
 Pick the narrowest one that expresses what you mean. Most systems need only the
 first; large ones grow into the second; the third is for genuine isolation.
 
-## 🟠 Read-Only Rooms for Endpoints
-<sub>**Advanced.** A safe window onto a running system — no agent required.</sub>
+## 🟠 Static Rooms for Endpoints
+<a id="-read-only-rooms-for-endpoints"></a>
+<sub>**Advanced.** A window onto a running system — no agent required.</sub>
 
 You don't need to be building AI to want a live view of your own runtime. A
-`static` Nexus room is exactly that: a read-only projection over a running frame
-that can inspect everything and change nothing.
+`static` Nexus room is exactly that: it shows a running frame, and it creates
+nothing and links nothing.
 
 That makes it a natural backing for the introspection surfaces you'd otherwise
 hand-roll:
@@ -1038,9 +1128,12 @@ hand-roll:
 - an **admin panel** listing resolved services and their scopes
 - a **debug view** of the real dependency graph in production
 
-Because the room's authority is compiled and read-only, exposing it carries no
-mutation risk — the worst a caller can do is look. The `capability` and
-`codegen` rooms in [Part II](#part-ii--the-ceiling) escalate from here.
+**That doesn't make it read-only.** A static room can use the objects that are
+already there. Its commands hand out a live object, and whoever has that can call
+its methods and change what is inside it. So when other people reach your
+endpoint, offer them the room's views, which only describe, and not its commands.
+The `capability` and `codegen` rooms in [Part II](#part-ii--the-ceiling) escalate
+from here.
 
 ### What else this README skips
 
@@ -1110,7 +1203,7 @@ Three room postures, escalating:
 
 | Room | What the occupant can do |
 |:---|:---|
-| `static` | Read-only. Inspect live spells, never mutate topology. |
+| `static` | Inspect live spells, and use the objects that exist already. Creates none, and never mutates topology. |
 | `capability` | Discover conduits, traverse contracts, activate spells, mutate topology. |
 | `codegen` | Everything above **plus write and execute Python against live objects**. |
 
@@ -1293,14 +1386,14 @@ with fresh application state.
 
 **Excerpt — recording and saving:** place the configured application-building
 steps between activation and `create_checkpoint`. The assertions distinguish
-the in-memory ledger from the durable local cache. This needs write and read
-access to `<melder package>/__melder_cache__/__crystallizer_cache__/`; the cache
-is under the Melder package, not the caller's working directory.
+the in-memory ledger from the durable files. Those lie in your own data folder,
+and never inside the installed package. `MELDER_HOME` moves them:
+[Where Melder stores things](https://github.com/Synaptic724/melder/blob/prod/docs/reference/storage.md).
 
 Local caching needs no external persistence manager or separate enable switch:
 activate the recorder, then explicitly flush. This demonstration starts a new
-named profile so it does not mix a new recording chain with cached history from
-another run. Keep the printed profile name for the cold-process bootstrap below.
+named profile, because all programs of a user share the profile `default`. Keep
+the printed profile name for the cold-process bootstrap below.
 
 ```python
 from uuid import uuid4
@@ -1332,14 +1425,15 @@ not write the checkpoint to disk;
 `flush_checkpoint()` stores it in the local cache and uses external storage when
 configured. An application object's current fields are not serialized by either
 step. External upload failures are lenient by default, so a returned ID is not
-proof that a remote store received it. Before replaying into a live process,
-retire original runtime claims that would collide with the restored structure.
+proof that a remote store received it. A load never builds over something that
+is there: in a live process, end the original root and its frame first, or the
+load is refused and names what is in the way.
 
-To continue an existing profile, reload its cached history into the ledger first
-(the bootstrap does this). A fresh empty ledger restarts checkpoint numbering;
-flushing it into an already-full cache for that profile can immediately evict
-the new checkpoint under the retention rule. Cache retention is bounded per
-profile by `max_persistence_crystals` (100 by default).
+To continue an existing profile, start with the bootstrap below. Each checkpoint
+holds the whole recorded world, so a load needs no other file, and runs never mix.
+A profile keeps `max_persistence_crystals` checkpoints on the disk (100 by
+default). Above that, the one that was saved first goes, whichever program that
+uses the profile has saved it. The others still load.
 
 Restore replays that world **through public verbs only** — the same `bind`,
 `conjure`, `link` calls you would have written. Which means:
@@ -1386,11 +1480,12 @@ report["restore_report"]         # per-stage build counts + shortfalls
 
 Expected outcome: `activated` is true. A process with no saved history starts
 an empty world and reports `restored_checkpoint_id` as `None`; otherwise the
-report identifies the restored checkpoint and any replay shortfalls.
+report identifies the restored checkpoint and any replay shortfalls. It's the
+newest one of the profile. From then on, the program records into that profile.
 
 That single chain does the whole cold start: activate → attach your storage →
-reload the local cache → pull from remote and re-flush it locally → verify the
-checkpoint chain → restore the newest world → hand you a report.
+read the newest checkpoint, from the disk or from your storage → check it →
+restore its world → hand you a report.
 
 **Storage is yours.** Melder ships no database driver and no cloud SDK. You
 hand it four callables — store, fetch, list, delete — and it uses them. Your

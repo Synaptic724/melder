@@ -927,12 +927,35 @@ def test_cleanup_of_an_empty_pool_retires_it_quietly() -> None:
         pool.reserve()
 
 
-def test_managed_class_is_the_bound_class_and_survives_cleanup() -> None:
-    """The pool keeps the class the registry keys on, readable after teardown."""
-    pool = _pool()
-    assert pool.managed_class is _Pooled
+def test_a_cleaned_pool_lets_go_of_the_class_it_managed() -> None:
+    """The registry keys on the class while the pool lives; a cleaned pool that somebody still holds keeps none."""
+
+    class _Managed:
+        """A managed class that only the pool and this test know."""
+
+    spell = _SpellStub()
+    spell.spell = _Managed
+    pool = ManagedSpellQuantity(spell=spell, owner_conduit_id="root-1", time_func=_Clock())
+    assert pool.managed_class is _Managed
+    managed = weakref.ref(_Managed)
     pool.cleanup()
-    assert pool.managed_class is _Pooled
+    with pytest.raises(RuntimeError, match="manages no class any more"):
+        _ = pool.managed_class
+    del _Managed, spell
+    gc.collect()
+    assert managed() is None
+
+
+def test_an_object_built_while_the_pool_ended_is_still_disposed_by_name() -> None:
+    """The disposal names outlive the cleanup, and as the pool's own copy: the Spell's list may be emptied."""
+    log: List[str] = []
+    spell = _SpellStub()
+    pool = ManagedSpellQuantity(spell=spell, owner_conduit_id="root-1", time_func=_Clock())
+    pool.cleanup()
+    spell.disposal_method_names.clear()
+    with pytest.raises(RuntimeError, match="its children were disposed"):
+        pool.adopt(_Pooled("late", log), [(_Pooled("child", log), ["close"])])
+    assert log == ["close:late", "close:child"]
 
 
 def test_a_rebind_moves_the_managed_class() -> None:

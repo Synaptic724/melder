@@ -130,11 +130,12 @@ class ConduitDescriptorPayload(Cleanable):
 
     def cleanup(self) -> None:
         """
-        Idempotently clear the payload.
+        Idempotently mark the payload cleaned.
 
         Contract:
             - Safe to call more than once.
-            - Clears all stored descriptor-facing conduit posture fields.
+            - Keeps the published values readable, for a read that started before its record was cleared
+              (GitHub #594); only the lock is let go.
             - Leaves future callers to fail through `check_cleaned()`.
             - Runs grouped teardown under the payload-owned instance lock.
 
@@ -147,12 +148,4 @@ class ConduitDescriptorPayload(Cleanable):
             if self._cleaned:
                 return
             self._cleaned = True
-
-            del self.payload_version
-            del self.conduit_name
-            del self.conduit_state
-            del self.policy
-            del self.peer_conduit_ids
-            del self.parent_conduit_id
-            del self.lineage_depth
             del self._lock

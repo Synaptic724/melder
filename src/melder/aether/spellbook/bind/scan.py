@@ -269,6 +269,7 @@ class ScanBindMetadata:
         "activation_hooks",
         "post_hooks",
         "resolvable",
+        "block_index",
         "disposal_method_names",
         "spell_metadata",
         "managed_spell_mode",
@@ -288,7 +289,7 @@ class ScanBindMetadata:
     RESERVED_SPELL_METADATA_KEYS: ClassVar[frozenset[str]] = frozenset({
         # Spellbook.bind, whose named parameters scan_bind mirrors.
         "self", "spell", "existence", "permissions", "spellframe", "binding_name",
-        "disposal_method_names", "profile", "resolvable",
+        "disposal_method_names", "profile", "resolvable", "block_index",
         # Construction hook keys Spellbook.bind takes from its keywords.
         "pre_hooks", "activation_hooks", "post_hooks",
         # Bind.bind and Bind._bind_logic.
@@ -314,6 +315,7 @@ class ScanBindMetadata:
     activation_hooks: Optional[tuple[Callable[..., Any], ...]]
     post_hooks: Optional[tuple[Callable[..., Any], ...]]
     resolvable: bool
+    block_index: bool
     disposal_method_names: Optional[tuple[str, ...]]
     spell_metadata: Mapping[str, Any]
     managed_spell_mode: Optional[Union[ManagedSpellMode, str]]
@@ -338,6 +340,7 @@ class ScanBindMetadata:
             activation_hooks: Optional[tuple[Callable[..., Any], ...]],
             post_hooks: Optional[tuple[Callable[..., Any], ...]],
             resolvable: bool = True,
+            block_index: bool = False,
             disposal_method_names: Optional[tuple[str, ...]] = None,
             spell_metadata: Optional[Mapping[str, Any]] = None,
             managed_spell_mode: Optional[Union[ManagedSpellMode, str]] = None,
@@ -373,6 +376,7 @@ class ScanBindMetadata:
             activation_hooks (Optional[tuple[Callable[..., Any], ...]]): Normalized hooks or None.
             post_hooks (Optional[tuple[Callable[..., Any], ...]]): Normalized hooks or None.
             resolvable (bool): Native resolution capability, stored without coercion.
+            block_index (bool): Whether the spell's index is blocked from lending as it is bound (#569).
             disposal_method_names (Optional[tuple[str, ...]]): Normalized per-target
                 disposal group, or None when none was declared.
             spell_metadata (Optional[Mapping[str, Any]]): Validated application
@@ -398,6 +402,7 @@ class ScanBindMetadata:
         object.__setattr__(self, "activation_hooks", activation_hooks)
         object.__setattr__(self, "post_hooks", post_hooks)
         object.__setattr__(self, "resolvable", resolvable)
+        object.__setattr__(self, "block_index", block_index)
         object.__setattr__(self, "disposal_method_names", disposal_method_names)
         object.__setattr__(
             self,
@@ -459,6 +464,7 @@ class ScanBindMetadata:
             f"permissions={self.permissions!r}, spellframe={self.spellframe!r}, "
             f"binding_name={self.binding_name!r}, profile={self.profile!r}, "
             f"resolvable={self.resolvable!r}, "
+            f"block_index={self.block_index!r}, "
             f"disposal_method_names={self.disposal_method_names!r}, "
             f"managed_spell_mode={self.managed_spell_mode!r}, "
             f"managed_spell_limit={self.managed_spell_limit!r}, "
@@ -491,7 +497,7 @@ class ScanBindMetadata:
               keys never collide with the hook or profile keys (they are
               reserved).
             - Leaves out the native policy arguments (existence, permissions,
-              spellframe, binding_name, resolvable, disposal_method_names and the
+              spellframe, binding_name, resolvable, block_index, disposal_method_names and the
               nine managed options); `Scan.scan_module` passes those to
               `Spellbook.bind` explicitly.
         Returns:
@@ -520,6 +526,7 @@ def scan_bind(
         activation_hooks: Optional[Sequence[Callable[..., Any]]] = None,
         post_hooks: Optional[Sequence[Callable[..., Any]]] = None,
         resolvable: bool = True,
+        block_index: bool = False,
         disposal_method_names: Optional[Sequence[str]] = None,
         managed_spell_mode: Optional[Union[ManagedSpellMode, str]] = None,
         managed_spell_limit: Optional[int] = None,
@@ -591,6 +598,9 @@ def scan_bind(
             registers a non-resolvable definition, such as a Protocol that
             implementations are checked against. Forwarded unchanged to
             `Spellbook.bind`.
+        block_index (bool):
+            Block the spell's SpellIndex from lending as it is bound (#569): no link gets any version of it until
+            `unblock_spell_index`. Default False.
         disposal_method_names (Optional[Sequence[str]]):
             Ordered per-target disposal candidates, as a list or tuple of method
             names. At scan time they combine with the Book's configured
@@ -663,6 +673,7 @@ def scan_bind(
             activation_hooks=activation_hooks_tuple,
             post_hooks=post_hooks_tuple,
             resolvable=resolvable,
+            block_index=block_index,
             disposal_method_names=disposal_method_names_tuple,
             spell_metadata=spell_metadata_snapshot,
             managed_spell_mode=managed_spell_mode,
@@ -884,6 +895,7 @@ class Scan(Cleanable):
                 spellframe=metadata.spellframe,
                 binding_name=metadata.binding_name,
                 resolvable=metadata.resolvable,
+                block_index=metadata.block_index,
                 disposal_method_names=metadata.disposal_method_names,
                 managed_spell_mode=metadata.managed_spell_mode,
                 managed_spell_limit=metadata.managed_spell_limit,

@@ -159,6 +159,7 @@ class _SpellStub:
     Contract:
         - system_state returns a stub with a validity attribute.
         - spell_index provides lineage/current ids.
+        - spell_id is the version id the spell was bound as (`unregister_spell` drops its `spell:<id>` keys).
         - _cleaned is False for live spells.
     """
 
@@ -171,6 +172,7 @@ class _SpellStub:
         """
         self._cleaned: bool = False
         self.spell_index: _SpellIndexStub = _SpellIndexStub("lineage-1", "spell-1")
+        self.spell_id: str = "spell-1"
         self._state: _SpellSystemStateStub = _SpellSystemStateStub(validity)
 
     @property
@@ -191,6 +193,7 @@ class _SpellbookStub:
     Purpose:
         Capture validation-required flag updates from RiskManager.
     Contract:
+        - id is unique per stub, as `Spellbook.id` is per Book; RiskManager files each bucket under it.
         - _spells and _contracted_spells are present for register_conduit.
         - _set_spellbook_validation_required records the latest value.
     """
@@ -199,6 +202,7 @@ class _SpellbookStub:
         """
         Initialize an empty spellbook stub.
         """
+        self.id: str = f"book-{id(self):x}"
         self._spells: dict = {}
         self._contracted_spells: dict = {}
         self._spellbook_validation_required: Optional[bool] = None
@@ -404,8 +408,9 @@ def test_register_spell_handles_cleaned_spell_and_missing_lineage() -> None:
     assert risk_manager._conduit_states["conduit-1"].lineages == set()
 
 
-def test_register_spell_handles_missing_resolution_state_current_lookup() -> None:
-    """Verify register_spell tolerates a failing current-id lookup during pre-clear."""
+def test_register_spell_propagates_a_failing_current_id_lookup() -> None:
+    """Verify register_spell no longer swallows a failing read of the selected version id (0.2.8335)."""
+    import pytest
 
     class _BrokenCurrentIndex:
         def __init__(self) -> None:
@@ -424,13 +429,15 @@ def test_register_spell_handles_missing_resolution_state_current_lookup() -> Non
     risk_manager = RiskManager(states)
     spellbook = _SpellbookStub()
     risk_manager.register_conduit("conduit-1", spellbook)
+    flag_before = spellbook._spellbook_validation_required
 
     spell = _SpellStub(SpellValidity.valid)
     spell.spell_index = _BrokenCurrentIndex()
 
-    risk_manager.register_spell("conduit-1", spell)
+    with pytest.raises(RuntimeError, match="broken current"):
+        risk_manager.register_spell("conduit-1", spell)
 
-    assert "lineage-broken" in risk_manager._conduit_states["conduit-1"].lineages
+    assert spellbook._spellbook_validation_required is flag_before
 
 
 def test_unregister_spell_removes_lineage_and_refreshes_flag() -> None:
@@ -549,8 +556,9 @@ def test_validity_change_callbacks_ignore_empty_inputs() -> None:
     assert spellbook._spellbook_validation_required is False
 
 
-def test_iter_spellbook_spells_swallows_lookup_errors() -> None:
-    """Verify spell iteration tolerates broken spellbook maps."""
+def test_iter_spellbook_spells_propagates_lookup_errors() -> None:
+    """Verify spell iteration lets a broken spellbook map's error through (0.2.8335): seeding no longer hides it."""
+    import pytest
 
     class _BrokenSpellbook:
         @property
@@ -559,13 +567,14 @@ def test_iter_spellbook_spells_swallows_lookup_errors() -> None:
 
         @property
         def _contracted_spells(self):
-            return None
+            return {}
 
     resolution_state = _ResolutionStateStub(SpellValidity.valid)
     states = _SpellSystemStatesStub(resolution_state)
     risk_manager = RiskManager(states)
 
-    assert risk_manager._iter_spellbook_spells(_BrokenSpellbook()) == []
+    with pytest.raises(RuntimeError, match="broken spells"):
+        risk_manager._iter_spellbook_spells(_BrokenSpellbook())
 
 
 def test_resolve_lineage_id_from_spell_id_returns_lineage_when_present() -> None:
@@ -611,26 +620,53 @@ def test_internal_helpers_cover_unknown_and_safe_paths() -> None:
     )
     assert risk_manager._get_resolution_validity("conduit-1", cleaned_spell) is SpellValidity.unknown
 
-    risk_manager._update_structural_risk("missing-conduit", "lineage-1", SpellValidity.invalid)
-    risk_manager._update_resolution_risk("missing-conduit", "lineage-1", SpellValidity.invalid)
+    # Events for a lineage no bucket tracks, and for a conduit with no bucket, change no flag.
+    risk_manager.on_structural_validity_change("lineage-untracked", SpellValidity.invalid)
+    risk_manager.on_resolution_validity_change("missing-conduit", "spell-1", SpellValidity.invalid)
+    risk_manager.on_root_resolution_validity_change("missing-conduit", "spell-1", SpellValidity.invalid)
+    assert spellbook._spellbook_validation_required is False
 
     assert RiskManager._is_risky(None) is True
     assert RiskManager._is_risky(SpellValidity.valid) is False
     assert RiskManager._is_risky(SpellValidity.invalid) is True
 
 
-def test_refresh_spellbook_flag_ignores_missing_spellbook_and_swallow_errors() -> None:
-    """Verify spellbook flag refresh no-ops or swallows exceptions safely."""
+def test_window_end_skips_an_unknown_conduit_and_propagates_a_failing_setter() -> None:
+    """
+    Verify the window's end writes nothing without a bucket and does not swallow the Book setter's error.
+
+    The setter is a plain store called under the manager's lock (0.2.8335); it cannot raise for a live Book, so a
+    raise here is a bug that must surface rather than leave the flag silently stale. Until 0.2.8335 this pinned the
+    same on `refresh_spellbook_flag`, which went with its only caller (patch incidents_and_change_records_2026_12_15);
+    the window's end writes the flag through `close_window_reason` now.
+    """
+    import pytest
+
     resolution_state = _ResolutionStateStub(SpellValidity.valid)
     states = _SpellSystemStatesStub(resolution_state)
     risk_manager = RiskManager(states)
     spellbook = _SpellbookStub()
     risk_manager.register_conduit("conduit-1", spellbook)
+    spellbook._spellbook_validation_required = None
 
-    risk_manager._conduit_states["conduit-1"].spellbook = None
-    risk_manager._refresh_spellbook_flag("conduit-1")
+    risk_manager.close_window_reason("missing-conduit", "tx-window")
+    assert spellbook._spellbook_validation_required is None
 
-    failing_spellbook = _SpellbookStub()
-    failing_spellbook._set_spellbook_validation_required = lambda required: (_ for _ in ()).throw(RuntimeError("boom"))
-    risk_manager._conduit_states["conduit-1"].spellbook = failing_spellbook
-    risk_manager._refresh_spellbook_flag("conduit-1")
+    def _failing_setter(required: bool) -> None:
+        """
+        Stand in for a Book setter that raises, which a plain store never does for a live Book.
+
+        Args:
+            required (bool): The value the manager computed.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: Always.
+        """
+        raise RuntimeError("boom")
+
+    spellbook._set_spellbook_validation_required = _failing_setter
+    with pytest.raises(RuntimeError, match="boom"):
+        risk_manager.close_window_reason("conduit-1", "tx-window")

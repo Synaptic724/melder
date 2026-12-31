@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py",
- "source_sha256": "6e62fb2f938d7f030415a461aebbff499ee7fdf5c6ecccb9ca4028932736c3b0",
+ "source_sha256": "7e91789d26153b813cca059bfc4997bd01b6bdfbe30f512c9a44bc51f4430347",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_loader_system.crystal_loader_system": {
@@ -28,7 +28,7 @@
    "label": "CrystalLoaderSystem",
    "kind": "class",
    "file": "src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py",
-   "lineno": 31,
+   "lineno": 38,
    "bases": [
     "Cleanable"
    ],
@@ -41,25 +41,32 @@
     "restore_formation_record"
    ],
    "shape": {
-    "method_count": 6,
+    "method_count": 8,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "c8b1797cb8d821f859920592ee35d97f4ec97c85a6ce6994ddfc31e1754f95b5",
-   "role": "The unfold owner (S4): mediated load verbs + durable last-load state over a borrowed record.",
+   "span_sha256": "627c8318114dc7605db45bdacd27e6312a4ec443d03596016c4b6a7eaed99670",
+   "role": "Runs record loads (checkpoint and formation) over a borrowed record and keeps the last load's report.",
    "responsibilities": [
-    "load_checkpoint / restore_formation_record through the BootMediator admission pipeline",
-    "describe_last_load = durable detached last-load payload + admission view",
-    "requires caller quiescence of ordinary scope lifecycles during live structural restore"
+    "load_checkpoint / restore_formation_record: take a plane claim (CHECKPOINT_LOAD; FORMATION_LOAD with the target frame name), then the Aether load authority, around LoadAdmission's plan and execute; without an aether it takes neither",
+    "describe_last_load says whether a load ran and returns a shallow copy of its report, which carries the admission view",
+    "requires caller quiescence of ordinary scope lifecycles during live structural restore",
+    "holds its own lock for the whole load, so loads run one at a time",
+    "owns the optional restore PhaseScheduler (configure_restore_scheduler) and enrolls its worker threads in the load"
    ],
    "owns_state": [
-    "BootMediator",
-    "last-load payload"
+    "_lock",
+    "_load_admission",
+    "_restore_scheduler",
+    "_plane_identity",
+    "_last_load"
    ],
    "phases": [
-    "runtime"
+    "init",
+    "runtime",
+    "cleanup"
    ],
-   "semantics_authored_against": "e820ed1aac6dca31652b001f265e22dbcb5d45ca0a2c74d6d5078f2c25a31a98"
+   "semantics_authored_against": "627c8318114dc7605db45bdacd27e6312a4ec443d03596016c4b6a7eaed99670"
   }
  },
  "edges_out": [
@@ -85,6 +92,12 @@
   },
   {
    "from": "melder.crystallizer.crystal_loader_system.crystal_loader_system.CrystalLoaderSystem",
+   "to_label": "Identity",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.crystallizer.crystal_loader_system.crystal_loader_system.CrystalLoaderSystem",
    "to_label": "TypeError",
    "relation": "creates",
    "confidence": "candidate"
@@ -99,10 +112,16 @@
  "published_aliases": [],
  "imports": {
   "threading": "threading",
+  "contextmanager": "contextlib.contextmanager",
   "Dict": "typing.Dict",
+  "Iterator": "typing.Iterator",
   "Optional": "typing.Optional",
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
+  "Identity": "melder.aether.aetheric_mediator.identity.Identity",
+  "FormationLoadTransactionStrategy": "melder.aether.aetheric_mediator.strategies.formation_load_transaction_strategy.FormationLoadTransactionStrategy",
+  "TransactionType": "melder.aether.aetheric_mediator.transaction_type.TransactionType",
   "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
+  "IDBuilder": "melder.utilities.helpers.id_builder.IDBuilder",
   "LoadAdmission": "melder.crystallizer.crystal_loader_system.load_admission.LoadAdmission",
   "Aether": "melder.aether.aether.Aether",
   "PersistenceSystem": "melder.crystallizer.persistence.persistence_system.PersistenceSystem",
@@ -127,7 +146,7 @@
    "from": "melder.crystallizer.crystal_loader_system.crystal_loader_system.CrystalLoaderSystem",
    "to": "melder.crystallizer.persistence.persistence_system.PersistenceSystem",
    "relation": "borrows",
-   "why": "Chain detachment through detach_profile_chain (public verb).",
+   "why": "Borrowed at construction and passed to LoadAdmission, which plans from it.",
    "cardinality": "1",
    "phase": "runtime",
    "strength": "soft"
@@ -136,7 +155,7 @@
    "from": "melder.crystallizer.crystal_loader_system.crystal_loader_system.CrystalLoaderSystem",
    "to": "melder.aether.aether.Aether",
    "relation": "uses",
-   "why": "Load verbs wrap plan+execute in acquire_load_authority/release_load_authority spans (borrowed aether; None = ungated unit posture)."
+   "why": "Each load takes a plane claim through aether.aetheric_mediator and then acquire_load_authority/release_load_authority around plan and execute (borrowed aether; None = neither)."
   }
  ]
 }

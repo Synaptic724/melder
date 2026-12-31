@@ -26,8 +26,8 @@ class CodegenCreationSchemaHelpers:
           `CodegenSignature` under `spell_compiler/shared_assets/`, the single
           implementation also used by the phase-side `SharedCompilerExecutions`;
           this subsystem still never imports the phase helper surface itself.
-        - Contract override payloads (2026-09-26): rows carry a scalar payload
-          value frozen as before and a value-only REFERENCE for every other value;
+        - Contract override payloads (2026-09-26): rows carry a value-only
+          REFERENCE for every value, for plain ones too since 0.2.8361;
           `resolve_contract_payload_row_values` reads the live value back from the
           consumer's descriptor at hydration. The descriptor classes are imported
           here only for that read (they import utilities only).
@@ -107,21 +107,20 @@ class CodegenCreationSchemaHelpers:
     @staticmethod
     def is_replayable_contract_payload_value(value: Any) -> bool:
         """
-        Return whether one contract payload value survives a phase-11 row unchanged.
+        Return whether one contract payload value is a plain one.
 
         Contract:
-            Delegates to `CodegenSignature.is_replayable_contract_payload_value`,
-            the one classifier every codegen family's row builder applies: `None`,
-            exact `bool`/`int`/`float`/`str`, and exact tuples of those are row
-            fixed points; everything else is written to a row only as its
-            reference. Pure; never raises.
+            Delegates to `CodegenSignature.is_replayable_contract_payload_value`:
+            `None`, exact `bool`/`int`/`float`/`str`, and exact tuples of those.
+            The row builders no longer ask it, because every value stands in a row
+            as its reference (0.2.8361). Pure; never raises.
 
         Args:
             value:
                 Raw payload value taken from `step.contract_payload`.
 
         Returns:
-            bool: True when a row reproduces `value` exactly.
+            bool: True for a plain value.
         """
         return CodegenSignature.is_replayable_contract_payload_value(value)
 
@@ -132,18 +131,16 @@ class CodegenCreationSchemaHelpers:
             payload_refs: Optional[Dict[str, Any]],
     ) -> Any:
         """
-        Project one contract payload entry into its row form: the value or its reference.
+        Project one contract payload entry into its row form: its reference, never the value.
 
         Contract:
-            Delegates to `CodegenSignature.project_contract_payload_entry`: a
-            replayable value is written as it is (byte-identical to the frozen
-            rows it replaces), any other value as the reference recorded by
-            phase 9; `"__args__"` projects a positional payload element by
-            element. Pure.
+            Delegates to `CodegenSignature.project_contract_payload_entry`: every
+            value is written as the reference recorded by phase 9; `"__args__"`
+            gives one reference for each position. Pure.
 
         Raises:
-            RuntimeError: When a non-replayable value has no reference to stand in
-                for it (a step built without `contract_payload_refs`).
+            RuntimeError: When the entry has no reference (a step built without
+                `contract_payload_refs`).
         """
         return CodegenSignature.project_contract_payload_entry(param_name, value, payload_refs)
 
@@ -247,8 +244,8 @@ class CodegenCreationSchemaHelpers:
             - `contract_payload_items` and `contract_positional_override` are read from
               `row`; every reference (`CodegenSignature.is_contract_override_ref`) is
               replaced by its live value through `resolve_contract_override_ref`, tuples
-              are walked element by element, and every other value passes through
-              untouched (scalar rows resolve to themselves, allocation aside).
+              are walked element by element, and anything else passes through
+              untouched. No row builder writes a value itself since 0.2.8361.
             - Pure over the row; the row itself is never mutated.
 
         Args:
@@ -289,9 +286,9 @@ class CodegenCreationSchemaHelpers:
         Contract:
             - Keyword entries whose row value is a reference map to that reference.
             - The `__args__` entry (or the row's `contract_positional_override`)
-              maps to a tuple with the reference at each referenced index and
-              `None` where the element is a scalar, matching what
-              `project_contract_payload_entry` reads.
+              maps to a tuple with the reference at each index, which is what
+              `project_contract_payload_entry` gives back. An element that is no
+              reference counts as `None`; no row builder writes one since 0.2.8361.
             - Returns None when the row carries no reference at all.
             - Pure; the row is not mutated.
 
@@ -537,10 +534,11 @@ class CodegenCreationSchemaHelpers:
             is False, every override-lane field (override_match_prefix and its
             length, override_keys, expects_overrides, contract_keys) is emitted
             empty/false, so the no-overrides lane's rows stay byte-identical even
-            when the step object physically carries override data. A scalar payload
-            value is written as it is; any other payload value is emitted as its
-            reference (`project_contract_payload_entry`), so rows are deterministic
-            and replayable by construction (2026-09-26).
+            when the step object physically carries override data. Every payload
+            value is emitted as its reference (`project_contract_payload_entry`),
+            so rows are deterministic and replayable by construction, and hold no
+            value that a user hands over (2026-09-26, for plain values since
+            0.2.8361).
 
         Args:
             step:
@@ -630,9 +628,8 @@ class CodegenCreationSchemaHelpers:
             instance key, selected spell id, existence NAME, target kind,
             dependency-resolution order, sorted collection params, the
             positional-override flag and projected value, contract-payload
-            presence and projected sorted items (a scalar entry as itself, any
-            other entry as its phase-9 reference, 2026-09-26), and the lock-hint
-            and must-register flags.
+            presence and projected sorted items (each entry as its phase-9
+            reference, 2026-09-26), and the lock-hint and must-register flags.
             Override-lane fields are intentionally excluded - this row is the
             no-overrides cache key, so it stays stable across override churn.
 

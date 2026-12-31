@@ -40,11 +40,17 @@ from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_man
 from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.conjure_transaction_strategy import (
     ConjureTransactionStrategy,
 )
+from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.validate_transaction_strategy import (
+    ValidateTransactionStrategy,
+)
 from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.add_spell_or_index_to_contract_transaction_strategy import (
     AddSpellOrIndexToContractTransactionStrategy,
 )
 from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.remove_spell_or_index_from_contract_transaction_strategy import (
     RemoveSpellOrIndexFromContractTransactionStrategy,
+)
+from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.change_lending_transaction_strategy import (
+    ChangeLendingTransactionStrategy,
 )
 from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.cluster_link_transaction_strategy import (
     ClusterLinkTransactionStrategy,
@@ -399,6 +405,7 @@ class TransactionStrategyBuilder:
         """
         self.register_strategy(ChangeTransactionType.BIND, BindTransactionStrategy)
         self.register_strategy(ChangeTransactionType.CONJURE, ConjureTransactionStrategy)
+        self.register_strategy(ChangeTransactionType.VALIDATE, ValidateTransactionStrategy)
         self.register_strategy(ChangeTransactionType.LINK, LinkTransactionStrategy)
         self.register_strategy(
             ChangeTransactionType.CLUSTER_LINK,
@@ -419,6 +426,10 @@ class TransactionStrategyBuilder:
         self.register_strategy(
             ChangeTransactionType.REMOVE_SPELL_OR_INDEX_FROM_CONTRACT,
             RemoveSpellOrIndexFromContractTransactionStrategy,
+        )
+        self.register_strategy(
+            ChangeTransactionType.CHANGE_LENDING,
+            ChangeLendingTransactionStrategy,
         )
         self.register_strategy(
             ChangeTransactionType.NOTCH,

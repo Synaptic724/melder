@@ -10,6 +10,8 @@ from tests._nexus_viewer_matrix_support import build_multi_frame_viewer
 def _build_host_viewer():
     return build_multi_frame_viewer(
         ("ops", "finance"),
+        # The counts say what the room shows (GitHub #594), so this host shows every record.
+        show_every_record=True,
         descriptor_kwargs_by_frame_name={
             "ops": {
                 "spell_payload_types": ("general", "detailed"),

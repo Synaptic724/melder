@@ -1,8 +1,12 @@
+from types import SimpleNamespace
+from typing import Tuple
 from unittest.mock import MagicMock
 
 import pytest
 
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
 from melder.aether.conduit.conduit import Conduit
+from melder.utilities.custom_exceptions.meld_execution_error import MeldExecutionError
 
 
 def test_get_resolution_state_returns_state_for_normal(
@@ -72,102 +76,102 @@ def test_get_resolution_state_uses_root_for_lesser(
     )
 
 
-def test_validate_resolution_runs_phases_for_normal(
-    conduit_normal: Conduit,
-) -> None:
+def _owed_spell(spell_id: str) -> SimpleNamespace:
     """
-    Purpose:
-        Ensure validate_resolution runs structural and resolution phases.
-    Contract:
-        - Calls structural phases when refresh_structural is True.
-        - Runs resolution phases for the conduit id.
-        - Returns the resulting resolution state.
+    Return a class double that `validate_resolution` owes a check: its structure isn't known to be valid.
+
     Args:
-        conduit_normal: Normal conduit fixture.
+        spell_id: Its spell_id.
+
     Returns:
-        None.
-    Raises:
-        AssertionError: If phase calls or return values are incorrect.
+        SimpleNamespace: The double.
     """
-    resolution_state = object()
-    spell_system_states = MagicMock()
-    spell_system_states.get_conduit_resolution_state.return_value = resolution_state
-    spellbook = conduit_normal._spellbook
-    spellbook._spell_system_states = spell_system_states
-    spellbook._run_structural_phases = MagicMock()
-    spellbook._run_resolution_phases_for_conduit = MagicMock()
+    return SimpleNamespace(spell_id=spell_id, spell_name=spell_id, cleaned=False, resolvable=True, dependencies=[],
+                           spell_index=SimpleNamespace(id=f"lin-{spell_id}", selected_spell_id=spell_id),
+                           system_state=None)
+
+
+def _wire_check(conduit: Conduit, spell: SimpleNamespace) -> Tuple[MagicMock, MagicMock, MagicMock]:
+    """
+    Give the conduit's Book one owed class, and its meld and registry doubles.
+
+    Args:
+        conduit: The conduit under test.
+        spell: The class the Book holds.
+
+    Returns:
+        Tuple[MagicMock, MagicMock, MagicMock]: The meld, the registry, and the conduit's resolution state.
+    """
+    state = MagicMock()
+    state.copy_diagnostics.return_value = []
+    state.get_spell_validity.return_value = None
+    state.get_root_validity.return_value = None
+    registry = MagicMock()
+    registry.get_conduit_resolution_state.return_value = state
+    registry.late_bind_thread_ids = {}
+    spellbook = conduit._spellbook
+    spellbook._spell_system_states = registry
+    spellbook._spell_id_pool = {spell.spell_id: spell}
+    spellbook._invalid_index_ids = MagicMock(return_value=[])
+    meld = MagicMock()
+    meld._get_resolution_validity.return_value = SpellValidity.unknown
+    meld._recorded_diagnostics.return_value = []
+    conduit._meld = meld
+    return meld, registry, state
+
+
+def test_validate_resolution_checks_an_owed_class_and_returns_the_state(conduit_normal: Conduit) -> None:
+    """An owed class is checked through the meld, with its structure rerun, and the conduit's state comes back."""
+    spell = _owed_spell("a-1")
+    meld, registry, state = _wire_check(conduit_normal, spell)
 
     result = conduit_normal.validate_resolution()
 
-    assert result is resolution_state
-    spellbook._run_structural_phases.assert_called_once_with()
-    spellbook._run_resolution_phases_for_conduit.assert_called_once_with(conduit_normal._id)
-    spell_system_states.get_conduit_resolution_state.assert_called_once_with(conduit_normal._id)
+    assert result is state
+    meld._check_for_validation.assert_called_once_with(spell, conduit_normal._spellbook, refresh_structural=True)
+    registry.get_conduit_resolution_state.assert_called_with(conduit_normal._id)
 
 
-def test_validate_resolution_skips_structural_when_disabled(
-    conduit_normal: Conduit,
-) -> None:
-    """
-    Purpose:
-        Confirm validate_resolution can skip structural phases.
-    Contract:
-        - Does not call structural phases when refresh_structural is False.
-    Args:
-        conduit_normal: Normal conduit fixture.
-    Returns:
-        None.
-    Raises:
-        AssertionError: If structural phases are executed.
-    """
-    resolution_state = object()
-    spell_system_states = MagicMock()
-    spell_system_states.get_conduit_resolution_state.return_value = resolution_state
-    spellbook = conduit_normal._spellbook
-    spellbook._spell_system_states = spell_system_states
-    spellbook._run_structural_phases = MagicMock()
-    spellbook._run_resolution_phases_for_conduit = MagicMock()
+def test_validate_resolution_skips_structural_when_disabled(conduit_normal: Conduit) -> None:
+    """With `refresh_structural=False` no class reruns its structure and nothing is marked for it."""
+    spell = _owed_spell("a-1")
+    meld, _registry, _state = _wire_check(conduit_normal, spell)
 
-    result = conduit_normal.validate_resolution(refresh_structural=False)
+    conduit_normal.validate_resolution(refresh_structural=False)
 
-    assert result is resolution_state
-    spellbook._run_structural_phases.assert_not_called()
-    spellbook._run_resolution_phases_for_conduit.assert_called_once_with(conduit_normal._id)
+    meld._check_for_validation.assert_called_once_with(spell, conduit_normal._spellbook, refresh_structural=False)
+    conduit_normal._spellbook._invalid_index_ids.assert_not_called()
 
 
 def test_validate_resolution_uses_root_for_lesser(
     conduit_dynamic_lesser: Conduit,
     conduit_dynamic_normal: Conduit,
 ) -> None:
-    """
-    Purpose:
-        Ensure validate_resolution uses the root conduit id for lesser conduits.
-    Contract:
-        - Runs resolution phases against the root conduit id.
-    Args:
-        conduit_dynamic_lesser: Lesser conduit fixture.
-        conduit_dynamic_normal: Root conduit fixture.
-    Returns:
-        None.
-    Raises:
-        AssertionError: If root conduit id is not used.
-    """
+    """A lesser conduit's check reads and writes its root conduit's verdicts."""
     conduit_dynamic_lesser._conduit_ward._root_conduit = conduit_dynamic_normal
-    resolution_state = object()
-    spell_system_states = MagicMock()
-    spell_system_states.get_conduit_resolution_state.return_value = resolution_state
-    spellbook = conduit_dynamic_lesser._spellbook
-    spellbook._spell_system_states = spell_system_states
-    spellbook._run_structural_phases = MagicMock()
-    spellbook._run_resolution_phases_for_conduit = MagicMock()
+    spell = _owed_spell("a-1")
+    meld, registry, state = _wire_check(conduit_dynamic_lesser, spell)
 
     result = conduit_dynamic_lesser.validate_resolution(refresh_structural=False)
 
-    assert result is resolution_state
-    spellbook._run_structural_phases.assert_not_called()
-    spellbook._run_resolution_phases_for_conduit.assert_called_once_with(
-        conduit_dynamic_normal._id
-    )
+    assert result is state
+    meld._check_for_validation.assert_called_once()
+    assert {call.args for call in registry.get_conduit_resolution_state.call_args_list} == {
+        (conduit_dynamic_normal._id,)}
+
+
+def test_validate_resolution_passes_over_a_class_that_reaches_an_open_late_bind(conduit_normal: Conduit) -> None:
+    """A refusal over another thread's open late bind isn't a failure of the check; any other refusal is."""
+    spell = _owed_spell("a-1")
+    meld, _registry, state = _wire_check(conduit_normal, spell)
+    meld._check_for_validation.side_effect = MeldExecutionError(
+        spell_id="a-1", spell_name="a-1", message="being late-bound", late_bind_open=True)
+
+    assert conduit_normal.validate_resolution() is state
+
+    meld._check_for_validation.side_effect = MeldExecutionError(spell_id="a-1", spell_name="a-1", message="broken")
+    with pytest.raises(MeldExecutionError, match="broken"):
+        conduit_normal.validate_resolution()
 
 
 def test_get_resolution_state_raises_when_lesser_has_no_ward(

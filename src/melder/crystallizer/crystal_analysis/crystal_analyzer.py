@@ -16,14 +16,13 @@ Lane: EPIC-2026-07-09-crystallizer-subsystem-decomposition, story S1.
 
 import ast
 import hashlib
-import importlib.util
 import os
 import site
 import sys
 import threading
 from collections import OrderedDict
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.crystallizer.synthetic_module import SyntheticModule
@@ -36,6 +35,7 @@ from melder.crystallizer.crystal_analysis.module_answer_cache import (
     WorldEntry,
     WorldKey,
 )
+from melder.crystallizer.crystal_analysis.module_finder import ModuleFinder
 from melder.crystallizer.crystal_analysis.physical_source_cache import (
     PhysicalSourceCache,
 )
@@ -74,6 +74,9 @@ from melder.crystallizer.crystal_analysis.strategies.export_surface_strategy imp
 from melder.crystallizer.crystal_analysis.strategies.dependency_view_strategy import (
     DependencyViewStrategy,
 )
+
+if TYPE_CHECKING:
+    from melder.aether.spellbook.bind.installed_packages import InstalledPackages
 
 
 MemoizedModuleFactKey = Tuple[int, str]
@@ -152,6 +155,9 @@ class CrystalAnalyzer(Cleanable):
           preserving historical manifest ordering. Memo hits skip AST work.
         - The analyzer is the only writer of manifest-structural records
           (module targets); strategies write only their own fact channels.
+        - An analysis loads no module (GitHub #537). One that isn't loaded is
+          found by `ModuleFinder` and read from its file, and is recorded as it
+          would be if it were loaded.
         - The default fact-strategy family participates in a shared bounded
           LRU keyed by the analysis-fact schema version and SHA-256 of current
           source text. Explicitly supplied fact strategies bypass that memo
@@ -267,6 +273,7 @@ class CrystalAnalyzer(Cleanable):
             fact_strategies: Optional[Sequence[CrystalFactStrategy]] = None,
             retain_user_sources: bool = False,
             site_package_dependency_descent: bool = True,
+            installed_packages: Optional[InstalledPackages] = None,
     ) -> None:
         """
         Initialize one analyzer with its strategy families.
@@ -327,6 +334,12 @@ class CrystalAnalyzer(Cleanable):
                 provenance-carrying leaves with no source read. The
                 shipped default lives on CrystallizerConfiguration
                 (False) and threads through SpellCrystal.
+            installed_packages:
+                The Aether's, which the default custody chain asks for the
+                package of a site-package module (GitHub #523). It's only
+                handed on, never kept or ended here. None lets that
+                strategy make one of its own. A supplied chain doesn't
+                get it.
 
         Returns:
             None.
@@ -367,7 +380,7 @@ class CrystalAnalyzer(Cleanable):
                     user_source_root_paths,
                     environment_root_paths=environment_root_paths,
                 ),
-                SitePackageCustodyStrategy(site_package_root_paths),
+                SitePackageCustodyStrategy(site_package_root_paths, installed_packages),
                 BinaryUnknownCustodyStrategy(),
             ]
             if fact_strategies is None:
@@ -910,18 +923,21 @@ class CrystalAnalyzer(Cleanable):
         Return the site-root signature taken before a walk that may harvest provenance.
 
         Contract:
-            Provenance is harvested only for a walked site-package node: the root
-            when it is a site package, or any site package with descent on. The
-            signature is taken before the walk, so a site root changing mid-walk
-            makes the kept world miss rather than vouch for older metadata.
+            Only for a world that walks a site-package node: the root when it is
+            a site package, or any site package with descent on. The signature is
+            taken before the walk, so a site root changing mid-walk makes the kept
+            world miss rather than vouch for older metadata. A leaf's package goes
+            with the load of its module, which a kept world checks already. So
+            when a package is upgraded whose module isn't loaded, a kept world
+            still names the version from before (GitHub #530).
 
         Args:
             root_custody:
                 The root module's custody.
 
         Returns:
-            Optional[SiteRootSignature]: The signature, or None when no
-            provenance can be harvested.
+            Optional[SiteRootSignature]: The signature, or None when the world
+            doesn't need one.
         """
         if root_custody.kind != "site_package" and not self._site_package_dependency_descent:
             return None
@@ -1255,6 +1271,8 @@ class CrystalAnalyzer(Cleanable):
             - A non-descending target is an honest leaf (historical
               unknown-target law), recorded unless the same edge's leaf record is
               already the last record under that name in this pass.
+            - An installed module's leaf names its package and the version, too
+              (GitHub #530).
             - A descending target not yet walked is queued with the object, path
               and custody its edge found.
 
@@ -1293,6 +1311,10 @@ class CrystalAnalyzer(Cleanable):
                         ast_from_import_targets={},
                     )
                     last_leaf_records[dependency_name] = edge
+                    if leaf[1] == "site_package":
+                        self._record_package(
+                            result=result, custody=edge[3], module_name=dependency_name, module_path=edge[2],
+                        )
                 continue
             if dependency_name not in visited_module_names:
                 pending.append((dependency_name, dependency_obj, edge[2], edge[3]))
@@ -1410,6 +1432,42 @@ class CrystalAnalyzer(Cleanable):
             return None
         return str(module_file) if module_file else None
 
+    @staticmethod
+    def _record_package(
+            *,
+            result: CrystalAnalysisResult,
+            custody: SourceCustodyStrategy,
+            module_name: str,
+            module_path: Optional[Path],
+    ) -> None:
+        """
+        Record which installed package a module comes from, and in which version.
+
+        Purpose:
+            A saved world says which versions of its packages it ran with. Its walk stops at installed packages by
+            default, so this goes for a module that is only named as well as for one that is read. Until 0.2.8367, only
+            a module that was read got it (GitHub #530).
+
+        Contract:
+            Records nothing for a module that no package has.
+
+        Args:
+            result:
+                Result receiving the package.
+            custody:
+                The site-package strategy that claimed the module.
+            module_name:
+                The module's canonical name.
+            module_path:
+                Its physical path, if available.
+
+        Returns:
+            None.
+        """
+        provenance_payload = custody.harvest_provenance(module_name=module_name, module_path=module_path)
+        if provenance_payload is not None:
+            result.record_distribution_provenance(module_name, provenance_payload)
+
     def _harvest_walked_node(
             self,
             *,
@@ -1470,18 +1528,13 @@ class CrystalAnalyzer(Cleanable):
         # never retention, no config knob (a sealed world must know
         # which dependency versions it was built against).
         if custody.kind == "site_package":
-            provenance_payload = custody.harvest_provenance(
-                module_name=module_name,
-                module_path=module_path,
+            self._record_package(
+                result=result, custody=custody, module_name=module_name, module_path=module_path,
             )
-            if provenance_payload is not None:
-                result.record_distribution_provenance(
-                    module_name,
-                    provenance_payload,
-                )
-        # Finishing slice 2 (2026-07-11): compiled-extension leaves
-        # land their FILE identity (path + bytes sha) in the same
-        # provenance channel - consumers distinguish by keys.
+        # Finishing slice 2 (2026-07-11): a compiled module that is
+        # walked, which is the one that the class comes from, lands its
+        # FILE identity (path + bytes sha) in the same provenance
+        # channel - consumers distinguish by keys.
         elif custody.kind == "unknown":
             binary_payload = custody.harvest_binary_identity(
                 module_name=module_name,
@@ -1769,7 +1822,7 @@ class CrystalAnalyzer(Cleanable):
               freeze only ordered import descriptors and export-name values.
             - Explicit custom fact strategies bypass lookup and publication;
               their behavior is never assumed to be source-pure.
-            - Relative imports and member-submodule find_spec probes remain
+            - Relative imports and the lookup of member submodules remain
               live on memo hits, while plain import names and static exports
               replay from source-derived values.
             - The cache never receives module_obj, module_path, source_text,
@@ -1825,6 +1878,7 @@ class CrystalAnalyzer(Cleanable):
         current_package = self._derive_current_package(
             module_name,
             module_obj,
+            module_path,
         )
         if physical_lane and self._uses_default_fact_strategies:
             cached_sha = PhysicalSourceCache.fingerprint_if_unchanged(
@@ -1969,7 +2023,7 @@ class CrystalAnalyzer(Cleanable):
         Contract:
             Plain imports replay verbatim. From-import bases, relative names,
             and member-submodule probes are resolved again for every analysis,
-            so memoization cannot freeze find_spec or package-context truth.
+            so memoization cannot freeze what is there or the package context.
             A fresh result receives a detached export-surface record.
             Import events retain mixed AST-walk order and have the value-only
             shape (kind, relative level, raw module name, imported-name tuple).
@@ -1977,9 +2031,9 @@ class CrystalAnalyzer(Cleanable):
             Unknown relative bases are skipped exactly as on the cold path.
             Input tuples are never mutated; output lists/dictionaries and the
             export-surface record are newly allocated for the current result.
-            The method never explicitly unloads, destroys, or retains a
-            module. Any import-system side effects come only from the same
-            find_spec probing already used by cold analysis.
+            The method never loads, unloads, destroys, or retains a
+            module: `ModuleFinder` looks the members up, as in a cold
+            analysis.
 
         Args:
             result:
@@ -2041,11 +2095,7 @@ class CrystalAnalyzer(Cleanable):
                     resolved_base,
                     imported_name,
                 )
-                try:
-                    spec = importlib.util.find_spec(candidate_module_name)
-                except Exception:
-                    spec = None
-                if spec is not None:
+                if ModuleFinder.find(candidate_module_name) is not None:
                     flat_import_targets.append(candidate_module_name)
             from_import_targets.setdefault(resolved_base, []).extend(
                 imported_names
@@ -2231,24 +2281,35 @@ class CrystalAnalyzer(Cleanable):
     def _derive_current_package(
             module_name: str,
             module_obj: Optional[Any],
+            module_path: Optional[Path],
     ) -> str:
         """
         Derive the package context for relative import resolution.
 
         Contract:
-            Ports the historical fallback chain: prefer `__package__`;
-            otherwise treat the module as its own package when it has a
-            `__path__` (package modules), else use its parent name.
+            - For a loaded module, the historical fallback chain: prefer
+              `__package__`; otherwise treat the module as its own package
+              when it has a `__path__` (package modules), else use its parent
+              name.
+            - For one that isn't loaded, its file says it: an `__init__.py` is
+              its own package. Until 0.2.8365 the parent's name was taken, so
+              `from .page import Page` in `shop/pdf/__init__.py` meant
+              `shop.page` (GitHub #537).
 
         Args:
             module_name:
                 Canonical module name being parsed.
             module_obj:
                 Live module object when available.
+            module_path:
+                Physical module path when available.
 
         Returns:
             str: Package context (possibly empty for top-level modules).
         """
+        if module_obj is None:
+            is_package = module_path is not None and module_path.name == "__init__.py"
+            return module_name if is_package else module_name.rpartition(".")[0]
         try:
             current_package = module_obj.__package__
         except AttributeError:
@@ -2280,7 +2341,7 @@ class CrystalAnalyzer(Cleanable):
               path when one exists (many have none) and are resolved on
               every call: nothing about them is kept.
             - Non-synthetic modules prefer `__file__` on the live object.
-            - Falls back to `importlib.util.find_spec(...)`.
+            - Falls back to `ModuleFinder.find(...)`, which loads nothing.
             - Returns None for built-in/frozen/pathless modules.
             - A non-synthetic answer is kept in `ModuleAnswerCache` (#331)
               and reused for the same name, the same module object (or none)
@@ -2327,11 +2388,12 @@ class CrystalAnalyzer(Cleanable):
         Compute the physical path backing one module, asking nothing kept.
 
         Contract:
-            The historical resolver, unchanged: a synthetic module's
+            The historical resolver: a synthetic module's
             crystallizer-managed physical path (None when it has no physical
-            copy), else the live object's `__file__` resolved, else the
-            `find_spec(...)` origin resolved, else None for built-in, frozen
-            and pathless modules. Every call resolves (`Path.resolve`).
+            copy), else the live object's `__file__` resolved, else the place
+            where `ModuleFinder` finds it, else None for built-in, frozen
+            and pathless modules. Every call resolves (`Path.resolve`), and none
+            loads a module.
 
         Args:
             module_name:
@@ -2348,7 +2410,7 @@ class CrystalAnalyzer(Cleanable):
                 if isinstance(physical_file_path, str) and physical_file_path:
                     try:
                         return Path(physical_file_path).resolve()
-                    except Exception:
+                    except (OSError, RuntimeError, ValueError):
                         return Path(physical_file_path)
                 return None
             try:
@@ -2363,12 +2425,10 @@ class CrystalAnalyzer(Cleanable):
                         if path.is_absolute() or path.exists()
                         else path
                     )
-                except Exception:
-                    pass
-        try:
-            spec = importlib.util.find_spec(module_name)
-        except Exception:
-            spec = None
+                except (OSError, RuntimeError, TypeError, ValueError):
+                    # Whatever this module calls its file, it isn't one. Its name can still lead to it.
+                    module_file = None
+        spec = ModuleFinder.find(module_name)
         if spec is None:
             return None
         try:
@@ -2379,7 +2439,7 @@ class CrystalAnalyzer(Cleanable):
             return None
         try:
             return Path(origin).resolve()
-        except Exception:
+        except (OSError, RuntimeError, TypeError, ValueError):
             return None
 
     @staticmethod

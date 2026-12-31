@@ -1,18 +1,18 @@
 """
 Unit contracts for the structural snapshot capture seam.
 
-Every value the seam writes is address-free: type references are (module, qualname) rows, the world
-stamp is a digest over the sorted `<spell_id>=<binding_hash>` entries and the posture name, and the
+Every value the seam writes is address-free: the world stamp is a digest over the sorted
+`<spell_id>=<binding_hash>=<meaning of its parameters>` entries and the posture name, and the
 payload rows hold spell ids and enum names only. A spell's binding hash (S2) sits in its key beside its
 spell_id (payload format 2), so a payload captured for one binding is never replayed for another; since format 3
-(patch hidden_provider_2026_11_07) a socket row also carries the descriptor's hidden-candidate fields. The
+(patch hidden_provider_2026_11_07) a socket row also carries the descriptor's hidden-candidate fields. Since format 4
+(GitHub #464) what the parameters mean is in the stamp alone, and no longer in the key. The
 stubs here mirror the shapes the seam borrows (requirements, profile, registry).
 """
 
 import hashlib
 import logging
 import marshal
-import typing
 from enum import Enum, auto
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -25,9 +25,6 @@ from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change
 )
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
 from melder.aether.spellbook.spell_compiler.dag.socket_kind import SocketKind
-from melder.aether.spellbook.spell_compiler.spell_requirements_finder.parameter_di_shape import (
-    ParameterDIShape,
-)
 from melder.aether.spellbook.spell_compiler.structural_snapshot.structural_snapshot import (
     StructuralSnapshot,
 )
@@ -55,42 +52,13 @@ class _CustomEq:
     __hash__ = object.__hash__
 
 
-class _Parameter:
-    """Stub of one bind-time parameter row."""
-
-    __slots__ = ("di_shape", "annotation", "collection_element_annotation", "spellmap_default")
-
-    def __init__(
-            self,
-            di_shape: ParameterDIShape,
-            annotation: Any = None,
-            collection_element_annotation: Any = None,
-            spellmap_default: Any = None,
-    ) -> None:
-        self.di_shape = di_shape
-        self.annotation = annotation
-        self.collection_element_annotation = collection_element_annotation
-        self.spellmap_default = spellmap_default
-
-
-class _SpellMap:
-    """Stub of a SpellMap default."""
-
-    __slots__ = ("spell", "spellframe", "binding_name")
-
-    def __init__(self, spell: Any = None, spellframe: Any = None, binding_name: Optional[str] = None) -> None:
-        self.spell = spell
-        self.spellframe = spellframe
-        self.binding_name = binding_name
-
-
 class _Requirements:
     """Stub of the phase-1 requirements a profile holds."""
 
-    __slots__ = ("parameters", "cleaned", "spell_id")
+    __slots__ = ("meaning", "cleaned", "spell_id")
 
-    def __init__(self, parameters: List[_Parameter], spell_id: str, cleaned: bool = False) -> None:
-        self.parameters = parameters
+    def __init__(self, spell_id: str, meaning: str = "", cleaned: bool = False) -> None:
+        self.meaning = meaning
         self.cleaned = cleaned
         self.spell_id = spell_id
 
@@ -251,54 +219,6 @@ def _binding_hash(spell_id: str) -> str:
 
 
 # --------------------------------------------------------------------------- #
-# type_refs / annotation_refs
-# --------------------------------------------------------------------------- #
-
-@pytest.mark.parametrize(
-    "value, expected",
-    [
-        pytest.param(None, [("none", "None")], id="none"),
-        pytest.param("Engine", [("str", "Engine")], id="string"),
-        pytest.param(typing.ForwardRef("Car"), [("forward_ref", "Car")], id="forward-ref"),
-        pytest.param(_Alpha, [(__name__, "_Alpha")], id="class"),
-        pytest.param(Optional[_Alpha], [(__name__, "_Alpha")], id="optional"),
-        pytest.param(typing.Union[_Alpha, _Beta], [(__name__, "_Alpha"), (__name__, "_Beta")], id="union"),
-        pytest.param(_Alpha | None, [(__name__, "_Alpha")], id="pep604-optional"),
-        pytest.param(typing.List[_Alpha], [("typing", repr(typing.List[_Alpha]))], id="typing-generic"),
-        pytest.param(list[_Alpha], [("typing", repr(list[_Alpha]))], id="builtin-generic"),
-        pytest.param(_Beta(), [("object", f"{__name__}._Beta")], id="instance"),
-    ],
-)
-def test_type_refs_render_address_free_rows(value: Any, expected: List[Tuple[str, str]]) -> None:
-    """Each annotation-like value renders to (kind|module, name) rows without object addresses."""
-    rows = StructuralSnapshot.type_refs(value)
-    assert rows == expected
-    assert all("0x" not in text for _kind, text in rows)
-
-
-def test_annotation_refs_collect_sorted_unique_rows_per_shape() -> None:
-    """SINGLE/COLLECTION/SPELLMAP contribute; PLAIN and SPELL_CONTRACT do not; rows are sorted and unique."""
-    requirements = _Requirements(
-        [
-            _Parameter(ParameterDIShape.SINGLE_BY_ANNOTATION, annotation=_Beta),
-            _Parameter(ParameterDIShape.COLLECTION_BY_ANNOTATION, annotation=list[_Alpha],
-                       collection_element_annotation=_Alpha),
-            _Parameter(ParameterDIShape.COLLECTION_BY_ANNOTATION, annotation=_Beta),
-            _Parameter(ParameterDIShape.SPELLMAP_DEFAULT,
-                       spellmap_default=_SpellMap(spell=_Alpha, spellframe=_Beta, binding_name="svc")),
-            _Parameter(ParameterDIShape.SPELLMAP_DEFAULT, spellmap_default=_SpellMap()),
-            _Parameter(ParameterDIShape.SPELLMAP_DEFAULT, spellmap_default=None),
-            _Parameter(ParameterDIShape.PLAIN, annotation=int),
-            _Parameter(ParameterDIShape.SPELL_CONTRACT, annotation=_Alpha),
-        ],
-        _sid("consumer"),
-    )
-    rows = StructuralSnapshot.annotation_refs(requirements)
-    assert rows == sorted({(__name__, "_Alpha"), (__name__, "_Beta"), ("binding_name", "svc"), ("binding_name", "")})
-    assert rows == sorted(rows)
-
-
-# --------------------------------------------------------------------------- #
 # bind_time_requirements / structural_key
 # --------------------------------------------------------------------------- #
 
@@ -306,8 +226,8 @@ def test_annotation_refs_collect_sorted_unique_rows_per_shape() -> None:
     "make_spell",
     [
         pytest.param(lambda: _Spell(_sid("s")), id="no-profile"),
-        pytest.param(lambda: _Spell(_sid("s"), requirements=_Requirements([], _sid("s"), cleaned=True)), id="cleaned"),
-        pytest.param(lambda: _Spell(_sid("s"), requirements=_Requirements([], _sid("other"))), id="foreign-id"),
+        pytest.param(lambda: _Spell(_sid("s"), requirements=_Requirements(_sid("s"), cleaned=True)), id="cleaned"),
+        pytest.param(lambda: _Spell(_sid("s"), requirements=_Requirements(_sid("other"))), id="foreign-id"),
     ],
 )
 def test_bind_time_requirements_borrow_rule_rejects_unusable_profiles(make_spell: Any) -> None:
@@ -326,28 +246,27 @@ def test_bind_time_requirements_tolerates_missing_profile_links() -> None:
     assert StructuralSnapshot.bind_time_requirements(spell) is None
 
 
-def test_structural_key_holds_format_id_and_sorted_refs() -> None:
+def test_structural_key_holds_format_id_and_binding_hash() -> None:
     """
-    The key is value-only: format 3, the spell id, its binding hash and the sorted annotation refs.
+    The key is value-only: format 4, the spell id and its binding hash.
 
-    Format 3 (patch hidden_provider_2026_11_07): socket rows carry the descriptor's hidden-candidate fields, so a
-    format-2 payload - written before them - never replays.
+    Format 4 (GitHub #464): what the parameters mean is in the world stamp, so a format-3 payload - whose stamp didn't
+    know it - never replays.
     """
-    requirements = _Requirements([_Parameter(ParameterDIShape.SINGLE_BY_ANNOTATION, annotation=_Alpha)], _sid("s"))
+    requirements = _Requirements(_sid("s"), meaning="alpha:SINGLE_BY_ANNOTATION:shop.Alpha")
     spell = _Spell(_sid("s"), requirements=requirements)
     assert StructuralSnapshot.bind_time_requirements(spell) is requirements
-    assert StructuralSnapshot.PAYLOAD_FORMAT == 3
+    assert StructuralSnapshot.PAYLOAD_FORMAT == 4
     assert StructuralSnapshot.structural_key(spell) == {
         "format": StructuralSnapshot.PAYLOAD_FORMAT,
         "spell_id": _sid("s"),
         "binding_hash": _binding_hash(_sid("s")),
-        "annotation_refs": [(__name__, "_Alpha")],
     }
 
 
 def test_structural_key_follows_the_binding_hash_under_one_spell_id() -> None:
     """One spell_id bound two ways keys two payloads, so neither is replayed for the other binding."""
-    requirements = _Requirements([], _sid("s"))
+    requirements = _Requirements(_sid("s"))
     first = _Spell(_sid("s"), requirements=requirements, binding_hash=_sid("unique binding"))
     second = _Spell(_sid("s"), requirements=requirements, binding_hash=_sid("many binding"))
     first_key = StructuralSnapshot.structural_key(first)
@@ -409,6 +328,32 @@ def test_world_stamp_moves_with_a_binding_change_under_one_spell_id() -> None:
     assert StructuralSnapshot.world_stamp(relent) != StructuralSnapshot.world_stamp(lent)
 
 
+def _asking(spell_id: str, meaning: str) -> _Spell:
+    """A stub spell whose parameters mean this."""
+    return _Spell(spell_id, requirements=_Requirements(spell_id, meaning=meaning))
+
+
+def test_world_stamp_moves_when_a_parameter_means_something_else() -> None:
+    """One spell_id with one binding whose parameters ask for something else is another world, borrowed or not."""
+    a, b = _sid("a"), _sid("b")
+    stamp = StructuralSnapshot.world_stamp(_Spellbook({a: _asking(a, "storage:shop.First")}))
+    assert StructuralSnapshot.world_stamp(_Spellbook({a: _asking(a, "storage:shop.First")})) == stamp
+    assert StructuralSnapshot.world_stamp(_Spellbook({a: _asking(a, "storage:shop.Second")})) != stamp
+    lent = _Spellbook({a: _Spell(a)})
+    lent._contracted_spells = {"conduit": {"idx": _asking(b, "storage:shop.First")}}
+    relent = _Spellbook({a: _Spell(a)})
+    relent._contracted_spells = {"conduit": {"idx": _asking(b, "storage:shop.Second")}}
+    assert StructuralSnapshot.world_stamp(relent) != StructuralSnapshot.world_stamp(lent)
+
+
+def test_world_stamp_tells_which_spell_a_meaning_belongs_to() -> None:
+    """Two spells that swap what their parameters mean are another world."""
+    a, b = _sid("a"), _sid("b")
+    first = _Spellbook({a: _asking(a, "storage:shop.First"), b: _asking(b, "storage:shop.Second")})
+    swapped = _Spellbook({a: _asking(a, "storage:shop.Second"), b: _asking(b, "storage:shop.First")})
+    assert StructuralSnapshot.world_stamp(first) != StructuralSnapshot.world_stamp(swapped)
+
+
 def test_pool_replayable_follows_the_phase3_eq_safety_rule() -> None:
     """Plain classes, strings and default-eq instances replay; a custom __eq__ on a bound object or frame does not."""
     a, b = _sid("a"), _sid("b")
@@ -429,9 +374,9 @@ def test_pool_replayable_follows_the_phase3_eq_safety_rule() -> None:
 def _consumer_world() -> Tuple[_Spellbook, _Spell, str, str]:
     """Book with a provider and a consumer whose registry state and topology are populated."""
     provider_id, consumer_id = _sid("provider"), _sid("consumer")
-    requirements = _Requirements([_Parameter(ParameterDIShape.SINGLE_BY_ANNOTATION, annotation=_Alpha)], consumer_id)
+    requirements = _Requirements(consumer_id, meaning="alpha:SINGLE_BY_ANNOTATION:shop.Alpha")
     consumer = _Spell(consumer_id, requirements=requirements, index_id="idx-consumer", dependencies=[provider_id])
-    provider = _Spell(provider_id, requirements=_Requirements([], provider_id), index_id="idx-provider")
+    provider = _Spell(provider_id, requirements=_Requirements(provider_id), index_id="idx-provider")
     book = _Spellbook({provider_id: provider, consumer_id: consumer})
     book._spells = {"idx-provider": provider, "idx-consumer": consumer}
     registry = book._spell_system_states
@@ -454,10 +399,7 @@ def test_build_payload_renders_phase3_and_phase4_rows_from_durable_state() -> No
     book, consumer, provider_id, consumer_id = _consumer_world()
     payload = StructuralSnapshot.build_payload(consumer, book._spell_system_states, world_stamp="stamp", replayable=True)
     assert payload == {
-        "key": {
-            "format": 3, "spell_id": consumer_id, "binding_hash": _binding_hash(consumer_id),
-            "annotation_refs": [(__name__, "_Alpha")],
-        },
+        "key": {"format": 4, "spell_id": consumer_id, "binding_hash": _binding_hash(consumer_id)},
         "world_stamp": "stamp",
         "replayable": True,
         "phase3": {
@@ -584,12 +526,9 @@ def test_capture_marks_every_payload_non_replayable_for_an_eq_risky_pool(tmp_pat
 # --------------------------------------------------------------------------- #
 
 def _good_payload(spell_id: str) -> Dict[str, Any]:
-    """A format-3 payload whose one socket row carries every descriptor field, the two hidden-candidate fields too."""
+    """A format-4 payload whose one socket row carries every descriptor field, the two hidden-candidate fields too."""
     return {
-        "key": {
-            "format": 3, "spell_id": spell_id, "binding_hash": _binding_hash(spell_id),
-            "annotation_refs": [("m", "T")],
-        },
+        "key": {"format": 4, "spell_id": spell_id, "binding_hash": _binding_hash(spell_id)},
         "world_stamp": "stamp",
         "replayable": True,
         "phase3": {
@@ -617,9 +556,8 @@ def _mutate(payload: Dict[str, Any], path: Tuple[Any, ...], value: Any) -> Dict[
 @pytest.mark.parametrize(
     "path, value",
     [
-        pytest.param(("key", "format"), 1, id="format"),
+        pytest.param(("key", "format"), 3, id="format"),
         pytest.param(("key", "spell_id"), _sid("other"), id="foreign-id"),
-        pytest.param(("key", "annotation_refs"), None, id="refs-not-list"),
         pytest.param(("world_stamp",), 7, id="stamp-not-str"),
         pytest.param(("replayable",), "yes", id="replayable-not-bool"),
         pytest.param(("phase3", "dependency_ids"), ("a",), id="deps-not-list"),
@@ -662,7 +600,7 @@ def test_payload_well_formed_rejects_non_dict_shapes() -> None:
     assert StructuralSnapshot.payload_well_formed([], spell_id) is False
     assert StructuralSnapshot.payload_well_formed({"key": None}, spell_id) is False
     no_sections = {
-        "key": {"format": 3, "spell_id": spell_id, "binding_hash": _binding_hash(spell_id), "annotation_refs": []},
+        "key": {"format": 4, "spell_id": spell_id, "binding_hash": _binding_hash(spell_id)},
         "world_stamp": "s", "replayable": True, "phase3": None, "phase4": {},
     }
     assert StructuralSnapshot.payload_well_formed(no_sections, spell_id) is False
@@ -740,7 +678,10 @@ def test_classify_reports_full_hit_after_a_capture_of_the_same_world(tmp_path: P
 
 
 def test_classify_misses_on_stamp_key_replayability_or_index(tmp_path: Path) -> None:
-    """Each hit condition is necessary: world stamp, key (its binding hash too), replayable, live key, index."""
+    """
+    Each hit condition is necessary: world stamp (what a parameter means is in it), key (its binding hash too),
+    replayable, live key, index.
+    """
     book, consumer, provider_id, consumer_id = _consumer_world()
     caching_system = _make_caching_system(tmp_path)
     try:
@@ -754,9 +695,6 @@ def test_classify_misses_on_stamp_key_replayability_or_index(tmp_path: Path) -> 
         caching_system.upsert_structural_payload(consumer_id, _mutate(consumer_payload, ("replayable",), False))
         assert StructuralSnapshot.classify(book, caching_system)["misses"] == {consumer_id}
 
-        caching_system.upsert_structural_payload(consumer_id, _mutate(consumer_payload, ("key", "annotation_refs"), [("m", "Other")]))
-        assert StructuralSnapshot.classify(book, caching_system)["misses"] == {consumer_id}
-
         rebound = _mutate(consumer_payload, ("key", "binding_hash"), _sid("another binding"))
         caching_system.upsert_structural_payload(consumer_id, rebound)
         assert StructuralSnapshot.classify(book, caching_system)["misses"] == {consumer_id}
@@ -768,6 +706,12 @@ def test_classify_misses_on_stamp_key_replayability_or_index(tmp_path: Path) -> 
         consumer.spell_index = None
         assert StructuralSnapshot.classify(book, caching_system)["misses"] == {consumer_id}
         consumer.spell_index = index
+
+        requirements = consumer.profile.resolution_profile.requirements
+        meaning, requirements.meaning = requirements.meaning, "alpha:SINGLE_BY_ANNOTATION:shop.Beta"
+        assert StructuralSnapshot.classify(book, caching_system)["misses"] == {provider_id, consumer_id}
+        requirements.meaning = meaning
+        assert StructuralSnapshot.classify(book, caching_system)["structural_path"] == "full_hit"
 
         book._spell_id_pool[_sid("newcomer")] = _Spell(_sid("newcomer"))
         state = StructuralSnapshot.classify(book, caching_system)

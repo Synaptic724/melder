@@ -501,7 +501,7 @@ class CodegenSystem(Cleanable):
             CodegenNamespaceConfiguration: Default namespace configuration.
         """
         imports_enabled = False
-        allowed_import_module_roots: Tuple[str, ...] = tuple()
+        allowed_import_module_roots: Optional[Tuple[str, ...]] = tuple()
         denied_import_module_roots: Tuple[str, ...] = tuple()
         # No projection means the safe posture: imports are off, so `__import__`
         # is denied with everything the safe profile denies.

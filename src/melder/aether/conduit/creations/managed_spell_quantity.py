@@ -38,8 +38,9 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
           base pool's no stretch headroom, settle 1800 s, decay 10% per 600 s. A baseline equal to the limit (a
           limit of 20 or less by default) is a fixed-capacity pool: a return above the limit evicts the oldest idle
           object, and the other four settings have nothing to act on.
-        - limited_quantity and queue: `baseline_idle = max_idle = limit`. Idle objects never outnumber the count,
-          which never exceeds the limit, so nothing is ever evicted.
+        - limited_quantity and queue: `baseline_idle = max_idle = limit`. Idle objects outnumber the count only after
+          an object that was built with an `override` has come back. What is above the limit is then evicted, the
+          oldest first.
 
     Contract:
         - Built only by `Creations.ensure_managed_quantity(spell)`: one pool per (root store, managed version).
@@ -47,9 +48,12 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
           again under the spell_id with another mode, limit, timeout, reset names or retention settings meets this
           pool, which takes the new settings and keeps every object alive and counted (`_rebind_spell`).
         - The pool never constructs (`create_object` and `acquire` refuse): the plan builds, after `reserve()`.
-        - `count` is the number of objects built and alive, idle plus out. Only `reserve()` raises it (under the
-          lock, after the mode's check); a destroy or an abandoned build lowers it, never below 0.
-        - limited_quantity and queue: `count <= limit` at every moment.
+        - `count` is the number of objects built and alive, idle plus out, without those that were built with an
+          `override`. Only `reserve()` raises it (under the lock, after the mode's check). A destroy lowers it, never
+          below the number of idle objects, and an abandoned build lowers it, never below 0.
+        - limited_quantity and queue: `count <= limit` at every moment. Once an object that was built with an
+          `override` is back, the pool can lend out more than its limit one time. When those come back, the surplus
+          is closed, and the limit holds again (D75).
         - No reference to an object that is out is kept (owner: "we don't care about identity"): only `id(obj)`
           keys a children record, so a release is trusted, never checked, and a stray object is simply pooled.
         - Disposal (the Spell's `disposal_method_names`, then the object's recorded children, newest first) runs
@@ -70,7 +74,7 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
         - `_spell`: the Spell, borrowed (never cleaned here); `ReleaseManagedSpell`'s cold resolver reads it through
           `_spell_unless_cleaned` (S4).
         - `_managed_class`: the bound class (`spell.spell`), the key `ReleaseManagedSpell` routes releases by;
-          re-captured when a rebind re-points the pool, and kept after cleanup.
+          re-captured when a rebind re-points the pool, and let go of at cleanup.
 
     Threading:
         - The warm lease (`_idle.pop()` in the plan) and a resetless release below the baseline take no lock:
@@ -85,10 +89,12 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
         Cleaned by the owning store's cleanup (root teardown), by an extract that gives it up for good, or by a
         restore that replaces it. `cleanup()` is idempotent and one-way. Objects out stay their holders'; a release
         after teardown raises. Teardown detaches the idle objects and the children maps (swapping in empty ones)
-        and deletes the borrowed Spell under the lock; every other field (the class key included) stays as a
-        documented tombstone, because an emitted plan,
+        and deletes the borrowed Spell and the managed class under the lock, so that a lease or a plan that still
+        holds the pool doesn't keep them alive (0.2.8355, GitHub #491; until then the class stayed). The fields
+        that hold plain values stay as documented tombstones, because an emitted plan,
         a queue waiter, a release or a trim racing the teardown must reach the torn-down `RuntimeError`, not an
-        `AttributeError` (the base pool keeps all of its fields for the same reason).
+        `AttributeError` (the base pool keeps all of its fields for the same reason). The disposal names stay as
+        the pool's own copy: an object that was being built meanwhile is disposed with them (`adopt`).
 
     Registration:
         MELDER KERNEL - guarded. Constructed only by `Creations`; never user-instantiated and never bindable.
@@ -218,8 +224,9 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
             - Outside the lock, in order: each idle object, newest first, with its recorded children (newest
               first); then the records of objects still out (newest record first) - the children die with the
               scope, the objects stay their holders'; then the orphaned records.
-            - Deletes the borrowed Spell while it holds the lock, so `_spell_unless_cleaned` never meets a half-retired
-              pool; the other fields, the class key included, stay as documented tombstones (class docstring).
+            - Deletes the borrowed Spell and the managed class while it holds the lock, so `_spell_unless_cleaned` and
+              `managed_class` never meet a half-retired pool, and swaps the Spell's list of disposal names for a copy;
+              the fields that hold plain values stay as documented tombstones (class docstring).
 
         Raises:
             ExceptionGroup:
@@ -251,8 +258,11 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
             orphaned_children = self._orphaned_children
             self._children_by_object = {}
             self._orphaned_children = []
-            # Under the lock: `_spell_unless_cleaned` reads the cleaned flag and the Spell under it.
+            # Under the lock: `_spell_unless_cleaned` and `managed_class` read the cleaned flag and the field under it.
             del self._spell
+            del self._managed_class
+            # The Spell's own list until now. `adopt` still needs the names, for an object that is being built.
+            self._disposal_method_names = list(self._disposal_method_names)
             condition.notify_all()
 
         failures: List[Exception] = []
@@ -317,12 +327,22 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
 
         Contract:
             The class the managed spell binds (`spell.spell`); every object the pool holds is of exactly this class.
-            Re-captured when a rebind re-points the pool at another Spell object. Readable after cleanup.
+            Re-captured when a rebind re-points the pool at another Spell object. The registry keeps its own key, so
+            nothing needs the class once the pool is cleaned, and the pool lets go of it then.
+
+        Raises:
+            RuntimeError: If the pool was torn down.
+
+        Threading:
+            Reads the cleaned flag and the class under `_lock`, as `cleanup()` writes them.
 
         Returns:
             type: The managed class.
         """
-        return self._managed_class
+        with self._lock:
+            if self._cleaned:
+                raise self._torn_down_error("it manages no class any more.")
+            return self._managed_class
 
     @property
     def spell_id(self) -> str:
@@ -617,6 +637,44 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
         if len(idle) > self._baseline_idle:
             self._rebalance_after_return()
 
+    def let_go_of_idle(self) -> None:
+        """
+        Drop the idle objects undisposed, and make room for new ones.
+
+        Purpose:
+            The managed class takes something through a SpellContract, and what it takes has changed. The idle objects
+            were built on the old one, so no lease may get them any more (D48, GitHub #404).
+
+        Contract:
+            - Drops every idle object without its disposal methods, and frees its place: `count` goes down by one for
+              each, and every queue waiter is woken.
+            - The disposal-bearing `many` children built for such an object stay with the pool, which disposes them at
+              its teardown, as it does for an object that was dropped while it was out. They belong to the pool, and
+              nobody else would ever end them.
+            - An object that is out isn't touched, because the pool doesn't know who has it (D43). It comes back like
+              any other.
+            - Finds nothing to drop in a pool that is torn down already.
+
+        Threading:
+            Runs under `_condition`, and runs no user code. A lease can take an idle object at the same moment without
+            the lock: then that lease has it, and it isn't dropped.
+
+        Returns:
+            None.
+        """
+        with self._condition:
+            while True:
+                try:
+                    obj = self._idle.popleft()
+                except IndexError:
+                    break
+                children = self._children_by_object.pop(id(obj), None)
+                if children is not None:
+                    self._orphaned_children.append(children)
+                if self._count > 0:
+                    self._count -= 1
+            self._condition.notify_all()
+
     def release(self, obj: object) -> None:
         """
         Release one object; the base pool's verb, identical to `put_back`.
@@ -723,8 +781,8 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
 
         Contract:
             - Runs the Spell's disposal methods in order, outside every lock; then, under `_condition`, removes the
-              object's children record, takes `count` down by one (never below 0) and wakes one queue waiter;
-              then disposes those children newest first, outside the lock.
+              object's children record, takes `count` down by one (never below the number of idle objects) and wakes
+              one queue waiter; then disposes those children newest first, outside the lock.
             - Every method of every object runs even after one fails.
 
         Args:
@@ -750,7 +808,10 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
         Destroy one object and return its disposal failures instead of raising them.
 
         Contract:
-            As `destroy_object`; the caller decides how to raise the failures.
+            - As `destroy_object`; the caller decides how to raise the failures.
+            - The count goes down only while it is above the number of idle objects. An object that was built with an
+              `override` was never counted, so closing the surplus that it leaves behind must not take off an ordinary
+              one (0.2.8363, GitHub #459, D75). Until then, each such object raised the pool's limit by one for good.
 
         Args:
             obj: The object to destroy.
@@ -762,7 +823,7 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
         condition = self._condition
         with condition:
             children = self._children_by_object.pop(id(obj), None)
-            if self._count > 0:
+            if self._count > len(self._idle):
                 self._count -= 1
             condition.notify()
         if children:
@@ -947,8 +1008,8 @@ class ManagedSpellQuantity(AbstractElasticPool[Any]):
             - elastic: each of the Spell's five retention settings where the binding set it, else its default -
               baseline min(`_ELASTIC_BASELINE_IDLE`, limit), and for stretch, settle, decay percent and decay
               interval the class defaults inherited from the base pool (0.2.8322, GitHub #351).
-            - limited_quantity and queue: baseline = limit (their idle objects never outnumber the count), and
-              the base pool's defaults for the other four, which a fixed-capacity pool never reads.
+            - limited_quantity and queue: baseline = limit (only what an `override` leaves behind can be above it),
+              and the base pool's defaults for the other four, which a fixed-capacity pool never reads.
             - Reads the Spell's settings once; Bind has validated them (baseline within the limit, each window
               and percent in range), so nothing is checked here.
 

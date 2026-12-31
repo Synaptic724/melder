@@ -4,6 +4,7 @@
 > **Source pin:** `Synaptic724/melder`, commit `9c3ca5ff527903f5cb83f0b7ff8ad7033abb0ef9` (`prod`).  
 > **Evidence:** operational sections of `src_architecture.md` and `src_components.md`, checked against public implementation and executable-example source. **Source-reviewed and Python-syntax-checked; not runtime-tested here.** This environment has Python 3.13 and blocked repository/package downloads; source was read through connected GitHub access, not a completed local clone. Matching version labels do not establish wheel/source byte equivalence. [A], [C], [V]  
 > **Updated 2026-11-09** for 0.2.8301 in §3, §4, §5, §13, §14, §15 and §16, checked against the current `src_architecture.md` and the public signatures in source; the §13 recipe was re-run on 3.14t with the GIL off and on. The rest is as reviewed above.
+> **Updated 2026-12-29** for 0.2.8356 in §14: each checkpoint holds the whole recorded world.
 
 ## 0. Read first — the operating contract
 
@@ -119,7 +120,7 @@ finally:
 | `handlers: list[HandlerProtocol]` | Collection DI over matching providers; do not invent an ordering guarantee. |
 | `store = md.SpellContract(spellframe=StoreProtocol, binding_name="primary")` | Intentional late socket, for a dynamic world; wire provider/link/grant before using it. |
 
-`SpellMap` / `SpellContract` require at least `spell` or `spellframe`. Protocol-as-category checks are limited to directly declared public members/presence/callability; they are **not complete signature, inherited-member, or field conformance proofs**. Test the actual interface behavior. [C: DI Descriptors / Binding][C]
+`SpellMap` / `SpellContract` require at least `spell` or `spellframe`. Protocol-as-category checks are limited to the presence and callability of public members, the parent Protocols' included; they are **not complete signature or field conformance proofs**. Test the actual interface behavior. [C: DI Descriptors / Binding][C]
 
 ### Native capability versus staging
 
@@ -262,6 +263,16 @@ assert owner.meld("ClusterBus") is member.meld("ClusterBus")
 
 Link first; elect the owner/leader before additional members join. A cluster name without the links/leader is not working shared storage. [CLUSTER]
 
+A cluster shares by SpellIndex unless made with `create_cluster(name, share_by="spell_ids")`. What it shares by itself
+carries new versions, later binds, blocks and transfers in either setting. A spell shared by hand with
+`add_and_share_spell` follows its index too, or stays on the version shared under spell ids.
+`remove_and_strip_spell` takes the whole share back.
+
+`create_cluster(name, share_everything=True)` needs neither links nor marked spells: a join links the members and
+shares everything each one owns, later binds too, and a leave takes it back. A borrowed second provider for a parameter
+that names none makes that class's next meld raise until it names one with a `SpellMap`. To keep a spell in, block it;
+`add_and_share_spell` and `remove_and_strip_spell` are refused there.
+
 ## 8. Bootstrap order and configuration ownership
 
 For a recorded, agent-enabled world, configure in this order:
@@ -356,7 +367,7 @@ conduit_view = viewer.get_view_conduit(frame_name=FRAME)
 spell_view = viewer.get_view_spell(frame_name=FRAME)
 ```
 
-Frame-local viewer operations require an explicit frame; `get_view_multiframe()` is host-scoped. The helpers read current Rift projection truth, **not necessarily all newly published runtime IDs**. An empty view can mean unattached, unauthorized, unpublished, or not-yet-live—not that the application has no definitions. Ask the viewer's missing-surface/description APIs through its advertised surface before escalating. [VIEWER], [C]
+Frame-local viewer operations require an explicit frame; `get_view_multiframe()` is host-scoped. The helpers read what is published now, under the room's rules: a room is live, and needs no refresh. An empty view can mean unattached, unauthorized, unpublished, or not-yet-live—not that the application has no definitions. Ask the viewer's missing-surface/description APIs through its advertised surface before escalating. [VIEWER], [C]
 
 **When supported and authorized**, acquire a normal root through the command boundary:
 
@@ -368,11 +379,10 @@ That raw handle is meaningful authority; use it only for the host-approved task.
 
 ```python
 job = commands.create_lesser_conduit(root_handle.id, frame_name=FRAME, name="job-42")
-rift.refresh_runtime_projections(frame_names=(FRAME,))  # outside the creation command
 assert commands.get_conduit_by_name("job-42", frame_name=FRAME) is job
 ```
 
-New/deleted IDs require explicit projection refresh. Same-ID named pool reuse replaces descriptor values and can retain already-compiled membership; reacquire/verify the current name and ownership. Never assume descriptor and Cloud reads form one atomic snapshot. [NAMED]
+New and deleted IDs show at the next call. Same-ID named pool reuse replaces descriptor values; reacquire/verify the current name and ownership. Never assume descriptor and Cloud reads form one atomic snapshot. [NAMED]
 
 **Workstation:** store only approved handles. `bind_object(name, value)` does not register a Spell. `set_target(name)` selects a handle; `call_target(...)` requires a callable target. For a method, keep the method handle alive or use the discovered method-binding surface—not `call_target()` on an arbitrary service instance. Strong bindings retain objects; weak bindings can disappear. `workstation.cleanup()` drops its bindings, **not the lifetime of the underlying objects**. [C: Workstation][C]
 
@@ -538,12 +548,16 @@ if checkpoint_id not in recorder.list_cached_checkpoint_ids():
     raise RuntimeError("Required checkpoint is not present in the local cache")
 ```
 
-**A successful local flush does not prove remote receipt.** Default remote handling is lenient; use your persistence handler's independent acknowledgment/verification. Local cache is FIFO-bounded; another flush may evict older data. Preserve and verify the required **chain**, not just one latest ID. Profiles partition recording windows; changing the active profile does not copy previous content, and checkpoint ID listing is a process-wide ledger read. [RESTORE], [CACHE], [PERSIST]
+**A successful local flush does not prove remote receipt.** Default remote handling is lenient; use your persistence handler's independent acknowledgment/verification. Local cache is FIFO-bounded; another flush may evict older data. Each checkpoint holds the **whole recorded world**, so one ID is enough for a load (0.2.8356). Only those that an older Melder has saved also need the ones before them: reload the whole profile for these. Profiles partition recording windows; changing the active profile does not copy previous content, and checkpoint ID listing is a process-wide ledger read. [RESTORE], [CACHE], [PERSIST]
 
-**Controlled replay:** quiesce application work and ordinary lesser/SpellSpace acquisition/cleanup; retire conflicting live roots only with host authorization. Keep the recorder alive for in-memory replay, or configure storage and reload the complete required chain after a process restart. Do not unconditionally destroy a production world just because load reports a collision.
+**Load with the Python version that saved it.** Moving a saved world to another Python version, such as 3.14 to 3.15, isn't supported for now: spell IDs include the version, and a saved research history keeps the old ones. Melder doesn't refuse such a load.
+
+**A load never builds over something that is there** (0.2.8359). It refuses with a `RuntimeError` before it builds anything, names each thing in the way, and says how to clear it: a live frame of a saved name (also an empty one), a taken conduit or cluster name, a class that is already bound, a module with other code, or an active Nexus or MutationResearch that the checkpoint also holds. So a checkpoint with a Nexus cannot be loaded from inside a room, because the room needs its Nexus active; a saved piece (`restore_formation`) can. A load that fails halfway takes back everything it has built. [RESTORE]
+
+**Controlled replay:** quiesce application work and ordinary lesser/SpellSpace acquisition/cleanup; retire conflicting live roots, and their frames, only with host authorization. Keep the recorder alive for in-memory replay, or configure storage and reload the checkpoint after a process restart. Do not unconditionally destroy a production world just because load reports a collision.
 
 ```python
-# PRECONDITION: authorized, quiescent target; required record chain already loaded.
+# PRECONDITION: authorized, quiescent target; the checkpoint is in this process's ledger.
 report = recorder.load_checkpoint(checkpoint_id)
 if report.get("status") != "complete":
     raise RuntimeError(f"Restore not complete: {report}")

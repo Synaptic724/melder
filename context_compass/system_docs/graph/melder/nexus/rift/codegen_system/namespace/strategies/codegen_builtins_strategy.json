@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/rift/codegen_system/namespace/strategies/codegen_builtins_strategy.py",
- "source_sha256": "3d7d17340188237311295ed6677726a957c57cf9489c2b0d24f118840ba0e574",
+ "source_sha256": "d3be80b3d0afa9d7a4400f536260f5053c91df018495f79b1582fd5657c7fab0",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.rift.codegen_system.namespace.strategies.codegen_builtins_strategy": {
@@ -33,7 +33,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "c12a1faf2790e64107decc9cfa63636dc5e152d9d1d30d3cc92d4cc8684744b6",
+   "span_sha256": "1a48080c1bebd4836751907648f4c1535d66b0a62a3cb58c2add25a292d281d3",
    "role": "Namespace exposure strategy for Python builtins.",
    "responsibilities": [
     "builds the __builtins__ mapping from the current namespace configuration",
@@ -48,7 +48,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "c12a1faf2790e64107decc9cfa63636dc5e152d9d1d30d3cc92d4cc8684744b6"
+   "semantics_authored_against": "1a48080c1bebd4836751907648f4c1535d66b0a62a3cb58c2add25a292d281d3"
   }
  },
  "edges_out": [

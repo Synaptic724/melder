@@ -163,7 +163,7 @@ def test_creation_gate_cleanup_marks_closed_and_blocks_ops() -> None:
     assert not hasattr(gate, "_event")
     assert not hasattr(gate, "_tickets")
 
-    with pytest.raises(AttributeError):
+    with pytest.raises(RuntimeError, match="has already been cleaned"):
         gate.open()
-    with pytest.raises(AttributeError):
+    with pytest.raises(RuntimeError, match="has already been cleaned"):
         gate.close()

@@ -37,6 +37,8 @@ class DummySpell:
         self.implemented_protocols = ()
         self.existence = SimpleNamespace(name="present")
         self.permissions = SimpleNamespace(name="default")
+        # What the owner said about lending this version (record 6.2, #569): nothing.
+        self._lending_rule = None
         # Capture-gap fields (restore_engine_2026_07_07): SpellCrystal now
         # also reads the disposal contract and the attached profile object
         # (family derived from the profile's TYPE NAME - SimpleNamespace

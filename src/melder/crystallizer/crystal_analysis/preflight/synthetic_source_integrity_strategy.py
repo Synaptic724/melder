@@ -12,18 +12,19 @@ class SyntheticSourceIntegrityStrategy(PersistenceAnalysisStrategy):
     Verify recorded synthetic module sources against their SHA256.
 
     Purpose:
-        Synthetic sources ARE the record (loader chain M3): a corrupted
-        or hand-altered cached payload would execute WRONG CODE at
-        restore. This pass recomputes each recorded source's SHA256 and
-        compares it to the recorded fingerprint before anything runs.
+        Synthetic sources ARE the record (loader chain M3): a damaged
+        payload would execute WRONG CODE at restore. This pass recomputes
+        each recorded source's SHA256 and compares it to the recorded
+        fingerprint before anything runs. It catches damage, and a change
+        that left the fingerprint alone; an edit that changes both passes.
+        A saved record is code, to be trusted like code.
 
     Contract:
         - Severity "blocker" on mismatch: executing unverified source is
           worse than not booting.
-        - Sources whose recorded sha is absent/empty are "info" (older
-          test-authored payloads may carry sentinel fingerprints; the
-          SyntheticModule constructor hashes canonically at runtime, so
-          absence here is a documentation gap, not proven corruption).
+        - Sources whose recorded sha is absent/empty are "info": nothing
+          can be compared, and the load doesn't run such a text (it runs
+          one only when it matches, `SyntheticModule.source_matches`).
 
     Threading:
         Stateless - no instance state and no locks. One analyzer pass

@@ -41,15 +41,15 @@
    },
    "span_sha256": "2a96d6e45fd0fe081db197117b4eeb63f8ff51a0f546926e82b327eac262d4b3",
    "include": true,
-   "role": "The bridge between spell-local and system-level validation: every node reachable through a root DAG must already carry a Phase 4 result.",
+   "role": "Guard that every node of a root DAG is a key of the Phase 4 results map Phase 6 collected.",
    "responsibilities": [
-    "report nodes in a root blueprint with no Phase 4 spell-validation result",
-    "catch the ordering failure where system validation runs over spells that were never locally validated"
+    "emits missing_phase4_validation for a blueprint node whose spell id is not a key of phase4_results",
+    "does not check the value: Phase 6 stores a key for every spell it looks up, so a spell whose Phase 4 result is None is not reported"
    ],
    "phases": [
     "compile"
    ],
-   "semantics_authored_against": "1e0d9820ee12e858228fe8ff2727452f03f367ccf1003817fd4d97391959fec1"
+   "semantics_authored_against": "2a96d6e45fd0fe081db197117b4eeb63f8ff51a0f546926e82b327eac262d4b3"
   }
  },
  "edges_out": [

@@ -263,6 +263,8 @@ class CreationContext(Cleanable):
         # Ticket-first admission (drain-race fix 2026-07-12): visible
         # ticket before state validation - see CreationGate.admit_ticket.
         creation_gate.admit_ticket()
+        # The note that `CreationGate.calling_thread_is_inside` looks for: this thread holds a ticket now.
+        entered_gate = creation_gate
         try:
             if overrides is None:
                 no_overrides_executor = self._no_overrides_executor
@@ -301,6 +303,8 @@ class CreationContext(Cleanable):
         # Ticket-first admission (drain-race fix 2026-07-12): visible
         # ticket before state validation - see CreationGate.admit_ticket.
         creation_gate.admit_ticket()
+        # The note that `CreationGate.calling_thread_is_inside` looks for: this thread holds a ticket now.
+        entered_gate = creation_gate
         try:
             if overrides is None:
                 return self._no_overrides_instance_executor(meld)

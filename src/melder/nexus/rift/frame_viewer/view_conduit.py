@@ -224,7 +224,9 @@ class ViewConduit(Cleanable):
         frame_view = self._get_required_frame_view()
         descriptor = frame_view._get_required_frame_descriptor()
         compiled_access_surface = frame_view._get_required_compiled_access_surface()
-        conduit_record = descriptor.conduit_records_by_id[conduit_id]
+        conduit_record = descriptor.find_conduit_record(conduit_id)
+        if conduit_record is None:
+            raise ValueError("Conduit id '{0}' was not found.".format(conduit_id))
         visible_sections = self._get_required_string_tuple(
             compiled_access_surface.conduit_payload_sections_by_id.get(
                 conduit_id,
@@ -299,12 +301,13 @@ class ViewConduit(Cleanable):
         )
         descriptor = self._get_required_frame_view()._get_required_frame_descriptor()
         filtered_links: List[FrameLink] = []
+        spell_records = descriptor.spell_records_by_key
         for spell_link in spell_links:
             record_key = self._get_required_record_key(
                 spell_link.metadata["record_key"]
             )
-            spell_record = descriptor.spell_records_by_key[record_key]
-            if spell_record.owner_conduit_id == conduit_id:
+            spell_record = spell_records.get(record_key)
+            if spell_record is not None and spell_record.owner_conduit_id == conduit_id:
                 filtered_links.append(spell_link)
         return filtered_links
 
@@ -1375,6 +1378,7 @@ class ViewConduit(Cleanable):
         frame_view = self._get_required_frame_view()
         descriptor = frame_view._get_required_frame_descriptor()
         binding_names: List[str] = []
+        spell_records = descriptor.spell_records_by_key
         for spell_link in self.list_conduit_spells(
                 conduit_id,
                 frame_name=frame_name,
@@ -1382,10 +1386,10 @@ class ViewConduit(Cleanable):
             record_key = self._get_required_record_key(
                 spell_link.metadata["record_key"]
             )
-            binding_name = descriptor.spell_records_by_key[record_key].binding_name
-            if binding_name is None:
+            spell_record = spell_records.get(record_key)
+            if spell_record is None or spell_record.binding_name is None:
                 continue
-            binding_names.append(binding_name)
+            binding_names.append(spell_record.binding_name)
         return tuple(binding_names)
 
     def list_spell_names_for_conduit(
@@ -1435,17 +1439,16 @@ class ViewConduit(Cleanable):
         self.check_cleaned()
         frame_view = self._get_required_frame_view()
         descriptor = frame_view._get_required_frame_descriptor()
-        return tuple(
-            descriptor.spell_records_by_key[
-                self._get_required_record_key(
-                    spell_link.metadata["record_key"]
-                )
-            ].spell_name
+        spell_records = descriptor.spell_records_by_key
+        record_keys = (
+            self._get_required_record_key(spell_link.metadata["record_key"])
             for spell_link in self.list_conduit_spells(
                 conduit_id,
                 frame_name=frame_name,
             )
         )
+        # A spell that ends between the listing and the lookup is left out.
+        return tuple(spell_records[key].spell_name for key in record_keys if key in spell_records)
 
     def describe_conduit_access_summary(
             self,
@@ -1859,7 +1862,10 @@ class ViewConduit(Cleanable):
         """
         self.get_required_conduit(conduit_id, frame_name=frame_name)
         descriptor = self._get_required_frame_view()._get_required_frame_descriptor()
-        return descriptor.conduit_records_by_id[conduit_id]
+        conduit_record = descriptor.find_conduit_record(conduit_id)
+        if conduit_record is None:
+            raise ValueError("Conduit id '{0}' was not found.".format(conduit_id))
+        return conduit_record
 
     @staticmethod
     def _normalize_policy_name(policy: Optional[Policies]) -> Optional[str]:

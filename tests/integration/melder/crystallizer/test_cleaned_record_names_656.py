@@ -1,8 +1,12 @@
-"""Major5 cached records retain terminal intent across CLEANED naming and both restore drivers."""
+"""Cached records retain terminal intent across CLEANED naming and both restore drivers.
+
+Records of major 5 held only what had changed, and every flip of a state. The oldest of them spell the last one
+"cleaned". Since major 6 (0.2.8356, GitHub #512), a record holds the whole world, and the last state alone.
+"""
 
 import json
 from pathlib import Path
-from typing import Dict, Iterator, List, Tuple, Union, cast
+from typing import Dict, Iterator, List, Tuple, cast
 
 import pytest
 
@@ -14,6 +18,7 @@ from melder.crystallizer.configuration.crystallizer_configuration import Crystal
 from melder.crystallizer.crystallizer import Crystallizer
 from melder.mutation_research.mutation_configuration import MutationResearchConfiguration
 from melder.nexus.nexus import Nexus
+from tests._older_checkpoints_support import as_an_older_version_wrote_them, read_saved
 
 
 def _reboot_world() -> None:
@@ -76,27 +81,28 @@ def _record_world(
     checkpoint_id = recorder.create_checkpoint()
     assert recorder.flush_checkpoint(checkpoint_id) == [checkpoint_id]
     profile_name = str(recorder.describe_checkpoint(checkpoint_id)["profile_name"])
-    return recorder, checkpoint_id, cache_root / profile_name / f"{checkpoint_id}.json"
+    return recorder, checkpoint_id, cache_root / profile_name / f"{checkpoint_id}.json.gz"
 
 
-def _terminal_name_fixture(cache_file: Path, state_name: str) -> Dict[str, object]:
-    """Keep a real major5 cached item intact apart from its documented legacy terminal-name spelling."""
-    item = cast(Dict[str, object], json.loads(cache_file.read_text(encoding="utf-8")))
-    assert item["record_version"] == "5.1.0"
+def _legacy_name_fixture(cache_file: Path, record_version: str = "5.0.0") -> None:
+    """Replace a real cached item by the one that an older version saved, with its legacy terminal-name spelling."""
+    item, = read_saved(cache_file.parent)
+    kinds = ("nexus_state", "mutation_research_state")
     payloads = cast(Dict[str, Dict[str, Dict[str, object]]], item["captured_payloads"])
-    journal = cast(List[List[Union[int, str]]], item["journal_segment"])
-    for kind in ("nexus_state", "mutation_research_state"):
-        assert payloads[kind]["CLEANED"] == {"state": "CLEANED", "twin_present": True}
-        states = [entry[2] for entry in journal if entry[1] == kind]
-        assert states == ["enabled", "disabled", "CLEANED"]
-        if state_name == "cleaned":
-            payloads[kind]["cleaned"] = payloads[kind].pop("CLEANED")
-            payloads[kind]["cleaned"]["state"] = "cleaned"
-            for entry in journal:
-                if entry[1] == kind and entry[2] == "CLEANED":
-                    entry[2] = "cleaned"
-    cache_file.write_text(json.dumps(item, sort_keys=True), encoding="utf-8")
-    return item
+    for kind in kinds:
+        assert payloads[kind] == {"CLEANED": {"state": "CLEANED", "twin_present": True}}
+    part, = as_an_older_version_wrote_them([item], record_version, line_id=None)
+    older = cast(Dict[str, Dict[str, Dict[str, object]]], part["captured_payloads"])
+    entries: List[Tuple[str, str]] = []
+    for _number, kind, key in cast(List[Tuple[int, str, str]], part["journal_segment"]):
+        flips = ("enabled", "disabled", "cleaned") if kind in kinds else (key,)
+        entries.extend((kind, flip) for flip in flips)
+    for kind in kinds:
+        older[kind] = {flip: {"state": flip, "twin_present": True} for flip in ("enabled", "disabled", "cleaned")}
+    part["journal_segment"] = [[number, kind, key] for number, (kind, key) in enumerate(entries, start=1)]
+    part["sequence_range"] = [1, len(entries)]
+    cache_file.unlink()
+    cache_file.with_suffix("").write_text(json.dumps(part, sort_keys=True), encoding="utf-8")
 
 
 @pytest.mark.parametrize("parallel", [False, True], ids=["sequential", "parallel"])
@@ -109,7 +115,8 @@ def test_cached_terminal_state_never_reconstructs_cleaned_roots(
     summary = recorder.describe_profile()
     assert summary["nexus_state"] == "CLEANED"
     assert summary["mutation_research_state"] == "CLEANED"
-    _terminal_name_fixture(cache_file, state_name)
+    if state_name == "cleaned":
+        _legacy_name_fixture(cache_file)
     _reboot_world()
     rebooted = _activate_recorder(parallel)
     assert rebooted.reload_cached_checkpoint(checkpoint_id)["checkpoint_id"] == checkpoint_id
@@ -154,16 +161,14 @@ def test_cached_live_state_controls_rebuild_configuration_and_research(
 
 @pytest.mark.parametrize(
     ("record_version", "reason"),
-    [("4.3.0", "older than the oldest"), ("6.0.0", "newer than")],
+    [("4.3.0", "older than the oldest"), ("7.0.0", "newer than")],
 )
 def test_legacy_name_fixture_keeps_record_major_admission(
     cache_root: Path, record_version: str, reason: str,
 ) -> None:
     """Legacy-name compatibility never admits an older or newer unsupported record major."""
     _recorder, checkpoint_id, cache_file = _record_world(cache_root, False, "CLEANED")
-    item = _terminal_name_fixture(cache_file, "cleaned")
-    item["record_version"] = record_version
-    cache_file.write_text(json.dumps(item, sort_keys=True), encoding="utf-8")
+    _legacy_name_fixture(cache_file, record_version)
     _reboot_world()
     rebooted = _activate_recorder(False)
     with pytest.raises(ValueError, match=reason):
