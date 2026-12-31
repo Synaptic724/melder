@@ -2133,7 +2133,8 @@ class SpellbookCreationSystem(Cleanable):
         Contract:
             - Borrows (lazily creating) the Spellbook's long-lived scheduler
               instead of constructing a fresh one per orchestration run, so
-              every conjure group and revalidation reuses one worker pool.
+              a conjure's groups reuse one worker pool, which the conjure
+              ends when it finishes (GitHub #622).
             - Preserves the `phase_scheduler_cls` patch seam through the
               Spellbook accessor (a stub class replaces the live instance).
             - The historical name is retained as the single creation-system
@@ -2159,8 +2160,9 @@ class SpellbookCreationSystem(Cleanable):
             Release a borrowed persistent scheduler after one orchestration
             run, with standardized error logging.
         Contract:
-            - Does NOT clean the scheduler: the pool is Spellbook-owned and
-              torn down exactly once in Spellbook cleanup. This release only
+            - Does NOT clean the scheduler: it is Spellbook-owned and torn
+              down once in Spellbook cleanup, and its worker pool ends when the
+              conjure does (GitHub #622). This release only
               clears per-run phase registrations so a registration failure
               before `run_all_phases(...)` can never leak stale phases into
               the next run on the same pool.
@@ -2191,6 +2193,7 @@ class SpellbookCreationSystem(Cleanable):
             phase_scheduler_cls: type[PhaseScheduler],
             context_name: str,
             register_phases: Callable[[PhaseScheduler], None],
+            on_caller: bool = False,
     ) -> dict[str, Sequence[UnitOfWork]]:
         """
         Purpose:
@@ -2198,11 +2201,15 @@ class SpellbookCreationSystem(Cleanable):
         Contract:
             - Always attempts scheduler cleanup in `finally`.
             - Returns scheduler `run_all_phases()` mapping.
+            - A conjure's runs go to the Spellbook's worker pool, which the
+              conjure ends when it finishes. A target pass after conjure runs
+              on the calling thread and starts no worker (GitHub #622).
         Args:
             spellbook: Owning Spellbook instance.
             phase_scheduler_cls: Scheduler class to instantiate.
             context_name: Logging context label.
             register_phases: Callback that registers phases on the scheduler.
+            on_caller: Run every unit on the calling thread instead of the pool.
         Returns:
             Dict[str, Sequence[UnitOfWork]]: Phase execution results.
         Raises:
@@ -2220,6 +2227,8 @@ class SpellbookCreationSystem(Cleanable):
             )
             try:
                 register_phases(scheduler)
+                if on_caller:
+                    return scheduler.run_all_phases(on_caller=True)
                 return scheduler.run_all_phases()
             finally:
                 SpellbookCreationSystem._cleanup_phase_scheduler(
@@ -2531,6 +2540,7 @@ class SpellbookCreationSystem(Cleanable):
                 phase_scheduler_cls=phase_scheduler_cls,
                 context_name="_run_resolution_phases_for_target_spell",
                 register_phases=_register,
+                on_caller=True,
             )
         finally:
             compiler_system.cleanup()
@@ -2633,6 +2643,7 @@ class SpellbookCreationSystem(Cleanable):
                 phase_scheduler_cls=phase_scheduler_cls,
                 context_name="_run_resolution_phases_for_target_spell",
                 register_phases=_register,
+                on_caller=True,
             )
         finally:
             compiler_system.cleanup()

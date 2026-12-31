@@ -28,8 +28,9 @@ class CreationContextRebuild(Cleanable):
         Gate transition locks serialize only overlapping producers. They are
         acquired by stable index id before any gate is frozen, then admission
         is frozen and existing readers/builders drain before input mutation.
-        Ordinary admission remains lock-free. Phase workers borrow this
-        enclosing authority and must not acquire the held gate locks again.
+        Ordinary admission remains lock-free. Phase units borrow this
+        enclosing authority (a check's run on the calling thread, GitHub #622)
+        and must not acquire the held gate locks again.
 
         The retained Spell tuple and gate/posture ledger are required to release
         exactly the resources acquired by this operation, even when publication

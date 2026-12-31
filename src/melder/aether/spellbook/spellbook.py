@@ -311,10 +311,10 @@ class Spellbook(Cleanable):
         # window start could empty them under a window still finishing (C16). Until 0.2.8328 three more collections
         # recorded what a refused window's undo had to take back; the undo is retired, and they with it.
         self._bind_windows: dict[str, BindWindow] = {}
-        # Spellbook-owned persistent phase scheduler (lazy): one worker pool
-        # reused across every conjure phase group and lazy revalidation run.
-        # Created on first phase run; cleaned (sentinels + joins) exactly
-        # once in Spellbook cleanup.
+        # Spellbook-owned persistent phase scheduler (lazy), borrowed by every
+        # conjure phase group and lazy revalidation run. Created on first phase
+        # run and cleaned once in Spellbook cleanup; its worker pool serves
+        # conjure only, which ends it when it finishes (GitHub #622).
         self._phase_scheduler: Optional[PhaseScheduler] = None
         # Serializes phase RUNS on the shared persistent scheduler: the
         # per-run phase registry is scheduler state, so concurrent meld-time
@@ -490,8 +490,9 @@ class Spellbook(Cleanable):
         if self._conduit is not None:
             self._unregister_conduit_from_risk_manager(self._conduit._id)
         # 0) Stop the persistent phase-worker pool before registries die so
-        # no in-flight phase unit can observe a half-torn Spellbook. This is
-        # the single place pool threads are sentinelled and joined.
+        # no in-flight phase unit can observe a half-torn Spellbook. A pool
+        # still running here (conjure ends its own, GitHub #622) is
+        # sentinelled and joined now.
         if self._phase_scheduler is not None:
             try:
                 self._phase_scheduler.cleanup()
@@ -10755,10 +10756,14 @@ class Spellbook(Cleanable):
                 validation_warnings=validation_warnings,
             )
         finally:
-            mediator.end_transaction_for_identity(
-                identity=self._transaction_identity,
-                transaction_type=ChangeTransactionType.CONJURE,
-            )
+            try:
+                mediator.end_transaction_for_identity(
+                    identity=self._transaction_identity,
+                    transaction_type=ChangeTransactionType.CONJURE,
+                )
+            finally:
+                # The conjure's runs are over: a conjured Book holds no worker threads (GitHub #622).
+                self._release_phase_workers()
 
     def _conjure_existing_conduit(
             self,
@@ -10987,10 +10992,14 @@ class Spellbook(Cleanable):
                 )
                 return conduit
         finally:
-            mediator.end_transaction_for_identity(
-                identity=self._transaction_identity,
-                transaction_type=ChangeTransactionType.CONJURE,
-            )
+            try:
+                mediator.end_transaction_for_identity(
+                    identity=self._transaction_identity,
+                    transaction_type=ChangeTransactionType.CONJURE,
+                )
+            finally:
+                # The conjure's runs are over: a conjured Book holds no worker threads (GitHub #622).
+                self._release_phase_workers()
 
     def _conjure_within_transaction_window(
             self,
@@ -11288,9 +11297,10 @@ class Spellbook(Cleanable):
         lazily on first use.
 
         Purpose:
-            Provide the single long-lived scheduler (and its worker pool)
-            that every conjure phase group and lazy revalidation run borrows,
-            replacing the per-group construct/spawn/join lifecycle.
+            Provide the single long-lived scheduler that every conjure phase
+            group and lazy revalidation run borrows, replacing the per-group
+            construct/spawn/join lifecycle. Conjure runs use its worker pool
+            and end it; revalidation runs use the calling thread (GitHub #622).
 
         Contract:
             - Creates the scheduler on first call with this Spellbook and its
@@ -11339,6 +11349,30 @@ class Spellbook(Cleanable):
         )
         self._phase_scheduler = scheduler
         return scheduler
+
+    def _release_phase_workers(self) -> None:
+        """
+        Internal
+
+        End the phase scheduler's worker threads once a conjure is done, so a
+        conjured Spellbook holds none (GitHub #622).
+
+        Contract:
+            - The scheduler itself stays: the checks after conjure borrow it and
+              run on their calling thread, and a later pooled run would start a
+              new pool.
+            - Under the phase run lock, so it never cuts a run short.
+            - Does nothing before the first run or after cleanup.
+
+        Returns:
+            None.
+        """
+        if self._cleaned:
+            return
+        with self._phase_run_lock:
+            scheduler = self._phase_scheduler
+            if scheduler is not None:
+                scheduler.release_workers()
 
     def _run_post_conjure_structural_phases(self, spells: Sequence[Spell]) -> None:
         """

@@ -938,6 +938,16 @@ class DummyPhaseScheduler:
         self.phases.clear()
         self.phases_cleared = True
 
+    def release_workers(self):
+        """
+        Purpose:
+            Mirror the scheduler's end of its worker pool after a conjure.
+        Contract:
+            This stub has no threads, so nothing happens.
+        Returns:
+            None.
+        """
+
     def register_phase(self, name, factory):
         """
         Purpose:

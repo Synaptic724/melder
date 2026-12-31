@@ -293,6 +293,25 @@ class CrystalLoaderSystem(Cleanable):
         for ident in self._restore_scheduler.worker_thread_idents():
             self._aether.enroll_load_worker(ident)
 
+    def _release_restore_workers(self) -> None:
+        """
+        Internal
+
+        End the restore pool's threads once a load's span is over, so that an
+        idle loader holds none (GitHub #622). The scheduler stays; the next
+        load's enrollment starts a new pool.
+
+        Contract:
+            - Runs after the load authority is released, because the gate's
+              cohort names the pool's threads until then.
+            - Does nothing without a restore scheduler or after its cleanup.
+
+        Returns:
+            None.
+        """
+        if self._restore_scheduler is not None and not self._restore_scheduler.cleaned:
+            self._restore_scheduler.release_workers()
+
     @contextmanager
     def _held_plane_claim(
             self,
@@ -435,8 +454,12 @@ class CrystalLoaderSystem(Cleanable):
                     self._last_load = dict(payload)
                     return payload
                 finally:
-                    if self._aether is not None:
-                        self._aether.release_load_authority()
+                    try:
+                        if self._aether is not None:
+                            self._aether.release_load_authority()
+                    finally:
+                        # After the authority: its cohort names the pool threads until then.
+                        self._release_restore_workers()
 
     def restore_formation_record(
             self,
@@ -530,8 +553,12 @@ class CrystalLoaderSystem(Cleanable):
                     self._last_load = dict(payload)
                     return payload
                 finally:
-                    if self._aether is not None:
-                        self._aether.release_load_authority()
+                    try:
+                        if self._aether is not None:
+                            self._aether.release_load_authority()
+                    finally:
+                        # After the authority: its cohort names the pool threads until then.
+                        self._release_restore_workers()
 
     def describe_last_load(self) -> Dict[str, object]:
         """

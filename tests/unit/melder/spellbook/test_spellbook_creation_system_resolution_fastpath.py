@@ -1265,6 +1265,7 @@ def test_run_target_foundational_and_plan_resolution_phase_wrappers_register_exp
         monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     recorded_scheduler_runs = []
+    on_caller_runs = []
 
     def _fake_run_scheduler_with_phases(
             *,
@@ -1272,7 +1273,9 @@ def test_run_target_foundational_and_plan_resolution_phase_wrappers_register_exp
             phase_scheduler_cls: Any,
             context_name: str,
             register_phases: Callable[[Any], None],
+            on_caller: bool = False,
     ) -> Dict[str, Sequence[Any]]:
+        on_caller_runs.append(on_caller)
         scheduler = _SchedulerProbe()
         scheduler.cancel_event = "cancel"
         scheduler.create_unit_of_work = lambda **kwargs: kwargs
@@ -1314,6 +1317,8 @@ def test_run_target_foundational_and_plan_resolution_phase_wrappers_register_exp
         phase_scheduler_cls=object,
     )
 
+    # A target pass runs on the calling thread, not on the worker pool (GitHub #622).
+    assert on_caller_runs == [True, True]
     assert list(foundational.keys()) == [
         "root_blueprints_local",
         "system_validation_local",

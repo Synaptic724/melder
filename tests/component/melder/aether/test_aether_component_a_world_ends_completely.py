@@ -8,7 +8,7 @@ at its second step, and only the log said so. The worker threads of the Spellboo
 spell ids, too.
 """
 import threading
-from typing import Callable, Dict, Iterator
+from typing import Callable, Dict, Iterator, List
 
 import pytest
 
@@ -73,11 +73,23 @@ def _book() -> Spellbook:
     return book
 
 
-def test_the_worker_threads_of_a_world_stayed_after_its_end(end_the_world: Callable[[Conduit], None]) -> None:
-    """The threads that a conjure starts are gone when the world has ended. Five of them stayed each time."""
-    before = set(threading.enumerate())
+def test_the_worker_threads_of_a_world_stayed_after_its_end(
+        end_the_world: Callable[[Conduit], None], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    The threads that a conjure starts are gone when the world has ended. Five of them stayed each time.
+
+    Since GitHub #622 a conjure ends them itself, so the threads are recorded as they start.
+    """
+    started: List[threading.Thread] = []
+    original = threading.Thread.start
+
+    def start(thread: threading.Thread) -> None:
+        started.append(thread)
+        original(thread)
+
+    monkeypatch.setattr(threading.Thread, "start", start)
     root = _book().conjure(name="root")
-    started = set(threading.enumerate()) - before
     assert started, "without a thread that the conjure starts, this test shows nothing"
 
     end_the_world(root)

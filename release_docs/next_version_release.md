@@ -1,6 +1,17 @@
-# Melder 0.2.8416
+# Melder 0.2.8417
 
 **Unreleased**
+
+## A conjured Spellbook holds no worker threads
+
+A conjure ran its steps on the Spellbook's worker threads, five by default, and kept them until its root conduit was
+cleaned up. On Windows, each thread of free-threaded Python commits about 32 MB of memory as it starts, so every live
+Spellbook held about 160 MB. Now a conjure ends its threads when it finishes, a load does the same, and every check
+after conjure (a meld that has to resolve, `validate_resolution()`) runs on the thread that asked (GitHub issue #622).
+Late binds and warm melds are unchanged.
+
+- **What changes:** `phase_scheduler_barrier_timeout_milliseconds` can't cut off a check on your own thread; it is
+  looked at between the check's steps.
 
 ## A required Nexus token that was never set no longer lets everybody in
 
@@ -1594,4 +1605,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy`, `ValidateTransactionStrategy`
 a cluster's `ClusterSwitch` and the Crystallizer's `RecordedPathRule` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8416.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8417.
