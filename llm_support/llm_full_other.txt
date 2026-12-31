@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 65d0356e44f2948bb6043bda9061c21fbd6ea8b54a54ccb2ee371ef877c91e92
+SOURCE FINGERPRINT: 3f59f90f812bcf126e54b9f8097ee7cd8d117f2664ebad133c3e67e0a491d6ed
 FILE COUNT: 447
 
 ================================================================================
@@ -86094,10 +86094,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 28abb2993fce617a3426c0110a75e173a9063d44a61095fff6e69731911d7671
+CONTENT SHA256: 7b273eaab2772b8c0822b8a53c8c7e9513f6a2a2bae9a93d4650910685ad8287
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8401
+# Melder 0.2.8402
 
 **Unreleased**
 
@@ -86121,6 +86121,9 @@ cloud.add_conduit_to_cluster(agent, "crew")    # ValueError when "crew" has a le
   also when borrow all ends, an index is unlinked or a version is cleaned up.
 - **A give-back no longer takes a borrowed index with it** (GitHub issue #601). When no version of the index could be
   lent, the link counted as empty and was cut, and the borrower never got the next one.
+- **A borrowed index keeps its version** when a cluster takes back its own loan of it, or a root that pulled it is
+  released (GitHub issue #605). Until now a meld by the index id then raised `KeyError`. Unlinking the index still
+  releases its versions.
 
 ## A room is live, and needs no refresh
 
@@ -87582,7 +87585,7 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy` and `ValidateTransactionStrategy`
 joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8401.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8402.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

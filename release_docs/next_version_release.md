@@ -1,4 +1,4 @@
-# Melder 0.2.8401
+# Melder 0.2.8402
 
 **Unreleased**
 
@@ -22,6 +22,9 @@ cloud.add_conduit_to_cluster(agent, "crew")    # ValueError when "crew" has a le
   also when borrow all ends, an index is unlinked or a version is cleaned up.
 - **A give-back no longer takes a borrowed index with it** (GitHub issue #601). When no version of the index could be
   lent, the link counted as empty and was cut, and the borrower never got the next one.
+- **A borrowed index keeps its version** when a cluster takes back its own loan of it, or a root that pulled it is
+  released (GitHub issue #605). Until now a meld by the index id then raised `KeyError`. Unlinking the index still
+  releases its versions.
 
 ## A room is live, and needs no refresh
 
@@ -1483,4 +1486,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy` and `ValidateTransactionStrategy`
 joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8401.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8402.

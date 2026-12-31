@@ -4220,6 +4220,8 @@ class ConduitWard(Cleanable):
         spell. This helper removes one `root_spell_id` source from matching
         details, drops now-orphaned contracted spells from peer spellbooks, and
         severs a contract that it has emptied and that nobody holds (GitHub #598).
+        A version that a SpellIndex link covers isn't orphaned: it loses this root
+        and stays with the index (GitHub #605).
 
         This is the rollback/cleanup counterpart to dependency-linked contract
         expansion.
@@ -4292,7 +4294,8 @@ class ConduitWard(Cleanable):
                             if detail.sources and root_spell_id in detail.sources:
                                 detail_snapshot = self._snapshot_detail(detail)
                                 should_delete = detail.remove_source(root_spell_id)
-                                if should_delete:
+                                # A version that a SpellIndex link covers stays with the index (#605).
+                                if should_delete and self._find_governing_index_link(contract, spell_id) is None:
                                     # Remove contracted spell from peer spellbook
                                     try:
                                         contract._get_peer(ward)._conduit._spellbook._remove_contracted_spell(spell_id, ward._id)
@@ -4549,7 +4552,8 @@ class ConduitWard(Cleanable):
         Contract:
             - Goes over every link of this conduit, and looks only at what the other side lends: its loans, the
               SpellIndex links, and a sharing cluster's switch with that mark (#584).
-            - What another root needs as well stays, and only loses the mark.
+            - What another root needs as well stays, and only loses the mark; so does a version that a SpellIndex
+              link covers (#605).
             - This conduit's store lets go of what was built with it, undisposed, as after any other
               removal (`_invalidate_contract_consumers`, D48). A conduit that is ending keeps its
               objects, and closes them itself.
@@ -4631,7 +4635,8 @@ class ConduitWard(Cleanable):
                 if not marked:
                     continue
                 changed = True
-                if marked != detail.sources:
+                # Only these reasons go when another one, or a SpellIndex link, still holds the version (#605).
+                if marked != detail.sources or self._find_governing_index_link(contract, spell_id) is not None:
                     for root_id in marked:
                         detail.remove_source(root_id)
                     continue

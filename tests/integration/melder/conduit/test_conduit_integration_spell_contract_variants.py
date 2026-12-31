@@ -658,7 +658,8 @@ def test_spell_contract_contract_removed_raises_without_provider() -> None:
 
         with borrower.transaction("link", conduits=[borrower, owner]):
             assert borrower.remove_spell_from_contract(spell_id=service_id, conduit=owner) is True
-        assert borrower.validate_contracts_and_define() == {}
+        # The link made with link() stays, empty, and still validates (GitHub #598).
+        assert list(borrower.validate_contracts_and_define().values()) == [True]
 
         with pytest.raises(UnresolvedInputError, match="is left open by its SpellContract"):
             borrower.meld(spell_id=consumer_id)

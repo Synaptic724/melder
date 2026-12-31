@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: c7d14e1f2bfd6429c3ceebbbb8cfcb8c5acbf994f6789afa97ff191a9e43aea1
+SOURCE FINGERPRINT: 19129c18dab50e30107802d0fc34ddcc57dda09898ba56c2fb76be6ee06657f9
 FILE COUNT: 609
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 92fa2c5e5c8d2da3990a05ccf43c74534badbbd3fbb398d079ea901e002d42ea
+CONTENT SHA256: 038fe6686ba571b2f5823bd0e703de54f0574b6e524c99f52be187b6dff93dae
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8401"
+__version__ = "0.2.8402"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -62438,7 +62438,7 @@ END FILE: src/melder/aether/conduit/conduit_state/conduit_state.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/conduit_ward.py
-CONTENT SHA256: 5e38492a4fbc9f7f1f2d010f2d9e343e4c4d086b7809308ea2127a0e2428a7a7
+CONTENT SHA256: 47d543566c4ce71e218e70299483549c7f8699bf7e6dd2a70c7e42ed2f32eeda
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -66663,6 +66663,8 @@ class ConduitWard(Cleanable):
         spell. This helper removes one `root_spell_id` source from matching
         details, drops now-orphaned contracted spells from peer spellbooks, and
         severs a contract that it has emptied and that nobody holds (GitHub #598).
+        A version that a SpellIndex link covers isn't orphaned: it loses this root
+        and stays with the index (GitHub #605).
 
         This is the rollback/cleanup counterpart to dependency-linked contract
         expansion.
@@ -66735,7 +66737,8 @@ class ConduitWard(Cleanable):
                             if detail.sources and root_spell_id in detail.sources:
                                 detail_snapshot = self._snapshot_detail(detail)
                                 should_delete = detail.remove_source(root_spell_id)
-                                if should_delete:
+                                # A version that a SpellIndex link covers stays with the index (#605).
+                                if should_delete and self._find_governing_index_link(contract, spell_id) is None:
                                     # Remove contracted spell from peer spellbook
                                     try:
                                         contract._get_peer(ward)._conduit._spellbook._remove_contracted_spell(spell_id, ward._id)
@@ -66992,7 +66995,8 @@ class ConduitWard(Cleanable):
         Contract:
             - Goes over every link of this conduit, and looks only at what the other side lends: its loans, the
               SpellIndex links, and a sharing cluster's switch with that mark (#584).
-            - What another root needs as well stays, and only loses the mark.
+            - What another root needs as well stays, and only loses the mark; so does a version that a SpellIndex
+              link covers (#605).
             - This conduit's store lets go of what was built with it, undisposed, as after any other
               removal (`_invalidate_contract_consumers`, D48). A conduit that is ending keeps its
               objects, and closes them itself.
@@ -67074,7 +67078,8 @@ class ConduitWard(Cleanable):
                 if not marked:
                     continue
                 changed = True
-                if marked != detail.sources:
+                # Only these reasons go when another one, or a SpellIndex link, still holds the version (#605).
+                if marked != detail.sources or self._find_governing_index_link(contract, spell_id) is not None:
                     for root_id in marked:
                         detail.remove_source(root_id)
                     continue
