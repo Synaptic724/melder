@@ -65,8 +65,8 @@ link stays from then on as if you had made it (run).
 | A link that it made with `link()` | Stays, with the rule below. Today a plain cluster can sever it |
 | A spell that it borrowed by hand | Stays |
 | What the cluster lent it | Taken back |
-| An object of its own built with a lent spell, share-everything | Not handed out again |
-| The same, plain cluster | Handed out again, unless the parameter is a `SpellContract` (fault 4) |
+| An object of its own built with a lent spell, share-everything | Not handed out again (see the open question) |
+| The same, plain cluster | Handed out again (wanted, #588). With a `SpellContract` parameter it isn't |
 | An object that its code already holds | Keeps working |
 | What the store of a cluster with a leader holds | Stays there until it's purged (#598) |
 
@@ -82,12 +82,12 @@ link stays from then on as if you had made it (run).
 3. **With several clusters, one name isn't enough** (melder_1's trials on #583, on a copy). Leaving one cluster can
    sever a link that the other needs before it has lent over it. A link made by the first cluster stays empty for good
    when that one is left first.
-4. **A loan that goes leaves what was built over it** (run, #588). A conduit builds a class of its own that takes a
-   borrowed spell by its type. The loan goes: a give-back by hand, or a leave or a deletion of a plain cluster. The
-   next meld hands out the same object again. A `SpellContract` parameter is let go of, and so is everything in a
-   share-everything cluster. The guides say that such an object isn't handed out again (D48).
+4. **Not a fault** (#588, closed as not planned on 2026-12-31). A conduit builds a class of its own that takes a
+   borrowed spell by its type, the loan goes, and the next meld hands out the same object again. The owner wants
+   that, as melder_1 reported it. A `SpellContract` parameter is let go of, and so is everything in a
+   share-everything cluster (run). The guides still say that such an object isn't handed out again.
 
-Faults 2 and 3 go away with the rule below. Faults 1 and 4 are repairs of their own.
+Faults 2 and 3 go away with the rule below. Fault 1 is a repair of its own.
 
 ## The rule (the owner, 2026-12-31): a link knows who holds it
 
@@ -132,3 +132,9 @@ back.
 ## Settled
 
 - A link that you made with `link()` stays until you call `sever_link()` (the owner, 2026-12-31).
+
+## Open question for the owner
+
+What a borrower built and keeps in its own store stays usable after the loan ends (the owner, as melder_1 reported
+it). A share-everything cluster and a `SpellContract` parameter don't hand it out again today, and a signed line
+says that a leave doesn't (D85). Does the rule reach them too?
