@@ -171,13 +171,16 @@ def test_cleaning_a_class_opens_an_incident_for_each_class_that_takes_it(world: 
     assert world.records_of("Show") == []
 
 
-@pytest.mark.parametrize("closing", ["check", "meld"])
+@pytest.mark.parametrize("closing", ["check", "meld", "validate pending"])
 def test_the_classes_next_passing_check_resolves_the_incident(world: CleanupWorld, closing: str) -> None:
     """A check passes a class that now lacks only an input, so its incident resolves; a plain meld still raises."""
     world.root.cleanup_spell(spell_id=world.ids["English"])
 
     if closing == "check":
         world.root.validate_resolution()
+    elif closing == "validate pending":
+        # What devops_validate_pending runs: Speaker's owed check passes, and it is the only one owed.
+        assert world.root._validate_pending(None) == (world.ids["Speaker"],)
     else:
         with pytest.raises(UnresolvedInputError):
             world.root.meld(Speaker)
