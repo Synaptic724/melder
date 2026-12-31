@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_architecture.md'
 LINE_COUNT = 7609
-CONTENT_SHA256 = 'cfe38bf93f6dfde3ce08b4f96d12f58131d11aa0c7ea0b207255125e4908b8ec'
+CONTENT_SHA256 = 'a937a380631a427aa4fe779a60400ba3b458bc73752588ea8378925d51ba3001'
 
 TEXT = """# Src Architecture (C4)
 
@@ -1546,7 +1546,7 @@ changes after conjure, and before conjure no consumer is marked, because conjure
    - src/melder/aether/conduit/conduit.py:7371-7400
    - src/melder/aether/conduit/conduit.py:7402-7445
    - src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/notch_transaction_strategy.py:246-276
-   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2803-2884
+   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2806-2887
    - src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1189-1434
 
 ### Sequence: Change-Control Revalidation

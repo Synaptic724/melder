@@ -208,7 +208,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `c4cbc0ed66b4c4624e74b5ccaaa4253abc4bc8babc18dbcf8e420dee32cd0585`
+- source_sha256: `ee4a98748ff1fbb2355a4100b99c8e68e7dc48058ef1b9b595be37fcdb8b64f9`
 - nodes: 1
 
 ### Nodes
@@ -297,7 +297,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `a797048ebe7b364c1b2d1ebcb9582eddc5c5a4eb0a99bb8d91b65836407b6b4e`
+- source_sha256: `3f569bbd8f7b793cb92fb670f47776f9377d748e1cbf04ed6cd6b16d42833243`
 - nodes: 1
 
 ### Nodes
@@ -376,7 +376,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `f6c52e2ac25a04898d195678da437c91781f8681569451b9430387b1bc2e97fd`
+- source_sha256: `bab0d2b7e36db91c4c8670b896ae77d3836a8b150f766ad5ffae73775c740b81`
 - nodes: 1
 
 ### Nodes
@@ -454,7 +454,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `444cac71dac2c4f18200891daebc8c80c17151291d142544dc1359413bd77012`
+- source_sha256: `203aff6842920866aec8f2e76af4b8a31995397bf1dbe9249c2dcdbbc72cc951`
 - nodes: 1
 
 ### Nodes
@@ -471,7 +471,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `29485f6afb4b372aef40294d090ba8db2eb667a2a373e7ad583a9f8249599c60`
+- source_sha256: `a0f634f87bc78cc9fd26930ed4c4f15bb10241f09a1dab9ced4be129f7750208`
 - nodes: 1
 
 ### Nodes
@@ -488,7 +488,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `827c0b990303b24b93fe30bbda4633c2a82df85a584653b9436bf3bdfc4db216`
+- source_sha256: `c97d73cfe7c43c352e85434a43890b7b03e338dc166a306ff0ec8a4bd9e1c008`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `f8bfd19f236fa006eba50856ba9c8fc9e1668f7180cad39db19d27f1519dc7d4`
+- source_sha256: `e902bc6c073db803d0fd10974aef3d326c02385d2dc5b248b497f66ad4f0b538`
 - nodes: 1
 
 ### Nodes
@@ -525,7 +525,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `a834d4342d34651fd93dd76287af2f6d3faeb895d66f395748a9a14f1a096b89`
+- source_sha256: `0c56fe17a9c79aae75b47ccc89e773af54c7bb74e4d761bc791771df2a604599`
 - nodes: 1
 
 ### Nodes
@@ -542,7 +542,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `7ff842f0ec1bc77e3e68cc1dec6d05407535eb32a6ac8f5f562ec31aefacf123`
+- source_sha256: `7a1bc9028d759d3b8853432feac4ae0254d98eff00f4f626d7213ce310fb737c`
 - nodes: 1
 
 ### Nodes
@@ -5112,7 +5112,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/conduit_ward.py
 
-- source_sha256: `bee59cafe9e61c60275a664692f565737fb31df81043ac78e86823a178fd8a01`
+- source_sha256: `48b0ab9836666d06865613a671168285c4d35e83b80aed77f564f44f185f8878`
 - nodes: 2
 
 ### Nodes
@@ -5369,7 +5369,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/contract/details.py
 
-- source_sha256: `8db19882730985952d6d0d5ddc19434cf9a9c722f29c426b39f594b81f2646eb`
+- source_sha256: `5b18fe1f96e5b4149ecfc0a80a9ffa3d7785a1bdc16e7cf873bfeda02570b80c`
 - nodes: 3
 
 ### Nodes
@@ -5406,6 +5406,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - responsibilities:
   - follows the index's selected member rather than pinning a version: selected_spell_id is rewritten by update_selected on a notch
   - answers lineage membership through SpellIndex._has_spell_unless_cleaned, so an index its owner cleaned answers False instead of raising
+  - remembers in memory whether its link hands lower versions over with their own permission (lends_lower_versions, 0.2.8405, GitHub #609)
 - owns_state: `_lock`, `_id`, `spell_index`, `selected_spell_id`, `permissions`, `contract_type`, `reason`, `sources`
 - phases: `runtime`, `cleanup`
 - public methods: `add_source`, `cleanup`, `has_spell`, `index_id`, `remove_source`, `update_selected`

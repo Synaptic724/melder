@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/conduit_ward.py",
- "source_sha256": "bee59cafe9e61c60275a664692f565737fb31df81043ac78e86823a178fd8a01",
+ "source_sha256": "48b0ab9836666d06865613a671168285c4d35e83b80aed77f564f44f185f8878",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.conduit_ward": {
@@ -39,11 +39,11 @@
     "root_conduit"
    ],
    "shape": {
-    "method_count": 108,
+    "method_count": 109,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "f5f97afd7a1982eefdf63fa13ef557b5345909e3f4a8f0b3061374b1634931b7",
+   "span_sha256": "5f65f5afbf1706a71d19f155455787213d171f3533ec241d724f2f44313c45d8",
    "role": "Contract and lineage graph manager for a conduit.",
    "responsibilities": [
     "manages peer contracts: links two normal root conduits of one frame in dynamic mode, with one Contract held by both wards and a link bucket in each Book",
@@ -92,7 +92,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "f5f97afd7a1982eefdf63fa13ef557b5345909e3f4a8f0b3061374b1634931b7"
+   "semantics_authored_against": "5f65f5afbf1706a71d19f155455787213d171f3533ec241d724f2f44313c45d8"
   }
  },
  "edges_out": [

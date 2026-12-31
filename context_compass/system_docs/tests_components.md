@@ -2187,6 +2187,18 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: Index Link Hands Over Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #609 (0.2.8405).
+Protects:
+- `tests/component/melder/aether/conduit/test_conduit_component_an_index_link_keeps_only_what_it_hands_over.py`
+  (9): an index link keeps only what it hands over.
+Key Files (C1):
+- `tests/component/melder/aether/conduit/test_conduit_component_an_index_link_keeps_only_what_it_hands_over.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:

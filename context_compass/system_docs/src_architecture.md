@@ -1527,7 +1527,7 @@ changes after conjure, and before conjure no consumer is marked, because conjure
    - src/melder/aether/conduit/conduit.py:7371-7400
    - src/melder/aether/conduit/conduit.py:7402-7445
    - src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/notch_transaction_strategy.py:246-276
-   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2803-2884
+   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2806-2887
    - src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1189-1434
 
 ### Sequence: Change-Control Revalidation

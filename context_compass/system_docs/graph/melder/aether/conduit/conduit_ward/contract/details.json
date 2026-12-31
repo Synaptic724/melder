@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/contract/details.py",
- "source_sha256": "8db19882730985952d6d0d5ddc19434cf9a9c722f29c426b39f594b81f2646eb",
+ "source_sha256": "5b18fe1f96e5b4149ecfc0a80a9ffa3d7785a1bdc16e7cf873bfeda02570b80c",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.contract.details": {
@@ -87,12 +87,13 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "00f86d40b748ee367fa9ab0674dbe13461429e221e3cd568d4c894e268a6f258",
+   "span_sha256": "4d651930cd7834633350bd0505bad496ce1d6414cd78a77953075919e6cb57e5",
    "include": true,
    "role": "Index-level entry subscribing a peer to a whole SpellIndex rather than one version.",
    "responsibilities": [
     "follows the index's selected member rather than pinning a version: selected_spell_id is rewritten by update_selected on a notch",
-    "answers lineage membership through SpellIndex._has_spell_unless_cleaned, so an index its owner cleaned answers False instead of raising"
+    "answers lineage membership through SpellIndex._has_spell_unless_cleaned, so an index its owner cleaned answers False instead of raising",
+    "remembers in memory whether its link hands lower versions over with their own permission (lends_lower_versions, 0.2.8405, GitHub #609)"
    ],
    "owns_state": [
     "_lock",
@@ -108,7 +109,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "00f86d40b748ee367fa9ab0674dbe13461429e221e3cd568d4c894e268a6f258"
+   "semantics_authored_against": "4d651930cd7834633350bd0505bad496ce1d6414cd78a77953075919e6cb57e5"
   }
  },
  "edges_out": [

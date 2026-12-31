@@ -20,7 +20,7 @@ Regenerate with:
 
 MANIFEST_VERSION = "2.0.0"
 BUILT_FOR_VERSION = "0.2.8405"
-SOURCE_SHA256 = "b383a3e810f20fe3fcbe40395ff1c48bdd2647df53e0244f76e02645ee19a7bb"
+SOURCE_SHA256 = "9cc7bf62db6bf9477909727c0429906b3b127af577fe2af00557e745f4a960fa"
 DOCUMENT_COUNT = 4
 
 READ_ORDER = (
@@ -41,7 +41,7 @@ DOCUMENTS = {
         'document_file': 'src_architecture.md',
         'payload_module': 'src_architecture_payload',
         'line_count': 7609,
-        'content_sha256': 'cfe38bf93f6dfde3ce08b4f96d12f58131d11aa0c7ea0b207255125e4908b8ec',
+        'content_sha256': 'a937a380631a427aa4fe779a60400ba3b458bc73752588ea8378925d51ba3001',
     },
     '__components__': {
         'name': '__components__',
@@ -52,8 +52,8 @@ DOCUMENTS = {
         'addressing': 'section',
         'document_file': 'src_components.md',
         'payload_module': 'src_components_payload',
-        'line_count': 17052,
-        'content_sha256': '4ea50861600ff733180c830e371258ffb7678269267985e2a534798f17c01f18',
+        'line_count': 17056,
+        'content_sha256': '38eb448b10b40a011720d3d4a68b3b8bd12d40bf3e00bba360b5683b9c446036',
     },
     '__graph_network__': {
         'name': '__graph_network__',
@@ -64,8 +64,8 @@ DOCUMENTS = {
         'addressing': 'source_path',
         'document_file': 'src_graph.md',
         'payload_module': 'src_graph_payload',
-        'line_count': 30057,
-        'content_sha256': '00b6e76605028bef83dbffcba5582e2a4fd0b35d166f7e054528ed0d0a7bd80d',
+        'line_count': 30058,
+        'content_sha256': 'fa97cfe64cd43a09c43dceffc5caefdc5486fdcba4b2040141d98268252adf72',
     },
     '__graph_details__': {
         'name': '__graph_details__',
@@ -76,7 +76,7 @@ DOCUMENTS = {
         'addressing': 'source_path',
         'document_file': 'src_graph.md',
         'payload_module': 'src_graph_payload',
-        'line_count': 30057,
-        'content_sha256': '00b6e76605028bef83dbffcba5582e2a4fd0b35d166f7e054528ed0d0a7bd80d',
+        'line_count': 30058,
+        'content_sha256': 'fa97cfe64cd43a09c43dceffc5caefdc5486fdcba4b2040141d98268252adf72',
     },
 }

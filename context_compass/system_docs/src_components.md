@@ -6073,7 +6073,7 @@ Invariants/Guarantees:
 - `_get_spell_contract_keys` reads only parameter defaults and reads the signature in
   `Format.FORWARDREF`, like `Meld`, so an annotation naming a `TYPE_CHECKING`-only type cannot raise
   there (2026-09-26).
-  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:4042-4097 (remeasured 2026-12-06 at 0.2.8322).
+  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:4085-4140 (remeasured 2026-12-06 at 0.2.8322).
 
 Failure Modes:
 - RuntimeError for invalid policy or state transitions.
@@ -6195,10 +6195,14 @@ back with its parts. A part that appears after the borrow isn't brought along.
 
 An index link keeps its version (0.2.8402, GitHub #605): `_give_back_over_link` and `_remove_root_from_contracts` ask
 `_find_governing_index_link` before they drop a loan with its last reason, as `_end_borrow_all_loans` does, so a loan
-that an index link covers loses only the reason that goes; a cluster's leave or a released root no longer leaves a meld
-by index id raising `KeyError`. Unlinking the index still releases its versions. Open: unlinking an index drops a loan
-made by hand or by a cluster (#606), and a transfer leaves an index link behind when none of its versions is lent
-(#607).
+that an index link would hand over loses only the reason that goes; a cluster's leave or a released root no longer
+leaves a meld by index id raising `KeyError`. Unlinking the index still releases its versions. Open: unlinking an index
+drops a loan made by hand or by a cluster (#606), and a transfer leaves an index link behind when none of its versions
+is lent (#607). Since 0.2.8405 (GitHub #609) "would hand over" is the test (`ConduitWard._index_link_hands_over`, by
+`_permission_for_version`), not that the index lists the version, so a refused or given-back borrow, a cluster leave or
+a stopped borrow all no longer leaves the borrower a version the link's permission doesn't reach. A link that a transfer
+moved from borrow all hands a lower version over with its own permission (`IndexDetail.lends_lower_versions`, held in
+memory, not saved).
 
 ### Component: Creations and SpellSpace
 Purpose:
