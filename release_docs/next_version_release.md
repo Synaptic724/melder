@@ -1,4 +1,4 @@
-# Melder 0.2.8402
+# Melder 0.2.8403
 
 **Unreleased**
 
@@ -1337,8 +1337,8 @@ with `block`: the borrower couldn't meld that part, and got it inside the class 
 
 - **Breaking change:** `add_spell_to_contract` and `add_spells_to_contract` borrow a class's parts with it, and
   `add_index_to_contract` borrows those of the index's active version; it takes `link_dependencies` now. A part that
-  is blocked, or can't be lent, refuses the borrow. A part the borrower holds already stays as it is, whatever its
-  permission. `link_dependencies=True` also refuses one held with another permission, and `False` borrows the class or
+  is blocked, or can't be lent, refuses the borrow, and the error names the class and the part (GitHub issue
+  #608). A part the borrower holds already stays as it is, whatever its permission. `link_dependencies=True` also refuses one held with another permission, and `False` borrows the class or
   the index alone.
 - **Breaking change:** a meld of a borrowed class is refused, naming the part, while the borrower doesn't hold a part
   that it would be built with: one that the lender bound or borrowed after the borrow, an item added to a list that the
@@ -1486,4 +1486,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy` and `ValidateTransactionStrategy`
 joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8402.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8403.

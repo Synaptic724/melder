@@ -863,3 +863,53 @@ def test_602_a_borrowed_class_that_owes_its_own_plan_builds_with_what_is_passed(
     assert borrower.meld(Middle, override={"leaf": mine}).leaf is mine
     with pytest.raises(SpellbookValidationError, match="not visible"):
         borrower.meld(Middle)
+
+
+@pytest.mark.parametrize("way, asked", [("a spell", "create"), ("a spell", "read"), ("an index", "create")])
+def test_608_a_borrow_refused_over_a_blocked_part_names_the_class_and_the_part(way: str, asked: str) -> None:
+    """The refusal says which part stands in the way and why, not that the borrower asked for `block`."""
+    lender, borrower, _part_id, needs_id = _pair("names-block", part_permissions="block")
+
+    with pytest.raises(RuntimeError) as refusal:
+        if way == "a spell":
+            borrower.add_spell_to_contract(spell_id=needs_id, conduit=lender, permissions=asked)
+        else:
+            index = lender._spellbook.find_spell_by_spell_id(needs_id).spell_index
+            borrower.add_index_to_contract(index=index, conduit=lender)
+
+    message = str(refusal.value)
+    assert message.startswith("Cannot borrow 'NeedsPart': its part 'Part' is bound with permissions=\"block\"")
+    assert "link_dependencies=False" in message
+
+
+def test_608_the_way_the_refusal_names_builds_the_class() -> None:
+    """Borrowing the class alone and passing the part by name is a way through."""
+    lender, borrower, _part_id, needs_id = _pair("names-way", part_permissions="block")
+
+    borrower.add_spell_to_contract(spell_id=needs_id, conduit=lender, link_dependencies=False)
+    mine = Part()
+
+    assert borrower.meld(NeedsPart, override={"part": mine}).part is mine
+
+
+def test_608_a_borrow_refused_over_a_part_the_lender_blocks_names_the_class_too() -> None:
+    """A block set on the lender already named the part; now the class that takes it as well."""
+    lender, borrower, part_id, needs_id = _pair("names-lender-block")
+    lender.block_spells(spell_ids=[part_id])
+
+    with pytest.raises(RuntimeError, match="Cannot borrow 'NeedsPart': its part 'Part' can't be lent.*blocks it"):
+        borrower.add_spell_to_contract(spell_id=needs_id, conduit=lender)
+
+
+def test_608_a_blocked_part_further_down_is_named_with_the_class_borrowed() -> None:
+    """The class asked for and the part that stands in the way are named, whatever lies between."""
+    book = _book("names-deep")
+    book.bind(spell=Leaf, existence=Existence.many, permissions="block")
+    book.bind(spell=Middle, existence=Existence.many, permissions="create")
+    top_id = book.bind(spell=Top, existence=Existence.many, permissions="create")
+    lender = book.conjure(dynamic=True, name="names-deep-lender")
+    borrower = Spellbook(aetheric_frame="names-deep").conjure(dynamic=True, name="names-deep-borrower")
+    lender.link(borrower)
+
+    with pytest.raises(RuntimeError, match="Cannot borrow 'Top': its part 'Leaf' is bound"):
+        borrower.add_spell_to_contract(spell_id=top_id, conduit=lender)

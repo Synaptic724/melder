@@ -1962,6 +1962,40 @@ class ConduitWard(Cleanable):
         )
         contract._add(ward, restored_detail)
 
+    def _check_part_eligibility(self, root_spell: Spell, part: Spell, owner_conduit: Conduit,
+                                permissions: Permissions) -> None:
+        """
+        Internal
+
+        Check a part that a borrow would bring, as `_check_spell_if_eligible` checks any spell, and name the class and
+        the part when it is refused (GitHub #608).
+
+        Contract:
+            - Refuses exactly what `_check_spell_if_eligible` refuses; only the message differs.
+            - A part bound with `block` says so, whatever permission the borrow asked for.
+
+        Args:
+            root_spell: The class that the borrow is for.
+            part: The part, at any depth, as its owner has it active.
+            owner_conduit: The part's owner.
+            permissions: The permission that the part would be lent with.
+
+        Raises:
+            RuntimeError: Naming the class, the part and the reason, from the refusal of `_check_spell_if_eligible`.
+        """
+        try:
+            self._check_spell_if_eligible(part, owner_conduit, permissions)
+        except RuntimeError as refusal:
+            if self._get_spell_permissions(part) == Permissions.block:
+                reason = "is bound with permissions=\"block\", so it can't be lent."
+            else:
+                reason = f"can't be lent. {refusal}"
+            raise RuntimeError(
+                f"Cannot borrow '{root_spell.spell_name}': its part '{part.spell_name}' {reason} To take "
+                f"'{root_spell.spell_name}' without it, borrow with link_dependencies=False and pass the part by name "
+                f"when you meld."
+            ) from refusal
+
     def _check_spell_if_eligible(
             self, spell: Spell, conduit: Conduit, permissions: Permissions, *, moving: bool = False,
     ) -> None:
@@ -4822,7 +4856,7 @@ class ConduitWard(Cleanable):
                     held = contract._get_detail_map(owner_conduit._conduit_ward).get(dep_spell.spell_id)
                 if held is not None:
                     dep_permissions = held.permissions
-            self._check_spell_if_eligible(dep_spell, owner_conduit, dep_permissions)
+            self._check_part_eligibility(root_spell, dep_spell, owner_conduit, dep_permissions)
 
             detail = self._create_detail(
                 dep_spell,
@@ -5042,7 +5076,7 @@ class ConduitWard(Cleanable):
             if requested_permissions == Permissions.read or dep_permissions == Permissions.read:
                 dep_permissions = Permissions.read
 
-            self._check_spell_if_eligible(dep_spell, owner_conduit, dep_permissions)
+            self._check_part_eligibility(root_spell, dep_spell, owner_conduit, dep_permissions)
             record_spell(dep_spell, dep_id)
 
             try:
