@@ -43,8 +43,8 @@ Index links aren't counted (fault 1).
 | Giving loans back by hand | When that empties it | No | Run |
 | Releasing a root spell's loans | When it took the last one | No | Read |
 | A leave from a plain cluster | When taking back the cluster's loans empties it | No | Run |
-| Deleting a plain cluster | When empty and made by a borrow | Yes | Run |
-| A leave or a deletion, share-everything | When empty and made by that cluster | Yes | Run |
+| Deleting a plain cluster | When empty and made by a borrow | Yes | Read |
+| A leave or a deletion, share-everything | When empty and made by that cluster | Yes | Read, run |
 | `stop_borrowing_all`, unlinking an index, cleaning up a version | Never | No | Read |
 
 When a share-everything cluster leaves a link that still has something on it, the cluster's mark comes off, and the
