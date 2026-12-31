@@ -14,6 +14,7 @@ from typing import Dict, List, Protocol
 import pytest
 
 from melder.aether.aether import Aether
+from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_manager import IncidentManager
 from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_record import IncidentRecord
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.spellbook.existence.existence import Existence
@@ -64,6 +65,17 @@ class Show:
 
 class Mine:
     """A borrower's own class that takes a Greeter."""
+
+    def __init__(self, greeter: Greeter) -> None:
+        """
+        Args:
+            greeter: Its Greeter.
+        """
+        self.greeter = greeter
+
+
+class Echo:
+    """Takes a Greeter too, late-bound."""
 
     def __init__(self, greeter: Greeter) -> None:
         """
@@ -221,3 +233,26 @@ def test_a_lenders_cleanup_opens_an_incident_for_the_borrowers_class(world: Clea
     assert (record.kind, record.spellbook_id) == ("validation_required", borrowing._id)
     assert f"'English' (spell_id {world.ids['English']})" in record.summary
     borrower.cleanup()
+
+
+def test_a_class_whose_incident_cant_be_recorded_doesnt_stop_the_next(world: CleanupWorld,
+                                                                      monkeypatch: pytest.MonkeyPatch) -> None:
+    """Recording is best-effort: Speaker's failure is logged, the cleanup returns and Echo is still listed."""
+    echo_id = world.root.bind(spell=Echo, existence=Existence.many, permissions="create")
+    real = IncidentManager.open_validation_required_incident
+
+    def failing(manager: IncidentManager, **kwargs: object) -> str:
+        """Refuse Speaker's incident only."""
+        if kwargs["spell_name"] == "Speaker":
+            raise RuntimeError("no room for Speaker")
+        return real(manager, **kwargs)
+
+    monkeypatch.setattr(IncidentManager, "open_validation_required_incident", failing)
+
+    world.root.cleanup_spell(spell_id=world.ids["English"])
+
+    assert world.records_of("Speaker") == []
+    echo = world.book.find_spell_by_spell_id(echo_id)
+    [record] = [item for item in world.root._list_incidents(None) if item.spell_index_id == echo.spell_index.id]
+    assert record.kind == "validation_required"
+    assert f"'English' (spell_id {world.ids['English']})" in record.summary

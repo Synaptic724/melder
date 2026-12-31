@@ -468,3 +468,38 @@ def test_the_cause_is_checked_with_the_refused_class_let_go(world: FaultWorld, m
 
     assert free == [True]
     assert_points_at(world, "Both", "Wide")
+
+
+@pytest.mark.parametrize("inside", [False, True], ids=["free", "inside a meld of Wide"])
+def test_a_cause_no_change_marked_is_checked_by_the_same_run(world: FaultWorld, monkeypatch: pytest.MonkeyPatch,
+                                                             inside: bool) -> None:
+    """
+    Wide is left out of the classes a change marked, as a missed mark would leave it: the check still finds its
+    fault through Both, checks Wide in the same run and reports it as the cause - unless this thread is inside a meld
+    of Wide, whose check would wait for that meld.
+    """
+    wide = world.book.find_spell_by_spell_id(world.ids["Wide"])
+    real = Conduit._classes_owed_a_check
+
+    def without_wide(conduit: Conduit, spellbook: Spellbook, conduit_id: str, *,
+                     borrowed_only: bool = False) -> List[object]:
+        """Every owed class but Wide."""
+        owed = real(conduit, spellbook, conduit_id, borrowed_only=borrowed_only)
+        return [spell for spell in owed if spell is not wide]
+
+    monkeypatch.setattr(Conduit, "_classes_owed_a_check", without_wide)
+
+    def check() -> SpellbookValidationError:
+        """Run the check, with the note of Wide's gate a meld's door leaves when `inside`."""
+        entered_gate = wide._creation_gate if inside else None
+        assert entered_gate is None or entered_gate.calling_thread_is_inside()
+        return refused(world.root.validate_resolution)
+
+    refusal = check()
+
+    if inside:
+        assert world.open_of("Wide").kind == "validation_required"
+        assert world.open_of("Both").kind == "spell_broken"
+    else:
+        assert [spell.spell_name for spell in refusal.broken_spells] == ["Wide"]
+        assert_points_at(world, "Both", "Wide")

@@ -31,6 +31,8 @@ from melder.aether.spellbook.spell_compiler.system.system_diagnostic import (
     SystemDiagnostic,
     SystemDiagnosticSeverity,
 )
+from melder.utilities.custom_exceptions.meld_execution_error import MeldExecutionError
+from melder.utilities.custom_exceptions.phase_execution_error import PhaseExecutionError
 from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
 from melder.utilities.synchronization.running_checks import RunningChecks
 
@@ -74,6 +76,14 @@ class _IncidentManagerDouble:
     def on_lineage_settled(self, spellbook_id: Optional[str], lineage_id: str, outcome: str) -> None:
         """Record one settled announcement."""
         self.settled.append((spellbook_id, lineage_id, outcome))
+
+    def broken_spell_incident_id(self, spellbook_id: str, spell_index_id: str) -> Optional[str]:
+        """Return None: no class has a `spell_broken` incident here."""
+        return None
+
+    def open_impacted_by_dependency_incident(self, **kwargs: object) -> Optional[str]:
+        """Return None: with no cause root, nothing is pointed."""
+        return None
 
 
 class _RiskManagerDouble:
@@ -988,3 +998,59 @@ def test_the_full_target_pass_refuses_a_meld_without_a_resolution_conduit() -> N
         world.meld._run_full_target_pass(alpha)
 
     world.book._run_resolution_phases_for_target_spell.assert_not_called()
+
+
+def _built_on_dep(world_errors: Optional[BaseException] = None) -> Tuple[_World, _SpellDouble, SystemDiagnostic]:
+    """
+    Returns:
+        Tuple[_World, _SpellDouble, SystemDiagnostic]: A dynamic world whose Alpha fails only for Dep, which the
+        Book holds, and the finding that names Dep.
+    """
+    scope = _diagnostic("scope_ordering_violation", spell_id="dep-1")
+    state = _ResolutionStateDouble(verdict=SpellValidity.gated, diagnostics=[scope])
+    world = _World(
+        dynamic=True, owners={"lin-alpha": "book-1", "lin-dep": "book-1"},
+        open_lineages={("book-own", "lin-alpha")}, resolution_state=state,
+    )
+    alpha = world.spell("Alpha")
+    world.book._spell_id_pool["dep-1"] = world.spell("Dep")
+    world.book._run_resolution_phases_for_target_spell.side_effect = SpellbookValidationError(
+        [alpha], system_diagnostics=[scope],
+    )
+    return world, alpha, scope
+
+
+@pytest.mark.parametrize("outcome", [
+    None,
+    PhaseExecutionError("resolution", [RuntimeError("cannot run")]),
+    MeldExecutionError(spell_id="dep-1", spell_name="Dep", message="late bind", late_bind_open=True),
+], ids=["passes", "cannot run", "late bind open"])
+def test_a_cause_that_records_nothing_leaves_the_class_recorded_by_itself(
+        monkeypatch: pytest.MonkeyPatch, outcome: Optional[BaseException]) -> None:
+    """
+    A finding names a class that then records nothing - it passes its own check, its pass can't run, or another
+    thread's late bind reaches it - so there is no incident to point at and the class is recorded as before (#529).
+    """
+    world, alpha, _scope = _built_on_dep()
+    check = MagicMock(side_effect=outcome)
+    monkeypatch.setattr(ConduitMeld, "_check_for_validation", check)
+
+    with pytest.raises(SpellbookValidationError):
+        world.meld._ensure_resolution_resolvable(alpha)
+
+    check.assert_called_once()
+    assert [opened["spell_id"] for opened in world.incidents.opened] == ["alpha-1"]
+
+
+def test_a_causes_check_that_fails_otherwise_becomes_a_note(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A cause's check raising anything else is a recording failure (Invariant 9): a note, and nothing opened."""
+    world, alpha, _scope = _built_on_dep()
+    dirty = MeldExecutionError(spell_id="dep-1", spell_name="Dep", message="dirty")
+    monkeypatch.setattr(ConduitMeld, "_check_for_validation", MagicMock(side_effect=dirty))
+
+    with pytest.raises(SpellbookValidationError) as raised:
+        world.meld._ensure_resolution_resolvable(alpha)
+
+    [note] = _notes(raised.value)
+    assert note.startswith("The incident for 'Alpha' (spell_id alpha-1) could not be recorded: MeldExecutionError: ")
+    assert world.incidents.opened == []

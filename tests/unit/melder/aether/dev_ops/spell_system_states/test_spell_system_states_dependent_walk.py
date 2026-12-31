@@ -488,3 +488,20 @@ def test_marking_for_borrowed_consumers_on_a_cleaned_registry_raises(states: Spe
         states.mark_dependents_on_borrowed_consumers(
             spellbook_id="borrower", contract_keys=[KEY_D], visible_spell_ids=[],
         )
+
+
+def test_takers_of_names_the_edge_and_contract_consumers_one_step_only(states: SpellSystemStates) -> None:
+    """
+    `takers_of` (GitHub #387): the classes built directly on a lineage - by edge, or by a SpellContract of its key in
+    any Book - and nothing that stands on them; it marks nothing.
+    """
+    d = _lineage(states, "d-v1", "lender", key=KEY_D)
+    p = _lineage(states, "p-v1", "lender", key=KEY_P, depends_on=[d])
+    consumer = _lineage(states, "c-v1", "borrower", key=("consumer", "c"), consumes=[KEY_D])
+    further = _lineage(states, "u-v1", "borrower", key=("user", "u"), depends_on=[p, consumer])
+
+    assert states.takers_of(d.id) == {p.id, consumer.id}
+    assert states.takers_of(p.id) == {further.id}
+    assert states.takers_of(further.id) == set()
+    assert states.takers_of("not-registered") == set()
+    _assert_valid(states, d, p, consumer, further)
