@@ -87,9 +87,30 @@ sever lesson attempts another borrower meld, then checks the owner's live object
 This distinguishes the borrower's resolution rights from the owner's retained
 creation. Application references you already hold still need their own lifecycle policy.
 
-When a link ends, the borrower drops the objects that it had built on what came over
-that link, and builds them anew once it can. It doesn't dispose the old ones, because
-your code may still use them. What it has built on another lender's things stays. When
-the borrower itself ends, it disposes everything that it still holds.
+### What a borrower keeps when a loan ends
+
+A loan ends when you give it back, stop borrowing all or a borrowed index, release a
+root spell, sever the link, leave or delete a cluster, or when the lender ends or cleans
+up the spell. After any of them:
+
+- **The lent spell is gone.** A meld of it raises `KeyError`, and nothing new is built
+  from it: a `many`, or a first object of a class that takes it, raises
+  `UnresolvedInputError`.
+- **What the borrower built and keeps stays usable.** Its stored objects that took the
+  spell are still handed out: `unique`, `unique_per_conduit`,
+  `unique_per_conduit_lineage` and `unique_per_spell_space` ones, also to new objects
+  that take them. An object in a cluster's shared store is served while you're in that
+  cluster, and a child scope keeps what it has stored.
+- **The end of a loan closes nothing of the borrower's.** Whoever stores an object closes
+  it at its own end. A kept object can still hold one that was closed since, such as the
+  lender's once the lender ends, or a cluster's shared object once the cluster is deleted.
+
+Two cases stop handing such objects out, without closing them:
+
+- A class that takes the spell through a `SpellContract` raises after a give-back,
+  borrow all ending, a severed link, the lender's end, or leaving or deleting a
+  cluster, until the spell is lent again.
+- Leaving or deleting a cluster that shares everything drops the conduit's own objects
+  built on what the cluster lent. A spell space's objects stay while the space lasts.
 
 Finish with the [connected-subsystem walkthrough](connected-subsystems.md).

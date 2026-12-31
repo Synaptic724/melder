@@ -70,6 +70,23 @@ link stays from then on as if you had made it (run).
 | An object that its code already holds | Keeps working |
 | What the store of a cluster with a leader holds | Stays there until it's purged (#598) |
 
+## What a borrower keeps when a loan ends (run, 2026-12-31, #603)
+
+The rule is under "Settled". This is what the code does today. After every way a loan ends, a meld of the lent spell
+raises `KeyError`, and nothing new is built from it (`UnresolvedInputError`). What the borrower stored before (`unique`, `unique_per_conduit`,
+`unique_per_conduit_lineage`, `unique_per_spell_space`), a child scope's stored objects and what a cluster's shared
+store holds while the conduit is in it stay. The end of a loan closes nothing of the borrower's, but a kept object
+can hold one closed since: a deleted cluster's shared object (run), or the lender's at its end (D48).
+
+| The loan ends by | A stored object that takes it by type | A `SpellContract` consumer | A spell space's |
+| --- | --- | --- | --- |
+| Give-back by hand, borrow all ending, severed link, lender's end, plain leave or deletion | Handed out | Not handed out | Handed out |
+| A borrowed index removed, a released root, the lender cleaning up the spell | Handed out | Handed out | Handed out |
+| Leaving or deleting a share-everything cluster (deletion read) | Not handed out | Not handed out | Handed out |
+
+Two places differ from the rule today: a `SpellContract` consumer after the ways in the first row, and a
+share-everything cluster's leave or deletion (#604).
+
 ## Faults found
 
 1. **An index link doesn't keep its link** (run, #601). A borrower follows an index, and no version of it may be

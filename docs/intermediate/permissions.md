@@ -53,6 +53,13 @@ borrow. `block_index=True` blocks a spell's index as it is bound. A spell bound 
 `permissions="block"` stays blocked. What is said about one spell beats what is said
 about its index, which beats the conduit's policy.
 
+## Giving a loan back
+
+`remove_spell_from_contract(...)`, `remove_index_from_contract(...)`,
+`stop_borrowing_all(...)` and `sever_link(...)` end loans. What you've built from a
+loan and keep stays usable, and nothing new is built from it. See
+[what a borrower keeps when a loan ends](ownership.md#what-a-borrower-keeps-when-a-loan-ends).
+
 ## Borrow all
 
 A borrower can take everything a linked conduit owns, and everything it binds later:

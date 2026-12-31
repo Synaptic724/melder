@@ -853,6 +853,8 @@ class ConduitCloud(Cleanable):
             - Takes back everything that the cluster has lent its members, also what
               its shared spells need. What they have lent each other by themselves
               stays, and so do the links between them (0.2.8370, GitHub #527).
+            - What members built from what it lent them is handed out or not as on a leave
+              (`remove_conduit_from_cluster`).
             - A refused or failed unelection leaves the cluster as it was, still
               listed here, so the deletion can be repeated (0.2.8367, GitHub #494).
             - Returns at once while another thread is ending the same cluster, and
@@ -1070,6 +1072,10 @@ class ConduitCloud(Cleanable):
               record after. Shares held for the member are released as part of this
               call rather than lazily. Until 0.2.8236 the membership went first, so
               the leaver's roots stayed contracted to every remaining member.
+            - What a member built from what the cluster lent it and keeps stays usable, and nothing new is built
+              from it. A class that takes it through a `SpellContract` raises until it's lent again. A cluster that
+              shares everything also drops the member's own objects built on what it lent, without closing them.
+              See `ConduitWard`, "What a borrower keeps when a loan ends".
             - Cuts the link between the leaver and each of the others when the leave has
               taken the last thing off it. A link over which they have lent each other
               something by themselves stays. Before a conduit comes back, those links

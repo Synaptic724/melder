@@ -7453,6 +7453,10 @@ class Conduit(Cleanable):
         This method validates the link's existence, ensures it can be severed according to policy,
         and removes the link and all contracted spells. This is intended for public use to dissolve a relationship.
 
+        Afterwards, what either side built from what came over the link and keeps stays usable, and nothing new is
+        built from it. A class that takes it through a `SpellContract` raises until it's lent again.
+        See `ConduitWard`, "What a borrower keeps when a loan ends".
+
         On success, the following hook will be fired on this Conduit (if configured):
 
             - "on_conduit_post_unlink(self, target_conduit)"
@@ -8993,6 +8997,10 @@ class Conduit(Cleanable):
 
         A loan asked by hand, and a version that a hand-borrowed SpellIndex holds, stays. The link stays.
 
+        What this conduit built from the given-back spells and keeps stays usable, and nothing new is built from them.
+        A class that takes one through a `SpellContract` raises until it's lent again.
+        See `ConduitWard`, "What a borrower keeps when a loan ends".
+
         Args:
             conduit: The lender, or give `conduit_id`.
             conduit_id: The lender's id.
@@ -9398,6 +9406,8 @@ class Conduit(Cleanable):
               wards) EXCLUSIVE for the duration.
             - The untrack itself runs inside the held window via the Conduit-owned
               `_conduit_ward._remove_index_from_contract` seam.
+            - What this conduit built from the index's spells and keeps stays usable, also through a `SpellContract`;
+              nothing new is built from them. See `ConduitWard`, "What a borrower keeps when a loan ends".
 
         Args:
             index_id: Stable id of the linked index to release.
@@ -9576,6 +9586,10 @@ class Conduit(Cleanable):
         Either the `spell` or `spell_id` can be provided to specify the contract to dissolve.
         Once removed, the spell is no longer accessible across the link.
 
+        What this conduit built from the spell and keeps stays usable, and nothing new is built from it. A class that
+        takes it through a `SpellContract` raises until it's lent again.
+        See `ConduitWard`, "What a borrower keeps when a loan ends".
+
         Args:
             spell (Spell, optional): The spell object to remove.
             spell_id (str, optional): The unique ID of the spell to remove.
@@ -9732,6 +9746,9 @@ class Conduit(Cleanable):
               rather than a stale one.
             - Removes the ROOT spell from contracts and returns a report of what was
               actually removed - read it rather than assuming a full sweep.
+            - What this conduit built from the released spells and keeps stays usable, also through a
+              `SpellContract`; nothing new is built from them. See `ConduitWard`, "What a borrower keeps when a loan
+              ends".
 
         Threading:
             Serialized by the surrounding link transaction.

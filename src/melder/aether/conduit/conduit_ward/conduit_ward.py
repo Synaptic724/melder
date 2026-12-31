@@ -99,6 +99,28 @@ class ConduitWard(Cleanable):
     - Cleanup: idempotent, best-effort; severs peer links, cleans lesser tree,
       clears indices, nulls references.
 
+    What a borrower keeps when a loan ends
+    --------------------------------------
+    The owner's rule (2026-12-31, GitHub #588): what a borrower built and keeps in its own creations stays usable.
+    A loan ends by a give-back by hand, by borrow all or a borrowed SpellIndex ending, by a released root spell, by a
+    severed link, by leaving or deleting a cluster, or by the lender ending or cleaning up the spell. After any of them:
+
+    - The lent spell itself is gone: a meld of it raises `KeyError`, and nothing new is built from it. A `many`, or a
+      first object of a class that takes it, raises `UnresolvedInputError`.
+    - The borrower's stored objects that took it are still handed out (`unique`, `unique_per_conduit`,
+      `unique_per_conduit_lineage` and `unique_per_spell_space` ones), also to new objects that take them. An object in
+      a cluster's shared store is served while the conduit is in that cluster, and a child scope keeps what it has
+      stored.
+    - The end of a loan closes nothing of the borrower's: whoever stores an object closes it at its own end. A kept
+      object can still hold one closed since, such as the lender's once it ends, or a deleted cluster's shared one.
+
+    Two cases differ from the rule today and stop handing such objects out, without closing them (GitHub #604):
+
+    - A class that takes the lent spell through a `SpellContract`, after a give-back, borrow all ending, a severed
+      link, the lender's end, or leaving or deleting a cluster. It raises until the spell is lent again.
+    - Leaving or deleting a cluster that shares everything: the conduit's own objects built on what the cluster lent
+      are dropped. A spell space's objects stay while the space lasts.
+
     Threading
     ---------
     - Uses an internal RLock for ward-level critical sections.

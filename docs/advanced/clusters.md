@@ -55,9 +55,12 @@ cluster for all of them. Either way, whoever goes gives back everything that the
 cluster has lent it: the shared spells, and what they need. After that, a meld of one
 of them raises `KeyError`.
 
-An object of a conduit's own that was built with a shared one isn't handed out again.
-Its next meld says what is missing, or builds a new object once the conduit is back in
-a cluster.
+An object of a conduit's own that was built with a shared one is still handed out,
+and nothing new is built from the shared spell. A class that takes it through a
+`SpellContract` raises instead, and in a cluster that shares everything, such objects
+aren't handed out again. The conduit's own objects aren't closed, but a deleted cluster
+closes its shared objects, so a kept object can hold a closed one. See
+[what a borrower keeps when a loan ends](../intermediate/ownership.md#what-a-borrower-keeps-when-a-loan-ends).
 
 A leave also cuts the links between the conduit and the others in the cluster, unless
 something else is lent over them. Link them again before the conduit comes back,

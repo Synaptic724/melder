@@ -1,4 +1,4 @@
-# Melder 0.2.8398
+# Melder 0.2.8399
 
 **Unreleased**
 
@@ -357,8 +357,9 @@ What was wrong, and is right now:
 - **An object that is a `dict` moves with its spell.** It stayed behind, and the new owner built a second one (GitHub
   issue #468).
 
-What stays: when a link ends and the borrower goes on, the objects that were built on what went are dropped without
-being closed, because somebody may still use them. A managed object that is out at that moment goes back into its pool
+What stays: when a link ends and the borrower goes on, the objects that took what went through a `SpellContract`
+are dropped without being closed, because somebody may still use them; objects that took it by type stay (GitHub
+issue #603). A managed object that is out at that moment goes back into its pool
 as usual. If it only comes back after the next pull, the next lease can get it with what it was built on.
 
 ## A bind under a Protocol checks what its parents ask for, too
@@ -622,7 +623,9 @@ member.meld(Desk)        # UnresolvedInputError. It went on handing out a desk w
 
 - **A deleted cluster took nothing back.** Its members kept what its shared spells need. And an object of their own that
   was built with a shared one was handed out again, with the closed one inside, also once there was a new cluster. Now
-  its next meld says what is missing, or builds a new object.
+  a class that takes it through a `SpellContract` says what is missing, or builds a new object, and so does any class
+  of the member's own when the cluster shared everything. One that takes it by type is still handed its old object,
+  closed one and all (GitHub issue #603).
 - **A leave missed two things:** a version that wasn't active any more, and a dependency that a conduit outside of the
   cluster had lent.
 - **What happens to the links stays as it was.** A leave cuts the links between the conduit and the others in the
@@ -1434,4 +1437,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy` and `ValidateTransactionStrategy`
 joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8398.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8399.

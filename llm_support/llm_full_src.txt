@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 5267dbc6dbc29e8c16ea5ba2558cd171c5d390a6260e175df42e20d6f639895a
+SOURCE FINGERPRINT: bf34a9d5e0deefe43c18150ada0ecefa8ea6e7106d4cf06f95eb1268ee600c24
 FILE COUNT: 609
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: b32ed2cabc881406ec0252ff073a64da9122b4fb74b879e9f3f6d6d6cc5bc62d
+CONTENT SHA256: 8438b75825015934f146d966fe65335990af4d9443880775c1d4d8b41f716690
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8398"
+__version__ = "0.2.8399"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -12145,7 +12145,7 @@ END FILE: src/melder/aether/aetheric_frame/aetheric_frame_configuration.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/conduit_cloud.py
-CONTENT SHA256: c595a6e7580946ff09d283a0270f6888d7dd6bce467a58436c0475a750a7e2ff
+CONTENT SHA256: c5fd70823056e575fe4fd41616d5b0a9d87396fb8d9ae5e351406cb5f1ed3b20
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -13003,6 +13003,8 @@ class ConduitCloud(Cleanable):
             - Takes back everything that the cluster has lent its members, also what
               its shared spells need. What they have lent each other by themselves
               stays, and so do the links between them (0.2.8370, GitHub #527).
+            - What members built from what it lent them is handed out or not as on a leave
+              (`remove_conduit_from_cluster`).
             - A refused or failed unelection leaves the cluster as it was, still
               listed here, so the deletion can be repeated (0.2.8367, GitHub #494).
             - Returns at once while another thread is ending the same cluster, and
@@ -13220,6 +13222,10 @@ class ConduitCloud(Cleanable):
               record after. Shares held for the member are released as part of this
               call rather than lazily. Until 0.2.8236 the membership went first, so
               the leaver's roots stayed contracted to every remaining member.
+            - What a member built from what the cluster lent it and keeps stays usable, and nothing new is built
+              from it. A class that takes it through a `SpellContract` raises until it's lent again. A cluster that
+              shares everything also drops the member's own objects built on what it lent, without closing them.
+              See `ConduitWard`, "What a borrower keeps when a loan ends".
             - Cuts the link between the leaver and each of the others when the leave has
               taken the last thing off it. A link over which they have lent each other
               something by themselves stays. Before a conduit comes back, those links
@@ -49760,7 +49766,7 @@ END FILE: src/melder/aether/aetheric_mediator/unwind_conflict_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit.py
-CONTENT SHA256: a2c5eb22e558d22794783f570ddbe7c4f77396f83d86261232342d3dc997655b
+CONTENT SHA256: 1d20e25be50bc64a5dc683ef9e3736ec4d0fd36d3243641a8d38d681d46c5fbb
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -57218,6 +57224,10 @@ class Conduit(Cleanable):
         This method validates the link's existence, ensures it can be severed according to policy,
         and removes the link and all contracted spells. This is intended for public use to dissolve a relationship.
 
+        Afterwards, what either side built from what came over the link and keeps stays usable, and nothing new is
+        built from it. A class that takes it through a `SpellContract` raises until it's lent again.
+        See `ConduitWard`, "What a borrower keeps when a loan ends".
+
         On success, the following hook will be fired on this Conduit (if configured):
 
             - "on_conduit_post_unlink(self, target_conduit)"
@@ -58758,6 +58768,10 @@ class Conduit(Cleanable):
 
         A loan asked by hand, and a version that a hand-borrowed SpellIndex holds, stays. The link stays.
 
+        What this conduit built from the given-back spells and keeps stays usable, and nothing new is built from them.
+        A class that takes one through a `SpellContract` raises until it's lent again.
+        See `ConduitWard`, "What a borrower keeps when a loan ends".
+
         Args:
             conduit: The lender, or give `conduit_id`.
             conduit_id: The lender's id.
@@ -59163,6 +59177,8 @@ class Conduit(Cleanable):
               wards) EXCLUSIVE for the duration.
             - The untrack itself runs inside the held window via the Conduit-owned
               `_conduit_ward._remove_index_from_contract` seam.
+            - What this conduit built from the index's spells and keeps stays usable, also through a `SpellContract`;
+              nothing new is built from them. See `ConduitWard`, "What a borrower keeps when a loan ends".
 
         Args:
             index_id: Stable id of the linked index to release.
@@ -59341,6 +59357,10 @@ class Conduit(Cleanable):
         Either the `spell` or `spell_id` can be provided to specify the contract to dissolve.
         Once removed, the spell is no longer accessible across the link.
 
+        What this conduit built from the spell and keeps stays usable, and nothing new is built from it. A class that
+        takes it through a `SpellContract` raises until it's lent again.
+        See `ConduitWard`, "What a borrower keeps when a loan ends".
+
         Args:
             spell (Spell, optional): The spell object to remove.
             spell_id (str, optional): The unique ID of the spell to remove.
@@ -59497,6 +59517,9 @@ class Conduit(Cleanable):
               rather than a stale one.
             - Removes the ROOT spell from contracts and returns a report of what was
               actually removed - read it rather than assuming a full sweep.
+            - What this conduit built from the released spells and keeps stays usable, also through a
+              `SpellContract`; nothing new is built from them. See `ConduitWard`, "What a borrower keeps when a loan
+              ends".
 
         Threading:
             Serialized by the surrounding link transaction.
@@ -62303,7 +62326,7 @@ END FILE: src/melder/aether/conduit/conduit_state/conduit_state.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/conduit_ward.py
-CONTENT SHA256: 01932c6803080d960f2208f5ae10bc79f40ed63ee2306cddeb10d1cbd8885e4d
+CONTENT SHA256: ee1de1b6373588dca884c86e66ec9d61c2173407459a4caff983bb87e53eee65
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -62406,6 +62429,28 @@ class ConduitWard(Cleanable):
       them down best-effort.
     - Cleanup: idempotent, best-effort; severs peer links, cleans lesser tree,
       clears indices, nulls references.
+
+    What a borrower keeps when a loan ends
+    --------------------------------------
+    The owner's rule (2026-12-31, GitHub #588): what a borrower built and keeps in its own creations stays usable.
+    A loan ends by a give-back by hand, by borrow all or a borrowed SpellIndex ending, by a released root spell, by a
+    severed link, by leaving or deleting a cluster, or by the lender ending or cleaning up the spell. After any of them:
+
+    - The lent spell itself is gone: a meld of it raises `KeyError`, and nothing new is built from it. A `many`, or a
+      first object of a class that takes it, raises `UnresolvedInputError`.
+    - The borrower's stored objects that took it are still handed out (`unique`, `unique_per_conduit`,
+      `unique_per_conduit_lineage` and `unique_per_spell_space` ones), also to new objects that take them. An object in
+      a cluster's shared store is served while the conduit is in that cluster, and a child scope keeps what it has
+      stored.
+    - The end of a loan closes nothing of the borrower's: whoever stores an object closes it at its own end. A kept
+      object can still hold one closed since, such as the lender's once it ends, or a deleted cluster's shared one.
+
+    Two cases differ from the rule today and stop handing such objects out, without closing them (GitHub #604):
+
+    - A class that takes the lent spell through a `SpellContract`, after a give-back, borrow all ending, a severed
+      link, the lender's end, or leaving or deleting a cluster. It raises until the spell is lent again.
+    - Leaving or deleting a cluster that shares everything: the conduit's own objects built on what the cluster lent
+      are dropped. A spell space's objects stay while the space lasts.
 
     Threading
     ---------
