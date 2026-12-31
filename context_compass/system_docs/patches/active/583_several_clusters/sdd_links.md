@@ -87,6 +87,11 @@ can hold one closed since: a deleted cluster's shared object (run), or the lende
 Two places differ from the rule today: a `SpellContract` consumer after the ways in the first row, and a
 share-everything cluster's leave or deletion (#604).
 
+**As a part of something new** (run, 2026-12-31): after the loan ends, a new class that needs the borrower's own stored
+object is built with that object, whether it was bound before the end or after. A new class that needs the lent spell
+itself isn't built (`UnresolvedInputError`), also where the borrower has stored a copy of it. Where a stored object
+isn't handed out today (the two differences above), what needs it fails as well.
+
 ## Faults found
 
 1. **An index link doesn't keep its link** (run, #601). A borrower follows an index, and no version of it may be
