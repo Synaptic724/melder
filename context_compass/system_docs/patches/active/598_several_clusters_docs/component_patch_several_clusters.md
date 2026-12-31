@@ -17,9 +17,17 @@
   unless it's purged or that cluster is deleted: nothing new is let go. What a conduit keeps in its own store that was
   built with the spells taken back is let go, as today (D48), without being disposed. A child scope keeps what it has
   stored, and may hand it out again, also after a rejoin.
-- A link stays while any cluster has both its ends, also before that cluster has lent anything over it; the last one to
-  leave cuts it. A deletion and a teardown go by the same rule.
+- A link is severed only when nothing is on it (index links count, #601), the program didn't make it with `link()`, and
+  no cluster has both its ends, also one that hasn't lent over it yet. `sever_link()` and the end of a root sever it
+  whoever holds it, as today.
+- One check in `conduit_ward.py`, wherever something comes off a link: a give-back by hand, a released root, a leave, a
+  deletion, borrow all ending, an index unlinked, a version cleaned up.
+- A cluster no longer takes its mark off a link that still has something on it, or the link would count as the
+  program's. A transfer gives a link that it makes the marks of the one it replaces, or its cluster's. The saved record
+  doesn't change: a link made with `link()` has no mark, and which clusters hold one is read from who is a member.
 
 ## Interface and failure modes
 new: two refusals, a join and an election that would give a conduit two clusters with leaders. Gone: the `ValueError`
+for a second cluster. Changed: a give-back or a leave no longer severs a link the program made, or one a cluster still
+has both ends of, so such a link stays in `get_links()` and `block_all` stays refused until `sever_link()`.
 for a second cluster.

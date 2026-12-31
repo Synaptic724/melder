@@ -12,6 +12,9 @@
   cluster without a leader that shares its spells.
 - A spell that is unique per cluster is built in the store of the borrower's cluster with a leader, and refused without
   one. So a conduit has at most one set of shared objects.
+- A link knows who holds it: the program from `link()` until `sever_link()`, a cluster while both ends are its members,
+  and a borrow that had to make it while something of it is on it. It is severed when its last holder lets go and
+  nothing is on it.
 
 ## Boundaries
 The meld path and the saved format don't change. Nothing changes for a conduit in one cluster.

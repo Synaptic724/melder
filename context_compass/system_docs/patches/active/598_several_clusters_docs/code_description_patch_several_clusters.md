@@ -16,4 +16,6 @@ let two joins at once through in 192 of 200 rounds (melder_1, #583).
 
 ## Checks
 Joins and elections from several threads with a held step; leave, delete, teardown and step-down for a cluster with a
+leader and for an overlay; each way something comes off a link, then the links read and a later share arriving; save and
+load; a warm meld timed.
 leader and for an overlay; a link that two clusters hold; save and load; a warm meld timed.
