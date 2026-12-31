@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/conduit_ward.py",
- "source_sha256": "01932c6803080d960f2208f5ae10bc79f40ed63ee2306cddeb10d1cbd8885e4d",
+ "source_sha256": "be426bb12131f433bae1e9995a10548fb93ef5988115f0d416894da24e3cd634",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.conduit_ward": {
@@ -39,11 +39,11 @@
     "root_conduit"
    ],
    "shape": {
-    "method_count": 101,
+    "method_count": 106,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "05633a489339de5e8c796e08fa9966f3044b47d872d48b184b8ec67a85b6bd80",
+   "span_sha256": "f5d57ec8d08ae777f9f975b21293aff9ad38d2e5c12e63a1c38f0181a85a9b14",
    "role": "Contract and lineage graph manager for a conduit.",
    "responsibilities": [
     "manages peer contracts: links two normal root conduits of one frame in dynamic mode, with one Contract held by both wards and a link bucket in each Book",
@@ -72,7 +72,8 @@
     "answers borrowed lookups and lists by the exact version, active or inactive (0.2.8380, GitHub #558)",
     "lends all to a borrower that asked, also what comes later, and hands over no blocked version (0.2.8385, GitHub #565, #568)",
     "records the links and loans of a pull (_record_a_pull, 0.2.8388, GitHub #579)",
-    "places every borrowed copy under its lending lock, held back when blocked (_give_copy, 0.2.8389, GitHub #569)"
+    "places every borrowed copy under its lending lock, held back when blocked (_give_copy, 0.2.8389, GitHub #569)",
+    "severs a link only when nothing is on it and nobody holds it (_link_ends, 0.2.8400, GitHub #598)"
    ],
    "owns_state": [
     "_lock",
@@ -90,7 +91,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "05633a489339de5e8c796e08fa9966f3044b47d872d48b184b8ec67a85b6bd80"
+   "semantics_authored_against": "f5d57ec8d08ae777f9f975b21293aff9ad38d2e5c12e63a1c38f0181a85a9b14"
   }
  },
  "edges_out": [

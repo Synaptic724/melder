@@ -48,6 +48,13 @@ What you linked or borrowed by hand stays yours.
   `unique_per_conduit_cluster` is one for the cluster, served by its elected leader.
 - A saved world keeps the cluster's kind and links, and a load makes no link that the saved world didn't have.
 
+## Be in more than one cluster
+
+A conduit can be in several clusters, at most one of which has a leader; the others share
+their spells on top of it. A join that would give a conduit a second cluster with a leader
+is refused and says which one to leave first, and so is an election while a member is in
+another cluster with a leader.
+
 ## Leave a cluster, or delete it
 
 `remove_conduit_from_cluster` takes one conduit out, and `delete_cluster` ends the
@@ -62,14 +69,13 @@ aren't handed out again. The conduit's own objects aren't closed, but a deleted 
 closes its shared objects, so a kept object can hold a closed one. See
 [what a borrower keeps when a loan ends](../intermediate/ownership.md#what-a-borrower-keeps-when-a-loan-ends).
 
-A leave also cuts the links between the conduit and the others in the cluster, unless
-something else is lent over them. Link them again before the conduit comes back,
-otherwise it's served nothing. A cluster that shares everything ends only the links
-that it made itself, and links again when a conduit joins again.
+A leave doesn't cut a link that you made with `link()`: it stays until you call
+`sever_link()`. A link that a cluster made, or that only a borrow with its dependencies
+made, goes once nothing is on it and no cluster has both its ends. A cluster that shares
+everything links again when a conduit joins again.
 
-When the cluster is deleted, the links between its conduits stay, except those that a
-cluster that shares everything made. So they can make another cluster at once. What
-you've lent yourself stays in both cases.
+When the cluster is deleted, the same rule applies, so the conduits can make another
+cluster at once. What you've lent yourself stays.
 
 A join, leave, election, unelection or refresh that meets the deletion of its
 cluster is refused with a `RuntimeError` and changes nothing; one that started

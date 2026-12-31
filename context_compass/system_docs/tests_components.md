@@ -2136,6 +2136,21 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: Several Clusters Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #598 and #601 (0.2.8400).
+Protects:
+- `tests/component/melder/aether/conduit/test_conduit_component_a_conduit_in_several_clusters.py`
+  several clusters and the link rule.
+- `tests/integration/melder/crystallizer/test_restore_rejoins_several_clusters_integration.py`
+  save and load.
+Key Files (C1):
+- `tests/component/melder/aether/conduit/test_conduit_component_a_conduit_in_several_clusters.py`
+- `tests/integration/melder/crystallizer/test_restore_rejoins_several_clusters_integration.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:

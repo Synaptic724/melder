@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/conduit_cloud.py",
- "source_sha256": "c595a6e7580946ff09d283a0270f6888d7dd6bce467a58436c0475a750a7e2ff",
+ "source_sha256": "4b7d4964ef719eee8ec9afc757fbf4b87707cd5e9ddf1eb9b61bf25f64799178",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.conduit_cloud": {
@@ -49,11 +49,11 @@
     "remove_conduit_from_cluster"
    ],
    "shape": {
-    "method_count": 34,
+    "method_count": 35,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "389c025facc10a0c3f8f58580a6da75e0c96117ef235a1fd5360ea1d88416f85",
+   "span_sha256": "a5c9128adadcfaac133634a73ba4ea79ab13d4fbdce6898b11499e708b74f449",
    "role": "Frame-scoped registry of named conduits.",
    "responsibilities": [
     "stores conduit name to conduit mappings",
@@ -63,7 +63,8 @@
     "serializes frame-wide name admission, identity-safe retirement and temporary promotion claims",
     "lists its named conduits as a tuple snapshot under its lock (list_conduits)",
     "reserves pending cluster admissions under the Cloud lock, rejects competing adds to the same or different clusters, releases reservations in finally, and runs registration/recording and sharing outside the Cloud lock (0.2.8265)",
-    "runs an explicit cluster leave through ConduitCluster.release_member and answers get_clusters_for_conduit from the frame's membership index through _cluster_names_by_id (0.2.8236); delete_cluster raises the deleted cluster's disposal failures after removing it (0.2.8237)"
+    "runs an explicit cluster leave through ConduitCluster.release_member and answers get_clusters_for_conduit from the frame's membership index through _cluster_names_by_id (0.2.8236); delete_cluster raises the deleted cluster's disposal failures after removing it (0.2.8237)",
+    "admits a conduit to several clusters, at most one with a leader (_leadership_claim, 0.2.8400, GitHub #598)"
    ],
    "owns_state": [
     "_named_conduits",
@@ -81,7 +82,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "389c025facc10a0c3f8f58580a6da75e0c96117ef235a1fd5360ea1d88416f85"
+   "semantics_authored_against": "a5c9128adadcfaac133634a73ba4ea79ab13d4fbdce6898b11499e708b74f449"
   }
  },
  "edges_out": [

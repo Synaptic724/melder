@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/creations/cluster_creations.py",
- "source_sha256": "12766f4f8b8ce8424a993669d0818e52e26701727a5718b324bdeb9e23f3c79d",
+ "source_sha256": "741239b6d2e061898e547184c364608cb668b9793526affb06847e74c37ae15e",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.creations.cluster_creations": {
@@ -39,14 +39,15 @@
     "is_active",
     "leader_conduit_id",
     "resolved_store",
-    "unbind"
+    "unbind",
+    "unbind_from"
    ],
    "shape": {
-    "method_count": 8,
+    "method_count": 9,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "b650a6d1f3b57a0473ac7e52278aaf0cbbe3859fc550e887ee36f9607add2cdd",
+   "span_sha256": "edb0335a5c9ba12b267777f35d2b97b614d4c273ed7bd3791a52c6461e8e23ce",
    "include": true,
    "role": "Facade over the cluster's team store, bound while a leader is elected; references, never owns.",
    "responsibilities": [
@@ -59,7 +60,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "b650a6d1f3b57a0473ac7e52278aaf0cbbe3859fc550e887ee36f9607add2cdd"
+   "semantics_authored_against": "edb0335a5c9ba12b267777f35d2b97b614d4c273ed7bd3791a52c6461e8e23ce"
   }
  },
  "edges_out": [

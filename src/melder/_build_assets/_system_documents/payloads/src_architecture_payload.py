@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 7593
-CONTENT_SHA256 = 'edd3be0b6c3e24c2b6156112e5a4d1ae83cc71f1ff5523448d13af135f4ff5c0'
+LINE_COUNT = 7601
+CONTENT_SHA256 = 'aa69bd53c3a7b6c033ca04deca7e43ebbdfbf764b84fb7fccddb43db4b5f97b0'
 
 TEXT = """# Src Architecture (C4)
 
@@ -1358,7 +1358,7 @@ changes after conjure, and before conjure no consumer is marked, because conjure
      undo, which owes a repair and closes only when the spell leaves that Book (0.2.8355, GitHub #475). A failure to
      record the reminder, to read the pin or to run the check is one more note on the original error; until 0.2.8335 the
      reminder's failure was swallowed. EVIDENCE:
-     src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:3629-3885 (`_record_incident`,
+     src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:3669-3925 (`_record_incident`,
      `_record_revalidation_reminder`, `_incident_pin`, `_settle_if_no_open_reason`)
 4. The target receives stewardship, not a working setup (0.2.8240). The spells the transferred one depends on
    stay with the source unless `include_dependencies` moves the direct ones, so once the source tears down, a
@@ -1546,7 +1546,7 @@ changes after conjure, and before conjure no consumer is marked, because conjure
    - src/melder/aether/conduit/conduit.py:7371-7400
    - src/melder/aether/conduit/conduit.py:7402-7445
    - src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/notch_transaction_strategy.py:246-276
-   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2612-2693
+   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2703-2784
    - src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1189-1434
 
 ### Sequence: Change-Control Revalidation
@@ -2970,13 +2970,21 @@ each entry in `src_components.md`; this list is the set that crosses components.
   second provider makes the consumer's next meld raise, whatever brought the copy (#581). Details: src_components,
   ConduitCluster Auto-Sharing.
 
+### Several clusters, and who holds a link
+
+- Since 0.2.8400 (GitHub #598, #601) a conduit can be in several clusters, at most one with a leader. A link is severed
+  only when its last holder has let go and nothing is on it: the program's own `link()` holds it until `sever_link()`.
+  So a give-back or a leave no longer severs a link the program made, and `block_all` needs `sever_link()` first.
+  Details: src_components, ConduitWard and Contracts.
+
 ### Cluster admission: one conduit at a time
 
 - Cluster admission reserves one conduit at a time (0.2.8265): ConduitCloud checks registered membership and pending
   admissions under its own lock, reserves the conduit id, then registers it outside that lock. The reservation is
   released in finally after registration; recording callbacks and the join's sharing transaction run without the Cloud
-  lock. Competing calls to the same or different clusters admit one caller and reject the others with the existing
-  exclusivity ValueError. A failure before registration leaves admission available for retry.
+  lock. Since 0.2.8400 (GitHub #598) a conduit can be admitted to several clusters; competing calls for one cluster
+  still admit one. At most one of a conduit's clusters has a leader: joins and elections check and mark that under the
+  Cloud lock (`ConduitCloud._leadership_claim`). A failure before registration leaves admission available for retry.
   EVIDENCE: `src/melder/aether/aetheric_frame/conduit_cloud.py:ConduitCloud.add_conduit_to_cluster`.
 
 ### Binding signatures: parked version moves keep other spells'
@@ -3647,13 +3655,13 @@ each entry in `src_components.md`; this list is the set that crosses components.
 ### Root teardown: it leaves its cluster
 
 - A root's teardown leaves its cluster (0.2.8236): `Conduit._cleanup_normal_conduit` first calls
-  `_leave_cluster_for_teardown`, which finds the root's cluster through the frame's DevOps conduit->cluster index (one
-  keyed read; membership is exclusive) and, while the frame is live, runs `ConduitCluster.release_member`: unelect first
-  when the root leads, then one CLUSTER_LEAVE transaction that leaves `members` and gives back by the cluster's mark
-  over all links (0.2.8370), then `remove_member`; a link between the leaver and another member that the leave has
-  emptied ends (0.2.8372; the end of a cluster leaves the links). During frame teardown, when no transaction can start,
-  or when the exit raises (logged), `ConduitCluster.drop_member` makes the same changes without transactions (unbind the
-  leader's facades, remove the membership, unbind its own facade; the ward's cleanup severs its contracts).
+  `_leave_cluster_for_teardown`, which finds the root's clusters through the frame's DevOps conduit->cluster index
+  (several since 0.2.8400) and, while the frame is live, runs `ConduitCluster.release_member`: unelect first when the
+  root leads, then one CLUSTER_LEAVE transaction that leaves `members` and gives back by the cluster's mark over all
+  links (0.2.8370), then `remove_member`; links end by the link rule (0.2.8400: severed only when nothing and nobody
+  holds them). During frame teardown, when no transaction can start, or when the exit raises (logged),
+  `ConduitCluster.drop_member` makes the same changes without transactions (unbind the leader's facades, remove the
+  membership, unbind its own facade; the ward's cleanup severs its contracts).
   `ConduitCloud.remove_conduit_from_cluster` takes the same ordered exit, so a leaver's shared roots do not stay
   contracted to the remaining members, and `get_clusters_for_conduit` answers from the membership index through the
   cloud's `_cluster_names_by_id` map. EVIDENCE:

@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 17016
-CONTENT_SHA256 = '73fd413fdd60caaf6a77adb4ec9a0f7ce56f3abddbbef3a0a499764444dd9372'
+LINE_COUNT = 17030
+CONTENT_SHA256 = 'b9db8ad595626631fa50684546d35bb347fc59b2a6de48ba358d1611f3e3c39c'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -2870,8 +2870,9 @@ Responsibilities:
   `ConduitCloud.list_conduits()` returns those scopes as a tuple snapshot of borrowed conduits, and
   `Aether.get_conduit_by_name` reads the same directory (0.2.79).
 - Provide ConduitCluster for auto-sharing roots.
-- Admit a normal root to at most one cluster even under contention (0.2.8265): the Cloud reserves a
-  pending conduit id before registration, refusing both repeated and competing-cluster admissions.
+- Admit a normal root to several clusters (0.2.8400, GitHub #598; one until then), at most one of which has a leader:
+  the Cloud reserves the conduit id with the cluster's name before registration, refusing a repeated admission to one
+  cluster.
 - Expose the frame-wide shared rich Spellbook configuration as `shared_spellbook_configuration` (0.2.8208): the
   configuration the first conjuring Book bound, while the posture's `shared_framewide_spellbook_configuration`
   is True; None when sharing is off or before a Book binds one. It is the gate a Spellbook applies before
@@ -2934,11 +2935,11 @@ Concurrency/Threading:
   THE CODEBASE CONTAINS EXACTLY THAT CASE TODAY:
   `src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:1567` passes
   `SafeGuard(tgt_book._lock, src_book._lock)`
-  and `:2176` passes `SafeGuard(src_book._lock, tgt_book._lock)`. Do NOT "tidy"
+  and `:2179` passes `SafeGuard(src_book._lock, tgt_book._lock)`. Do NOT "tidy"
   those into agreement - argument order is deliberately irrelevant, and treating
   the inconsistency as a bug is how someone talks themselves into replacing
   `SafeGuard` with hand-ordered acquisition.
-  Other live pairs: `src/melder/aether/conduit/conduit_ward/conduit_ward.py:1023` (two peer wards), `:1215`
+  Other live pairs: `src/melder/aether/conduit/conduit_ward/conduit_ward.py:1026` (two peer wards), `:1218`
   (self + target ward), `src/melder/aether/aetheric_frame/aetheric_frame_configuration.py:1969` (two frame
   configurations), and the conduit-pair sites in `transfer_of_ownership.py`.
   CONSTRAINTS THAT COME WITH IT: a `SafeGuard` is SINGLE-USE (`__exit__` cleans
@@ -2952,8 +2953,8 @@ Concurrency/Threading:
   itself.
   EVIDENCE:
   - src/melder/utilities/synchronization/safeguard.py:8-80
-  - src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:1567, 2176
-  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:1023, 1215 (remeasured 2026-12-06 at 0.2.8322)
+  - src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:1567, 2179
+  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:1026, 1218 (remeasured 2026-12-06 at 0.2.8322)
 - Teardown holds the frame lock throughout: `cleanup` takes it, sets `_cleaned` and runs
   `_cleanup_data_structures`, which cleans each conduit (`permanent_cleanup`, reaching its ward), a borrower before
   its lender (`_roots_borrowers_first`, 0.2.8358, GitHub #403, read from each ward's `_get_borrowing_conduits`; in a
@@ -5875,12 +5876,12 @@ It does nothing while its conduit is ending, or its whole frame, so the store cl
 (GitHub #403). A failure is logged. `_get_spell_contract_keys`'s comment
 names the Phase 8 analyzer's signature read it mirrors, since Meld's copy is gone.
 
-Links that a release or a failed pull ends (0.2.8358, GitHub #414): `_remove_root_from_contracts` severs only a
-contract that it has taken the last share from, so an empty link that it took nothing from stays. A pull with its
-dependencies notes the links there were and the shares that it adds (`_share_for_root`, `_link_spell_dependencies`);
-when a dependency can't be contracted, it takes back exactly those shares and only the empty links that it made, so an
-earlier share and an earlier link stay, also the one to the lender itself. A borrower that has nothing left from a
-lender is no longer registered as borrowing from it.
+Links that a release or a failed pull ends (0.2.8358, GitHub #414): `_remove_root_from_contracts` severs only a contract
+that it has taken the last share from, so an empty link that it took nothing from stays (since 0.2.8400 only one that
+nobody holds; see "A link knows who holds it" below). A pull with its dependencies notes the links there were and the
+shares that it adds (`_share_for_root`, `_link_spell_dependencies`); when a dependency can't be contracted, it takes
+back exactly those shares and only the empty links that it made, so an earlier share and an earlier link stay, also the
+one to the lender itself. A borrower that has nothing left from a lender is no longer registered as borrowing from it.
 EVIDENCE: `src/melder/aether/conduit/conduit_ward/conduit_ward.py:ConduitWard._add_spell_to_contract`,
 `ConduitWard._emit_index_notch`, `ConduitWard._get_spell_contract_keys` and
 `src/melder/aether/conduit/conduit.py:Conduit._activate_borrowed_spell`.
@@ -5897,6 +5898,15 @@ them, working on the wards. The cluster's sharing and the loader add through `Co
 `ConduitCluster.remove_and_strip_spell` takes back through `Conduit._remove_root_from_contracts`.
 Since 0.2.8387 (GitHub #575) `set_new_policy` records the conduit again; until then only its next link, sever or
 transfer did.
+
+A link knows who holds it (0.2.8400, GitHub #598, #601): the program from `link()` until `sever_link()`, a cluster while
+both ends are its members, also before it has lent over the link, and a borrow that had to make the link while something
+of it is on it. Wherever something comes off a link (a give-back by hand, a released root, a leave, a deletion, borrow
+all ending, an index unlinked, a version cleaned up), `ConduitWard._link_ends` severs it only when nothing is on it,
+index links included, the program didn't make it, and no other cluster holds it. `sever_link()` and the end of a root
+sever it whoever holds it; what a failed pull or transfer made is removed. A transfer of an index alone on its link ends
+the old link, and a link a transfer makes takes the marks of the one it replaces, or its cluster's (`_mark_new_link`).
+The saved record didn't change.
 
 Borrow all (0.2.8385, GitHub #565): a borrower borrows all from a conduit it is linked to, with
 `Conduit.borrow_all_indexes` (for general use) or `borrow_all_spell_ids`, and `stop_borrowing_all` ends it; a lender
@@ -5972,7 +5982,7 @@ Outputs:
 - Contracted spell visibility, resolved per conduit rather than globally.
   EVIDENCE:
   - src/melder/aether/conduit/conduit_ward/policies/policies.py:4-22
-  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:346-350 (remeasured 2026-12-06 at 0.2.8322)
+  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:349-353 (remeasured 2026-12-06 at 0.2.8322)
 
 Owned State:
 - `_contracts`, `_initiated_index`, `_received_index`.
@@ -6002,7 +6012,7 @@ Lifecycle/Cleanup:
   prevent this ward from completing teardown, or one dead peer would strand
   every ward that ever contracted with it.
   EVIDENCE:
-  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:289-375 (remeasured 2026-12-06 at 0.2.8322)
+  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:292-378 (remeasured 2026-12-06 at 0.2.8322)
 - Lesser children are torn down with `permanent_cleanup()` (`_clean_up_lesser_conduits_links`): every
   child is attempted, a child's disposal ExceptionGroup is collected, and `cleanup()` raises them as one
   group ("Lesser conduits torn down with disposal failures.") after its own teardown, logger last
@@ -6070,18 +6080,18 @@ Invariants/Guarantees:
 - Peer links require dynamic mode and normal conduits.
 - LINKS ARE SAME-FRAME ONLY. `_link` refuses when
   `self._conduit._aetheric_frame_name != target_conduit._aetheric_frame_name`.
-  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:927-940 (remeasured 2026-12-06 at 0.2.8322).
+  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:930-943 (remeasured 2026-12-06 at 0.2.8322).
 - `_link` IS IDEMPOTENT: when a contract with the target already exists it
   returns True without creating a second one.
 - `_convert_to_normal_conduit` requires ALL of: the conduit is `lesser`, the
   environment is DYNAMIC, a parent link exists, and it has NO lesser children.
   On success it repoints `_root_conduit` to itself and resets `_policy` to
   `Policies.default`.
-  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:712-770 (remeasured 2026-12-06 at 0.2.8322).
+  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:715-773 (remeasured 2026-12-06 at 0.2.8322).
 - `_get_spell_contract_keys` reads only parameter defaults and reads the signature in
   `Format.FORWARDREF`, like `Meld`, so an annotation naming a `TYPE_CHECKING`-only type cannot raise
   there (2026-09-26).
-  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:3847-3902 (remeasured 2026-12-06 at 0.2.8322).
+  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:3942-3997 (remeasured 2026-12-06 at 0.2.8322).
 
 Failure Modes:
 - RuntimeError for invalid policy or state transitions.
@@ -6115,7 +6125,7 @@ Failure Modes:
   convert to normal conduit. Unknown error". The preceding log line
   ("missing parent link or children present") distinguishes them; the raised
   message does not.
-  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:763-770 (remeasured 2026-12-06 at 0.2.8322).
+  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:766-773 (remeasured 2026-12-06 at 0.2.8322).
 
 Concurrency detail:
 - Ordered two-ward locking covers creation, `_sever_link` and, since 0.2.8357, the end of a root: there
@@ -6123,9 +6133,9 @@ Concurrency detail:
   goes round again when a link arrives meanwhile (GitHub #415). `_sever_link`
   takes `SafeGuard(self._lock, target_conduit._conduit_ward._lock)` before it
   looks for the contract.
-  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:1198-1223
-  (`_sever_link` at :1198, `SafeGuard` acquired at :1215, contract lookup at
-  :1215 - the guard is taken BEFORE the lookup, which is the ordering claim;
+  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:1201-1226
+  (`_sever_link` at :1201, `SafeGuard` acquired at :1218, contract lookup at
+  :1218 - the guard is taken BEFORE the lookup, which is the ordering claim;
   remeasured 2026-12-29 at 0.2.8355).
 
 Observability:
@@ -6138,8 +6148,8 @@ Observability:
   is no way to tell "severed everything" from "stopped partway and swallowed
   the error", because both leave the caller with no exception.
   EVIDENCE:
-  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:352-354 (remeasured 2026-12-06 at 0.2.8322)
-  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:757-758 (remeasured 2026-12-06 at 0.2.8322)
+  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:355-357 (remeasured 2026-12-06 at 0.2.8322)
+  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:760-761 (remeasured 2026-12-06 at 0.2.8322)
 - The transfer helper logs one line, at ERROR, only when a failed transfer's rollback was incomplete (0.2.8332, C11
   of GitHub #209): through the source conduit's SafeLogger, which it borrows, with method name `execute` and the
   text of the note it adds to the error; a failure to log becomes a second note on that error.
@@ -11007,7 +11017,7 @@ Contract/Interface:
   resolves when its Book announces the lineage settled or gone - except `ownership_transfer_failed` after an
   incomplete undo, recorded with `repair_owed`, which only "gone" closes (0.2.8355, GitHub #475). A failure to read the
   pin, to record the reminder or to run the check is one more note on the original error; until 0.2.8335 the reminder's
-  failure was swallowed. EVIDENCE: src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:3629-3885.
+  failure was swallowed. EVIDENCE: src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:3669-3925.
 Data Structures:
 - Preflight summaries (borrowers, dependencies, creations) and rollback snapshots.
 - The rollback report (0.2.8332): `_rollback`'s list of failure lines and `_versions_left_in_target`'s list of
@@ -11063,11 +11073,9 @@ Contract/Interface:
 - `share_to_borrower` uses a cluster-scoped `root_spell_id` (`cluster:{name}:{owner_id}:{spell_id}`) so a member's leave
   removes only cluster-created contracts and so does the cluster's end (0.2.8370, GitHub #527): `_give_back_shares`
   takes back what carries the mark `cluster:<name>:` over all links of a conduit, a parked version and a dependency that
-  a third conduit lends included, and drops what was built with it (D48). A leave cuts the link between the leaver and
-  another member once it has emptied it (0.2.8372, `handle_leave` and `remove_shared_from_borrower` handing
-  `_give_back_shares` a `cut_from`); the end of a cluster cuts no link that somebody made; one that only a pull with
-  dependencies made ends once empty (`Contract._made_by_a_pull`, cleared when `_link` asks for it). `share_to_borrower`
-  checks inside its change that both are still members.
+  a third conduit lends included, and drops what was built with it (D48). Which links a leave or a deletion severs is
+  the link rule (ConduitWard and Contracts, "A link knows who holds it", 0.2.8400). `share_to_borrower` checks inside
+  its change that both are still members.
 - `release_member` is every leave's ordered exit (0.2.8236): unelect first when the conduit leads, then `handle_leave`
   gives back by the mark over all links (`remove_shared_from_borrower`, which no longer reads the share record or takes
   `aetheric_frame`, 0.2.8370), then `remove_member`, and a link between the leaver and another member that the leave has
@@ -11157,6 +11165,12 @@ Concurrency/Threading:
   while held. Root registration uses frame -> Cloud; named scope callers retain lifecycle ordering.
 Key Files (C1):
 - `src/melder/aether/aetheric_frame/conduit_cloud.py`
+
+Several clusters (0.2.8400, GitHub #598): a conduit can be in more than one cluster, and in at most one that has or is
+electing a leader; the others work as overlays. A join into a cluster with a leader is refused to a conduit in another
+such cluster and says which to leave; an election is refused while a member, or a conduit that is joining, is in another
+one, and names it (`ConduitCloud._leadership_claim`, checked and marked under the Cloud lock, which every join takes for
+its own check). A leave shuts only its own cluster's shared-object window; what the led cluster has stored stays there.
 
 ### Subcomponent: Crystallizer Root
 Parent Component: Crystallizer Root, Persistence Record, And Module-World Surfaces
@@ -16422,7 +16436,7 @@ payloads are byte-compatible supersets (the "admission" key is additive).
 #### Public cloud seams (access-spelling law; zero behavior change)
 - `AethericFrame.conduit_cloud` (check_cleaned property, `src/melder/aether/aetheric_frame/aetheric_frame.py:582`) +
   `ConduitCloud.has_cluster_name(name)` (lock-guarded membership read mirroring `has_conduit_name`,
-  `src/melder/aether/aetheric_frame/conduit_cloud.py:751`). Every crystallizer reader goes through them: engine
+  `src/melder/aether/aetheric_frame/conduit_cloud.py:752`). Every crystallizer reader goes through them: engine
   cluster-replay + conjure skip lanes, `LoadCollisions._find_names` (conduit and cluster checks); no private cloud read
   remains crystallizer-side. LAW: cross-package cloud access is public-verb-only.
 
