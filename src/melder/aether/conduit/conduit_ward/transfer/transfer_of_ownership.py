@@ -2820,6 +2820,7 @@ class TransferOfOwnership(Cleanable):
                     partial(
                         borrower_ward._remove_index_from_contract,
                         index_id=index.id, conduit=target, conduit_id=target._id, aetheric_frame=self._frame_name,
+                        keep_other_reasons=False,
                     ),
                 )
             )
@@ -2998,6 +2999,7 @@ class TransferOfOwnership(Cleanable):
         marks = (False, None) if contract is None else (contract._made_by_a_pull, contract._made_by_cluster)
         borrower_ward._remove_index_from_contract(
             index_id=index.id, conduit=source, conduit_id=source._id, aetheric_frame=self._frame_name,
+            keep_other_reasons=False,
         )
         self._register_share_restore(
             partial(

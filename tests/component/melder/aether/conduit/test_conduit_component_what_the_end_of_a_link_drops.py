@@ -4,7 +4,7 @@ Component: what a borrower loses when it ends, or when a link of it ends (wave 3
 Until 0.2.8357, a root that ended let go of everything that takes something through a SpellContract before its store
 could close it, so nobody ever closed those objects. And the end of one link dropped the consumers of every lender.
 
-What a link's end drops isn't closed, on purpose (D48): the borrower goes on, and somebody may still use the object.
+Since GitHub #604 a link's end lets go of nothing: the borrower keeps what it built, and closes it at its own end.
 """
 from typing import Callable, Dict, Iterator, List
 
@@ -12,7 +12,6 @@ import pytest
 
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.conduit.conduit_ward.conduit_ward import ConduitWard
-from melder.aether.conduit.creations.creations import Creations
 from melder.aether.spellbook.spellbook import Spellbook
 from melder.utilities.logger.safe_logger import SafeLogger
 from tests._linked_roots_support import World, pull, spell_id_of
@@ -101,7 +100,7 @@ def test_a_borrower_that_ends_closes_its_managed_objects() -> None:
 
 
 def test_two_roots_that_borrow_from_each_other_each_close_their_own_consumer() -> None:
-    """The end of the first leaves the second one's consumer unclosed (D48), and closes its own."""
+    """The end of the first closes its own consumer; the second one keeps its own until it ends (#604)."""
     world = World("each-other")
     left = world.root(
         "left",
@@ -122,7 +121,7 @@ def test_two_roots_that_borrow_from_each_other_each_close_their_own_consumer() -
     assert world.closings.times(of_left) == 1
     assert world.closings.times(of_right) == 0
     right.cleanup()
-    assert world.closings.times(of_right) == 0, "it was let go of when its lender ended (D48)"
+    assert world.closings.times(of_right) == 1
 
 
 def test_a_lender_that_ends_beside_its_borrower_takes_nothing_out_of_its_store(
@@ -153,16 +152,18 @@ def test_a_lender_that_ends_beside_its_borrower_takes_nothing_out_of_its_store(
     assert world.closings.times(consumer) == 1
 
 
-def test_a_lender_that_ends_while_its_borrower_goes_on_leaves_the_consumer_unclosed() -> None:
-    """What the end of a lender drops isn't closed, not even when the borrower ends later (D48)."""
+def test_a_lender_that_ends_while_its_borrower_goes_on_leaves_the_consumer_to_the_borrower() -> None:
+    """The consumer stays, handed out, and the borrower closes it at its own end (#604)."""
     world = World("lender-first")
     roots = one_lender(world)
     consumer = roots["borrower"].meld("Consumer")
 
     roots["lender"].cleanup()
+    assert roots["borrower"].meld("Consumer") is consumer
+    assert world.closings.times(consumer) == 0
     roots["borrower"].cleanup()
 
-    assert world.closings.times(consumer) == 0
+    assert world.closings.times(consumer) == 1
 
 
 # --- #405: the end of one link
@@ -202,9 +203,10 @@ def test_the_end_of_one_link_leaves_the_consumers_of_another_lender_alone(
     end(roots)
 
     assert roots["borrower"].meld("Alarm") is alarm
+    assert roots["borrower"].meld("Shop") is shop, "what was built on what went is kept (#604)"
     roots["borrower"].cleanup()
     assert world.closings.times(alarm) == 1
-    assert world.closings.times(shop) == 0, "it was built on what went (D48)"
+    assert world.closings.times(shop) == 1
 
 
 def test_the_consumer_of_a_severed_link_is_built_anew_over_the_next_link() -> None:
@@ -261,7 +263,7 @@ def test_a_book_names_the_addresses_of_the_active_and_the_parked_copies_of_one_l
     assert book._keys_borrowed_from("nobody") == set()
 
 
-def test_a_failure_while_consumers_are_let_go_of_is_logged_and_the_link_still_ends(
+def test_a_failure_while_consumers_are_marked_is_logged_and_the_link_still_ends(
         monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The contract has changed by then, so the sever has to go through."""
@@ -270,13 +272,14 @@ def test_a_failure_while_consumers_are_let_go_of_is_logged_and_the_link_still_en
     roots["borrower"].meld("Consumer")
     logged: List[str] = []
 
-    def fails(store: Creations, spell_id: str) -> None:
-        """Stand in for a store that can't let go."""
-        raise RuntimeError(f"no letting go of {spell_id}")
+    def fails(store: object, **asked: object) -> None:
+        """Stand in for states that can't mark."""
+        raise RuntimeError("no marking")
 
-    monkeypatch.setattr(Creations, "let_go_of_spell_creations", fails, raising=False)
+    states = roots["borrower"]._spellbook._spell_system_states
+    monkeypatch.setattr(type(states), "mark_contract_dependents_dirty", fails)
     monkeypatch.setattr(SafeLogger, "error", lambda logger, message, *place, **details: logged.append(message))
 
     assert roots["borrower"].sever_link(roots["lender"])
     assert roots["borrower"]._conduit_ward._find_contract(roots["lender"]) is None
-    assert [message for message in logged if "no letting go of" in message]
+    assert [message for message in logged if "no marking" in message]

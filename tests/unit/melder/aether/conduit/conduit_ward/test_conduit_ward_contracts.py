@@ -1291,7 +1291,7 @@ def test_remove_spell_from_contract_names_the_address_of_the_removed_version(
         )
 
     assert result is True
-    mock_invalidate.assert_called_once_with((key,))
+    mock_invalidate.assert_called_once_with((key,), let_go=False)
 
 
 def test_remove_all_spells_from_contract_swallows_invalidate_contract_consumers_error(

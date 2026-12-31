@@ -661,6 +661,9 @@ def test_spell_contract_contract_removed_raises_without_provider() -> None:
         # The link made with link() stays, empty, and still validates (GitHub #598).
         assert list(borrower.validate_contracts_and_define().values()) == [True]
 
+        # What was built stays handed out (GitHub #604); a new one needs a provider.
+        assert borrower.meld(spell_id=consumer_id) is instance
+        borrower.purge(spell_id=consumer_id)
         with pytest.raises(UnresolvedInputError, match="is left open by its SpellContract"):
             borrower.meld(spell_id=consumer_id)
     finally:
@@ -813,6 +816,9 @@ def test_spell_contract_transfer_ownership_force_unshare_blocks_contract() -> No
         spells_by_conduit = borrower.get_spells_in_contract_by_conduit(owner.id)
         assert _inbound_spell_ids(spells_by_conduit) == []
 
+        # What was built stays handed out (GitHub #604); a new one finds no contract.
+        assert borrower.meld(spell_id=consumer_id) is instance
+        borrower.purge(spell_id=consumer_id)
         with pytest.raises(
                 UnresolvedInputError,
                 match="is left open by its SpellContract",

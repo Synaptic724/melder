@@ -9417,6 +9417,8 @@ class Conduit(Cleanable):
               wards) EXCLUSIVE for the duration.
             - The untrack itself runs inside the held window via the Conduit-owned
               `_conduit_ward._remove_index_from_contract` seam.
+            - A version that something else brought too (a borrow by hand, a dependency, a cluster's share) stays
+              and ends its own way (GitHub #606).
             - What this conduit built from the index's spells and keeps stays usable, also through a `SpellContract`;
               nothing new is built from them. See `ConduitWard`, "What a borrower keeps when a loan ends".
 

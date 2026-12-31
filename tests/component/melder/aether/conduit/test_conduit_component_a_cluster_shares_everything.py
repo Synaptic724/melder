@@ -224,8 +224,8 @@ def test_what_two_members_shared_by_hand_stays_after_a_leave() -> None:
 
 @pytest.mark.parametrize("way", ["leave", "delete", "the lender ends"])
 @pytest.mark.parametrize("existence", ["unique_per_conduit", "many"])
-def test_what_was_built_with_a_spell_that_is_gone_isnt_handed_out_again(way: str, existence: str) -> None:
-    """Row 6: a member's object built with a shared spell isn't handed out again, and Melder doesn't close it."""
+def test_what_was_built_with_a_spell_that_is_gone_stays_and_nothing_new_is_built(way: str, existence: str) -> None:
+    """A member's stored object is handed out after the loan ends, unclosed; a new one is refused (#604)."""
     a, b = root("a", Bus), root("b", Desk, existence=existence)
     cloud = shared(a, b)
     first = b.meld(Desk)
@@ -237,8 +237,11 @@ def test_what_was_built_with_a_spell_that_is_gone_isnt_handed_out_again(way: str
     else:
         a.permanent_cleanup()
 
-    with pytest.raises(UnresolvedInputError):
-        b.meld(Desk)
+    if existence == "many":
+        with pytest.raises(UnresolvedInputError):
+            b.meld(Desk)
+    else:
+        assert b.meld(Desk) is first
     assert first.closed is False
 
 

@@ -117,12 +117,9 @@ class ConduitWard(Cleanable):
     - The end of a loan closes nothing of the borrower's: whoever stores an object closes it at its own end. A kept
       object can still hold one closed since, such as the lender's once it ends, or a deleted cluster's shared one.
 
-    Two cases differ from the rule today and stop handing such objects out, without closing them (GitHub #604):
-
-    - A class that takes the lent spell through a `SpellContract`, after a give-back, borrow all ending, a severed
-      link, the lender's end, or leaving or deleting a cluster. It raises until the spell is lent again.
-    - Leaving or deleting a cluster that shares everything: the conduit's own objects built on what the cluster lent
-      are dropped. A spell space's objects stay while the space lasts.
+    It holds for every way a loan ends, also for a class that takes the lent spell through a `SpellContract` and
+    for what a cluster that shares everything lent (GitHub #604). A new loan has a `SpellContract` consumer built
+    again.
 
     Threading
     ---------
@@ -1244,10 +1241,10 @@ class ConduitWard(Cleanable):
               payloads (`_destroy_detached_link_contract`) runs LAST as loud
               best-effort per side; a destroy failure is logged and can no
               longer resurrect or split the topology truth.
-            - Afterward, each side that borrowed lets go of what it had built on
-              the borrowed spells, and of nothing else: the consumers of another
-              lender keep their objects (GitHub #405). A side that is ending
-              itself lets go of nothing (`_invalidate_contract_consumers`).
+            - Afterward, what each side that borrowed had built on the borrowed
+              spells is checked again at its next build; its stored objects stay
+              (GitHub #604). The consumers of another lender aren't marked
+              (GitHub #405).
 
         Args:
             target_conduit (Conduit): The conduit whose contract should be removed.
@@ -1363,15 +1360,13 @@ class ConduitWard(Cleanable):
                 )
             # Sever re-resolution (outside the contract lock, mirroring
             # remove_spell_from_contract): the borrowing side's SpellContract
-            # consumers cached creations against the now-removed borrowed
-            # spells, so force them to re-resolve and mark contract dependents
-            # dirty on the next meld. Only the consumers of what was borrowed over
-            # this link: for those of another lender, nothing has changed. Existing
-            # creations rebuild lazily; nothing is torn down here.
+            # consumers are marked to be checked at their next build, and keep
+            # what they have stored (#604). Only the consumers of what was borrowed
+            # over this link: for those of another lender, nothing has changed.
             if self_borrows_from_target:
-                self._invalidate_contract_consumers(keys_borrowed_by_self)
+                self._invalidate_contract_consumers(keys_borrowed_by_self, let_go=False)
             if target_borrows_from_self:
-                target_conduit._conduit_ward._invalidate_contract_consumers(keys_borrowed_by_target)
+                target_conduit._conduit_ward._invalidate_contract_consumers(keys_borrowed_by_target, let_go=False)
             # Record: whichever side initiated, its outbound topology just
             # shrank - re-emit BOTH ends' twins (each helper gates itself;
             # a dying conduit's re-emit is swept moments later by its own
@@ -2236,6 +2231,12 @@ class ConduitWard(Cleanable):
                     f"by the index and cannot be changed to '{permissions_enum.name}' "
                     f"individually. Re-link the index at the desired permission instead."
                 )
+            # The index lends the version already. What asks for it now is recorded beside it, so that unlinking
+            # the index keeps the loan (#606).
+            with contract._lock:
+                held = contract._get_detail_map(conduit._conduit_ward).get(spell_id)
+                if held is not None:
+                    held.add_source(source_root_id)
             return True
 
         # We still use the original spell_id for duplicate detection
@@ -2611,6 +2612,7 @@ class ConduitWard(Cleanable):
             conduit: Optional[Conduit] = None,
             conduit_id: Optional[str] = None,
             aetheric_frame: str = "default",
+            keep_other_reasons: bool = True,
     ) -> None:
         """
         Internal
@@ -2618,10 +2620,15 @@ class ConduitWard(Cleanable):
         Remove an index-link from the contract with `conduit` and drop the borrower's
         concrete index tracking. Idempotent -- a no-op when no contract exists.
 
+        A version that something else brought too (a borrow by hand, a dependency, a cluster's share) stays and
+        ends its own way; only what the index alone brought goes (GitHub #606).
+
         Args:
             index_id: Stable id of the linked index to remove.
             conduit / conduit_id: The owner conduit (peer in the contract).
             aetheric_frame: Frame to resolve entities in.
+            keep_other_reasons: False takes every version of the index, as a transfer does before it lends the
+                index from the new owner.
         """
         self.check_cleaned()
         conduit_id, conduit = self._check_conduit_id_and_conduit(conduit, conduit_id, aetheric_frame)
@@ -2640,6 +2647,11 @@ class ConduitWard(Cleanable):
             # of truth for its members; it is still alive on an explicit unlink, so read
             # them straight off it.
             for member_id in index_detail.spell_index.spells_in_index():
+                if keep_other_reasons:
+                    with contract._lock:
+                        held = contract._get_detail_map(owner_ward).get(member_id)
+                        if held is not None and held.sources:
+                            continue
                 self._uncontract_member_spell(contract, owner_ward, member_id)
             index_detail.cleanup()
         try:
@@ -3996,7 +4008,7 @@ class ConduitWard(Cleanable):
             if emptied:
                 self._conduit._transaction_identity.unregister_provider_conduit(lender_id)
         if given_back:
-            self._invalidate_contract_consumers(given_back)
+            self._invalidate_contract_consumers(given_back, let_go=False)
         self._emit_contract_record(contract)
 
     #endregion Borrow all
@@ -4140,17 +4152,21 @@ class ConduitWard(Cleanable):
                 keys.add(default_value.canonical_key)
         return keys
 
-    def _invalidate_contract_consumers(self, contract_keys: Iterable[tuple[str, str]]) -> None:
+    def _invalidate_contract_consumers(self, contract_keys: Iterable[tuple[str, str]], *,
+                                       let_go: bool = True) -> None:
         """
         Internal
 
-        Clear cached creations for consumer spells that declare SpellContract sockets.
+        Mark the consumers that declare SpellContract sockets for these keys, and for a new loan let go of them.
 
         Contract:
             - Concerns only the consumers that declare a SpellContract with one of
-              the `contract_keys`: they are marked for revalidation, and this
-              conduit's store lets go of their objects, undisposed (D48). A managed
+              the `contract_keys`: they are marked for revalidation. With `let_go`,
+              for a new loan, this conduit's store lets go of their objects,
+              undisposed (D48), so that they are built with what is new. A managed
               consumer keeps its pool (`Creations.let_go_of_spell_creations`).
+            - Without `let_go`, where a loan ends, the stored objects stay and are
+              handed out as before; only a new object is checked (GitHub #604).
             - Does nothing when this conduit is ending, or its whole frame. Its store
               disposes those objects a moment later, and could no longer do that for
               one that was let go of here (GitHub #403). That also holds when the
@@ -4159,6 +4175,7 @@ class ConduitWard(Cleanable):
         Args:
             contract_keys (Iterable[tuple[str, str]]):
                 Canonical contract keys of what was borrowed, or isn't any more.
+            let_go (bool): Whether this conduit's store lets go of the consumers' objects, as for a new loan.
 
         Returns:
             None.
@@ -4181,6 +4198,8 @@ class ConduitWard(Cleanable):
                 spellbook_id=spellbook._id,
                 contract_keys=contract_keys,
             )
+            if not let_go:
+                return
             for lineage_id in impacted:
                 state = states.get_by_index_id(lineage_id)
                 if state is not None:
@@ -4581,26 +4600,25 @@ class ConduitWard(Cleanable):
         """
         Internal
 
-        Have everything built with spells that this conduit has given back checked again, and let go of what it holds
-        of it, undisposed (design `518_cluster_shares_all` row 6, D48).
+        Have everything built with spells that this conduit has given back checked again, and name the classes that
+        took one of them, for the cluster's team store (design `518_cluster_shares_all` row 6; GitHub #604).
 
         Contract:
-            - Marks what stands on the indexes for revalidation, so the next meld says what is missing.
-            - Drops this conduit's own stored objects of the classes that took one of them; what is further down stays.
+            - Marks what stands on the indexes for revalidation, so the next new object says what is missing.
+            - This conduit's own stored objects stay and are handed out as before (#604).
             - Does nothing when this conduit is ending, or its whole frame, as `_invalidate_contract_consumers`
-              does: its store disposes those objects a moment later, and couldn't for one let go of here (GitHub
-              #403).
+              does.
 
         Args:
             index_ids (Collection[str]): The SpellIndex ids that went back.
 
         Returns:
-            Set[str]: The spell ids whose stored objects were dropped, for the cluster's team store.
+            Set[str]: The spell ids of those classes, whose objects the cluster's team store lets go of.
         """
-        dropped: Set[str] = set()
+        built: Set[str] = set()
         conduit = self._conduit
         if not index_ids or conduit._cleaned or conduit._aetheric_frame._cleaned:
-            return dropped
+            return built
         states = conduit._aetheric_frame.spell_system_states
         consumers: Set[str] = set()
         for index_id in index_ids:
@@ -4611,9 +4629,8 @@ class ConduitWard(Cleanable):
         for consumer_index_id in consumers:
             state = states.get_by_index_id(consumer_index_id)
             if state is not None and state.current_spell_id is not None:
-                conduit._creations.let_go_of_spell_creations(state.current_spell_id)
-                dropped.add(state.current_spell_id)
-        return dropped
+                built.add(state.current_spell_id)
+        return built
 
     def _give_back_shares(self, mark: str) -> Set[str]:
         """
@@ -4632,9 +4649,8 @@ class ConduitWard(Cleanable):
               SpellIndex links, and a sharing cluster's switch with that mark (#584).
             - What another root needs as well stays, and only loses the mark; so does a version that a SpellIndex
               link hands over (#605, #609).
-            - This conduit's store lets go of what was built with it, undisposed, as after any other
-              removal (`_invalidate_contract_consumers`, D48). A conduit that is ending keeps its
-              objects, and closes them itself.
+            - What was built with it is checked again at its next build, as after any other removal
+              (`_invalidate_contract_consumers`); what this conduit has stored stays (#604).
             - Severs a link that it has emptied and that nobody holds (`_link_ends`, GitHub #598), such as one that
               a pull made for a dependency. Every other link stays, also an empty one; a leave or a deletion then
               ends each link between its members that nobody holds (`_end_cluster_link`).
@@ -4656,7 +4672,7 @@ class ConduitWard(Cleanable):
         for contract in contracts:
             addresses.update(self._give_back_over_link(contract, mark, gone))
         if addresses:
-            self._invalidate_contract_consumers(addresses)
+            self._invalidate_contract_consumers(addresses, let_go=False)
         return gone
 
     def _give_back_over_link(
@@ -5304,7 +5320,7 @@ class ConduitWard(Cleanable):
                         self._conduit._transaction_identity.unregister_provider_conduit(
                             conduit_id,
                         )
-                self._invalidate_contract_consumers((contract_key,))
+                self._invalidate_contract_consumers((contract_key,), let_go=False)
 
             if self._link_ends(contract, conduit):
                 try:
@@ -5454,7 +5470,7 @@ class ConduitWard(Cleanable):
                 conduit._transaction_identity.unregister_provider_conduit(
                     self._id,
                 )
-            self._invalidate_contract_consumers(keys_borrowed_by_self)
+            self._invalidate_contract_consumers(keys_borrowed_by_self, let_go=False)
             self._logger.info(
                 f"remove_all_spells_from_contract: success conduit_id={conduit_id}",
                 method_name="_remove_all_spells_from_contract",

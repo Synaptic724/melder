@@ -230,8 +230,8 @@ def test_the_others_keep_what_they_share_when_one_leaves() -> None:
 
 
 @pytest.mark.parametrize("way", ["leave", "cleanup", "delete_cluster"])
-def test_an_object_that_was_built_with_the_shared_one_isnt_handed_out_again(way: str) -> None:
-    """The next meld names what is missing. Back in a cluster, it builds a new one, with an open `Bus`."""
+def test_an_object_that_was_built_with_the_shared_one_stays_and_nothing_new_is_built(way: str) -> None:
+    """The stored desk is handed out again (#604); a new one names what is missing until the bus is lent again."""
     team = Team()
     team.gather()
     desk = team.member.meld(Desk)
@@ -239,8 +239,9 @@ def test_an_object_that_was_built_with_the_shared_one_isnt_handed_out_again(way:
 
     team.part(way)
 
+    assert team.member.meld(Desk) is desk
     with pytest.raises(UnresolvedInputError, match="bus"):
-        team.member.meld(Desk)
+        team.member.create_lesser_conduit(name="bench").meld(Desk)
     team.meet_again(way)
     another = team.member.meld(Desk)
     assert another is not desk

@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: b1d5b07f1adcaa6b8d77d3d8f3597fb112aff6410e2579615cf3feb05b7b77a4
-FILE COUNT: 1398
+SOURCE FINGERPRINT: 5e9b998a6d4ed72966fbd75f3be0947e2c8976391523aeab99bc238eeb714581
+FILE COUNT: 1400
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -11414,7 +11414,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_check_t
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_cluster_shares_everything.py
-CONTENT SHA256: de8156c0b39675ddf5a578a66128d210ed485b8848ddb90d23da5bae29e44a25
+CONTENT SHA256: e55a4321b16098a3b5e236d504811e1c54922949f733ccf49bf93e3df56192e1
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -11643,8 +11643,8 @@ def test_what_two_members_shared_by_hand_stays_after_a_leave() -> None:
 
 @pytest.mark.parametrize("way", ["leave", "delete", "the lender ends"])
 @pytest.mark.parametrize("existence", ["unique_per_conduit", "many"])
-def test_what_was_built_with_a_spell_that_is_gone_isnt_handed_out_again(way: str, existence: str) -> None:
-    """Row 6: a member's object built with a shared spell isn't handed out again, and Melder doesn't close it."""
+def test_what_was_built_with_a_spell_that_is_gone_stays_and_nothing_new_is_built(way: str, existence: str) -> None:
+    """A member's stored object is handed out after the loan ends, unclosed; a new one is refused (#604)."""
     a, b = root("a", Bus), root("b", Desk, existence=existence)
     cloud = shared(a, b)
     first = b.meld(Desk)
@@ -11656,8 +11656,11 @@ def test_what_was_built_with_a_spell_that_is_gone_isnt_handed_out_again(way: str
     else:
         a.permanent_cleanup()
 
-    with pytest.raises(UnresolvedInputError):
-        b.meld(Desk)
+    if existence == "many":
+        with pytest.raises(UnresolvedInputError):
+            b.meld(Desk)
+    else:
+        assert b.meld(Desk) is first
     assert first.closed is False
 
 
@@ -12036,7 +12039,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_cluster
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_cluster_takes_back_what_it_lent.py
-CONTENT SHA256: 9834e71579202a8fa063ba027a9ba75522ff440f535506acf597580fec117331
+CONTENT SHA256: 29e047a0b6774233ea606d3f2eb7e42dffa019a921278ee691b0d6a6f5b9d413
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -12271,8 +12274,8 @@ def test_the_others_keep_what_they_share_when_one_leaves() -> None:
 
 
 @pytest.mark.parametrize("way", ["leave", "cleanup", "delete_cluster"])
-def test_an_object_that_was_built_with_the_shared_one_isnt_handed_out_again(way: str) -> None:
-    """The next meld names what is missing. Back in a cluster, it builds a new one, with an open `Bus`."""
+def test_an_object_that_was_built_with_the_shared_one_stays_and_nothing_new_is_built(way: str) -> None:
+    """The stored desk is handed out again (#604); a new one names what is missing until the bus is lent again."""
     team = Team()
     team.gather()
     desk = team.member.meld(Desk)
@@ -12280,8 +12283,9 @@ def test_an_object_that_was_built_with_the_shared_one_isnt_handed_out_again(way:
 
     team.part(way)
 
+    assert team.member.meld(Desk) is desk
     with pytest.raises(UnresolvedInputError, match="bus"):
-        team.member.meld(Desk)
+        team.member.create_lesser_conduit(name="bench").meld(Desk)
     team.meet_again(way)
     another = team.member.meld(Desk)
     assert another is not desk
@@ -19730,6 +19734,147 @@ def test_a_meld_beside_a_check_of_the_class_below_is_refused_too(monkeypatch: py
     refused(lambda: root.meld("Top"))
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_an_open_contract_is_a_missing_input.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_an_unlink_takes_what_the_index_brought.py
+CONTENT SHA256: e3aee4985aeb848d48f8b5768d133784d4e526a0074b3ba0ade5541e45bb6c18
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component tests: unlinking an index takes only what the index brought (GitHub #606).
+
+A version stays while something that brought it holds it. A borrow by hand, before or after the index link, a
+dependency and a cluster's share survive the unlink, and each still ends its own way. A version that only the index
+brought goes.
+"""
+from collections.abc import Iterator
+from typing import Any, List, Tuple
+
+import pytest
+
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.bind.spell_index import SpellIndex
+from tests._linked_roots_support import World, pull, spell_id_of
+from tests._threads_beside_changes_support import reset_aether
+
+
+class Lent:
+    """A lender with `Tool`, and a borrower linked to it."""
+
+    def __init__(self, frame: str) -> None:
+        """
+        Make the two roots.
+
+        Args:
+            frame: The world's frame name.
+        """
+        self.world: World = World(frame)
+        self.owner: Conduit = self.world.root("owner", {"spell": self.world.make("Tool", version=1),
+                                                        "existence": "unique", "permissions": "create"})
+        self.borrower: Conduit = self.world.root("borrower")
+        self.borrower.link(self.owner)
+        self.first: str = spell_id_of(self.owner, "Tool")
+        self.index: SpellIndex = self.owner.get_spell_by_spell_id(self.first).spell_index
+
+    def borrow_index(self) -> None:
+        """Borrow the whole index."""
+        self.borrower.add_index_to_contract(index=self.index, conduit=self.owner)
+
+    def unlink_index(self) -> None:
+        """Unlink the index."""
+        self.borrower.remove_index_from_contract(index_id=self.index.id, conduit=self.owner)
+
+    def on_loan(self) -> List[int]:
+        """Return the versions of `Tool` on loan."""
+        listing = self.borrower.get_all_spells_in_contracts(validate=False) or {}
+        return sorted(
+            spell.spell.version for _, spell in listing.get(self.owner.id, []) if spell.spell.__name__ == "Tool"
+        )
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Give each test a fresh Aether."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+def shared_in_a_cluster(lent: Lent) -> Tuple[Any, Any]:
+    """Put both in a plain cluster that shares the tool, and return the cloud and the cluster."""
+    cloud = lent.borrower.get_conduit_cloud()
+    cloud.create_cluster("kit")
+    for member in (lent.owner, lent.borrower):
+        cloud.add_conduit_to_cluster(member, "kit")
+    cluster = cloud.get_cluster("kit")
+    cluster.add_and_share_spell(lent.owner, lent.owner.get_spell_by_spell_id(lent.first))
+    return cloud, cluster
+
+
+@pytest.mark.parametrize("how", ["by hand first", "by hand after", "cluster share first", "cluster share after"])
+def test_a_version_that_something_else_brought_stays_after_the_unlink(how: str) -> None:
+    """The borrower still melds it, and only once the other reason goes too does it go."""
+    lent = Lent(f"kept-{how}".replace(" ", "-"))
+    cloud = None
+    if how == "by hand first":
+        pull(lent.borrower, lent.owner, "Tool")
+    if how == "cluster share first":
+        cloud, _ = shared_in_a_cluster(lent)
+    lent.borrow_index()
+    if how == "by hand after":
+        pull(lent.borrower, lent.owner, "Tool")
+    if how == "cluster share after":
+        cloud, _ = shared_in_a_cluster(lent)
+
+    lent.unlink_index()
+
+    assert lent.on_loan() == [1]
+    assert lent.borrower.meld("Tool") is lent.owner.meld("Tool")
+    if cloud is None:
+        with lent.borrower.transaction("link", conduits=[lent.borrower, lent.owner]):
+            lent.borrower.remove_spell_from_contract(spell_id=lent.first, conduit=lent.owner)
+    else:
+        cloud.remove_conduit_from_cluster(lent.borrower, "kit")
+    assert lent.on_loan() == []
+
+
+def test_a_version_that_only_the_index_brought_goes_with_it() -> None:
+    """A notched version that nothing else asked for is taken by the unlink, and the hand loan of the first stays."""
+    lent = Lent("index-only")
+    pull(lent.borrower, lent.owner, "Tool")
+    lent.borrow_index()
+    second = lent.owner.bind_inactive(spell=lent.world.make("Tool", version=2), spell_index=lent.index,
+                                      existence="unique", permissions="create")
+    lent.owner.notch_spell(spell_index=lent.index, spell_id=second)
+    assert lent.on_loan() == [1, 2]
+
+    lent.unlink_index()
+
+    assert lent.on_loan() == [1]
+
+
+def test_a_dependency_stays_after_the_unlink_until_its_root_is_released() -> None:
+    """A pulled class's part survives the unlink of its index, and goes when the class is released."""
+    lent = Lent("dependency")
+    tool = lent.owner.get_spell_by_spell_id(lent.first).spell
+
+    def __init__(made: Any, tool: tool) -> None:
+        """Take the tool by its type."""
+
+    machine = type("Machine", (), {"__module__": __name__, "__qualname__": "Machine", "__init__": __init__,
+                                   "frame": "dependency"})
+    lent.owner.bind(spell=machine, existence="unique", permissions="create")
+    lent.borrow_index()
+    pull(lent.borrower, lent.owner, "Machine", link_dependencies=True)
+
+    lent.unlink_index()
+
+    assert lent.on_loan() == [1]
+    with lent.borrower.transaction("link", conduits=[lent.borrower, lent.owner]):
+        lent.borrower.remove_root_from_contracts(root_spell_id=spell_id_of(lent.owner, "Machine"))
+    assert lent.on_loan() == []
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_an_unlink_takes_what_the_index_brought.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_annotation_address_matching.py
@@ -48105,7 +48250,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_waiting_c
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_what_the_end_of_a_link_drops.py
-CONTENT SHA256: 287b056e76cadcfd15b3b8c5ae9ad7785f5feca96d6ba0bc325badb985e9e8d0
+CONTENT SHA256: a72fe1736a61696eebd1a7de51892bbae296706eb3914b21a39bad46571d4e51
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -48114,7 +48259,7 @@ Component: what a borrower loses when it ends, or when a link of it ends (wave 3
 Until 0.2.8357, a root that ended let go of everything that takes something through a SpellContract before its store
 could close it, so nobody ever closed those objects. And the end of one link dropped the consumers of every lender.
 
-What a link's end drops isn't closed, on purpose (D48): the borrower goes on, and somebody may still use the object.
+Since GitHub #604 a link's end lets go of nothing: the borrower keeps what it built, and closes it at its own end.
 """
 from typing import Callable, Dict, Iterator, List
 
@@ -48122,7 +48267,6 @@ import pytest
 
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.conduit.conduit_ward.conduit_ward import ConduitWard
-from melder.aether.conduit.creations.creations import Creations
 from melder.aether.spellbook.spellbook import Spellbook
 from melder.utilities.logger.safe_logger import SafeLogger
 from tests._linked_roots_support import World, pull, spell_id_of
@@ -48211,7 +48355,7 @@ def test_a_borrower_that_ends_closes_its_managed_objects() -> None:
 
 
 def test_two_roots_that_borrow_from_each_other_each_close_their_own_consumer() -> None:
-    """The end of the first leaves the second one's consumer unclosed (D48), and closes its own."""
+    """The end of the first closes its own consumer; the second one keeps its own until it ends (#604)."""
     world = World("each-other")
     left = world.root(
         "left",
@@ -48232,7 +48376,7 @@ def test_two_roots_that_borrow_from_each_other_each_close_their_own_consumer() -
     assert world.closings.times(of_left) == 1
     assert world.closings.times(of_right) == 0
     right.cleanup()
-    assert world.closings.times(of_right) == 0, "it was let go of when its lender ended (D48)"
+    assert world.closings.times(of_right) == 1
 
 
 def test_a_lender_that_ends_beside_its_borrower_takes_nothing_out_of_its_store(
@@ -48263,16 +48407,18 @@ def test_a_lender_that_ends_beside_its_borrower_takes_nothing_out_of_its_store(
     assert world.closings.times(consumer) == 1
 
 
-def test_a_lender_that_ends_while_its_borrower_goes_on_leaves_the_consumer_unclosed() -> None:
-    """What the end of a lender drops isn't closed, not even when the borrower ends later (D48)."""
+def test_a_lender_that_ends_while_its_borrower_goes_on_leaves_the_consumer_to_the_borrower() -> None:
+    """The consumer stays, handed out, and the borrower closes it at its own end (#604)."""
     world = World("lender-first")
     roots = one_lender(world)
     consumer = roots["borrower"].meld("Consumer")
 
     roots["lender"].cleanup()
+    assert roots["borrower"].meld("Consumer") is consumer
+    assert world.closings.times(consumer) == 0
     roots["borrower"].cleanup()
 
-    assert world.closings.times(consumer) == 0
+    assert world.closings.times(consumer) == 1
 
 
 # --- #405: the end of one link
@@ -48312,9 +48458,10 @@ def test_the_end_of_one_link_leaves_the_consumers_of_another_lender_alone(
     end(roots)
 
     assert roots["borrower"].meld("Alarm") is alarm
+    assert roots["borrower"].meld("Shop") is shop, "what was built on what went is kept (#604)"
     roots["borrower"].cleanup()
     assert world.closings.times(alarm) == 1
-    assert world.closings.times(shop) == 0, "it was built on what went (D48)"
+    assert world.closings.times(shop) == 1
 
 
 def test_the_consumer_of_a_severed_link_is_built_anew_over_the_next_link() -> None:
@@ -48371,7 +48518,7 @@ def test_a_book_names_the_addresses_of_the_active_and_the_parked_copies_of_one_l
     assert book._keys_borrowed_from("nobody") == set()
 
 
-def test_a_failure_while_consumers_are_let_go_of_is_logged_and_the_link_still_ends(
+def test_a_failure_while_consumers_are_marked_is_logged_and_the_link_still_ends(
         monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The contract has changed by then, so the sever has to go through."""
@@ -48380,18 +48527,253 @@ def test_a_failure_while_consumers_are_let_go_of_is_logged_and_the_link_still_en
     roots["borrower"].meld("Consumer")
     logged: List[str] = []
 
-    def fails(store: Creations, spell_id: str) -> None:
-        """Stand in for a store that can't let go."""
-        raise RuntimeError(f"no letting go of {spell_id}")
+    def fails(store: object, **asked: object) -> None:
+        """Stand in for states that can't mark."""
+        raise RuntimeError("no marking")
 
-    monkeypatch.setattr(Creations, "let_go_of_spell_creations", fails, raising=False)
+    states = roots["borrower"]._spellbook._spell_system_states
+    monkeypatch.setattr(type(states), "mark_contract_dependents_dirty", fails)
     monkeypatch.setattr(SafeLogger, "error", lambda logger, message, *place, **details: logged.append(message))
 
     assert roots["borrower"].sever_link(roots["lender"])
     assert roots["borrower"]._conduit_ward._find_contract(roots["lender"]) is None
-    assert [message for message in logged if "no letting go of" in message]
+    assert [message for message in logged if "no marking" in message]
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_what_the_end_of_a_link_drops.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_what_was_made_stays_usable.py
+CONTENT SHA256: 652d2fe1e1452e56d76aad413b5e246bc25fcfa3c47dddd5a09456cd0167f94d
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component tests: what a conduit already made stays usable after a loan ends (GitHub #604).
+
+A loan that ends takes the means to make new objects, not the ones already made. A conduit's `Car` that was built with a
+borrowed `Gear` is still handed out after the loan of `Gear` ends, and something new that takes the `Car` is built with
+it. A new object that needs the `Gear` is refused. The `Car` is closed when its conduit ends.
+"""
+from collections.abc import Iterator
+from typing import Any, Callable, Dict
+
+import pytest
+
+from melder.aether.conduit.conduit import Conduit
+from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
+from melder.utilities.custom_exceptions.unresolved_input_error import UnresolvedInputError
+from tests._linked_roots_support import World, pull, spell_id_of
+from tests._threads_beside_changes_support import reset_aether
+
+
+class Built:
+    """
+    A lender with a `Gear`, and a borrower whose own `Car` takes it, plus a `Garage` that takes the `Car`.
+
+    Contract:
+        - With `by_contract` the `Car` takes the `Gear` through a `SpellContract`, else by its type.
+        - `Truck` takes the `Gear` the same way and is never built before the loan ends.
+    """
+
+    def __init__(self, frame: str, *, by_contract: bool) -> None:
+        """
+        Make the two roots and bind the borrower's classes.
+
+        Args:
+            frame: The world's frame name.
+            by_contract: Whether `Car` and `Truck` take the `Gear` through a `SpellContract`.
+        """
+        self.world: World = World(frame)
+        self.gear: type = self.world.make("Gear")
+        takes = "Gear" if by_contract else None
+        self.car: type = self._taking("Car", takes)
+        self.truck: type = self._taking("Truck", takes)
+        car = self.car
+
+        def __init__(made: Any, car: car) -> None:
+            """Take the car by its type."""
+            made.car = car
+
+        self.garage: type = type("Garage", (), {"__module__": __name__, "__qualname__": "Garage", "frame": frame,
+                                                "__init__": __init__})
+        self.owner: Conduit = self.world.root("owner", {"spell": self.gear, "existence": "unique",
+                                                        "permissions": "create"})
+        self.borrower: Conduit = self.world.root(
+            "borrower",
+            {"spell": self.car, "existence": "unique", "permissions": "create"},
+            {"spell": self.truck, "existence": "unique", "permissions": "create"},
+            {"spell": self.garage, "existence": "unique", "permissions": "create"},
+        )
+
+    def _taking(self, name: str, takes: str) -> type:
+        """
+        Make a class that takes the `Gear`, through a `SpellContract` when `takes` names it, else by its type.
+
+        Args:
+            name: The class's name.
+            takes: The name it takes through a `SpellContract`, or None to take it by type.
+
+        Returns:
+            type: The class.
+        """
+        if takes is not None:
+            return self.world.make(name, takes=takes)
+        gear = self.gear
+
+        def __init__(made: Any, gear: gear) -> None:
+            """Take the part by its type."""
+            made.got = gear
+
+        closings = self.world.closings
+
+        def close(made: Any) -> None:
+            """Write down that this object is closed."""
+            closings.objects.append(made)
+
+        return type(name, (), {"__module__": __name__, "__qualname__": name, "frame": self.world.frame,
+                               "__init__": __init__, "close": close})
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Give each test a fresh Aether."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+def join_all(built: Built) -> None:
+    """Put both roots in a cluster that shares everything."""
+    cloud = built.borrower.get_conduit_cloud()
+    cloud.create_cluster("kit", share_everything=True)
+    for member in (built.owner, built.borrower):
+        cloud.add_conduit_to_cluster(member, "kit")
+
+
+def by_hand(built: Built) -> None:
+    """Borrow the `Gear` by hand."""
+    pull(built.borrower, built.owner, "Gear")
+
+
+def by_borrow_all(built: Built) -> None:
+    """Borrow all of the owner's versions."""
+    built.borrower.link(built.owner)
+    built.borrower.borrow_all_spell_ids(conduit=built.owner)
+
+
+def by_cluster_share(built: Built) -> None:
+    """Get the `Gear` as a plain cluster's share."""
+    built.borrower.link(built.owner)
+    cloud = built.borrower.get_conduit_cloud()
+    cloud.create_cluster("kit")
+    for member in (built.owner, built.borrower):
+        cloud.add_conduit_to_cluster(member, "kit")
+    spell = built.owner.get_spell_by_spell_id(spell_id_of(built.owner, "Gear"))
+    cloud.get_cluster("kit").add_and_share_spell(built.owner, spell)
+
+
+def give_back(built: Built) -> None:
+    """Give the hand loan of `Gear` back."""
+    with built.borrower.transaction("link", conduits=[built.borrower, built.owner]):
+        built.borrower.remove_spell_from_contract(spell_id=spell_id_of(built.owner, "Gear"), conduit=built.owner)
+
+
+def release(built: Built) -> None:
+    """Release the root of the hand loan of `Gear`."""
+    with built.borrower.transaction("link", conduits=[built.borrower, built.owner]):
+        built.borrower.remove_root_from_contracts(root_spell_id=spell_id_of(built.owner, "Gear"))
+
+
+def sever(built: Built) -> None:
+    """Sever the link."""
+    built.borrower.sever_link(built.owner)
+
+
+def stop(built: Built) -> None:
+    """Stop borrowing all."""
+    built.borrower.stop_borrowing_all(conduit=built.owner)
+
+
+def leave(built: Built) -> None:
+    """Leave the cluster."""
+    built.borrower.get_conduit_cloud().remove_conduit_from_cluster(built.borrower, "kit")
+
+
+def delete(built: Built) -> None:
+    """Delete the cluster."""
+    built.borrower.get_conduit_cloud().delete_cluster("kit")
+
+
+Step = Callable[[Built], None]
+
+ENDINGS: Dict[str, tuple] = {
+    "shared everything, left": (False, join_all, leave),
+    "shared everything, deleted": (False, join_all, delete),
+    "contract, given back": (True, by_hand, give_back),
+    "contract, released": (True, by_hand, release),
+    "contract, link severed": (True, by_hand, sever),
+    "contract, borrow all stopped": (True, by_borrow_all, stop),
+    "contract, cluster left": (True, by_cluster_share, leave),
+    "contract, cluster deleted": (True, by_cluster_share, delete),
+}
+
+
+def a_car_whose_loan_ended(ending: str) -> tuple:
+    """
+    Borrow the `Gear`, build the borrower's car and end the loan.
+
+    Args:
+        ending: A key of `ENDINGS`.
+
+    Returns:
+        tuple: The `Built` world and the car built before the loan ended.
+    """
+    by_contract, borrow, end = ENDINGS[ending]
+    built = Built(f"kept-{ending}".replace(" ", "-").replace(",", ""), by_contract=by_contract)
+    borrow(built)
+    car = built.borrower.meld(built.car)
+    end(built)
+    return built, car
+
+
+@pytest.mark.parametrize("ending", sorted(ENDINGS))
+def test_the_object_made_before_the_loan_ended_is_still_handed_out(ending: str) -> None:
+    """The stored car is handed out again, and a garage made after the loan ended takes it."""
+    built, car = a_car_whose_loan_ended(ending)
+
+    assert built.borrower.meld(built.car) is car
+    assert built.borrower.meld(built.garage).car is car
+
+
+@pytest.mark.parametrize("ending", sorted(ENDINGS))
+def test_nothing_new_is_made_from_the_loan_that_ended(ending: str) -> None:
+    """A truck that needs the gear, never built before, is refused."""
+    built, _ = a_car_whose_loan_ended(ending)
+
+    with pytest.raises((SpellbookValidationError, UnresolvedInputError)):
+        built.borrower.meld(built.truck)
+
+
+@pytest.mark.parametrize("ending", ["shared everything, left", "contract, given back"])
+def test_the_kept_object_is_closed_once_when_its_conduit_ends(ending: str) -> None:
+    """The car that outlived its loan is closed by its conduit's end."""
+    built, car = a_car_whose_loan_ended(ending)
+
+    built.borrower.cleanup()
+
+    assert built.world.closings.times(car) == 1
+
+
+def test_a_new_loan_builds_the_consumer_again_with_what_is_new() -> None:
+    """A `SpellContract` consumer is built anew once the `Gear` is lent again."""
+    built, car = a_car_whose_loan_ended("contract, given back")
+
+    by_hand(built)
+
+    again = built.borrower.meld(built.car)
+    assert again is not car
+    assert again.got is built.owner.meld(built.gear)
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_what_was_made_stays_usable.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_graduation_configuration.py
@@ -173310,7 +173692,7 @@ END FILE: tests/integration/melder/conduit/test_conduit_integration_specializati
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/conduit/test_conduit_integration_spell_contract_variants.py
-CONTENT SHA256: 44384624e1417963adc5b6fa880d88f9da20638423646e86767ff570f237de55
+CONTENT SHA256: aec2e5dad8bbaa58ece1ae0cc9377240e5d0bc07e86808bbefce0d41c151486f
 SOURCE ENCODING: utf-8
 ================================================================================
 import pytest
@@ -173976,6 +174358,9 @@ def test_spell_contract_contract_removed_raises_without_provider() -> None:
         # The link made with link() stays, empty, and still validates (GitHub #598).
         assert list(borrower.validate_contracts_and_define().values()) == [True]
 
+        # What was built stays handed out (GitHub #604); a new one needs a provider.
+        assert borrower.meld(spell_id=consumer_id) is instance
+        borrower.purge(spell_id=consumer_id)
         with pytest.raises(UnresolvedInputError, match="is left open by its SpellContract"):
             borrower.meld(spell_id=consumer_id)
     finally:
@@ -174128,6 +174513,9 @@ def test_spell_contract_transfer_ownership_force_unshare_blocks_contract() -> No
         spells_by_conduit = borrower.get_spells_in_contract_by_conduit(owner.id)
         assert _inbound_spell_ids(spells_by_conduit) == []
 
+        # What was built stays handed out (GitHub #604); a new one finds no contract.
+        assert borrower.meld(spell_id=consumer_id) is instance
+        borrower.purge(spell_id=consumer_id)
         with pytest.raises(
                 UnresolvedInputError,
                 match="is left open by its SpellContract",
@@ -244789,7 +245177,7 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/test_conduit_ward.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/test_conduit_ward_contracts.py
-CONTENT SHA256: ef65b50ee730895546c2c62ea72e8dcc14815ef7c6df194c17372de2c55474c0
+CONTENT SHA256: 66c0d0367ee3258560aa414525c63913808b5bbaf8ee79503634ca8cd44dd40c
 SOURCE ENCODING: utf-8-bom
 ================================================================================
 from __future__ import annotations
@@ -246085,7 +246473,7 @@ def test_remove_spell_from_contract_names_the_address_of_the_removed_version(
         )
 
     assert result is True
-    mock_invalidate.assert_called_once_with((key,))
+    mock_invalidate.assert_called_once_with((key,), let_go=False)
 
 
 def test_remove_all_spells_from_contract_swallows_invalidate_contract_consumers_error(

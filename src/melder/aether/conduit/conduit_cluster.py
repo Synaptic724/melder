@@ -89,7 +89,8 @@ class ConduitCluster(Cleanable):
     borrows by hand stays its own, and `stop_borrowing_all` doesn't end the
     cluster's. A join that can't give something still adds the member, and
     says what it couldn't give. A leave, and the cluster's end, take back
-    what it brought, let go of what was built with that, and end the links the
+    what it brought, have what was built with that checked again (stored objects
+    stay, #604), and end the links the
     cluster made once nothing is left on them. Sharing or stripping one spell
     is refused: block it instead. Root sharing (layer 1) is not used.
 
@@ -523,8 +524,8 @@ class ConduitCluster(Cleanable):
             - Holds every member in one CLUSTER_LEAVE transaction, as a leave does.
             - Each member gives back whatever carries this cluster's mark, over all its
               links (`ConduitWard._give_back_shares`).
-            - A sharing cluster also lets go of what each member built with what goes back
-              (#584).
+            - A sharing cluster also has what each member built with what goes back checked
+              again, and lets go of those classes' objects in its own store (#584, #604).
             - Each link between two members that nobody holds any more is severed: nothing
               on it, not made with `link()`, and no other cluster with both ends
               (`ConduitWard._end_cluster_link`, GitHub #598).
@@ -1112,7 +1113,8 @@ class ConduitCluster(Cleanable):
 
         Contract:
             - Each peer gives back what the leaver's spells brought it, and the leaver everything the cluster lent it.
-            - Each lets go of what it built with that (row 6 of the design), also in the cluster's team store.
+            - What each built with that is checked again; members keep their stored objects (#604), and the
+              cluster's team store lets go of those classes (row 6 of the design).
             - A link the cluster made between the leaver and a peer ends once nothing is left on it; one made by hand
               stays.
 

@@ -1,4 +1,4 @@
-# Melder 0.2.8405
+# Melder 0.2.8406
 
 **Unreleased**
 
@@ -23,9 +23,12 @@ cloud.add_conduit_to_cluster(agent, "crew")    # ValueError when "crew" has a le
 - **A give-back no longer takes a borrowed index with it** (GitHub issue #601). When no version of the index could be
   lent, the link counted as empty and was cut, and the borrower never got the next one.
 - **A borrowed index keeps its version** when a cluster takes back its own loan of it, or a root that pulled it is
-  released (GitHub issue #605). Until now a meld by the index id then raised `KeyError`. Unlinking the index still
-  releases its versions. Only what the link itself hands over stays: a `read` version that an index lists under a
-  `create` link goes with the borrow that brought it (GitHub issue #609).
+  released (GitHub issue #605). Until now a meld by the index id then raised `KeyError`. Only what the link itself
+  hands over stays: a `read` version that an index lists under a `create` link goes with the borrow that brought it
+  (GitHub issue #609).
+- **Unlinking an index takes only what the index brought.** A version that you borrowed by hand, before or after
+  the index, that a dependency needs or that a cluster shares stays, and ends its own way. Until now the unlink
+  took it too (GitHub issue #606).
 
 ## A room is live, and needs no refresh
 
@@ -382,10 +385,10 @@ What was wrong, and is right now:
 - **An object that is a `dict` moves with its spell.** It stayed behind, and the new owner built a second one (GitHub
   issue #468).
 
-What stays: when a link ends and the borrower goes on, the objects that took what went through a `SpellContract`
-are dropped without being closed, because somebody may still use them; objects that took it by type stay (GitHub
-issue #603). A managed object that is out at that moment goes back into its pool
-as usual. If it only comes back after the next pull, the next lease can get it with what it was built on.
+What stays: when a link ends and the borrower goes on, what it built on what went is kept and handed out again, by
+type or through a `SpellContract` (GitHub issues #603, #604). Nothing new is built from what went. A managed object
+that is out at that moment goes back into its pool as usual. If it only comes back after the next pull, the next
+lease can get it with what it was built on.
 
 ## A bind under a Protocol checks what its parents ask for, too
 
@@ -643,14 +646,12 @@ members of a deleted one (GitHub issue #527). What it still needs, it has to pul
 ```python
 cloud.delete_cluster("team")
 member.meld(Config)      # KeyError. It went on working when a shared spell needed `Config`
-member.meld(Desk)        # UnresolvedInputError. It went on handing out a desk with the closed `Bus` of the cluster
+member.meld(Desk)        # the desk it built before; a new one would raise `UnresolvedInputError`
 ```
 
-- **A deleted cluster took nothing back.** Its members kept what its shared spells need. And an object of their own that
-  was built with a shared one was handed out again, with the closed one inside, also once there was a new cluster. Now
-  a class that takes it through a `SpellContract` says what is missing, or builds a new object, and so does any class
-  of the member's own when the cluster shared everything. One that takes it by type is still handed its old object,
-  closed one and all (GitHub issue #603).
+- **A deleted cluster took nothing back.** Its members kept what its shared spells need. Now they give it back. What
+  a member built already stays handed out, so it can hold an object that the deleted cluster has closed; nothing new
+  is built from what went (GitHub issues #603, #604).
 - **A leave missed two things:** a version that wasn't active any more, and a dependency that a conduit outside of the
   cluster had lent.
 - **The links you made stay** (GitHub issue #598, above). A leave or a deletion takes back what the cluster lent over
@@ -673,8 +674,8 @@ cloud.add_conduit_to_cluster(billing, "team")   # each now melds what the other 
   both ways. Late binds, notches, transfers and blocks reach the members as with borrow all. What you linked or borrowed
   by hand stays yours. Two members that can't be linked, such as two `inbound_only` ones, get nothing of each other: the
   join still adds the member, and raises a `RuntimeError` that names them.
-- **A leave or a deletion** takes back what the cluster brought, ends the links that it made once nothing else is on
-  them, and doesn't hand out an object that was built with a spell that is gone.
+- **A leave or a deletion** takes back what the cluster brought and ends the links that it made once nothing else is
+  on them. What a member built already stays handed out (GitHub issue #604).
 - **A `block_all` conduit may join** such a cluster. It gives only what it whitelisted, and gets what the others give.
 - **One spell isn't shared or stripped by itself there:** `add_and_share_spell` and `remove_and_strip_spell` are
   refused, and a spell that the cluster brought can't be given back. Block it on the conduit that owns it instead.
@@ -1497,4 +1498,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy` and `ValidateTransactionStrategy`
 joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8405.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8406.
