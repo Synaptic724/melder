@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit.py",
- "source_sha256": "e29a4562b97931ba5bba5ad880cef26ffa44d5869ee2216fe795d0e5e85ea45a",
+ "source_sha256": "a2c5eb22e558d22794783f570ddbe7c4f77396f83d86261232342d3dc997655b",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit": {
@@ -29,7 +29,7 @@
    "label": "Conduit",
    "kind": "class",
    "file": "src/melder/aether/conduit/conduit.py",
-   "lineno": 100,
+   "lineno": 103,
    "bases": [
     "Cleanable"
    ],
@@ -129,11 +129,11 @@
     "whitelist_spells"
    ],
    "shape": {
-    "method_count": 174,
+    "method_count": 179,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "53841afdcc28a000aac77e3cf5471ebaa0a90d7eb56f4a0cb4223d50ffa699c3",
+   "span_sha256": "b3d6f0017be9603ea326f31e2c084bc5c17f7677e0e5161cd7854b23271d01f0",
    "role": "Runtime execution scope for spell resolution.",
    "responsibilities": [
     "hosts meld execution",
@@ -190,7 +190,8 @@
     "refuses the program's own contract changes on a frame with disable_contract_mutation (_refuse_disabled_contract_mutation, 0.2.8371, GitHub #482)",
     "borrow_all_indexes, borrow_all_spell_ids and stop_borrowing_all (0.2.8385, GitHub #565)",
     "block and whitelist calls for spells and spell indexes (0.2.8389, GitHub #569)",
-    "validate_resolution checks marked and refused classes one at a time in a VALIDATE transaction (0.2.8395, GitHub #531)"
+    "validate_resolution checks marked and refused classes one at a time in a VALIDATE transaction (0.2.8395, GitHub #531)",
+    "judges borrowed classes that owe a check once their arrival has committed (_judge_loans, 0.2.8398, GitHub #592)"
    ],
    "owns_state": [
     "_meld",
@@ -208,7 +209,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "53841afdcc28a000aac77e3cf5471ebaa0a90d7eb56f4a0cb4223d50ffa699c3"
+   "semantics_authored_against": "b3d6f0017be9603ea326f31e2c084bc5c17f7677e0e5161cd7854b23271d01f0"
   }
  },
  "edges_out": [
@@ -358,6 +359,7 @@
   "ModuleType": "types.ModuleType",
   "TracebackType": "types.TracebackType",
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
+  "FrozenSet": "typing.FrozenSet",
   "Optional": "typing.Optional",
   "Union": "typing.Union",
   "Any": "typing.Any",
@@ -403,8 +405,10 @@
   "RiskManager": "melder.aether.aetheric_frame.dev_ops.risk_manager.risk_manager.RiskManager",
   "SpellbookValidationError": "melder.utilities.custom_exceptions.spellbook_validation_error.SpellbookValidationError",
   "MeldExecutionError": "melder.utilities.custom_exceptions.meld_execution_error.MeldExecutionError",
+  "PhaseExecutionError": "melder.utilities.custom_exceptions.phase_execution_error.PhaseExecutionError",
   "CreationGate": "melder.utilities.synchronization.creation_gate.CreationGate",
   "Nexus": "melder.nexus.nexus.Nexus",
+  "RunningChecks": "melder.utilities.synchronization.running_checks.RunningChecks",
   "SystemDiagnostic": "melder.aether.spellbook.spell_compiler.system.system_diagnostic.SystemDiagnostic",
   "AethericFrame": "melder.aether.aetheric_frame.aetheric_frame.AethericFrame",
   "ConduitCloud": "melder.aether.aetheric_frame.conduit_cloud.ConduitCloud",

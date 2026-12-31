@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/validate_transaction_strategy.py",
- "source_sha256": "6202ca095d4113573ae422abdd3007de06ae6d47a2bd3aa38dc31e691e613402",
+ "source_sha256": "c8857f870d4fffb5a9acde26558429faa210f17015fd89b104df52b77a50d88e",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.validate_transaction_strategy": {
@@ -40,7 +40,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "3c5e2c8d3227d2a6acbf0a4afe8b3d80e85a67977d97f1e32168f955bb73fb73",
+   "span_sha256": "fcbabe3c80eec5430deb4e95274ac7c139170a81f4c5443cfd8c97ebff59e430",
    "role": "Resolver of one VALIDATE request: the check behind validate_resolution and a late bind's compile.",
    "responsibilities": [
     "claims the Book and its check scope EXCLUSIVE, or with beside_binds only the scope SHARED",
@@ -50,7 +50,7 @@
    "phases": [
     "admission"
    ],
-   "semantics_authored_against": "3c5e2c8d3227d2a6acbf0a4afe8b3d80e85a67977d97f1e32168f955bb73fb73"
+   "semantics_authored_against": "fcbabe3c80eec5430deb4e95274ac7c139170a81f4c5443cfd8c97ebff59e430"
   }
  },
  "edges_out": [

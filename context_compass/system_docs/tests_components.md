@@ -2121,6 +2121,21 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: Judged Loan Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #592 (0.2.8398).
+Protects:
+- `tests/component/melder/aether/conduit/test_conduit_component_a_loan_is_judged_when_it_arrives.py`
+  (35): a loan judged on arrival.
+- `tests/unit/melder/aether/dev_ops/change_control_manager/test_transaction_after_release.py`
+  (11): callbacks after release.
+Key Files (C1):
+- `tests/component/melder/aether/conduit/test_conduit_component_a_loan_is_judged_when_it_arrives.py`
+- `tests/unit/melder/aether/dev_ops/change_control_manager/test_transaction_after_release.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:

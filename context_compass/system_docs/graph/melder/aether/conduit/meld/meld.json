@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/meld/meld.py",
- "source_sha256": "3bca61782c60368455e7c4d5182c5127e384dd812882876a286c107000c4b273",
+ "source_sha256": "c573cfdcd554ad79d397b0100606c35c1568d5f0d5b21f67531d416cd80007c4",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.meld.meld": {
@@ -49,11 +49,11 @@
     "set_meld_hooks"
    ],
    "shape": {
-    "method_count": 64,
+    "method_count": 65,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "bf1280f4b1da974fa258ce328fcf825153ef18e2a971728ca8f4fc4db2243eba",
+   "span_sha256": "f1e2dc36785169deb1b04c6e874fa3e3d6e86daf795d967738082e76b7c8e56a",
    "role": "Resolution runtime orchestrator.",
    "responsibilities": [
     "resolves target spells",
@@ -96,7 +96,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "bf1280f4b1da974fa258ce328fcf825153ef18e2a971728ca8f4fc4db2243eba"
+   "semantics_authored_against": "f1e2dc36785169deb1b04c6e874fa3e3d6e86daf795d967738082e76b7c8e56a"
   }
  },
  "edges_out": [

@@ -866,7 +866,7 @@ the race module, 880 on 2026-11-01) are the count `tests_components` states.
   `test_conduit_integration_notch_revalidation.py` held `xfail(strict=False)` naming
   TASK-2026-10-16-order_inflight_borrower_melds_against_notch_fanout from 0.2.8250; design 2
   closed the race and the marker is deleted. The test passed 40 of 40 GIL-off runs at the fix.
-  EVIDENCE: tests/integration/melder/conduit/test_conduit_integration_notch_revalidation.py:715-742
+  EVIDENCE: tests/integration/melder/conduit/test_conduit_integration_notch_revalidation.py:727-754
 - KNOWN GAPS HELD (integration spellbook, 0.2.8281): the class-lookup module holds five strict xfail cases
   (`raises=AssertionError`) on GitHub #210 - a consumer waiting in the root a transfer brings its framed class
   into, a dependent melded while its dependency was refused, and three contract and link departures - where a
