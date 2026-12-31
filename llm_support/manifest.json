@@ -6378,13 +6378,13 @@
     },
     "tests": {
       "bundle": {
-        "bytes": 17533682,
-        "lines": 462132,
+        "bytes": 17541074,
+        "lines": 462285,
         "path": "llm_support/llm_full_tests.txt",
-        "sha256": "b949475af13cf1ec15f87c2a4d236f52f1e54e7bd910620a288d043cc58d9bc2"
+        "sha256": "70dc3e88935d9ebbea4911c4037037020a63a0d3b00d23d5c8a27dcf70123d3b"
       },
-      "content_bytes": 16675450,
-      "content_lines": 450894,
+      "content_bytes": 16682842,
+      "content_lines": 451047,
       "file_count": 1404,
       "files": {
         "tests/_annotation_audit_support.py": {
@@ -6736,9 +6736,9 @@
           "source_encoding": "utf-8"
         },
         "tests/component/melder/aether/conduit/test_conduit_component_cleanup_opens_incidents.py": {
-          "content_bytes": 8001,
-          "content_lines": 223,
-          "content_sha256": "be6f242ef076d821455414910286910af05274c37400c0cffa2260751f1eea1d",
+          "content_bytes": 9518,
+          "content_lines": 258,
+          "content_sha256": "37652cba9ac3e70d3d0bd2bf35667337b4782c8b23066651eb6d6a5bdcd8e794",
           "source_encoding": "utf-8"
         },
         "tests/component/melder/aether/conduit/test_conduit_component_cleanup_spell_beside_running_checks.py": {
@@ -6820,9 +6820,9 @@
           "source_encoding": "utf-8"
         },
         "tests/component/melder/aether/conduit/test_conduit_component_incidents_point_at_the_cause.py": {
-          "content_bytes": 17344,
-          "content_lines": 470,
-          "content_sha256": "bdc8de4b859d1b8ef3fcb9b17aa90d53ee556a928f571a8c6180186c45755b03",
+          "content_bytes": 19082,
+          "content_lines": 505,
+          "content_sha256": "64a9e7e880d294cda6a6a5e9d29e958f4c0ddd2445fc64ccb01ba9b95499c4d4",
           "source_encoding": "utf-8"
         },
         "tests/component/melder/aether/conduit/test_conduit_component_injected_provider_direct_meld.py": {
@@ -11554,9 +11554,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/aether/conduit/meld/test_meld_incident_producers.py": {
-          "content_bytes": 44001,
-          "content_lines": 990,
-          "content_sha256": "358332de3355e6242d355968063c79d5fd56094dd25bff1f59f348fca29f88dd",
+          "content_bytes": 47253,
+          "content_lines": 1056,
+          "content_sha256": "8773a8aa1c30906776dbc50f5a9f56bbc5e19c721da4a4fa45af24dd31e9de30",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/aether/conduit/spell_space/test_spell_space.py": {
@@ -11968,9 +11968,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_dependent_walk.py": {
-          "content_bytes": 22600,
-          "content_lines": 490,
-          "content_sha256": "6a19f9f5e1d9a752836874cb49bd21337d1c232ba7354386a1283607b9974c76",
+          "content_bytes": 23485,
+          "content_lines": 507,
+          "content_sha256": "0b63fe2c3ea0d39baf6e7db779224d0381e70a1690c1215a40d0aba018ace60b",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_dependents_of.py": {
@@ -14816,9 +14816,9 @@
         "bytes": 277908,
         "lines": 1426,
         "path": "llm_support/llm_full_tests_index.md",
-        "sha256": "d1f76ec35cc4ae4f0b1adbdacc89503b91713c81ddb5b6c91b9ac13b8f966833"
+        "sha256": "1726f32da0cdef8ba693b380744e5243ce4ecd6ddf8d1338826732ed1c6608c4"
       },
-      "source_fingerprint": "a1d11f0dc1f8134ad64f05f4864fb651d56cf4637fd5f9b66f7b7b5bdac67fa6"
+      "source_fingerprint": "80bb10398c6b9b0590f1d27c0441135833e314ecf644cc5441c8f1c36c1779cd"
     }
   },
   "generator_sha256": "d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3",

@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: a1d11f0dc1f8134ad64f05f4864fb651d56cf4637fd5f9b66f7b7b5bdac67fa6
+SOURCE FINGERPRINT: 80bb10398c6b9b0590f1d27c0441135833e314ecf644cc5441c8f1c36c1779cd
 FILE COUNT: 1404
 
 ================================================================================
@@ -21803,7 +21803,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_cleanup_f
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_cleanup_opens_incidents.py
-CONTENT SHA256: be6f242ef076d821455414910286910af05274c37400c0cffa2260751f1eea1d
+CONTENT SHA256: 37652cba9ac3e70d3d0bd2bf35667337b4782c8b23066651eb6d6a5bdcd8e794
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -21822,6 +21822,7 @@ from typing import Dict, List, Protocol
 import pytest
 
 from melder.aether.aether import Aether
+from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_manager import IncidentManager
 from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_record import IncidentRecord
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.spellbook.existence.existence import Existence
@@ -21872,6 +21873,17 @@ class Show:
 
 class Mine:
     """A borrower's own class that takes a Greeter."""
+
+    def __init__(self, greeter: Greeter) -> None:
+        """
+        Args:
+            greeter: Its Greeter.
+        """
+        self.greeter = greeter
+
+
+class Echo:
+    """Takes a Greeter too, late-bound."""
 
     def __init__(self, greeter: Greeter) -> None:
         """
@@ -22029,6 +22041,29 @@ def test_a_lenders_cleanup_opens_an_incident_for_the_borrowers_class(world: Clea
     assert (record.kind, record.spellbook_id) == ("validation_required", borrowing._id)
     assert f"'English' (spell_id {world.ids['English']})" in record.summary
     borrower.cleanup()
+
+
+def test_a_class_whose_incident_cant_be_recorded_doesnt_stop_the_next(world: CleanupWorld,
+                                                                      monkeypatch: pytest.MonkeyPatch) -> None:
+    """Recording is best-effort: Speaker's failure is logged, the cleanup returns and Echo is still listed."""
+    echo_id = world.root.bind(spell=Echo, existence=Existence.many, permissions="create")
+    real = IncidentManager.open_validation_required_incident
+
+    def failing(manager: IncidentManager, **kwargs: object) -> str:
+        """Refuse Speaker's incident only."""
+        if kwargs["spell_name"] == "Speaker":
+            raise RuntimeError("no room for Speaker")
+        return real(manager, **kwargs)
+
+    monkeypatch.setattr(IncidentManager, "open_validation_required_incident", failing)
+
+    world.root.cleanup_spell(spell_id=world.ids["English"])
+
+    assert world.records_of("Speaker") == []
+    echo = world.book.find_spell_by_spell_id(echo_id)
+    [record] = [item for item in world.root._list_incidents(None) if item.spell_index_id == echo.spell_index.id]
+    assert record.kind == "validation_required"
+    assert f"'English' (spell_id {world.ids['English']})" in record.summary
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_cleanup_opens_incidents.py
 ================================================================================
@@ -28487,7 +28522,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_hard_reti
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_incidents_point_at_the_cause.py
-CONTENT SHA256: bdc8de4b859d1b8ef3fcb9b17aa90d53ee556a928f571a8c6180186c45755b03
+CONTENT SHA256: 64a9e7e880d294cda6a6a5e9d29e958f4c0ddd2445fc64ccb01ba9b95499c4d4
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -28960,6 +28995,41 @@ def test_the_cause_is_checked_with_the_refused_class_let_go(world: FaultWorld, m
 
     assert free == [True]
     assert_points_at(world, "Both", "Wide")
+
+
+@pytest.mark.parametrize("inside", [False, True], ids=["free", "inside a meld of Wide"])
+def test_a_cause_no_change_marked_is_checked_by_the_same_run(world: FaultWorld, monkeypatch: pytest.MonkeyPatch,
+                                                             inside: bool) -> None:
+    """
+    Wide is left out of the classes a change marked, as a missed mark would leave it: the check still finds its
+    fault through Both, checks Wide in the same run and reports it as the cause - unless this thread is inside a meld
+    of Wide, whose check would wait for that meld.
+    """
+    wide = world.book.find_spell_by_spell_id(world.ids["Wide"])
+    real = Conduit._classes_owed_a_check
+
+    def without_wide(conduit: Conduit, spellbook: Spellbook, conduit_id: str, *,
+                     borrowed_only: bool = False) -> List[object]:
+        """Every owed class but Wide."""
+        owed = real(conduit, spellbook, conduit_id, borrowed_only=borrowed_only)
+        return [spell for spell in owed if spell is not wide]
+
+    monkeypatch.setattr(Conduit, "_classes_owed_a_check", without_wide)
+
+    def check() -> SpellbookValidationError:
+        """Run the check, with the note of Wide's gate a meld's door leaves when `inside`."""
+        entered_gate = wide._creation_gate if inside else None
+        assert entered_gate is None or entered_gate.calling_thread_is_inside()
+        return refused(world.root.validate_resolution)
+
+    refusal = check()
+
+    if inside:
+        assert world.open_of("Wide").kind == "validation_required"
+        assert world.open_of("Both").kind == "spell_broken"
+    else:
+        assert [spell.spell_name for spell in refusal.broken_spells] == ["Wide"]
+        assert_points_at(world, "Both", "Wide")
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_incidents_point_at_the_cause.py
 ================================================================================
@@ -272444,7 +272514,7 @@ END FILE: tests/unit/melder/aether/conduit/meld/test_meld_gate_controller.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/meld/test_meld_incident_producers.py
-CONTENT SHA256: 358332de3355e6242d355968063c79d5fd56094dd25bff1f59f348fca29f88dd
+CONTENT SHA256: 8773a8aa1c30906776dbc50f5a9f56bbc5e19c721da4a4fa45af24dd31e9de30
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -272480,6 +272550,8 @@ from melder.aether.spellbook.spell_compiler.system.system_diagnostic import (
     SystemDiagnostic,
     SystemDiagnosticSeverity,
 )
+from melder.utilities.custom_exceptions.meld_execution_error import MeldExecutionError
+from melder.utilities.custom_exceptions.phase_execution_error import PhaseExecutionError
 from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
 from melder.utilities.synchronization.running_checks import RunningChecks
 
@@ -272523,6 +272595,14 @@ class _IncidentManagerDouble:
     def on_lineage_settled(self, spellbook_id: Optional[str], lineage_id: str, outcome: str) -> None:
         """Record one settled announcement."""
         self.settled.append((spellbook_id, lineage_id, outcome))
+
+    def broken_spell_incident_id(self, spellbook_id: str, spell_index_id: str) -> Optional[str]:
+        """Return None: no class has a `spell_broken` incident here."""
+        return None
+
+    def open_impacted_by_dependency_incident(self, **kwargs: object) -> Optional[str]:
+        """Return None: with no cause root, nothing is pointed."""
+        return None
 
 
 class _RiskManagerDouble:
@@ -273437,6 +273517,62 @@ def test_the_full_target_pass_refuses_a_meld_without_a_resolution_conduit() -> N
         world.meld._run_full_target_pass(alpha)
 
     world.book._run_resolution_phases_for_target_spell.assert_not_called()
+
+
+def _built_on_dep(world_errors: Optional[BaseException] = None) -> Tuple[_World, _SpellDouble, SystemDiagnostic]:
+    """
+    Returns:
+        Tuple[_World, _SpellDouble, SystemDiagnostic]: A dynamic world whose Alpha fails only for Dep, which the
+        Book holds, and the finding that names Dep.
+    """
+    scope = _diagnostic("scope_ordering_violation", spell_id="dep-1")
+    state = _ResolutionStateDouble(verdict=SpellValidity.gated, diagnostics=[scope])
+    world = _World(
+        dynamic=True, owners={"lin-alpha": "book-1", "lin-dep": "book-1"},
+        open_lineages={("book-own", "lin-alpha")}, resolution_state=state,
+    )
+    alpha = world.spell("Alpha")
+    world.book._spell_id_pool["dep-1"] = world.spell("Dep")
+    world.book._run_resolution_phases_for_target_spell.side_effect = SpellbookValidationError(
+        [alpha], system_diagnostics=[scope],
+    )
+    return world, alpha, scope
+
+
+@pytest.mark.parametrize("outcome", [
+    None,
+    PhaseExecutionError("resolution", [RuntimeError("cannot run")]),
+    MeldExecutionError(spell_id="dep-1", spell_name="Dep", message="late bind", late_bind_open=True),
+], ids=["passes", "cannot run", "late bind open"])
+def test_a_cause_that_records_nothing_leaves_the_class_recorded_by_itself(
+        monkeypatch: pytest.MonkeyPatch, outcome: Optional[BaseException]) -> None:
+    """
+    A finding names a class that then records nothing - it passes its own check, its pass can't run, or another
+    thread's late bind reaches it - so there is no incident to point at and the class is recorded as before (#529).
+    """
+    world, alpha, _scope = _built_on_dep()
+    check = MagicMock(side_effect=outcome)
+    monkeypatch.setattr(ConduitMeld, "_check_for_validation", check)
+
+    with pytest.raises(SpellbookValidationError):
+        world.meld._ensure_resolution_resolvable(alpha)
+
+    check.assert_called_once()
+    assert [opened["spell_id"] for opened in world.incidents.opened] == ["alpha-1"]
+
+
+def test_a_causes_check_that_fails_otherwise_becomes_a_note(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A cause's check raising anything else is a recording failure (Invariant 9): a note, and nothing opened."""
+    world, alpha, _scope = _built_on_dep()
+    dirty = MeldExecutionError(spell_id="dep-1", spell_name="Dep", message="dirty")
+    monkeypatch.setattr(ConduitMeld, "_check_for_validation", MagicMock(side_effect=dirty))
+
+    with pytest.raises(SpellbookValidationError) as raised:
+        world.meld._ensure_resolution_resolvable(alpha)
+
+    [note] = _notes(raised.value)
+    assert note.startswith("The incident for 'Alpha' (spell_id alpha-1) could not be recorded: MeldExecutionError: ")
+    assert world.incidents.opened == []
 ================================================================================
 END FILE: tests/unit/melder/aether/conduit/meld/test_meld_incident_producers.py
 ================================================================================
@@ -304347,7 +304483,7 @@ END FILE: tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_dependent_walk.py
-CONTENT SHA256: 6a19f9f5e1d9a752836874cb49bd21337d1c232ba7354386a1283607b9974c76
+CONTENT SHA256: 0b63fe2c3ea0d39baf6e7db779224d0381e70a1690c1215a40d0aba018ace60b
 SOURCE ENCODING: utf-8
 ================================================================================
 """Unit coverage for the registry's downstream walk (contract_recheck_on_notch_2026_10_16, D2).
@@ -304840,6 +304976,23 @@ def test_marking_for_borrowed_consumers_on_a_cleaned_registry_raises(states: Spe
         states.mark_dependents_on_borrowed_consumers(
             spellbook_id="borrower", contract_keys=[KEY_D], visible_spell_ids=[],
         )
+
+
+def test_takers_of_names_the_edge_and_contract_consumers_one_step_only(states: SpellSystemStates) -> None:
+    """
+    `takers_of` (GitHub #387): the classes built directly on a lineage - by edge, or by a SpellContract of its key in
+    any Book - and nothing that stands on them; it marks nothing.
+    """
+    d = _lineage(states, "d-v1", "lender", key=KEY_D)
+    p = _lineage(states, "p-v1", "lender", key=KEY_P, depends_on=[d])
+    consumer = _lineage(states, "c-v1", "borrower", key=("consumer", "c"), consumes=[KEY_D])
+    further = _lineage(states, "u-v1", "borrower", key=("user", "u"), depends_on=[p, consumer])
+
+    assert states.takers_of(d.id) == {p.id, consumer.id}
+    assert states.takers_of(p.id) == {further.id}
+    assert states.takers_of(further.id) == set()
+    assert states.takers_of("not-registered") == set()
+    _assert_valid(states, d, p, consumer, further)
 ================================================================================
 END FILE: tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_system_states_dependent_walk.py
 ================================================================================
