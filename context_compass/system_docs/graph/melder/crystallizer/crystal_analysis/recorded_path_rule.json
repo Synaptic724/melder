@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_analysis/recorded_path_rule.py",
- "source_sha256": "3ae5af7b8080206ae5d3d71a5c8a8e5378605a6a8385e47395bb52004822cb3f",
+ "source_sha256": "ec46e69be13b401d4531244ac5ee3fb61f7162dbfb66ad762001aac455f110fd",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_analysis.recorded_path_rule": {
@@ -38,7 +38,7 @@
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "c3c9af8201364a7b4b070e55c9f5961d122551a71ca590d2ef2d314b28795277",
+   "span_sha256": "d17244d4cbb4c6adf040ef54bfbd361807eff11dab3932691b8d5944a7e8e03a",
    "role": "Which paths that a record names Melder may open: those under the program's user source roots.",
    "responsibilities": [
     "judges a path by its text alone, so a refused path is never opened",
@@ -50,7 +50,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "c3c9af8201364a7b4b070e55c9f5961d122551a71ca590d2ef2d314b28795277"
+   "semantics_authored_against": "d17244d4cbb4c6adf040ef54bfbd361807eff11dab3932691b8d5944a7e8e03a"
   }
  },
  "edges_out": [],

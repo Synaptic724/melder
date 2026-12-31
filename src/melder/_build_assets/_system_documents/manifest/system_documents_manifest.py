@@ -20,7 +20,7 @@ Regenerate with:
 
 MANIFEST_VERSION = "2.0.0"
 BUILT_FOR_VERSION = "0.2.8415"
-SOURCE_SHA256 = "10840095282da62312a0970777a56a847ce64d02cb811b77059a3c156855755e"
+SOURCE_SHA256 = "edb431202adf26f085c465cace3cfd3d37a8e900cad2b003c29c08c76ec5f6cd"
 DOCUMENT_COUNT = 4
 
 READ_ORDER = (
@@ -41,7 +41,7 @@ DOCUMENTS = {
         'document_file': 'src_architecture.md',
         'payload_module': 'src_architecture_payload',
         'line_count': 7641,
-        'content_sha256': '603ac010a608b8dd36d7395a6f0456099b9eb0ed39ada1b409379aa99f6d4c77',
+        'content_sha256': 'ce69edd69ea35dad89a8cd8b75d6e25f97e6cbdbfd728735f0442d6b29f6b793',
     },
     '__components__': {
         'name': '__components__',
@@ -52,8 +52,8 @@ DOCUMENTS = {
         'addressing': 'section',
         'document_file': 'src_components.md',
         'payload_module': 'src_components_payload',
-        'line_count': 17110,
-        'content_sha256': 'b6c31ef90f662bf2b73939eda58cc627453c73694f09f996df594c8782213150',
+        'line_count': 17115,
+        'content_sha256': 'cee9a242924fa7d67d3fb24512f34d7b7cc67d2f5318b049b0a646404a351cbb',
     },
     '__graph_network__': {
         'name': '__graph_network__',
@@ -64,8 +64,8 @@ DOCUMENTS = {
         'addressing': 'source_path',
         'document_file': 'src_graph.md',
         'payload_module': 'src_graph_payload',
-        'line_count': 30142,
-        'content_sha256': 'c55c58b0b7273707c9e0b3ee36430112921dad53d6ce925bb334d7f238fa7546',
+        'line_count': 30144,
+        'content_sha256': '4fe38782cd9228bde04dd1e3c6b2a7b614242097a95743cb65beb29fef1134e9',
     },
     '__graph_details__': {
         'name': '__graph_details__',
@@ -76,7 +76,7 @@ DOCUMENTS = {
         'addressing': 'source_path',
         'document_file': 'src_graph.md',
         'payload_module': 'src_graph_payload',
-        'line_count': 30142,
-        'content_sha256': 'c55c58b0b7273707c9e0b3ee36430112921dad53d6ce925bb334d7f238fa7546',
+        'line_count': 30144,
+        'content_sha256': '4fe38782cd9228bde04dd1e3c6b2a7b614242097a95743cb65beb29fef1134e9',
     },
 }

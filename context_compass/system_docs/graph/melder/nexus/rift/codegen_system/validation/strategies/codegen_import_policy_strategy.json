@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/rift/codegen_system/validation/strategies/codegen_import_policy_strategy.py",
- "source_sha256": "be52268127aa4c9e0708978fc489b2aec941e92e3f84e6edcfb34efc1421a051",
+ "source_sha256": "15db926ebbceaaec7456756e557b9ea472de987e61022e531acf220c62e7cb19",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.rift.codegen_system.validation.strategies.codegen_import_policy_strategy": {
@@ -33,7 +33,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "4398dc0e613c5e9344272853ecb3aa5b77224c273a15873203703d84c35f73e8",
+   "span_sha256": "cb35440760e8236a6d9a54b7486ccb55ecc83bfc716ec0a27e5109c39596ac0a",
    "role": "Import-policy validation strategy.",
    "responsibilities": [
     "validates import statements against the selected codegen posture"
@@ -45,7 +45,7 @@
     "validation",
     "cleanup"
    ],
-   "semantics_authored_against": "4398dc0e613c5e9344272853ecb3aa5b77224c273a15873203703d84c35f73e8"
+   "semantics_authored_against": "cb35440760e8236a6d9a54b7486ccb55ecc83bfc716ec0a27e5109c39596ac0a"
   }
  },
  "edges_out": [

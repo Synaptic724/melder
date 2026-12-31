@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_cluster.py",
- "source_sha256": "29e69c26e00f985bc793fa9fb2bb99a9cd9f7e7e124797ffc2a74cf9c5d2abb3",
+ "source_sha256": "d40a9cda9a0294d51af7dedb6311677d1b79c50c01b510d442f683850be0be3b",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_cluster": {
@@ -65,11 +65,11 @@
     "unelect_leader"
    ],
    "shape": {
-    "method_count": 48,
+    "method_count": 49,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "2fdac852ccccec4d6feee7d56221c3bd8cbdca41791195a959e1eac046c5c306",
+   "span_sha256": "fce6c317631a72fa9b6addfdf37747df3089705b3a103932aa739a9293f628b6",
    "role": "Cluster-local conduit membership and shared-root manager.",
    "responsibilities": [
     "tracks conduit membership by cluster",
@@ -87,7 +87,8 @@
     "a leave and the cluster's end give back everything that carries its mark, over all links (_take_back_shares, remove_shared_from_borrower, 0.2.8370, GitHub #527)",
     "counts each change in; a deletion waits for those under way and refuses later ones, and an ending root waits for it (0.2.8380, GitHub #549)",
     "can share everything: links members and has them borrow all of each other (share_everything, 0.2.8393, GitHub #584)",
-    "shares by SpellIndex or by spell id and keeps what was shared by hand (0.2.8409, GitHub #599)"
+    "shares by SpellIndex or by spell id and keeps what was shared by hand (0.2.8409, GitHub #599)",
+    "lists a late-bound cluster spell at once (_list_late_binds, 0.2.8415, GitHub #619)"
    ],
    "owns_state": [
     "members",
@@ -103,7 +104,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "2fdac852ccccec4d6feee7d56221c3bd8cbdca41791195a959e1eac046c5c306"
+   "semantics_authored_against": "fce6c317631a72fa9b6addfdf37747df3089705b3a103932aa739a9293f628b6"
   }
  },
  "edges_out": [
@@ -174,6 +175,7 @@
   "Callable": "typing.Callable",
   "ContextManager": "typing.ContextManager",
   "Dict": "typing.Dict",
+  "Iterable": "typing.Iterable",
   "Iterator": "typing.Iterator",
   "Set": "typing.Set",
   "Optional": "typing.Optional",

@@ -2277,6 +2277,18 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: Meld Beside A Take-Back Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #618 (0.2.8415).
+Protects:
+- `tests/component/melder/aether/conduit/test_conduit_component_a_meld_beside_a_take_back.py`
+  a meld while its borrowed or own copy is taken back.
+Key Files (C1):
+- `tests/component/melder/aether/conduit/test_conduit_component_a_meld_beside_a_take_back.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:
@@ -4494,7 +4506,7 @@ Key Files (C1):
    - src/melder/nexus/rift/rift.py:677-832 (remapped 2026-11-09 at 0.2.8301, the door and its untagged body
      `_create_frame_link`; it read 559-678, and 456-572 before 0.2.8292)
    - src/melder/nexus/rift/rift.py:901-969 (it read 786-854, and 680-748 before 0.2.8292)
-   - src/melder/nexus/nexus.py:3835-3893 (it read 3499-3557, and 3477-3535 before 0.2.8292)
+   - src/melder/nexus/nexus.py:3859-3917 (it read 3499-3557, and 3477-3535 before 0.2.8292)
 
 ### Flow: Rift Agents And Teardown Handshakes
 1. the autouse `_isolated_runtime` fixture resets the utility system, Nexus and Aether and binds a fresh Aether to

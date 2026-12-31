@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 30142
-CONTENT_SHA256 = 'c55c58b0b7273707c9e0b3ee36430112921dad53d6ce925bb334d7f238fa7546'
+LINE_COUNT = 30144
+CONTENT_SHA256 = '4fe38782cd9228bde04dd1e3c6b2a7b614242097a95743cb65beb29fef1134e9'
 
 TEXT = """# src_graph
 
@@ -227,7 +227,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `18e76e79fe7f46fa2ad9aecf8a23712598f21aa96f53d356135a6a727a641823`
+- source_sha256: `545fa074514606125c603444edd2b23e951197ef5e8c566c535d38839d253c5b`
 - nodes: 1
 
 ### Nodes
@@ -316,7 +316,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `c3a5ff9a0f5ed10c4e9362d6518ae9357b55def5517c39b60dc30ca04471c365`
+- source_sha256: `d28b5e061fcf13a8a167013758220204a988bf4401ded6ba09b66f982568ada2`
 - nodes: 1
 
 ### Nodes
@@ -395,7 +395,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `052b1a3d747a97b6fd24586c511001d7f715c8421a65c3e73c3a150a6442c90a`
+- source_sha256: `2f32028fa882db27f523062f332acbc4520009a78d384d9e934f8ada1c1a6cae`
 - nodes: 1
 
 ### Nodes
@@ -473,7 +473,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `f48ebd5fa9b8c9e37b120a4720f6477d359b7e167aad3dcd7d888c0309245c31`
+- source_sha256: `1287ad04f0ce361a679c98884433358ff687b3d6209025067c4e054f14107c23`
 - nodes: 1
 
 ### Nodes
@@ -490,7 +490,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `f8d278ad773db3f66571cd7b491dfc94a0e5eda593634a040a6c26c04720ea0c`
+- source_sha256: `880d5c252bf1ebb82bf1c74552247d28e27e06c193de0e5f2816d85ae309f6bd`
 - nodes: 1
 
 ### Nodes
@@ -507,7 +507,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `b68ae542c3a4179c0d6907ba5a9aa10e8e8a75b9de86e9812d143f9e17831d11`
+- source_sha256: `dd73dd2567e4c5ff9e9e256b8dca4c58105281e89fb51f7e7ef5adaeb9cc0570`
 - nodes: 1
 
 ### Nodes
@@ -544,7 +544,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `a54bc6f6700791e6c534b3d4799ab7fa1eea5aa3deb68fe9527bf0cba9c717a3`
+- source_sha256: `d9870ad3caa1ec9b417651064fb89dd201d910c80e8fcc7469fe6cef7b6107f1`
 - nodes: 1
 
 ### Nodes
@@ -561,7 +561,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `da6881e5e3c690022ffd4979b58a1441c71f48898b9d2cb70c8290cca4b85f9c`
+- source_sha256: `602c2234a7d41fbfe031c2e34385d9ef5b50124e124a345b3c09c7804cd42b02`
 - nodes: 1
 
 ### Nodes
@@ -4974,7 +4974,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_cluster.py
 
-- source_sha256: `29e69c26e00f985bc793fa9fb2bb99a9cd9f7e7e124797ffc2a74cf9c5d2abb3`
+- source_sha256: `d40a9cda9a0294d51af7dedb6311677d1b79c50c01b510d442f683850be0be3b`
 - nodes: 2
 
 ### Nodes
@@ -5012,6 +5012,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - counts each change in; a deletion waits for those under way and refuses later ones, and an ending root waits for it (0.2.8380, GitHub #549)
   - can share everything: links members and has them borrow all of each other (share_everything, 0.2.8393, GitHub #584)
   - shares by SpellIndex or by spell id and keeps what was shared by hand (0.2.8409, GitHub #599)
+  - lists a late-bound cluster spell at once (_list_late_binds, 0.2.8415, GitHub #619)
 - owns_state: `members`, `shared_spells`, `auto_link_dependencies`, `master_conduit_id`, `_lock`, `_devops_identity`, `_team_store`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `add_and_share_spell`, `add_hand_share`, `add_member`, `add_shared_spell`, `bind_elected_leader`, `bind_member`, `cleanup`, `describe`, `drop_member`, `elect_leader`, `get_hand_shares`, `get_members` (+18 more)
@@ -6385,7 +6386,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/meld/meld.py
 
-- source_sha256: `0476511beee3b56bc1aa58d60d29767746b4333112c8b8ebbc2428dce9816664`
+- source_sha256: `da39a81e6fc3a412b5620d89a56ff805287256b5121e04a6b91b136d1c4f9b6a`
 - nodes: 2
 
 ### Nodes
@@ -6437,6 +6438,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - a lookup by class refuses another class of the same name (_is_another_class, 0.2.8384, GitHub #408)
   - rechecks a borrowed spell from its owner's Book (0.2.8390, GitHub #580)
   - refuses a borrowed class whose Book lacks a part (_unheld_parts, 0.2.8401, GitHub #602)
+  - reads a name again under the Book's lock when no spell is behind it (0.2.8415, GitHub #618)
 - owns_state: `_input_resolution_cache`, `_change_control_manager_by_frame`, `_spell_compiler_system`, `_fast_meld_doors`, `_fast_input_doors`, `_meld_hooks`, `_baseline_meld_hooks`, `_meld_hooks_modified`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`, `describe_live_creation_status`, `has_live_creation`, `hooks_modified`, `meld`, `meld_existing_spell`, `purge`, `register_meld_hooks`, `set_meld_hooks`
@@ -16797,7 +16799,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook.py
 
-- source_sha256: `c07a99763489bc9c1edbf0d1b377e6cb7ccf5415ca69cab10213a931b7e1f4ed`
+- source_sha256: `51828b2f52aa2812140e8965543818664f09de480ac1b0452148bd9814c8db22`
 - nodes: 2
 
 ### Nodes
@@ -18492,7 +18494,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_analysis/recorded_path_rule.py
 
-- source_sha256: `3ae5af7b8080206ae5d3d71a5c8a8e5378605a6a8385e47395bb52004822cb3f`
+- source_sha256: `ec46e69be13b401d4531244ac5ee3fb61f7162dbfb66ad762001aac455f110fd`
 - nodes: 2
 
 ### Nodes
@@ -21336,7 +21338,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/acl/builder/frame_acl_codegen_builder.py
 
-- source_sha256: `b778b17c22c35fb4d404fd0587010bd32f1833f32ff6f68c22bccafce602b7e1`
+- source_sha256: `15d5ae4189a87a7860530d4cd9c8f6190b3c110f2c105032979c7df52ce7c70a`
 - nodes: 2
 
 ### Nodes
@@ -22820,7 +22822,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/acl/frame_acl_compiled_access_surface.py
 
-- source_sha256: `3dd203ad093ba6bf08f16eb7cc068ef2f2966b49792bdb7a2761b89b5280a6b5`
+- source_sha256: `983c65be7a439b3a4841ea47085bfb81669ee948f6af2bf445ecc7a334ac8a63`
 - nodes: 2
 
 ### Nodes
@@ -22868,7 +22870,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/acl/frame_acl_compiler.py
 
-- source_sha256: `9781b16e1c520bf9765a96a085323dc26385432e3e0d5d3060f916f1b169e004`
+- source_sha256: `31114a4ef8454fa3257cebf2a218d9bfc7b3f1d2b7df395286c00046e6a8e607`
 - nodes: 2
 
 ### Nodes
@@ -23499,7 +23501,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/configuration/nexus_configuration.py
 
-- source_sha256: `c3cc16974411a43c5255ad9bcbf0031a1961d0ee028d3aadbd4a0e27c4c56916`
+- source_sha256: `6ebcddf2d032ac5a58925f275d194762f691e6f40f9c190a7edf96e79ab78903`
 - nodes: 2
 
 ### Nodes
@@ -24292,7 +24294,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/nexus.py
 
-- source_sha256: `1d1d51b87881e5a3cb4ebb69447b4892b87002d9178dc0aa0af4dfbc0d1ad75d`
+- source_sha256: `a106ae061314be07bd32e62716cc9c80a5ba65ba72f9741dfb3aafc6bc4277c7`
 - nodes: 2
 
 ### Nodes
@@ -24558,7 +24560,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/codegen_system/codegen_system.py
 
-- source_sha256: `7468cd147356e5770a93c52d35a4a6fbe9b711d0f528986d61def5250fcc42dc`
+- source_sha256: `d1ddda0d555c92223d5c388c2189967897b893de56d23cefe3855adbafccbea8`
 - nodes: 2
 
 ### Nodes
@@ -24986,7 +24988,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/codegen_system/namespace/codegen_namespace_configuration.py
 
-- source_sha256: `34b49b9a714cc872f7b23e2ce99372d06466b59ceb1b3ba1490eb21248eaba8a`
+- source_sha256: `d9b9e57b3bce2858161534b76414cf3c8e34ee781bad92293cdc2adcc66a631d`
 - nodes: 2
 
 ### Nodes
@@ -25078,7 +25080,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/codegen_system/namespace/strategies/codegen_builtins_strategy.py
 
-- source_sha256: `3d7d17340188237311295ed6677726a957c57cf9489c2b0d24f118840ba0e574`
+- source_sha256: `d3be80b3d0afa9d7a4400f536260f5053c91df018495f79b1582fd5657c7fab0`
 - nodes: 2
 
 ### Nodes
@@ -25755,7 +25757,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/codegen_system/validation/strategies/codegen_import_policy_strategy.py
 
-- source_sha256: `be52268127aa4c9e0708978fc489b2aec941e92e3f84e6edcfb34efc1421a051`
+- source_sha256: `15db926ebbceaaec7456756e557b9ea472de987e61022e531acf220c62e7cb19`
 - nodes: 2
 
 ### Nodes

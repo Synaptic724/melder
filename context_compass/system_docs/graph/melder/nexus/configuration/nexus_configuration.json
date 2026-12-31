@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/configuration/nexus_configuration.py",
- "source_sha256": "c3cc16974411a43c5255ad9bcbf0031a1961d0ee028d3aadbd4a0e27c4c56916",
+ "source_sha256": "6ebcddf2d032ac5a58925f275d194762f691e6f40f9c190a7edf96e79ab78903",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.configuration.nexus_configuration": {
@@ -80,7 +80,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "0f103b62abc7e967f2738643967e63e0a35489b2856d0eefe3a93080fb1ce4d3",
+   "span_sha256": "cbd36b1aef4e0e32a2dac4f4fcd10351b0ed57ad6e3fd384c3f80899f5547dcb",
    "role": "Process-wide configuration for Nexus.",
    "responsibilities": [
     "stores typed process-wide Rift creation/access and frame-topology policy",
@@ -102,7 +102,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "0f103b62abc7e967f2738643967e63e0a35489b2856d0eefe3a93080fb1ce4d3"
+   "semantics_authored_against": "cbd36b1aef4e0e32a2dac4f4fcd10351b0ed57ad6e3fd384c3f80899f5547dcb"
   }
  },
  "edges_out": [

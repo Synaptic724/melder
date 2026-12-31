@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/meld/meld.py",
- "source_sha256": "0476511beee3b56bc1aa58d60d29767746b4333112c8b8ebbc2428dce9816664",
+ "source_sha256": "da39a81e6fc3a412b5620d89a56ff805287256b5121e04a6b91b136d1c4f9b6a",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.meld.meld": {
@@ -53,7 +53,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "319593e89db2434e5d5080b55c51add3449a4b4d8ffa2f381a0fb43b5ad2ec57",
+   "span_sha256": "5280ec5046f1c706d54a3d1948cd53c0e0b2c2ab173581683472c2092bd86720",
    "role": "Resolution runtime orchestrator.",
    "responsibilities": [
     "resolves target spells",
@@ -81,7 +81,8 @@
     "keeps the input-resolution cache within its limit with several threads, taking its lock only to remember a lookup that was not in it (_remember_resolution; 0.2.8357, GitHub #477)",
     "a lookup by class refuses another class of the same name (_is_another_class, 0.2.8384, GitHub #408)",
     "rechecks a borrowed spell from its owner's Book (0.2.8390, GitHub #580)",
-    "refuses a borrowed class whose Book lacks a part (_unheld_parts, 0.2.8401, GitHub #602)"
+    "refuses a borrowed class whose Book lacks a part (_unheld_parts, 0.2.8401, GitHub #602)",
+    "reads a name again under the Book's lock when no spell is behind it (0.2.8415, GitHub #618)"
    ],
    "owns_state": [
     "_input_resolution_cache",
@@ -97,7 +98,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "319593e89db2434e5d5080b55c51add3449a4b4d8ffa2f381a0fb43b5ad2ec57"
+   "semantics_authored_against": "5280ec5046f1c706d54a3d1948cd53c0e0b2c2ab173581683472c2092bd86720"
   }
  },
  "edges_out": [

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/acl/frame_acl_compiled_access_surface.py",
- "source_sha256": "3dd203ad093ba6bf08f16eb7cc068ef2f2966b49792bdb7a2761b89b5280a6b5",
+ "source_sha256": "983c65be7a439b3a4841ea47085bfb81669ee948f6af2bf445ecc7a334ac8a63",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.acl.frame_acl_compiled_access_surface": {
@@ -65,7 +65,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "c460f6513d93995f251ee911cc96320f20e0ad7b853a771b963f1de58fdef357",
+   "span_sha256": "0b1e0ed6b4ebb832090d6c607f84333a871d2d460e14be811893856e0c76da1d",
    "role": "Derived consumer-facing ACL access surface for one frame.",
    "responsibilities": [
     "stores derived visibility and command enablement answers",
@@ -89,7 +89,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "c460f6513d93995f251ee911cc96320f20e0ad7b853a771b963f1de58fdef357"
+   "semantics_authored_against": "0b1e0ed6b4ebb832090d6c607f84333a871d2d460e14be811893856e0c76da1d"
   }
  },
  "edges_out": [
