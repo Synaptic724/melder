@@ -1,4 +1,4 @@
-# Melder 0.2.8406
+# Melder 0.2.8407
 
 **Unreleased**
 
@@ -328,6 +328,9 @@ relied on one of the three things under "What is different now".
 - **An interrupt,** such as Ctrl+C, left the change open in which it came. The next bind joined it, changes on other
   threads waited 30 seconds and were refused, and after a Ctrl+C while a notch waited, its conduits stayed closed for
   good. Now the change ends as after any other error, and the interrupt goes on (GitHub issue #483).
+- **A change that failed just after taking its claims,** by an interrupt or a raising audit logger, kept them until the
+  process restarted: every later bind in its Book waited 30 seconds and failed. Now the claims are given back, and the
+  error reaches you as before (GitHub issue #564).
 
 What is different now:
 
@@ -796,7 +799,8 @@ unchanged.
 Until 0.2.8334 a Book's validation flag went up when something needed a check, and nothing said why. Now, in a dynamic
 frame, melder records an incident in the frame's IncidentManager whenever a check finds a spell broken - a late bind's
 check after its window commits, a notch's check, a meld's check, `validate_resolution()`'s structural run - and when a
-late bind or a notch makes a version active that passed its structural check but still owes its full check. Agents
+late bind or a notch makes a version active that passed its structural check but still owes its full check, or
+`cleanup_spell` removes a class that another one takes. Agents
 read them in a Nexus room - a capability or a codegen room - through the room command `devops_list_incidents`:
 
 ```python
@@ -813,9 +817,15 @@ Spellbook as frozen `IncidentRecord` values, open ones first, for a conduit the 
   that surfaced it (`change_id`, the request id of the bind window or notch) or the check that found it (`found_by`:
   "meld" or "validate_resolution").
 - `impacted_by_dependency`: a spell broken only because a spell it depends on is; it points at that root incident and
-  resolves with it.
-- `validation_required`: a version a notch or a late bind made active that still owes its full check (every phase, as
-  a meld runs them). Its next direct meld runs that check, or `devops_validate_pending` (below) runs a batch of them.
+  resolves with it. The spell with the fault gets its `spell_broken` incident from its own check, whether a meld or
+  `validate_resolution()` finds it, and the error of `validate_resolution()` names that spell and lists the classes
+  refused for it in a note (GitHub issue #529). A borrower refused for a part it doesn't hold records nothing on the
+  lender's spell.
+- `validation_required`: a spell that still owes its full check (every phase, as a meld runs them): a version a notch
+  or a late bind made active, or a class that takes one `cleanup_spell` removed, its summary naming the removed one
+  (GitHub issue #387). Its next direct meld runs that check, or `devops_validate_pending` (below) runs a batch of them.
+  After a cleanup the check passes a class that now only lacks an input, which is legal; what was built before stays
+  usable.
 
 Melder opens and resolves incidents itself: an incident resolves when its spell has nothing left to check in its Book
 - a meld, `validate_resolution()` or `devops_validate_pending` passed - or when its spell leaves the Book. The incident
@@ -829,12 +839,12 @@ to record an incident never replaces the error of the operation that found the p
 note, or logged at ERROR when the operation raises nothing. A failed ownership transfer's incidents now name the Book
 that owns the spell, the transfer's change id and the error as their root cause.
 
-## `devops_validate_pending` runs the full checks notches and late binds left owed
+## `devops_validate_pending` runs the full checks notches, late binds and cleanups left owed
 
 A Nexus capability or codegen room's `devops_validate_pending(conduit_id, *, spell_ids=None, frame_name=None)` runs, in
-one call, the full check of every version in that conduit's Spellbook that a notch or a late bind left owing one - the
-versions with an unresolved `validation_required` incident - and returns the spell ids that passed. It suits a batch of
-notches made with `validate=False`:
+one call, the full check of every version in that conduit's Spellbook that a notch, a late bind or `cleanup_spell`
+left owing one - the versions with an unresolved `validation_required` incident - and returns the spell ids that
+passed. It suits a batch of notches made with `validate=False`:
 
 ```python
 for spell_index, version_id in staged_versions:
@@ -1498,4 +1508,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy` and `ValidateTransactionStrategy`
 joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8406.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8407.

@@ -21,7 +21,7 @@ class RiftDevOpsSystem(Cleanable):
         Give agents DevOps in the rooms they work in rather than on Conduit (GitHub #380, patch
         devops_room_commands_2026_12_17). The room's `devops_` commands resolve a conduit through the room's own
         access checks and hand it here; this system reads the incidents of the conduit's Spellbook or runs the full
-        checks that notches and late binds left owed there. A later DevOps feature is a method here and a thin
+        checks that notches, late binds and cleanups left owed there. A later DevOps feature is a method here and a thin
         command.
 
     Contract:
@@ -218,13 +218,13 @@ class RiftDevOpsSystem(Cleanable):
             spell_ids: Optional[Sequence[str]] = None,
     ) -> Tuple[str, ...]:
         """
-        Run, in one call, the full checks that notches and late binds left owed in one conduit's Spellbook.
+        Run, in one call, the full checks that notches, late binds and cleanups left owed in one conduit's Spellbook.
 
         Purpose:
             The check behind `devops_validate_pending` in the capability and codegen rooms. A notch or a late bind
             makes a version active that still owes its full check - every phase, as a meld runs them - and records
-            it as a `validation_required` incident; this runs the owed checks of a whole batch at once and settles
-            what passes.
+            it as a `validation_required` incident, as `cleanup_spell` does for each class that takes what it removed
+            (#387); this runs the owed checks of a whole batch at once and settles what passes.
 
         Contract:
             - Refuses a bad `spell_ids` before the conduit is touched, then returns

@@ -1300,9 +1300,9 @@ class CommandSystem(Cleanable):
             The agent's view of a dynamic Book's incidents (GitHub #380): a spell whose check failed
             (`spell_broken`), a spell broken only because one it depends on is (`impacted_by_dependency`, pointing
             at its root through `root_incident_id`), a version a notch or a late bind made active that still owes its
-            full check (`validation_required`), and a failed ownership transfer's incidents. Melder opens and
-            resolves them; fixing the spell, and the check that then passes, is how one ends. Served by the
-            capability and codegen rooms.
+            full check, or a class that takes one `cleanup_spell` removed (`validation_required`), and a failed
+            ownership transfer's incidents. Melder opens and resolves them; fixing the spell, and the check that then
+            passes, is how one ends. Served by the capability and codegen rooms.
 
         Contract:
             - Resolves the conduit through the room's access checks - raw-runtime access, the frame's command
@@ -1356,13 +1356,15 @@ class CommandSystem(Cleanable):
             frame_name: Optional[str] = None,
     ) -> Tuple[str, ...]:
         """
-        Run, in one call, the full checks that notches and late binds left owed in one reachable conduit's Spellbook.
+        Run, in one call, the full checks that notches, late binds and cleanups left owed in one reachable conduit's
+        Spellbook.
 
         Purpose:
             A notch or a late bind makes a version active that still owes its full check - every phase, as a meld
-            runs them - and records it as a `validation_required` incident (GitHub #380). The version's next direct
-            meld runs that check; this runs the owed checks of a whole batch at once, after a series of notches, and
-            settles what passes, building nothing. Served by the capability and codegen rooms.
+            runs them - and records it as a `validation_required` incident (GitHub #380); `cleanup_spell` records one
+            for each class that takes what it removed (#387). The version's next direct meld runs that check; this
+            runs the owed checks of a whole batch at once, after a series of notches, and settles what passes,
+            building nothing. Served by the capability and codegen rooms.
 
         Contract:
             - Resolves the conduit through the room's access checks - raw-runtime access, the frame's command

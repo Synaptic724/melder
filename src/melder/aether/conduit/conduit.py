@@ -8384,8 +8384,8 @@ class Conduit(Cleanable):
             frame melder records an incident when a check finds a spell broken (`spell_broken`), when a spell is
             broken only because one it depends on is (`impacted_by_dependency`, pointing at its root through
             `root_incident_id`), and when a notch or a late bind made a version active that still owes its full
-            check (`validation_required`), plus a failed ownership transfer's incidents. Melder opens and resolves
-            them.
+            check, or `cleanup_spell` removed a class that it takes (`validation_required`), plus a failed ownership
+            transfer's incidents. Melder opens and resolves them.
 
         Contract:
             - The records of the incidents pinned to this conduit's Book (`self._spellbook._id`, read at the call),
@@ -8425,16 +8425,17 @@ class Conduit(Cleanable):
         """
         Internal
 
-        Run, in one call, the full checks that notches and late binds left owed in this conduit's Spellbook.
+        Run, in one call, the full checks that notches, late binds and cleanups left owed in this conduit's Spellbook.
 
         Purpose:
             The DevOps door behind `devops_validate_pending` in Nexus capability and codegen rooms (GitHub #380, patch
             devops_room_commands_2026_12_17; the public `validate_pending` from 0.2.8335 until then). A notch or a
             late bind makes a version active that still owes its full check - every phase, as a meld runs them - and
             records it as a `validation_required` incident, which holds the Book's flag up (patch
-            incidents_and_change_records_2026_12_15, Scope 4 and Settled Choice 13). The version's next direct meld
-            runs that check; this runs the owed checks of a whole batch at once - after 7 to 10 notches, or a group
-            notch - and settles what passes. The check stays here, beside this conduit's Meld and creation gate.
+            incidents_and_change_records_2026_12_15, Scope 4 and Settled Choice 13); `cleanup_spell` records one for
+            each class that takes what it removed (GitHub #387). The version's next direct meld runs that check; this
+            runs the owed checks of a whole batch at once - after 7 to 10 notches, or a group notch - and settles what
+            passes. The check stays here, beside this conduit's Meld and creation gate.
 
         Contract:
             - `spell_ids` is already checked by the caller (`RiftDevOpsSystem.validate_pending`): None, or a sequence

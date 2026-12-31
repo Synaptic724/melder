@@ -40,8 +40,8 @@ class IncidentManager(Cleanable):
       it depends on is; it points at its root, the root lists it, and it
       resolves with its root;
     - `validation_required` (warning): a version a notch or a late bind made
-      active that still owes its full check
-      (`open_validation_required_incident`);
+      active that still owes its full check, or a class that takes one
+      `cleanup_spell` removed (`open_validation_required_incident`);
     - the ownership transfer's per-event kinds (`create_incident`).
     Melder opens them at its producers and resolves them when the RiskManager
     announces a lineage settled in a Book or gone from it
@@ -709,7 +709,8 @@ class IncidentManager(Cleanable):
         Purpose:
             The producers' call when a notch or a late bind made a version
             active that was not found broken and still owes its full check
-            (every phase, as a meld runs them).
+            (every phase, as a meld runs them), or when `cleanup_spell` removed
+            a class that it takes (GitHub #387).
 
         Contract (lifecycle V):
             - V1: the key holds nothing unresolved - a `validation_required`
