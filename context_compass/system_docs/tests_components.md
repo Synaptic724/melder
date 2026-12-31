@@ -2163,6 +2163,18 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: Index Link Keeps Its Version Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #605 (0.2.8402).
+Protects:
+- `tests/component/melder/aether/conduit/test_conduit_component_a_borrowed_index_keeps_its_versions.py`
+  a borrowed index keeps a version when another reason for it goes.
+Key Files (C1):
+- `tests/component/melder/aether/conduit/test_conduit_component_a_borrowed_index_keeps_its_versions.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:

@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 30056
-CONTENT_SHA256 = 'b8141e422f3021ed98c58e8cb7ff3e81c74ad82a86470ac38d9c4b725e15496f'
+LINE_COUNT = 30057
+CONTENT_SHA256 = 'e090492f5935aaaf18ad06ca7817aaa8098c4dcdba48a9eadc9aa3e3237ff89e'
 
 TEXT = """# src_graph
 
@@ -473,7 +473,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `a66ecebfd88752e9be69b376e78ae66c620c56232646f2ac40173b0989957f48`
+- source_sha256: `8cfe450942097b2580e022d888303bcf13119f7fd48dfcbd874e1c23d9f6b554`
 - nodes: 1
 
 ### Nodes
@@ -490,7 +490,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `97bddd97031106bda1aef59a40d09142c8aadf0ed47d1a6e28956deb34eb1983`
+- source_sha256: `7e72756013db636855f9c5136524b957913ae7d2b6a63d18879adb75065151d1`
 - nodes: 1
 
 ### Nodes
@@ -507,7 +507,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `8f2d24270fda6c45191ef483ce985d4afd57dc896068dd2806e1036c3e49d5f9`
+- source_sha256: `a010cfda004b36280cf56ea95d2db37771d7795641b9e0f029b60e5ab93bc775`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `1133efa35e94137cffb3bc174890e1d5b7bd19b7ffc18f7091f5ec2fe5cd8465`
+- source_sha256: `ed91a6aedb18869d2a53367ff8a235668c38a403fe6d4ab06e87e4559a25b10e`
 - nodes: 1
 
 ### Nodes
@@ -544,7 +544,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `46c3931a4641d430a5c60ca9af523b972189c56112eda0406ad812314464e688`
+- source_sha256: `b0ca41f80fd6c7e5df21e6c42101546955dbbca10f18ad979fa9cac1d268bdb1`
 - nodes: 1
 
 ### Nodes
@@ -561,7 +561,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `8a665c67b0b171666b3720f975ddddb05d89e1ac6dc73a418d1c7260c2ee02ae`
+- source_sha256: `dd869a006a2c1cd9ca4bac0fd3e94f13363a862327799e79e7b5b9698b6b682f`
 - nodes: 1
 
 ### Nodes
@@ -5182,6 +5182,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - records the links and loans of a pull (_record_a_pull, 0.2.8388, GitHub #579)
   - places every borrowed copy under its lending lock, held back when blocked (_give_copy, 0.2.8389, GitHub #569)
   - severs a link only when nothing is on it and nobody holds it (_link_ends, 0.2.8400, GitHub #598)
+  - keeps a loan that an index link covers when another reason goes (0.2.8402, GitHub #605)
 - owns_state: `_lock`, `_contracts`, `_initiated_index`, `_received_index`, `_lesser_conduits`, `_parent_conduit`, `_root_conduit`, `_policy`, `_devops_identity`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `cleanup`, `cleanup_all_lesser_conduits`, `root_conduit`

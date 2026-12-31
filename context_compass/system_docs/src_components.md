@@ -6192,6 +6192,13 @@ also refuses another permission, `False` brings none. A part that is blocked or 
 `add_index_to_contract` brings the active version's parts only. `ConduitCluster.remove_and_strip_spell` adds the class
 back with its parts. A part that appears after the borrow isn't brought along.
 
+An index link keeps its version (0.2.8402, GitHub #605): `_give_back_over_link` and `_remove_root_from_contracts` ask
+`_find_governing_index_link` before they drop a loan with its last reason, as `_end_borrow_all_loans` does, so a loan
+that an index link covers loses only the reason that goes; a cluster's leave or a released root no longer leaves a meld
+by index id raising `KeyError`. Unlinking the index still releases its versions. Open: unlinking an index drops a loan
+made by hand or by a cluster (#606), and a transfer leaves an index link behind when none of its versions is lent
+(#607).
+
 ### Component: Creations and SpellSpace
 Purpose:
 - Instance lifecycle registry for Conduits and scoped spellspaces.

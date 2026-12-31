@@ -73,7 +73,8 @@
     "lends all to a borrower that asked, also what comes later, and hands over no blocked version (0.2.8385, GitHub #565, #568)",
     "records the links and loans of a pull (_record_a_pull, 0.2.8388, GitHub #579)",
     "places every borrowed copy under its lending lock, held back when blocked (_give_copy, 0.2.8389, GitHub #569)",
-    "severs a link only when nothing is on it and nobody holds it (_link_ends, 0.2.8400, GitHub #598)"
+    "severs a link only when nothing is on it and nobody holds it (_link_ends, 0.2.8400, GitHub #598)",
+    "keeps a loan that an index link covers when another reason goes (0.2.8402, GitHub #605)"
    ],
    "owns_state": [
     "_lock",
