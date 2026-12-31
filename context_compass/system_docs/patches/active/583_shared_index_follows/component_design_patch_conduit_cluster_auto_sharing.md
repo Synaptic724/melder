@@ -46,6 +46,9 @@ details are melder_architect's):
   Sharing everything brings them anyway.
 - Cost: a spell that isn't a cluster spell is left out before any member is visited, and a Book with no such switch
   pays nothing new.
+- What a member had before it joined is as it was after it leaves: its links, and what it borrowed by hand, by index or
+  by id (D97). The cluster's switch adds its own reason to a loan and takes back only its own. A spell held by id before
+  the join, and followed while a member, is at that id again after the leave.
 - A link made between two members after they joined starts no sharing until a refresh, as today (run, 2026-12-31),
   unless the owner says otherwise.
 
