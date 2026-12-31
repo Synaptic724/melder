@@ -157,4 +157,6 @@ agree, and a small bind, conjure and meld scenario must work with the GIL off.
   up-to-date branch, while the promotion branches accept merge commits only. Committing them changes nothing on
   GitHub: they take effect when the owner applies them with `gh api` (BRANCH_WORKFLOW.md, "Activating GitHub
   enforcement").
+  `central_features.json` protects `central_features`, the working branch, against deletion only. It takes
+  direct pushes, and no push to it starts a workflow (owner, 2026-12-31).
 - `FUNDING.yml`: GitHub's sponsor button; not part of CI.

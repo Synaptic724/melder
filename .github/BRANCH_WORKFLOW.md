@@ -6,6 +6,9 @@ Contributions enter `dev` through a pull request. Promotion proceeds through
 Agents: `.github/ci_cd/` explains every workflow, script, ruleset and Python manifest, how they fit together
 and how to extend them. Read it before changing CI.
 
+`central_features` is the working branch: work is committed and pushed to it directly, feature branches and
+worktrees merge into it, it can't be deleted, and a push to it starts no CI. It reaches `dev` by pull request.
+
 ## Required checks
 
 `CI / merge-ready` remains the stable required status. The branch route selects
