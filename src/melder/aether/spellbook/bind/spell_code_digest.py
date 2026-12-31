@@ -53,7 +53,11 @@ class SpellCodeDigest(Cleanable):
           variable, a base class's code outside the standard library - and an existing object's data.
         - What never moves it: docstrings, comments, blank lines, line numbers, the order a class body defines its
           members in, runtime specialization, `sys.monitoring` and `sys.settrace`, executing the same source twice,
-          reading a class's annotations, `isinstance` checks and `ABC.register`.
+          reading a class's annotations, `isinstance` checks and `ABC.register`. That goes for a `singledispatch`
+          function too: the abc cache token its closures keep once an abstract class is registered is read as None
+          (GitHub #566).
+        - A function is a value that has a code object. What only claims to be one, such as the mock that a
+          `create_autospec` function keeps, is read as the object it is (GitHub #563).
         - Installed third-party code (decision B, the owner 2026-10-18): a class, metaclass or function whose module
           file lies under an installed site-packages directory is NAMED by its qualified name and distribution
           version, never digested; an object of such a class is its type, that version and its address-free repr.
@@ -84,8 +88,9 @@ class SpellCodeDigest(Cleanable):
         Holds no lock. Its memos are not thread-safe, so one instance serves one caller at a time (the
         `InstalledPackages` that many digests share has a lock of its own): `Bind` calls it
         under its own lock, and `Bind.spell_id_inspector` builds a fresh instance per call. Containers, instance
-        dictionaries and class namespaces read from a target are copied in one call before they are walked, so a
-        concurrent writer never makes a walk raise (the walk sees the data as it was at that copy).
+        dictionaries and class namespaces read from a target are copied in one call before they are walked, a set
+        by `set.copy` (GitHub #562), so a concurrent writer never makes a walk raise (the walk sees the data as it
+        was at that copy).
         `forget_code_memory` runs under the same lock.
 
     Lifecycle / Cleanup:
@@ -294,7 +299,7 @@ class SpellCodeDigest(Cleanable):
         Contract:
             The first rule that matches (the code-description patch, rule 2):
             - a class: `class <class digest>`, or `class <qualified> <dist>==<version>` when installed third-party;
-            - a plain function: `function <module> <qualname> <function digest>`, or
+            - a plain function, one with a code object: `function <module> <qualname> <function digest>`, or
               `function <qualified> <dist>==<version>` when installed third-party;
             - a bound method, partial, cached function, enum member, scalar, tuple, list, set, frozenset, dict or
               builtin: `value <encoding>`;
@@ -354,7 +359,7 @@ class SpellCodeDigest(Cleanable):
             if self._is_third_party_module(self._class_module(target)):
                 return "class " + self._named(target)
             return "class " + walk.text_of([walk.ask(target, None, self._read_class)])
-        if isinstance(target, types.FunctionType):
+        if isinstance(target, types.FunctionType) and type(getattr(target, "__code__", None)) is types.CodeType:
             module = self._function_module(target)
             if self._is_third_party_module(module):
                 return "function " + self._named(target)
@@ -575,7 +580,10 @@ class SpellCodeDigest(Cleanable):
             parts.append(walk.ask(annotate, owner, self._read_function))
         closure = function.__closure__
         if closure:
-            self._closure_lines(function.__code__.co_freevars, closure, walk, owner, parts)
+            freevars = function.__code__.co_freevars
+            # singledispatch's own functions keep abc's cache token beside their dispatch cache (GitHub #566).
+            dispatches = "dispatch_cache" in freevars and self._function_module(function) == "functools"
+            self._closure_lines(freevars, closure, dispatches, walk, owner, parts)
         type_params = function.__type_params__
         if type_params:
             parts.append("\ntype_params ")
@@ -590,6 +598,7 @@ class SpellCodeDigest(Cleanable):
             self,
             freevars: Tuple[str, ...],
             closure: Tuple[types.CellType, ...],
+            dispatches: bool,
             walk: CodeWalk,
             owner: Optional[type],
             parts: List[Part],
@@ -601,10 +610,14 @@ class SpellCodeDigest(Cleanable):
             - `__classdict__` (an annotate function's view of the class body namespace, docstring included) is a
               marker: the class namespace is encoded by its own rules. An empty cell is `<empty>`; any other cell is
               its contents' encoding, so a factory's captured values count.
+            - In the closure of one of `singledispatch`'s own functions, `cache_token` is read as None, which it
+              holds until an abstract class is registered. After that it holds abc's cache token, which counts every
+              `ABC.register` of the process, so the id would differ from one process to the next (GitHub #566).
 
         Args:
             freevars: The function's free variable names.
             closure: Its cells.
+            dispatches: True for the closure of one of `singledispatch`'s functions that keeps its dispatch cache.
             walk: The walk.
             owner: The class whose namespace holds the function, or None.
             parts: Where to add one `cell <name>=<text>` line per cell.
@@ -621,6 +634,8 @@ class SpellCodeDigest(Cleanable):
             except ValueError:
                 parts.append("\ncell " + name + "=<empty>")
                 continue
+            if dispatches and name == "cache_token":
+                contents = None
             parts.append("\ncell " + name + "=")
             self._encode(contents, walk, owner, parts)
 
@@ -738,7 +753,8 @@ class SpellCodeDigest(Cleanable):
             The scalar, container and class rows go by the value's real type. `isinstance` asks `__class__`, which a
             weak proxy answers with its target's, and the builtin methods those rows read through refuse a proxy; so a
             proxy of a number, a text, a container or a class is a weak reference, its type and not its target
-            (GitHub #560).
+            (GitHub #560). The function row takes only a value with a code object: the mock that a `create_autospec`
+            function keeps claims to be a function, and its `__code__` is a mock too (GitHub #563).
 
         Args:
             value: The value.
@@ -752,7 +768,8 @@ class SpellCodeDigest(Cleanable):
         value_type = type(value)
         if value is None or value is Ellipsis or value is NotImplemented:
             parts.append(repr(value))
-        elif value.__class__ is types.FunctionType:  # the commonest value in a class; FunctionType has no subclass
+        # The commonest value in a class; FunctionType has no subclass, but a mock can claim to be one.
+        elif value.__class__ is types.FunctionType and type(getattr(value, "__code__", None)) is types.CodeType:
             if self._is_third_party_module(self._function_module(value)):
                 parts.append("fn:" + self._named(value))
             else:
@@ -905,8 +922,9 @@ class SpellCodeDigest(Cleanable):
             - `<qualified type>[<items>]` for a tuple or list, `<qualified type>{<items, sorted by their text>}` for a
               set or frozenset, `<qualified type>{<key>:<value>, in insertion order}` for a dict or mappingproxy.
             - Items are read through the builtin base type in one call (a subclass's `__iter__` never runs, and a
-              concurrent writer never makes the walk raise). A container that holds itself is written by the walk as
-              a circle.
+              concurrent writer never makes the walk raise). A set is copied with `set.copy` first, one atomic step,
+              because listing a live set raises when a thread changes it (GitHub #562); a subclass's `copy` never
+              runs either. A container that holds itself is written by the walk as a circle.
 
         Args:
             value: The container.
@@ -919,8 +937,8 @@ class SpellCodeDigest(Cleanable):
         head = self._qualified(type(value))
         if isinstance(value, (set, frozenset)):
             members: List[Part] = [head + "{"]
-            items = set.__iter__(value) if isinstance(value, set) else frozenset.__iter__(value)
-            for item in list(items):
+            items = list(set.copy(value)) if isinstance(value, set) else list(frozenset.__iter__(value))
+            for item in items:
                 member: List[Part] = []
                 self._encode(item, walk, owner, member)
                 members.append(member[0] if len(member) == 1 else walk.wrap(member))
