@@ -26,6 +26,13 @@ those that an older Melder has saved, up to 0.2.8355, hold what had changed, and
 together with the ones before them. For these, reload the whole profile with
 `reload_profile_from_cache(...)`, or let `CrystallizerBootstrap` do it.
 
+## A saved world belongs to its Python version
+
+Load a saved world with the Python version that saved it, such as 3.14. Moving one to another version, such as from
+3.14 to 3.15, isn't supported for now. A spell ID includes the Python version, so every ID changes, and a saved
+research history would still name the old ones. Melder doesn't refuse such a load, so don't count on what it builds.
+An upgrader for saved worlds may come later.
+
 ## A load never builds over something that is there
 
 Before a load builds anything, it looks for everything that it would bring. When something
