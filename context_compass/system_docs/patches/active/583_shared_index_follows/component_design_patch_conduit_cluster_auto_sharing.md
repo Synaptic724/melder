@@ -22,6 +22,7 @@
 | Promises | nothing | By index, a spell shared by hand is followed by every member, those there and those that join: a version that is added comes too, and a notch changes what they meld. Sharing everything borrows all by index. |
 | Promises | nothing | By spell id, members keep the version shared, and a version that isn't active stays inactive. Sharing everything borrows all by spell id. |
 | Promises | nothing | A member that joins later gets the same as the others. Stopping a share takes it all back. |
+| Promises | nothing | What a cluster shares by itself, its cluster spells or everything, carries every change, a notch and a later bind, in either setting. Only a spell shared by hand by its id stays on its version (the owner, 2026-12-31, as melder_1 reported it). |
 | Always holds | nothing | A version that the lender blocks never comes (D90). While it's active, the member has nothing in its place, and the error says why. |
 
 **The owner's rule** (2026-12-31): a share by index gets the new version after a notch, a share by spell does too, and
@@ -30,6 +31,9 @@ only a share of an explicit spell id is refused after a notch to an id that wasn
 **Today** (run on 2026-12-31): a borrow by index follows. A borrow by spell id is refused. A borrow that is handed the
 spell itself is refused too, against the rule. `add_and_share_spell` takes a spell: a member that had it is refused,
 against the rule, and one that joins after the notch gets the new version.
+
+A cluster without share-everything doesn't carry a notch or a later bind of its cluster spells today (melder_1, run on
+0.2.8408).
 
 **Stays:** the call that shares a spell. The permissions, the blocks, the leader. Nothing on the meld path.
 

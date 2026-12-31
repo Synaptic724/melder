@@ -583,7 +583,8 @@ before are refused now.
 
 By SpellIndex is the default: members follow the owner's versions, for a spell shared by hand and for sharing
 everything. A cluster made to share by spell id keeps the version shared, as borrowing by id does. It holds for the
-cluster's life and is saved. Turned down: one way for every cluster. The price: a second way to share, that behaves
+cluster's life and is saved. What a cluster shares by itself carries every change in either setting; only a spell
+shared by hand by its id stays on its version. Turned down: one way for every cluster. The price: a second way to share, that behaves
 nearly the same for sharing everything. It changes D95. *Not built yet* (#599).
 
 ## Marks and checks
