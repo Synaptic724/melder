@@ -13,3 +13,5 @@
   ends loans ends it.
 - A transfer records every link it makes, as `link()` does.
 - A spell shared in a cluster without its parts reaches the current members too.
+- #599: a cluster shares by SpellIndex by default, or by spell id (`share_by=`), and keeps that over a save; by index
+  a hand-shared tool now follows its owner's versions. It changes D95.

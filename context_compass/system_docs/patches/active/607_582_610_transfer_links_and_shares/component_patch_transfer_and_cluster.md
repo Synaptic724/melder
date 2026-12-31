@@ -18,3 +18,16 @@
 ## Checks
 Kept and ended loans, a refused transfer that changes nothing, a transfer given back; the saved records after a transfer
 and after one given back; both ways of sharing without parts, stopping the share, a share with parts unchanged.
+
+## Sharing by index or by spell id (#599, built with the rest)
+`src_components.md`: "ConduitCluster Auto-Sharing", "ConduitCloud Registry", "ConduitWard and Contracts", the cluster's
+saved record and the load. From section 2 of #599, approved by the owner on 2026-12-31.
+- new: `create_cluster(name, share_by=)`: by SpellIndex by default, or `"spell_ids"`; it holds for the cluster's life, a
+  save records it, and a saved cluster without it loads as by index.
+- By index, a tool shared by hand follows its owner's versions, also after `add_and_share_spell`, and share-everything
+  borrows all by index. By spell id, members stay on the version shared, and share-everything borrows all by spell id. A
+  version that isn't active stays inactive by id; a block on a version or an index applies both ways.
+- Shares, joins, stopping a share and the share-everything switch go by the setting; `ConduitWard`'s switch records which
+  way it borrows. A later joiner of a loaded world gets the shares. Meld isn't touched.
+- Checks: both ways for members and later joiners, a notch and back, blocks, stop, leave and delete, a loaded world, the
+  parts off, a warm meld timed.
