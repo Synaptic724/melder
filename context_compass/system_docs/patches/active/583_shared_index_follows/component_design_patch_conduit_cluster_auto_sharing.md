@@ -35,7 +35,7 @@ against the rule, and one that joins after the notch gets the new version.
 A cluster without share-everything doesn't carry a notch or a later bind of its cluster spells today (melder_1, run on
 0.2.8408).
 
-**The rule, in one sentence** (*proposed*, melder_architect, 2026-12-31): a cluster only adds its own loans on top of
+**The rule, in one sentence** (the owner, 2026-12-31; D101): a cluster only adds its own loans on top of
 what a member holds, and leaving takes off only those. There is no state to save or restore, because what the member
 asked for is never changed.
 
