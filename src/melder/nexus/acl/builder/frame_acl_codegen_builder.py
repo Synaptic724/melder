@@ -336,6 +336,10 @@ class FrameACLCodegenBuilder(Cleanable):
         """
         Merge allowed import roots into the active draft.
 
+        Contract:
+            - The roots named here are exactly what code may import: once any is named, the profile's own list no
+              longer applies, so name every root the code needs. A denied root stays refused.
+
         Args:
             *module_roots: Import module root names to allow.
 

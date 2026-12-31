@@ -299,7 +299,9 @@ class FrameACLCompiler(Cleanable):
             codegen_profile_name=codegen_profile.name,
             codegen_profile_version=codegen_profile.version,
             codegen_imports_enabled=codegen_imports_enabled,
-            allowed_import_module_roots=tuple(sorted(allowed_import_module_roots)),
+            allowed_import_module_roots=(
+                tuple(sorted(allowed_import_module_roots)) if allowed_import_module_roots is not None else None
+            ),
             denied_import_module_roots=tuple(sorted(denied_import_module_roots)),
             denied_builtin_names=tuple(sorted(denied_builtin_names)),
             static_only_denied_builtin_names=tuple(
@@ -640,41 +642,46 @@ class FrameACLCompiler(Cleanable):
             codegen_profile: FrameACLCodegenProfile,
             precision_profile: Optional[FrameACLCodegenProfile],
             configuration: FrameACLConfiguration,
-    ) -> Tuple[bool, Set[str], Set[str]]:
+    ) -> Tuple[bool, Optional[Set[str]], Set[str]]:
         """
         Derive codegen import posture from the capability ruleset family.
 
+        Contract:
+            - Imports are on when the profile or the user's own rules allow `enable_imports` and no ruleset denies
+              it. A precision layer narrows only: its allow never turns imports on under a profile without them.
+            - Which roots may be imported is what `_collect_import_module_roots_from_rulesets` says.
+
+        Args:
+            codegen_profile: The frame's codegen profile.
+            precision_profile: The precision layer over it, or None.
+            configuration: The frame's configuration, for the user's own rules.
+
         Returns:
-            Tuple[bool, Set[str], Set[str]]: Imports-enabled flag, allowed
-                import roots, and denied import roots.
+            Tuple[bool, Optional[Set[str]], Set[str]]: Imports-enabled flag; the allowed import roots, None when no
+                rules list roots (only the denied ones are refused) and empty when nothing may be imported; and the
+                denied import roots.
         """
-        rulesets = (
-            codegen_profile.capability_ruleset,
-            precision_profile.capability_ruleset if precision_profile is not None else None,
-            FrameACLCompiler._as_frame_acl_ruleset(
-                configuration.codegen_configuration.capability_override_ruleset
-            ),
+        precision_ruleset = precision_profile.capability_ruleset if precision_profile is not None else None
+        override_ruleset = FrameACLCompiler._as_frame_acl_ruleset(
+            configuration.codegen_configuration.capability_override_ruleset
         )
-        allow_operations, deny_operations = (
-            FrameACLCompiler._collect_effective_operation_effects_from_rulesets(
-                *rulesets
-            )
+        _, deny_operations = FrameACLCompiler._collect_effective_operation_effects_from_rulesets(
+            codegen_profile.capability_ruleset, precision_ruleset, override_ruleset,
         )
-        imports_enabled = (
-            "enable_imports" in allow_operations
-            and "enable_imports" not in deny_operations
+        # The layer's allows aren't read here: a layer narrows what's under it, and never widens it.
+        own_allows, _ = FrameACLCompiler._collect_effective_operation_effects_from_rulesets(
+            codegen_profile.capability_ruleset, override_ruleset,
         )
+        imports_enabled = "enable_imports" in own_allows and "enable_imports" not in deny_operations
         (
             allowed_import_module_roots,
             denied_import_module_roots,
-        ) = FrameACLCompiler._collect_import_module_roots_from_rulesets(*rulesets)
+        ) = FrameACLCompiler._collect_import_module_roots_from_rulesets(
+            codegen_profile.capability_ruleset, precision_ruleset, override_ruleset,
+        )
         if not imports_enabled:
             return False, set(), denied_import_module_roots
-        return (
-            True,
-            allowed_import_module_roots.difference(denied_import_module_roots),
-            denied_import_module_roots,
-        )
+        return True, allowed_import_module_roots, denied_import_module_roots
 
     @staticmethod
     def _compile_codegen_generation_controls(
@@ -760,7 +767,7 @@ class FrameACLCompiler(Cleanable):
     @staticmethod
     def _compile_codegen_static_import_name_control(
             imports_enabled: bool,
-            allowed_import_module_roots: Set[str],
+            allowed_import_module_roots: Optional[Set[str]],
             denied_import_module_roots: Set[str],
     ) -> Set[str]:
         """
@@ -772,8 +779,8 @@ class FrameACLCompiler(Cleanable):
             of an allowed root keeps working at run time through the wrapped runtime `__import__`.
 
         Contract:
-            - Returns `set(IMPORT_BUILTIN_NAMES)` (the `__import__` name) when `imports_enabled` is True AND at
-              least one of the allowed or denied import-root sets is non-empty.
+            - Returns `set(IMPORT_BUILTIN_NAMES)` (the `__import__` name) when `imports_enabled` is True AND an
+              allow list applies (even an empty one) or a root is denied.
             - Returns an empty set otherwise. With imports off, `__import__` is already added to
               `denied_builtin_names` by `_compile_codegen_builtin_controls`, so it is fully denied; with imports
               on and no list (full_access), `__import__` stays usable.
@@ -785,7 +792,7 @@ class FrameACLCompiler(Cleanable):
             imports_enabled:
                 Whether the compiled posture enables import statements.
             allowed_import_module_roots:
-                Compiled allowed import roots (narrowed across profiles).
+                Compiled allowed import roots, or None when no allow list applies.
             denied_import_module_roots:
                 Compiled denied import roots (united across profiles).
 
@@ -793,7 +800,7 @@ class FrameACLCompiler(Cleanable):
             Set[str]: The import builtin names to deny statically, or an empty set.
         """
         import_list_applies = (
-            len(allowed_import_module_roots) > 0
+            allowed_import_module_roots is not None
             or len(denied_import_module_roots) > 0
         )
         if imports_enabled and import_list_applies:
@@ -967,22 +974,33 @@ class FrameACLCompiler(Cleanable):
 
     @staticmethod
     def _collect_import_module_roots_from_rulesets(
-            *rulesets: Optional[FrameACLRuleSet],
-    ) -> Tuple[Set[str], Set[str]]:
+            profile_ruleset: FrameACLRuleSet,
+            precision_ruleset: Optional[FrameACLRuleSet],
+            override_ruleset: FrameACLRuleSet,
+    ) -> Tuple[Optional[Set[str]], Set[str]]:
         """
-        Collect import-module roots using narrowing intersection semantics.
+        Say which import roots may be imported, and which are refused.
 
         Contract:
-            - Allowed import roots intersect across allow-bearing rulesets so
-              precision profiles can narrow broader base profiles.
-            - Denied import roots always union across the rulesets.
+            - Roots that the user's own rules allow are exactly what may be imported: naming a root is the user's
+              choice to open it, and the profile's list no longer applies.
+            - Without them, the lists of the profile and the precision layer intersect, so a layer narrows the
+              profile under it. A list that comes out empty means nothing may be imported.
+            - When no ruleset lists a root, the allowed roots are None: only the denied roots are refused.
+            - Denied roots union across the three, and are never among the allowed ones.
+
+        Args:
+            profile_ruleset: The codegen profile's capability rules.
+            precision_ruleset: The precision layer's, or None.
+            override_ruleset: The user's own.
 
         Returns:
-            Tuple[Set[str], Set[str]]: Allowed and denied import roots.
+            Tuple[Optional[Set[str]], Set[str]]: Allowed import roots, or None for no list; and denied roots.
         """
-        allowed_value_sets: List[Set[str]] = []
         denied_values: Set[str] = set()
-        for ruleset in rulesets:
+        listed: List[Set[str]] = []
+        named_by_user: Set[str] = set()
+        for ruleset in (profile_ruleset, precision_ruleset, override_ruleset):
             if ruleset is None:
                 continue
             ruleset_allowed_values: Set[str] = set()
@@ -994,14 +1012,15 @@ class FrameACLCompiler(Cleanable):
                     ruleset_allowed_values.update(module_roots)
                 elif rule.effect == "deny":
                     denied_values.update(module_roots)
-            if len(ruleset_allowed_values) > 0:
-                allowed_value_sets.append(ruleset_allowed_values)
-        if len(allowed_value_sets) == 0:
-            return set(), denied_values
-        allowed_values = set(allowed_value_sets[0])
-        for value_set in allowed_value_sets[1:]:
-            allowed_values.intersection_update(value_set)
-        return allowed_values, denied_values
+            if ruleset is override_ruleset:
+                named_by_user = ruleset_allowed_values
+            elif ruleset_allowed_values:
+                listed.append(ruleset_allowed_values)
+        if named_by_user:
+            return named_by_user.difference(denied_values), denied_values
+        if not listed:
+            return None, denied_values
+        return set.intersection(*listed).difference(denied_values), denied_values
 
     @staticmethod
     def _collect_effective_spell_operation_effects_for_record(

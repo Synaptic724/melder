@@ -99,7 +99,7 @@ class CompiledFrameACLAccessSurface(Cleanable):
             codegen_profile_name: str,
             codegen_profile_version: str,
             codegen_imports_enabled: bool = False,
-            allowed_import_module_roots: Tuple[str, ...] = tuple(),
+            allowed_import_module_roots: Optional[Tuple[str, ...]] = None,
             denied_import_module_roots: Tuple[str, ...] = tuple(),
             denied_builtin_names: Tuple[str, ...] = tuple(),
             static_only_denied_builtin_names: Tuple[str, ...] = tuple(),
@@ -187,8 +187,8 @@ class CompiledFrameACLAccessSurface(Cleanable):
         self._codegen_profile_name: str = codegen_profile_name
         self._codegen_profile_version: str = codegen_profile_version
         self._codegen_imports_enabled: bool = bool(codegen_imports_enabled)
-        self._allowed_import_module_roots: Tuple[str, ...] = tuple(
-            allowed_import_module_roots
+        self._allowed_import_module_roots: Optional[Tuple[str, ...]] = (
+            tuple(allowed_import_module_roots) if allowed_import_module_roots is not None else None
         )
         self._denied_import_module_roots: Tuple[str, ...] = tuple(
             denied_import_module_roots
@@ -379,12 +379,13 @@ class CompiledFrameACLAccessSurface(Cleanable):
         return self._codegen_imports_enabled
 
     @property
-    def allowed_import_module_roots(self) -> Tuple[str, ...]:
+    def allowed_import_module_roots(self) -> Optional[Tuple[str, ...]]:
         """
         Return the allowed import module roots for codegen validation.
 
         Returns:
-            Tuple[str, ...]: Allowed import module roots.
+            Optional[Tuple[str, ...]]: Allowed import module roots; None when no allow list applies, so only the
+                denied ones are refused, and empty when nothing may be imported.
         """
         self.check_cleaned()
         return self._allowed_import_module_roots
