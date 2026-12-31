@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 1e22be818e0869ae07cbe1d91429fb43aef3e24e5fded528527289e6d05124f1
+SOURCE FINGERPRINT: b7c14407a167fc5534b6ae8b0f5558f9efaed4c0c6ec55f2809dedce5c4c0ff5
 FILE COUNT: 611
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 9cf82631b7c13728845960f6079157d17f55d6f682ec17f51211a36c81cf6832
+CONTENT SHA256: 9dfc357097f87dc9e1a252edac236183beb77b3af812d590b7c852113f5671d3
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8419"
+__version__ = "0.2.8420"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -190981,7 +190981,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/graft_runner.py
-CONTENT SHA256: 7336815fe363cb6dd169f6191059e69eda75ce3826c121ee2ffc4356329f8982
+CONTENT SHA256: 02a17dc21c467d432133c40a307454f7837d1cc81388d553647dcd84047e8d8a
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -191005,7 +191005,7 @@ skip_resident, identically in both modes. Grafts are user-verb activity
 """
 
 import importlib
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, cast
 
 if TYPE_CHECKING:
     from melder.aether.spellbook.bind.spell_index import SpellIndex
@@ -191228,7 +191228,9 @@ class GraftRunner(Cleanable):
             makes the instance non-reusable. Per-member hydration failures are
             reported as shortfalls; structural refusals raise. Fresh-index and
             merge modes both mutate only through public transaction-admitting
-            verbs and return newly allocated report containers.
+            verbs and return newly allocated report containers. Versions that
+            one file class would give back twice are settled first
+            (`_keep_the_file_versions`).
 
         Returns:
             Dict[str, object]:
@@ -191270,6 +191272,7 @@ class GraftRunner(Cleanable):
                 "reason": "captured_without_custody_not_graftable",
             })
 
+        selected_id = self._keep_the_file_versions(members, selected_id, shortfalls)
         self._refuse_or_skip_residents(members, skipped, shortfalls)
 
         # MERGE MODE (finishing slice 3): every graftable member parks
@@ -191320,6 +191323,71 @@ class GraftRunner(Cleanable):
             "skipped_resident": skipped,
             "shortfalls": shortfalls,
         }
+
+    def _keep_the_file_versions(
+            self,
+            members: Dict[str, Dict[str, object]],
+            selected_id: Optional[object],
+            shortfalls: List[Dict[str, object]],
+    ) -> Optional[object]:
+        """
+        Of the captured versions of one file class, keep the one the file holds and leave the others out (#621).
+
+        Contract:
+            - A file holds one version of a name, so one member of each `SpellCrystal.file_target` group is grafted:
+              the one whose captured spell id is the id of what the file holds now, else the selected one.
+            - Every other one is taken out of `members`: `version_left_out_file_holds_one: <module>.<qualname>`.
+            - When the selected member is left out, the one kept takes its place:
+              `selected_version_left_out_file_version_selected: <id kept>`, on the member left out.
+            - A group whose target can't be imported is left as it is; the binds report it.
+            - Runs before the overlap rule, so that a resident version of the file counts for its whole group.
+
+        Args:
+            members:
+                spell_id -> member entry map; left-out members are removed.
+            selected_id:
+                The recorded selection.
+            shortfalls:
+                Collector for honest rows.
+
+        Returns:
+            Optional[object]: The selection, moved to the version kept when the selected one was left out.
+        """
+        from melder.aether.spellbook.bind.bind import Bind
+
+        payloads = {
+            spell_id: cast(Dict[str, object], entry.get("payload", {})) for spell_id, entry in members.items()
+        }
+        groups: Dict[Tuple[str, str], List[str]] = {}
+        for spell_id in sorted(members, key=lambda member: member != str(selected_id)):
+            target_name = SpellCrystal.file_target(payloads[spell_id])
+            if target_name is not None:
+                groups.setdefault(target_name, []).append(spell_id)
+        for (module_name, qualname), spell_ids in groups.items():
+            if len(spell_ids) < 2:
+                continue
+            found: List[Dict[str, object]] = []
+            target = self._hydrate(spell_ids[0], dict(payloads[spell_ids[0]]), found)
+            if target is None:
+                continue
+            shortfalls.extend(found)
+            live_id = Bind.spell_id_inspector(target, self._host_book._aether._installed_packages)
+            kept_id = live_id if live_id in spell_ids else spell_ids[0]
+            for spell_id in spell_ids:
+                if spell_id == kept_id:
+                    continue
+                members.pop(spell_id)
+                shortfalls.append({
+                    "member": spell_id,
+                    "reason": "version_left_out_file_holds_one: {0}.{1}".format(module_name, qualname),
+                })
+                if spell_id == str(selected_id):
+                    selected_id = kept_id
+                    shortfalls.append({
+                        "member": spell_id,
+                        "reason": "selected_version_left_out_file_version_selected: {0}".format(kept_id),
+                    })
+        return selected_id
 
     def _refuse_or_skip_residents(
             self,
@@ -193127,7 +193195,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/load_plan.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/restore_engine.py
-CONTENT SHA256: 4389ff6680e00e12d00a9a141a9dcf9be436901cdc7f999b7cadd74c9ffb69b6
+CONTENT SHA256: 7cf903a9cd8154958b67220dedf639f2af05f8696d44cc156aaa24efa347d2a7
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -193713,6 +193781,8 @@ class RestoreEngine(Cleanable):
         "_custody_inactive",
         "_spell_translation",
         "_live_spell_ids",
+        "_left_out_versions",
+        "_unhydratable_custody",
         "_live_books",
         "_live_conduits",
         "_held_policies",
@@ -193831,6 +193901,12 @@ class RestoreEngine(Cleanable):
         # The same translations by recorded id alone, for the reasons inside a loan, which name spells of any
         # Book (GitHub #548). Two Books that rebuild one recorded id write the same value.
         self._live_spell_ids: Dict[str, str] = {}
+        # The versions that no file can give back (#621): (recorded book id, recorded spell id) -> the recorded id of
+        # the version built instead, or None when another Book holds that one. Written by `_settle_file_versions`
+        # before the first Book, and only read after it.
+        self._left_out_versions: Dict[Tuple[str, str], Optional[str]] = {}
+        # Custody keys whose target that step couldn't import; it has reported why, so their binds don't again.
+        self._unhydratable_custody: Set[str] = set()
         # Live handles built during replay (for wiring + rollback).
         # Parallel-driver law (S4): writes are per-key disjoint across
         # units and cross-level reads happen only behind a passed level
@@ -193905,6 +193981,8 @@ class RestoreEngine(Cleanable):
         del self._custody_inactive
         del self._spell_translation
         del self._live_spell_ids
+        del self._left_out_versions
+        del self._unhydratable_custody
         del self._live_books
         del self._live_conduits
         del self._held_policies
@@ -194096,8 +194174,10 @@ class RestoreEngine(Cleanable):
         Contract:
             Byte-identical stage chain to the historical `restore()` body;
             stage methods now loop over the shared per-entity unit methods,
-            so both drivers execute the same entity bodies. The last stage,
-            "link_policies", sets the held one-way policies.
+            so both drivers execute the same entity bodies. "file_versions",
+            between the frames and the books, leaves out what no file can
+            give back (#621). The last stage, "link_policies", sets the held
+            one-way policies.
 
         Returns:
             RestoreReport: The completed report (ownership to the caller).
@@ -194120,6 +194200,8 @@ class RestoreEngine(Cleanable):
             self._replay_nexus()
             stage = "frames"
             self._replay_frames()
+            stage = "file_versions"
+            self._settle_file_versions()
             stage = "books_and_binds"
             self._replay_books_and_binds()
             stage = "links"
@@ -194152,8 +194234,10 @@ class RestoreEngine(Cleanable):
               graph-derived the moment the record carries nexus-native
               edges), one per frame, one per BOOK (the whole interior
               chain is one node), one per link edge, one per cluster, one
-              per contract.
-            - Edges (dependency -> dependent): frame -> its books; both
+              per contract, and one "file_versions" when two saved versions
+              would be rebuilt from one file class (#621).
+            - Edges (dependency -> dependent): frame -> its books; every
+              frame -> "file_versions" -> every book; both
               endpoint books -> each link edge; member books -> their
               clusters; endpoint books (and the matching link node, when
               one exists) -> each contract.
@@ -194184,6 +194268,11 @@ class RestoreEngine(Cleanable):
                     "frame:{0}".format(frame_name),
                     payload=("frame", frame_name),
                 )
+            settles_file_versions = bool(self._duplicated_file_versions())
+            if settles_file_versions:
+                graph.add_node("file_versions", payload=("file_versions", None))
+                for frame_name in self._frames:
+                    graph.add_dependency("frame:{0}".format(frame_name), "file_versions")
             book_by_conduit: Dict[str, str] = {}
             for spellbook_id, book_payload in self._books.items():
                 book_key = "book:{0}".format(spellbook_id)
@@ -194192,6 +194281,8 @@ class RestoreEngine(Cleanable):
                 frame_key = "frame:{0}".format(frame_name)
                 if frame_name in self._frames:
                     graph.add_dependency(frame_key, book_key)
+                if settles_file_versions:
+                    graph.add_dependency("file_versions", book_key)
             for conduit_id, conduit_payload in self._conduits.items():
                 owner_book = str(conduit_payload.get("spellbook_id", ""))
                 if owner_book:
@@ -194375,6 +194466,9 @@ class RestoreEngine(Cleanable):
                         self._replay_one_frame(name, self._frames[name])
                     )
                     label = "frame:{0}".format(frame_name)
+                elif kind == "file_versions":
+                    func = self._settle_file_versions
+                    label = "file_versions"
                 elif kind == "book":
                     spellbook_id = str(key_data)
                     func = (
@@ -196036,6 +196130,143 @@ class RestoreEngine(Cleanable):
         """
         return self._spell_translation.get((spellbook_id, spell_id), spell_id)
 
+    def _custody_of(self, custody_key: str) -> Dict[str, object]:
+        """
+        Internal
+
+        Return the folded custody payload under one key, active or parked.
+
+        Args:
+            custody_key:
+                The entry's record key.
+
+        Returns:
+            Dict[str, object]: The folded custody payload.
+
+        Raises:
+            KeyError: When neither store holds the key.
+        """
+        if custody_key in self._custody_active:
+            return self._custody_active[custody_key]
+        return self._custody_inactive[custody_key]
+
+    def _duplicated_file_versions(self) -> List[List[str]]:
+        """
+        Internal
+
+        Group the saved versions that one class of one file would give back more than once (#621).
+
+        Contract:
+            - A group holds the custody keys with one `SpellCrystal.file_target` in one scope of the spell ids in
+              force: the process, or a frame under per-frame spell ids. Only groups of two or more are returned.
+            - Only custody of a recorded Book counts, since no other is bound.
+            - Actives come first, so a selected version leads its group.
+            - Reads the folded custody and the Aether's regime; imports and changes nothing.
+
+        Returns:
+            List[List[str]]: The groups of custody keys.
+        """
+        from melder.aether.aether import Aether
+
+        per_frame = not Aether().process_wide_unique_spell_ids
+        groups: Dict[Tuple[str, str, str], List[str]] = {}
+        for store in (self._custody_active, self._custody_inactive):
+            for custody_key, crystal in store.items():
+                target = SpellCrystal.file_target(crystal)
+                if target is not None and crystal.get("spellbook_id") in self._books:
+                    scope = self._custody_frame(crystal) if per_frame else ""
+                    groups.setdefault((scope, *target), []).append(custody_key)
+        return [custody_keys for custody_keys in groups.values() if len(custody_keys) > 1]
+
+    def _settle_file_versions(self) -> None:
+        """
+        Internal
+
+        Leave out, before any Book binds, the saved versions that a file can't give back (#621).
+
+        Contract:
+            - A file holds one version of a name, so one version of each group of `_duplicated_file_versions` is
+              built: the one whose saved spell id is the id of what the file holds now, else the selected one.
+            - Every other one is taken out of the folded custody, named in the report, and what named it goes to the
+              one built (`_leave_version_out`).
+            - A group whose first target can't be imported is left as it is. The report has said why for that version,
+              and the others report as their own binds run.
+
+        Threading:
+            Runs on one thread, after the frames and before the first Book: the sequential driver's own stage, or a
+            node of the parallel plan.
+
+        Returns:
+            None.
+        """
+        from melder.aether.aether import Aether
+        from melder.aether.spellbook.bind.bind import Bind
+
+        for custody_keys in self._duplicated_file_versions():
+            first = custody_keys[0]
+            target = self._hydrate_target(first, self._custody_of(first))
+            if target is None:
+                self._unhydratable_custody.add(first)
+                continue
+            live_id = Bind.spell_id_inspector(target, Aether()._installed_packages)
+            kept_key = next(
+                (key for key in custody_keys if self._recorded_spell_id(key, self._custody_of(key)) == live_id), first,
+            )
+            for custody_key in custody_keys:
+                if custody_key != kept_key:
+                    self._leave_version_out(custody_key, kept_key, live_id)
+
+    def _leave_version_out(self, custody_key: str, kept_key: str, live_id: str) -> None:
+        """
+        Internal
+
+        Take one version out of the load and point what named it at the version built from the file (#621).
+
+        Contract:
+            - Reported on the version: `version_left_out_file_holds_one: <module>.<qualname>`.
+            - In its Book, its recorded id translates to `live_id`, so selections, loan reasons and cluster shares
+              follow the version built. Its loans are handled by `_loans_of_built_versions`.
+            - When it was its index's selection and the version built is parked on that index, that one moves to the
+              actives and binds as the selected version, reported on the index:
+              `selected_version_left_out_file_version_selected: <recorded id>`.
+
+        Args:
+            custody_key:
+                The version to leave out.
+            kept_key:
+                The version of the same file class that is built.
+            live_id:
+                The spell id of what the file holds now.
+
+        Returns:
+            None.
+        """
+        was_selected = custody_key in self._custody_active
+        crystal = (self._custody_active if was_selected else self._custody_inactive).pop(custody_key)
+        kept = self._custody_of(kept_key)
+        book_id = str(crystal.get("spellbook_id"))
+        spell_id = self._recorded_spell_id(custody_key, crystal)
+        kept_id = self._recorded_spell_id(kept_key, kept)
+        same_book = book_id == str(kept.get("spellbook_id"))
+        self._left_out_versions[(book_id, spell_id)] = kept_id if same_book else None
+        self._spell_translation[(book_id, spell_id)] = live_id
+        self._live_spell_ids[spell_id] = live_id
+        self._report.add_shortfall(
+            "spell_crystal", custody_key,
+            "version_left_out_file_holds_one: {0}.{1}".format(
+                crystal.get("root_module_name"), crystal.get("root_target_qualname"),
+            ),
+        )
+        index_id = self._index_id_for_member(book_id, spell_id)
+        if (
+                was_selected and same_book and kept_key in self._custody_inactive
+                and self._index_id_for_member(book_id, kept_id) == index_id
+        ):
+            self._custody_active[kept_key] = self._custody_inactive.pop(kept_key)
+            self._report.add_shortfall(
+                "spell_index", str(index_id), "selected_version_left_out_file_version_selected: {0}".format(spell_id),
+            )
+
     def _index_id_for_member(self, spellbook_id: str, spell_id: str) -> Optional[str]:
         """
         Find the recorded index of one Book that holds one member SHA.
@@ -196539,7 +196770,9 @@ class RestoreEngine(Cleanable):
             )
             hand_index_ids = self._hand_index_ids(payload, details_key)
             cluster_index_ids = self._cluster_index_ids(payload, details_key)
-            for detail in list(payload.get(details_key, [])):
+            for detail in self._loans_of_built_versions(
+                    contract_id, granter_book_id, list(payload.get(details_key, [])),
+            ):
                 # The map holder OWNS the spell (both detail labels);
                 # the peer borrowed it. The live verb is borrower-
                 # called naming the owner (the ward eligibility check
@@ -196559,7 +196792,7 @@ class RestoreEngine(Cleanable):
                 # before the save (#548). A loan without a recorded reason is asked for as one made by hand, and so
                 # is a version of a SpellIndex borrowed by hand. Borrow all's own loans come back when it is
                 # switched on again (#565).
-                sources = [str(reason) for reason in detail.get("sources", [])]
+                sources = [str(reason) for reason in cast(List[object], detail.get("sources", []))]
                 recorded_reasons = [reason for reason in sources if not BorrowAllWay.is_mark(reason)]
                 if not sources and str(detail.get("index_id")) in cluster_index_ids:
                     # A version that only a cluster's share brought over its index; its join lends it again (#599).
@@ -196609,6 +196842,53 @@ class RestoreEngine(Cleanable):
         # A save without the key is an older one, where only a link this load had to make is a pull's for certain.
         if bool(payload.get("made_by_a_pull", relinked)):
             side_a._conduit_ward._mark_made_by_a_pull(side_b)
+
+    def _loans_of_built_versions(
+            self,
+            contract_id: str,
+            book_id: str,
+            details: List[Dict[str, object]],
+    ) -> List[Dict[str, object]]:
+        """
+        Internal
+
+        Return one side's loans with each loan of a left-out version made of the version built instead (#621).
+
+        Contract:
+            - A loan of a version that wasn't left out is returned as it is.
+            - A left-out version's loan is returned as a loan of the version built, with its own permissions and
+              reasons, unless the side already lends that version, whose own loan then stands for both.
+            - A loan whose version built is another Book's is dropped and named:
+              `loan_of_left_out_version: <recorded id>`.
+
+        Args:
+            contract_id:
+                Recorded contract identity, for the report.
+            book_id:
+                Recorded Book that owns the lent versions.
+            details:
+                The side's recorded loans.
+
+        Returns:
+            List[Dict[str, object]]: The loans to ask for.
+        """
+        lent = {
+            str(detail.get("spell_id")) for detail in details
+            if (book_id, str(detail.get("spell_id"))) not in self._left_out_versions
+        }
+        loans: List[Dict[str, object]] = []
+        for detail in details:
+            spell_id = str(detail.get("spell_id"))
+            if (book_id, spell_id) not in self._left_out_versions:
+                loans.append(detail)
+                continue
+            kept_id = self._left_out_versions[(book_id, spell_id)]
+            if kept_id is None:
+                self._report.add_shortfall("contract", contract_id, "loan_of_left_out_version: {0}".format(spell_id))
+            elif kept_id not in lent:
+                lent.add(kept_id)
+                loans.append({**detail, "spell_id": kept_id})
+        return loans
 
     def _link_for_saved_loans(self, side_a: Conduit, side_b: Conduit, payload: Dict[str, object]) -> bool:
         """
@@ -196724,6 +197004,8 @@ class RestoreEngine(Cleanable):
             - Only "hydratable" custody (class/function roots) imports;
               replay_required and synthetic roots become shortfalls.
             - Import/attr failures become shortfalls, never partial binds.
+            - A key that `_settle_file_versions` couldn't import answers
+              None without a second shortfall (#621).
 
         Args:
             custody_key:
@@ -196736,6 +197018,8 @@ class RestoreEngine(Cleanable):
             Optional[Any]:
                 The live class/function target, or None (shortfall filed).
         """
+        if custody_key in self._unhydratable_custody:
+            return None
         spell_id = self._recorded_spell_id(custody_key, crystal)
         if str(crystal.get("rebindability")) != "hydratable":
             self._report.add_shortfall(
@@ -202573,7 +202857,7 @@ END FILE: src/melder/crystallizer/crystals/recorded_unit_state.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystals/spell_crystal.py
-CONTENT SHA256: 786b4be0faf85d2774d9906701119f6e0d99d98d49fd41d347b8bef504b34d34
+CONTENT SHA256: 3b42f58c05a3f4683ec21a59c532bfd9c790b4d70aa99c2a3bc8c70fa6b5f7de
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -203202,6 +203486,32 @@ class SpellCrystal(Cleanable):
             str: The spell id.
         """
         return custody_key.split("@", 1)[0]
+
+    @staticmethod
+    def file_target(payload: Mapping[str, object]) -> Optional[Tuple[str, str]]:
+        """
+        Return the module and qualified name that a load imports to rebuild one version from a file.
+
+        Purpose:
+            A file holds one version of a name. Versions with the same answer are rebuilt from one class, so a load or
+            a graft can bind only one of them (GitHub #621).
+
+        Contract:
+            - None for a version that isn't rebuilt by an import (its `rebindability` isn't "hydratable") and for one
+              that keeps its own code (a synthetic module).
+            - Reads the recorded keys only; imports nothing.
+
+        Args:
+            payload: One spell's custody payload (a `describe()` snapshot, as recorded).
+
+        Returns:
+            Optional[Tuple[str, str]]: (module name, qualified name), or None.
+        """
+        if str(payload.get("rebindability")) != "hydratable":
+            return None
+        if str(payload.get("root_module_kind")) == "synthetic_module":
+            return None
+        return str(payload.get("root_module_name")), str(payload.get("root_target_qualname"))
 
     @property
     def root_module_name(self) -> str:
