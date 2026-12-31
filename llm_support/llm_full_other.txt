@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 023d506c2f40fc7823a107cd096ca8125c91d5dd10384caccabd00492c5e1b0c
-FILE COUNT: 448
+SOURCE FINGERPRINT: 4dbd02ae624a1940141db951838ba488e7a653a6561d1654d82a26971e95f1bc
+FILE COUNT: 449
 
 ================================================================================
 BEGIN FILE: .gitattributes
@@ -84060,13 +84060,11 @@ Agent documentation metadata and the whole-repository LLM bundles are rebuilt fo
 END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
-BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: d8c7d3bd48deea2bdb0d860c8d8a994c67b8e525591c7d1f4471fff13c8b61ab
+BEGIN FILE: release_docs/0.2.8430.md
+CONTENT SHA256: 2e22b8366e69115296a784d56324efd8e6b8f6c8ce1096fd5dd20713a45020e4
 SOURCE ENCODING: utf-8
 ================================================================================
 # Melder 0.2.8430
-
-**Unreleased**
 
 ## A saved world says which Python made it
 
@@ -84347,7 +84345,7 @@ Now each checkpoint holds the whole recorded world, and a load needs no other on
 - **New:** `Crystallizer.reload_newest_checkpoint(profile_name)` reads what a start reads.
 - **A damaged checkpoint file** raises an error that names the file, and says what to do.
 
-The record format goes from 5.1.0 to 6.0.0, and a checkpoint no longer has the keys `sequence_range` and
+With this change the record format goes from 5.1.0 to 6.0.0 (6.6.0 by the end of this release), and a checkpoint no longer has the keys `sequence_range` and
 `journal_segment`. Formations and index grafts carry the new number, too. So an older Melder refuses them as well,
 although they look the same as before.
 
@@ -84869,8 +84867,6 @@ member.meld(Desk)        # the desk it built before; a new one would raise `Unre
 - **The links you made stay** (GitHub issue #598, above). A leave or a deletion takes back what the cluster lent over
   them, and cuts only a link that a borrow or the cluster had made, once nothing is on it.
 
-After a load from a checkpoint, what a cluster had lent still counts as lent by hand, so it stays (GitHub issue #548).
-
 ## A cluster can share everything its members have
 
 `create_cluster("team", share_everything=True)` makes a cluster whose members have every spell that each other member
@@ -84882,8 +84878,8 @@ cloud.add_conduit_to_cluster(orders, "team")
 cloud.add_conduit_to_cluster(billing, "team")   # each now melds what the other owns, and what it binds later
 ```
 
-- **A join** links the newcomer with each member, in a direction that both link policies allow, and borrows all by index
-  both ways. Late binds, notches, transfers and blocks reach the members as with borrow all. What you linked or borrowed
+- **A join** links the newcomer with each member, in a direction that both link policies allow, and borrows all both ways, by index or
+  by spell id. Late binds, notches, transfers and blocks reach the members as with borrow all. What you linked or borrowed
   by hand stays yours. Two members that can't be linked, such as two `inbound_only` ones, get nothing of each other: the
   join still adds the member, and raises a `RuntimeError` that names them.
 - **A leave or a deletion** takes back what the cluster brought and ends the links that it made once nothing else is
@@ -84903,7 +84899,8 @@ own late bind changes nothing, as before.
 
 ## `block_all`, `whitelist_all` and `disable_contract_mutation` do what they say
 
-**Breaking change:** a `block_all` conduit takes part in no contract. It can't be linked to, link or join a cluster, and it can only be set on a conduit that has no link and is in no cluster. Nobody can ask to borrow with `block` any more.
+**Breaking change:** a `block_all` conduit takes part in no contract unless it whitelists something or joins a cluster that shares
+everything. It can't be linked to, link or join a cluster, and it can only be set on a conduit that has no link and is in no cluster. Nobody can ask to borrow with `block` any more.
 
 ```python
 root.set_new_policy("block_all")        # RuntimeError while it has a link, or is in a cluster
@@ -85746,7 +85743,15 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy`, `ValidateTransactionStrategy`
 a cluster's `ClusterSwitch` and the Crystallizer's `RecordedPathRule` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8422.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8430.
+================================================================================
+END FILE: release_docs/0.2.8430.md
+================================================================================
+================================================================================
+BEGIN FILE: release_docs/next_version_release.md
+CONTENT SHA256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+SOURCE ENCODING: utf-8
+================================================================================
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================
