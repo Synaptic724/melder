@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 17f17ed8482f5bbca2f4062958faa56cfd254d967ccbbdbdcfc36aab1cc29ed3
-FILE COUNT: 1423
+SOURCE FINGERPRINT: c7705d74c5aa8d219c46f805a8a9b4715fcec9fd7d9eb1a1bfef8bd8c2d6d669
+FILE COUNT: 1430
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -99209,6 +99209,108 @@ def test_parked_spell_disposed_mid_lookup_never_makes_it_raise() -> None:
 END FILE: tests/component/melder/spellbook/test_spellbook_component_find_spell_by_spell_id.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_ids_that_failed_or_moved.py
+CONTENT SHA256: 064144b6b9a07941e216a60ff612cc389b5ba305523bcc4add1c5af158dcbe37
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: what failed or moved while its spell_id was computed is bound (GitHub #562, #563, #566).
+
+A class whose set a thread keeps changing raised `RuntimeError` at bind, a function from `create_autospec` raised
+`TypeError`, and a `singledispatch` function got another id once any class was registered on an abstract class.
+"""
+import abc
+import functools
+from collections.abc import Iterator
+from unittest.mock import create_autospec
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.spellbook import Spellbook
+from tests.mocks.spellbook.changing_set import changing
+
+
+class Busy:
+    """Keeps a set that a test changes while it is bound."""
+
+    tags = set(range(2_000))
+
+
+def build_report() -> str:
+    """The function that the autospec stands in for."""
+    return "report"
+
+
+class Shape(abc.ABC):
+    """An abstract class that the dispatcher registers on."""
+
+
+@functools.singledispatch
+def describe(value: object) -> str:
+    """The generic case."""
+    return "object"
+
+
+@describe.register(Shape)
+def _describe_shape(value: Shape) -> str:
+    """The case of a shape."""
+    return "shape"
+
+
+def _start_over() -> None:
+    """Start the runtime over."""
+    Aether._reset_singleton_for_tests()
+    aether = Aether()
+    Spellbook._aether = aether
+    Conduit._aether = aether
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Give each test a runtime of its own."""
+    _start_over()
+    yield
+    _start_over()
+
+
+def test_a_class_whose_set_changes_is_bound_and_melded() -> None:
+    """Ten binds in ten runtimes, each while the set changes, and the last one melds."""
+    with changing(Busy.tags):
+        for _ in range(10):
+            _start_over()
+            book = Spellbook()
+            spell_id = book.bind(spell=Busy, existence="unique")
+
+    assert len(spell_id) == 64
+    assert isinstance(book.conjure().meld(Busy), Busy)
+
+
+def test_a_function_from_create_autospec_is_bound_and_melded() -> None:
+    """The meld calls the autospecced function, which answers as its mock does."""
+    mocked = create_autospec(build_report, return_value="mocked report")
+    book = Spellbook()
+    spell_id = book.bind(spell=mocked, existence="unique")
+
+    assert len(spell_id) == 64
+    assert book.conjure().meld(mocked) == "mocked report"
+    mocked.assert_called_once_with()
+
+
+def test_a_singledispatch_function_binds_under_the_same_id_after_an_abc_register() -> None:
+    """A second runtime, after a class was registered elsewhere, gives it the same id."""
+    first = Spellbook().bind(spell=describe, existence="unique")
+
+    abc.ABCMeta("Elsewhere", (), {}).register(int)
+    describe(1)
+    _start_over()
+
+    assert Spellbook().bind(spell=describe, existence="unique") == first
+================================================================================
+END FILE: tests/component/melder/spellbook/test_spellbook_component_ids_that_failed_or_moved.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_index_keeps_its_first_binding.py
 CONTENT SHA256: fac989f470763af9b9406b1eb448486626b82bad81d68955f56dcb62682d1bea
 SOURCE ENCODING: utf-8
@@ -111832,6 +111934,78 @@ def test_expected_type_name_uses_the_written_name_of_an_unresolvable_forward_ref
     assert UnresolvedInputError.expected_type_name(parameter.annotation) == "NotImportedAtRuntime"
 ================================================================================
 END FILE: tests/component/melder/spellbook/test_spellbook_component_unresolved_input.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_weak_proxy_values.py
+CONTENT SHA256: 7872667942f1346a632dd828995fecf4d5e89d3e33abb2a60b061f6f37fdf0c6
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: a class that holds a weak proxy is bound and melded (GitHub #560).
+
+Binding it raised `TypeError` while its spell_id was computed, because a weak proxy answers `isinstance` as the thing
+it stands in for.
+"""
+import weakref
+from collections.abc import Iterator
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook.spellbook import Spellbook
+
+
+class Engine:
+    """Held by proxy as a class value."""
+
+
+class Numbers(list):
+    """A list that takes a weak reference."""
+
+
+NUMBERS = Numbers([1])
+
+
+class HoldsAClassProxy:
+    """Keeps a weak proxy of a class."""
+
+    engine = weakref.proxy(Engine)
+
+
+class HoldsAListProxy:
+    """Keeps a weak proxy of a list."""
+
+    values = weakref.proxy(NUMBERS)
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Give each test a runtime of its own."""
+
+    def reset() -> None:
+        """Start the runtime over."""
+        Aether._reset_singleton_for_tests()
+        aether = Aether()
+        Spellbook._aether = aether
+        Conduit._aether = aether
+
+    reset()
+    yield
+    reset()
+
+
+@pytest.mark.parametrize("spell", [HoldsAClassProxy, HoldsAListProxy])
+def test_a_class_that_holds_a_weak_proxy_is_bound_and_melded(spell: type) -> None:
+    """The bind gives it a spell_id, and a meld builds it."""
+    book = Spellbook()
+    spell_id = book.bind(spell=spell, existence="unique")
+    conduit = book.conjure()
+
+    assert len(spell_id) == 64
+    assert isinstance(conduit.meld(spell), spell)
+================================================================================
+END FILE: tests/component/melder/spellbook/test_spellbook_component_weak_proxy_values.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_spellbook_component_workers_end_after_conjure.py
@@ -231812,6 +231986,59 @@ class ArtifactStandIn:
         yield self._spell.requirements
 ================================================================================
 END FILE: tests/mocks/spellbook/artifact_stand_in.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/mocks/spellbook/changing_set.py
+CONTENT SHA256: cbc07695d1c9a5df51e4e1dc9a48f3f9dab53bf084faf6c2f3afb57ed4df5cf8
+SOURCE ENCODING: utf-8
+================================================================================
+"""A set that another thread keeps changing, for tests of what reads a set while a program changes it."""
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Set
+
+
+@contextmanager
+def changing(values: Set[int]) -> Iterator[None]:
+    """
+    Keep adding to a set and taking from it on a thread of its own until the block ends.
+
+    Each step adds one number from 1,000,000 up and takes the one that was added 1,000 steps before, so the set keeps
+    what it held and is up to about 1,000 entries larger while the block runs.
+
+    Args:
+        values: The set to change, in place. It holds no number from 999,000 up.
+
+    Yields:
+        None, once the thread is changing the set.
+
+    Raises:
+        AssertionError: When the thread doesn't start or doesn't stop within ten seconds.
+    """
+    stop = threading.Event()
+    started = threading.Event()
+
+    def churn() -> None:
+        """Add and take until told to stop."""
+        number = 1_000_000
+        while not stop.is_set():
+            values.add(number)
+            values.discard(number - 1_000)
+            number += 1
+            started.set()
+
+    writer = threading.Thread(target=churn)
+    writer.start()
+    try:
+        assert started.wait(10)
+        yield
+    finally:
+        stop.set()
+        writer.join(10)
+        assert not writer.is_alive()
+================================================================================
+END FILE: tests/mocks/spellbook/changing_set.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/mocks/spellbook/codegen_signature_reference.py
@@ -385150,6 +385377,97 @@ class TestContract:
 END FILE: tests/unit/melder/spellbook/bind/test_spell_code_digest.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/unit/melder/spellbook/bind/test_spell_code_digest_autospec.py
+CONTENT SHA256: 8961675486a053bc5643793cd04cbf3febe7b2b4691aa41636afff23dc01f214
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Unit tests - a function made by `create_autospec` gets an id (GitHub #563).
+
+`create_autospec` returns a real function that keeps a mock in its `__dict__`. The mock claims to be a function
+(`__class__`), and its `__code__` is a mock too, so computing the id raised `TypeError`. A function row takes only what
+has a real code object; what only claims to be a function is read as the object it is.
+"""
+import os
+import pathlib
+import subprocess
+import sys
+import types
+from typing import Any, Dict
+from unittest.mock import MagicMock, create_autospec
+
+from melder import __file__ as melder_file
+from melder.aether.spellbook.bind.spell_code_digest import SpellCodeDigest
+
+WORK = "def work(left, right=2):\n    return left + right\n"
+
+
+def work(left: int, right: int = 2) -> int:
+    """The function that the mocks stand in for."""
+    return left + right
+
+
+class Pretender:
+    """Claims to be a function and has no code."""
+
+    @property
+    def __class__(self) -> type:
+        """Claim to be a function."""
+        return types.FunctionType
+
+
+def _id(target: Any) -> str:
+    """Return a target's spell_id from a fresh digest."""
+    return SpellCodeDigest().spell_id(target)
+
+
+def _encoding(target: Any) -> str:
+    """Return a target's encoding from a fresh digest."""
+    return SpellCodeDigest().target_encoding(target)
+
+
+class TestAFunctionFromCreateAutospecGetsAnId:
+    """The autospecced function is a function; the mock inside it is an object."""
+
+    def test_binding_an_autospecced_function_does_not_raise(self) -> None:
+        """The function that `create_autospec` returns gets an id."""
+        assert len(_id(create_autospec(work))) == 64
+
+    def test_a_class_that_holds_an_autospecced_function_gets_an_id(self) -> None:
+        """Held as a class value, it is read the same way."""
+        holding = type("Holding", (), {"__module__": __name__, "run": create_autospec(work)})
+
+        assert len(_id(holding)) == 64
+
+    def test_a_mock_that_claims_to_be_a_function_is_read_as_the_object_it_is(self) -> None:
+        """A `spec`'d mock is a mock: named by its type, never read by a mocked `__code__`."""
+        assert _encoding([MagicMock(spec=work)]) == "value builtins.list[ref:unittest.mock.MagicMock]"
+
+    def test_an_object_that_claims_to_be_a_function_and_has_no_code_is_read_as_an_object(self) -> None:
+        """Without a code object it isn't a function, whatever its `__class__` says."""
+        assert _encoding([Pretender()]).startswith(f"value builtins.list[obj:{__name__}.Pretender{{")
+
+    def test_the_id_is_the_same_in_another_process(self) -> None:
+        """The mock holds addresses; none of them enters the id."""
+        script = (
+            "from unittest.mock import create_autospec\n"
+            "from melder.aether.spellbook.bind.spell_code_digest import SpellCodeDigest\n"
+            "space = {'__name__': 'userworld'}\n"
+            f"exec({WORK!r}, space)\n"
+            "print(SpellCodeDigest().spell_id(create_autospec(space['work'])))\n"
+        )
+        source_root = str(pathlib.Path(melder_file).resolve().parents[1])
+        environment = dict(os.environ, PYTHONPATH=source_root)
+        done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, env=environment,
+                              check=True, timeout=120)
+        space: Dict[str, Any] = {"__name__": "userworld"}
+        exec(WORK, space)
+
+        assert done.stdout.strip() == _id(create_autospec(space["work"]))
+================================================================================
+END FILE: tests/unit/melder/spellbook/bind/test_spell_code_digest_autospec.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/bind/test_spell_code_digest_cached.py
 CONTENT SHA256: 5320fbb1d92d895c56d7e70e676b931b23ac26d808ea5594399332b1e3ed7c56
 SOURCE ENCODING: utf-8
@@ -385265,6 +385583,103 @@ class TestCachedFunctionsAreTheirOwn:
         assert len(_id(cached)) == 64
 ================================================================================
 END FILE: tests/unit/melder/spellbook/bind/test_spell_code_digest_cached.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/unit/melder/spellbook/bind/test_spell_code_digest_changing_sets.py
+CONTENT SHA256: bee1aa938b07d777945aa640935a07bc0a4cffa7cb07a0657379786620e9a7ab
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Unit tests - a set that changes while its id is computed doesn't raise (GitHub #562).
+
+The digest walked a set while it read it, so a set that a thread of the program changed meanwhile raised
+`RuntimeError: Set changed size during iteration` at bind. It walks a copy now, made in one step.
+"""
+from collections.abc import Iterator
+from typing import Any, Callable, Dict, Set
+
+import pytest
+
+from melder.aether.spellbook.bind.spell_code_digest import SpellCodeDigest
+from tests.mocks.spellbook.changing_set import changing
+
+
+class Tags(set):
+    """A set of the program's own, whose `copy` and `__iter__` must never run while it is read."""
+
+    def copy(self) -> set:
+        """Refuse: reading must not run the program's code."""
+        raise AssertionError("the digest ran the set's own copy")
+
+    def __iter__(self) -> Iterator[Any]:
+        """Refuse: reading must not run the program's code."""
+        raise AssertionError("the digest ran the set's own __iter__")
+
+
+class Keeper:
+    """An object whose data is a set."""
+
+    def __init__(self, values: Set[int]) -> None:
+        """Keep the set."""
+        self.values = values
+
+
+def _holding(values: Set[int]) -> type:
+    """Make a class of this module that holds the set as a class value."""
+    return type("Holding", (), {"__module__": __name__, "values": values})
+
+
+def _as_default(values: Set[int]) -> Callable[[], Any]:
+    """Make a function whose default argument is the set."""
+
+    def build(found: Set[int] = values) -> Set[int]:
+        """Return what came."""
+        return found
+
+    return build
+
+
+HOLDERS: Dict[str, Callable[[Set[int]], Any]] = {
+    "a_class_value": _holding,
+    "an_objects_data": Keeper,
+    "a_default_argument": _as_default,
+}
+
+
+class TestASetThatChangesWhileItIsReadDoesNotRaise:
+    """The id is of the set as one copy found it; no reading raises."""
+
+    @pytest.mark.parametrize("holder", sorted(HOLDERS))
+    @pytest.mark.parametrize("kind", [set, Tags])
+    def test_a_set_that_another_thread_changes_raises_nothing(self, holder: str, kind: type) -> None:
+        """Twenty-five readings of a set that is changing all the time give an id."""
+        values = kind(range(2_000))
+        target = HOLDERS[holder](values)
+        digest = SpellCodeDigest()
+
+        with changing(values):
+            found = [digest.spell_id(target) for _ in range(25)]
+
+        assert all(len(spell_id) == 64 for spell_id in found)
+
+
+class TestASetReadsAsItDidBefore:
+    """Reading a copy changes no id, and the set's own methods never run."""
+
+    @pytest.mark.parametrize(
+        "values, encoding",
+        [
+            ({3, 1, 2}, "builtins.set{builtins.int:1,builtins.int:2,builtins.int:3}"),
+            (frozenset({"b", "a"}), "builtins.frozenset{builtins.str:'a',builtins.str:'b'}"),
+            (Tags((2, 1)), __name__ + ".Tags{builtins.int:1,builtins.int:2}"),
+        ],
+        ids=["a_set", "a_frozenset", "a_set_of_your_own"],
+    )
+    def test_a_set_that_stands_still_reads_as_before(self, values: Any, encoding: str) -> None:
+        """Items sorted by their text, behind the set's own type."""
+        assert SpellCodeDigest().target_encoding([values]) == f"value builtins.list[{encoding}]"
+================================================================================
+END FILE: tests/unit/melder/spellbook/bind/test_spell_code_digest_changing_sets.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/bind/test_spell_code_digest_circles.py
@@ -386586,6 +387001,148 @@ def test_a_module_level_helper_a_method_calls_is_not_hashed() -> None:
 END FILE: tests/unit/melder/spellbook/bind/test_spell_code_digest_libraries.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/unit/melder/spellbook/bind/test_spell_code_digest_proxies.py
+CONTENT SHA256: 2525ed085abadd35592fbc5998b3687f368449ca6604120c9f3077430ee0b1d6
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Unit tests - a value behind a weak proxy gets an id (GitHub #560).
+
+`isinstance` asks `__class__`, and a weak proxy answers with its target's. The rows for numbers and text, for
+containers and for classes took the proxy for the thing itself, and the builtin methods that they read through refused
+it with a `TypeError`, so a class that held one couldn't be bound.
+"""
+import functools
+import weakref
+from typing import Any, Callable, ClassVar, Dict, Tuple
+
+import pytest
+
+from melder.aether.spellbook.bind.spell_code_digest import SpellCodeDigest
+
+
+class Engine:
+    """A class that a proxy stands in for."""
+
+
+class Numbers(list):
+    """A list that takes a weak reference, which a plain list doesn't."""
+
+
+class Names(dict):
+    """A dict that takes a weak reference."""
+
+
+class Tags(set):
+    """A set that takes a weak reference."""
+
+
+class Ratio(float):
+    """A number that takes a weak reference."""
+
+
+class Label(str):
+    """A text that takes a weak reference."""
+
+
+class Buffer(bytearray):
+    """A byte array that takes a weak reference."""
+
+
+class Holder:
+    """An object whose data holds whatever it's given."""
+
+    def __init__(self, value: Any) -> None:
+        """Keep the value."""
+        self.value = value
+
+
+def helper() -> int:
+    """A function that a proxy stands in for."""
+    return 1
+
+
+def _encoding(target: Any) -> str:
+    """Return a target's encoding from a fresh digest."""
+    return SpellCodeDigest().target_encoding(target)
+
+
+def _id(target: Any) -> str:
+    """Return a target's spell_id from a fresh digest."""
+    return SpellCodeDigest().spell_id(target)
+
+
+def _holding(value: Any) -> type:
+    """Make a class of the same name and module that holds `value` as a class value."""
+    return type("Holding", (), {"__module__": __name__, "value": value})
+
+
+TARGETS: Dict[str, Tuple[Callable[[], Any], str]] = {
+    "a_class": (lambda: Engine, "weakref.CallableProxyType"),
+    "a_list": (lambda: Numbers([1]), "weakref.ProxyType"),
+    "a_dict": (lambda: Names(one=1), "weakref.ProxyType"),
+    "a_set": (lambda: Tags({1}), "weakref.ProxyType"),
+    "a_number": (lambda: Ratio(1.5), "weakref.ProxyType"),
+    "a_text": (lambda: Label("one"), "weakref.ProxyType"),
+    "a_byte_array": (lambda: Buffer(b"one"), "weakref.ProxyType"),
+}
+
+
+class TestAValueBehindAWeakProxyGetsAnId:
+    """A proxy counts as a weak reference does: by its type, never by what it stands in for."""
+
+    @pytest.mark.parametrize("kind", sorted(TARGETS))
+    def test_a_proxy_reads_as_a_weak_reference(self, kind: str) -> None:
+        """Held in a container, the proxy is written as its own type."""
+        make, proxy_type = TARGETS[kind]
+        target = make()
+
+        assert _encoding([weakref.proxy(target)]) == f"value builtins.list[weakref:{proxy_type}]"
+
+    @pytest.mark.parametrize("kind", sorted(TARGETS))
+    def test_a_class_that_holds_a_weak_proxy_gets_a_spell_id(self, kind: str) -> None:
+        """The holder's id doesn't depend on what the proxy stands in for, and differs from holding it."""
+        make, _ = TARGETS[kind]
+        first, second = make(), make()
+
+        assert _id(_holding(weakref.proxy(first))) == _id(_holding(weakref.proxy(second)))
+        assert _id(_holding(weakref.proxy(first))) != _id(_holding(first))
+
+    def test_a_proxy_of_a_class_as_a_default_argument_gets_a_spell_id(self) -> None:
+        """A function's default goes through the same rows."""
+
+        def build(engine: Any = weakref.proxy(Engine)) -> Any:
+            """Return what came."""
+            return engine
+
+        assert len(_id(build)) == 64
+
+    def test_an_object_that_holds_a_weak_proxy_gets_a_spell_id(self) -> None:
+        """An existing object's data goes through the same rows."""
+        target = Numbers([1])
+
+        assert len(_id(Holder(weakref.proxy(target)))) == 64
+
+
+class TestWhatGotAnIdBeforeReadsAsBefore:
+    """The rows that already read through a proxy are left alone, so their ids stay."""
+
+    KEPT: ClassVar[Dict[str, Tuple[Callable[[], Any], str]]] = {
+        "a_function": (lambda: helper, "value builtins.list[fn:"),
+        "a_partial": (lambda: functools.partial(helper), "value builtins.list[partial("),
+    }
+
+    @pytest.mark.parametrize("kind", sorted(KEPT))
+    def test_a_proxy_is_still_read_as_what_it_stands_in_for(self, kind: str) -> None:
+        """A function or a partial behind a proxy is still read by its code."""
+        make, start = self.KEPT[kind]
+        target = make()
+
+        assert _encoding([weakref.proxy(target)]).startswith(start)
+================================================================================
+END FILE: tests/unit/melder/spellbook/bind/test_spell_code_digest_proxies.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/bind/test_spell_code_digest_reading.py
 CONTENT SHA256: 2ae9de87688cd264d76d9045d39d40489b82b8565347da69332993bfabb01828
 SOURCE ENCODING: utf-8
@@ -387313,6 +387870,162 @@ class TestCirclesThroughUnusualThings:
         assert _id(made(1)) != _id(made(2))
 ================================================================================
 END FILE: tests/unit/melder/spellbook/bind/test_spell_code_digest_reading.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/unit/melder/spellbook/bind/test_spell_code_digest_singledispatch.py
+CONTENT SHA256: c20aac3be701dc700c9d6b495f196cc4288f103aaef3db690d169352ccf45f36
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Unit tests - a `singledispatch` function keeps one spell id (GitHub #566).
+
+Once a class is registered on an abstract class, `singledispatch` keeps abc's cache token in the closures of its
+`dispatch` and `register` functions. The token counts every `ABC.register` of the process, so the id moved when any
+class was registered anywhere and differed from one process to the next. It is read as the None that the cell holds
+while no abstract class is registered.
+"""
+import abc
+import functools
+import os
+import pathlib
+import subprocess
+import sys
+from typing import Any, Callable, ClassVar, Dict, Set
+
+import pytest
+
+from melder import __file__ as melder_file
+from melder.aether.spellbook.bind.spell_code_digest import SpellCodeDigest
+
+
+class Shape(abc.ABC):
+    """An abstract class that a dispatcher registers on."""
+
+
+class Holder:
+    """An object whose data holds whatever it's given."""
+
+    def __init__(self, value: Any) -> None:
+        """Keep the value."""
+        self.value = value
+
+
+def _dispatcher(*registered: type) -> Callable[..., str]:
+    """Make a new `singledispatch` function with one more case for each class given."""
+
+    @functools.singledispatch
+    def describe(value: object) -> str:
+        """The generic case."""
+        return "object"
+
+    def described(value: object) -> str:
+        """A registered case."""
+        return "registered"
+
+    for cls in registered:
+        describe.register(cls, described)
+    return describe
+
+
+def _register_elsewhere() -> None:
+    """Register a class on an abstract class of its own, which moves abc's cache token for the whole process."""
+    elsewhere = abc.ABCMeta("Elsewhere", (), {})
+    elsewhere.register(int)
+
+
+def _id(target: Any) -> str:
+    """Return a target's spell_id from a fresh digest."""
+    return SpellCodeDigest().spell_id(target)
+
+
+HOLDERS: Dict[str, Callable[[Callable[..., str]], Any]] = {
+    "the_function": lambda describe: describe,
+    "a_class_value": lambda describe: type("Holding", (), {"__module__": __name__, "run": staticmethod(describe)}),
+    "an_objects_data": Holder,
+}
+
+
+class TestASingledispatchFunctionKeepsItsId:
+    """What other classes register elsewhere in the process never counts."""
+
+    @pytest.mark.parametrize("holder", sorted(HOLDERS))
+    def test_an_abc_register_elsewhere_and_a_call_keep_the_id(self, holder: str) -> None:
+        """The token moves with the register and the call; the id doesn't."""
+        describe = _dispatcher(Shape)
+        target = HOLDERS[holder](describe)
+        before = _id(target)
+
+        _register_elsewhere()
+        describe(1)
+
+        assert _id(target) == before
+
+    WORLD: ClassVar[str] = (
+        "import abc\n"
+        "import functools\n"
+        "class Shape(abc.ABC):\n"
+        "    pass\n"
+        "@functools.singledispatch\n"
+        "def describe(value):\n"
+        "    return 'object'\n"
+        "def described(value):\n"
+        "    return 'shape'\n"
+        "describe.register(Shape, described)\n"
+    )
+
+    def test_the_id_is_the_same_in_processes_that_registered_differently(self) -> None:
+        """Two processes with different tokens, and this one, agree."""
+        source_root = str(pathlib.Path(melder_file).resolve().parents[1])
+        environment = dict(os.environ, PYTHONPATH=source_root)
+        found: Set[str] = set()
+        for registers in (0, 5):
+            script = (
+                "import abc\n"
+                f"for _ in range({registers}):\n"
+                "    abc.ABCMeta('Elsewhere', (), {}).register(int)\n"
+                "from melder.aether.spellbook.bind.spell_code_digest import SpellCodeDigest\n"
+                "space = {'__name__': 'userworld'}\n"
+                f"exec({self.WORLD!r}, space)\n"
+                "print(SpellCodeDigest().spell_id(space['describe']))\n"
+            )
+            done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, env=environment,
+                                  check=True, timeout=120)
+            found.add(done.stdout.strip())
+        space: Dict[str, Any] = {"__name__": "userworld"}
+        exec(self.WORLD, space)
+        found.add(_id(space["describe"]))
+
+        assert len(found) == 1
+
+
+class TestWhatCountedStillCounts:
+    """Only singledispatch's own token is left out."""
+
+    def test_registering_another_class_still_moves_the_id(self) -> None:
+        """The registry is part of the function."""
+        describe = _dispatcher(Shape)
+        before = _id(describe)
+
+        describe.register(int, lambda value: "number")
+
+        assert _id(describe) != before
+
+    def test_a_closure_of_your_own_with_the_same_names_still_counts(self) -> None:
+        """A captured value of the program's counts, whatever it is called."""
+
+        def capture(cache_token: int) -> Callable[[], Any]:
+            """Make a function that keeps both names."""
+            dispatch_cache: Dict[type, str] = {}
+
+            def read() -> Any:
+                """Return what is kept."""
+                return cache_token, dispatch_cache
+
+            return read
+
+        assert _id(capture(1)) != _id(capture(2))
+================================================================================
+END FILE: tests/unit/melder/spellbook/bind/test_spell_code_digest_singledispatch.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/bind/test_spell_code_digest_wrappers.py

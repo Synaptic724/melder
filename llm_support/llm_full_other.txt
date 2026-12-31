@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 00d470c5701ed1530e5472ea2f497bd7bbc9922744a4fbe2d94680977dc558f2
+SOURCE FINGERPRINT: 43229aa5a43955d2e1d9b5412eacf308fde1546e5793d25fa82fb23b5fc36154
 FILE COUNT: 451
 
 ================================================================================
@@ -86639,10 +86639,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: bedaaf640169b84fac3ac68ea155da486ee2182a7fa0f869fe3392bf59a91fe8
+CONTENT SHA256: fa473294730309ed1e568ca109c4afcf8fd53212210fe67cbe588e9946c191d2
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8420
+# Melder 0.2.8421
 
 **Unreleased**
 
@@ -88136,6 +88136,31 @@ with `block`: the borrower couldn't meld that part, and got it inside the class 
 - A borrower's `validate_resolution()` that refused a borrowed class left the lender and every other borrower unable to
   meld it, with a `RuntimeError` about its creation context. It now refuses the borrower alone.
 
+## A class that holds a weak proxy can be bound
+
+A class that kept a `weakref.proxy` of a class, a container, a number or a text, as a class value, in a default argument
+or in an object's data, couldn't be bound: computing its spell_id raised `TypeError`. A proxy now counts as a weak
+reference does, by its type and not by what it stands in for. No spell_id that worked before changes (GitHub issue
+#560).
+
+## A class whose set changes while it is bound no longer raises
+
+Computing a spell_id walked each set it met, so a set that one of your threads changed at that moment made the bind
+raise `RuntimeError: Set changed size during iteration`. A copy of the set, made in one step, is read now, which costs
+one copy of each set met while an id is worked out. No spell_id changes (GitHub issue #562).
+
+## A function from `create_autospec` can be bound
+
+`unittest.mock.create_autospec(your_function)` returns a function that keeps a mock, and binding it raised `TypeError`.
+It binds and melds now, with the same spell_id in every process (GitHub issue #563).
+
+## A `singledispatch` function keeps its spell_id
+
+Once a case was registered on an abstract class, the spell_id of a `functools.singledispatch` function depended on how
+many `ABC.register` calls the process had made, so it differed from one process to the next. It stays the same now. A
+function whose cases are all on concrete classes keeps the id it had; one with a case on an abstract class, which got a
+new id in each process, has a fixed one (GitHub issue #566).
+
 ## Packaging and documentation
 
 The guides "Link, pull, and choose permissions", "Registration" and "Overrides" say all of the above.
@@ -88267,7 +88292,7 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy`, `ValidateTransactionStrategy`
 a cluster's `ClusterSwitch` and the Crystallizer's `RecordedPathRule` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8420.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8421.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================
