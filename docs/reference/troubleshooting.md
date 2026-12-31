@@ -14,6 +14,7 @@ surface, and denied operation can mean different things.
 | Configuration edits fail | Defaults/set-once properties and whether conjure froze the object | [Configuration](../intermediate/configuration.md) |
 | A child scope retains memory | The actual owner and whether its cleanup ran | [Scopes that end](../intermediate/scopes.md) |
 | A linked borrower cannot resolve a spell | Both roots exist, the borrower pulled from the actual owner, and permissions fit | [Links and permissions](../intermediate/permissions.md) |
+| A meld of a borrowed class is refused and names a part | The borrower holds that part too | Borrow it, or pass it by name: [a borrow brings the parts](../intermediate/permissions.md#a-borrow-brings-the-parts) |
 | A late-bound constructor still has a descriptor | Complete provider → consumer → link → pull → meld for each edge | [Connected systems](../intermediate/connected-subsystems.md) |
 | A cluster reports no creations store | Linking, membership, and leader election order | [Clusters](../advanced/clusters.md) |
 | An override is refused or affects later calls | Match count/path grammar and the target's lifetime | [Deep overrides](../advanced/overrides.md) |

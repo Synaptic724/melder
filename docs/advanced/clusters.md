@@ -18,6 +18,11 @@ served only while a leader is elected. Membership alone does not serve it. A lea
 change keeps the shared object, and deleting the cluster disposes it. Links matter
 too: the sharing contracts use the relationship between the conduits.
 
+A cluster lends each spell with the parts it's built with. Told to share without them, with
+`set_auto_link_dependencies(False)`, it gives a member the class alone, and the member's meld is
+refused until it holds the parts. See
+[a borrow brings the parts](../intermediate/permissions.md#a-borrow-brings-the-parts).
+
 The final assertion checks that both members resolve the **same bus object**.
 Use that identity check when adapting the pattern, not merely the membership list.
 

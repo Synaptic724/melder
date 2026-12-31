@@ -17,6 +17,39 @@ Keep these roles visible in your code:
 An open link alone does not select the spells to share. The explicit pull is the
 boundary where the request names both its target and permissions.
 
+## A borrow brings the parts
+
+A borrower builds only with what it holds. When you borrow a class, the parts that it's
+built with come along:
+
+```python
+with borrower.transaction("link", conduits=[borrower, owner]):
+    borrower.add_spell_to_contract(spell_id=report_id, conduit=owner)  # and the Database it takes
+report = borrower.meld(Report)
+```
+
+A part that the owner blocks, or that can't be lent, refuses the borrow, and the error names
+it. `link_dependencies` says how the parts come:
+
+| `link_dependencies` | What the borrow does |
+| --- | --- |
+| `None`, the default | Brings the parts you don't hold. One you hold already stays as it is |
+| `True` | The same, and refuses when you hold a part with another permission |
+| `False` | Borrows the class or index alone, so a meld needs its parts borrowed or passed by name |
+
+`add_index_to_contract` takes it too, and brings the parts of the active version only.
+
+While you don't hold a part that a borrowed class would be built with, its meld is refused and
+names the part: one that the owner bound or borrowed after your borrow, an item added to a list
+that the class takes, a provider that the owner holds for a `SpellContract`, or a version that
+the owner notched in. Borrow that part, by its id or its index, or pass the parameter by name
+with `override=`. A borrow by id is that one version; to follow a part's notches, borrow its
+index.
+
+Giving a borrowed class or index back leaves the parts borrowed.
+`remove_root_from_contracts(root_spell_id=...)` gives the class and its parts back together.
+An object that's already there is handed out without building, so none of this stops it.
+
 ## Match access to the operation
 
 The saved permission lessons compare `create`, `read`, and blocked sharing.
