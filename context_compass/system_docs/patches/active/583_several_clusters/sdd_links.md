@@ -1,0 +1,111 @@
+<!-- Structure only: no hostnames, passwords or other private details. Use the name of a private detail, never its
+     value. -->
+
+# SDD: links between conduits, and what holds them
+
+- **Signed off:** Not yet. This is a draft (melder_architect, 2026-12-30). It changes no code.
+- **Comes from:** #583, and point 4 of #598, which is held until the owner and the architect have settled it.
+- **Checked at:** commit e1f936e84. "Run" means that a script did it. "Read" means that the code says so.
+
+## What a link is
+
+One record for each pair of conduits, shared by both sides. It carries what each side lends:
+
+| On the link | What it is |
+| --- | --- |
+| Loans of versions | One entry per version, with its permission and who asked: your own borrow, a dependency, a cluster |
+| Index links | One entry per borrowed index. The borrower follows the lender from version to version |
+| Borrow all | A switch per way of borrowing everything |
+| Share-everything switch | One per cluster that shares everything |
+| Two marks | Which one cluster made the link, and whether only a borrow with dependencies made it |
+
+Nothing on it says that you made it with `link()`. A link with neither mark is one that no cluster ends by itself.
+
+## Who makes a link today
+
+| Path | Mark it gets | Known by |
+| --- | --- | --- |
+| `link()`, on a conduit or in a room | None. On a link that's there, it takes both marks off | Read |
+| A borrow with its dependencies, to a conduit that owns one | Made by a borrow | Read |
+| A join into a share-everything cluster, where no link is there | That cluster's name | Run |
+| A transfer, to give a loan back or to lend a cluster's spell from the new owner | None | Read |
+| A load | The saved marks | Run |
+| A plain cluster | It never makes one. It lends over links that are there | Run |
+
+## Who severs a link today
+
+A link counts as empty when it has no loan of a version, no borrow-all switch and no share-everything switch.
+Index links aren't counted (fault 1).
+
+| Path | Severs the link | Asks who made it | Known by |
+| --- | --- | --- | --- |
+| `sever_link()`, and the end of a root | Always | No | Read |
+| Giving loans back by hand | When that empties it | No | Run |
+| Releasing a root spell's loans | When it took the last one | No | Read |
+| A leave from a plain cluster | When taking back the cluster's loans empties it | No | Run |
+| Deleting a plain cluster | When empty and made by a borrow | Yes | Run |
+| A leave or a deletion, share-everything | When empty and made by that cluster | Yes | Run |
+| `stop_borrowing_all`, unlinking an index, cleaning up a version | Never | No | Read |
+
+When a share-everything cluster leaves a link that still has something on it, the cluster's mark comes off, and the
+link stays from then on as if you had made it (run).
+
+**What was there before a join,** after the member leaves again (run):
+
+| Before the join | Share-everything cluster | Plain cluster |
+| --- | --- | --- |
+| A link with nothing of the cluster's over it | Stays | Stays |
+| A link that the cluster lent over | Stays | Severed, unless something else is on it. The guide says so |
+
+## Faults found
+
+1. **An index link doesn't keep its link** (run). A borrower follows an index, and no version of it may be lent right
+   now: the active one was bound with `block`, and the old one was cleaned up. Giving any other loan on that link back
+   severs the link and drops the index link, with no error. Without the give-back, the borrower gets the next lendable
+   version. With it, it gets nothing, and isn't told. Every path that asks "is it empty" does the same (read).
+2. **A give-back can sever a link that a plain cluster counts on** (run). Two members, linked by you. One borrows a
+   spell by hand and gives it back, and the link is severed. The cluster's next share says nothing and doesn't arrive.
+3. **With several clusters, one name isn't enough** (melder_1's trials on #583, on a copy). Leaving one cluster can
+   sever a link that the other needs before it has lent over it. A link made by the first cluster stays empty for good
+   when that one is left first.
+
+## The rule proposed (*proposed*): a link knows who holds it
+
+- **You** hold a link from your `link()` until your `sever_link()`.
+- **A cluster** holds the link between two of its members. A share-everything cluster makes it when it has to. A plain
+  one holds a link that is there, also before it has lent anything over it.
+- **A borrow** that had to make the link holds it while something of it is on it.
+- A link is severed when its last holder lets go and nothing is on it, index links included. `sever_link()` and the
+  end of a root sever it whoever holds it, as today.
+
+| Case | Today | Proposed |
+| --- | --- | --- |
+| You link, borrow, give back | Severed | Stays |
+| You link, a plain cluster lends, you leave | Severed | Stays |
+| You link, join a share-everything cluster, leave | Stays | Stays |
+| A cluster made it, you leave | Severed | Severed |
+| Two clusters hold it, you leave one | Can be severed under the other | Stays |
+
+**What gets better:** one sentence answers every case. Your link stays until you sever it, and a cluster's link goes
+when no cluster needs it.
+
+**What could break, and for whom**
+
+- A program that counted on a give-back or a leave to sever its link. The link stays in `get_links()`, and the two can
+  borrow from each other again without a new `link()`.
+- `block_all` is refused while a conduit has any link, an empty one too. A program that gave everything back has to
+  call `sever_link()` first (read).
+- A saved world records one cluster name and one mark for a link. A list of holders changes that record, and Melder
+  migrates nothing (D69).
+
+**How we'd notice:** a check for each row of the two tables, that reads the links afterward and that a later share
+arrives.
+
+**Way back:** the rule sits where a link is severed. The changed saved record is the part that can't simply be taken
+back.
+
+**Smallest step first:** count index links as something on a link (fault 1). It needs no new rule.
+
+## Open question for the owner
+
+Does a link that you made with `link()` stay until you call `sever_link()`?
