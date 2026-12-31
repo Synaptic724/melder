@@ -2,13 +2,13 @@
   "corpora": {
     "other": {
       "bundle": {
-        "bytes": 4134613,
-        "lines": 88764,
+        "bytes": 4135929,
+        "lines": 88788,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "06d9dc4de1541ff3d5bade0915ab4af9e4aa165e60852f8c17efcf4fbd5ba788"
+        "sha256": "4ba587dc7ee72624ed2f36d0e9532c63426b18309c823c8bb2bfc9c335869e6b"
       },
-      "content_bytes": 3885158,
-      "content_lines": 85182,
+      "content_bytes": 3886474,
+      "content_lines": 85206,
       "file_count": 447,
       "files": {
         ".gitattributes": {
@@ -1398,9 +1398,9 @@
           "source_encoding": "utf-8"
         },
         "agents/MELDER_AGENT_OPERATIONS.md": {
-          "content_bytes": 58507,
-          "content_lines": 676,
-          "content_sha256": "0ddaee02fd8af822cd666a531d19d9fd048ebb08e5a2b792e6dbd4e9ffd404da",
+          "content_bytes": 58876,
+          "content_lines": 681,
+          "content_sha256": "d963f7b9a1752eb80586b8da4b1558d479805162a19d71f3a0124d1732e95a79",
           "source_encoding": "utf-8"
         },
         "architecture_and_design/01_overview/capability_ladder.md": {
@@ -2052,9 +2052,9 @@
           "source_encoding": "utf-8"
         },
         "docs/advanced/clusters.md": {
-          "content_bytes": 4948,
-          "content_lines": 86,
-          "content_sha256": "7c865e954e65338ce7dbe39c06c0c8c66f362feedc8e8d41f8323155b7552b84",
+          "content_bytes": 5895,
+          "content_lines": 105,
+          "content_sha256": "222dcd66915321267583716885fa64c04bdd99e9f11ec3a925705af805637d71",
           "source_encoding": "utf-8"
         },
         "docs/advanced/index.md": {
@@ -2698,9 +2698,9 @@
         "bytes": 75470,
         "lines": 469,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "4d67f2dbba8d19c46c5ecfe7e100a0294e3713330f5b7ea226489bc6f7d2a2ff"
+        "sha256": "389b23942b34ba6d8fc6e93c51bc72e2aac19810b9a282c318306f9e13f0fdf9"
       },
-      "source_fingerprint": "b982341e54ac06f07c1ffd9664a0762014359b513dc6cca3c18c76b0fd23e7a0"
+      "source_fingerprint": "7f45e0f10280634f71a6c77887fd48657acaa1fda3a62fd33034194d9d5db24c"
     },
     "src": {
       "bundle": {

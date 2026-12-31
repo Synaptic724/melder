@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: b982341e54ac06f07c1ffd9664a0762014359b513dc6cca3c18c76b0fd23e7a0
+SOURCE FINGERPRINT: 7f45e0f10280634f71a6c77887fd48657acaa1fda3a62fd33034194d9d5db24c
 FILE COUNT: 447
 
 ================================================================================
@@ -34758,7 +34758,7 @@ END FILE: agents.md
 ================================================================================
 ================================================================================
 BEGIN FILE: agents/MELDER_AGENT_OPERATIONS.md
-CONTENT SHA256: 0ddaee02fd8af822cd666a531d19d9fd048ebb08e5a2b792e6dbd4e9ffd404da
+CONTENT SHA256: d963f7b9a1752eb80586b8da4b1558d479805162a19d71f3a0124d1732e95a79
 SOURCE ENCODING: utf-8
 ================================================================================
 # Melder — Agent Operating Cheat Sheet
@@ -35025,6 +35025,11 @@ assert owner.meld("ClusterBus") is member.meld("ClusterBus")
 ```
 
 Link first; elect the owner/leader before additional members join. A cluster name without the links/leader is not working shared storage. [CLUSTER]
+
+A cluster shares by SpellIndex unless made with `create_cluster(name, share_by="spell_ids")`. What it shares by itself
+carries new versions, later binds, blocks and transfers in either setting. A spell shared by hand with
+`add_and_share_spell` follows its index too, or stays on the version shared under spell ids.
+`remove_and_strip_spell` takes the whole share back.
 
 `create_cluster(name, share_everything=True)` needs neither links nor marked spells: a join links the members and
 shares everything each one owns, later binds too, and a leave takes it back. A borrowed second provider for a parameter
@@ -72301,7 +72306,7 @@ END FILE: docs/advanced/checkpoints.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/advanced/clusters.md
-CONTENT SHA256: 7c865e954e65338ce7dbe39c06c0c8c66f362feedc8e8d41f8323155b7552b84
+CONTENT SHA256: 222dcd66915321267583716885fa64c04bdd99e9f11ec3a925705af805637d71
 SOURCE ENCODING: utf-8
 ================================================================================
 # Share one instance across a cluster
@@ -72332,6 +72337,24 @@ refused until it holds the parts. See
 The final assertion checks that both members resolve the **same bus object**.
 Use that identity check when adapting the pattern, not merely the membership list.
 
+## Share by index or by spell id
+
+A cluster shares by SpellIndex unless you ask for spell ids:
+
+```python
+cloud.create_cluster("team")                          # members follow every new version
+cloud.create_cluster("pinned", share_by="spell_ids")  # members keep the version they got
+```
+
+The setting holds for the cluster's life, and a saved world keeps it.
+
+- What a cluster shares by itself, its members' `unique_per_conduit_cluster` spells or everything, carries every
+  change in either setting: a new version, a later bind, a block, a transfer.
+- A spell shared by hand with `add_and_share_spell` follows its index too, for members there and later joiners. In a
+  cluster that shares by spell id, members keep the version shared, and can't meld it once the owner notches away.
+- `remove_and_strip_spell` takes a hand share back from everybody. A member that still needs the spell borrows it
+  itself.
+
 ## Share everything the members have
 
 A cluster made with `share_everything=True` needs no links and no marked spells: each member gets every spell that each
@@ -72343,8 +72366,9 @@ cloud.add_conduit_to_cluster(orders, "team")
 cloud.add_conduit_to_cluster(billing, "team")   # each now melds what the other owns
 ```
 
-A join links the newcomer with each member, in a direction that both link policies allow, and borrows all by index both
-ways, so late binds, notches, transfers and [blocks](../intermediate/permissions.md) work as they do with borrow all.
+A join links the newcomer with each member, in a direction that both link policies allow, and borrows all both ways, by
+index or by spell id as the cluster is set, so late binds, notches, transfers and
+[blocks](../intermediate/permissions.md) work as they do with borrow all.
 What you linked or borrowed by hand stays yours.
 
 - Two members that can't be linked, such as two `inbound_only` ones, get nothing of each other. The join still adds the
