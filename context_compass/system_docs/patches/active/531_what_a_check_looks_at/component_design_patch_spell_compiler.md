@@ -1,7 +1,8 @@
 # Design patch: SpellCompiler
 
 - **Signed off:** not yet, this is a draft.
-- **Worked in:** nothing yet. Two landings are proposed: A (the check holds one class at a time, and judges
+- **Worked in:** 2026-12-31, at 0.2.8407 (f79e2b4cb): the rows for #529 and #387, into the SpellCompiler entry.
+  The rows for A and B wait. Two landings are proposed: A (the check holds one class at a time, and judges
   only that one), then B (the check looks only at what changes touched).
 - **Comes from:** #531 in the epic #533, with the owner's answers of 2026-12-22, 2026-12-23 and 2026-12-29 on
   #392 and #531.

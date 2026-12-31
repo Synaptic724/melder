@@ -210,6 +210,14 @@ for `pool: Work.Pool`.
 10. A borrower has pulled the lender's `Garden.Pool`. Its `Store` doesn't get it.
 11. Only `Garden.Pool` is bound. `meld(Work.Pool)` and `purge(Work.Pool)` find nothing.
 12. A warm meld takes as long as in the version before.
+
+**Signed off:** by the owner on 2026-12-31 (#529, #387).
+
+13. `Both` takes `Wide`, which breaks a lifetime rule. Check the Book. `Wide` has the broken-spell incident, and
+    `Both`'s incident points to it.
+14. `Speaker` takes the only `Greeter`, and `Show` takes `Speaker`. Clean the `Greeter` up. `Speaker` has a
+    `validation_required` incident that names it, and `Show` has none. A check of `Speaker` closes it. An automatic
+    world opens none.
 ### Component: ConduitWard and Contracts
 
 **Signed off:** by the owner on 2026-12-29 (#519), 2026-12-30 (#552, #558) and 2026-12-31 (#598, #602, #603).

@@ -638,6 +638,8 @@ saved world isn't loaded into one that exists, so the last sentence holds for a 
 
 Melder opens and closes them itself. An automatic world has none.
 
+Since 2026-12-31 (#529) a class built on a broken one has the pointing incident too.
+
 ### D26. Melder remembers who changed what, and why
 
 2026-12-15, #372. For DevOps Control Plane.
