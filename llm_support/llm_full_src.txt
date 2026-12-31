@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 76a3a5474c06188d90b371040d1772d739c93a2746d3b0333a33e3863da5612e
+SOURCE FINGERPRINT: 1db5ca1998e1b5d6ce76f1ba53dad3efc4399d25319bf4a5aa2e644f7ee30259
 FILE COUNT: 611
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 18e76e79fe7f46fa2ad9aecf8a23712598f21aa96f53d356135a6a727a641823
+CONTENT SHA256: db320c07fdbfd3e40270855730f53a602c9ddeab0d00be205f5ccdfd5c052f23
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8412"
+__version__ = "0.2.8413"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -188391,7 +188391,7 @@ END FILE: src/melder/crystallizer/crystal_analysis/preflight/user_source_integri
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_analysis/recorded_path_rule.py
-CONTENT SHA256: 3ae5af7b8080206ae5d3d71a5c8a8e5378605a6a8385e47395bb52004822cb3f
+CONTENT SHA256: ec46e69be13b401d4531244ac5ee3fb61f7162dbfb66ad762001aac455f110fd
 SOURCE ENCODING: utf-8
 ================================================================================
 import os
@@ -188459,9 +188459,17 @@ class RecordedPathRule:
         Raises:
             TypeError: If an entry is neither a str nor a Path.
         """
+        given = tuple(user_source_root_paths or ())
+        # A share root is kept as it is spelled. Resolving it would ask its host on Windows, and elsewhere folds
+        # the two leading separators into one, so no path under it would match.
+        shares = tuple(
+            root for root in given
+            if isinstance(root, (str, Path)) and RecordedPathRule.is_network(str(root))
+        )
+        others = [root for root in given if root not in shares]
+        resolved = CrystalAnalyzer.resolve_user_root_paths(others) if others or not shares else ()
         self._roots: Tuple[str, ...] = tuple(
-            RecordedPathRule._fold(str(root))
-            for root in CrystalAnalyzer.resolve_user_root_paths(user_source_root_paths)
+            RecordedPathRule._fold(str(root)) for root in (*shares, *resolved)
         )
 
     @classmethod

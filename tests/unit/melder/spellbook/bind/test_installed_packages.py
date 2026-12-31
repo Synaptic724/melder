@@ -541,7 +541,7 @@ def test_it_finds_the_same_packages_as_python(packages: InstalledPackages) -> No
     found = importlib.metadata.packages_distributions()
     expected = {name: sorted(set(behind)) for name, behind in found.items() if name.isidentifier()}
 
-    assert len(expected) > 20
+    assert "pytest" in expected, "the check needs something installed to hold against"
     assert {name: packages._names_behind(name) for name in expected} == expected
 
 

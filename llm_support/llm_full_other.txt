@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 43a308a71617d92684ce702e417d589afc8ac742a1468e37950bb8f2628fb790
+SOURCE FINGERPRINT: b55eb7d5d0e938098394cbb0058748a4243e31701902ce94b25fb54ad87bbdfa
 FILE COUNT: 448
 
 ================================================================================
@@ -22421,7 +22421,7 @@ END FILE: UX_and_AIX_experiences/04_expert/13_one_workshop_many_worlds.py
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/04_expert/14_compositions_a_subsystem_as_one_unit.py
-CONTENT SHA256: e9f31038b106e29ccc3758ccd8661ff20dc6c36efa456787d40d463f3c9d00e3
+CONTENT SHA256: 41fd7e7c0d73e0784e7693d8d0f75b86d22f1a9833651ff9a79ae70a0ed2970f
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -22548,18 +22548,25 @@ READS = RECORD_READS + FORESIGHT_READS
 
 
 def _room(nexus, kind, name):
-    """Open one rift of the given kind and hand back its command surface."""
+    """Open one rift of the given kind."""
     configuration = nexus.create_rift_configuration()
     configuration.with_space_type(kind)
     rift = nexus.create_rift(configuration=configuration, rift_name=name)
     rift.mark_active()
-    return rift.space.command_system
+    return rift
+
+
+def _version(world, name):
+    """Bind one small class in the world and return its version id; research records it as it is bound."""
+    return world.bind(spell=type(name, (), {}), existence="unique")
 
 
 def main() -> None:
     nexus = md.Nexus()
     system_configuration = nexus.create_configuration()
     system_configuration.with_rift_creation_enabled(True)
+    system_configuration.with_nexus_frame_mode(md.NexusFrameMode.indexed)
+    system_configuration.with_max_nexus_frame_count(2)
     nexus.activate(system_configuration)
 
     # The research family reaches the Aether-hosted root through a
@@ -22570,8 +22577,15 @@ def main() -> None:
     research.activate(research_configuration)
     print("research root live -", research.activated)
 
-    codegen = _room(nexus, "codegen", "composer")
-    capability = _room(nexus, "capability", "reviewer")
+    codegen_rift = _room(nexus, "codegen", "composer")
+    capability_rift = _room(nexus, "capability", "reviewer")
+    # A room reads only the versions that a world it is linked to holds, so
+    # both rooms are linked to the one world whose classes we record.
+    world = codegen_rift.create_nexus_frame(frame_name="shop")
+    codegen_rift.create_frame_link("shop")
+    capability_rift.create_frame_link("shop")
+    codegen = codegen_rift.space.command_system
+    capability = capability_rift.space.command_system
 
     # THE SPLIT, MEASURED. Six reads in both rooms; two writes in one.
     print()
@@ -22592,10 +22606,8 @@ def main() -> None:
     # DECLARE A SUBSYSTEM. Members must already be resident - a composition
     # PINS declared versions, it does not introduce them.
     research_set = research.research_set()
-    invoices = "a" * 64
-    payments = "b" * 64
-    research_set.register_spell(invoices)
-    research_set.register_spell(payments)
+    invoices = _version(world, "Invoices")
+    payments = _version(world, "Payments")
     research_set.create_lane("billing", lane_type="production")
 
     payload = codegen.research_group_register(
@@ -22626,8 +22638,7 @@ def main() -> None:
 
     # RECOMPOSE SUCCEEDS THE OLD ONE. New id, previous recorded as parent,
     # same lane - and the old composition still resolves untouched.
-    refunds = "c" * 64
-    research_set.register_spell(refunds)
+    refunds = _version(world, "Refunds")
     second = codegen.research_group_recompose(
         group_id, add=[refunds], reason="refunds joined billing",
     )
@@ -22739,7 +22750,7 @@ END FILE: UX_and_AIX_experiences/04_expert/14_compositions_a_subsystem_as_one_un
 ================================================================================
 ================================================================================
 BEGIN FILE: UX_and_AIX_experiences/04_expert/15_campaigns_the_why_that_rides_along.py
-CONTENT SHA256: 3951f90f445519d40b9f4e9ef2a88488bce1a06be63e6bdd0b9c5ac2485ce476
+CONTENT SHA256: 14b390888b92f820e2e06c6c222a9a4487657cba8e0c873d11b0f2c1076e1ec3
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -22828,18 +22839,25 @@ import melder as md
 
 
 def _room(nexus, kind, name):
-    """Open one rift of the given kind and hand back its command surface."""
+    """Open one rift of the given kind."""
     configuration = nexus.create_rift_configuration()
     configuration.with_space_type(kind)
     rift = nexus.create_rift(configuration=configuration, rift_name=name)
     rift.mark_active()
-    return rift.space.command_system
+    return rift
+
+
+def _version(world, name):
+    """Bind one small class in the world and return its version id; research records it as it is bound."""
+    return world.bind(spell=type(name, (), {}), existence="unique")
 
 
 def main() -> None:
     nexus = md.Nexus()
     system_configuration = nexus.create_configuration()
     system_configuration.with_rift_creation_enabled(True)
+    system_configuration.with_nexus_frame_mode(md.NexusFrameMode.indexed)
+    system_configuration.with_max_nexus_frame_count(2)
     nexus.activate(system_configuration)
 
     research = md.MutationResearch()
@@ -22847,8 +22865,15 @@ def main() -> None:
     research_configuration.with_defaults().activate()
     research.activate(research_configuration)
 
-    codegen = _room(nexus, "codegen", "worker")
-    capability = _room(nexus, "capability", "auditor")
+    codegen_rift = _room(nexus, "codegen", "worker")
+    capability_rift = _room(nexus, "capability", "auditor")
+    # A room reads only the versions that a world it is linked to holds, so
+    # both rooms are linked to the one world whose classes we record.
+    world = codegen_rift.create_nexus_frame(frame_name="shop")
+    codegen_rift.create_frame_link("shop")
+    capability_rift.create_frame_link("shop")
+    codegen = codegen_rift.space.command_system
+    capability = capability_rift.space.command_system
 
     # THE SPLIT AGAIN. Setting the WHY is a write; reading it is not.
     assert hasattr(codegen, "research_set_campaign")
@@ -22861,9 +22886,7 @@ def main() -> None:
 
     # Some declared versions to compose over.
     research_set = research.research_set()
-    alpha, beta, gamma = "a" * 64, "b" * 64, "c" * 64
-    for spell_id in (alpha, beta, gamma):
-        research_set.register_spell(spell_id)
+    alpha, beta, gamma = (_version(world, name) for name in ("Alpha", "Beta", "Gamma"))
     research_set.create_lane("payments", lane_type="production")
 
     # 1. NAME THE EFFORT ONCE.
@@ -22910,8 +22933,7 @@ def main() -> None:
     #    "campaign=None means none" escape hatch, because None is taken.
     codegen.research_clear_campaign()
     assert research.active_campaign is None
-    delta = "d" * 64
-    research_set.register_spell(delta)
+    delta = _version(world, "Delta")
     unattributed = codegen.research_group_register(
         [alpha, delta], lane="payments", reason="side quest",
     )
@@ -22923,8 +22945,7 @@ def main() -> None:
 
     # 5. AN EXPLICIT CAMPAIGN BEATS THE AMBIENT ONE. A default, not a cage.
     codegen.research_set_campaign("q3-payments-split")
-    epsilon = "e" * 64
-    research_set.register_spell(epsilon)
+    epsilon = _version(world, "Epsilon")
     override = codegen.research_group_register(
         [beta, epsilon],
         lane="payments",
@@ -86192,10 +86213,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 93620d2942ebff36af5b2666bf45e6f7604efff9e5dbd5d1c78dafbaed8c1d5c
+CONTENT SHA256: e715ff831ef9398fb624e7fddfbb43efe6ba6990751deaefc9721ac108211f2f
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8412
+# Melder 0.2.8413
 
 **Unreleased**
 

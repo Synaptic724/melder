@@ -6,6 +6,7 @@ out. A change that only set off an automatic checkpoint goes through.
 """
 import json
 import logging
+import time
 from pathlib import Path
 from threading import Barrier, Thread
 from typing import Iterator, List
@@ -127,10 +128,13 @@ def test_a_save_raised_because_another_program_was_reading_the_oldest_checkpoint
 
     with monkeypatch.context() as system:
         system.setattr(Path, "unlink", refuse)
+        # Names order by their millisecond; two made in the same one have no order.
+        time.sleep(0.005)
         second = crystallizer.create_checkpoint()
         crystallizer.flush_checkpoint(second)
     assert crystallizer.list_cached_checkpoint_ids() == sorted([oldest, second])
 
+    time.sleep(0.005)
     third = crystallizer.create_checkpoint()
     crystallizer.flush_checkpoint(third)
     assert crystallizer.list_cached_checkpoint_ids() == [third]

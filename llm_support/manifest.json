@@ -2,13 +2,13 @@
   "corpora": {
     "other": {
       "bundle": {
-        "bytes": 4139814,
-        "lines": 88859,
+        "bytes": 4141021,
+        "lines": 88880,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "31b3ec3cf871c39d6a1694a17f3895ab96a08228adba972b0fe6efa70b261896"
+        "sha256": "d0a184a864488d0d2bd7d621445f7609706e9132967e5933979f7fe9382e2ca8"
       },
-      "content_bytes": 3889831,
-      "content_lines": 85269,
+      "content_bytes": 3891038,
+      "content_lines": 85290,
       "file_count": 448,
       "files": {
         ".gitattributes": {
@@ -1164,15 +1164,15 @@
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/04_expert/14_compositions_a_subsystem_as_one_unit.py": {
-          "content_bytes": 13987,
-          "content_lines": 310,
-          "content_sha256": "e9f31038b106e29ccc3758ccd8661ff20dc6c36efa456787d40d463f3c9d00e3",
+          "content_bytes": 14606,
+          "content_lines": 321,
+          "content_sha256": "41fd7e7c0d73e0784e7693d8d0f75b86d22f1a9833651ff9a79ae70a0ed2970f",
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/04_expert/15_campaigns_the_why_that_rides_along.py": {
-          "content_bytes": 11767,
-          "content_lines": 261,
-          "content_sha256": "3951f90f445519d40b9f4e9ef2a88488bce1a06be63e6bdd0b9c5ac2485ce476",
+          "content_bytes": 12355,
+          "content_lines": 271,
+          "content_sha256": "14b390888b92f820e2e06c6c222a9a4487657cba8e0c873d11b0f2c1076e1ec3",
           "source_encoding": "utf-8"
         },
         "UX_and_AIX_experiences/04_expert/16_rewiring_a_running_world.py": {
@@ -2672,7 +2672,7 @@
         "release_docs/next_version_release.md": {
           "content_bytes": 112285,
           "content_lines": 1574,
-          "content_sha256": "93620d2942ebff36af5b2666bf45e6f7604efff9e5dbd5d1c78dafbaed8c1d5c",
+          "content_sha256": "e715ff831ef9398fb624e7fddfbb43efe6ba6990751deaefc9721ac108211f2f",
           "source_encoding": "utf-8"
         },
         "requirements.txt": {
@@ -2704,19 +2704,19 @@
         "bytes": 75618,
         "lines": 470,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "9439df67ae3fc344052caa631926d17e14cf4cbd6acb09646bfcc58062f126d2"
+        "sha256": "9fd6ce0a13375d3883ab013afff188c6c4d1abdfb2203eb5a5396aaf3514037c"
       },
-      "source_fingerprint": "43a308a71617d92684ce702e417d589afc8ac742a1468e37950bb8f2628fb790"
+      "source_fingerprint": "b55eb7d5d0e938098394cbb0058748a4243e31701902ce94b25fb54ad87bbdfa"
     },
     "src": {
       "bundle": {
-        "bytes": 13486069,
-        "lines": 326535,
+        "bytes": 13486579,
+        "lines": 326543,
         "path": "llm_support/llm_full_src.txt",
-        "sha256": "1dfccfa325aff52d371b8ca7f653d8633cec4582134d5fe297b7b94e9871fafd"
+        "sha256": "e2d9fc169abb13ce25aa3ef58d6abf2ecdbf1ac26ffd7dce28a01badd6976be9"
       },
-      "content_bytes": 13116421,
-      "content_lines": 321641,
+      "content_bytes": 13116931,
+      "content_lines": 321649,
       "file_count": 611,
       "files": {
         "src/melder/__architecture__.py": {
@@ -2770,7 +2770,7 @@
         "src/melder/__version__.py": {
           "content_bytes": 316,
           "content_lines": 12,
-          "content_sha256": "18e76e79fe7f46fa2ad9aecf8a23712598f21aa96f53d356135a6a727a641823",
+          "content_sha256": "db320c07fdbfd3e40270855730f53a602c9ddeab0d00be205f5ccdfd5c052f23",
           "source_encoding": "utf-8"
         },
         "src/melder/_build_assets/_agent_documentation/_builder.py": {
@@ -4988,9 +4988,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/crystal_analysis/recorded_path_rule.py": {
-          "content_bytes": 4960,
-          "content_lines": 127,
-          "content_sha256": "3ae5af7b8080206ae5d3d71a5c8a8e5378605a6a8385e47395bb52004822cb3f",
+          "content_bytes": 5470,
+          "content_lines": 135,
+          "content_sha256": "ec46e69be13b401d4531244ac5ee3fb61f7162dbfb66ad762001aac455f110fd",
           "source_encoding": "utf-8"
         },
         "src/melder/crystallizer/crystal_analysis/strategies/base_strategy.py": {
@@ -6390,19 +6390,19 @@
         "bytes": 119609,
         "lines": 633,
         "path": "llm_support/llm_full_src_index.md",
-        "sha256": "98ee064af4e8a94acc1bc884bb2fb132e5bd70524eeb84ee0b8d821be1450e4f"
+        "sha256": "990004eb366fe5cc7cf846ca46f7447b76de7519dbb8222e6d867b030401025f"
       },
-      "source_fingerprint": "76a3a5474c06188d90b371040d1772d739c93a2746d3b0333a33e3863da5612e"
+      "source_fingerprint": "1db5ca1998e1b5d6ce76f1ba53dad3efc4399d25319bf4a5aa2e644f7ee30259"
     },
     "tests": {
       "bundle": {
-        "bytes": 17639920,
-        "lines": 464566,
+        "bytes": 17640399,
+        "lines": 464576,
         "path": "llm_support/llm_full_tests.txt",
-        "sha256": "a62208dd0ce5294fc71debe2436163d3c2a3d2e2f396696f23a272c2ea9ebc54"
+        "sha256": "f6d4295c56b137a77a1127c04482eb9623657ca2c4289d531c65b5fba4c02890"
       },
-      "content_bytes": 16777242,
-      "content_lines": 453272,
+      "content_bytes": 16777721,
+      "content_lines": 453282,
       "file_count": 1411,
       "files": {
         "tests/_annotation_audit_support.py": {
@@ -7534,9 +7534,9 @@
           "source_encoding": "utf-8"
         },
         "tests/component/melder/crystallizer/test_crystallizer_component_saves_that_fail.py": {
-          "content_bytes": 6643,
-          "content_lines": 164,
-          "content_sha256": "824432284e501a78fb9304dedc1c71e523a59b18db7f225dc252ba9f5526b1ae",
+          "content_bytes": 6787,
+          "content_lines": 168,
+          "content_sha256": "da1c395c1556ec62e135509431a5577fc0bda042c017a7e6479d6dee5e401b2e",
           "source_encoding": "utf-8"
         },
         "tests/component/melder/crystallizer/test_crystallizer_record_component.py": {
@@ -12958,9 +12958,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/crystallizer/persistence/test_kit_export_import.py": {
-          "content_bytes": 7945,
-          "content_lines": 225,
-          "content_sha256": "3d55a18bec35bff18ef4a8db97d3b6ee86433294c6c83a0f2877bae2ff102e2a",
+          "content_bytes": 8067,
+          "content_lines": 228,
+          "content_sha256": "7317aa773d8e05b272dd03e1e375751865fe16f64fcc6d6b9f3545803c986153",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/crystallizer/persistence/test_mutation_research_crystal_node_rows.py": {
@@ -13294,9 +13294,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/spellbook/bind/test_installed_packages.py": {
-          "content_bytes": 25955,
+          "content_bytes": 26012,
           "content_lines": 617,
-          "content_sha256": "47cf9468787f2cc78483f2edc67a05442524976c6a213765208f73004111cb13",
+          "content_sha256": "e8bea0d957c2574de32c7e1daac818bf75e530fe3f0a4dca5a66e3e4622d6bc3",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/spellbook/bind/test_internal_registration_identity.py": {
@@ -14794,9 +14794,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/utilities/synchronization/test_load_gate.py": {
-          "content_bytes": 21237,
-          "content_lines": 711,
-          "content_sha256": "51b27d8ee17ddc1690c78581cf3daf960d6a635c44b92d11d3aeadc09d5135d2",
+          "content_bytes": 21393,
+          "content_lines": 714,
+          "content_sha256": "1a277631ec37145e836bab3117a9b7c93447ba9c34031c057d95e98664a8624b",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/utilities/synchronization/test_phase_latch.py": {
@@ -14876,9 +14876,9 @@
         "bytes": 279389,
         "lines": 1433,
         "path": "llm_support/llm_full_tests_index.md",
-        "sha256": "bef60f21eecbcf8b840dcc6aad59ede2e8954b2673a01cf9b08574c83764577d"
+        "sha256": "77913a110216d0d9f3b32f4175bd525843f0ab41d0386a1499c545a011895d8a"
       },
-      "source_fingerprint": "4aa39dceaf2dc59a967df1f79a84143d86c7c6913e68a6589ca9bb837bd85779"
+      "source_fingerprint": "91659c07ec127a53d7901610287d246d4d050e27c612c74045ae5ed3251f5f4d"
     }
   },
   "generator_sha256": "d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3",

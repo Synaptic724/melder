@@ -656,6 +656,9 @@ def _answer_on_another_thread(gate: LoadGate, enroll: bool) -> bool:
         gate.enroll_worker(thread.ident)
     ready.set()
     thread.join(3.0)
+    if enroll:
+        # Python may give the next thread this one's ident, so an ended worker leaves the cohort.
+        gate.withdraw_worker(thread.ident)
     assert answers, "the helper thread did not answer"
     return answers[0]
 

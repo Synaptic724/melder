@@ -10,6 +10,7 @@ the asset system over a borrowed record instead of the old ledger verbs.
 
 Runs only on 3.14t (melder package root import chain).
 """
+import time
 import pytest
 
 from melder.crystallizer.asset_management.asset_management_system import (
@@ -114,6 +115,8 @@ def test_cache_files_follow_the_checkpoint_limit(cache_root):
         checkpoint_id = system.create_checkpoint()
         assets.flush_checkpoint(checkpoint_id)
         flushed_ids.append(checkpoint_id)
+        # Names order by their millisecond; two made in the same one have no order.
+        time.sleep(0.005)
     cached = _cached_ids_for_profile("default")
     assert len(cached) == 2
     assert flushed_ids[0] not in cached

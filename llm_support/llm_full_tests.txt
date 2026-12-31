@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 4aa39dceaf2dc59a967df1f79a84143d86c7c6913e68a6589ca9bb837bd85779
+SOURCE FINGERPRINT: 91659c07ec127a53d7901610287d246d4d050e27c612c74045ae5ed3251f5f4d
 FILE COUNT: 1411
 
 ================================================================================
@@ -70835,7 +70835,7 @@ END FILE: tests/component/melder/crystallizer/test_crystallizer_cadence_soak_com
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/crystallizer/test_crystallizer_component_saves_that_fail.py
-CONTENT SHA256: 824432284e501a78fb9304dedc1c71e523a59b18db7f225dc252ba9f5526b1ae
+CONTENT SHA256: da1c395c1556ec62e135509431a5577fc0bda042c017a7e6479d6dee5e401b2e
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -70846,6 +70846,7 @@ out. A change that only set off an automatic checkpoint goes through.
 """
 import json
 import logging
+import time
 from pathlib import Path
 from threading import Barrier, Thread
 from typing import Iterator, List
@@ -70967,10 +70968,13 @@ def test_a_save_raised_because_another_program_was_reading_the_oldest_checkpoint
 
     with monkeypatch.context() as system:
         system.setattr(Path, "unlink", refuse)
+        # Names order by their millisecond; two made in the same one have no order.
+        time.sleep(0.005)
         second = crystallizer.create_checkpoint()
         crystallizer.flush_checkpoint(second)
     assert crystallizer.list_cached_checkpoint_ids() == sorted([oldest, second])
 
+    time.sleep(0.005)
     third = crystallizer.create_checkpoint()
     crystallizer.flush_checkpoint(third)
     assert crystallizer.list_cached_checkpoint_ids() == [third]
@@ -365042,7 +365046,7 @@ END FILE: tests/unit/melder/crystallizer/persistence/test_external_persistence_m
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/persistence/test_kit_export_import.py
-CONTENT SHA256: 3d55a18bec35bff18ef4a8db97d3b6ee86433294c6c83a0f2877bae2ff102e2a
+CONTENT SHA256: 7317aa773d8e05b272dd03e1e375751865fe16f64fcc6d6b9f3545803c986153
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -365057,6 +365061,7 @@ the asset system over a borrowed record instead of the old ledger verbs.
 
 Runs only on 3.14t (melder package root import chain).
 """
+import time
 import pytest
 
 from melder.crystallizer.asset_management.asset_management_system import (
@@ -365161,6 +365166,8 @@ def test_cache_files_follow_the_checkpoint_limit(cache_root):
         checkpoint_id = system.create_checkpoint()
         assets.flush_checkpoint(checkpoint_id)
         flushed_ids.append(checkpoint_id)
+        # Names order by their millisecond; two made in the same one have no order.
+        time.sleep(0.005)
     cached = _cached_ids_for_profile("default")
     assert len(cached) == 2
     assert flushed_ids[0] not in cached
@@ -381530,7 +381537,7 @@ END FILE: tests/unit/melder/spellbook/bind/test_binding_manifest.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/bind/test_installed_packages.py
-CONTENT SHA256: 47cf9468787f2cc78483f2edc67a05442524976c6a213765208f73004111cb13
+CONTENT SHA256: e8bea0d957c2574de32c7e1daac818bf75e530fe3f0a4dca5a66e3e4622d6bc3
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -382076,7 +382083,7 @@ def test_it_finds_the_same_packages_as_python(packages: InstalledPackages) -> No
     found = importlib.metadata.packages_distributions()
     expected = {name: sorted(set(behind)) for name, behind in found.items() if name.isidentifier()}
 
-    assert len(expected) > 20
+    assert "pytest" in expected, "the check needs something installed to hold against"
     assert {name: packages._names_behind(name) for name in expected} == expected
 
 
@@ -459926,7 +459933,7 @@ END FILE: tests/unit/melder/utilities/synchronization/test_fast_switch.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/utilities/synchronization/test_load_gate.py
-CONTENT SHA256: 51b27d8ee17ddc1690c78581cf3daf960d6a635c44b92d11d3aeadc09d5135d2
+CONTENT SHA256: 1a277631ec37145e836bab3117a9b7c93447ba9c34031c057d95e98664a8624b
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -460587,6 +460594,9 @@ def _answer_on_another_thread(gate: LoadGate, enroll: bool) -> bool:
         gate.enroll_worker(thread.ident)
     ready.set()
     thread.join(3.0)
+    if enroll:
+        # Python may give the next thread this one's ident, so an ended worker leaves the cohort.
+        gate.withdraw_worker(thread.ident)
     assert answers, "the helper thread did not answer"
     return answers[0]
 

@@ -63,9 +63,17 @@ class RecordedPathRule:
         Raises:
             TypeError: If an entry is neither a str nor a Path.
         """
+        given = tuple(user_source_root_paths or ())
+        # A share root is kept as it is spelled. Resolving it would ask its host on Windows, and elsewhere folds
+        # the two leading separators into one, so no path under it would match.
+        shares = tuple(
+            root for root in given
+            if isinstance(root, (str, Path)) and RecordedPathRule.is_network(str(root))
+        )
+        others = [root for root in given if root not in shares]
+        resolved = CrystalAnalyzer.resolve_user_root_paths(others) if others or not shares else ()
         self._roots: Tuple[str, ...] = tuple(
-            RecordedPathRule._fold(str(root))
-            for root in CrystalAnalyzer.resolve_user_root_paths(user_source_root_paths)
+            RecordedPathRule._fold(str(root)) for root in (*shares, *resolved)
         )
 
     @classmethod
