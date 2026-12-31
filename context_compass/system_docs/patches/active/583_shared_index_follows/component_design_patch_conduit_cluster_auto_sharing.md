@@ -23,10 +23,11 @@
 | Promises | nothing | Taking the share back, or leaving, takes the index and every version of it. |
 | Always holds | nothing | A version that the lender blocks never comes (D90). While it's active, the member has nothing in its place, and the error says why. |
 
-**Known difference today** (run on 2026-12-30, a cluster without a leader, two linked conduits): after
-`add_and_share_spell`, a new version is added to the index and notched to. A member that already had the share is then
-refused ("has it on loan, but not the version its lender has active"), and one that joins afterwards gets the new
-version. A cluster that shares everything follows the notch, for both.
+**Today** (run on 2026-12-30 and again on 2026-12-31): after `add_and_share_spell`, a new version is added to the
+index and notched to. A member that already had the share is then refused: it was lent one version by its id, which
+is parked. That is how a borrow by id works, and no fault (the owner, 2026-12-31). What differs: a member that joins
+afterwards gets the new version, because the cluster keeps the share by its index and lends whatever is active at the
+join. A cluster that shares everything follows the notch, for both.
 
 **Stays:** the call that shares a spell. A cluster that shares everything borrows by index, as today, and doesn't add
 spell ids. The permissions, the blocks, the leader. Nothing on the meld path.
@@ -49,6 +50,7 @@ From the change that builds it. Shares that exist then follow.
 ## Why
 
 - **The owner wants chosen indexes shared, and everyone to get them** (2026-12-30).
-- **D33** already says that a borrower follows the lender's index. A hand-shared spell lends one version.
+- **D33** says that a borrower by index follows the lender. A share by hand lends one version by its id, so D33
+  doesn't speak of it (corrected 2026-12-31).
 - **Index only:** sharing by index takes every version and follows notches; a second loan by spell id would add nothing
   to the set, only loans to make and undo at every join and bind.
