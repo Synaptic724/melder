@@ -595,7 +595,8 @@ nearly the same for sharing everything. It changes D95. *Not built yet* (#599).
 What a cluster gives a member lies beside what the member had asked for, and leaving takes off only the cluster's part:
 loans by id or by index, their permissions and `link()` are as they were. There is no saved state to restore. What was
 built and is stored stays (D98). Turned down for now: a ward of the cluster's own to keep the books. The price: the
-links between conduits carry what a cluster did. Holds today for a cluster that shares everything (run); the other
+links between conduits carry what a cluster did, which is fine while it stays reasonable; a cluster can own the books
+later. Holds today for a cluster that shares everything (run); the other
 kind gets it with #599.
 
 ## Marks and checks
