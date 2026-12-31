@@ -6209,7 +6209,8 @@ borrower, also when no version is lent. Since 0.2.8405 (GitHub #609) "would hand
 (`ConduitWard._index_link_hands_over`, by `_permission_for_version`), not that the index lists the version, so a refused
 or given-back borrow, a cluster leave or a stopped borrow all no longer leaves the borrower a version the link's
 permission doesn't reach. A link that a transfer moved from borrow all hands a lower version over with its own
-permission (`IndexDetail.lends_lower_versions`, held in memory, not saved).
+permission (`IndexDetail.lends_lower_versions`, held in memory, not saved), and so does a link that a cluster makes for
+a share by hand (`ConduitWard._lend_shared_index`).
 
 ### Component: Creations and SpellSpace
 Purpose:
@@ -11106,19 +11107,22 @@ Contract/Interface:
   later versions, later binds, blocks and transfers reach the members. A spell shared by hand (`add_and_share_spell`)
   follows its index, for members there and later joiners, and by spell id stays on the version shared; it reaches
   current members with or without its parts, and a member that gets the class alone is refused at its meld until it
-  holds them. Stopping a share takes all of it back. The bullets below about `share_to_borrower` tell the loan marks,
-  which stay.
+  holds them. Stopping a share takes all of it back. The bullets below tell the loan marks.
 - `handle_join`, `handle_leave`, `share_to_borrower`.
 - `share_to_borrower` calls `Conduit._add_spell_to_contract` (since 0.2.8371) with permissions from
-  `Permissions.for_lending(spell.permissions)` (since 0.2.8371) and dependency linking
-  controlled by `auto_link_dependencies`.
+  `Permissions.for_lending(spell.permissions)` (since 0.2.8371) and dependency linking controlled by
+  `auto_link_dependencies`. Since 0.2.8409 (#599) the owner's cluster spells aren't lent this way: the borrower's ward
+  switches the link on (`ConduitWard._share_cluster_spells`). Only shares by hand, and listed spells that aren't cluster
+  spells, are lent one by one.
 - `share_to_borrower` uses a cluster-scoped `root_spell_id` (`cluster:{name}:{owner_id}:{spell_id}`) so a member's leave
   removes only cluster-created contracts and so does the cluster's end (0.2.8370, GitHub #527): `_give_back_shares`
   takes back what carries the mark `cluster:<name>:` over all links of a conduit, a parked version and a dependency that
   a third conduit lends included, and marks what was built with it; what the member stores stays usable (0.2.8406, #604;
   D48's drop of it is gone), only the cluster's team store lets go (`_drop_built_with`). Which links a leave or a
   deletion severs is the link rule (ConduitWard and Contracts, "A link knows who holds it", 0.2.8400).
-  `share_to_borrower` checks inside its change that both are still members.
+  `share_to_borrower` checks inside its change that both are still members. That id marks shares by hand and the parts a
+  switch brings (`cluster_root`); what the cluster shares by itself is marked `cluster:{name}:{owner_id}:all`
+  (`BorrowAllWay.cluster_mark`). The `cluster:{name}:` prefix covers both, so a leave and a deletion take both.
 - `release_member` is every leave's ordered exit (0.2.8236): unelect first when the conduit leads, then `handle_leave`
   gives back by the mark over all links (`remove_shared_from_borrower`, which no longer reads the share record or takes
   `aetheric_frame`, 0.2.8370), then `remove_member`, and a link between the leaver and another member that the leave has
@@ -11171,16 +11175,16 @@ of which the contract switch refuses (#482).
 
 A cluster that shares everything (0.2.8393, GitHub #584): `ConduitCloud.create_cluster(name, share_everything=True)`;
 the default stays the cluster above. A join links the newcomer with each member, in a direction both link policies allow
-and where no link is there (`ConduitWard._link_for_cluster`), and has the two borrow all of each other by index as the
-cluster's own (`_share_all`, `ConduitCluster._share_everything_with`), so later binds, notches, transfers and blocks
-reach the members with nothing new, `stop_borrowing_all` doesn't end the cluster's and a leave doesn't end yours. A join
-that can't give something still adds the member and raises naming who didn't get what. A leave or a deletion takes back
-what the cluster brought, marks what was built with it and leaves what a member stores usable (0.2.8406, #604; only the
-cluster's team store lets go), and cuts only the links the cluster made, once empty. Those links are recorded and
-published like any link, but the link hooks don't fire. `add_and_share_spell` and `remove_and_strip_spell` are refused
-and say to block instead; a single shared spell can't be given back. A `block_all` conduit may join: it gives what it
-whitelists and gets what the others give. The kind and the links are saved, and a load makes no link the saved world
-didn't have.
+and where no link is there (`ConduitWard._link_for_cluster`), and has the two borrow all of each other by the cluster's
+`share_by`, by index by default, as the cluster's own (`_share_all`, `ConduitCluster._share_everything_with`), so later
+binds, notches, transfers and blocks reach the members with nothing new, `stop_borrowing_all` doesn't end the cluster's
+and a leave doesn't end yours. A join that can't give something still adds the member and raises naming who didn't get
+what. A leave or a deletion takes back what the cluster brought, marks what was built with it and leaves what a member
+stores usable (0.2.8406, #604; only the cluster's team store lets go), and cuts only the links the cluster made, once
+empty. Those links are recorded and published like any link, but the link hooks don't fire. `add_and_share_spell` and
+`remove_and_strip_spell` are refused and say to block instead; a single shared spell can't be given back. A `block_all`
+conduit may join: it gives what it whitelists and gets what the others give. The kind and the links are saved, and a
+load makes no link the saved world didn't have.
 
 ### Subcomponent: ConduitCloud Registry
 Parent Component: AethericFrame Services
