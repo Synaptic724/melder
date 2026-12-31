@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_architecture.md'
 LINE_COUNT = 7642
-CONTENT_SHA256 = '60ffe3f7bf1e85f23c4a03f607d28fa3148f7620ce9a4f2c7edfd3da7517ebac'
+CONTENT_SHA256 = 'd566143854cd3ff24ac3cdfa5cb62fdd096c42e201a1ace26b5503b88920d837'
 
 TEXT = """# Src Architecture (C4)
 
@@ -4060,7 +4060,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
     and :127 (`max_wait_seconds`, 30.0, the default src/melder/aether/aether.py:255 constructs the plane with)
   - src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:116-168 (`NestedTransactionJoiner.join`) and
     src/melder/aether/aetheric_mediator/claim_table.py:426-485 (`ClaimTable.try_extend`)
-  - src/melder/crystallizer/crystal_loader_system/restore_engine.py:1204-1297 (`RestoreEngine._level_factory`: the
+  - src/melder/crystallizer/crystal_loader_system/restore_engine.py:1227-1323 (`RestoreEngine._level_factory`: the
     parallel driver's frame units run on the pool's workers)
   - `tests/component/melder/aether/test_aether_component_frame_doors_plane_claims.py` and
     `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`
@@ -4691,8 +4691,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   - src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:315-385
     (`CrystalLoaderSystem._held_plane_claim`)
   - src/melder/aether/aether.py:1321-1413 (`Aether._ensure_frame`) and :1596-1673 (`Aether._create_frame`)
-  - src/melder/crystallizer/crystal_loader_system/restore_engine.py:960-1012 and :1129-1202 (both drivers run
-    `aether_configuration` first) and :1602-1693 (`RestoreEngine._replay_aether_configuration`, the refusal)
+  - src/melder/crystallizer/crystal_loader_system/restore_engine.py:970-1026 and :1152-1225 (both drivers run
+    `aether_configuration` first) and :1628-1719 (`RestoreEngine._replay_aether_configuration`, the refusal)
   - src/melder/aether/aetheric_frame/aetheric_frame.py:892-908 (a frozen conflicting posture kept and logged)
   - `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`
     (`test_a_per_frame_record_loads_complete_although_another_thread_births_a_frame_during_it`,
@@ -4705,8 +4705,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   "live_frame_posture_kept_recorded_posture_skipped"}` before the bind, which keeps the live posture and cleans the
   attempted one; the load still completes, as the Aether stage reports a configured root whose recorded payload it
   skipped (`live_aether_already_configured_recorded_payload_skipped`).
-  EVIDENCE: src/melder/crystallizer/crystal_loader_system/restore_engine.py:2178-2230 (`RestoreEngine._posture_frame`)
-  and :1602-1693 (`RestoreEngine._replay_aether_configuration`),
+  EVIDENCE: src/melder/crystallizer/crystal_loader_system/restore_engine.py:2204-2256 (`RestoreEngine._posture_frame`)
+  and :1628-1719 (`RestoreEngine._replay_aether_configuration`),
   src/melder/aether/aetheric_frame/aetheric_frame.py:892-908 (`AethericFrame.bind_frame_configuration`'s conflicting
   branch) and `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`
   (`test_a_recorded_frame_posture_the_load_cannot_apply_is_reported`).

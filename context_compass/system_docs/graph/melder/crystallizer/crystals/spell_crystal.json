@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystals/spell_crystal.py",
- "source_sha256": "786b4be0faf85d2774d9906701119f6e0d99d98d49fd41d347b8bef504b34d34",
+ "source_sha256": "3b42f58c05a3f4683ec21a59c532bfd9c790b4d70aa99c2a3bc8c70fa6b5f7de",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystals.spell_crystal": {
@@ -40,6 +40,7 @@
     "describe",
     "disposal_method_names",
     "existence_name",
+    "file_target",
     "frame_name",
     "id",
     "managed_bind_options",
@@ -76,11 +77,11 @@
     "walk_errors"
    ],
    "shape": {
-    "method_count": 45,
+    "method_count": 46,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "42cef6929c3b003da95ef37c50dd84b27bf9b67f9299e5e2536e64fe653698e8",
+   "span_sha256": "753720e5df686238fb3c8e29b3c62fc5da75d8cfd414b35624eebf16044822b3",
    "role": "Spell custody twin + module-dependency manifest; carries the full bind signature and, for synthetic roots, the rebuildable module SOURCES (M3); opt-in user-source TEXT rides beside them (S2).",
    "responsibilities": [
     "captures identity and the full bind signature for one live spell target",
@@ -108,7 +109,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "42cef6929c3b003da95ef37c50dd84b27bf9b67f9299e5e2536e64fe653698e8"
+   "semantics_authored_against": "753720e5df686238fb3c8e29b3c62fc5da75d8cfd414b35624eebf16044822b3"
   }
  },
  "edges_out": [

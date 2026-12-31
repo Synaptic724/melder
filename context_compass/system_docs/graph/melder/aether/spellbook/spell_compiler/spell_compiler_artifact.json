@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py",
- "source_sha256": "e13953f15b6daec8402c321ab989363f2a1ad279798729024cdb6df0e4175fed",
+ "source_sha256": "96e6a28a60d1313e8992afb40307feba8f863cbd8a225cec32c45728ea2fb392",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.spell_compiler_artifact": {
@@ -36,7 +36,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "4be61eb9b08ed67c1777f380d99b01b4780de2d04c81f591ed44b2c0a36ea304",
+   "span_sha256": "bcae09b25f85f64fd8b1bc0f9c5fe86457019cedbdbe9e10b7279cced829ead0",
    "role": "Spell-scoped mutable container for compiler and planning artifacts.",
    "responsibilities": [
     "stores structural, validation, rooted-blueprint, and later codegen artifacts for one spell",
@@ -64,7 +64,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "4be61eb9b08ed67c1777f380d99b01b4780de2d04c81f591ed44b2c0a36ea304"
+   "semantics_authored_against": "bcae09b25f85f64fd8b1bc0f9c5fe86457019cedbdbe9e10b7279cced829ead0"
   }
  },
  "edges_out": [

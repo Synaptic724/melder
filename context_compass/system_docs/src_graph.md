@@ -208,7 +208,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `6c58542a3189987e899d2c1d9f6349d31cec0a35fa8b85d32d8aa542012a19f1`
+- source_sha256: `9dfc357097f87dc9e1a252edac236183beb77b3af812d590b7c852113f5671d3`
 - nodes: 1
 
 ### Nodes
@@ -297,7 +297,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `8343726825eb5b419388fdddfe6287dd71384cb545cd2424c70ea2b70ca67ffe`
+- source_sha256: `36d88e17c4d47b9ebd335f977f3ee0eddc345568f16730be17eddcd663908dc1`
 - nodes: 1
 
 ### Nodes
@@ -376,7 +376,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `10115ba2aa9caf1afe6aa2977d9c3ef145ec4136618df943507a143a11c527d8`
+- source_sha256: `f770a4ab12fb0ed570444ebcc75883d4182cf597c8954bf776e0d109fe401d11`
 - nodes: 1
 
 ### Nodes
@@ -454,7 +454,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `57f42f1ae6b67b621de62eb8ae447ef6a21c5ab9380791169d187b6afbc5a025`
+- source_sha256: `706d8f8317c7d556f869a10625172e50ab2fe2cac7762b876369f5183fe7e43a`
 - nodes: 1
 
 ### Nodes
@@ -471,7 +471,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `e3de864f1f8cd1df8c1286ac330c20d4a47694822f8ea0d444ff6456785b319b`
+- source_sha256: `5e6a072ecd40a0b13b7fb9ddde1749ba98d340b9737263872545b3d32eecfc26`
 - nodes: 1
 
 ### Nodes
@@ -488,7 +488,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `ef54f719619cd860b717c8d130088a7b5c01b3ac7d24f7578acf3cc5a3b409e1`
+- source_sha256: `595e92e7c51795950c33a52530272f96c39726ed48377e1416524727463a1cb9`
 - nodes: 1
 
 ### Nodes
@@ -525,7 +525,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `814cb355035658826c38297b973a9d6b67f96063b28508df3c70fe099a4edf50`
+- source_sha256: `77f27d1631378e690e7ef65f914ac4287249e975336a213defaecd23578cf8f8`
 - nodes: 1
 
 ### Nodes
@@ -542,7 +542,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `1e5dfabf109fb4e03484ea2970aa074173896ee378aa95e9ca503fb2aa895b0a`
+- source_sha256: `42e7b0ca9415a7d5a026707cbc70f6163055dbecb280f2c5d3c362949b1ae908`
 - nodes: 1
 
 ### Nodes
@@ -13240,7 +13240,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py
 
-- source_sha256: `e13953f15b6daec8402c321ab989363f2a1ad279798729024cdb6df0e4175fed`
+- source_sha256: `96e6a28a60d1313e8992afb40307feba8f863cbd8a225cec32c45728ea2fb392`
 - nodes: 2
 
 ### Nodes
@@ -18845,7 +18845,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/graft_runner.py
 
-- source_sha256: `7336815fe363cb6dd169f6191059e69eda75ce3826c121ee2ffc4356329f8982`
+- source_sha256: `02a17dc21c467d432133c40a307454f7837d1cc81388d553647dcd84047e8d8a`
 - nodes: 2
 
 ### Nodes
@@ -18881,6 +18881,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - replays a managed member's recorded options (record 4.2.0, SpellCrystal.managed_bind_options) at the selected, parked and merged bind sites (0.2.8242)
   - lets receiving-Book policy decide each member's binding, never its spell_id: a live spell_id differs from the recorded one only when the member's code moved since the record (0.2.8257)
   - files a merge member recorded under another binding than the merge target's (binding_signature) as the shortfall member_binding_differs_from_merge_target before bind_inactive, naming both bindings in the words the target's refusal uses and the remedy, so nothing of it is registered and the other members still park; a recorded selection refused that way is not adopted (2026-10-25)
+  - grafts one version of each file class of an index (_keep_the_file_versions, 0.2.8420, GitHub #621)
 - owns_state: `_record`, `_host_book (borrowed)`, `_skip_resident`, `_merge_into_index (borrowed)`, `_adopt_recorded_selection`, `_consumed`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`, `run`
@@ -19053,7 +19054,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/restore_engine.py
 
-- source_sha256: `4389ff6680e00e12d00a9a141a9dcf9be436901cdc7f999b7cadd74c9ffb69b6`
+- source_sha256: `7cf903a9cd8154958b67220dedf639f2af05f8696d44cc156aaa24efa347d2a7`
 - nodes: 3
 
 ### Nodes
@@ -19111,6 +19112,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - reports rather than replays: spellbook hooks, non-hydratable targets, cluster leader election and shared entries, contract index subscriptions
   - sets the one-way link policies as the last step of a load (_apply_held_policies, 0.2.8387, GitHub #575)
   - links two conduits that have a saved loan and no link (_link_for_saved_loans, 0.2.8388, GitHub #579)
+  - binds one version of each file class and names the others (_settle_file_versions, 0.2.8420, GitHub #621)
 - owns_state: `_report`, `_built_stack`, `_chain`, `_frames`, `_books`, `_conduits`, `_indexes`, `_contracts`, `_clusters`, `_custody_active`, `_custody_inactive`, `_spell_translation`, `_live_books`, `_live_conduits`, `_build_lock`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`, `restore`
@@ -19640,7 +19642,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystals/spell_crystal.py
 
-- source_sha256: `786b4be0faf85d2774d9906701119f6e0d99d98d49fd41d347b8bef504b34d34`
+- source_sha256: `3b42f58c05a3f4683ec21a59c532bfd9c790b4d70aa99c2a3bc8c70fa6b5f7de`
 - nodes: 2
 
 ### Nodes
@@ -19674,7 +19676,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - records what a worker process saves as its program would: __mp_main__ is written down as __main__, for the root module and a Protocol (_recorded_module_name, 0.2.8362, GitHub #515)
 - owns_state: `_analysis (one carried CrystalAnalysisResult)`, `_disposal_method_names (ordered recorded values)`, `_frame_name, _custody_key (the record key)`, `_spellframe_kind, _spellframe_module, _spellframe_qualname (recorded frame kind)`, `_managed_spell_mode_name, _managed_spell_limit, _managed_spell_timeout_seconds, _managed_spell_reset_methods (recorded managed options)`, `_binding_hash (record 4.3.0)`, `_managed_spell_baseline_idle, _managed_spell_stretch_percent, _managed_spell_settle_time_seconds, _managed_spell_decay_percent_per_interval, _managed_spell_decay_interval_seconds (recorded elastic retention settings, record 5.1.0)`
 - phases: `init`, `runtime`, `cleanup`
-- public methods: `binding_hash`, `binding_name`, `cleanup`, `compose_custody_key`, `custody_key`, `describe`, `disposal_method_names`, `existence_name`, `frame_name`, `id`, `managed_bind_options`, `managed_spell_options` (+30 more)
+- public methods: `binding_hash`, `binding_name`, `cleanup`, `compose_custody_key`, `custody_key`, `describe`, `disposal_method_names`, `existence_name`, `file_target`, `frame_name`, `id`, `managed_bind_options` (+31 more)
 
 ### Edges out
 

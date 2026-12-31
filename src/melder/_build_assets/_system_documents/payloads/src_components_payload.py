@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 17121
-CONTENT_SHA256 = '0a78c086d02c8e9f4bbaa4b7923e26c76f395e60478ac8a6fca26ac67b1e8526'
+LINE_COUNT = 17128
+CONTENT_SHA256 = '467145521c9110115555f34212a4389e7144c4abf4239703bb975e79197d5754'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -3097,7 +3097,7 @@ one, and files the shortfall `live_frame_posture_kept_recorded_posture_skipped` 
 live posture, as it always did, now reported.
 EVIDENCE: src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:148-157 and :197-202 (the identity),
 :315-385 (`CrystalLoaderSystem._held_plane_claim`), :387-462 (`load_checkpoint`) and :464-561
-(`restore_formation_record`); src/melder/crystallizer/crystal_loader_system/restore_engine.py:2178-2230
+(`restore_formation_record`); src/melder/crystallizer/crystal_loader_system/restore_engine.py:2204-2256
 (`RestoreEngine._posture_frame`); src/melder/aether/aetheric_mediator/mediator.py:517-533 and
 src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:144-168 (the nested load's join);
 `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`.
@@ -3494,7 +3494,7 @@ Failure Modes:
   keeps the live posture and adds the shortfall `{"kind": "frame", "key": <frame name>, "reason":
   "live_frame_posture_kept_recorded_posture_skipped"}`; the load completes (0.2.8340).
   EVIDENCE: src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:315-385,
-  src/melder/crystallizer/crystal_loader_system/restore_engine.py:2178-2230,
+  src/melder/crystallizer/crystal_loader_system/restore_engine.py:2204-2256,
   src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:144-168 and
   src/melder/aether/aetheric_mediator/claim_table.py:464-485 (the nested load's refusal, since 0.2.8341) and
   `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`.
@@ -3714,7 +3714,7 @@ EVIDENCE:
   their callers at src/melder/aether/spellbook/spellbook.py:9011-9023 (`bind`),
   src/melder/aether/spellbook/spellbook.py:8444-8448 (`bind_inactive`) and
   src/melder/aether/spellbook/spellbook.py:4742-4750 (`_notch_spell`), and
-  src/melder/crystallizer/crystal_loader_system/restore_engine.py:1818-1921 (`_replay_mutation_research`)
+  src/melder/crystallizer/crystal_loader_system/restore_engine.py:1844-1947 (`_replay_mutation_research`)
 
 The verbs in full stand in the subcomponents "MutationResearch Root (ResearchSet Registry)" and "MutationResearch
 ResearchSet Package".
@@ -8328,7 +8328,7 @@ Dirty terminology guardrail for this pipeline:
   checked by `Meld._gated_validation_required(...)`.
 - EVIDENCE:
   - `src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py:151`,
-    `:208`, `:351` - the IR-freshness bit itself
+    `:208`, `:352` - the IR-freshness bit itself
   - `src/melder/aether/spellbook/spell_compiler/phases/shared_compiler_executions.py:1267`
     (`capture_phase8_11_codegen_ir`)
   - `src/melder/aether/spellbook/spell_compiler/phases/shared_compiler_executions.py:1356-1377`
@@ -16227,6 +16227,13 @@ facades only.
 - Since 0.2.8371 (GitHub #422) a saved link, loan or cluster membership that the policies now refuse is left out, not a
   failed load, and named in the load report: `link_left_out_block_all`, `contract_left_out_block_all`,
   `loan_asked_as_block_left_out`, `member_left_out_block_all`.
+- Since 0.2.8420 (GitHub #621) one version of each file class is bound. Saved versions that `SpellCrystal.file_target`
+  answers alike (hydratable, not synthetic) in one scope of the spell ids in force are one group; before any Book binds
+  (`RestoreEngine._settle_file_versions`: the "file_versions" stage, or plan node) the one whose saved id is what the
+  file holds now is kept, else the selected one. The others are left out and named (`version_left_out_file_holds_one`);
+  a left-out selection moves to the kept version (`selected_version_left_out_file_version_selected`), and its loans and
+  cluster shares follow it, except a loan whose kept version is in another Book (`loan_of_left_out_version`). A graft
+  does the same for one index (`GraftRunner._keep_the_file_versions`).
 
 #### Configuration reload lanes (owner law: recorded truth, never defaults)
 - Every configuration has a JSON-payload load-and-freeze reload verb:

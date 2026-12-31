@@ -2332,6 +2332,18 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: Restore Of Hot-Swapped File Classes Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #621 (0.2.8420).
+Protects:
+- `tests/integration/melder/crystallizer/test_restore_hot_swapped_file_class_integration.py`
+  loads and grafts of worlds with two or three versions of one file class.
+Key Files (C1):
+- `tests/integration/melder/crystallizer/test_restore_hot_swapped_file_class_integration.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:

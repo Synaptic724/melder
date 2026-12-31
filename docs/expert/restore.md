@@ -71,6 +71,27 @@ and MutationResearch are off again, with what they held before. So the program c
 cause and load again, or build its world anew. Only the saved settings of the Aether stay, when
 the program had given it none. Its own replace them.
 
+## A class that you have hot-swapped
+
+A load builds a class of your program from its file, and a file holds one version of a name. You may have edited a
+class, reloaded it and staged the new version with `bind_inactive`. The checkpoint then holds two versions of that class,
+and the load can build one: the one that the file holds now. When the file holds neither, it builds the selected one
+from what the file holds.
+
+The load report names what it left out:
+
+| Reason in the report | What happened |
+| --- | --- |
+| `version_left_out_file_holds_one` | This version wasn't built. The entry names its module and class |
+| `selected_version_left_out_file_version_selected` | The selected version was left out, so the version from the file is selected |
+| `loan_of_left_out_version` | A loan of the left-out version was dropped, because another Spellbook holds the version that was built |
+
+- A loan of a left-out version otherwise goes to the version that was built.
+- This also goes for two separate bindings of one class with different code: they come back as one.
+- A saved piece that holds such versions is loaded the same way.
+- Versions that an agent has written as modules, and versions under class names of their own, all come back.
+- The kept source of a left-out version isn't used to build it beside your module.
+
 ## Start again after a restart
 
 `CrystallizerBootstrap` runs these steps in their order. It loads the newest checkpoint

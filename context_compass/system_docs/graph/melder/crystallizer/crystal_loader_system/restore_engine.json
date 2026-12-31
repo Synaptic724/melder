@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_loader_system/restore_engine.py",
- "source_sha256": "4389ff6680e00e12d00a9a141a9dcf9be436901cdc7f999b7cadd74c9ffb69b6",
+ "source_sha256": "7cf903a9cd8154958b67220dedf639f2af05f8696d44cc156aaa24efa347d2a7",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_loader_system.restore_engine": {
@@ -97,11 +97,11 @@
     "restore"
    ],
    "shape": {
-    "method_count": 68,
+    "method_count": 73,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "29004a8af34217829e112ef19bdfa47a5cd6cfa037822b32155b02b995566bb5",
+   "span_sha256": "666850210c311a05c6b213c05d98d78d93a9c477d8b9d77decc5e4ee36aa0a16",
    "role": "Single-use world restorer: folds a checkpoint chain, preflights it and replays it through the runtime's verbs; a failed replay cleans the units it recorded, newest first.",
    "responsibilities": [
     "fold: oldest-first later-wins with tombstones and custody routing; a whole checkpoint is one window without tombstones; journal-without-payload, possible only in parts of older versions, is an honesty shortfall (0.2.8356)",
@@ -121,7 +121,8 @@
     "a recorded Nexus or MutationResearch state of CLEANED (or legacy cleaned) skips that rebuild with a shortfall; disabled rebuilds it and then deactivates it",
     "reports rather than replays: spellbook hooks, non-hydratable targets, cluster leader election and shared entries, contract index subscriptions",
     "sets the one-way link policies as the last step of a load (_apply_held_policies, 0.2.8387, GitHub #575)",
-    "links two conduits that have a saved loan and no link (_link_for_saved_loans, 0.2.8388, GitHub #579)"
+    "links two conduits that have a saved loan and no link (_link_for_saved_loans, 0.2.8388, GitHub #579)",
+    "binds one version of each file class and names the others (_settle_file_versions, 0.2.8420, GitHub #621)"
    ],
    "owns_state": [
     "_report",
@@ -144,7 +145,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "29004a8af34217829e112ef19bdfa47a5cd6cfa037822b32155b02b995566bb5"
+   "semantics_authored_against": "666850210c311a05c6b213c05d98d78d93a9c477d8b9d77decc5e4ee36aa0a16"
   }
  },
  "edges_out": [
@@ -315,6 +316,7 @@
   "PersistenceAnalyzer": "melder.crystallizer.crystal_analysis.preflight.persistence_analyzer.PersistenceAnalyzer",
   "AetherConfiguration": "melder.aether.aether_configuration.AetherConfiguration",
   "SpellbookConfiguration": "melder.aether.spellbook.configuration.spellbook_configuration.SpellbookConfiguration",
+  "Bind": "melder.aether.spellbook.bind.bind.Bind",
   "rebuild_absent_user_modules": "melder.crystallizer.crystal_loader_system.user_world_rebuild.rebuild_absent_user_modules",
   "SystemState": "melder.aether.spellbook.configuration.system_state.SystemState"
  },
