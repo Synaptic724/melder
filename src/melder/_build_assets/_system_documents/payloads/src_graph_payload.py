@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 30062
-CONTENT_SHA256 = '6b0a0e3704776d42ace78f93e0cacb78258904178b6743d9a71b7c8e459a13f4'
+LINE_COUNT = 30103
+CONTENT_SHA256 = 'c0ea623aba00db57a01eadf5cd731f29dd7381235ce0426b10636f262989ba28'
 
 TEXT = """# src_graph
 
@@ -227,7 +227,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `6a492762fc23a0e78f663eb4d313ece61b5733c34efb95b29c8f08d4f2358b82`
+- source_sha256: `1ba39464ff283d5582f17e43ee22260da88c8d91bd294b9032a56f93eb97bfe1`
 - nodes: 1
 
 ### Nodes
@@ -316,7 +316,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `91401150aca23bea85155301f4bd0021c27d5f9c2770b5c6ba4f6ebaf25e5a63`
+- source_sha256: `d4a21e85b6e7d69b86290653735cce8c2a5506f958b2bc12e30f3adc98642f4b`
 - nodes: 1
 
 ### Nodes
@@ -395,7 +395,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `118092d4a154a2e2a797d887555b668607fb81609449cdc5d4ec78c38f1c7730`
+- source_sha256: `58cbdfd4f6ebf7b5f69a24ac996421e7e28232fe52afe18808b037a29a1fe7ab`
 - nodes: 1
 
 ### Nodes
@@ -473,7 +473,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `90ebdd8da4b823ddf1e0005b6b75eae9244870d7983282a956497f90dbb27ac9`
+- source_sha256: `3c766a38a4c529ea454ea2242a9db47f621e2a61b578f88a111b8008e123f181`
 - nodes: 1
 
 ### Nodes
@@ -490,7 +490,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `b5c9075a1593e0db660188336d4b46ae65e04ec7e953750bca5bf289dcbe0f41`
+- source_sha256: `4eef236c480b69b9e82e8b351937b2b9263ea8560b4ee62e3c9e2c4fac0a2a65`
 - nodes: 1
 
 ### Nodes
@@ -507,7 +507,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `66450b9e4cb91561c3d33f8aa25fb48aaadad178fa2585267bafe48c58c39a2e`
+- source_sha256: `5cb445a330a1e1ac0dafba5f5d8ec4aa32a5fc66aededd194139aa62971ee25f`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `ec1be4103b702c3560e5d9b885058855eecc2f2c14650ef1dae938619854581a`
+- source_sha256: `14b8919d8eca4b71f7f7122b453b6e3791fb8c6eccb1f888f5614661c851a784`
 - nodes: 1
 
 ### Nodes
@@ -544,7 +544,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `a3c9448a639a37c1b2034cb94ec88f340386b3c850dbaa8f85440d8253001710`
+- source_sha256: `e18c1973a3bdffe5fd601244432bd7a9a30f6eec19d3954dd6508b5e1cc002fb`
 - nodes: 1
 
 ### Nodes
@@ -561,7 +561,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `711059d37d632e8b43fad0ede1ac3e01fc673438c653434a1d8e9ecb422c3ca0`
+- source_sha256: `f7c7d8f7d45da7a3a458d2699dfd1498730f8ae3a5591a5d48f0e523491117b2`
 - nodes: 1
 
 ### Nodes
@@ -1040,7 +1040,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/conduit_cloud.py
 
-- source_sha256: `772e2f653fb7bfcc07e14140cf8a5b90656229b1512357561f9c17a742d4beff`
+- source_sha256: `4b7842a25860df66a5493e6712fb450f5370fe7b2b389deedb8e65a43184185b`
 - nodes: 2
 
 ### Nodes
@@ -1054,7 +1054,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `ConduitCloud` (class)
 
 - id: `melder.aether.aetheric_frame.conduit_cloud.ConduitCloud`
-- defined at: `src/melder/aether/aetheric_frame/conduit_cloud.py:25`
+- defined at: `src/melder/aether/aetheric_frame/conduit_cloud.py:27`
 - extends: `Cleanable`
 - role: Frame-scoped registry of named conduits.
 - responsibilities:
@@ -4974,7 +4974,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_cluster.py
 
-- source_sha256: `5dc50734c3e8c5893fa14f8556a49fa483b1a46e59ecabdc397c2da86d0c23a7`
+- source_sha256: `29e69c26e00f985bc793fa9fb2bb99a9cd9f7e7e124797ffc2a74cf9c5d2abb3`
 - nodes: 2
 
 ### Nodes
@@ -4992,7 +4992,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `ConduitCluster` (class)
 
 - id: `melder.aether.conduit.conduit_cluster.ConduitCluster`
-- defined at: `src/melder/aether/conduit/conduit_cluster.py:29`
+- defined at: `src/melder/aether/conduit/conduit_cluster.py:31`
 - extends: `Cleanable`
 - role: Cluster-local conduit membership and shared-root manager.
 - responsibilities:
@@ -5011,9 +5011,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - a leave and the cluster's end give back everything that carries its mark, over all links (_take_back_shares, remove_shared_from_borrower, 0.2.8370, GitHub #527)
   - counts each change in; a deletion waits for those under way and refuses later ones, and an ending root waits for it (0.2.8380, GitHub #549)
   - can share everything: links members and has them borrow all of each other (share_everything, 0.2.8393, GitHub #584)
+  - shares by SpellIndex or by spell id and keeps what was shared by hand (0.2.8409, GitHub #599)
 - owns_state: `members`, `shared_spells`, `auto_link_dependencies`, `master_conduit_id`, `_lock`, `_devops_identity`, `_team_store`
 - phases: `init`, `runtime`, `cleanup`
-- public methods: `add_and_share_spell`, `add_member`, `add_shared_spell`, `bind_elected_leader`, `bind_member`, `cleanup`, `describe`, `drop_member`, `elect_leader`, `get_members`, `get_shared_spells`, `handle_join` (+15 more)
+- public methods: `add_and_share_spell`, `add_hand_share`, `add_member`, `add_shared_spell`, `bind_elected_leader`, `bind_member`, `cleanup`, `describe`, `drop_member`, `elect_leader`, `get_hand_shares`, `get_members` (+18 more)
 
 ### Edges out
 
@@ -5132,7 +5133,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/conduit_ward.py
 
-- source_sha256: `cb79fc16dea61b5309d778bc2175c729052780ce4c80cfd29f2827fc810bd440`
+- source_sha256: `9ea2812fc68286150eb1120aeab113adf83de3b38976aa73b181024ede03abdc`
 - nodes: 2
 
 ### Nodes
@@ -5151,7 +5152,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `ConduitWard` (class)
 
 - id: `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard`
-- defined at: `src/melder/aether/conduit/conduit_ward/conduit_ward.py:63`
+- defined at: `src/melder/aether/conduit/conduit_ward/conduit_ward.py:65`
 - extends: `Cleanable`
 - role: Contract and lineage graph manager for a conduit.
 - responsibilities:
@@ -5210,13 +5211,14 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard` -> `melder.aether.conduit.conduit.Conduit`: The ward's cleanup permanently cleans every lesser conduit in its child map.
 - `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard` -> `melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership.TransferOfOwnership`: _transfer_spell_ownership builds one per transfer, runs preflight, then execute.
 
-### Edge candidates (11, unconfirmed)
+### Edge candidates (12, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
 - `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard` creates `RLock`
 - `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard` creates `Detail`
 - `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard` creates `RuntimeError`
+- `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard` creates `ClusterSwitch`
 - `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard` creates `TransferOfOwnership`
 - `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard` creates `ExceptionGroup`
 - `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard` creates `DevopsIdentity`
@@ -5232,7 +5234,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/contract/borrow_all_way.py
 
-- source_sha256: `71952d58d27cd2e1372fa7a766fdee54ee827d867a03b6555766a7c817447e58`
+- source_sha256: `7e7b17edf91ae9518cb25409a36f9a04879132abd765e910f0b765ac950db179`
 - nodes: 2
 
 ### Nodes
@@ -5257,15 +5259,53 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - gives the reason that a way's loans carry and tells such a reason from others
 - owns_state: `indexes`, `spell_ids`
 - phases: `runtime`
-- public methods: `cluster_mark`, `is_mark`, `mark`
+- public methods: `cluster_mark`, `cluster_root`, `is_mark`, `mark`
 
 <!-- END FILE: src/melder/aether/conduit/conduit_ward/contract/borrow_all_way.py -->
+
+<!-- BEGIN FILE: src/melder/aether/conduit/conduit_ward/contract/cluster_switch.py -->
+
+## src/melder/aether/conduit/conduit_ward/contract/cluster_switch.py
+
+- source_sha256: `d3b782fb900837fd959086bd6bdb794292bbb16fb42fd9d4278646e83f7a50b3`
+- nodes: 2
+
+### Nodes
+
+#### `cluster_switch` (module)
+
+- id: `melder.aether.conduit.conduit_ward.contract.cluster_switch`
+- defined at: `src/melder/aether/conduit/conduit_ward/contract/cluster_switch.py:1`
+- role: Module holding ClusterSwitch (0.2.8409, GitHub #599).
+- responsibilities:
+  - defines ClusterSwitch
+- phases: `init`
+
+#### `ClusterSwitch` (class)
+
+- id: `melder.aether.conduit.conduit_ward.contract.cluster_switch.ClusterSwitch`
+- defined at: `src/melder/aether/conduit/conduit_ward/contract/cluster_switch.py:7`
+- extends: `Cleanable`
+- role: One cluster's switch on a link: how one side gets what the other has for that cluster.
+- responsibilities:
+  - carries the way (index or spell id), whether only cluster spells are lent, whether parts come, and what was stopped
+- owns_state: `way`, `cluster_spells_only`, `bring_parts`, `stopped`
+- phases: `runtime`
+- public methods: `cleanup`
+
+### Edges out
+
+| from | relation | to | cardinality | phase | origin |
+| --- | --- | --- | --- | --- | --- |
+| `melder.aether.conduit.conduit_ward.contract.cluster_switch.ClusterSwitch` | specializes | `melder.utilities.general_base.cleanable.Cleanable` | - | - | derived |
+
+<!-- END FILE: src/melder/aether/conduit/conduit_ward/contract/cluster_switch.py -->
 
 <!-- BEGIN FILE: src/melder/aether/conduit/conduit_ward/contract/contract.py -->
 
 ## src/melder/aether/conduit/conduit_ward/contract/contract.py
 
-- source_sha256: `199af2acf77d99f94d507e3392a3eb36a150658fa9fe6fa3b4a795e244062f2a`
+- source_sha256: `fb7fdb80090a2345784b74c559c90a9a0d343cbd0a92288d915b818dfb95b9e3`
 - nodes: 2
 
 ### Nodes
@@ -5282,7 +5322,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `Contract` (class)
 
 - id: `melder.aether.conduit.conduit_ward.contract.contract.Contract`
-- defined at: `src/melder/aether/conduit/conduit_ward/contract/contract.py:20`
+- defined at: `src/melder/aether/conduit/conduit_ward/contract/contract.py:21`
 - extends: `Cleanable`
 - role: Bidirectional contract between two conduit wards.
 - responsibilities:
@@ -5563,7 +5603,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py
 
-- source_sha256: `d851c48d478511d7e0e240f9d15b4b8dfcb76c81b6fa9c2125412449642badc9`
+- source_sha256: `e7375d26698b278e0473dcdf05e7df15310cdcf535e158bbede7130a287d8691`
 - nodes: 2
 
 ### Nodes
@@ -5581,7 +5621,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `TransferOfOwnership` (class)
 
 - id: `melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership.TransferOfOwnership`
-- defined at: `src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:47`
+- defined at: `src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:48`
 - extends: `Cleanable`
 - role: Control-plane helper that migrates a spell lineage between conduit owners.
 - responsibilities:
@@ -5607,6 +5647,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - moves or ends every loan of the spell, index and parked ones included, refusing a borrower the new owner can't lend to, and lends a cluster's loans from the new owner (0.2.8373, GitHub #552, #557)
   - moves a cluster's loans to a member new owner in both modes, after the default has ended the loans made by hand (0.2.8375, GitHub #559)
   - carries each version's own reasons when it moves an index link (0.2.8408, GitHub #612)
+  - moves index links with no version lent and records the links it makes (0.2.8409, GitHub #607, #582)
 - owns_state: `source_conduit`, `target_conduit`, `spell`, `_preflight_summary`, `_change_control_manager`, `_incident_manager`, `_rollback_actions`
 - phases: `runtime`
 - public methods: `cleanup`, `execute`, `preflight`, `refuse_taken_places`, `refuse_unreachable_borrowers`, `refuse_while_objects_are_out`
@@ -18991,7 +19032,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/restore_engine.py
 
-- source_sha256: `4f398900affa4c85b84079ad9a30c3aa4d70a3c21f38ef7d2c756daf62dcd7e6`
+- source_sha256: `4389ff6680e00e12d00a9a141a9dcf9be436901cdc7f999b7cadd74c9ffb69b6`
 - nodes: 3
 
 ### Nodes
@@ -19289,7 +19330,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystals/cluster_crystal.py
 
-- source_sha256: `67cebf7b299068675560684e2a51dc175bcb69f572ba96a5f5d982a78221c7e0`
+- source_sha256: `9a29b36f9c8884474e9cca641af2acfa7d26590ad7d9cde4e56ccb1e67238c76`
 - nodes: 2
 
 ### Nodes
@@ -19898,7 +19939,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/persistence/record_version.py
 
-- source_sha256: `b384372290819223592b0aa1c028b0bf7445aaa41925df50b441c25ebc6f6cda`
+- source_sha256: `dfb1aebec496c9fed32d4a00201d52e90d1a8f5e3857571bf5393ced6ca935a8`
 - nodes: 2
 
 ### Nodes

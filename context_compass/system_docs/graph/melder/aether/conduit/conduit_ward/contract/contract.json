@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/contract/contract.py",
- "source_sha256": "199af2acf77d99f94d507e3392a3eb36a150658fa9fe6fa3b4a795e244062f2a",
+ "source_sha256": "fb7fdb80090a2345784b74c559c90a9a0d343cbd0a92288d915b818dfb95b9e3",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.contract.contract": {
@@ -26,7 +26,7 @@
    "label": "Contract",
    "kind": "class",
    "file": "src/melder/aether/conduit/conduit_ward/contract/contract.py",
-   "lineno": 20,
+   "lineno": 21,
    "bases": [
     "Cleanable"
    ],
@@ -35,11 +35,11 @@
     "cleanup"
    ],
    "shape": {
-    "method_count": 22,
+    "method_count": 24,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "a7a3a50b51464d25d45060bf02478252ec32a750eeab57aa8ddeaea1b6b4db28",
+   "span_sha256": "24a7f991fb2e31b084ee9c11c319a02ef7a9783bf99849ff4f6e3af51d52ce5b",
    "role": "Bidirectional contract between two conduit wards.",
    "responsibilities": [
     "stores, per ward, one spell Detail map and one IndexDetail map (_details_a/_b, _index_details_a/_b)",
@@ -63,7 +63,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "a7a3a50b51464d25d45060bf02478252ec32a750eeab57aa8ddeaea1b6b4db28"
+   "semantics_authored_against": "24a7f991fb2e31b084ee9c11c319a02ef7a9783bf99849ff4f6e3af51d52ce5b"
   }
  },
  "edges_out": [
@@ -104,6 +104,7 @@
  "imports": {
   "Optional": "typing.Optional",
   "Any": "typing.Any",
+  "Callable": "typing.Callable",
   "Dict": "typing.Dict",
   "ClassVar": "typing.ClassVar",
   "Collection": "typing.Collection",
@@ -111,6 +112,7 @@
   "RLock": "threading.RLock",
   "TracebackType": "types.TracebackType",
   "BorrowAllWay": "melder.aether.conduit.conduit_ward.contract.borrow_all_way.BorrowAllWay",
+  "ClusterSwitch": "melder.aether.conduit.conduit_ward.contract.cluster_switch.ClusterSwitch",
   "Detail": "melder.aether.conduit.conduit_ward.contract.details.Detail",
   "IndexDetail": "melder.aether.conduit.conduit_ward.contract.details.IndexDetail",
   "DetailReason": "melder.aether.conduit.conduit_ward.contract.detail_reason.DetailReason",

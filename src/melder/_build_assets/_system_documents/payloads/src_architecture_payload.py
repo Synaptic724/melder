@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 7626
-CONTENT_SHA256 = 'e66c3c7f4027c5256ca7fe716aaba7f6f5993c2309f0444412e82f24cfec6473'
+LINE_COUNT = 7633
+CONTENT_SHA256 = 'ea22c51d611f9481152d4674f4a1eef6bb2d0058f89de33c6e0e5b82584e5240'
 
 TEXT = """# Src Architecture (C4)
 
@@ -1267,7 +1267,7 @@ changes after conjure, and before conjure no consumer is marked, because conjure
    - src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_control_manager.py:866-914
      (`_default_dirty_marker`, the mark of every commit)
    - src/melder/aether/spellbook/spellbook.py:6247-6460 (`_dispose_spell`) and
-     src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:1218-1261 (`_gate_transfer_impacts`)
+     src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:1232-1275 (`_gate_transfer_impacts`)
    - src/melder/aether/conduit/conduit.py:7713-7797 (`validate_resolution`) and
      src/melder/aether/conduit/conduit.py:8424-8571 (`_validate_pending`, `_pending_validation_targets`)
 
@@ -1359,7 +1359,7 @@ changes after conjure, and before conjure no consumer is marked, because conjure
      undo, which owes a repair and closes only when the spell leaves that Book (0.2.8355, GitHub #475). A failure to
      record the reminder, to read the pin or to run the check is one more note on the original error; until 0.2.8335 the
      reminder's failure was swallowed. EVIDENCE:
-     src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:3738-3994 (`_record_incident`,
+     src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:3872-4128 (`_record_incident`,
      `_record_revalidation_reminder`, `_incident_pin`, `_settle_if_no_open_reason`)
 4. The target receives stewardship, not a working setup (0.2.8240). The spells the transferred one depends on
    stay with the source unless `include_dependencies` moves the direct ones, so once the source tears down, a
@@ -1547,7 +1547,7 @@ changes after conjure, and before conjure no consumer is marked, because conjure
    - src/melder/aether/conduit/conduit.py:7377-7406
    - src/melder/aether/conduit/conduit.py:7408-7451
    - src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/notch_transaction_strategy.py:246-276
-   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2818-2899
+   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2853-2938
    - src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1189-1477
 
 ### Sequence: Change-Control Revalidation
@@ -2871,6 +2871,13 @@ each entry in `src_components.md`; this list is the set that crosses components.
   by name; a blocked part refuses the borrow. The structure is still rechecked in the owner's Book. Details:
   src_components, ConduitWard and Contracts and Meld Resolution Runtime.
 
+### A cluster carries every change, by index or by spell id
+
+- Since 0.2.8409 (GitHub #599, #610, #607, #582) what a cluster shares by itself follows its members' later versions,
+  binds, blocks and transfers. A cluster shares by SpellIndex, the default, or by spell id, and a save records which
+  (record 6.5.0; a save without it loads by index). A transfer moves or ends an index link with no version lent, and
+  records every link it makes. Details: src_components, ConduitCluster Auto-Sharing and Ownership Transfer.
+
 ### A transfer keeps why each version was borrowed
 
 - Since 0.2.8408 (GitHub #612) a transfer that keeps loans keeps what was borrowed by hand or for a pulled class as
@@ -4044,7 +4051,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
     and :127 (`max_wait_seconds`, 30.0, the default src/melder/aether/aether.py:255 constructs the plane with)
   - src/melder/aether/aetheric_mediator/nested_transaction_joiner.py:116-168 (`NestedTransactionJoiner.join`) and
     src/melder/aether/aetheric_mediator/claim_table.py:426-485 (`ClaimTable.try_extend`)
-  - src/melder/crystallizer/crystal_loader_system/restore_engine.py:1205-1298 (`RestoreEngine._level_factory`: the
+  - src/melder/crystallizer/crystal_loader_system/restore_engine.py:1204-1297 (`RestoreEngine._level_factory`: the
     parallel driver's frame units run on the pool's workers)
   - `tests/component/melder/aether/test_aether_component_frame_doors_plane_claims.py` and
     `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`
@@ -4675,8 +4682,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   - src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py:296-366
     (`CrystalLoaderSystem._held_plane_claim`)
   - src/melder/aether/aether.py:1321-1413 (`Aether._ensure_frame`) and :1596-1673 (`Aether._create_frame`)
-  - src/melder/crystallizer/crystal_loader_system/restore_engine.py:960-1012 and :1130-1203 (both drivers run
-    `aether_configuration` first) and :1603-1694 (`RestoreEngine._replay_aether_configuration`, the refusal)
+  - src/melder/crystallizer/crystal_loader_system/restore_engine.py:960-1012 and :1129-1202 (both drivers run
+    `aether_configuration` first) and :1602-1693 (`RestoreEngine._replay_aether_configuration`, the refusal)
   - src/melder/aether/aetheric_frame/aetheric_frame.py:892-908 (a frozen conflicting posture kept and logged)
   - `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`
     (`test_a_per_frame_record_loads_complete_although_another_thread_births_a_frame_during_it`,
@@ -4689,8 +4696,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   "live_frame_posture_kept_recorded_posture_skipped"}` before the bind, which keeps the live posture and cleans the
   attempted one; the load still completes, as the Aether stage reports a configured root whose recorded payload it
   skipped (`live_aether_already_configured_recorded_payload_skipped`).
-  EVIDENCE: src/melder/crystallizer/crystal_loader_system/restore_engine.py:2179-2231 (`RestoreEngine._posture_frame`)
-  and :1603-1694 (`RestoreEngine._replay_aether_configuration`),
+  EVIDENCE: src/melder/crystallizer/crystal_loader_system/restore_engine.py:2178-2230 (`RestoreEngine._posture_frame`)
+  and :1602-1693 (`RestoreEngine._replay_aether_configuration`),
   src/melder/aether/aetheric_frame/aetheric_frame.py:892-908 (`AethericFrame.bind_frame_configuration`'s conflicting
   branch) and `tests/integration/melder/crystallizer/test_load_plane_claims_integration.py`
   (`test_a_recorded_frame_posture_the_load_cannot_apply_is_reported`).
@@ -5557,8 +5564,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
 ## Promoted Patch Decisions (re-absorbed 2026-08-02)
 
 The four sections below are owner-ruled architecture decisions promoted from completed patch lanes between 2026-07-07
-and 2026-07-12. RecordVersion is "6.4.0" (0.2.8393; "6.3.0" from 0.2.8388; "6.1.0" from 0.2.8384; "6.0.0" from
-0.2.8356), and its readers refuse every major below 5 (0.2.8273).
+and 2026-07-12. RecordVersion is "6.5.0" (0.2.8409; "6.4.0" from 0.2.8393; "6.3.0" from 0.2.8388; "6.1.0" from 0.2.8384;
+"6.0.0" from 0.2.8356), and its readers refuse every major below 5 (0.2.8273).
 
 ### Persistence & Restore Architecture (promoted from patch restore_engine_2026_07_07 + successor lanes, 2026-07-07)
 
@@ -5631,7 +5638,7 @@ the payloads of what hasn't changed; nobody may change a payload, and whoever re
 `<id>.json.gz`; plain files of older versions are still read. The newest is the one with the newest id (of one
 millisecond: by the time inside, then the number), and one that lies in the folder and in the database is read from the
 folder. A damaged newest file stops the start and names itself. `flush_checkpoint()` without an id writes and uploads
-only what isn't written and uploaded yet, so another database gets what is in memory once. The record format is 6.4.0,
+only what isn't written and uploaded yet, so another database gets what is in memory once. The record format is 6.5.0,
 one number for checkpoints, formations, index grafts and emission envelopes; an older version refuses them.
 
 #### Parts of older versions, and lines of saves (0.2.8354, GitHub #510)
@@ -5752,7 +5759,7 @@ honesty, R-A covenant) hold.
   record - the thread-safety law - shipped after); melder-driven remote
   retention is opt-in via the delete lane. Callables-first stands: the
   record stores presence flags, never code.
-- RECORD VERSIONING: RecordVersion ("6.4.0") stamps every durable artifact (cached items, formation records, tap
+- RECORD VERSIONING: RecordVersion ("6.5.0") stamps every durable artifact (cached items, formation records, tap
   envelopes); readers gate on the MAJOR (newer refuses with the upgrade instruction; a major below 5, pre-versioning
   0.0.0 included, refuses with the remedy to record the world again). The twin describe() dict IS the interface: classes
   in, lossless JSON across the boundary.

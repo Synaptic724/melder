@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_loader_system/restore_engine.py",
- "source_sha256": "4f398900affa4c85b84079ad9a30c3aa4d70a3c21f38ef7d2c756daf62dcd7e6",
+ "source_sha256": "4389ff6680e00e12d00a9a141a9dcf9be436901cdc7f999b7cadd74c9ffb69b6",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_loader_system.restore_engine": {
@@ -97,11 +97,11 @@
     "restore"
    ],
    "shape": {
-    "method_count": 66,
+    "method_count": 68,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "9242f6a1ca1ec4bcc7b199905a49bff1244288231385bb83e27c82d7dca24a00",
+   "span_sha256": "29004a8af34217829e112ef19bdfa47a5cd6cfa037822b32155b02b995566bb5",
    "role": "Single-use world restorer: folds a checkpoint chain, preflights it and replays it through the runtime's verbs; a failed replay cleans the units it recorded, newest first.",
    "responsibilities": [
     "fold: oldest-first later-wins with tombstones and custody routing; a whole checkpoint is one window without tombstones; journal-without-payload, possible only in parts of older versions, is an honesty shortfall (0.2.8356)",
@@ -144,7 +144,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "9242f6a1ca1ec4bcc7b199905a49bff1244288231385bb83e27c82d7dca24a00"
+   "semantics_authored_against": "29004a8af34217829e112ef19bdfa47a5cd6cfa037822b32155b02b995566bb5"
   }
  },
  "edges_out": [

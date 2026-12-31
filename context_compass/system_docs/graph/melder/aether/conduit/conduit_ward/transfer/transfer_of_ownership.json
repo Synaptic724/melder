@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py",
- "source_sha256": "d851c48d478511d7e0e240f9d15b4b8dfcb76c81b6fa9c2125412449642badc9",
+ "source_sha256": "e7375d26698b278e0473dcdf05e7df15310cdcf535e158bbede7130a287d8691",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership": {
@@ -26,7 +26,7 @@
    "label": "TransferOfOwnership",
    "kind": "class",
    "file": "src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py",
-   "lineno": 47,
+   "lineno": 48,
    "bases": [
     "Cleanable"
    ],
@@ -40,11 +40,11 @@
     "refuse_while_objects_are_out"
    ],
    "shape": {
-    "method_count": 89,
+    "method_count": 91,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "8b6523ecf5ef8b4fe6ee27b8eec814c73fc7d6d76fdf0d1239dd907423afe6d1",
+   "span_sha256": "75ee7a1e32254648006e912d9cad91f1f55f0b567fabe7e267fea229914aa52f",
    "role": "Control-plane helper that migrates a spell lineage between conduit owners.",
    "responsibilities": [
     "preflights and executes dynamic spell ownership transfer between conduits",
@@ -68,7 +68,8 @@
     "looks up who is concerned before the dependencies move (_find_concerned_conduits) and passes over roots that end meanwhile (0.2.8369, GitHub #545, #546)",
     "moves or ends every loan of the spell, index and parked ones included, refusing a borrower the new owner can't lend to, and lends a cluster's loans from the new owner (0.2.8373, GitHub #552, #557)",
     "moves a cluster's loans to a member new owner in both modes, after the default has ended the loans made by hand (0.2.8375, GitHub #559)",
-    "carries each version's own reasons when it moves an index link (0.2.8408, GitHub #612)"
+    "carries each version's own reasons when it moves an index link (0.2.8408, GitHub #612)",
+    "moves index links with no version lent and records the links it makes (0.2.8409, GitHub #607, #582)"
    ],
    "owns_state": [
     "source_conduit",
@@ -82,7 +83,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "8b6523ecf5ef8b4fe6ee27b8eec814c73fc7d6d76fdf0d1239dd907423afe6d1"
+   "semantics_authored_against": "75ee7a1e32254648006e912d9cad91f1f55f0b567fabe7e267fea229914aa52f"
   }
  },
  "edges_out": [
@@ -126,6 +127,7 @@
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "Any": "typing.Any",
   "Callable": "typing.Callable",
+  "Collection": "typing.Collection",
   "Dict": "typing.Dict",
   "List": "typing.List",
   "Optional": "typing.Optional",

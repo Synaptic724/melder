@@ -2244,6 +2244,24 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: Cluster Sharing Ways And Index Link Transfer Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #599, #610, #607 and #582 (0.2.8409).
+Protects:
+- `tests/component/melder/aether/conduit/test_conduit_component_a_cluster_shares_by_index_or_by_id.py`
+  both ways of sharing (#599, #610).
+- `tests/component/melder/aether/conduit/test_conduit_component_a_transfer_moves_an_index_link.py`
+  index links in a transfer (#607).
+- `tests/integration/melder/crystallizer/test_crystallizer_cluster_sharing_and_recorded_links_integration.py`
+  save and load, and recorded links (#582).
+Key Files (C1):
+- `tests/component/melder/aether/conduit/test_conduit_component_a_cluster_shares_by_index_or_by_id.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_a_transfer_moves_an_index_link.py`
+- `tests/integration/melder/crystallizer/test_crystallizer_cluster_sharing_and_recorded_links_integration.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:

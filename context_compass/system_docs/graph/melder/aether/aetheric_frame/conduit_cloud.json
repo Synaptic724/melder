@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/conduit_cloud.py",
- "source_sha256": "772e2f653fb7bfcc07e14140cf8a5b90656229b1512357561f9c17a742d4beff",
+ "source_sha256": "4b7842a25860df66a5493e6712fb450f5370fe7b2b389deedb8e65a43184185b",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.conduit_cloud": {
@@ -19,7 +19,7 @@
    "label": "ConduitCloud",
    "kind": "class",
    "file": "src/melder/aether/aetheric_frame/conduit_cloud.py",
-   "lineno": 25,
+   "lineno": 27,
    "bases": [
     "Cleanable"
    ],
@@ -53,7 +53,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "8cb25f07dd6cb36165ce54e05dd90d625ec08754df45794023b642b3bb745106",
+   "span_sha256": "3b3659108aa6107e2e909315d6761c0d4f63462088feb2d80e31a21380fbb67f",
    "role": "Frame-scoped registry of named conduits.",
    "responsibilities": [
     "stores conduit name to conduit mappings",
@@ -82,7 +82,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "8cb25f07dd6cb36165ce54e05dd90d625ec08754df45794023b642b3bb745106"
+   "semantics_authored_against": "3b3659108aa6107e2e909315d6761c0d4f63462088feb2d80e31a21380fbb67f"
   }
  },
  "edges_out": [
@@ -152,7 +152,9 @@
   "TracebackType": "types.TracebackType",
   "new_ulid": "melder.utilities.helpers.ulid_factory.new_ulid",
   "ConduitCluster": "melder.aether.conduit.conduit_cluster.ConduitCluster",
+  "BorrowAllWay": "melder.aether.conduit.conduit_ward.contract.borrow_all_way.BorrowAllWay",
   "Policies": "melder.aether.conduit.conduit_ward.policies.policies.Policies",
+  "EnumHelpers": "melder.utilities.helpers.general_helpers.EnumHelpers",
   "ConduitState": "melder.aether.conduit.conduit_state.conduit_state.ConduitState",
   "DevopsIdentity": "melder.aether.aetheric_frame.dev_ops.devops_identity.DevopsIdentity",
   "DevopsInformationRegistry": "melder.aether.aetheric_frame.dev_ops.devops_information_registry.DevopsInformationRegistry",
