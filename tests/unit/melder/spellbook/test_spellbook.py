@@ -398,6 +398,15 @@ class DummySpellIndex:
         """
         return version_id in self._spells_in_index
 
+    def spells_in_index(self):
+        """
+        Purpose:
+            Mirror SpellIndex.spells_in_index: a copy of the member ids, which the Book walks for a borrower.
+        Returns:
+            set: The member ids.
+        """
+        return set(self._spells_in_index)
+
     def _has_spell_unless_cleaned(self, version_id):
         """
         Purpose:

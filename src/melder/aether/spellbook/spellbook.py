@@ -1115,7 +1115,9 @@ class Spellbook(Cleanable):
             for conduit_id, spell_map in self._contracted_spells.items():
                 conduit_spell_ids = set[str]()
                 for spell_index in spell_map.keys():
-                    member_ids = spell_index._spells_in_index
+                    # A locked copy: a lender's cleanup_spell takes no transaction, and may change the index while
+                    # this walks it (GitHub #627).
+                    member_ids = spell_index.spells_in_index()
                     if not member_ids:
                         continue
                     for member_id in member_ids:
@@ -3638,7 +3640,9 @@ class Spellbook(Cleanable):
             lookup_map[spell_key] = spell_index
 
             # Track all known versions for this SpellIndex in the per-conduit version set
-            member_ids = spell_index._spells_in_index
+            # A locked copy: a lender's cleanup_spell takes no transaction, and may change the index while
+            # this walks it (GitHub #627).
+            member_ids = spell_index.spells_in_index()
             if member_ids:
                 for member_id in member_ids:
                     conduit_spell_ids.add(member_id)
@@ -3698,7 +3702,9 @@ class Spellbook(Cleanable):
             # Existence: track every member id of the SpellIndex, matching the active
             # path, so the borrower knows all versions exist.
             conduit_spell_ids = self._contracted_spell_ids[conduit_id]
-            member_ids = spell_index._spells_in_index
+            # A locked copy: a lender's cleanup_spell takes no transaction, and may change the index while
+            # this walks it (GitHub #627).
+            member_ids = spell_index.spells_in_index()
             if member_ids:
                 for member_id in member_ids:
                     conduit_spell_ids.add(member_id)
@@ -3945,7 +3951,9 @@ class Spellbook(Cleanable):
                 # live, drop every member id it carries; once destroyed, only the
                 # removed id remains to clear.
                 if not spell_index._cleaned:
-                    member_ids = spell_index._spells_in_index
+                    # A locked copy: a lender's cleanup_spell takes no transaction, and may change the index while
+                    # this walks it (GitHub #627).
+                    member_ids = spell_index.spells_in_index()
                     if member_ids:
                         for member_id in member_ids:
                             conduit_spell_ids.discard(member_id)

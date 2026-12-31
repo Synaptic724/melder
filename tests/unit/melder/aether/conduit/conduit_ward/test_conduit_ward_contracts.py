@@ -10,6 +10,7 @@ from unittest.mock import MagicMock, patch
 from melder.aether.conduit.conduit_state.conduit_state import ConduitState
 from melder.aether.conduit.conduit_ward.contract.contract import Contract
 from melder.aether.conduit.conduit_ward.conduit_ward import ConduitWard
+from melder.utilities.synchronization.running_checks import RunningChecks
 from melder.aether.conduit.conduit_ward.contract.contract_types.contract_types import ContractTypes
 from melder.aether.conduit.conduit_ward.contract.detail_reason import DetailReason
 from melder.aether.conduit.conduit_ward.permissions.lending_rule import LendingRule
@@ -180,6 +181,10 @@ class FakeSpellbook:
         self._reattach_link_calls: list[str] = []
         self._destroy_detached_calls: list[str] = []
         self._id = "book"
+        # A loan is made while the call is registered with the frame's running checks, and never of a version that is
+        # being cleaned up (GitHub #627).
+        self._aetheric_frame = SimpleNamespace(_running_checks=RunningChecks())
+        self._disposing_spell_ids: set[str] = set()
         # No spell in these Books takes anything through a SpellContract.
         self._spell_system_states = SimpleNamespace(mark_contract_dependents_dirty=lambda **scope: set())
 
@@ -2029,6 +2034,7 @@ def test_link_spell_dependencies_shares_a_dependency_that_has_none_of_its_own(
         spell_name="DepNoChildAttr",
         __name__="DepNoChildAttr",
         _lending_rule_in_force=lambda: None,
+        _cleaned=False,
         _active=True,
         dependencies=[],
         _owner_conduit_id=owner._id,

@@ -829,6 +829,7 @@ def test_add_spell_to_contract_flow(ward):
     
     # Setup Spell
     spell = MagicMock(spec=Spell)
+    spell._cleaned = False
     spell.spell_id = "sha-1"
     spell.spell_index = SpellIndex("sha-1")
     spell._owner_conduit_id = target_conduit._id

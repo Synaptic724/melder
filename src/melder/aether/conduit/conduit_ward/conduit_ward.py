@@ -1,3 +1,4 @@
+import functools
 import inspect
 import threading
 from annotationlib import Format
@@ -7,6 +8,7 @@ from typing import (
     TYPE_CHECKING,
     List,
     Any,
+    Callable,
     Collection,
     Tuple,
     Dict,
@@ -17,6 +19,9 @@ from typing import (
     Optional,
     ClassVar,
     Union,
+    TypeVar,
+    ParamSpec,
+    Concatenate,
 )
 # Melder Imports
 from melder.utilities.synchronization.safeguard import SafeGuard
@@ -54,6 +59,50 @@ def _is_conduit_surface(value: Any) -> bool:
         and hasattr(value, "_id")
         and hasattr(value, "_conduit_ward")
     )
+
+
+LendingArguments = ParamSpec("LendingArguments")
+LendingResult = TypeVar("LendingResult")
+
+
+def _reading_lenders(
+        method: Callable[Concatenate["ConduitWard", LendingArguments], LendingResult],
+) -> Callable[Concatenate["ConduitWard", LendingArguments], LendingResult]:
+    """
+    Run a method of `ConduitWard` that lends versions as a read of its lenders' spells, which a `cleanup_spell` waits
+    for (GitHub #627).
+
+    Purpose:
+        A loan is written on the link and then the borrower is given its copy, and `cleanup_spell` takes no transaction,
+        so the mediator orders nothing against the two. The frame's running checks do: a cleanup lets them end before it
+        takes the version's loans back, and before it takes the version apart.
+
+    Contract:
+        - The call counts as a check of the whole Book for as long as it runs (`RunningChecks.registered`).
+        - A version that a cleanup has marked is lent no more (`ConduitWard._leaves`). A cleanup that marks one later
+          waits for this call, so its take-back finds every loan the call made.
+        - Calls nest, and a cleanup on the calling thread doesn't wait for them.
+
+    Args:
+        method: The lending method.
+
+    Returns:
+        Callable: The method with the same arguments and result, registered for as long as it runs.
+
+    Raises:
+        RuntimeError: From the call, when the ward or its frame is cleaned.
+    """
+
+    @functools.wraps(method)
+    def reading(
+            ward: "ConduitWard", *args: LendingArguments.args, **kwargs: LendingArguments.kwargs,
+    ) -> LendingResult:
+        """Register the call with the frame's running checks, then run it."""
+        ward.check_cleaned()
+        with ward._conduit._spellbook._aetheric_frame._running_checks.registered(whole_book=True):
+            return method(ward, *args, **kwargs)
+
+    return reading
 
 
 # TODO: Ensure that links properly connect to the spell and its dependencies not just the spell itself.
@@ -2149,6 +2198,7 @@ class ConduitWard(Cleanable):
             return own if lower_allowed else None
         return asked
 
+    @_reading_lenders
     def _add_spell_to_contract(
             self,
             *,
@@ -2206,6 +2256,7 @@ class ConduitWard(Cleanable):
             RuntimeError: If the Conduit is cleaned.
             RuntimeError: If this conduit is `block_all`, or the lender blocks the spell.
             RuntimeError: If no contract exists with the target conduit (link required first).
+            RuntimeError: If the lender is cleaning the spell up (GitHub #627).
             RuntimeError: If the spell is already contracted with the same permissions.
             RuntimeError: If the contracted spell binding key collides with existing bindings,
                 including dependency collisions when link_dependencies is True.
@@ -2234,6 +2285,13 @@ class ConduitWard(Cleanable):
             raise RuntimeError(
                 f"No contract found for conduit ID '{conduit_id}'. "
                 f"Please link to this conduit prior to spell contract initiation."
+            )
+
+        if self._leaves(conduit._spellbook, spell):
+            # A loan made now would outlive the cleanup that takes the others back (GitHub #627).
+            raise RuntimeError(
+                f"Spell '{spell_id}' is being cleaned up by its conduit '{conduit_id}', so it can't be lent. Borrow "
+                f"another version, or its index, which lends the versions that stay."
             )
 
         # If this spell already belongs to an index-link on this contract, its
@@ -2413,6 +2471,7 @@ class ConduitWard(Cleanable):
                 raise
         return True
 
+    @_reading_lenders
     def _add_index_to_contract(
             self,
             *,
@@ -2463,6 +2522,9 @@ class ConduitWard(Cleanable):
             RuntimeError: If no contract exists with the conduit, the index is not an
                 active owned index of the conduit, or, outside a move, its active
                 version fails eligibility.
+
+        A version that the lender is cleaning up is left out; an index whose active version is one is refused,
+        as an index that is gone (GitHub #627).
         """
         self.check_cleaned()
         self._refuse_borrowing_when_closed()
@@ -2488,7 +2550,8 @@ class ConduitWard(Cleanable):
         # The index's current active member must be an owned, eligible spell of the
         # owner conduit. Reuse the spell eligibility on the index's selected spell.
         active_spell = conduit._spellbook.spells.get(index)
-        if active_spell is None:
+        # An active version that is being cleaned up is its index's last one: the index goes with it (GitHub #627).
+        if active_spell is None or self._leaves(conduit._spellbook, active_spell):
             self._logger.error(
                 f"add_index_to_contract: index {index.id} not an active owned index of {conduit_id}",
                 method_name="_add_index_to_contract",
@@ -2850,6 +2913,7 @@ class ConduitWard(Cleanable):
             crystal = crystallizer.create_contract_crystal(contract)
         crystallizer.emit(crystal)
 
+    @_reading_lenders
     def _emit_index_notch(
             self,
             index: SpellIndex,
@@ -3048,7 +3112,8 @@ class ConduitWard(Cleanable):
         Issue ONE per-member spell contract for an index-link: create a spell Detail
         of `permission` on the owner side of `contract`, and populate the borrower's
         contracted copy -- active if the member is the index's selected spell, parked
-        otherwise (`member_spell._active`). No-op if the member is already detailed.
+        otherwise (`member_spell._active`). No-op if the member is already detailed, or its owner is cleaning it up
+        (GitHub #627).
 
         The owner side is passed explicitly (`owner_ward`) because this runs from both
         the borrower-initiated link path and the owner-driven emission path.
@@ -3070,6 +3135,8 @@ class ConduitWard(Cleanable):
             releasing it. (cross_object_lock_gaps, 0.2.8231)
         """
         self.check_cleaned()
+        if self._leaves(owner_ward._conduit._spellbook, member_spell):
+            return
         detail = self._create_detail(
             member_spell, permission, ContractTypes.received, reason=reason, root_spell_id=root_spell_id,
         )
@@ -3117,6 +3184,7 @@ class ConduitWard(Cleanable):
         if borrower is not None and borrower._spellbook is not None:
             borrower._spellbook._remove_contracted_spell(member_id, owner_ward._conduit._id)
 
+    @_reading_lenders
     def _emit_index_member_added(self, index: SpellIndex, member_id: str) -> None:
         """
         Internal
@@ -3342,6 +3410,27 @@ class ConduitWard(Cleanable):
             return False
         return rule is LendingRule.whitelisted or self._policy != Policies.block_all
 
+    @staticmethod
+    def _leaves(owner_book: Spellbook, spell: Spell) -> bool:
+        """
+        Internal
+
+        Tell whether a version is gone, or a `cleanup_spell` is taking it away, so that no new loan of it is made
+        (GitHub #627).
+
+        Args:
+            owner_book: The Book that owns the version.
+            spell: The version.
+
+        Returns:
+            bool: True for a cleaned spell, and for one whose owner is cleaning it up (`_disposing_spell_ids`).
+
+        Threading:
+            A method under `_reading_lenders` can trust a False answer for as long as it runs: a cleanup that marks the
+            version later waits for it before it takes a loan back or takes the version apart.
+        """
+        return spell._cleaned or spell.spell_id in owner_book._disposing_spell_ids
+
     def _give_copy(self, book: Spellbook, spell: Spell) -> None:
         """
         Internal
@@ -3520,6 +3609,7 @@ class ConduitWard(Cleanable):
                             )
         return refused
 
+    @_reading_lenders
     def _lend_what_is_owed(self, spells: Collection[Spell]) -> None:
         """
         Internal
@@ -3538,8 +3628,12 @@ class ConduitWard(Cleanable):
 
         Threading:
             Outside this ward's lock for borrowers of all, as a late bind lends.
+
+        A version that this conduit is cleaning up is left out (GitHub #627).
         """
         borrowers_of_all = False
+        book = self._conduit._spellbook
+        spells = [spell for spell in spells if not self._leaves(book, spell)]
         for spell in spells:
             borrowers_of_all = self._lend_to_index_borrowers(spell.spell_index.id, spell) or borrowers_of_all
         refused = self._lend_to_borrowers_of_all(spells) if borrowers_of_all else []
@@ -3580,6 +3674,7 @@ class ConduitWard(Cleanable):
         """
         return bool(index_detail.sources) and all(BorrowAllWay.is_mark(reason) for reason in index_detail.sources)
 
+    @_reading_lenders
     def _borrow_all(
             self,
             way: BorrowAllWay,
@@ -3749,7 +3844,8 @@ class ConduitWard(Cleanable):
         """
         Internal
 
-        Every version that this ward's conduit owns, active or parked, as borrow all lists them (#565).
+        Every version that this ward's conduit owns, active or parked, as borrow all lists them (#565). One that is
+        being cleaned up is left out, so that it never stands for its index (GitHub #627).
 
         Returns:
             List[Spell]: A copy.
@@ -3761,8 +3857,10 @@ class ConduitWard(Cleanable):
         spellbook = self._conduit._spellbook
         with spellbook._lock:
             active = list(spellbook._spells.values())
-        return active + list(spellbook._inactive_spells.values())
+        versions = active + list(spellbook._inactive_spells.values())
+        return [spell for spell in versions if not self._leaves(spellbook, spell)]
 
+    @_reading_lenders
     def _lend_to_borrowers_of_all(self, spells: Collection[Spell]) -> List[str]:
         """
         Internal
@@ -3783,9 +3881,13 @@ class ConduitWard(Cleanable):
         Threading:
             The borrowers are listed under this ward's lock, then each one borrows under its own ward lock and the
             contract lock, so that a stop or a link's end beside this leaves nothing behind.
+
+        A version that this conduit is cleaning up is left out (GitHub #627).
         """
         self.check_cleaned()
         # A switch on cluster spells takes only those, so the others are left out before any member is visited (#599).
+        book = self._conduit._spellbook
+        spells = [spell for spell in spells if not self._leaves(book, spell)]
         cluster_spells = [spell for spell in spells if self._is_cluster_spell(spell)]
         borrowers = []
         with self._lock:
@@ -3818,6 +3920,7 @@ class ConduitWard(Cleanable):
                     borrower_ward._conduit._spellbook._judge_loans()
         return refused
 
+    @_reading_lenders
     def _lend_moved_to_borrowers_of_all(self, index: SpellIndex, dependencies: Collection[str]) -> None:
         """
         Internal
@@ -4122,7 +4225,11 @@ class ConduitWard(Cleanable):
         Threading:
             Holds this ward's lock while it writes the Detail (under the contract lock too) and the copy, so that a
             stop or a sever, which need that lock, see both or neither.
+
+        A version that the lender is cleaning up isn't lent (GitHub #627).
         """
+        if self._leaves(lender_ward._conduit._spellbook, spell):
+            return
         lender_id = lender_ward._conduit._id
         with self._lock:
             if self._cleaned:
@@ -4746,6 +4853,7 @@ class ConduitWard(Cleanable):
                 return True
         return False
 
+    @_reading_lenders
     def _share_all(self, lender_conduit: Conduit, cluster_name: str, way: BorrowAllWay) -> List[str]:
         """
         Internal
@@ -4780,6 +4888,7 @@ class ConduitWard(Cleanable):
         self._switch_cluster_on(contract, lender_ward, cluster_name, ClusterSwitch(way))
         return self._lend_all_under_switch(contract, lender_ward, cluster_name, lender_ward._owned_versions(), way)
 
+    @_reading_lenders
     def _share_cluster_spells(
             self, lender_conduit: Conduit, cluster_name: str, way: BorrowAllWay, bring_parts: bool,
     ) -> List[str]:
@@ -4870,6 +4979,7 @@ class ConduitWard(Cleanable):
         self._emit_contract_record(contract)
         return refused
 
+    @_reading_lenders
     def _lend_shared_index(
             self, owner_conduit: Conduit, index: SpellIndex, root_spell_id: str, *, moving: Collection[str] = (),
     ) -> None:
@@ -4893,6 +5003,8 @@ class ConduitWard(Cleanable):
 
         Raises:
             RuntimeError: When the Book refuses a copy.
+
+        An index whose last version the lender is cleaning up is left out (GitHub #627).
         """
         self.check_cleaned()
         contract = self._find_contract(owner_conduit)
@@ -4901,6 +5013,10 @@ class ConduitWard(Cleanable):
         owner_ward = owner_conduit._conduit_ward
         owner_book = owner_conduit._spellbook
         active = owner_book.spells.get(index)
+        versions = [owner_book._get_owned_spell(member_id) for member_id in index.spells_in_index()]
+        if all(version is None or self._leaves(owner_book, version) for version in versions):
+            # The index's last version is being cleaned up, and the index goes with it (GitHub #627).
+            return
         permission = Permissions.create if active is None else Permissions.for_lending(active.permissions)
         with self._lock:
             if self._cleaned:
@@ -4969,6 +5085,7 @@ class ConduitWard(Cleanable):
             lent = {(contract._id, version) for version in index.spells_in_index()}
         self._remove_root_from_contracts(root_spell_id=mark, conduit=owner_conduit, only_shares=lent)
 
+    @_reading_lenders
     def _lend_switched_index(
             self, lender_conduit: Conduit, cluster_name: str, index: SpellIndex, way: BorrowAllWay, *,
             cluster_spells_only: bool, bring_parts: bool, moving: Collection[str] = (),
@@ -5002,7 +5119,10 @@ class ConduitWard(Cleanable):
                 way, cluster_spells_only=cluster_spells_only, bring_parts=bring_parts,
             ))
         book = lender_conduit._spellbook
-        versions = [spell for spell in map(book._get_owned_spell, index.spells_in_index()) if spell is not None]
+        versions = [
+            spell for spell in map(book._get_owned_spell, index.spells_in_index())
+            if spell is not None and not self._leaves(book, spell)
+        ]
         refused = self._lend_all_under_switch(contract, lender_ward, cluster_name, versions, way)
         for version in versions:
             if version.spell_id not in moving:
@@ -5418,7 +5538,7 @@ class ConduitWard(Cleanable):
             dep_spell = (
                 owner_conduit._spellbook._find_spell(dep_index) if dep_index is not None else None
             )
-            if dep_spell is None:
+            if dep_spell is None or self._leaves(owner_conduit._spellbook, dep_spell):
                 raise RuntimeError(f"Dependency '{dep_id}' not found in owner conduit '{owner_conduit._id}'.")
 
             dep_permissions = self._get_spell_permissions(dep_spell)
