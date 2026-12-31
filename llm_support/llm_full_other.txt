@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: ea50f2761b7b9e73871e2fa17c4dfb122e6336cd2a46f38d6cfd3690ef710d88
+SOURCE FINGERPRINT: ece2b1f8058f76f0a0fae8cfc954e317fd1733f8d86d2aafc0de543303907c00
 FILE COUNT: 447
 
 ================================================================================
@@ -86134,10 +86134,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 452b33ebd9936f83c2cd0dbcedef2fad1413054f7f6ba6a357616b2a73c555e2
+CONTENT SHA256: a6c53368125fcf583a60e5effea01990076b3f10f9d5bc7036fac8539a7ca446
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8404
+# Melder 0.2.8405
 
 **Unreleased**
 
@@ -86163,7 +86163,8 @@ cloud.add_conduit_to_cluster(agent, "crew")    # ValueError when "crew" has a le
   lent, the link counted as empty and was cut, and the borrower never got the next one.
 - **A borrowed index keeps its version** when a cluster takes back its own loan of it, or a root that pulled it is
   released (GitHub issue #605). Until now a meld by the index id then raised `KeyError`. Unlinking the index still
-  releases its versions.
+  releases its versions. Only what the link itself hands over stays: a `read` version that an index lists under a
+  `create` link goes with the borrow that brought it (GitHub issue #609).
 
 ## A room is live, and needs no refresh
 
@@ -87635,7 +87636,7 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy` and `ValidateTransactionStrategy`
 joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8404.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8405.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

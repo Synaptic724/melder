@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: e40418de583c4b87c879a593c6026225562aa1b9a3c1cce7017ae7da96d0da48
-FILE COUNT: 1396
+SOURCE FINGERPRINT: b1d5b07f1adcaa6b8d77d3d8f3597fb112aff6410e2579615cf3feb05b7b77a4
+FILE COUNT: 1398
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -14037,6 +14037,338 @@ def test_a_definition_with_a_default_is_not_named_as_missing(runtime_book: Spell
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_definition_only_input_is_refused_clearly.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_join_is_one_change.py
+CONTENT SHA256: 0b1e99fa79e0db2c3797f7fbaf89708256419090b0a25d447fee9af1ad29bb47
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component tests: a join adds the conduit to its cluster inside its own change (GitHub #591, #611).
+
+So an election or an unelection that meets a join ends right, a join that isn't admitted leaves the cluster as it was,
+and a conduit that is cleaned up while its join waits never becomes a member.
+"""
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+from functools import partial
+from itertools import combinations
+from typing import List, Optional, Tuple
+
+import pytest
+
+from melder.aether.aetheric_frame.conduit_cloud import ConduitCloud
+from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_mediator import (
+    TransactionMediator,
+)
+from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_request.transaction_request import (
+    ChangeTransactionType,
+)
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.conduit_cluster import ConduitCluster
+from melder.aether.conduit.creations.cluster_creations import ClusterCreations
+from tests._threads_beside_changes_support import Threads, ends_at, new_book, reset_aether, wait_until
+
+
+class Shared:
+    """What the leader of `team` binds, one for the cluster."""
+
+
+class Own:
+    """What `joiner` binds, one for the cluster."""
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Give each test a fresh Aether."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+def root(name: str, *binds: Tuple[type, str]) -> Conduit:
+    """
+    Conjure a dynamic root of one frame with a Book of its own.
+
+    Args:
+        name: The root's name.
+        *binds: Each class with its existence, bound readable by everybody.
+
+    Returns:
+        Conduit: The root.
+    """
+    book = new_book("one_change", disposal=["close"])
+    for thing, existence in binds:
+        book.bind(spell=thing, existence=existence, permissions="create")
+    return book.conjure(dynamic=True, name=name)
+
+
+class Team:
+    """
+    Cluster "team" of `boss`, `member` and `third`, and `joiner`, which is linked to them and not in it.
+
+    Contract:
+        - Every pair of the four is linked by the program, so a default cluster can share between them.
+        - `boss` binds `Shared` and `joiner` binds `Own`, both one for the cluster.
+    """
+
+    def __init__(self, kind: str = "default", *, elect: bool = True) -> None:
+        """
+        Make the cluster and, unless told not to, elect `boss`.
+
+        Args:
+            kind: "default", or "sharing" for a cluster that shares everything.
+            elect: Whether `boss` leads from the start.
+        """
+        self.boss: Conduit = root("boss", (Shared, "unique_per_conduit_cluster"))
+        self.member: Conduit = root("member")
+        self.third: Conduit = root("third")
+        self.joiner: Conduit = root("joiner", (Own, "unique_per_conduit_cluster"))
+        for one, other in combinations((self.boss, self.member, self.third, self.joiner), 2):
+            one.link(other)
+        self.cloud: ConduitCloud = self.boss.get_conduit_cloud()
+        self.cloud.create_cluster("team", share_everything=kind == "sharing")
+        for conduit in (self.boss, self.member, self.third):
+            self.cloud.add_conduit_to_cluster(conduit, "team")
+        self.cluster: ConduitCluster = self.cloud.get_cluster("team")
+        if elect:
+            self.cluster.elect_leader(self.boss.id)
+
+    def newcomer(self, name: str) -> Conduit:
+        """
+        Conjure another root that is linked to the three members and in no cluster.
+
+        Args:
+            name: The new root's name.
+
+        Returns:
+            Conduit: The root.
+        """
+        conduit = root(name)
+        for member in (self.boss, self.member, self.third):
+            member.link(conduit)
+        return conduit
+
+    def join(self, conduit: Optional[Conduit] = None) -> None:
+        """
+        Let a conduit join the cluster.
+
+        Args:
+            conduit: Who joins; `joiner` when None.
+        """
+        self.cloud.add_conduit_to_cluster(self.joiner if conduit is None else conduit, "team")
+
+    def short_wait(self) -> None:
+        """Let a change give up on a claim after 0.2 s, in the whole frame."""
+        self.boss._get_required_transaction_mediator().configure(max_transaction_wait_time_in_seconds=0.2)
+
+    @contextmanager
+    def member_busy(self) -> Iterator[None]:
+        """Keep `member` in a change of its own, on another thread, until the block ends."""
+        held, done = threading.Event(), threading.Event()
+
+        def hold() -> None:
+            """Stay inside a link change over `member` and `third`."""
+            with self.member.transaction("link", conduits=[self.member, self.third]):
+                held.set()
+                assert done.wait(15)
+
+        with Threads() as threads:
+            threads.start(hold, "the other change")
+            assert held.wait(10)
+            try:
+                yield
+            finally:
+                done.set()
+
+
+def hold_first_call(
+        monkeypatch: pytest.MonkeyPatch, kind: type, method: str,
+) -> Tuple[threading.Event, threading.Event]:
+    """
+    Hold the first call of one method until the test lets it go.
+
+    Args:
+        monkeypatch: Puts the real method back after the test.
+        kind: The class that has the method.
+        method: The method's name.
+
+    Returns:
+        Tuple[threading.Event, threading.Event]: Set when the call is reached; the test sets the second to go on.
+    """
+    reached, release = threading.Event(), threading.Event()
+    original = getattr(kind, method)
+
+    def held(*arguments: object, **options: object) -> object:
+        """Wait at the first call, then run the real method."""
+        if not reached.is_set():
+            reached.set()
+            assert release.wait(10)
+        return original(*arguments, **options)
+
+    monkeypatch.setattr(kind, method, held)
+    return reached, release
+
+
+def asked_to_join(monkeypatch: pytest.MonkeyPatch) -> List[str]:
+    """
+    Write down each join that asks for its change, before it can wait for a claim.
+
+    Args:
+        monkeypatch: Puts the real method back after the test.
+
+    Returns:
+        List[str]: The name of the thread of each such ask, in order.
+    """
+    asked: List[str] = []
+    start = TransactionMediator.start_transaction
+
+    def noted(mediator: TransactionMediator, **values: object) -> object:
+        """Note a join, then ask for real."""
+        if values["transaction_type"] is ChangeTransactionType.CLUSTER_JOIN:
+            asked.append(threading.current_thread().name)
+        return start(mediator, **values)
+
+    monkeypatch.setattr(TransactionMediator, "start_transaction", noted)
+    return asked
+
+
+@pytest.mark.parametrize("joining", [1, 3], ids=["one join", "three joins"])
+def test_an_election_beside_a_join_ends_with_everybody_on_the_store(
+        monkeypatch: pytest.MonkeyPatch, joining: int,
+) -> None:
+    """A join that comes while the election walks waits for it, instead of breaking the walk (GitHub #591)."""
+    team = Team(elect=False)
+    joiners = [team.joiner, *(team.newcomer(f"joiner-{number}") for number in range(joining - 1))]
+    walking, go = hold_first_call(monkeypatch, ClusterCreations, "bind")
+    asked = asked_to_join(monkeypatch)
+
+    with Threads() as threads:
+        threads.start(partial(team.cluster.elect_leader, team.boss.id), "the election")
+        assert walking.wait(10)
+        for joiner in joiners:
+            threads.start(partial(team.join, joiner), f"join of {joiner.name}")
+        wait_until(lambda: len(asked) == joining, "every join asked for its change")
+        go.set()
+
+    shared = team.boss.meld(Shared)
+    assert all(conduit.meld(Shared) is shared for conduit in (team.member, team.third, *joiners))
+    assert team.cluster.master_conduit_id == team.boss.id
+
+
+@pytest.mark.parametrize("joining", [1, 3], ids=["one join", "three joins"])
+def test_an_unelection_beside_a_join_leaves_nobody_on_the_store(
+        monkeypatch: pytest.MonkeyPatch, joining: int,
+) -> None:
+    """A join that comes while the unelection walks waits for it, and nobody stays on the store (GitHub #591)."""
+    team = Team()
+    joiners = [team.joiner, *(team.newcomer(f"joiner-{number}") for number in range(joining - 1))]
+    walking, go = hold_first_call(monkeypatch, ClusterCreations, "unbind_from")
+    asked = asked_to_join(monkeypatch)
+
+    with Threads() as threads:
+        threads.start(team.cluster.unelect_leader, "the unelection")
+        assert walking.wait(10)
+        for joiner in joiners:
+            threads.start(partial(team.join, joiner), f"join of {joiner.name}")
+        wait_until(lambda: len(asked) == joining, "every join asked for its change")
+        go.set()
+
+    assert team.cluster.master_conduit_id is None
+    for conduit in (team.boss, team.member, team.third, *joiners):
+        assert conduit.id in team.cluster.get_members()
+        with pytest.raises(RuntimeError, match="no elected cluster leader"):
+            conduit.meld(Shared)
+
+
+@pytest.mark.parametrize("kind", ["default", "sharing"])
+def test_a_join_that_is_not_admitted_leaves_the_cluster_as_it_was(kind: str) -> None:
+    """A busy member makes the join give up. The conduit is in no cluster and can join again (GitHub #611)."""
+    team = Team(kind)
+    team.short_wait()
+
+    with team.member_busy():
+        with pytest.raises(RuntimeError, match="Timed out waiting for blocked scopes"):
+            team.join()
+
+    assert team.joiner.id not in team.cluster.get_members()
+    assert team.cloud.get_clusters_for_conduit(team.joiner.id) == []
+    with pytest.raises(KeyError, match="No spell found"):
+        team.joiner.meld(Shared)
+    team.join()
+    assert team.joiner.meld(Shared) is team.boss.meld(Shared)
+
+
+def test_a_refused_join_gets_no_store_from_a_later_election() -> None:
+    """A conduit whose join was refused is not bound when the cluster elects again (GitHub #611)."""
+    team = Team()
+    team.short_wait()
+    with team.member_busy():
+        with pytest.raises(RuntimeError, match="Timed out waiting for blocked scopes"):
+            team.join()
+
+    team.cluster.unelect_leader()
+    team.cluster.elect_leader(team.boss.id)
+
+    with pytest.raises(RuntimeError, match="no elected cluster leader"):
+        team.joiner.meld(Own)
+
+
+@pytest.mark.parametrize("kind", ["default", "sharing"])
+def test_a_join_that_waits_is_no_member_until_it_is_admitted(monkeypatch: pytest.MonkeyPatch, kind: str) -> None:
+    """The newcomer shows as a member once its change is admitted, and a second join is refused meanwhile."""
+    team = Team(kind)
+    asked = asked_to_join(monkeypatch)
+
+    with Threads() as threads:
+        with team.member_busy():
+            threads.start(team.join, "the join")
+            wait_until(lambda: len(asked) == 1, "the join asked for its change")
+            assert team.joiner.id not in team.cluster.get_members()
+            assert team.cloud.get_clusters_for_conduit(team.joiner.id) == []
+            with pytest.raises(ValueError, match="already in cluster 'team'"):
+                team.join()
+
+    assert team.joiner.id in team.cluster.get_members()
+    assert team.joiner.meld(Shared) is team.boss.meld(Shared)
+
+
+def test_a_switch_to_block_all_is_refused_while_a_sharing_join_waits(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The join counts as a membership while it waits, so the policy can't be switched under it (GitHub #422)."""
+    team = Team("sharing")
+    unlinked = root("unlinked")
+    asked = asked_to_join(monkeypatch)
+
+    with Threads() as threads:
+        with team.member_busy():
+            threads.start(partial(team.join, unlinked), "the join")
+            wait_until(lambda: len(asked) == 1, "the join asked for its change")
+            with pytest.raises(RuntimeError, match="is in a cluster"):
+                unlinked.set_new_policy("block_all")
+
+    assert unlinked.id in team.cluster.get_members()
+
+
+@pytest.mark.parametrize("kind", ["default", "sharing"])
+def test_a_conduit_cleaned_up_while_its_join_waits_never_joins(
+        monkeypatch: pytest.MonkeyPatch, kind: str,
+) -> None:
+    """The cluster never lists it, so later elections and unelections still work (GitHub #591, #611)."""
+    team = Team(kind)
+    joiner_id = team.joiner.id
+    ended = ends_at(monkeypatch, TransactionMediator, "start_transaction", "handle_join", team.joiner)
+
+    with pytest.raises(RuntimeError, match="already been cleaned"):
+        team.join()
+
+    assert ended == ["joiner"]
+    assert joiner_id not in team.cluster.get_members()
+    team.cluster.unelect_leader()
+    team.cluster.elect_leader(team.boss.id)
+    assert team.member.meld(Shared) is team.boss.meld(Shared)
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_join_is_one_change.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_lender_blocks_and_whitelists.py
 CONTENT SHA256: d942b1d1290913275f5776bc92193f7b80ab8be29663dadd2d26452d26426a0c
 SOURCE ENCODING: utf-8
@@ -18666,6 +18998,220 @@ def test_after_the_refusal_the_pool_and_the_root_work_as_before(root: Conduit) -
     root.cleanup()
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_an_ended_child_opens_nothing.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_an_index_link_keeps_only_what_it_hands_over.py
+CONTENT SHA256: ac0c0ebf6bec6bbbafd1e9c6fa778ace776999dbd22f7a8de5d2f2ded9ac0aa0
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component tests: an index link keeps only the versions that it would hand over (GitHub #609).
+
+A borrower holds a SpellIndex link that asks `create`, and the lender's active version allows only `read`, so the link
+hands that version over to nobody. Another reason brings it (a pulled class, a cluster that shares everything, borrow
+all). When that reason goes, or its borrow is refused half way, the version goes with it, and the borrower's meld by
+the index raises `KeyError` again. The version that the link did hand over stays.
+"""
+from collections.abc import Iterator
+from typing import Any, Callable, Dict, List, Optional
+
+import pytest
+
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.conduit_ward.conduit_ward import Policies
+from melder.aether.spellbook.bind.spell_index import SpellIndex
+from tests._linked_roots_support import World, spell_id_of
+from tests._threads_beside_changes_support import reset_aether
+
+
+class LentIndex:
+    """
+    A lender whose `Gear` got a `read` version after a borrower took the index with `create`.
+
+    Contract:
+        - `first` is version 1, bound `create` and handed over at the link; `second` is version 2, bound `read` and
+          active since the lender's notch, which the link hands over to nobody.
+        - `Machine` takes a `Gear` and a `Bolt`.
+        - The borrower is linked to the lender and holds the index link.
+    """
+
+    def __init__(self, frame: str, *, bolt_permissions: str = "create", policy: Optional[Policies] = None) -> None:
+        """
+        Make the two roots, borrow the index and notch the lender to the `read` version.
+
+        Args:
+            frame: The world's frame name.
+            bolt_permissions: The permission the lender's `Bolt` is bound with.
+            policy: The lender's link policy, set before the link.
+        """
+        self.world: World = World(frame)
+        gear = self.world.make("Gear", version=1)
+        bolt = self.world.make("Bolt")
+
+        def __init__(made: Any, gear: gear, bolt: bolt) -> None:
+            """Take both parts by their type."""
+
+        machine = type("Machine", (), {"__module__": __name__, "__qualname__": "Machine", "__init__": __init__,
+                                       "frame": frame})
+        self.owner: Conduit = self.world.root(
+            "owner",
+            {"spell": gear, "existence": "unique", "permissions": "create"},
+            {"spell": bolt, "existence": "unique", "permissions": bolt_permissions},
+            {"spell": machine, "existence": "unique", "permissions": "create"},
+        )
+        if policy is not None:
+            self.owner.set_new_policy(policy)
+        self.borrower: Conduit = self.world.root("borrower")
+        self.borrower.link(self.owner)
+        self.first: str = spell_id_of(self.owner, "Gear")
+        self.index: SpellIndex = self.owner.get_spell_by_spell_id(self.first).spell_index
+        self.borrower.add_index_to_contract(index=self.index, conduit=self.owner, permissions="create")
+        self.second: str = self.owner.bind_inactive(
+            spell=self.world.make("Gear", version=2), spell_index=self.index, existence="unique", permissions="read",
+        )
+        self.owner.notch_spell(spell_index=self.index, spell_id=self.second)
+
+    def on_loan(self) -> List[int]:
+        """Return the versions of `Gear` that the borrower has on loan, parked ones too."""
+        listing = self.borrower.get_all_spells_in_contracts(validate=False) or {}
+        return sorted(
+            spell.spell.version for _, spell in listing.get(self.owner.id, []) if spell.spell.__name__ == "Gear"
+        )
+
+    def borrow(self, name: str, **options: Any) -> None:
+        """
+        Borrow one of the lender's classes by its spell_id, asking `create` unless the options say otherwise.
+
+        Args:
+            name: The class's name.
+            **options: Handed on to `add_spell_to_contract`.
+        """
+        options.setdefault("permissions", "create")
+        with self.borrower.transaction("link", conduits=[self.borrower, self.owner]):
+            self.borrower.add_spell_to_contract(spell_id=spell_id_of(self.owner, name), conduit=self.owner, **options)
+
+    def release(self, name: str) -> None:
+        """
+        Release the root of an earlier borrow.
+
+        Args:
+            name: The class that was borrowed.
+        """
+        with self.borrower.transaction("link", conduits=[self.borrower, self.owner]):
+            self.borrower.remove_root_from_contracts(root_spell_id=spell_id_of(self.owner, name))
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Give each test a fresh Aether."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+def a_released_class(lent: LentIndex) -> None:
+    """Borrow `Machine`, which brings the `read` version, and release it."""
+    lent.borrow("Machine")
+    lent.release("Machine")
+
+
+def a_borrow_refused_half_way(lent: LentIndex) -> None:
+    """Hold `Bolt` for reading, then borrow `Machine` with its parts asking `create`: refused after `Gear` came."""
+    lent.borrow("Bolt", permissions="read")
+    with pytest.raises(RuntimeError):
+        lent.borrow("Machine", link_dependencies=True)
+
+
+def a_cluster_that_is_left(lent: LentIndex) -> None:
+    """Join a cluster that shares everything, which brings the `read` version, and leave it."""
+    cloud = lent.borrower.get_conduit_cloud()
+    cloud.create_cluster("squad", share_everything=True)
+    for member in (lent.owner, lent.borrower):
+        cloud.add_conduit_to_cluster(member, "squad")
+    cloud.remove_conduit_from_cluster(lent.borrower, "squad")
+
+
+def a_cluster_that_is_deleted(lent: LentIndex) -> None:
+    """Join a cluster that shares everything, and delete it."""
+    cloud = lent.borrower.get_conduit_cloud()
+    cloud.create_cluster("squad", share_everything=True)
+    for member in (lent.owner, lent.borrower):
+        cloud.add_conduit_to_cluster(member, "squad")
+    cloud.delete_cluster("squad")
+
+
+def borrow_all_by_index_then_stop(lent: LentIndex) -> None:
+    """Borrow all by SpellIndex, which brings the `read` version, and stop."""
+    lent.borrower.borrow_all_indexes(conduit=lent.owner)
+    lent.borrower.stop_borrowing_all(conduit=lent.owner)
+
+
+def borrow_all_by_spell_id_then_stop(lent: LentIndex) -> None:
+    """Borrow all by spell id, which brings the `read` version, and stop."""
+    lent.borrower.borrow_all_spell_ids(conduit=lent.owner)
+    lent.borrower.stop_borrowing_all(conduit=lent.owner)
+
+
+ENDINGS: Dict[str, Callable[[LentIndex], None]] = {
+    "released class": a_released_class,
+    "borrow refused half way": a_borrow_refused_half_way,
+    "cluster left": a_cluster_that_is_left,
+    "cluster deleted": a_cluster_that_is_deleted,
+    "borrow all by index stopped": borrow_all_by_index_then_stop,
+    "borrow all by spell id stopped": borrow_all_by_spell_id_then_stop,
+}
+
+
+@pytest.mark.parametrize("ending", sorted(ENDINGS))
+def test_a_version_the_link_never_handed_over_goes_with_its_other_reason(ending: str) -> None:
+    """Only the version the link handed over stays, and the meld by the index raises `KeyError` as before."""
+    lent = LentIndex(f"never-handed-{ending}".replace(" ", "-"))
+
+    ENDINGS[ending](lent)
+
+    assert lent.on_loan() == [1]
+    with pytest.raises(KeyError):
+        lent.borrower.meld(spell_index_id=lent.index.id)
+
+
+def test_a_refused_index_link_leaves_no_part_behind_that_another_link_never_handed_over() -> None:
+    """A second index link whose parts are refused half way takes back the `read` version it had brought."""
+    lent = LentIndex("refused-index-link", bolt_permissions="block")
+    machine_index = lent.owner.get_spell_by_spell_id(spell_id_of(lent.owner, "Machine")).spell_index
+
+    with pytest.raises(RuntimeError):
+        lent.borrower.add_index_to_contract(index=machine_index, conduit=lent.owner, permissions="create")
+
+    assert lent.on_loan() == [1]
+    with pytest.raises(KeyError):
+        lent.borrower.meld(spell_index_id=lent.index.id)
+
+
+def test_a_lender_that_whitelists_all_keeps_the_version_its_link_hands_over() -> None:
+    """Under `whitelist_all` the link hands `read` versions over too, so the version stays after a release."""
+    lent = LentIndex("whitelist-all", policy=Policies.whitelist_all)
+
+    a_released_class(lent)
+
+    assert lent.on_loan() == [1, 2]
+    assert lent.borrower.meld(spell_index_id=lent.index.id) is lent.owner.meld(spell_index_id=lent.index.id)
+
+
+def test_a_version_blocked_after_it_was_lent_stays_on_loan_when_another_reason_goes() -> None:
+    """A block said later holds the loan back; releasing a pulled class doesn't take what the link handed over."""
+    lent = LentIndex("blocked-later")
+    lent.owner.notch_spell(spell_index=lent.index, spell_id=lent.first)
+    lent.borrow("Machine")
+    lent.owner.block_spells(spell_ids=[lent.first])
+
+    lent.release("Machine")
+
+    with pytest.raises(KeyError, match="on loan here, but its lender blocks it"):
+        lent.borrower.meld(spell_index_id=lent.index.id)
+    lent.owner.unblock_spells(spell_ids=[lent.first])
+    assert lent.borrower.meld(spell_index_id=lent.index.id) is lent.owner.meld(spell_index_id=lent.index.id)
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_an_index_link_keeps_only_what_it_hands_over.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_an_open_contract_is_a_missing_input.py

@@ -2498,6 +2498,9 @@ class ConduitWard(Cleanable):
                 reason=reason,
                 # A hand link's own reason, which keeps it when borrow all ends on the same index (#565).
                 sources=set(sources) if sources else {index.id},
+                # A move of a link that borrow all had made lends the lower versions again (#565), and the link
+                # goes on handing them over (#609). A rollback gets them back by the marks in `sources`.
+                lends_lower_versions=lower_allowed and sources is None,
             )
             added_new = contract._add_index(conduit._conduit_ward, index_detail)
 
@@ -2702,9 +2705,9 @@ class ConduitWard(Cleanable):
             locks, which `sever_link` takes, so nothing is put on the link between the two.
         """
         with contract._lock:
-            if contract._cleaned:
-                return True
-            peer_ward = contract._get_peer(self)
+            peer_ward = None if contract._cleaned else contract._get_peer(self)
+        if peer_ward is None:
+            return True
         with SafeGuard(self._lock, peer_ward._lock):
             with contract._lock:
                 if contract._cleaned:
@@ -3951,7 +3954,7 @@ class ConduitWard(Cleanable):
         Switch these ways of borrow all off and give back what only they brought; the link stays (#565).
 
         A loan with a reason of its own (asked by hand, a dependency, a cluster), and a version that a remaining index
-        link holds, stays; only the ways' marks leave it.
+        link hands over, stays; only the ways' marks leave it (GitHub #609).
 
         Args:
             contract: The link to the lender.
@@ -3976,7 +3979,7 @@ class ConduitWard(Cleanable):
                         continue
                     for mark in held:
                         detail.remove_source(mark)
-                    if detail.sources or self._find_governing_index_link(contract, spell_id) is not None:
+                    if detail.sources or self._index_link_hands_over(contract, lender_ward, spell_id):
                         continue
                     signature = detail.spell_index.binding_signature
                     if signature is not None:
@@ -4026,6 +4029,46 @@ class ConduitWard(Cleanable):
             if index_detail.has_spell(spell_id):
                 return index_detail
         return None
+
+    def _index_link_hands_over(self, contract: Contract, lender_ward: "ConduitWard", spell_id: str) -> bool:
+        """
+        Internal
+
+        Tell whether a SpellIndex link would hand this version over, so that the loan stays with it when its last
+        reason goes (GitHub #605, #609).
+
+        Contract:
+            - Looks at the lender's index link that has the version, and asks what lends a version at the link and at
+              a notch (`_permission_for_version`). A version whose own permission is below what the link asks isn't
+              handed over, unless borrow all marks the link, or a transfer moved it from such a link: both lend
+              it with its own.
+            - A block that a call has set doesn't count: what was handed over before it is held back, not given up.
+            - Unlike `_find_governing_index_link`, a version that the index only lists doesn't count.
+
+        Args:
+            contract (Contract): The link between the two conduits.
+            lender_ward (ConduitWard): The side that lends the version.
+            spell_id (str): The version whose loan loses its last reason.
+
+        Returns:
+            bool: True when such a link would hand the version over.
+
+        Threading:
+            The caller holds the contract's lock. Reads the lender's Book under its own lock, as removing a loan's copy
+            takes the borrower's Book under the contract's lock.
+        """
+        for index_detail in contract._get_index_detail_map(lender_ward).values():
+            if not index_detail.has_spell(spell_id):
+                continue
+            spell = lender_ward._conduit._spellbook._get_owned_spell(spell_id)
+            if spell is None:
+                return False
+            lower_allowed = (index_detail.lends_lower_versions
+                             or any(map(BorrowAllWay.is_mark, index_detail.sources)))
+            return lender_ward._permission_for_version(
+                spell, index_detail.permissions, lower_allowed=lower_allowed, ignore_block=True,
+            ) is not None
+        return False
 
     def _get_spell_permissions(self, spell: Spell) -> Permissions:
         """
@@ -4254,8 +4297,9 @@ class ConduitWard(Cleanable):
         spell. This helper removes one `root_spell_id` source from matching
         details, drops now-orphaned contracted spells from peer spellbooks, and
         severs a contract that it has emptied and that nobody holds (GitHub #598).
-        A version that a SpellIndex link covers isn't orphaned: it loses this root
-        and stays with the index (GitHub #605).
+        A version that a SpellIndex link hands over isn't orphaned: it loses this
+        root and stays with the index (GitHub #605). One that the index only lists
+        goes (GitHub #609).
 
         This is the rollback/cleanup counterpart to dependency-linked contract
         expansion.
@@ -4328,8 +4372,8 @@ class ConduitWard(Cleanable):
                             if detail.sources and root_spell_id in detail.sources:
                                 detail_snapshot = self._snapshot_detail(detail)
                                 should_delete = detail.remove_source(root_spell_id)
-                                # A version that a SpellIndex link covers stays with the index (#605).
-                                if should_delete and self._find_governing_index_link(contract, spell_id) is None:
+                                # A version that a SpellIndex link hands over stays with the index (#605, #609).
+                                if should_delete and not self._index_link_hands_over(contract, ward, spell_id):
                                     # Remove contracted spell from peer spellbook
                                     try:
                                         contract._get_peer(ward)._conduit._spellbook._remove_contracted_spell(spell_id, ward._id)
@@ -4587,7 +4631,7 @@ class ConduitWard(Cleanable):
             - Goes over every link of this conduit, and looks only at what the other side lends: its loans, the
               SpellIndex links, and a sharing cluster's switch with that mark (#584).
             - What another root needs as well stays, and only loses the mark; so does a version that a SpellIndex
-              link covers (#605).
+              link hands over (#605, #609).
             - This conduit's store lets go of what was built with it, undisposed, as after any other
               removal (`_invalidate_contract_consumers`, D48). A conduit that is ending keeps its
               objects, and closes them itself.
@@ -4669,8 +4713,9 @@ class ConduitWard(Cleanable):
                 if not marked:
                     continue
                 changed = True
-                # Only these reasons go when another one, or a SpellIndex link, still holds the version (#605).
-                if marked != detail.sources or self._find_governing_index_link(contract, spell_id) is not None:
+                # Only these reasons go when another one, or a link that hands the version over, still holds it
+                # (#605, #609).
+                if marked != detail.sources or self._index_link_hands_over(contract, lender, spell_id):
                     for root_id in marked:
                         detail.remove_source(root_id)
                     continue
