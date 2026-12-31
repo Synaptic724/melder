@@ -18,7 +18,9 @@ It covers the check of a whole Book, which `validate_resolution()` runs.
 | Promises (A) | nothing | When a meld stays inside a class for more than one second, the check raises and names the class. |
 | Promises (A) | nothing | In an automatic world the check returns what conjure recorded, and rebuilds nothing. |
 | What people see (A) | nothing | The check goes through every class before it raises. One error names every class that failed, and why. |
-| Promises (A) | nothing | A check made for one class judges that class alone. A class that is fine isn't refused because another one failed (#522). |
+| Promises (A) | nothing | A class is refused only for a fault of its own or of what it's built on; a class that is fine isn't refused because another one failed (#522). A check of one class judges that class, and the one that holds a fault it finds (#529). |
+| Promises (#529) | nothing | A class refused because of a fault in a class it's built on has an incident that points to that one's (D25), also a class built on a broken one. A part that a borrower doesn't hold is the borrower's own fault and opens nothing for the part's owner (D99). Approved by the owner, 2026-12-31. |
+| Promises (#387) | nothing | In a dynamic world, a cleanup leaves each class that took what was removed with a `validation_required` incident that names it. Its next meld or check closes it. Approved by the owner, 2026-12-31. |
 | What people see (A) | nothing | A refused class raises its reasons at every meld, until it's checked again (#522). |
 | Promises (A) | nothing | A class that a cleanup takes away while the check runs is passed over. |
 | What people see (A) | nothing | A class that is refused for what it's built on gets a reason of its own, which names the cause. |
@@ -77,5 +79,5 @@ change. Proposed: keep the option.
   skip a class.
 - #522 goes with A: checked one by one, a failing class would otherwise refuse the healthy ones that were
   checked before it, and replace their reasons.
-- Not here: #529 (an incident points to its cause's, D25) and #387 (a cleanup opens incidents). Neither needs A
-  or B, and #387 has its own open questions.
+- #529 (an incident points to its cause's, D25) and #387 (a cleanup opens incidents) need neither A nor B. Their
+  lines are in the table since the owner approved their plans.
