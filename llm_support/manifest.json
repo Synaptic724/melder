@@ -2,14 +2,14 @@
   "corpora": {
     "other": {
       "bundle": {
-        "bytes": 4142049,
-        "lines": 88894,
+        "bytes": 4164340,
+        "lines": 89287,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "6a2084d535f8ef3ee5899e7ddacace00dc90048a6bc82c33c30a9861476eccc6"
+        "sha256": "15e3ea84a4e77a2aedf0dff8cd13e4a0f9d05a467a8c7ab28c6bfa060f6dd6d9"
       },
-      "content_bytes": 3892066,
-      "content_lines": 85304,
-      "file_count": 448,
+      "content_bytes": 3912792,
+      "content_lines": 85673,
+      "file_count": 451,
       "files": {
         ".gitattributes": {
           "content_bytes": 2948,
@@ -18,9 +18,9 @@
           "source_encoding": "utf-8"
         },
         ".github/BRANCH_WORKFLOW.md": {
-          "content_bytes": 36567,
-          "content_lines": 550,
-          "content_sha256": "fbde041420d69b757dd33ddde56c110788128b7fb0d3f72edde2329153f8157e",
+          "content_bytes": 37272,
+          "content_lines": 561,
+          "content_sha256": "9b5da129dbfed9005a85d116236fb1c5b2278440d2769c3e2f5b280fbcf916dc",
           "source_encoding": "utf-8"
         },
         ".github/FUNDING.yml": {
@@ -60,15 +60,15 @@
           "source_encoding": "utf-8"
         },
         ".github/ci_cd/README.md": {
-          "content_bytes": 4736,
-          "content_lines": 67,
-          "content_sha256": "f0f49d2d920f0877bf8c01c60d9bdaa325400431878e8b55fadbf0919d5f2e5b",
+          "content_bytes": 4915,
+          "content_lines": 70,
+          "content_sha256": "aa5282f9e33fdd36a94fee2756ba37420375cfc9ffbab1c17e0a6a412d8690df",
           "source_encoding": "utf-8"
         },
         ".github/ci_cd/extending.md": {
-          "content_bytes": 8912,
-          "content_lines": 124,
-          "content_sha256": "df28b1932d7a73db6f188aa4088275c7d226d7417fe8270b7a26dd78364c360e",
+          "content_bytes": 8989,
+          "content_lines": 125,
+          "content_sha256": "adff7cfd1f6d48078eb080a44f2516a2715593886eda96ebe3711c794ef7b625",
           "source_encoding": "utf-8"
         },
         ".github/ci_cd/python_versions.md": {
@@ -90,9 +90,9 @@
           "source_encoding": "utf-8"
         },
         ".github/ci_cd/workflows.md": {
-          "content_bytes": 13543,
-          "content_lines": 160,
-          "content_sha256": "ccdef35b62aed3693ed9440af1e049287a2e28b47988aea63b25122c4b3098be",
+          "content_bytes": 14518,
+          "content_lines": 173,
+          "content_sha256": "25597cda08f7ad8b255a6c14acded40c73506288d79ee52e819648a7967529b2",
           "source_encoding": "utf-8"
         },
         ".github/provenance/known_good_provenance.json": {
@@ -315,6 +315,12 @@
           "content_bytes": 2218,
           "content_lines": 59,
           "content_sha256": "0351f452b4a89b865a40b386228aaf8f943ff899a4d6050cbee6ea3d8559aff8",
+          "source_encoding": "utf-8"
+        },
+        ".github/workflows/pages.yml": {
+          "content_bytes": 1312,
+          "content_lines": 47,
+          "content_sha256": "73c03e94e61469029dd874593ecaedfe7f719eecd0014322bde453a3bf3e4ef7",
           "source_encoding": "utf-8"
         },
         ".github/workflows/persistent-runtime-gauntlet.yml": {
@@ -2627,6 +2633,18 @@
           "content_sha256": "d6cb55d64433bbee29cd4a83d84748c8f5e584263fa735fbe031d7223c6dd848",
           "source_encoding": "utf-8"
         },
+        "pages/assets/fonts/LICENSE-lato.txt": {
+          "content_bytes": 6074,
+          "content_lines": 93,
+          "content_sha256": "9648253641ec1d1f8ba2fbe8997909f7bfc48cc38537946f6272321788465b84",
+          "source_encoding": "utf-8"
+        },
+        "pages/assets/fonts/LICENSE-roboto-slab.txt": {
+          "content_bytes": 11404,
+          "content_lines": 201,
+          "content_sha256": "58fde637cb64b89166884b28067832233d8440e409b1666d6455c578bf135cf8",
+          "source_encoding": "utf-8"
+        },
         "pyproject.toml": {
           "content_bytes": 8069,
           "content_lines": 250,
@@ -2701,12 +2719,12 @@
         }
       },
       "index": {
-        "bytes": 75618,
-        "lines": 470,
+        "bytes": 76064,
+        "lines": 473,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "c640f4671758217f7c24cef88d7bee0ccfd19a67f69a9b457cee001846c5d3c4"
+        "sha256": "15fbd4edb026bd324424943e3fcf5a2be4e6f836f96848121583e01342fa3f97"
       },
-      "source_fingerprint": "7b88674769bf71e137e098e4ebbf9ff32ef47ad070898436959e1de5169abee4"
+      "source_fingerprint": "495bec84011bedd50326e670004624378f348b98663fc65b0fcb6446931ef090"
     },
     "src": {
       "bundle": {
@@ -6396,14 +6414,14 @@
     },
     "tests": {
       "bundle": {
-        "bytes": 17652603,
-        "lines": 464888,
+        "bytes": 17658169,
+        "lines": 465001,
         "path": "llm_support/llm_full_tests.txt",
-        "sha256": "45f3c57a4ccd76a0b032d7aba18bdaa498ddab1c92b92ccc15265cc72dc3cf38"
+        "sha256": "126dd7d87c49f8992f89f962373f82a869a9c976ef8d3ada115203d6180e07bc"
       },
-      "content_bytes": 16788661,
-      "content_lines": 453578,
-      "file_count": 1413,
+      "content_bytes": 16793679,
+      "content_lines": 453683,
+      "file_count": 1414,
       "files": {
         "tests/_annotation_audit_support.py": {
           "content_bytes": 29598,
@@ -11205,6 +11223,12 @@
           "content_sha256": "bb85ea6dfb08702cf33836495cea2fea229d798c89a8cebf9b37a919d00f896c",
           "source_encoding": "utf-8"
         },
+        "tests/unit/github_workflows/test_landing_page.py": {
+          "content_bytes": 3208,
+          "content_lines": 79,
+          "content_sha256": "36886798215e8bb1daa94f1f5e7d9f1532d67be6ea131f6b76203a0d4a2ca608",
+          "source_encoding": "utf-8"
+        },
         "tests/unit/github_workflows/test_python_runtime_matrix.py": {
           "content_bytes": 32294,
           "content_lines": 539,
@@ -11230,9 +11254,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/github_workflows/test_workflow_contracts.py": {
-          "content_bytes": 68172,
-          "content_lines": 1114,
-          "content_sha256": "ea1a912ffe98b3aabba2351e562044dca61d6bceb0d3faaf4eb6c3c0aacec090",
+          "content_bytes": 69982,
+          "content_lines": 1140,
+          "content_sha256": "3d0eac84502b6be6d321cee87f56c385a15409e5b2783e2db7459d414de3d035",
           "source_encoding": "utf-8"
         },
         "tests/unit/llm_support/test_builder.py": {
@@ -14885,12 +14909,12 @@
         }
       },
       "index": {
-        "bytes": 279803,
-        "lines": 1435,
+        "bytes": 279970,
+        "lines": 1436,
         "path": "llm_support/llm_full_tests_index.md",
-        "sha256": "aa75e43554c57b8208ae4e31cc96b53ef907b6e3cf55e3878a84080c15b98ebd"
+        "sha256": "444dd515edede97010d646c394ba25738f0bc496d3c063994e5ced6e85130b78"
       },
-      "source_fingerprint": "2aac38a10416a658ee3d7f08f7874cb86588dd2b51fefaec052968f7084b99a1"
+      "source_fingerprint": "6ca0737092583d87f9cbca264d9e8f39d4b4ec555bf805f62b711a22f671bfa4"
     }
   },
   "generator_sha256": "d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3",

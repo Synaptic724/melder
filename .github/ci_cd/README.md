@@ -17,7 +17,7 @@ repeating it.
 
 ## How CI fits together
 
-Four workflows start runs. Every other workflow is reusable (`on: workflow_call`): it proves one thing, the entry
+Five workflows start runs. Every other workflow is reusable (`on: workflow_call`): it proves one thing, the entry
 workflows call it, and it can also be started by hand from the Actions tab.
 
 ```text
@@ -41,6 +41,9 @@ push to release_candidate, or a manual run there  -->  release-candidate.yml
 published release, or a manual run on prod  -->  python-publish.yml
   release-gate -> hygiene, source-assets, repo-assets -> release-build -> pypi-publish (PyPI, by Trusted
   Publishing, with attestations) -> pypi-provenance (every released file's attestation verified)
+
+push to prod that changes pages/, or a manual run on prod  -->  pages.yml
+  deploy                publishes the landing page in pages/ to GitHub Pages; Read the Docs is separate
 ```
 
 Workflows only orchestrate. The decisions (routes, required results, Python matrices, installs, package checks)

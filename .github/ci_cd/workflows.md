@@ -66,7 +66,7 @@ midway.
 | `authorize` (RC / authorize) | Refuses a stale or moved head (`ci_policy.py candidate-head`), builds the release matrix from the test manifests (`python_runtime_matrix.py discover`) and keeps it as an artifact. |
 | `source-qualification` | Reuses the full CI evidence for this tree (`verify-source-qualification.yml`). |
 | `build` | Builds and verifies the wheel and sdist (`build-distributions.yml`). |
-| `publish` (RC / publish-to-TestPyPI) | In the `pypitest` environment: compares the files with what TestPyPI already has, retrying a TestPyPI outage up to six times, and stages only the missing ones (`testpypi_candidate.py prepare-upload`), checks the head again and uploads them by Trusted Publishing with a PEP 740 attestation each (`pypa/gh-action-pypi-publish`, pinned to its commit). It is the only job that holds `id-token: write`, uses no secret, and reports the files it staged and its run attempt as outputs. |
+| `publish` (RC / publish-to-TestPyPI) | In the `pypitest` environment: compares the files with what TestPyPI already has, retrying a TestPyPI outage up to six times, and stages only the missing ones (`testpypi_candidate.py prepare-upload`), checks the head again and uploads them by Trusted Publishing with a PEP 740 attestation each (`pypa/gh-action-pypi-publish`, pinned to its commit). It is this workflow's only job that holds `id-token: write`, uses no secret, and reports the files it staged and its run attempt as outputs. |
 | `provenance` (RC / provenance) | On the helper release, for every built file: reads its provenance from TestPyPI's Integrity API and checks it in five layers - a provenance exists; its publisher is this workflow in `pypitest`; Sigstore verifies the attestation; the signing certificate names this repository, workflow, commit, environment and run claim by claim; the statement names the file's sha256 (`testpypi_provenance.py verify`). The pinned verifier first verifies a recorded genuine attestation and refuses two tampered copies. Keeps `candidate-provenance-<run>-<attempt>`. |
 | `install` (RC / installed-package / ...) | After `provenance`, for every test-manifest release on Linux, Windows and macOS: downloads the exact uploaded wheel by its hash and Melder's runtime dependencies from PyPI at that release's test-manifest pins, installs them together into a fresh environment with no resolver, checks the set with `pip check` and runs `smoke_wheel.py` (`testpypi_candidate.py probe-install`). |
 | `package-ready` (RC / package-ready) | Requires all six stages to have succeeded and the head to be unchanged (`ci_policy.py candidate-ready`, `candidate-head`). |
@@ -86,12 +86,25 @@ Publication runs are serialized.
 | `release-gate` (Require current prod HEAD) | The event, the checkout and the current `prod` head (and the live release tag) are one commit (`ci_policy.py release-head`), and that commit's candidate passed TestPyPI qualification (`check_candidate_run.py`). |
 | `hygiene`, `source-assets`, `repo-assets` | Hygiene and both asset checks again, fresh. The runtime tests do not run again: full CI and the release candidate tested this exact tree, and `release-gate` refuses any other (owner, 2026-10-24). |
 | `release-build` | Builds and verifies the distributions and compares the release tag with the package version (`build-distributions.yml`). |
-| `pypi-publish` (Publish to PyPI) | In the `pypi` environment: refuses a failed-jobs re-run, because publication never reuses an earlier attempt's build (use **Re-run all jobs**), then rechecks the files, the candidate and the release head immediately before uploading them by Trusted Publishing with a PEP 740 attestation each (`pypa/gh-action-pypi-publish`, pinned to the commit the release candidate pins). With the release candidate's `publish` it is one of the two jobs that hold `id-token: write`; it uses no secret and reports its run attempt as an output. |
+| `pypi-publish` (Publish to PyPI) | In the `pypi` environment: refuses a failed-jobs re-run, because publication never reuses an earlier attempt's build (use **Re-run all jobs**), then rechecks the files, the candidate and the release head immediately before uploading them by Trusted Publishing with a PEP 740 attestation each (`pypa/gh-action-pypi-publish`, pinned to the commit the release candidate pins). With the release candidate's `publish` it is one of the two upload jobs that hold `id-token: write`; it uses no secret and reports its run attempt as an output. |
 | `pypi-provenance` (Release / provenance) | After the upload, on the helper release, for every released file: reads its provenance from PyPI's Integrity API and checks it in the five layers `RC / provenance` uses, with the release's identity - its publisher is this workflow in `pypi`, and the signing certificate names this repository, the workflow at the run's ref (the release tag, or `prod` for a manual dispatch), the released commit, this run's upload attempt and its event (`pypi_provenance.py verify`). The files are on PyPI by then: a refusal fails the run, before the release is announced, but cannot unpublish them. Keeps `release-provenance-<run>-<attempt>`. |
 
 `pypi-provenance` downloads the build `release-build` reports and reads the attempt `pypi-publish` recorded, so
 after a PyPI lookup that ran out of retries **Re-run failed jobs** runs the check alone on the same files; it
 never uploads anything.
+
+### `pages.yml`: the landing page on GitHub Pages (Pages)
+
+Runs on a push to `prod` that changes `pages/` or the workflow itself, and on manual dispatch on `prod`. Nothing
+runs for a pull request, so a page change is never public before it reaches `prod`. Runs are serialized and never
+cancelled midway.
+
+| Job | What it does |
+| --- | --- |
+| `deploy` (Pages / deploy) | In the `github-pages` environment: uploads the static files in `pages/` as they are, with no build, and deploys them to https://synaptic724.github.io/melder/ (`actions/upload-pages-artifact`, `actions/deploy-pages`). It holds `pages: write` and `id-token: write`, which GitHub Pages requires to prove where a deployment comes from, and runs no repository script and no third-party action. |
+
+The repository's Pages source must be **GitHub Actions** (Settings > Pages), or the deployment is refused. Read the
+Docs builds from `.readthedocs.yaml` and does not depend on this workflow.
 
 ## Reusable workflows
 
