@@ -349,9 +349,15 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
 
 - **Signed off:** 2026-12-29, #494 (D79), the lines on ending a cluster, approved with the plan of wave 5 of
   #497. 2026-12-30, #527 (D85), the line on what goes back, and #559 (D87), the line on a transfer, and #549 (D89),
-  the line on a deletion. 2026-12-31, #598: the lines on several clusters and on links (D97, D98). The rest is a
+  the line on a deletion. 2026-12-31, #598: the lines on several clusters and on links (D97, D98),
+  and #599, the lines on how a cluster shares (D100). The rest is a
   draft in `system_docs/patches/active/436_conduit/`, and isn't signed off yet.
 - **Promises:**
+  - A cluster shares by SpellIndex unless it's made to share by spell id; the setting holds for its life and is saved.
+    What it shares by itself, its cluster spells or everything, carries every change in either setting: a new version,
+    a later bind, a block, a transfer. A spell shared by hand follows its index too, or stays on the version shared
+    when the cluster shares by spell id. A later joiner gets the same as the others, and stopping a share takes it all
+    back from everybody (D100).
   - A conduit can be in more than one cluster, at most one of which has a leader. The others share their spells on
     top of it. A join that would give it a second cluster with a leader is refused and says which one to leave. An
     election is refused while a member is in another cluster with a leader, and names the member.
@@ -376,8 +382,8 @@ what isn't signed or isn't built. SpellCompiler and Nexus have no canvas yet, so
   - Only one thread ends a cluster: another cleanup or delete returns meanwhile.
 - **Known differences:** a share-everything cluster's leave or deletion lets go of the conduit's own objects that were
   built on what it lent, against D98 (#604).
-- **Why:** `decisions/INDEX.md`, D79, D85, D87, D89, D95, D96, D97 and D98.
-  Built in Melder 0.2.8367, 0.2.8372, 0.2.8375, 0.2.8380, 0.2.8400 and 0.2.8402.
+- **Why:** `decisions/INDEX.md`, D79, D85, D87, D89, D95, D96, D97, D98 and D100.
+  Built in Melder 0.2.8367, 0.2.8372, 0.2.8375, 0.2.8380, 0.2.8400, 0.2.8402 and 0.2.8409.
 
 ### Component: Aether Singleton (Global Runtime)
 

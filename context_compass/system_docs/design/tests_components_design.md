@@ -298,7 +298,7 @@ For who holds a link, what a borrower holds and what it keeps, with D97 to D99:
 
 ### Component: ConduitCluster Auto-Sharing
 
-**Signed off:** by the owner on 2026-12-29 (#494), 2026-12-30 (#527, #559, #549) and 2026-12-31 (#598).
+**Signed off:** by the owner on 2026-12-29 (#494), 2026-12-30 (#527, #559, #549) and 2026-12-31 (#598, #599).
 
 1. End a cluster with `cluster.cleanup()`. Its members meld, its name is free, and nothing is left listed.
 2. Call `delete_cluster` from inside a meld. It's refused, and the cluster is as before.
@@ -317,6 +317,11 @@ For who holds a link, what a borrower holds and what it keeps, with D97 to D99:
 10. Join a second cluster. It's accepted, and a second one with a leader is refused. Electing a leader while a member
     is in another cluster with a leader is refused.
 11. Leave a cluster without a leader. The object of the cluster with the leader is the same one afterward.
+12. In a default cluster, share a spell by hand, add a version and notch to it, and bind a cluster spell later. The
+    members have the new version and the later spell, and so has one that joins afterwards.
+13. The same with `share_by="spell_ids"`. The members keep the version shared and can't meld it, also the later
+    joiner; what the cluster shares by itself still arrives.
+14. Stop sharing the spell. No member has it any more.
 
 ### Component: Aether Singleton (Global Runtime)
 

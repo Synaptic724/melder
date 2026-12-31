@@ -4,8 +4,8 @@
 # Design patch: ConduitCluster Auto-Sharing, a shared index follows
 
 - **Signed off:** By the owner, 2026-12-31: the plan of #599, section 2, with the cluster's setting. Built in 0.2.8409 (d24be3161);
-  the sections on "today" below describe the code before it. To be worked into the component design with the context
-  docs.
+  the sections on "today" below describe the code before it. Worked into the component design on 2026-12-31. The rule in one
+  sentence and where the books are kept are not ruled, and wait.
 - **Worked in:** nothing yet.
 - **The owner's direction since** (2026-12-31, #599 section 3; the plan is still to come): a cluster chooses how it
   shares, by index (the default) or by spell id, for shares by hand and for a cluster that shares everything. By id
