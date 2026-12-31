@@ -2808,8 +2808,11 @@ class TransferOfOwnership(Cleanable):
             permissions, reason = index_detail.permissions, index_detail.reason
             # A link borrow all made keeps the versions it had; at the new owner it is an ordinary link (#565).
             lent_by_all = BorrowAllWay.indexes.mark in index_detail.sources
+            # What else asked for a version of the index, read before the link and its loans go (#612).
+            beside = self._reasons_beside_the_index(contract, source_ward, borrower, index)
             self._end_index_loan(borrower_ward, borrower, index, permissions, reason, linked_by_owner)
             self._register_new_link_cut(borrower_ward, borrower)
+            self._lend_reasons_beside_the_index(borrower_ward, borrower, spell_obj, beside)
             self._give_index_back(
                 borrower_ward, borrower, target, index, permissions, reason, linked_by_owner,
                 marks=marks, lower_allowed=lent_by_all,
@@ -2885,6 +2888,70 @@ class TransferOfOwnership(Cleanable):
                 ),
             )
         )
+
+    def _reasons_beside_the_index(
+            self, contract: Contract, source_ward: ConduitWard, borrower: Conduit, index: SpellIndex,
+    ) -> List[Tuple[str, Dict[str, Any]]]:
+        """
+        Read what else than the index link asks for each version of the index that a borrower has (GitHub #612).
+
+        Contract:
+            - A borrow by hand or a dependency counts. Borrow all's marks and a cluster's roots go their own way.
+            - Read before anything is taken: the loans go with the index link.
+
+        Args:
+            contract: The borrower's contract with the old owner.
+            source_ward: The old owner's ward.
+            borrower: The borrowing conduit.
+            index: The moved index.
+
+        Returns:
+            List[Tuple[str, Dict[str, Any]]]: Each version that has such a reason, with its share as `_describe_share`
+            reads it, its `root_spell_ids` cut to those reasons.
+        """
+        _, members = self._index_loan_reasons(contract, source_ward, index)
+        beside: List[Tuple[str, Dict[str, Any]]] = []
+        for version, reasons in members.items():
+            own = tuple(sorted(
+                root for root in reasons if not BorrowAllWay.is_mark(root) and not root.startswith("cluster:")
+            ))
+            if own:
+                share = self._describe_share(contract, source_ward, borrower, version)
+                beside.append((version, dict(share, root_spell_ids=own)))
+        return beside
+
+    def _lend_reasons_beside_the_index(
+            self, borrower_ward: ConduitWard, borrower: Conduit, spell_obj: Spell,
+            beside: List[Tuple[str, Dict[str, Any]]],
+    ) -> None:
+        """
+        Lend the versions that had a reason of their own from the new owner, before the index link moves (#612).
+
+        Contract:
+            - By spell_id and once for each reason, so that a version the moved link doesn't hand over is lent too.
+              The link that comes after finds these loans and adds nothing to them.
+            - Each loan's undo is registered as it's made, so that a failed transfer takes it back.
+
+        Args:
+            borrower_ward: The borrower's ward.
+            borrower: The borrowing conduit.
+            spell_obj: The moved spell.
+            beside: What `_reasons_beside_the_index` read.
+
+        Raises:
+            RuntimeError: When a ward refuses the link or a loan.
+        """
+        target = self.target_conduit
+        for version, share in beside:
+            spell = self._version_spell(spell_obj, version)
+            for root in share["root_spell_ids"]:
+                self._give_share_back(borrower_ward, target, dict(share, root_spell_ids=(root,)), spell)
+                contract = borrower_ward._find_contract_by_id(target._id)
+                self._register_rollback(partial(
+                    self._take_back_unless_ended, borrower,
+                    partial(borrower_ward._remove_root_from_contracts, root_spell_id=root, conduit=target,
+                            aetheric_frame=self._frame_name, only_shares={(contract._id, version)}),
+                ))
 
     def _register_new_link_cut(self, borrower_ward: ConduitWard, borrower: Conduit) -> None:
         """

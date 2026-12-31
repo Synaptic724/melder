@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: cc7c0a953daa9db35c69b450e47a4aac31f233bf17696ca1d07012d5976e7cc1
+SOURCE FINGERPRINT: 48cb3a2e8ce5b2c553d06c1454693cf808345c94ac29f2e938ccce050ca4acb6
 FILE COUNT: 447
 
 ================================================================================
@@ -86127,10 +86127,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 96553adf117e05ff23a536b323b3423745b6f32bcbbca0df42139d59f54f1264
+CONTENT SHA256: ed35f2361c7068fa12b1f9224304a4a6dd427154e3f70de18b86d731910bb296
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8407
+# Melder 0.2.8408
 
 **Unreleased**
 
@@ -86161,6 +86161,9 @@ cloud.add_conduit_to_cluster(agent, "crew")    # ValueError when "crew" has a le
 - **Unlinking an index takes only what the index brought.** A version that you borrowed by hand, before or after
   the index, that a dependency needs or that a cluster shares stays, and ends its own way. Until now the unlink
   took it too (GitHub issue #606).
+- **A transfer that keeps loans keeps why you borrowed.** A version that you borrowed by hand, or that a pulled
+  class needs, beside its index link, is still borrowed for that reason from the new owner, so unlinking the index
+  there leaves it (GitHub issue #612).
 
 ## A room is live, and needs no refresh
 
@@ -87640,7 +87643,7 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy` and `ValidateTransactionStrategy`
 joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8407.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8408.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

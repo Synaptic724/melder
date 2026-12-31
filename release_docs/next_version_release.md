@@ -1,4 +1,4 @@
-# Melder 0.2.8407
+# Melder 0.2.8408
 
 **Unreleased**
 
@@ -29,6 +29,9 @@ cloud.add_conduit_to_cluster(agent, "crew")    # ValueError when "crew" has a le
 - **Unlinking an index takes only what the index brought.** A version that you borrowed by hand, before or after
   the index, that a dependency needs or that a cluster shares stays, and ends its own way. Until now the unlink
   took it too (GitHub issue #606).
+- **A transfer that keeps loans keeps why you borrowed.** A version that you borrowed by hand, or that a pulled
+  class needs, beside its index link, is still borrowed for that reason from the new owner, so unlinking the index
+  there leaves it (GitHub issue #612).
 
 ## A room is live, and needs no refresh
 
@@ -1508,4 +1511,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy` and `ValidateTransactionStrategy`
 joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8407.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8408.
