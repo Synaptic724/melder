@@ -40,6 +40,13 @@ Individual ``dict`` operations are atomic on CPython, including free-threaded
 3.14t builds, so the lock-free read path is safe. No lock is required for
 correctness; the store lock exists only to keep bounded eviction simple and to
 deduplicate redundant stores.
+
+Who ends it
+-----------
+The process's ``Aether`` owns this cache, and releases what it holds at the end
+of ``Aether.cleanup()`` (0.2.8367, GitHub #492; until then nobody did). It holds
+Melder's generated code only, and nothing of the program. A program that makes
+another ``Aether`` in the same process compiles its plans again.
 """
 
 import hashlib
@@ -141,7 +148,19 @@ def _evict_oldest_locked() -> None:
 
 
 def clear_executor_code_cache() -> None:
-    """Clear all cached code objects and counters. Intended for tests/teardown."""
+    """
+    Clear all cached code objects and counters.
+
+    Contract:
+        - ``Aether.cleanup()`` calls it at its end (0.2.8367, GitHub #492), and
+          tests may.
+        - Safe at any time: a compile that runs meanwhile stores its code
+          afterward, and an entry that is gone is compiled again.
+        - Keeps the bound that ``set_executor_code_cache_max_entries`` has set.
+
+    Threading:
+        Takes the store lock.
+    """
     global _hit_count, _miss_count
     with _store_lock:
         _code_by_source_hash.clear()

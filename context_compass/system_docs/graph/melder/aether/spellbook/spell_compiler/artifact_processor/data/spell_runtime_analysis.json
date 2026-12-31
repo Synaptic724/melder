@@ -33,7 +33,8 @@
    "role": "The spell-static runtime facts planner strategies need, so they never have to reopen the live spellbook maps.",
    "responsibilities": [
     "carry spell id/name, the spell and its call target, existence, and the kind flags",
-    "let planner strategies read runtime truth from the fitted model instead of the live book"
+    "let planner strategies read runtime truth from the fitted model instead of the live book",
+    "carries the disposal method names, has_disposal_methods and the user-created object"
    ],
    "owns_state": [
     "spell_id",
@@ -47,7 +48,7 @@
    "phases": [
     "compile"
    ],
-   "semantics_authored_against": "06b82d14b05d4a8cb63de841e07b47ed2b357ea7a69db53af58535be75c72def"
+   "semantics_authored_against": "8275b6c42627698806d8d6794025c4023a94ca2e730ce5a4a461355f6c3159b3"
   },
   "melder.aether.spellbook.spell_compiler.artifact_processor.data.spell_runtime_analysis.SpellRuntimeAnalysis": {
    "id": "melder.aether.spellbook.spell_compiler.artifact_processor.data.spell_runtime_analysis.SpellRuntimeAnalysis",

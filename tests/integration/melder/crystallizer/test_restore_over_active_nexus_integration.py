@@ -1,11 +1,10 @@
 """
-Integration tests: restoring a recorded Nexus into a world whose Nexus is already active (0.2.8210).
+Integration tests: restoring a recorded Nexus into a world that has a Nexus of its own.
 
-An active Nexus now refuses reconfiguration (`configure`, or `activate` handed another configuration). Restore
-stage 4 rebuilds the recorded Nexus by activating a freshly reloaded configuration on the hosted Nexus, so a
-live-world load over an active Nexus would have been refused and rolled back. Stage 4 now deactivates an active
-Nexus first - a truthful recorded act, exactly as stage 3 does for MutationResearch - and these tests pin that a
-world-scope load still replaces the live Nexus policy with the recorded one, and replays a recorded "disabled".
+From 0.2.8210 to 0.2.8358, a load switched an active Nexus off and replaced its policy with the recorded one. The host
+didn't hear of it, and the load said "complete". Now such a load is refused, and the host's policy stays (owner
+decision, 2026-12-29, GitHub #499). A Nexus that is off isn't in the way: the load replaces its policy, and replays a
+recorded "disabled".
 
 Runs only on 3.14t (melder package root import chain).
 """
@@ -84,7 +83,7 @@ def _record_a_nexus_world(deactivate_before_seal: bool) -> str:
     return checkpoint_id
 
 
-def _reboot_with_an_active_host_nexus() -> Crystallizer:
+def _reboot_with_a_host_nexus() -> Crystallizer:
     """Simulate a new process whose host brought its own Nexus live (Rift cap 2) before the load."""
     _reset_world()
     rebooted = _activate_crystallizer()
@@ -93,44 +92,45 @@ def _reboot_with_an_active_host_nexus() -> Crystallizer:
     return rebooted
 
 
-def test_restore_replaces_an_active_live_nexus_policy_with_the_recorded_one(cache_root: Path) -> None:
+@pytest.mark.parametrize("deactivate_before_seal", [False, True])
+def test_restore_is_refused_while_the_host_nexus_is_active(cache_root: Path, deactivate_before_seal: bool) -> None:
     """
     Purpose:
-        A world-scope load over a live, active Nexus completes and leaves the recorded policy in force.
+        A checkpoint that brings a Nexus, whether it was saved switched on or off, isn't loaded over an active one.
     Contract:
-        The report completes with one nexus build; the Nexus is active under the recorded Rift cap, and the
-        host's policy object is no longer installed.
+        The load raises and says to switch Nexus off; the host's policy object stays installed and in force.
     """
-    checkpoint_id = _record_a_nexus_world(deactivate_before_seal=False)
-    rebooted = _reboot_with_an_active_host_nexus()
+    checkpoint_id = _record_a_nexus_world(deactivate_before_seal)
+    rebooted = _reboot_with_a_host_nexus()
     host_policy = Nexus().configuration
-
     rebooted.reload_cached_checkpoint(checkpoint_id)
-    report = rebooted.load_checkpoint(checkpoint_id)
 
-    assert report["status"] == "complete"
-    assert report["built_counts"]["nexus"] == 1
+    with pytest.raises(RuntimeError, match=r"Nexus is active\. Switch it off with Nexus\(\)\.deactivate\(\)"):
+        rebooted.load_checkpoint(checkpoint_id)
+
     assert Nexus().activated is True
-    assert Nexus().configuration is not host_policy
-    assert Nexus().configuration.get_property("max_active_rift_count") == 5
+    assert Nexus().configuration is host_policy
 
 
-def test_restore_of_a_disabled_nexus_over_an_active_live_nexus_ends_disabled(cache_root: Path) -> None:
+@pytest.mark.parametrize("deactivate_before_seal", [False, True])
+def test_restore_replaces_the_policy_of_a_host_nexus_that_is_off(
+        cache_root: Path, deactivate_before_seal: bool,
+) -> None:
     """
     Purpose:
-        A recorded "disabled" Nexus replays over a live, active one as enable-then-disable.
+        Once the host has switched its Nexus off, as the refusal says, the recorded one takes its place.
     Contract:
-        The report completes with one nexus build; the Nexus ends inactive, still configured with the
-        recorded Rift cap.
+        The report completes with one nexus build; the Nexus holds the recorded Rift cap, and ends active or
+        inactive, as it was saved.
     """
-    checkpoint_id = _record_a_nexus_world(deactivate_before_seal=True)
-    rebooted = _reboot_with_an_active_host_nexus()
-
+    checkpoint_id = _record_a_nexus_world(deactivate_before_seal)
+    rebooted = _reboot_with_a_host_nexus()
     rebooted.reload_cached_checkpoint(checkpoint_id)
+    Nexus().deactivate()
+
     report = rebooted.load_checkpoint(checkpoint_id)
 
     assert report["status"] == "complete"
     assert report["built_counts"]["nexus"] == 1
-    assert Nexus().activated is False
-    assert Nexus().configured is True
+    assert Nexus().activated is not deactivate_before_seal
     assert Nexus().configuration.get_property("max_active_rift_count") == 5

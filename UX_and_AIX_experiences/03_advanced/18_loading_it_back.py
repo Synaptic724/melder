@@ -13,7 +13,7 @@ GOAL: THE LOADING HALF - and the one place in melder where a successful
         flush_checkpoint(id=None) -> list[str]   seal, then ship
         list_cached_checkpoint_ids()             what is sealed locally
         reload_cached_checkpoint(id)  -> dict    read one back
-        verify_checkpoint_chain(...)  -> dict    is the lineage intact
+        verify_checkpoint_chain(...)  -> dict    can the newest load
         delete_cached_checkpoint(id)  -> str     drop one
 
       NOW THE TWO WARNINGS, BOTH FROM MELDER'S OWN CONTRACT.
@@ -45,6 +45,9 @@ GOAL: THE LOADING HALF - and the one place in melder where a successful
          sealing a new checkpoint may silently retire your oldest. If a
          specific checkpoint matters, do not assume it is still cached -
          list_cached_checkpoint_ids() is the check, and it is cheap.
+
+         The ones that stay lose nothing by it. Each checkpoint holds the
+         WHOLE recorded world, so it loads without any other.
 
       THE TIER'S CLOSING IDEA
       Every lesson from 09 onward has been about the same discipline:
@@ -106,12 +109,18 @@ def main() -> None:
         print("reload_cached_checkpoint ->", len(reloaded), "keys")
         print("  keys:", sorted(reloaded)[:6])
 
-    # IS THE LINEAGE INTACT? Checkpoints form a chain, not a pile.
+    # CAN THE NEWEST ONE BE LOADED? Each checkpoint holds the whole
+    # recorded world, so it stands alone. The name is from the days when
+    # one held only the changes, and a load needed the chain of them all.
+    # Files that such an older melder saved are still checked that way.
     chain = crystallizer.verify_checkpoint_chain()
     assert isinstance(chain, dict)
+    assert chain["last_checkpoint_id"] == checkpoint_id
+    assert chain["restorable"] is True
     print()
     print("verify_checkpoint_chain ->", len(chain), "keys")
     print("  keys:", sorted(chain)[:6])
+    print("  verdict:", chain["verdict"])
 
     # DROPPING ONE IS EXPLICIT. Eviction is a side effect; deletion is a
     # decision - and the two should never be confused.

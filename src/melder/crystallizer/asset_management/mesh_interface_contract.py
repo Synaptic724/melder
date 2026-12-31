@@ -36,6 +36,12 @@ class MeshInterfaceContract:
           AssetManagementSystem.stream_emission (emission). If a
           producer's shape changes, this table changes in the same
           patch (twin-kind honesty law applied to the mesh).
+        - The checkpoint row is what this version writes (0.2.8356, GitHub
+          #512): the whole world under `captured_payloads`, as a plain dict that
+          isn't packed. A checkpoint that an older version has saved also
+          carries `sequence_range`, `journal_segment` and, since 5.2.0,
+          `line_id`. It keeps them, and its own `record_version`, when Melder
+          stores it again.
         - Emitting the contract is descriptive only. Melder never
           generates storage code (callables-first law): the "columns"
           row is the suggested identity model, not DDL.
@@ -130,7 +136,7 @@ class MeshInterfaceContract:
             "keys": [
                 "record_version", "checkpoint_id", "profile_name",
                 "checkpoint_number", "created_at", "description",
-                "sequence_range", "journal_segment", "captured_payloads",
+                "manifest", "captured_payloads",
             ],
             "reader_gate": "RecordVersion.check_readable at from_cached_item",
         },
@@ -139,7 +145,7 @@ class MeshInterfaceContract:
             "unit_id_semantics": "user-chosen formation name",
             "keys": [
                 "record_version", "formation_name", "profile_name",
-                "scope", "created_at", "description", "payloads",
+                "scope", "created_at", "description", "payloads", "manifest",
             ],
             "reader_gate": "RecordVersion.check_readable at load_formation_record",
         },
@@ -148,7 +154,7 @@ class MeshInterfaceContract:
             "unit_id_semantics": "the captured spell_index id (ULID)",
             "keys": [
                 "record_version", "graft_kind", "index_id",
-                "index_payload", "members", "members_without_custody",
+                "index_payload", "members", "members_without_custody", "manifest",
             ],
             "reader_gate": "RecordVersion gate inside GraftRunner",
         },

@@ -1,4 +1,4 @@
-"""Supplied-input compatibility uses ordinary constructor errors and existing runtime lanes."""
+"""Supplied inputs reach their consumers through the existing runtime lanes; a missing definition is named (#551)."""
 
 import marshal
 from collections.abc import Iterator
@@ -15,6 +15,7 @@ from melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_asset
 )
 from melder.aether.spellbook.spellbook import Spellbook
 from melder.utilities.custom_exceptions.meld_execution_error import MeldExecutionError
+from melder.utilities.custom_exceptions.unresolved_input_error import UnresolvedInputError
 
 
 class ExternalValue:
@@ -132,12 +133,12 @@ def test_supplied_values_survive_each_family_and_manifest_hydration(
 
 @pytest.mark.parametrize("family", ["solo", "many_only", "generalized"])
 @pytest.mark.parametrize("cached", [False, True])
-def test_missing_required_values_keep_existing_constructor_failure(
+def test_a_missing_definition_value_is_refused_by_name(
     runtime_book: Spellbook, family: str, cached: bool,
 ) -> None:
-    """Missing Python arguments fail without a new preflight ordering or exception contract."""
+    """A definition-only input left out raises the named error in every family (#551, reversing 2026-09-19)."""
     conduit, root_id = _build_runtime(runtime_book, family, cached)
-    with pytest.raises((TypeError, MeldExecutionError), match="external"):
+    with pytest.raises(UnresolvedInputError, match="external"):
         conduit.meld(spell_id=root_id)
 
 

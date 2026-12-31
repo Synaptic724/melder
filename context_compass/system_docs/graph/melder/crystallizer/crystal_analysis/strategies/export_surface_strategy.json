@@ -10,13 +10,15 @@
    "kind": "module",
    "file": "src/melder/crystallizer/crystal_analysis/strategies/export_surface_strategy.py",
    "lineno": 1,
-   "role": "Static __all__ + public top-level names per module (MR impact-engine prerequisite; honest under-claim on dynamic __all__).",
+   "role": "Static __all__ and public top-level names per module; a non-literal __all__ is recorded as empty.",
    "responsibilities": [
-    "implemented S1 (decomposition epic); see crystal_analysis component docs"
+    "lists def, class and plain-name assignment targets not starting with '_', from direct module-body statements only; imported names and names inside if/try blocks are not listed",
+    "MutationResearch reads the recorded surfaces from crystal payloads"
    ],
    "phases": [
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   },
   "melder.crystallizer.crystal_analysis.strategies.export_surface_strategy.ExportSurfaceStrategy": {
    "id": "melder.crystallizer.crystal_analysis.strategies.export_surface_strategy.ExportSurfaceStrategy",

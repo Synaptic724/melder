@@ -1,9 +1,9 @@
+import hashlib
 import logging
 import marshal
 import os
 import sys
 import threading
-import time
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, ClassVar, KeysView, Mapping, Optional, Union
@@ -13,6 +13,7 @@ from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.helpers.id_builder import IDBuilder
 from melder.utilities.helpers.init_helpers import InitHelpers
 from melder.utilities.logger.safe_logger import SafeLogger
+from melder.utilities.storage.rename_when_free import rename_when_free
 
 
 class CachingSystem(Cleanable):
@@ -34,9 +35,10 @@ class CachingSystem(Cleanable):
         The sibling is `asset_cache`, which caches BUILD ASSETS: a
         process-lifetime, read-mostly bundle hydrated from a committed manifest,
         with no lock, no logger and no lifecycle. This class is the per-conduit
-        instance cache with all three. Both write `.meldercache` under
-        `__melder_cache__` and both stamp `sys.implementation.cache_tag`;
-        confusing which one owns a given bundle is a category error.
+        instance cache with all three. Both write `.meldercache` into the cache
+        folder that `StorageFolders` names, and both stamp
+        `sys.implementation.cache_tag`; confusing which one owns a given bundle
+        is a category error.
 
     System Context:
         Scoped to one rooted conduit. It keeps the decoded cache dictionary in
@@ -54,6 +56,12 @@ class CachingSystem(Cleanable):
     Contract:
         - One instance represents one cache file for one
           `(frame_name, conduit_name)` pair.
+        - The files of all pairs lie in one folder, and it holds at most
+          `MAX_SAVED_PLANS` of them (0.2.8354, GitHub #509). A save that adds a
+          file to a full folder deletes the one that was saved longest ago, and
+          never its own. A save of a file that is there already looks at nothing.
+          One folder for each frame, as until 0.2.8353, would make that look five
+          times slower.
         - The in-memory cache dictionary is loaded once during construction.
         - The in-memory store keeps every spell payload as NESTED-MARSHAL
           BYTES (`spell_id` -> `marshal.dumps(payload)`), never as decoded
@@ -74,7 +82,7 @@ class CachingSystem(Cleanable):
           bundle, DEBUG after), removes its own temp file, never touches the
           bundle on disk and keeps every staged payload in memory for the
           next save; it never raises OSError. Each writer saves through its
-          own temp file, `<conduit>.meldercache.<pid>.<thread id>.tmp`, so two
+          own temp file, `<bundle>.<pid>.<thread id>.tmp`, so two
           processes sharing a frame and conduit name never share one.
         - The persisted cache format is one `marshal`-serialized top-level
           dict: `version`, `melder_version`, `python`, `frame_name`, `conduit_name`,
@@ -94,13 +102,19 @@ class CachingSystem(Cleanable):
           Book captures its own on its next conjure).
         - Since generation 19 the envelope also carries `world_stamp`: the
           structural tier's world stamp (the sorted pool and borrowed ids,
-          each with its spell's binding hash since generation 23, and the
+          each with its spell's binding hash since generation 23 and with what
+          its parameters mean since generation 28, and the
           posture) recorded by `set_world_stamp` when the executor payloads were
           last staged. The executor tier admits a full hit only when the live
           world carries the same stamp; "" (an empty store, or a bundle
           written without the field) never matches, so the rule fails closed.
+        - Since generation 29 the file ends with a checksum: the SHA-256 digest
+          (`CHECKSUM_SIZE` bytes) of everything before it. A load compares it
+          before it decodes anything.
         - Integrity is regeneration-based: a corrupt or version-mismatched
-          bundle is treated as a cold cache, not repaired.
+          bundle is treated as a cold cache, not repaired. A bundle that is
+          damaged inside, cut short or empty doesn't match its checksum, and
+          counts as corrupt (0.2.8363, GitHub #484).
         - Persisted plans require the exact installed Melder release as well as
           the cache-format generation and Python interpreter tag. A missing or
           different release stamp makes the whole bundle cold before any spell
@@ -121,13 +135,16 @@ class CachingSystem(Cleanable):
         - Remembers whether a refused save was already logged
           (`_refused_save_logged`); cleanup deletes it with the other owned
           slots.
-        - Does not automatically delete cache files during cleanup.
+        - Does not automatically delete cache files during cleanup. The limit is
+          kept by the saves, and the folders of older versions of Melder are
+          deleted by `StorageFolders`.
 
     AGENT_ACCESS: internal
 
     AGENT_PURPOSE:
         access: internal. Per-conduit on-disk payload cache (one .meldercache marshal bundle per
-        frame_name/conduit_name); upsert/get/remove_spell_payload plus emit() to write.
+        frame_name/conduit_name, at most 100 in a folder); upsert/get/remove_spell_payload plus
+        emit() to write.
         Melder-owned and guarded - the owning conduit gives you this behaviour, you do not
         construct or bind it. Distinct from the crystallizer's restore record.
     """
@@ -259,6 +276,22 @@ class CachingSystem(Cleanable):
     # rows lack the hidden-candidate fields (payload format 3). A release change
     # already cold-starts every bundle (version 9); the bump records why, as
     # versions 18, 20 and 26 did for the earlier matching-rule changes.
+    # Version 28 retires bundles whose world stamp didn't know what a parameter
+    # means (0.2.8361, GitHub #464). When a name in a constructor meant another
+    # class at the next start, or a `SpellMap` named or handed over something
+    # else, the plans from before were used, and gave the old object. The stamp
+    # holds what every parameter asks for now, for both tiers, the structural
+    # key no longer holds the types (payload format 4), and a row holds a
+    # reference to every value of an `override`. A release change already
+    # cold-starts every bundle (version 9); the bump records why.
+    # Version 29 retires bundles without a checksum at their end (0.2.8363,
+    # GitHub #484). A file that was damaged inside could still be decoded, and
+    # then `conjure` or the first meld raised. A release change already
+    # cold-starts every bundle (version 9); the bump records why.
+    # Version 30 retires bundles compiled while a class annotation went by the
+    # class's name alone (GitHub #408): their structural rows replay a provider
+    # of another class of the same name. A release change already cold-starts
+    # every bundle (version 9); the bump records why.
     CACHE_VERSION_HISTORY: ClassVar[Mapping[int, str]] = MappingProxyType({
         1: "legacy_executor_payloads",
         2: "decoded_manifest_package_payloads",
@@ -287,14 +320,23 @@ class CachingSystem(Cleanable):
         25: "creation_store_slots_by_binding",
         26: "class_lookup_bare_spells",
         27: "class_lookup_hidden_providers",
+        28: "world_stamp_parameter_meanings",
+        29: "checksum_at_the_end",
+        30: "class_lookup_by_identity",
     })
     CURRENT_VERSION: ClassVar[int] = max(CACHE_VERSION_HISTORY)
+    # The bytes that a SHA-256 digest takes at the end of the file.
+    CHECKSUM_SIZE: ClassVar[int] = hashlib.sha256().digest_size
 
     # Structural payloads are value-addressed: marshal format 2 carries no
     # back-references, so equal values always give equal bytes (see
     # `upsert_structural_payload`). Executor payloads keep the default format.
     STRUCTURAL_MARSHAL_VERSION: ClassVar[int] = 2
     BUNDLE_SUFFIX: ClassVar[str] = ".meldercache"
+    # Until 0.2.8353 nothing deleted a plan: a program that builds a world for
+    # each customer had a folder that grew for ever. Checkpoints keep 100, too
+    # (owner decision 2026-12-28, GitHub #509).
+    MAX_SAVED_PLANS: ClassVar[int] = 100
     # Windows refuses a rename onto a file another handle holds open without
     # FILE_SHARE_DELETE - an on-access scanner or an indexer reading the bundle
     # just written - with PermissionError [WinError 5]; such a holder usually
@@ -315,6 +357,7 @@ class CachingSystem(Cleanable):
         "_cache_data",
         "_refused_save_logged",
         "_logger",
+        "_owns_logger",
     ]
 
     def __init__(
@@ -334,16 +377,20 @@ class CachingSystem(Cleanable):
             conduit_name:
                 Root conduit name used for the conduit-local cache folder.
             cache_root_path:
-                Absolute cache root path resolved from the Aether root config.
+                Absolute path of the folder that holds the plans of all worlds.
             logger:
                 Optional explicit logger surface. When omitted, the hosted
-                channel-logger path is used.
+                channel-logger path is used. A SafeLogger is borrowed: its
+                owner ends it. Any other logger gets a wrapper of this
+                utility's own.
 
         Contract:
             - Derives the bundle path as
-              `<cache_root>/<frame_name>/<conduit_name>.meldercache` and LOADS the
+              `<cache_root>/<frame_name>__<conduit_name>.meldercache` and LOADS the
               cache from disk during construction; a corrupt or version-
-              mismatched bundle is treated as a cold cache, not an error.
+              mismatched bundle, or one of another pair of names, is treated as
+              a cold cache, not an error. A character that a file name may not
+              have stands there as `%` and its number, so any name has a file.
             - Starts with no refused save logged, so the first refused save of
               this bundle logs at WARNING.
 
@@ -356,14 +403,14 @@ class CachingSystem(Cleanable):
         self._frame_name: str = frame_name
         self._conduit_name: str = conduit_name
         self._cache_root_path: Path = cache_root_path
-        self._bundle_path: Path = (
-            cache_root_path
-            / frame_name
-            / f"{conduit_name}{self.BUNDLE_SUFFIX}"
+        self._bundle_path: Path = cache_root_path / "{0}__{1}{2}".format(
+            self._as_file_name(frame_name), self._as_file_name(conduit_name), self.BUNDLE_SUFFIX,
         )
         # Set by the first refused save so later ones log at DEBUG: one WARNING
         # per bundle, however long a refusal (a read-only folder) lasts.
         self._refused_save_logged: bool = False
+        # A SafeLogger comes from its owner - the Book hands in its own - and stays the owner's (GitHub #493).
+        self._owns_logger: bool = not isinstance(logger, SafeLogger)
         if isinstance(logger, SafeLogger):
             self._logger = logger
         elif logger is not None:
@@ -382,6 +429,27 @@ class CachingSystem(Cleanable):
             )
         self._cache_data: dict[str, Any] = self._build_empty_cache_data()
         self._load_or_initialize_from_disk()
+
+    @staticmethod
+    def _as_file_name(name: str) -> str:
+        """
+        Return a name in a form that every system takes in a file name.
+
+        Contract:
+            - Letters and digits of any alphabet, `-`, `_` and `.` stay. Everything
+              else, `%` included, becomes `%` and its number in hexadecimal. So two
+              names never get the same form, and no name leads out of the folder.
+
+        Args:
+            name: The name of a frame or a conduit.
+
+        Returns:
+            str: Its form in the file name.
+        """
+        return "".join(
+            letter if letter.isalnum() or letter in "-_." else "%{0:02X}".format(ord(letter))
+            for letter in name
+        )
 
     @property
     def bundle_path(self) -> Path:
@@ -529,7 +597,10 @@ class CachingSystem(Cleanable):
         Contract:
             - Idempotent and double-checked under the lock; clears and deletes
               the in-memory cache and metadata slots, then cleans the logger
-              LAST (best-effort) and drops the lock.
+              LAST (best-effort) when this utility made it, lets go of it, and
+              drops the lock. A borrowed logger goes on: until 0.2.8355 it was
+              ended too, and the Book logged nothing more in its own teardown
+              (GitHub #493).
             - Does NOT delete the cache file on disk; teardown is in-memory only.
 
         Returns:
@@ -551,10 +622,12 @@ class CachingSystem(Cleanable):
             del self._frame_name
             del self._id
 
-        try:
-            self._logger.cleanup()
-        except Exception:
-            pass
+        if self._owns_logger:
+            try:
+                self._logger.cleanup()
+            except Exception:
+                pass
+        del self._owns_logger
         del self._logger
         del self._lock
 
@@ -808,9 +881,11 @@ class CachingSystem(Cleanable):
         Contract:
             - Serializes under the instance lock and persists atomically: the
               envelope goes to this writer's temp file
-              (`<conduit>.meldercache.<pid>.<thread id>.tmp`), which is then
+              (`<bundle>.<pid>.<thread id>.tmp`), which is then
               renamed onto the bundle, so a crash or a refusal mid-write never
-              leaves a torn bundle. Creates the frame folder if absent.
+              leaves a torn bundle. Creates the folder if absent.
+            - A save that adds a file keeps the folder at `MAX_SAVED_PLANS`:
+              the plan that was saved longest ago goes.
             - On Windows a rename refused with PermissionError is retried
               (`RETRY_REFUSED_RENAME`, `REPLACE_ATTEMPTS`,
               `REPLACE_RETRY_DELAY_SECONDS`); a refusal that outlasts the
@@ -865,6 +940,13 @@ class CachingSystem(Cleanable):
         """
         Load cache state from disk or initialize an empty cache dict.
 
+        Contract:
+            - Compares the checksum at the end of the file first, and decodes only
+              what matches it.
+            - A file that can't be read, doesn't match, or that
+              `_normalize_loaded_cache_data` refuses gives one warning and an
+              empty cache. It never raises for what is in the file.
+
         Returns:
             None.
         """
@@ -875,7 +957,10 @@ class CachingSystem(Cleanable):
 
         try:
             raw_bytes = bundle_path.read_bytes()
-            loaded_cache_data = marshal.loads(raw_bytes)
+            content = memoryview(raw_bytes)[:-self.CHECKSUM_SIZE]
+            if hashlib.sha256(content).digest() != raw_bytes[-self.CHECKSUM_SIZE:]:
+                raise ValueError("the file doesn't match its checksum, so it is damaged or incomplete")
+            loaded_cache_data = marshal.loads(content)
             self._cache_data = self._normalize_loaded_cache_data(
                 loaded_cache_data
             )
@@ -894,8 +979,9 @@ class CachingSystem(Cleanable):
         Validate and normalize one loaded cache dict.
 
         Contract:
-            Accepts only the current format, exact installed Melder release
-            and interpreter tag. Preserves the accepted release in the returned
+            Accepts only the current format, exact installed Melder release,
+            interpreter tag and pair of names. All worlds share one folder, so
+            the frame's name counts, too (0.2.8354). Preserves the accepted release in the returned
             envelope so a later emit cannot drop or relabel it. The caller
             converts rejected or incomplete envelopes into a cold cache.
             `world_stamp` is optional on load ("" when absent, which never
@@ -911,7 +997,7 @@ class CachingSystem(Cleanable):
 
         Raises:
             KeyError: A required envelope field is absent.
-            ValueError: Format, release, interpreter, conduit or payload
+            ValueError: Format, release, interpreter, frame, conduit or payload
                 metadata is incompatible with this cache utility.
             AttributeError: The persisted payload store is not a mapping.
         """
@@ -940,6 +1026,10 @@ class CachingSystem(Cleanable):
         if conduit_name != self._conduit_name:
             raise ValueError(
                 "Cache conduit_name does not match the requested conduit."
+            )
+        if loaded_cache_data.get("frame_name", self._frame_name) != self._frame_name:
+            raise ValueError(
+                "Cache frame_name does not match the requested frame."
             )
         for spell_id, payload_bytes in spell_payloads.items():
             if not isinstance(payload_bytes, bytes):
@@ -991,12 +1081,15 @@ class CachingSystem(Cleanable):
               the bundle on disk.
             - Persists the release stamped when this envelope was created or
               accepted; never assigns a new release to retained old payloads.
+            - Ends the file with the checksum of the envelope.
             - Replaces `_cache_data` with the written envelope only after the
               rename. An OSError of the folder, the temp write or the rename
               removes the temp file this save started
               (`_discard_temp_bundle_locked`), logs the refusal
               (`_log_refused_save_locked`) and leaves `_cache_data`, with every
               staged payload, as it was.
+            - Only a save that adds a file looks at the limit
+              (`_delete_oldest_plans_locked`), after its rename.
 
         Returns:
             bool:
@@ -1016,10 +1109,12 @@ class CachingSystem(Cleanable):
             "world_stamp": self._cache_data["world_stamp"],
         }
         serialized_cache_data = marshal.dumps(cache_data)
+        serialized_cache_data += hashlib.sha256(serialized_cache_data).digest()
         temp_bundle_path = self._temp_bundle_path()
         # Set just before the temp write, so a refusal of the folder never
         # tries to remove a temp file this save did not start.
         temp_started = False
+        adds_a_file = not self._bundle_path.exists()
         try:
             self._bundle_path.parent.mkdir(parents=True, exist_ok=True)
             temp_started = True
@@ -1031,7 +1126,56 @@ class CachingSystem(Cleanable):
             self._log_refused_save_locked(error)
             return False
         self._cache_data = cache_data
+        if adds_a_file:
+            self._delete_oldest_plans_locked()
         return True
+
+    def _delete_oldest_plans_locked(self) -> None:
+        """
+        Bring the folder back to `MAX_SAVED_PLANS` files.
+
+        Contract:
+            - Caller must already hold the instance lock.
+            - The plan that was saved longest ago goes first, by the time of its
+              file. The one that this instance has just saved never goes, also
+              when the clock was set back.
+            - The plan is saved already, so nothing here fails the save. Other
+              processes save into the same folder and delete from it: a file or a
+              folder that is gone meanwhile is no error. A folder that can't be
+              listed, and a file that the system won't delete now, because somebody
+              reads it, are left for the next save.
+            - Counts only finished bundles.
+
+        Returns:
+            None.
+        """
+        plans: list[tuple[int, str]] = []
+        try:
+            with os.scandir(self._cache_root_path) as entries:
+                others = [
+                    entry for entry in entries
+                    if entry.name.endswith(self.BUNDLE_SUFFIX) and entry.name != self._bundle_path.name
+                ]
+        except OSError as error:
+            self._logger.debug(
+                f"Could not list the build plans in '{self._cache_root_path}': {error}. The next save tries again.",
+                "_delete_oldest_plans_locked",
+            )
+            return
+        for entry in others:
+            try:
+                plans.append((entry.stat().st_mtime_ns, entry.path))
+            except OSError:
+                # Another process has deleted it, or is about to.
+                continue
+        for _, oldest in sorted(plans)[:max(0, len(plans) + 1 - self.MAX_SAVED_PLANS)]:
+            try:
+                os.unlink(oldest)
+            except OSError as error:
+                self._logger.debug(
+                    f"Could not delete the old build plan '{oldest}': {error}. The next save tries again.",
+                    "_delete_oldest_plans_locked",
+                )
 
     def _temp_bundle_path(self) -> Path:
         """
@@ -1040,7 +1184,7 @@ class CachingSystem(Cleanable):
         Contract:
             - `<bundle name>.<pid>.<thread id>.tmp` in the bundle's folder:
               unique per process and thread, so two processes saving one
-              bundle (a frame and conduit name shared in one install) never
+              bundle (a frame and conduit name shared in one installed copy) never
               write into one temp file, and a refused save removes only its
               own.
 
@@ -1070,7 +1214,8 @@ class CachingSystem(Cleanable):
               `REPLACE_ATTEMPTS` attempts in all, sleeping
               `REPLACE_RETRY_DELAY_SECONDS` times the attempt number between
               them; while it is False (every other platform) the first refusal
-              is final.
+              is final. `rename_when_free` does the work, for the checkpoints
+              as well.
             - Any other OSError is final at once.
 
         Args:
@@ -1086,16 +1231,12 @@ class CachingSystem(Cleanable):
             OSError:
                 Any other rename failure, on its first attempt.
         """
-        attempt = 1
-        while True:
-            try:
-                temp_bundle_path.replace(self._bundle_path)
-                return
-            except PermissionError:
-                if not self.RETRY_REFUSED_RENAME or attempt >= self.REPLACE_ATTEMPTS:
-                    raise
-            time.sleep(self.REPLACE_RETRY_DELAY_SECONDS * attempt)
-            attempt += 1
+        rename_when_free(
+            temp_bundle_path,
+            self._bundle_path,
+            attempts=self.REPLACE_ATTEMPTS if self.RETRY_REFUSED_RENAME else 1,
+            delay_seconds=self.REPLACE_RETRY_DELAY_SECONDS,
+        )
 
     def _discard_temp_bundle_locked(self, temp_bundle_path: Path) -> None:
         """
@@ -1147,7 +1288,7 @@ class CachingSystem(Cleanable):
             f"Could not save the creation-cache bundle '{self._bundle_path}': {error}. "
             "Melds are not affected and the cache stays in memory for the next save. "
             "To persist it, make the cache folder writable (on Windows, also exclude it from "
-            "real-time scanning), or turn caching off for the frame with "
+            "real-time scanning), or move it with MELDER_HOME. Or turn caching off for the frame with "
             "with_system_caching_enabled(False)."
         )
         if self._refused_save_logged:

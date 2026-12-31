@@ -11,6 +11,9 @@ from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_state
     SpellSystemStates,
 )
 from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.meld.creation_context.creation_context_rebuild import (
+    CreationContextRebuild,
+)
 from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spell import Spell
@@ -39,13 +42,26 @@ class _BlockingService:
                 raise TimeoutError("Test did not release the blocked construction.")
 
 
+def _leave_loans_unjudged(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Switch off the judging of a loan as it arrives (GitHub #592).
+
+    These tests need a peer that never compiled the spell it was lent, so that its first meld rebuilds it.
+
+    Args:
+        monkeypatch: The test's patcher.
+    """
+    monkeypatch.setattr(Conduit, "_judge_loans", lambda conduit: None)
+
+
 @pytest.fixture
-def shared_runtime() -> Iterator[tuple[Conduit, Conduit, Spell]]:
+def shared_runtime(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[Conduit, Conduit, Spell]]:
     """Yield two linked live conduits sharing one warmed class spell.
 
     The owner has completed resolution; the peer has not. Every worker in a
     test must finish before this fixture performs terminal runtime cleanup.
     """
+    _leave_loans_unjudged(monkeypatch)
     Aether._reset_singleton_for_tests()
     aether = Aether()
     Spellbook._aether = aether
@@ -176,12 +192,13 @@ def test_owner_meld_waits_for_peer_rebuild_before_using_context_inputs(
 
 
 @pytest.fixture
-def blocking_runtime() -> Iterator[tuple[Conduit, Conduit, Spell]]:
+def blocking_runtime(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[Conduit, Conduit, Spell]]:
     """Yield two linked dynamic conduits sharing one warmed Existence.many spell.
 
     The owner has melded once; the peer has not, so the peer's first meld reruns
     phases 5-11 for the shared spell.
     """
+    _leave_loans_unjudged(monkeypatch)
     Aether._reset_singleton_for_tests()
     aether = Aether()
     Spellbook._aether = aether
@@ -299,3 +316,33 @@ def test_peer_rebuild_waits_for_owner_meld_already_executing(
         release.set()
         reader.join(10.0)
         writer.join(10.0)
+
+
+def test_a_rebuild_of_a_spell_whose_gate_has_ended_gives_the_gates_lock_back() -> None:
+    """The gate keeps its lock after its end (0.2.8357). A window that finds it ended must not go on holding it."""
+    book = Spellbook(
+        aetheric_frame="ended-gate", configuration=SpellbookConfiguration("ended-gate").with_defaults()
+    )
+    spell_id = book.bind(spell=BasicService, existence=Existence.unique)
+    root = book.conjure(dynamic=True, name="ended-gate-root")
+    spell = root.get_spell_by_spell_id(spell_id)
+    gate = spell._creation_gate
+    gate.cleanup()
+
+    with pytest.raises(RuntimeError, match="has already been cleaned"):
+        with CreationContextRebuild((spell,)):
+            pytest.fail("the window opened on a gate that has ended")
+
+    free: list[bool] = []
+
+    def _try() -> None:
+        """Try the lock, and give it back."""
+        taken = gate._lock.acquire(blocking=False)
+        if taken:
+            gate._lock.release()
+        free.append(taken)
+
+    worker = Thread(target=_try)
+    worker.start()
+    worker.join(10)
+    assert free == [True]

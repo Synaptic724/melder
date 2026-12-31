@@ -200,8 +200,8 @@ class StaticCommandSystem(CommandSystem):
         ).frame_descriptor
         matching_spell_records = [
             spell_record
-            for spell_record in descriptor.spell_records_by_key.values()
-            if spell_record.spell_index_id == spell_index_id
+            for spell_record in descriptor.spell_records_with_index_id(spell_index_id)
+            if not spell_record.cleaned
         ]
         if len(matching_spell_records) == 0:
             raise ValueError(
@@ -398,11 +398,8 @@ class StaticCommandSystem(CommandSystem):
             ).frame_descriptor
             matching_spell_records = [
                 spell_record
-                for spell_record in descriptor.spell_records_by_key.values()
-                if (
-                    spell_record.origin_spellbook_id == spellbook_id
-                    and spell_record.spell_id == spell_id
-                )
+                for spell_record in descriptor.spell_records_with_spell_id(spell_id)
+                if not spell_record.cleaned and spell_record.origin_spellbook_id == spellbook_id
             ]
             if len(matching_spell_records) == 0:
                 return {
@@ -460,8 +457,8 @@ class StaticCommandSystem(CommandSystem):
             ).frame_descriptor
             matching_spell_records = [
                 spell_record
-                for spell_record in descriptor.spell_records_by_key.values()
-                if spell_record.spell_id == spell_id
+                for spell_record in descriptor.spell_records_with_spell_id(spell_id)
+                if not spell_record.cleaned
             ]
             if len(matching_spell_records) == 0:
                 return {
@@ -519,8 +516,8 @@ class StaticCommandSystem(CommandSystem):
             ).frame_descriptor
             matching_spell_records = [
                 spell_record
-                for spell_record in descriptor.spell_records_by_key.values()
-                if spell_record.spell_index_id == spell_index_id
+                for spell_record in descriptor.spell_records_with_index_id(spell_index_id)
+                if not spell_record.cleaned
             ]
             if len(matching_spell_records) == 0:
                 return {
@@ -639,8 +636,8 @@ class StaticCommandSystem(CommandSystem):
             ).frame_descriptor
             matching_spell_records = [
                 spell_record
-                for spell_record in descriptor.spell_records_by_key.values()
-                if spell_record.spell_id == spell_id
+                for spell_record in descriptor.spell_records_with_spell_id(spell_id)
+                if not spell_record.cleaned
             ]
             return self._meld_live_spell_from_records_locked(
                 matching_spell_records,

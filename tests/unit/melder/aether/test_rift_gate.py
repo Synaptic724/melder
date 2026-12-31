@@ -235,3 +235,22 @@ def test_rift_gate_controller_rejects_duplicate_ids_and_cleanup_is_idempotent() 
     controller.cleanup()
 
     assert controller.cleaned is True
+
+
+@pytest.mark.parametrize("call", ["close_terminally", "wait_until_free"])
+def test_a_cleanup_between_the_check_and_the_lock_is_told_as_cleaned(call: str) -> None:
+    """Two threads end one room: the second passes its check, then the first cleans the gate."""
+
+    class CleanedAfterTheCheck(RiftGate):
+        """A gate that another end cleans right after the caller's first check."""
+
+        __slots__ = ()
+
+        def check_cleaned(self) -> None:
+            """Check, and let the other thread's cleanup run once after it."""
+            super().check_cleaned()
+            self.cleanup()
+
+    gate = CleanedAfterTheCheck()
+    with pytest.raises(RuntimeError):
+        getattr(gate, call)()

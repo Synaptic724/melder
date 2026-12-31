@@ -393,6 +393,67 @@ def test_create_frame_raises_if_frame_already_exists() -> None:
     with pytest.raises(ValueError, match="already exists"):
         a._create_frame("custom")
 
+
+def test_create_frame_seals_an_installed_per_frame_regime_on_the_first_frame() -> None:
+    """
+    Regression (C13 of GitHub #209): `_create_frame`, the strict path Nexus takes, inserted a process's first frame
+    without the first-frame seal, so a per-frame regime installed before it was reported but not applied.
+
+    Contract:
+        - A first `_create_frame` with a per-frame configuration installed seals that regime and freezes that same
+          configuration, as `_ensure_frame` does.
+    """
+    a = Aether()
+    configuration = a.create_configuration().with_defaults()
+    configuration.set_process_wide_unique_spell_ids(False)
+    a.configure(configuration)
+
+    a._create_frame("first")
+
+    assert a.process_wide_unique_spell_ids is False
+    assert a.configuration is configuration
+    assert configuration.frozen is True
+
+
+def test_create_frame_installs_and_freezes_the_defaults_when_nothing_is_configured() -> None:
+    """
+    Regression (C13 of GitHub #209): a first frame born through `_create_frame` with nothing configured installed no
+    configuration and froze nothing.
+
+    Contract:
+        - After a first `_create_frame` on an unconfigured Aether, a configuration is installed and frozen, and the
+          regime in force is the default, process-wide ids.
+    """
+    a = Aether()
+    assert a.configuration is None
+
+    a._create_frame("first")
+
+    assert a.configuration is not None
+    assert a.configuration.frozen is True
+    assert a.process_wide_unique_spell_ids is True
+
+
+def test_create_frame_seals_only_the_first_frame() -> None:
+    """
+    A frame after the first seals nothing: the regime was fixed when the first frame was born.
+
+    Contract:
+        - A configuration placed on the Aether after the first `_create_frame` is left unfrozen by a second one, and
+          the regime in force stays the one the first frame sealed.
+    """
+    a = Aether()
+    a._create_frame("first")
+    late = AetherConfiguration().with_defaults()
+    late.set_process_wide_unique_spell_ids(False)
+    a._configuration = late
+
+    a._create_frame("second")
+
+    assert late.frozen is False
+    assert a.process_wide_unique_spell_ids is True
+
+
 def test_cleanup_unregistered_frame_is_safe() -> None:
     """A direct unregistered frame cleanup does not mutate Aether registry."""
     a = Aether()
@@ -414,20 +475,6 @@ def test_detach_cleaned_frame_ignores_empty_frame_name() -> None:
 
     assert a._default_frame is before_default
     assert a._aetheric_frames == before_frames
-
-
-def test_detach_cleaned_frame_ignores_missing_registry() -> None:
-    """_detach_cleaned_frame should no-op when the frame registry is unavailable."""
-    a = Aether()
-    # Frames are lazy: materialize the default frame before simulating
-    # the missing registry so the no-op is proven against a real frame.
-    frame = a._ensure_default_frame()
-    a._aetheric_frames = None
-    a._default_frame = frame
-
-    a._detach_cleaned_frame("default", frame)
-
-    assert a._default_frame is frame
 
 
 def test_detach_cleaned_frame_logs_nexus_error_but_removes_frame() -> None:
@@ -1409,36 +1456,6 @@ def test_ensure_default_frame_recovers_if_missing(aether_with_mocks):
     assert a._aetheric_frames["default"] is recovered
 
 
-def test_ensure_frame_raises_when_registry_unavailable_before_lock() -> None:
-    """_ensure_frame should fail clearly when the frame registry is unavailable."""
-    a = Aether()
-    a._aetheric_frames = None
-
-    with pytest.raises(RuntimeError, match="unavailable"):
-        a._ensure_frame("custom")
-
-
-def test_ensure_frame_raises_when_registry_becomes_unavailable_inside_lock() -> None:
-    """_ensure_frame should fail if the registry disappears after the initial check."""
-    a = Aether()
-    original_lock = Aether._lock
-
-    class _LockThatDropsRegistry:
-        def __enter__(self_inner):
-            a._aetheric_frames = None
-            return self_inner
-
-        def __exit__(self_inner, exc_type, exc_value, traceback):
-            return False
-
-    try:
-        Aether._lock = _LockThatDropsRegistry()
-        with pytest.raises(RuntimeError, match="unavailable"):
-            a._ensure_frame("custom")
-    finally:
-        Aether._lock = original_lock
-
-
 def test_ensure_frame_recreates_default_and_updates_default_pointer() -> None:
     """_ensure_frame should restore the default frame pointer when recreating the default frame."""
     a = Aether()
@@ -1855,7 +1872,8 @@ def test_aetheric_frame_configuration_defaults_disable_system_caching() -> None:
     Contract:
         - Fresh AethericFrameConfiguration instances expose
           system_caching_enabled=True.
-        - The stored cache-root fragment is package-relative `__melder_cache__`.
+        - The folder for its build plans is `__melder_cache__`, inside Melder's
+          cache folder.
     """
     from pathlib import Path
 
@@ -1889,15 +1907,13 @@ def test_aetheric_frame_configuration_mutator_can_disable_system_caching() -> No
     assert configuration.system_caching_enabled is False
 
 
-def test_aetheric_frame_configuration_resolves_cache_root_under_package_root() -> None:
+def test_an_absolute_cache_folder_is_refused_and_the_error_says_what_moves_it() -> None:
     """
-    Verify the frame cache-root fragment resolves under the installed package root.
+    A frame names a folder inside Melder's cache folder, so it can't leave it (0.2.8354, GitHub #488).
 
     Contract:
-    - The stored config value remains relative.
-    - The resolver materializes the absolute package-local cache path.
+    - The error names the two ways that move everything that Melder stores.
     """
-    import inspect
     from pathlib import Path
 
     configuration = AethericFrameConfiguration(
@@ -1906,12 +1922,10 @@ def test_aetheric_frame_configuration_resolves_cache_root_under_package_root() -
         ai_native_enabled=False,
         rift_enabled=False,
     )
-    expected_root = (
-        Path(inspect.getfile(AethericFrameConfiguration)).resolve().parent.parent.parent
-        / "__melder_cache__"
-    )
 
-    assert configuration.resolve_system_cache_root_path() == expected_root
+    with pytest.raises(ValueError, match="with_melder_home.*MELDER_HOME"):
+        configuration.with_system_cache_root_path(Path.cwd())
+
 
 def test_cleanup_failure_logging(mock_frame_cls):
     """If a frame fails to clean, error is logged."""

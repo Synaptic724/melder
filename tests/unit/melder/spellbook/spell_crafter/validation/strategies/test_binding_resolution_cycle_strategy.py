@@ -1,8 +1,10 @@
+import sys
 from typing import Dict, List, Optional
 from types import SimpleNamespace
 
 import pytest
 
+from tests.mocks.spellbook.artifact_stand_in import ArtifactStandIn
 from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
 from melder.aether.conduit.meld.contracts.spell_map import SpellMap
 from melder.aether.spellbook.spell_compiler.spell_requirements_finder.parameter_di_shape import (
@@ -182,6 +184,7 @@ class _SpellStub:
         self.spell_name = spell_name
         self.binding_name = binding_name
         self.requirements = requirements
+        self._compiler_artifact = ArtifactStandIn(self)
         self._crafter = _CrafterStub(requirements)
         # Mirror the live Spell contract: `key` is the bind-time precomputed
         # canonical (frame_key, binding_key) tuple the strategy reads directly.
@@ -722,3 +725,30 @@ def test_binding_resolution_cycle_detect_cycles_honors_cancellation() -> None:
             graph,
             _CancelAfter(0),
         )
+
+
+def test_a_binding_cycle_longer_than_the_recursion_limit_allows_is_reported() -> None:
+    """A long loop of binding keys is one issue, not a RecursionError (#574)."""
+    spells = [
+        _SpellStub(
+            spell_id=f"s{index}",
+            spellframe=f"Frame{index}",
+            spell_name=f"Spell{index}",
+            binding_name=None,
+            requirements=_RequirementsStub(
+                [_spellmap_requirement(name="dep", spellframe=f"Frame{(index + 1) % 600}")]
+            ),
+        )
+        for index in range(600)
+    ]
+    spellbook = _SpellbookStub(spells=spells)
+    context, issues = _make_context(spells[0], spellbook=spellbook)
+    previous = sys.getrecursionlimit()
+    sys.setrecursionlimit(400)
+    try:
+        BindingResolutionCycleStrategy().validate(context)
+    finally:
+        sys.setrecursionlimit(previous)
+
+    assert [issue.code for issue in issues] == ["BINDING_RESOLUTION_CYCLE"]
+    assert len(issues[0].details["cycle_keys"]) == 601

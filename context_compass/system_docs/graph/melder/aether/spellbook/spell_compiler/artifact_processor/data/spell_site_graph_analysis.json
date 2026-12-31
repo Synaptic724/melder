@@ -59,7 +59,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "eb5bb7d454d2108f121ea931581c4cdb18422fcb4a6f0507812d23ab9409a327"
+   "semantics_authored_against": "d4888d883fe9a93816683cd5a9fa51d5533ed3712706d30ea630e8224cbadd53"
   },
   "melder.aether.spellbook.spell_compiler.artifact_processor.data.spell_site_graph_analysis.SpellSite": {
    "id": "melder.aether.spellbook.spell_compiler.artifact_processor.data.spell_site_graph_analysis.SpellSite",

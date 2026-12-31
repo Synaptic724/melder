@@ -8,6 +8,9 @@ from melder.crystallizer.crystal_analysis.physical_source_cache import (
 from melder.crystallizer.crystal_analysis.preflight.persistence_analysis_strategy import (
     PersistenceAnalysisStrategy,
 )
+from melder.crystallizer.crystal_analysis.recorded_path_rule import (
+    RecordedPathRule,
+)
 
 
 class SourceDriftStrategy(PersistenceAnalysisStrategy):
@@ -29,6 +32,9 @@ class SourceDriftStrategy(PersistenceAnalysisStrategy):
           resolve via sys.path; hydration owns the importability
           blocker for roots).
         - INFO on unreadable files (unverifiable, not proven divergence).
+        - WARNING, and never opened, for a recorded path outside the running
+          program's user source roots (`RecordedPathRule`): a record may
+          name any path, a network share included.
         - Silent on unchanged; per-(module, path) pairs deduplicate
           across crystals (shared modules report once).
         - Reads use read_text/utf-8 - the SAME read that sealed the
@@ -105,6 +111,7 @@ class SourceDriftStrategy(PersistenceAnalysisStrategy):
         """
         findings: List[Dict[str, object]] = []
         seen: Set[Tuple[str, str]] = set()
+        rule = RecordedPathRule.of_this_process()
         for spell_id, payload in dict(
                 payload_bundle.get("spell_crystal", {})
         ).items():
@@ -119,6 +126,16 @@ class SourceDriftStrategy(PersistenceAnalysisStrategy):
                 if dedupe_key in seen:
                     continue
                 seen.add(dedupe_key)
+                if not rule.allows(str(recorded_path)):
+                    place = "a network share" if rule.is_network(str(recorded_path)) else "a folder"
+                    findings.append(self._row(
+                        "warning", spell_id,
+                        "sealed module {0!r} wasn't checked: {1!r} is in {2} outside the user source roots, so it "
+                        "wasn't opened; add it to user_source_root_paths to compare it".format(
+                            module_name, str(recorded_path), place,
+                        ),
+                    ))
+                    continue
                 live_path = Path(str(recorded_path))
                 if not live_path.exists():
                     findings.append(self._row(

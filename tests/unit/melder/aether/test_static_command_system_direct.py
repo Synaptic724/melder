@@ -6,6 +6,7 @@ from melder.nexus.rift.command_system.static_command_system import (
     StaticCommandSystem,
 )
 from melder.aether.spellbook.existence.existence import Existence
+from tests.mocks.nexus.room_doubles import FrameDescriptorDouble, answer_one_record_checks
 
 
 def _make_spell_record(
@@ -24,19 +25,18 @@ def _make_spell_record(
         spell_name="OpsSpell",
         binding_name="ops_spell",
         existence=existence,
+        cleaned=False,
     )
 
 
 class _Viewer:
     def __init__(self) -> None:
         self.default_view_frame_name = "ops"
-        self.descriptor = SimpleNamespace(
-            spell_records_by_key={},
-        )
-        self.compiled_access_surface = SimpleNamespace(
+        self.descriptor = FrameDescriptorDouble()
+        self.compiled_access_surface = answer_one_record_checks(SimpleNamespace(
             command_frame_enabled=True,
             enabled_spell_index_ids=tuple(),
-        )
+        ))
 
     def _get_required_frame_descriptor(self, frame_name: str) -> object:
         return self.descriptor

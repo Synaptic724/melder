@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/rift/frame_viewer/view_conduit.py",
- "source_sha256": "943f47636d68b13e6529534f47135d40041a022b56d88e7197768c6ea891dd6f",
+ "source_sha256": "1c711d519c534f8151e646047ce3e3ebeccfbf1113e593de7c509a4710601deb",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.rift.frame_viewer.view_conduit": {
@@ -59,7 +59,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "58cbacafce59966067696b2ab569649f01ea1e74c0b6858f7604746f5683ede4",
+   "span_sha256": "8b0104b6ed6c5697e2c603ea34831e09aafc9c0aabd06d35026dc65505d8c79f",
    "role": "Conduit-scoped helper surface for one selected frame view.",
    "responsibilities": [
     "returns ACL-filtered conduit links and conduit-aware record views",
@@ -72,7 +72,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "58cbacafce59966067696b2ab569649f01ea1e74c0b6858f7604746f5683ede4"
+   "semantics_authored_against": "8b0104b6ed6c5697e2c603ea34831e09aafc9c0aabd06d35026dc65505d8c79f"
   }
  },
  "edges_out": [

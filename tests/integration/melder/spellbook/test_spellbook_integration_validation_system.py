@@ -1354,8 +1354,8 @@ def test_spell_validation_phase6_marks_valid_and_updates_conduit_state() -> None
         compiler_test_helpers.run_phase_symbolic_graph(spell)
         compiler_test_helpers.run_phase_local_frame(spell)
         compiler_test_helpers.run_phase_validation(spell)
-        compiler_test_helpers.run_phase_root_blueprints(spell, "cid")
-        compiler_test_helpers.run_phase_system_validation(spell, "cid")
+        with compiler_test_helpers.whole_book_run(spell, "cid") as run:
+            run.system_validation()
 
         result = spell.validation_result_phase6
         assert result is not None
@@ -1420,8 +1420,8 @@ def test_spell_validation_phase6_marks_invalid_broken_spell_in_conduit_state() -
 
         spell.dependencies = ["missing-id"]
         compiler_test_helpers.run_phase_validation(spell)
-        compiler_test_helpers.run_phase_root_blueprints(spell, "cid")
-        compiler_test_helpers.run_phase_system_validation(spell, "cid")
+        with compiler_test_helpers.whole_book_run(spell, "cid") as run:
+            run.system_validation()
 
         result = spell.validation_result_phase6
         assert result is not None
@@ -1498,8 +1498,8 @@ def test_spell_validation_phase6_reports_missing_phase4_validation_and_root_not_
         compiler_test_helpers.run_phase_symbolic_graph(consumer_spell)
         compiler_test_helpers.run_phase_local_frame(consumer_spell)
         compiler_test_helpers.run_phase_validation(consumer_spell)
-        compiler_test_helpers.run_phase_root_blueprints(consumer_spell, "cid")
-        compiler_test_helpers.run_phase_system_validation(consumer_spell, "cid")
+        with compiler_test_helpers.whole_book_run(consumer_spell, "cid") as run:
+            run.system_validation()
 
         result = consumer_spell.validation_result_phase6
         assert result is not None
@@ -1705,14 +1705,9 @@ def test_spell_validation_phase6_reports_missing_index_node() -> None:
         compiler_test_helpers.run_phase_symbolic_graph(consumer_spell)
         compiler_test_helpers.run_phase_local_frame(consumer_spell)
         compiler_test_helpers.run_phase_validation(consumer_spell)
-        compiler_test_helpers.run_phase_root_blueprints(consumer_spell, "cid")
-
-        artifact = consumer_spell._compiler_artifact
-        system_index = artifact._spell_system_index_phase5
-        assert system_index is not None
-        system_index.nodes.pop(service_id)
-
-        compiler_test_helpers.run_phase_system_validation(consumer_spell, "cid")
+        with compiler_test_helpers.whole_book_run(consumer_spell, "cid") as run:
+            run.system_index.nodes.pop(service_id)
+            run.system_validation()
 
         result = consumer_spell.validation_result_phase6
         assert result is not None
@@ -1793,16 +1788,11 @@ def test_spell_validation_phase6_reports_edge_mismatch_index() -> None:
         compiler_test_helpers.run_phase_symbolic_graph(consumer_spell)
         compiler_test_helpers.run_phase_local_frame(consumer_spell)
         compiler_test_helpers.run_phase_validation(consumer_spell)
-        compiler_test_helpers.run_phase_root_blueprints(consumer_spell, "cid")
-
-        artifact = consumer_spell._compiler_artifact
-        system_index = artifact._spell_system_index_phase5
-        assert system_index is not None
-        root_node = system_index.get_node(consumer_id)
-        assert root_node is not None
-        root_node._dependencies.clear()
-
-        compiler_test_helpers.run_phase_system_validation(consumer_spell, "cid")
+        with compiler_test_helpers.whole_book_run(consumer_spell, "cid") as run:
+            root_node = run.system_index.get_node(consumer_id)
+            assert root_node is not None
+            root_node._dependencies.clear()
+            run.system_validation()
 
         result = consumer_spell.validation_result_phase6
         assert result is not None

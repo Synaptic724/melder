@@ -1,0 +1,160 @@
+{
+ "schema_version": 1,
+ "source": "src/melder/aether/spellbook/bind/installed_packages.py",
+ "source_sha256": "b3de1a2a2d63aa252c179fa8d58ca815dbd3913f2b15f937b36d499061a6ab02",
+ "generator": "tools/system_documents/python/extract_graph.py",
+ "nodes": {
+  "melder.aether.spellbook.bind.installed_packages": {
+   "id": "melder.aether.spellbook.bind.installed_packages",
+   "label": "installed_packages",
+   "kind": "module",
+   "file": "src/melder/aether/spellbook/bind/installed_packages.py",
+   "lineno": 1,
+   "include": true,
+   "role": "Holds what Melder knows about the installed packages.",
+   "responsibilities": [
+    "defines InstalledPackages and InstalledPackage"
+   ],
+   "owns_state": [],
+   "phases": [],
+   "semantics_authored_against": ""
+  },
+  "melder.aether.spellbook.bind.installed_packages.InstalledPackage": {
+   "id": "melder.aether.spellbook.bind.installed_packages.InstalledPackage",
+   "label": "InstalledPackage",
+   "kind": "record",
+   "file": "src/melder/aether/spellbook/bind/installed_packages.py",
+   "lineno": 17,
+   "bases": [],
+   "markers": [
+    "NamedTuple"
+   ],
+   "public_methods": [],
+   "shape": {
+    "method_count": 0,
+    "has_bases": true,
+    "trivial": false
+   },
+   "span_sha256": "6521f1044baa3920dd5e5432a498a80c9e43bf95d0fa4dd02aac4cebdcf16fe6",
+   "include": true,
+   "role": "What is known about one installed package.",
+   "responsibilities": [
+    "holds the facts of one package for InstalledPackages"
+   ],
+   "owns_state": [],
+   "phases": [],
+   "semantics_authored_against": "6521f1044baa3920dd5e5432a498a80c9e43bf95d0fa4dd02aac4cebdcf16fe6"
+  },
+  "melder.aether.spellbook.bind.installed_packages.InstalledPackages": {
+   "id": "melder.aether.spellbook.bind.installed_packages.InstalledPackages",
+   "label": "InstalledPackages",
+   "kind": "class",
+   "file": "src/melder/aether/spellbook/bind/installed_packages.py",
+   "lineno": 47,
+   "bases": [
+    "Cleanable"
+   ],
+   "markers": [],
+   "public_methods": [
+    "cleanup",
+    "package_of"
+   ],
+   "shape": {
+    "method_count": 13,
+    "has_bases": true,
+    "trivial": false
+   },
+   "span_sha256": "1f272b07d1627c024b4b8f936f867c841e34cf7732c256b2abb51b7be7982bf7",
+   "include": true,
+   "role": "Which installed package holds each module; one for the whole program, owned by the Aether.",
+   "responsibilities": [
+    "package_of(module): the package whose files hold it, the one with the import's own name asked first, else the old answer; kept for each load of a module, `_answers` holding its `__spec__` with each answer (0.2.8364, GitHub #526; 0.2.8363, GitHub #463, #486)",
+    "searches the installed packages once and looks an unknown module up anew; two threads may ask at once",
+    "does not digest or name anything (SpellCodeDigest)",
+    "answers for a module that isn't loaded by the file it is handed, and keeps no such answer (package_of(module, file), 0.2.8366, GitHub #537)",
+    "searches the installed packages itself, leaves out one it can't read and writes one warning for it outside its lock; a standard-library module is answered at once, and a package is read once until another folder describes it (0.2.8368, GitHub #538)"
+   ],
+   "owns_state": [
+    "_answers",
+    "_packages",
+    "_names",
+    "_lock"
+   ],
+   "phases": [],
+   "semantics_authored_against": "1f272b07d1627c024b4b8f936f867c841e34cf7732c256b2abb51b7be7982bf7"
+  }
+ },
+ "edges_out": [
+  {
+   "from": "melder.aether.spellbook.bind.installed_packages.InstalledPackages",
+   "to_label": "Cleanable",
+   "relation": "specializes",
+   "to": "melder.utilities.general_base.cleanable.Cleanable"
+  }
+ ],
+ "edge_candidates": [
+  {
+   "from": "melder.aether.spellbook.bind.installed_packages.InstalledPackages",
+   "to_label": "Lock",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.aether.spellbook.bind.installed_packages.InstalledPackages",
+   "to_label": "InstalledPackage",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.aether.spellbook.bind.installed_packages.InstalledPackages",
+   "to_label": "ValueError",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.aether.spellbook.bind.installed_packages.InstalledPackages",
+   "to_label": "Path",
+   "relation": "creates",
+   "confidence": "candidate"
+  }
+ ],
+ "published_aliases": [],
+ "imports": {
+  "csv": "csv",
+  "importlib": "importlib",
+  "inspect": "inspect",
+  "pathlib": "pathlib",
+  "sys": "sys",
+  "threading": "threading",
+  "types": "types",
+  "TYPE_CHECKING": "typing.TYPE_CHECKING",
+  "ClassVar": "typing.ClassVar",
+  "Dict": "typing.Dict",
+  "FrozenSet": "typing.FrozenSet",
+  "List": "typing.List",
+  "NamedTuple": "typing.NamedTuple",
+  "Optional": "typing.Optional",
+  "Set": "typing.Set",
+  "Tuple": "typing.Tuple",
+  "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
+  "InitHelpers": "melder.utilities.helpers.init_helpers.InitHelpers",
+  "ModuleSpec": "importlib.machinery.ModuleSpec"
+ },
+ "collapse_candidate": {
+  "module": "melder.aether.spellbook.bind.installed_packages",
+  "class": "melder.aether.spellbook.bind.installed_packages.InstalledPackages",
+  "label": "InstalledPackages"
+ },
+ "edges_authored": [
+  {
+   "from": "melder.aether.spellbook.bind.installed_packages.InstalledPackages",
+   "to": "melder.utilities.helpers.init_helpers.InitHelpers",
+   "relation": "uses",
+   "why": "It asks InitHelpers for the program's logger to write the warning about a package it can't read (0.2.8368).",
+   "cardinality": "many_to_one",
+   "phase": [
+    "runtime"
+   ]
+  }
+ ]
+}

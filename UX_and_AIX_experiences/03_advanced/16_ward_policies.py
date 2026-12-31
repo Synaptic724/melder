@@ -7,18 +7,21 @@ GOAL: WARD POLICIES - how permissive a conduit is about contracting with
       control surfaces at once:
         - may this conduit initiate OUTBOUND grants?
         - may it accept INBOUND borrowed lineages?
-        - are per-spell permission and whitelist checks ENFORCED, or
-          bypassed?
+        - is each spell lent by its own permission, or every spell?
 
       FIVE MODES
         default        both directions allowed, but every spell still has
                        to satisfy its own permission and whitelist rules
-        whitelist_all  expose local lineages without per-spell whitelist
-                       flags, AND let otherwise-blocked entries through
-        block_all      reject dynamic contracting from this ward entirely
-        inbound_only   accept borrowed inbound contracts; refuse to
-                       initiate outbound ones
-        outbound_only  grant outward; refuse inbound borrowing by peers
+        whitelist_all  lend every spell, for create or read, also one bound
+                       with `block`
+        block_all      take part in no contract: no link from either side,
+                       and no cluster
+        inbound_only   don't start links; being linked to works, and lending
+                       and borrowing are as under default
+        outbound_only  don't be linked to; starting links works, and lending
+                       and borrowing are as under default
+
+      `block` is never something a borrow can ask for.
 
       THREE REFUSALS, AND THE THIRD IS THE INTERESTING ONE
 
@@ -32,11 +35,12 @@ GOAL: WARD POLICIES - how permissive a conduit is about contracting with
          that owns a lineage, not to a borrower of one.
 
       3. NO RETROACTIVE LOCKDOWN.
-         Setting block_all or whitelist_all WHILE CONTRACTS EXIST raises.
+         Setting block_all WHILE CONTRACTS EXIST raises.
          Melder will not silently sever what you already granted, and it
          will not quietly leave the grants standing under a policy that
          says they should not exist. It refuses and makes you tear the
-         contracts down yourself.
+         contracts down yourself. whitelist_all only opens more, so it
+         can be set at any time.
 
          That is the never-substitute rule (lessons 06/13/14/17) applied
          to authority: a policy change that cannot be honestly applied is
@@ -60,9 +64,11 @@ FINDINGS (init surface, 2026-08-02):
     public hint would think the exported md.Policies enum was unusable
     here. It is now annotated Union[str, Policies], which also makes
     read-then-write a legal round-trip instead of a type error.
- 3. Policies uses auto(), so `.value` is an INT, not the mode name. The
-    string form is `.name`. Anyone reaching for `.value` to build the
-    string argument gets 3 instead of "block_all".
+ 3. RESOLVED in release 0.2.8300 - `.value` WAS A NUMBER. Policies was
+    built on auto(), so anyone reaching for `.value` to build the string
+    argument got 3 instead of "block_all". It is a StrEnum now: `.value`,
+    `.name` and the literal are the same text. The old numbers are still
+    read, so `md.Policies(3)` is `block_all`.
 """
 import melder as md
 
@@ -85,14 +91,15 @@ def main() -> None:
     print("the five modes:", list(MODES))
     assert {policy.name for policy in md.Policies} == set(MODES)
 
-    # AND HERE IS WHY THE STRING IS THE RIGHT HABIT, not just the shorter
-    # one. Policies is built on auto(), so `.value` is an INT - reach for
-    # it to build the argument and you pass 3 instead of "block_all". The
-    # name is the string form. Use the literal and the trap disappears.
-    assert isinstance(md.Policies.block_all.value, int)
+    # AND THERE IS NO WRONG SPELLING TO PICK. Policies is a StrEnum, so
+    # `.value`, `.name` and the literal are the same text. Until release
+    # 0.2.8300 `.value` was a number, and passing it on was a trap; those
+    # numbers are still read as the modes they stood for.
+    assert md.Policies.block_all.value == "block_all"
     assert md.Policies.block_all.name == "block_all"
+    assert md.Policies(3) is md.Policies.block_all
     print("Policies.block_all.value is", md.Policies.block_all.value,
-          "- an int, not the mode name. pass \"block_all\" instead.")
+          "- the mode name, the same text you pass in.")
 
     # ------------------------------------------------------------------
     # REFUSAL 1 - DYNAMIC MODE ONLY
@@ -150,35 +157,43 @@ def main() -> None:
     # ------------------------------------------------------------------
     # REFUSAL 3 - NO RETROACTIVE LOCKDOWN
     # ------------------------------------------------------------------
-    # With no contracts yet, the restrictive modes are allowed.
+    # With no contracts yet, the restrictive mode is allowed.
     root.set_new_policy("block_all")
     print()
     print("block_all accepted while the ward has no contracts")
     root.set_new_policy("default")
 
-    # Form a contract, and the restrictive modes stop being available -
-    # melder refuses rather than severing behind your back.
+    # Form a contract, and block_all stops being available - melder
+    # refuses rather than severing behind your back.
     peer_book = md.Spellbook(aetheric_frame="ward-dynamic")
     peer = peer_book.conjure(name="ward-peer")
     linked = root.link(peer)
     print("linked to a peer:", linked)
 
-    for restrictive in ("block_all", "whitelist_all"):
-        try:
-            root.set_new_policy(restrictive)
-            raise AssertionError(
-                f"expected RuntimeError setting {restrictive} with contracts"
-            )
-        except RuntimeError as error:
-            print(f"{restrictive:14s} refused while contracts exist")
+    try:
+        root.set_new_policy("block_all")
+        raise AssertionError("expected RuntimeError setting block_all with contracts")
+    except RuntimeError as error:
+        print("block_all      refused while contracts exist")
 
-    # The permissive/directional modes are still fine - only the two that
-    # would invalidate existing grants are gated.
+    # whitelist_all only opens more, and the directional modes only say who
+    # may start a link, so neither would invalidate what was granted.
+    root.set_new_policy("whitelist_all")
+    print("whitelist_all  accepted - it only opens more")
     root.set_new_policy("outbound_only")
-    print("outbound_only still accepted - it does not invalidate grants")
+    print("outbound_only  accepted - it does not invalidate grants")
+
+    # A block_all conduit takes part in no contract: a link to it is refused.
+    root.sever_link(peer)
+    peer.set_new_policy("block_all")
+    try:
+        root.link(peer)
+        raise AssertionError("expected RuntimeError linking to a block_all conduit")
+    except RuntimeError as error:
+        print("a link to a block_all conduit is refused:", error)
 
     print()
-    print("policy governs direction AND whether per-spell checks apply")
+    print("policy governs who may start a link and what is lent")
     print("a change that cannot be honestly applied is refused, not partial")
 
 

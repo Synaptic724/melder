@@ -58,6 +58,17 @@ class _PublicationSpy:
     ) -> None:
         """Resolution events are not part of these cases."""
 
+    def on_root_resolution_validity_change(
+            self,
+            conduit_id: str,
+            root_id: str,
+            validity: Optional[SpellValidity],
+    ) -> None:
+        """Root-level resolution events are not part of these cases."""
+
+    def on_resolution_verdicts_retired(self, lineage_id: str) -> None:
+        """Verdict retirements, which every registration now reports, are not part of these cases."""
+
 
 @pytest.fixture
 def information_registry() -> Iterator[DevopsInformationRegistry]:
@@ -293,15 +304,16 @@ def test_walk_publishes_once_per_changed_validity_under_the_registry_lock(
     assert spy.published == published_first
 
 
-def test_walk_adds_every_marked_lineage_to_the_dirty_set(states: SpellSystemStates) -> None:
-    """The marked lineages join the dirty worklist; the seed is not added by the walk."""
+def test_walk_gates_every_lineage_it_marks_and_never_the_seed(states: SpellSystemStates) -> None:
+    """The walk gates each lineage it marks on its own state, which the meld reads; the seed stays `valid`."""
     d = _lineage(states, "d-v1", "book-1", key=KEY_D)
     p = _lineage(states, "p-v1", "book-1", key=KEY_P, depends_on=[d])
-    states.consume_dirty_indexes()
 
-    states.mark_dependents_for_revalidation([d.id])
+    marked = states.mark_dependents_for_revalidation([d.id])
 
-    assert states.consume_dirty_indexes() == [p.id]
+    assert marked == {p.id}
+    _assert_edge_marked(states, p)
+    _assert_valid(states, d)
 
 
 def test_register_index_with_no_key_keeps_the_recorded_key(states: SpellSystemStates) -> None:
@@ -375,3 +387,121 @@ def test_cleanup_drops_the_binding_key_map(states: SpellSystemStates) -> None:
     states.cleanup()
 
     assert not hasattr(states, "_binding_key_by_index")
+
+
+# --- What a Book builds on consumers that it has borrowed (0.2.8367, GitHub #532) ---
+def _seen(*indexes: SpellIndex) -> List[str]:
+    """The ids of the active versions that a Book sees, for the given lineages."""
+    return [index.selected_spell_id for index in indexes]
+
+
+def test_a_borrowed_consumer_marks_what_this_book_builds_on_it_and_nobody_elses(states: SpellSystemStates) -> None:
+    """The borrower's classes above the consumer are marked. The consumer, its owner's and another borrower's aren't."""
+    consumer = _lineage(states, "c-v1", "owner", key=("consumer", "c"), consumes=[KEY_D])
+    owners = _lineage(states, "o-v1", "owner", key=("o", "o"), depends_on=[consumer])
+    app = _lineage(states, "a-v1", "borrower", key=("a", "a"), depends_on=[consumer])
+    top = _lineage(states, "t-v1", "borrower", key=("t", "t"), depends_on=[app])
+    beside = _lineage(states, "b-v1", "borrower", key=("b", "b"))
+    elsewhere = _lineage(states, "e-v1", "other", key=("e", "e"), depends_on=[consumer])
+
+    marked = states.mark_dependents_on_borrowed_consumers(
+        spellbook_id="borrower", contract_keys=[KEY_D], visible_spell_ids=_seen(consumer, app, top, beside),
+    )
+
+    assert marked == {app.id, top.id}
+    _assert_edge_marked(states, app)
+    _assert_edge_marked(states, top)
+    _assert_valid(states, consumer, owners, beside, elsewhere)
+
+
+def test_the_way_to_a_borrowed_consumer_can_lead_through_other_borrowed_lineages(states: SpellSystemStates) -> None:
+    """A lineage in between is walked through when the Book sees it. It isn't marked, because its owner plans it."""
+    consumer = _lineage(states, "c-v1", "owner", key=("consumer", "c"), consumes=[KEY_D])
+    between = _lineage(states, "m-v1", "owner", key=("m", "m"), depends_on=[consumer])
+    app = _lineage(states, "a-v1", "borrower", key=("a", "a"), depends_on=[between])
+    by_contract = _lineage(states, "k-v1", "borrower", key=("k", "k"), consumes=[("m", "m")])
+
+    marked = states.mark_dependents_on_borrowed_consumers(
+        spellbook_id="borrower", contract_keys=[KEY_D], visible_spell_ids=_seen(consumer, between, app, by_contract),
+    )
+
+    assert marked == {app.id, by_contract.id}
+    _assert_edge_marked(states, app)
+    _assert_contract_marked(states, by_contract)
+    _assert_valid(states, consumer, between)
+
+
+@pytest.mark.parametrize("hidden", ["the consumer", "what is in between"])
+def test_what_a_book_does_not_see_is_not_followed(states: SpellSystemStates, hidden: str) -> None:
+    """No plan of the Book goes through it, so nothing changes for the Book."""
+    consumer = _lineage(states, "c-v1", "owner", key=("consumer", "c"), consumes=[KEY_D])
+    between = _lineage(states, "m-v1", "owner", key=("m", "m"), depends_on=[consumer])
+    app = _lineage(states, "a-v1", "borrower", key=("a", "a"), depends_on=[between])
+    seen = _seen(between, app) if hidden == "the consumer" else _seen(consumer, app)
+
+    marked = states.mark_dependents_on_borrowed_consumers(
+        spellbook_id="borrower", contract_keys=[KEY_D], visible_spell_ids=seen,
+    )
+
+    assert marked == set()
+    _assert_valid(states, consumer, between, app)
+
+
+def test_own_consumers_and_other_contracts_are_left_to_their_own_marks(states: SpellSystemStates) -> None:
+    """The Book's own consumers belong to `mark_contract_dependents_dirty`, and another contract's to no mark at all."""
+    mine = _lineage(states, "c-v1", "borrower", key=("consumer", "c"), consumes=[KEY_D])
+    above_mine = _lineage(states, "a-v1", "borrower", key=("a", "a"), depends_on=[mine])
+    other = _lineage(states, "x-v1", "owner", key=("x", "x"), consumes=[KEY_P])
+    above_other = _lineage(states, "y-v1", "borrower", key=("y", "y"), depends_on=[other])
+
+    marked = states.mark_dependents_on_borrowed_consumers(
+        spellbook_id="borrower", contract_keys=[KEY_D], visible_spell_ids=_seen(mine, above_mine, other, above_other),
+    )
+
+    assert marked == set()
+    _assert_valid(states, mine, above_mine, other, above_other)
+
+
+def test_a_borrowed_consumer_counts_with_the_version_that_is_active_now(states: SpellSystemStates) -> None:
+    """After its owner's notch, the Book sees the new version. One that has only the old one sees nothing of it."""
+    consumer = _lineage(states, "c-v1", "owner", key=("consumer", "c"), consumes=[KEY_D])
+    app = _lineage(states, "a-v1", "borrower", key=("a", "a"), depends_on=[consumer])
+    consumer.update("c-v2")
+    states.register_index(consumer, owner_spellbook_id="owner", binding_key=("consumer", "c"))
+    _state(states, consumer).clear_dirty(time.time())
+
+    old = states.mark_dependents_on_borrowed_consumers(
+        spellbook_id="borrower", contract_keys=[KEY_D], visible_spell_ids=["c-v1", "a-v1"],
+    )
+    new = states.mark_dependents_on_borrowed_consumers(
+        spellbook_id="borrower", contract_keys=[KEY_D], visible_spell_ids=["c-v2", "a-v1"],
+    )
+
+    assert (old, new) == (set(), {app.id})
+
+
+def test_marking_for_borrowed_consumers_on_a_cleaned_registry_raises(states: SpellSystemStates) -> None:
+    """The standard use-after-clean error."""
+    states.cleanup()
+
+    with pytest.raises(RuntimeError, match="has already been cleaned"):
+        states.mark_dependents_on_borrowed_consumers(
+            spellbook_id="borrower", contract_keys=[KEY_D], visible_spell_ids=[],
+        )
+
+
+def test_takers_of_names_the_edge_and_contract_consumers_one_step_only(states: SpellSystemStates) -> None:
+    """
+    `takers_of` (GitHub #387): the classes built directly on a lineage - by edge, or by a SpellContract of its key in
+    any Book - and nothing that stands on them; it marks nothing.
+    """
+    d = _lineage(states, "d-v1", "lender", key=KEY_D)
+    p = _lineage(states, "p-v1", "lender", key=KEY_P, depends_on=[d])
+    consumer = _lineage(states, "c-v1", "borrower", key=("consumer", "c"), consumes=[KEY_D])
+    further = _lineage(states, "u-v1", "borrower", key=("user", "u"), depends_on=[p, consumer])
+
+    assert states.takers_of(d.id) == {p.id, consumer.id}
+    assert states.takers_of(p.id) == {further.id}
+    assert states.takers_of(further.id) == set()
+    assert states.takers_of("not-registered") == set()
+    _assert_valid(states, d, p, consumer, further)

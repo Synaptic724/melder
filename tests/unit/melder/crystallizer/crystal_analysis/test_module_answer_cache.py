@@ -3,18 +3,16 @@ Unit tests for crystal analyses reusing what earlier analyses learned about each
 
 Purpose:
     Pin the owner's decision of 2026-11-17: an analysis reuses each module's resolved path, custody kind and
-    import facts, the policy roots and site-package provenance from earlier analyses while the module object and
-    its file are unchanged, records exactly what a fresh analysis records, and derives a module again when its
-    file or its module object changes. Synthetic modules and custom strategies are never served from the cache,
-    and the cache keeps no module alive.
+    import facts and the policy roots from earlier analyses while the module object and its file are unchanged,
+    records exactly what a fresh analysis records, and derives a module again when its file or its module object
+    changes. Synthetic modules and custom strategies are never served from the cache, and the cache keeps no module
+    alive.
 
 Runs only on 3.14t (melder package root import chain).
 """
 import gc
 import hashlib
 import importlib
-import importlib.metadata
-import importlib.util
 import os
 import pathlib
 import random
@@ -33,13 +31,11 @@ from melder.crystallizer.crystal_analysis.crystal_analysis_result import (
     CrystalAnalysisResult,
 )
 from melder.crystallizer.crystal_analysis.crystal_analyzer import CrystalAnalyzer
-from melder.crystallizer.crystal_analysis.custody.site_package_custody_strategy import (
-    SitePackageCustodyStrategy,
-)
 from melder.crystallizer.crystal_analysis.custody.synthetic_custody_strategy import (
     SyntheticCustodyStrategy,
 )
 from melder.crystallizer.crystal_analysis.module_answer_cache import ModuleAnswerCache
+from melder.crystallizer.crystal_analysis.module_finder import ModuleFinder
 from melder.crystallizer.crystal_analysis.physical_source_cache import (
     PhysicalSourceCache,
 )
@@ -246,12 +242,12 @@ def _watch_analysis_work(monkeypatch: pytest.MonkeyPatch) -> CallCounts:
         monkeypatch: The test's monkeypatch.
 
     Returns:
-        CallCounts: Counting `Path.resolve`, `importlib.util.find_spec` and the synthetic strategy's `matches`
+        CallCounts: Counting `Path.resolve`, `ModuleFinder.find` and the synthetic strategy's `matches`
             (the custody chain's first question).
     """
     calls = CallCounts(monkeypatch)
     calls.watch(pathlib.Path, "resolve")
-    calls.watch(importlib.util, "find_spec")
+    calls.watch(ModuleFinder, "find")
     calls.watch(SyntheticCustodyStrategy, "matches")
     return calls
 
@@ -267,7 +263,7 @@ def test_a_second_analysis_of_an_unchanged_world_resolves_matches_and_probes_not
     calls = _watch_analysis_work(monkeypatch)
     _described(answer_world)
     assert calls.counts["resolve"] > 0
-    assert calls.counts["find_spec"] > 0
+    assert calls.counts["find"] > 0
     assert calls.counts["matches"] > 0
     calls.reset()
 
@@ -660,7 +656,7 @@ def test_an_analyzer_with_its_own_fact_strategies_derives_every_module_again(
     )
     described = _described(answer_world, custom)
 
-    assert calls.counts["find_spec"] > 0
+    assert calls.counts["find"] > 0
     assert described["module_to_direct_dependencies"][AnswerWorld.CORE] == [
         AnswerWorld.HELPERS, AnswerWorld.PACKAGE, "os", "json",
     ]
@@ -719,52 +715,6 @@ def test_the_oldest_answers_are_evicted_beyond_the_capacity(
         CrystalAnalyzer.resolve_module_path(modules[0].__name__, modules[0])
         assert calls.counts["resolve"] == 1
     finally:
-        _reset_analysis_caches()
-
-
-def test_site_package_provenance_reads_installed_metadata_once_until_a_site_root_changes(
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """
-    Contract: the installed-distribution map is read once per state of the site roots; a later harvest reuses it,
-    returns a fresh payload each time, and a site root whose modification time changes is read again.
-    """
-    _reset_analysis_caches()
-    site_root = tmp_path / "site-packages"
-    site_root.mkdir()
-    reads: Counter = Counter()
-
-    def fake_distributions() -> Dict[str, List[str]]:
-        """Count one read of the installed metadata and answer for the fake package."""
-        reads["packages_distributions"] += 1
-        return {"p331dist": ["p331-dist"]}
-
-    def fake_version(distribution_name: str) -> str:
-        """Answer one fixed version for any distribution."""
-        return "1.0"
-
-    monkeypatch.setattr(importlib.metadata, "packages_distributions", fake_distributions)
-    monkeypatch.setattr(importlib.metadata, "version", fake_version)
-    strategy = SitePackageCustodyStrategy((site_root.resolve(),))
-    try:
-        first = strategy.harvest_provenance(module_name="p331dist.inner", module_path=None)
-        assert first is not None
-        first["all_distributions"].append("mutated by the caller")
-        second = strategy.harvest_provenance(module_name="p331dist", module_path=None)
-        assert reads["packages_distributions"] == 1
-        assert second == {
-            "distribution_name": "p331-dist",
-            "distribution_version": "1.0",
-            "all_distributions": ["p331-dist"],
-            "top_level": "p331dist",
-        }
-        before = site_root.stat()
-        os.utime(site_root, ns=(before.st_atime_ns, before.st_mtime_ns + 1_000_000_000))
-        strategy.harvest_provenance(module_name="p331dist", module_path=None)
-        assert reads["packages_distributions"] == 2
-    finally:
-        strategy.cleanup()
         _reset_analysis_caches()
 
 

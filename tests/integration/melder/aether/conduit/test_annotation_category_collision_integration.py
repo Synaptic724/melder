@@ -40,6 +40,7 @@ from typing import Any, Callable, Protocol, Type
 import pytest
 
 from melder import Aether, Cleanable, Conduit, Spellbook, SpellMap
+from melder.aether.spellbook.bind.bind import Bind
 from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
 from melder.utilities.custom_exceptions.unresolved_input_error import UnresolvedInputError
 from tests._spell_identity_test_support import version_of
@@ -255,6 +256,38 @@ def _refusal(action: Callable[[], Any]) -> str:
     except (RuntimeError, TypeError) as error:
         return f"{type(error).__name__}: {error}"
     return "no refusal"
+
+
+def _incident_refusal(action: Callable[[], Any], consumer: type) -> str:
+    """
+    Run a dynamic meld that reruns the consumer's structure and must refuse it; return its report after the incident
+    line.
+
+    Since 0.2.8335 (patch incidents_and_change_records_2026_12_15, producer P3) a dynamic meld whose own structural
+    rerun finds its spell broken records the lineage's `spell_broken` incident, and its SpellbookValidationError opens
+    with a line naming it: "'<Name>' (spell_id <id>) failed its structural check at this meld; incident inc-<n> is open
+    for it on Spellbook <id> (devops_list_incidents in a Nexus capability or codegen room)." (Until ticket #380 the
+    line ended "(Conduit.list_incidents()).") This checks that line and returns the report after it. A meld that meets
+    the pin a failed check left reruns nothing and raises the report alone: those keep `_refusal`.
+
+    Args:
+        action: The meld to run.
+        consumer: The class melded, named on the incident line.
+
+    Returns:
+        str: The report after the incident line; otherwise what `_refusal` returned, so a failed assertion shows it.
+    """
+    message = _refusal(action)
+    first, _, report = message.partition("\n")
+    head = (
+        f"'{consumer.__name__}' (spell_id {Bind.spell_id_inspector(consumer)}) failed its structural check at this "
+        "meld; incident inc-"
+    )
+    if not first.startswith(head) or not first.endswith(
+            " (devops_list_incidents in a Nexus capability or codegen room)."
+    ):
+        return message
+    return report
 
 
 def _filed_at(name: str, spellframe: str, binding_name: str) -> str:
@@ -656,7 +689,7 @@ class MCPScannerByAddress:
         self.profile = profile
 
 
-def test_two_same_named_classes_in_two_categories_refuse_the_class_consumer_at_conjure_naming_both() -> None:
+def test_two_same_named_classes_in_two_categories_refuse_the_class_consumer_naming_the_one_it_asks_for() -> None:
     """
     The MelderOps composition: Agents' ScanProfile under "agents" and Utilities' ScanProfile under
     "artificial_intelligence_tools", and `MCPScanner.profile: ScanProfile`. A class annotation keys by the class NAME
@@ -665,7 +698,8 @@ def test_two_same_named_classes_in_two_categories_refuse_the_class_consumer_at_c
     unresolved input that an override supplied.
 
     Since patch hidden_provider_2026_11_07 (TASK-2026-11-07-spellframe_ambiguity_validation_check part (a)) conjure
-    refuses MCPScanner again, with HIDDEN_PROVIDER naming both addresses and the SpellMap of the one it needs. The
+    refuses MCPScanner again, with HIDDEN_PROVIDER. Since GitHub #408 it names only the address of the class that is
+    asked for, with its SpellMap: the other ScanProfile is another class. The
     expected type renders by qualname, as UNRESOLVED_INPUT always named it: ScanProfileFromTools here, where the
     stand-ins rename only `__name__`; the MelderOps classes are named ScanProfile in both modules. Migrated as D2
     directs - a frame-addressed SpellMap default - the scanner conjures and is built with the profile it names.
@@ -679,14 +713,13 @@ def test_two_same_named_classes_in_two_categories_refuse_the_class_consumer_at_c
     book.bind(spell=MCPScanner, existence="many")
     expected = _report("MCPScanner", "MCPScanner", _hidden_provider_line(
         "MCPScanner", "profile", "ScanProfileFromTools",
-        "under a spellframe: ScanProfile at (spellframe='agents', binding_name='ScanProfile') - use "
-        "SpellMap(spellframe='agents', binding_name='ScanProfile'); ScanProfile at "
-        "(spellframe='artificial_intelligence_tools', binding_name='ScanProfile') - use "
+        "under a spellframe: ScanProfile at (spellframe='artificial_intelligence_tools', "
+        "binding_name='ScanProfile') - use "
         "SpellMap(spellframe='artificial_intelligence_tools', binding_name='ScanProfile'). Ask for it where it is "
-        "bound - the SpellMap of the one it needs, as the parameter's default - or bind ScanProfileFromTools bare."))
+        "bound - the SpellMap shown, as the parameter's default - or bind ScanProfileFromTools bare."))
     try:
         refused = _refusal(lambda: book.conjure(name="root"))
-        assert refused == expected, "conjure is not refused naming both ScanProfile addresses"
+        assert refused == expected, "conjure is not refused naming the address of the ScanProfile asked for"
     finally:
         book.cleanup()
     migrated = Spellbook(aetheric_frame="annotation-category-same-named-classes-by-address")
@@ -855,7 +888,9 @@ def test_many_category_members_never_become_providers_and_their_class_consumers_
             _hidden_provider_line("ManagerA", "iris", "IrisConfig", _filed_at("IrisConfig", "spectrum", "IrisConfig")),
         )
         # the manager's typed inputs are existing objects filed under the category: hidden from their classes
-        assert _refusal(lambda: root.meld(spellframe="spectrum", binding_name="ManagerA")) == manager_report, (
+        assert _incident_refusal(
+            lambda: root.meld(spellframe="spectrum", binding_name="ManagerA"), ManagerA,
+        ) == manager_report, (
             "ManagerA's meld is not refused for both of its category-filed inputs once they arrived")
         late_manager_report = _report(
             "LateManagerA", "LateManagerA (frame 'spectrum')",
@@ -889,9 +924,11 @@ def test_many_category_members_never_become_providers_and_their_class_consumers_
         assert retried.startswith("SpellIdCollisionError: Spell ID collision detected"), retried
         host = root.meld(spellframe="spectrum", binding_name="Spectrum")
         assert isinstance(host, Spectrum)
-        assert _refusal(lambda: root.meld(spellframe="spectrum", binding_name="ManagerA",
-                                          override={"spectrum_config": spectrum_config, "iris": iris})) == (
-            manager_report), "an override let the refused ManagerA meld"
+        # LateManagerA's late bind re-gated ManagerA after its first refusal, so this meld reruns its structure and
+        # refreshes its incident (P3, 0.2.8335): the report follows the incident line
+        assert _incident_refusal(lambda: root.meld(spellframe="spectrum", binding_name="ManagerA",
+                                                   override={"spectrum_config": spectrum_config, "iris": iris}),
+                                 ManagerA) == manager_report, "an override let the refused ManagerA meld"
         # every other member is reached through its address
         assert isinstance(root.meld(spellframe="spectrum", binding_name="ManagerB"), ManagerB)
         assert root.meld(spellframe="spectrum", binding_name="make_report") == {"report": True}

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/acl/frame_acl_compiled_access_surface.py",
- "source_sha256": "46874febd00ee67a45f1ac482ba72e7ea324caffded66035b122460a74484f57",
+ "source_sha256": "983c65be7a439b3a4841ea47085bfb81669ee948f6af2bf445ecc7a334ac8a63",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.acl.frame_acl_compiled_access_surface": {
@@ -19,7 +19,7 @@
    "label": "CompiledFrameACLAccessSurface",
    "kind": "class",
    "file": "src/melder/nexus/acl/frame_acl_compiled_access_surface.py",
-   "lineno": 8,
+   "lineno": 12,
    "bases": [
     "Cleanable"
    ],
@@ -28,7 +28,10 @@
     "allowed_commands",
     "allowed_import_module_roots",
     "allowed_kinds",
+    "allows_command_conduit",
+    "allows_command_spell_index",
     "cleanup",
+    "clone",
     "codegen_dunder_access_allowed",
     "codegen_imports_enabled",
     "codegen_profile_name",
@@ -47,6 +50,8 @@
     "frame_payload_fields",
     "generation_module_roots",
     "metadata",
+    "read",
+    "read_kinds",
     "spell_payload_sections_by_key",
     "static_only_denied_builtin_names",
     "view_profile_name",
@@ -56,18 +61,19 @@
     "visible_spell_keys"
    ],
    "shape": {
-    "method_count": 29,
+    "method_count": 34,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "4e0baac812b05e154da55b7317a0db2267208e56498519ee44d2a9c06b95a154",
+   "span_sha256": "0b1e0ed6b4ebb832090d6c607f84333a871d2d460e14be811893856e0c76da1d",
    "role": "Derived consumer-facing ACL access surface for one frame.",
    "responsibilities": [
     "stores derived visibility and command enablement answers",
     "stores visible conduit and spell payload-section maps",
     "carries the compiled profile/config identity for one frame",
     "carries `static_only_denied_builtin_names`, the import-gate names denied at validation only and never stripped from the runtime builtins, beside `denied_builtin_names` (D-11, 0.2.8271)",
-    "carries the frame's generation namespace for materialize_codegen - `generation_module_roots` (None when undeclared) and `denied_generation_module_roots` (D-20, 0.2.8272)"
+    "carries the frame's generation namespace for materialize_codegen - `generation_module_roots` (None when undeclared) and `denied_generation_module_roots` (D-20, 0.2.8272)",
+    "answers from what is published when read (0.2.8396, GitHub #594)"
    ],
    "owns_state": [
     "_allowed_kinds",
@@ -83,7 +89,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "4e0baac812b05e154da55b7317a0db2267208e56498519ee44d2a9c06b95a154"
+   "semantics_authored_against": "0b1e0ed6b4ebb832090d6c607f84333a871d2d460e14be811893856e0c76da1d"
   }
  },
  "edges_out": [
@@ -100,16 +106,31 @@
    "to_label": "RLock",
    "relation": "creates",
    "confidence": "candidate"
+  },
+  {
+   "from": "melder.nexus.acl.frame_acl_compiled_access_surface.CompiledFrameACLAccessSurface",
+   "to_label": "FrameACLAccessLists",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.nexus.acl.frame_acl_compiled_access_surface.CompiledFrameACLAccessSurface",
+   "to_label": "CompiledFrameACLAccessSurface",
+   "relation": "creates",
+   "confidence": "candidate"
   }
  ],
  "published_aliases": [],
  "imports": {
   "threading": "threading",
+  "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "Dict": "typing.Dict",
   "Optional": "typing.Optional",
   "Tuple": "typing.Tuple",
+  "FrameACLAccessLists": "melder.nexus.acl.frame_acl_published_access.FrameACLAccessLists",
   "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
-  "IDBuilder": "melder.utilities.helpers.id_builder.IDBuilder"
+  "IDBuilder": "melder.utilities.helpers.id_builder.IDBuilder",
+  "FrameACLPublishedAccess": "melder.nexus.acl.frame_acl_published_access.FrameACLPublishedAccess"
  },
  "collapse_candidate": null
 }

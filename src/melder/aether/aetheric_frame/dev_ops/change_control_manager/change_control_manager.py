@@ -1,7 +1,9 @@
-from threading import RLock
+from collections import deque
+from threading import Lock, RLock
 from typing import (
     Any,
     Callable,
+    Deque,
     Dict,
     Iterable,
     List,
@@ -14,6 +16,7 @@ from typing import (
 
 
 
+from melder.aether.aetheric_frame.dev_ops.change_control_manager.change_record.change_record import ChangeRecord
 from melder.aether.aetheric_frame.dev_ops.change_control_manager.conflict_manager.conflict_manager import (
     ChangeControlConflictManager,
 )
@@ -76,6 +79,12 @@ class ChangeControlManager(Cleanable):
           helper managers used by change-control flows.
         - Exposes hook-registration seams for commit, abort, structural
           validation, and dirty-marking behavior.
+        - Keeps the frame's change records (patch
+          incidents_and_change_records_2026_12_15): one `ChangeRecord` per
+          root transaction that ended, written by the TransactionMediator it
+          constructs, and one per `Conduit.cleanup_spell` that reached its
+          disposal - the last `CHANGE_RECORD_LIMIT` of them, oldest dropped
+          (`record_change`, `list_change_records`). Meld never reads them.
         - Does not own SpellSystemStates lifecycle.
     Args:
         spell_system_states:
@@ -87,10 +96,21 @@ class ChangeControlManager(Cleanable):
     Ownership:
         Owns internal registries and the change-control manager instances.
 
+    Owned State:
+        - `_change_records`: the bounded queue of change records
+          (`deque(maxlen=CHANGE_RECORD_LIMIT)`), oldest first; lost with the
+          frame (no persistence).
+        - `_change_records_lock`: the queue's own leaf lock.
+
     Threading:
-        All state mutations are guarded by an internal RLock.
+        All state mutations are guarded by an internal RLock - except the
+        change-record queue, which has its own `Lock`, a leaf: nothing is
+        called while it is held, so a root end never waits on the manager's
+        other bookkeeping.
     Lifecycle:
-        cleanup() is idempotent and nulls internal references.
+        cleanup() is idempotent and nulls internal references. The queue is
+        cleared and dropped after the child managers, the mediator that writes
+        it among them.
 
     Registration:
         MELDER KERNEL - guarded. The frame's DevOps control-plane owner:
@@ -146,7 +166,12 @@ class ChangeControlManager(Cleanable):
         "_structural_validator",
         "_dirty_marker",
         "_devops_information_registry",
+        "_change_records_lock",
+        "_change_records",
     ]
+
+    # The change records kept per frame, oldest dropped (settled choice 2).
+    CHANGE_RECORD_LIMIT: ClassVar[int] = 256
 
     def __init__(
             self,
@@ -221,6 +246,9 @@ class ChangeControlManager(Cleanable):
         frame = self._spell_system_states._frame
         if frame is not None:
             devops_information_registry = frame.devops_information_registry
+        # The change-record queue exists before the mediator that writes it at every root end.
+        self._change_records_lock: Lock = Lock()
+        self._change_records: Deque[ChangeRecord] = deque(maxlen=self.CHANGE_RECORD_LIMIT)
         self._transaction_mediator: TransactionMediator = TransactionMediator(
             transaction_manager=self._transaction_manager,
             conflict_manager=self._conflict_manager,
@@ -231,6 +259,7 @@ class ChangeControlManager(Cleanable):
                 max_transaction_wait_time_in_seconds
             ),
             admit_request_fn=self.admit_request,
+            record_change_fn=self.record_change,
             load_gate=load_gate,
         )
         self._commit_validator: Optional[Callable[[ChangeControlStagedMutation], None]] = None
@@ -255,6 +284,9 @@ class ChangeControlManager(Cleanable):
         Contract:
             - Safe to call multiple times.
             - After cleanup, check_cleaned() raises on use.
+            - The change-record queue is cleared under its own lock after the
+              child managers (the mediator that writes it among them), then
+              dropped with that lock.
         Returns:
             None.
         Threading:
@@ -312,6 +344,9 @@ class ChangeControlManager(Cleanable):
             if self._orchestrator is not None:
                 self._orchestrator.cleanup()
 
+            # The change-record queue goes after the child managers, the mediator that writes it among them.
+            with self._change_records_lock:
+                self._change_records.clear()
 
             del self._pending_changes
             del self._component_of_by_conduit
@@ -331,6 +366,8 @@ class ChangeControlManager(Cleanable):
             del self._structural_validator
             del self._dirty_marker
             del self._devops_information_registry
+            del self._change_records
+            del self._change_records_lock
 
             # We do *not* own spell_system_states' lifecycle here; that will
             # be cleaned by the Aetheric Frame / DevOpsManager. We only drop
@@ -713,8 +750,10 @@ class ChangeControlManager(Cleanable):
         Resolve a Spellbook instance for a staged mutation.
 
         Purpose:
-            Map staged mutation metadata to the owning Spellbook so structural
-            validation can run locally.
+            Map staged mutation metadata to the owning Spellbook so the commit
+            hooks can read its live state (the dirty marker's type keys,
+            `_hidden_type_keys_for_staged`; corrected 2026-12-14: this said
+            structural validation, which compiles nothing since 0.2.8334).
         Contract:
             - Prefers initiator conduit when available.
             - Skips spellbook-only initiator ids (spellbook:{id}).
@@ -762,8 +801,9 @@ class ChangeControlManager(Cleanable):
         Resolve live spell objects for staged binding keys.
 
         This helper translates normalized binding keys from staged mutation data
-        back into concrete spell objects so later validators or dirty markers
-        can work against live runtime state rather than key tuples.
+        back into concrete spell objects so the commit hooks - the dirty marker
+        since 0.2.8334, when the structural validator stopped compiling - can work
+        against live runtime state rather than key tuples.
 
         Returns an empty list when the spellbook is unavailable, the keys are
         empty, or a particular key no longer resolves cleanly.
@@ -794,69 +834,34 @@ class ChangeControlManager(Cleanable):
 
     def _default_structural_validator(self, staged: ChangeControlStagedMutation) -> None:
         """
-        Default structural-validation hook for staged-binding-key transactions.
+        Default structural-validation hook for staged-binding-key transactions: no commit compiles anything.
 
-        This is the built-in validator used when a staged mutation should force
-        Phase 1-4 validation before commit completes. It is intentionally
-        conservative:
+        Contract:
+            - Returns without compiling, for every transaction type. A bind compiles nothing at its commit since
+              #362 (the owner's decision of 2026-12-09, 0.2.8328): the Spellbook that bound the spells runs their
+              Phases 1-4 right after the commit, in the same bind call (`Spellbook._compile_committed_late_binds`),
+              and a spell that fails stays bound and broken. A notch compiles nothing at its commit since C15 of
+              GitHub #209 (0.2.8334): the notch entry checks the version it makes active itself, inside the held
+              window (`Spellbook._notch_spell` with `validate` True, the default), and `notch_spell(validate=False)`
+              runs no check at all (the owner's direction of 2026-12-14) - compiling the version here would bring
+              the check back at the commit, and a broken version would fail the commit with the switch made.
+            - Stays the manager's default structural validator (`set_structural_validator` replaces it), so a
+              validator a caller installs still runs at every commit.
 
-        - only a notch enters, for its enum member, its exact name or its old
-          lowercase string; only the actual notch member takes the
-          compiled-member shortcut below
-        - a bind compiles nothing here (#362, the owner's decision of
-          2026-12-09): its window registers and commits, and the Spellbook that
-          bound the spells runs their Phases 1-4 right after the commit, in the
-          same bind call (`Spellbook._compile_committed_late_binds`), so a spell
-          that fails stays bound and broken. Until 0.2.8328 this validator
-          compiled a bind's staged spells and refused one already compiled
-          broken, and a refusal undid the window (#330)
-        - unconjured or unavailable spellbooks short-circuit to no-op
-        - spells that already have Phase 4 results are skipped
-        - notch additionally skips members that already carry a phase-5 root
-          blueprint: phase-4 results are transient (nulled at conjure end), so
-          only the durable blueprint distinguishes an already-compiled member
-          (notch-back / no-op notch) from a never-compiled bind_inactive one;
-          compiled members recompile through meld's gated validation lane
-        - for a notch the entry (`Spellbook._notch_spell`) runs this same check
-          itself, inside the held window, and refuses the notch with nothing
-          moved when it fails, so a notched member that reaches this validator
-          has been checked or compiled already and is skipped (2026-10-19)
+        History:
+            Until 0.2.8328 this compiled a bind's staged spells and refused one already compiled broken, and a
+            refusal undid the window (#330). Until 0.2.8334 it ran Phases 1-4 for a notch's never-compiled
+            members - entered by the notch's enum member, its exact name or its old lowercase string, the member
+            itself also skipping members with a Phase-5 root blueprint - but from 0.2.8262 the notch entry checked
+            its version inside the window first, so every notched member it met was skipped.
 
-        Execution stays spellbook-owned: this hook only resolves the staged
-        keys and delegates to the owning Spellbook's own phase runner.
+        Args:
+            staged: The staged mutation being committed.
 
-        Any structural-phase exception is allowed to propagate so the commit
-        path can fail loudly instead of accepting a broken staged mutation.
-
-        Raises:
-            SpellbookValidationError: When a staged notch member's Phases 1-4 break.
-            Exception: Other structural-phase failures, unchanged.
+        Returns:
+            None.
         """
-
-        if ChangeTransactionType._comparison_token(staged.request_type) != "notch":
-            return
-        if not staged.binding_keys:
-            return
-        spellbook = self._resolve_spellbook_for_staged(staged)
-        if spellbook is None:
-            return
-        if not spellbook._conjured:
-            return
-        spells = self._resolve_spells_for_binding_keys(spellbook, staged.binding_keys)
-        if not spells:
-            return
-        pending = [spell for spell in spells if spell.validation_result_phase4 is None]
-        if staged.request_type is ChangeTransactionType.NOTCH:
-            # See Contract: only never-compiled members run phases 1-4 at a
-            # notch commit; already-compiled members keep their live artifacts
-            # and are recompiled by meld through their gated verdicts.
-            pending = [
-                spell
-                for spell in pending
-                if spell._compiler_artifact._root_blueprint_phase5 is None
-            ]
-        if pending:
-            spellbook._run_post_conjure_structural_phases(pending)
+        return None
 
     def _default_dirty_marker(self, staged: ChangeControlStagedMutation) -> None:
         """
@@ -920,8 +925,9 @@ class ChangeControlManager(Cleanable):
 
         Contract:
             - Resolves the staged binding keys to live spells with the helpers
-              the structural validator uses: `_resolve_spellbook_for_staged`
-              answers None and `_resolve_spells_for_binding_keys` answers [] when
+              the structural validator used until 0.2.8334:
+              `_resolve_spellbook_for_staged` answers None and
+              `_resolve_spells_for_binding_keys` answers [] when
               nothing resolves (a departed spell, a spellbook-only initiator, a
               unit fake), so this answers an empty set then and never raises for
               a missing spell.
@@ -929,8 +935,8 @@ class ChangeControlManager(Cleanable):
               has one (bound under a spellframe or a binding name, not a Protocol
               definition); a bare spell's frame key is already its type key.
             - Reads only; the Spellbook lock is taken briefly inside
-              `_resolve_spells_for_binding_keys`, as for the structural validator
-              earlier in the same commit dispatch.
+              `_resolve_spells_for_binding_keys` (as it was for the structural
+              validator earlier in the same commit dispatch, until 0.2.8334).
 
         Args:
             staged: The committed staged mutation.
@@ -1195,6 +1201,75 @@ class ChangeControlManager(Cleanable):
             transaction_manager=self._transaction_manager,
             embargo_manager=self._embargo_manager,
         )
+
+    # ----------------------------------------------------------------------
+    # Change records
+    # ----------------------------------------------------------------------
+    def record_change(self, record: ChangeRecord) -> None:
+        """
+        Keep one change record in the frame's bounded queue.
+
+        Purpose:
+            The writer behind every change record: the TransactionMediator
+            calls it (as its `record_change_fn`) at every root transaction end,
+            and `Conduit.cleanup_spell` once per disposal it reached.
+
+        Contract:
+            - Appends the record; when the queue already holds
+              `CHANGE_RECORD_LIMIT` records the oldest is dropped (the deque's
+              `maxlen`).
+            - Takes only the queue's leaf lock and calls nothing while holding
+              it.
+
+        Args:
+            record:
+                The frozen record to keep.
+
+        Returns:
+            None.
+
+        Raises:
+            TypeError: If `record` is not a `ChangeRecord`.
+            RuntimeError: If this manager has been cleaned.
+
+        Threading:
+            Safe from any thread; appends are serialized by the queue lock, so
+            concurrent root ends each leave their record.
+        """
+        self.check_cleaned()
+        # Read as `object`: the annotation states the contract, this enforces it.
+        given: object = record
+        if not isinstance(given, ChangeRecord):
+            raise TypeError(
+                f"record_change keeps ChangeRecord values only; got {type(given).__name__}."
+            )
+        with self._change_records_lock:
+            # Re-checked under the lock: cleanup clears the queue under it after setting `_cleaned`.
+            self.check_cleaned()
+            self._change_records.append(record)
+
+    def list_change_records(self) -> Tuple[ChangeRecord, ...]:
+        """
+        Return the frame's change records, oldest first.
+
+        Contract:
+            - A detached tuple of frozen records: a later append does not
+              change a tuple already returned.
+            - At most `CHANGE_RECORD_LIMIT` records; older ones were dropped.
+
+        Returns:
+            Tuple[ChangeRecord, ...]: The kept records, oldest first.
+
+        Raises:
+            RuntimeError: If this manager has been cleaned.
+
+        Threading:
+            Reads under the queue's leaf lock.
+        """
+        self.check_cleaned()
+        with self._change_records_lock:
+            self.check_cleaned()
+            return tuple(self._change_records)
 
     # ----------------------------------------------------------------------
     # Registration / updates

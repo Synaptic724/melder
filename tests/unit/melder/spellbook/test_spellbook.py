@@ -1,9 +1,11 @@
+import ast
 import contextlib
+import inspect
 import time
 import types
 import threading
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, MutableMapping, Optional, cast
+from typing import TYPE_CHECKING, Any, Iterable, List, MutableMapping, Optional, Tuple, cast
 
 if TYPE_CHECKING:
     from melder.aether.spellbook.bind.bind import BindLifecycleHooks
@@ -11,6 +13,7 @@ if TYPE_CHECKING:
 import pytest
 
 import melder.aether.spellbook.spellbook as spellbook_module
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states import SpellSystemStates
 from melder.aether.aether import Aether
 from melder.aether.aether_utility_system import AetherUtilitySystem
 from melder.aether.aetheric_frame.aetheric_frame_configuration import AethericFrameConfiguration
@@ -20,6 +23,7 @@ from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity imp
 from melder.aether.conduit.conduit_ward.policies.policies import Policies
 from melder.aether.conduit.conduit_ward.permissions.permissions import Permissions
 from melder.aether.spellbook.bind.spell_index import SpellIndex
+from melder.aether.spellbook.bind_window import BindWindow
 from melder.aether.spellbook.configuration.system_state import SystemState
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spell_compiler.dag.socket_kind import SocketKind
@@ -34,6 +38,7 @@ from melder.aether.spellbook.spell_compiler.spell_compiler_system import (
     SpellCompilerSystem,
 )
 from melder.aether.spellbook.spellbook import Spellbook
+from melder.utilities.helpers.general_helpers import SpellInputUtils
 from melder.aether.spellbook.spellbook_creation_system import SpellbookCreationSystem
 from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
 from melder.utilities.synchronization.creation_gate_controller import (
@@ -96,6 +101,9 @@ class DummySpell:
         self.permissions = Permissions.read
         self.spellframe = spellframe
         self.binding_name = binding_name
+        # The address the Book files the spell under, as `Spell.key` is (GitHub #531 announces it).
+        self.key = SpellInputUtils.make_spell_key_from_parts(
+            spellframe=spellframe, spell_name=self.spell_name, binding_name=binding_name)
         self.existence = existence
         self.resolvable = resolvable
         self._compiler_artifact = SpellCompilerArtifact(spell_id)
@@ -930,6 +938,16 @@ class DummyPhaseScheduler:
         self.phases.clear()
         self.phases_cleared = True
 
+    def release_workers(self):
+        """
+        Purpose:
+            Mirror the scheduler's end of its worker pool after a conjure.
+        Contract:
+            This stub has no threads, so nothing happens.
+        Returns:
+            None.
+        """
+
     def register_phase(self, name, factory):
         """
         Purpose:
@@ -1429,7 +1447,10 @@ def test_link_contract_manages_only_spellbook_contract_buckets() -> None:
         AssertionError: If link mirror registration is missing.
     """
     spellbook = Spellbook()
-    spellbook._conduit = types.SimpleNamespace(_id="owner-1")
+    # A stand-in for the root conduit. The Book's teardown reads the conduit's creation-gate controller to release
+    # its indexes' gates (C10 of GitHub #209, 0.2.8331); this one has none, so the teardown releases no gate, as for
+    # an unconjured Book.
+    spellbook._conduit = types.SimpleNamespace(_id="owner-1", _creation_gate_controller=None)
 
     try:
         spellbook._create_link_contract("peer-1")
@@ -1625,7 +1646,7 @@ def test_begin_transaction_enforces_dynamic_mode_and_admission_failures(monkeypa
         ),
     )
     monkeypatch.setattr(
-        spellbook_module.Spellbook,
+        sb,
         "_aether",
         types.SimpleNamespace(
             _get_change_control_manager=lambda frame: change_control,
@@ -1778,37 +1799,120 @@ def test_end_transaction_commit_path_and_context_manager() -> None:
     ]
 
 
-def test_bind_state_helpers_and_staged_binding_key_updates(monkeypatch):
+def _bind_session_request_id(sb: Spellbook) -> str:
+    """
+    Purpose:
+        Return the request id of this thread's bind session for `sb` - its window's id.
+
+    Args:
+        sb (Spellbook): The Book whose bind window is open on this thread.
+
+    Returns:
+        str: The root bind session's request id.
+    """
+    session = sb._get_required_transaction_mediator().get_session_for_identity(
+        identity=sb._transaction_identity,
+        transaction_type=spellbook_module.ChangeTransactionType.BIND,
+    )
+    assert session is not None, "no bind session is open on this thread"
+    return session.request.request_id
+
+
+def test_bind_window_record_is_created_joined_staged_and_popped_per_request_id(
+        monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Purpose:
+        The window record's lifecycle on the frame's real mediator (C16 of GitHub #209, 0.2.8335): the root start of
+        a bind window creates one record under the session's request id, a nested start joins it, staging and the
+        staged-key push use the current window's record, and the outermost end pops and cleans it.
+
+    Contract:
+        - One record, under the session's request id, from the root start; a nested start adds none.
+        - Each staged spell lands in that record in bind order; the session receives the record's binding keys,
+          de-duplicated in order.
+        - The inner end leaves the record; the outermost end pops it and cleans it.
+        - Replaces the 0.2.8334 test of the Book-level lists (`_prepare_bind_transaction_state` /
+          `_clear_bind_transaction_state`), which are gone.
+
+    Args:
+        monkeypatch (pytest.MonkeyPatch): Records the staged-key push in place of the mediator's update.
+
+    Returns:
+        None.
+    """
+    sb = Spellbook()
+    sb._logger = DummySafeLogger()
+    real_mediator = sb._get_required_transaction_mediator()
+    pushed: List[List[Tuple[str, str]]] = []
+    mediator = types.SimpleNamespace(
+        start_transaction=real_mediator.start_transaction,
+        get_session_for_identity=real_mediator.get_session_for_identity,
+        get_active_session=real_mediator.get_active_session,
+        end_transaction_for_identity=real_mediator.end_transaction_for_identity,
+        update_transaction_for_identity=lambda **kwargs: pushed.append(list(kwargs["binding_keys"])),
+    )
+    monkeypatch.setattr(sb, "_get_required_transaction_mediator", lambda: mediator)
+
+    sb.begin_transaction("bind")
+    window_id = _bind_session_request_id(sb)
+    assert list(sb._bind_windows) == [window_id]
+    window = sb._bind_windows[window_id]
+    sb.begin_transaction("bind")
+    assert sb._bind_windows == {window_id: window}
+
+    spell_a = types.SimpleNamespace(spell_id="sid-a", key=("frame-a", "binding-a"))
+    spell_dup = types.SimpleNamespace(spell_id="sid-dup", key=("frame-a", "binding-a"))
+    spell_b = types.SimpleNamespace(spell_id="sid-b", key=("frame-b", "binding-b"))
+    for spell in (spell_a, spell_dup, spell_b):
+        sb._stage_spell_for_structural_phases(spell)
+
+    assert window.staged_spells == (spell_a, spell_dup, spell_b)
+    assert pushed[-1] == [("frame-a", "binding-a"), ("frame-b", "binding-b")]
+
+    sb.end_transaction("bind")
+    assert sb._bind_windows == {window_id: window}
+    sb.end_transaction("bind")
+    assert sb._bind_windows == {}
+    assert window.cleaned is True
+
+
+def test_a_missing_bind_window_record_raises_runtime_error_naming_its_request_id() -> None:
+    """
+    Purpose:
+        Every root bind session of a Book starts through `begin_transaction`'s bind branch, so a bind call or a
+        window end that finds no record is a Melder defect and raises RuntimeError instead of losing the window's
+        state.
+
+    Contract:
+        - With no bind session on the thread, `_current_bind_window` raises RuntimeError.
+        - With a session whose record is gone, `_current_bind_window` and staging raise RuntimeError naming the
+          session's request id, and the window's end raises it from the window's last step after the session ended.
+        - Fails at 0.2.8334, which kept no records.
+
+    Returns:
+        None.
+    """
     sb = Spellbook()
     sb._logger = DummySafeLogger()
 
-    sb._prepare_bind_transaction_state()
-    sb._pending_binding_frame_keys = {"frame-a"}
-    sb._pending_structural_spells = ["spell-a"]
-    sb._clear_bind_transaction_state()
+    with pytest.raises(RuntimeError, match="no bind session"):
+        sb._current_bind_window()
 
-    assert sb._pending_binding_frame_keys == set()
-    assert sb._pending_structural_spells == []
+    sb.begin_transaction("bind")
+    window_id = _bind_session_request_id(sb)
+    sb._bind_windows.pop(window_id).cleanup()
 
-    updated = []
-    session = types.SimpleNamespace(staged=types.SimpleNamespace(contract_keys=[]))
-    mediator = types.SimpleNamespace(
-        get_session_for_identity=lambda **kwargs: session,
-        update_transaction_for_identity=lambda **kwargs: updated.append(
-            kwargs["binding_keys"]
-        ),
-    )
-    monkeypatch.setattr(sb, "_get_required_transaction_mediator", lambda: mediator)
-    spell_a = types.SimpleNamespace(key=("frame-a", "binding-a"))
-    spell_dup = types.SimpleNamespace(key=("frame-a", "binding-a"))
-    spell_b = types.SimpleNamespace(key=("frame-b", "binding-b"))
-    sb._pending_structural_spells = [spell_a, spell_dup, spell_b]
-
-    sb._try_update_staged_binding_keys()
-
-    assert updated == [
-        [("frame-a", "binding-a"), ("frame-b", "binding-b")]
-    ]
+    with pytest.raises(RuntimeError, match=window_id):
+        sb._current_bind_window()
+    with pytest.raises(RuntimeError, match=window_id):
+        sb._stage_spell_for_structural_phases(types.SimpleNamespace(key=("frame-a", "binding-a")))
+    with pytest.raises(RuntimeError, match=window_id):
+        sb.end_transaction("bind")
+    assert sb._get_required_transaction_mediator().get_session_for_identity(
+        identity=sb._transaction_identity,
+        transaction_type=spellbook_module.ChangeTransactionType.BIND,
+    ) is None
 
 
 def test_bind_configuration_to_aether_and_frame_posture_reraise_failures(monkeypatch):
@@ -1828,7 +1932,7 @@ def test_bind_configuration_to_aether_and_frame_posture_reraise_failures(monkeyp
             )
         ),
     )
-    monkeypatch.setattr(spellbook_module.Spellbook, "_aether", aether_stub)
+    monkeypatch.setattr(sb, "_aether", aether_stub)
 
     sb._aetheric_frame_configuration = AethericFrameConfiguration(
         origin_spellbook_id="spellbook-id",
@@ -1870,49 +1974,76 @@ def test_spellbook_initializes_frame_owned_configuration_defaults() -> None:
     assert frame_configuration.rift_enabled is False
 
 
-def test_risk_manager_bridge_helpers_cover_success_none_and_error_paths(monkeypatch) -> None:
+def test_risk_manager_helpers_reach_the_frames_manager_and_let_its_errors_through(
+        monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """
     Purpose:
-        Validate Spellbook risk-manager bridge helpers across success, no-op,
-        and swallowed-error paths.
+        Validate the Spellbook's RiskManager bridge helpers: they reach the frame's RiskManager through
+        `_get_required_devops_manager` and let whatever it raises through (0.2.8344, GitHub #209). Until then
+        `_get_risk_manager` returned None on any lookup error and each helper logged a RiskManager failure and went
+        on, so this test pinned the swallowing. Since 0.2.8352 (GitHub #496), the helper of the teardown takes the
+        RiskManager from the frame that the Book holds, because the Aether refuses every question by then.
     Contract:
-        - _get_risk_manager returns the live per-frame manager when DevOps exists.
+        - Each helper calls its verb on the frame's RiskManager with the arguments it was given.
         - _set_spellbook_validation_required coerces truthy/falsy inputs to bool.
-        - register/unregister bridge helpers ignore missing inputs.
-        - register/unregister bridge helpers swallow manager exceptions.
+        - A RiskManager error raises out of each helper unchanged.
+        - A failed frame lookup raises out of a helper too: there is no None path.
     Returns:
         None.
     Raises:
-        AssertionError: If helper routing or no-op behavior is incorrect.
+        AssertionError: If helper routing or error propagation is incorrect.
     """
     sb = Spellbook()
     sb._logger = DummySafeLogger()
 
-    calls = []
+    calls: List[Tuple[Any, ...]] = []
 
     class _RiskManager:
-        def register_conduit(self, conduit_id, spellbook):
+        """Records each RiskManager verb the helpers call."""
+
+        def register_conduit(self, conduit_id: str, spellbook: Spellbook) -> None:
+            """Record a conduit registration."""
             calls.append(("register_conduit", conduit_id, spellbook))
 
-        def unregister_conduit(self, conduit_id):
+        def unregister_conduit(self, conduit_id: str) -> None:
+            """Record a conduit unregistration."""
             calls.append(("unregister_conduit", conduit_id))
 
-        def register_spell(self, conduit_id, spell):
+        def register_spell(self, conduit_id: str, spell: Any) -> None:
+            """Record a spell registration."""
             calls.append(("register_spell", conduit_id, spell))
 
-        def unregister_spell(self, conduit_id, spell):
+        def unregister_spell(self, conduit_id: str, spell: Any) -> None:
+            """Record a spell unregistration."""
             calls.append(("unregister_spell", conduit_id, spell))
 
-    risk_manager = _RiskManager()
-    monkeypatch.setattr(
-        spellbook_module.Spellbook,
-        "_aether",
-        types.SimpleNamespace(
-            _get_devops_manager=lambda frame: types.SimpleNamespace(risk_manager=risk_manager),
-        ),
-    )
+    class _FailingRiskManager:
+        """Raises from every verb, as a RiskManager with a defect would."""
 
-    assert sb._get_risk_manager() is risk_manager
+        def register_conduit(self, conduit_id: str, spellbook: Spellbook) -> None:
+            """Fail the conduit registration."""
+            raise RuntimeError("register boom")
+
+        def unregister_conduit(self, conduit_id: str) -> None:
+            """Fail the conduit unregistration."""
+            raise RuntimeError("unregister boom")
+
+        def register_spell(self, conduit_id: str, spell: Any) -> None:
+            """Fail the spell registration."""
+            raise RuntimeError("spell register boom")
+
+        def unregister_spell(self, conduit_id: str, spell: Any) -> None:
+            """Fail the spell unregistration."""
+            raise RuntimeError("spell unregister boom")
+
+    def _use(risk_manager: object) -> None:
+        """Put `risk_manager` into the DevOps that the Book reaches, by its Aether and by its frame."""
+        dev_ops = types.SimpleNamespace(risk_manager=risk_manager)
+        monkeypatch.setattr(sb, "_aether", types.SimpleNamespace(_get_devops_manager=lambda frame: dev_ops))
+        monkeypatch.setattr(sb, "_aetheric_frame", types.SimpleNamespace(_dev_ops_manager=dev_ops))
+
+    _use(_RiskManager())
 
     sb._set_spellbook_validation_required("yes")
     assert sb._spellbook_validation_required is True
@@ -1921,12 +2052,6 @@ def test_risk_manager_bridge_helpers_cover_success_none_and_error_paths(monkeypa
 
     spell = DummySpell(spell_id="sid-risk")
     conduit = types.SimpleNamespace(_id="conduit-risk")
-
-    sb._register_conduit_with_risk_manager(None)
-    sb._unregister_conduit_from_risk_manager("")
-    sb._register_spell_with_risk_manager("", spell)
-    sb._unregister_spell_with_risk_manager("conduit-risk", None)
-    assert calls == []
 
     sb._register_conduit_with_risk_manager(conduit)
     sb._unregister_conduit_from_risk_manager("conduit-risk")
@@ -1940,35 +2065,55 @@ def test_risk_manager_bridge_helpers_cover_success_none_and_error_paths(monkeypa
         ("unregister_spell", "conduit-risk", spell),
     ]
 
-    monkeypatch.setattr(
-        sb,
-        "_get_risk_manager",
-        lambda: types.SimpleNamespace(
-            register_conduit=lambda conduit_id, spellbook: (_ for _ in ()).throw(RuntimeError("register boom")),
-            unregister_conduit=lambda conduit_id: (_ for _ in ()).throw(RuntimeError("unregister boom")),
-            register_spell=lambda conduit_id, live_spell: (_ for _ in ()).throw(RuntimeError("spell register boom")),
-            unregister_spell=lambda conduit_id, live_spell: (_ for _ in ()).throw(RuntimeError("spell unregister boom")),
-        ),
-    )
+    _use(_FailingRiskManager())
 
-    sb._register_conduit_with_risk_manager(conduit)
-    sb._unregister_conduit_from_risk_manager("conduit-risk")
-    sb._register_spell_with_risk_manager("conduit-risk", spell)
-    sb._unregister_spell_with_risk_manager("conduit-risk", spell)
+    with pytest.raises(RuntimeError, match="^register boom$"):
+        sb._register_conduit_with_risk_manager(conduit)
+    with pytest.raises(RuntimeError, match="^unregister boom$"):
+        sb._unregister_conduit_from_risk_manager("conduit-risk")
+    with pytest.raises(RuntimeError, match="^spell register boom$"):
+        sb._register_spell_with_risk_manager("conduit-risk", spell)
+    with pytest.raises(RuntimeError, match="^spell unregister boom$"):
+        sb._unregister_spell_with_risk_manager("conduit-risk", spell)
 
-    monkeypatch.setattr(
-        spellbook_module.Spellbook,
-        "_aether",
-        types.SimpleNamespace(
-            _get_devops_manager=lambda frame: (_ for _ in ()).throw(RuntimeError("no devops")),
-        ),
-    )
-    monkeypatch.setattr(
-        sb,
-        "_get_risk_manager",
-        spellbook_module.Spellbook._get_risk_manager.__get__(sb, Spellbook),
-    )
-    assert sb._get_risk_manager() is None
+    def _no_frame(frame: str) -> None:
+        """Fail the frame lookup, as a missing frame does."""
+        raise ValueError(f"Aetheric frame '{frame}' does not exist.")
+
+    monkeypatch.setattr(sb, "_aether", types.SimpleNamespace(_get_devops_manager=_no_frame))
+    with pytest.raises(ValueError, match="does not exist"):
+        sb._register_spell_with_risk_manager("conduit-risk", spell)
+
+
+def test_only_construction_and_the_setter_assign_the_books_validation_flag() -> None:
+    """
+    Purpose:
+        Invariant 1 of patch incidents_and_change_records_2026_12_15 on the Book's side: after construction the
+        RiskManager is the flag's only writer, through `_set_spellbook_validation_required`, so nothing else in the
+        Spellbook module assigns `_spellbook_validation_required`.
+
+    Contract:
+        - The functions that assign the attribute are exactly `__init__` (the construction value) and the setter.
+        - Fails at 0.2.8334, whose late bind (`bind`) wrote the flag directly beside the window's pin.
+
+    Returns:
+        None.
+    """
+    writers: List[str] = []
+    for node in ast.walk(ast.parse(inspect.getsource(spellbook_module))):
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        for inner in ast.walk(node):
+            targets: List[ast.expr] = []
+            if isinstance(inner, ast.Assign):
+                targets = list(inner.targets)
+            elif isinstance(inner, (ast.AnnAssign, ast.AugAssign)):
+                targets = [inner.target]
+            if any(isinstance(target, ast.Attribute) and target.attr == "_spellbook_validation_required"
+                   for target in targets):
+                writers.append(node.name)
+
+    assert sorted(writers) == ["__init__", "_set_spellbook_validation_required"]
 
 
 def test_add_contracted_spell_updates_maps_and_notifies_when_conjured() -> None:
@@ -1990,7 +2135,7 @@ def test_add_contracted_spell_updates_maps_and_notifies_when_conjured() -> None:
     dirty_calls = []
     staged_calls = []
     risk_calls = []
-    sb._mark_collection_dependents_dirty = lambda frame_keys: dirty_calls.append(frame_keys)
+    sb._mark_collection_dependents_dirty = lambda frame_keys, **_: dirty_calls.append(frame_keys)
     sb._try_update_staged_contract_keys = lambda conduit_id: staged_calls.append(conduit_id)
     sb._register_spell_with_risk_manager = (
         lambda conduit_id, spell: risk_calls.append((conduit_id, spell))
@@ -2050,7 +2195,7 @@ def test_granted_copy_announces_its_class_name_only_when_framed(
     sb._conjured = True
     sb._conduit = DummyConduit("borrower", "borrower")
     dirty_calls: list = []
-    sb._mark_collection_dependents_dirty = lambda frame_keys: dirty_calls.append(frame_keys)
+    sb._mark_collection_dependents_dirty = lambda frame_keys, **_: dirty_calls.append(frame_keys)
     sb._mark_contract_dependents_dirty = lambda contract_keys: None
     sb._try_update_staged_contract_keys = lambda conduit_id: None
     sb._register_spell_with_risk_manager = lambda conduit_id, spell: None
@@ -2162,7 +2307,7 @@ def _contracted_book(*, conjured: bool = True) -> Spellbook:
     sb._inactive_contracted_spells = {}
     sb._conjured = conjured
     sb._conduit = DummyConduit("borrower", "borrower")
-    sb._mark_collection_dependents_dirty = lambda frame_keys: None
+    sb._mark_collection_dependents_dirty = lambda frame_keys, **_: None
     sb._try_update_staged_contract_keys = lambda conduit_id: None
     sb._register_spell_with_risk_manager = lambda conduit_id, spell: None
     sb._unregister_spell_with_risk_manager = lambda conduit_id, spell: None
@@ -2392,8 +2537,9 @@ def test_removing_both_versions_of_an_index_in_either_order_leaves_no_copy(order
 class _RecordingContractRegistry:
     """
     Purpose:
-        Registry double for the Book's contract mark: records each call's Book id, keys and whether the Book lock
-        is held at the call, and optionally raises.
+        Registry double for the Book's contract marks: records each call's Book id, keys and whether the Book lock
+        is held at the call, and optionally raises. The marks for borrowed consumers go into a list of their own,
+        with what the Book said it sees (0.2.8367).
     """
 
     def __init__(self, book: Spellbook, *, error: Optional[Exception] = None) -> None:
@@ -2401,6 +2547,38 @@ class _RecordingContractRegistry:
         self.book = book
         self.error = error
         self.calls: list[tuple[str, frozenset[tuple[str, str]], bool]] = []
+        self.borrowed_calls: list[tuple[str, frozenset[tuple[str, str]], bool, bool]] = []
+        # The change announcements (GitHub #531): Book id, arrived names, departed names, Book lock held.
+        self.change_calls: list[tuple[str, frozenset[str], frozenset[str], bool]] = []
+        self.cleaned = False
+
+    def mark_dependents_on_borrowed_consumers(
+            self,
+            *,
+            spellbook_id: str,
+            contract_keys: Any,
+            visible_spell_ids: Any,
+    ) -> set[str]:
+        """Record the call, and whether it got the Book's own pool of visible versions."""
+        self.borrowed_calls.append((
+            spellbook_id, frozenset(contract_keys), self.book._lock._is_owned(),
+            visible_spell_ids is self.book._spell_id_pool,
+        ))
+        return set()
+
+    def mark_readers_of_change(
+            self,
+            *,
+            spellbook_id: str,
+            arrived_keys: Iterable[str],
+            departed_keys: Iterable[str],
+            changed_index_ids: Iterable[str],
+            visible_spell_ids: Iterable[str],
+    ) -> set[str]:
+        """Record one change announcement."""
+        self.change_calls.append((spellbook_id, frozenset(arrived_keys), frozenset(departed_keys),
+                                  self.book._lock._is_owned()))
+        return set()
 
     def mark_contract_dependents_dirty(
             self,
@@ -2416,7 +2594,7 @@ class _RecordingContractRegistry:
 
 
 def test_contract_marks_run_with_the_book_lock_free() -> None:
-    """Each mutator marks once, with the copy's key, after it releases the Book lock."""
+    """Each mutator marks the own and the borrowed consumers once, with the copy's key, with the Book lock free."""
     sb = _contracted_book()
     registry = _RecordingContractRegistry(sb)
     sb._spell_system_states = cast(Any, registry)
@@ -2430,6 +2608,14 @@ def test_contract_marks_run_with_the_book_lock_free() -> None:
     sb._clear_contracted_spells_for_conduit("peer")
 
     assert registry.calls == [(sb._id, frozenset({_COPY_KEY}), False)] * 6
+    assert registry.borrowed_calls == [(sb._id, frozenset({_COPY_KEY}), False, True)] * 6
+    # Each arrival and departure is announced once (GitHub #531), also with the Book lock free.
+    # The copy is framed, so its class's own name is announced with its frame name.
+    names = frozenset({_COPY_KEY[0], "spellname"})
+    assert [(arrived, departed, held) for _book, arrived, departed, held in registry.change_calls] == [
+        (names, frozenset(), False), (frozenset(), names, False), (names, frozenset(), False),
+        (frozenset(), names, False), (names, frozenset(), False), (frozenset(), names, False),
+    ]
 
 
 def test_contract_mark_failure_is_logged_and_propagates_after_the_map_change() -> None:
@@ -2443,6 +2629,84 @@ def test_contract_mark_failure_is_logged_and_propagates_after_the_map_change() -
 
     assert sb._contracted_spells["peer"][spell.spell_index] is spell
     assert any("Failed to mark contract dependents dirty" in str(message) for message, _ in sb._logger.error_calls)
+
+
+def test_a_failed_change_announcement_is_logged_and_raised() -> None:
+    """A registry that fails to mark what reads a change: the failure is logged and raised (GitHub #531)."""
+    sb = _contracted_book()
+    registry = _RecordingContractRegistry(sb)
+
+    def fail(**kwargs: object) -> None:
+        """Fail every announcement."""
+        raise RuntimeError("registry gone")
+
+    registry.mark_readers_of_change = fail
+    sb._spell_system_states = cast(SpellSystemStates, registry)
+
+    with pytest.raises(RuntimeError, match="registry gone"):
+        sb._mark_for_change(departed=[_contracted_copy()])
+
+    assert any("Failed to mark what reads a change" in str(message) for message, _ in sb._logger.error_calls)
+
+
+def test_a_cleaned_registry_takes_no_change_announcement() -> None:
+    """A frame's teardown can end the registry before the Book: nothing is announced then."""
+    sb = _contracted_book()
+    registry = _RecordingContractRegistry(sb)
+    registry.cleaned = True
+    sb._spell_system_states = cast(SpellSystemStates, registry)
+
+    sb._mark_for_change(departed=[_contracted_copy()])
+
+    assert registry.change_calls == []
+
+
+def test_reactivating_a_parked_copy_announces_the_keys_its_add_announced() -> None:
+    """
+    Regression (C14 of GitHub #209): making a parked borrowed copy active again marked only its SpellContract
+    consumers, so a consumer refused while the copy was parked - watched under the copy's frame key - kept its refusal.
+
+    Contract:
+        - Once conjured, a reactivation announces to the collection-dependent watchers exactly the keys an add of the
+          same copy announced (its frame key, and a framed copy's type key), with the Book lock released.
+    """
+    sb = _contracted_book()
+    announced: list[tuple[frozenset[str], bool]] = []
+
+    def record(frame_keys: set[str], borrowed_copy: bool = False) -> None:
+        """Record each announcement's keys and whether the Book lock is held at the call."""
+        announced.append((frozenset(frame_keys), sb._lock._is_owned()))
+
+    sb._mark_collection_dependents_dirty = record
+    spell = _contracted_copy()
+
+    sb._add_contracted_spell(spell, "peer")
+    sb._deactivate_contracted_spell("peer", spell)
+    sb._reactivate_contracted_spell("peer", spell)
+
+    assert len(announced) == 2
+    added, reactivated = announced
+    assert reactivated == added
+    assert reactivated[1] is False
+
+
+def test_reactivating_a_parked_copy_announces_nothing_before_conjure() -> None:
+    """Before conjure a reactivation announces nothing, as an add does not: conjure runs phases 1-4 for every spell."""
+    sb = _contracted_book(conjured=False)
+    announced: list[frozenset[str]] = []
+
+    def record(frame_keys: set[str], borrowed_copy: bool = False) -> None:
+        """Record each announcement's keys."""
+        announced.append(frozenset(frame_keys))
+
+    sb._mark_collection_dependents_dirty = record
+    spell = _contracted_copy()
+
+    sb._add_contracted_spell(spell, "peer")
+    sb._deactivate_contracted_spell("peer", spell)
+    sb._reactivate_contracted_spell("peer", spell)
+
+    assert announced == []
 
 
 def test_cleanup_components_swallows_clear_and_cleanup_failures() -> None:
@@ -2768,7 +3032,7 @@ def test_define_conduit_stamps_owner_and_primes_existing():
     assert spell_normal.resolution_complete is False
 
 
-def test_bind_after_conjure_preserves_ownership_and_registrations(monkeypatch):
+def test_bind_after_conjure_preserves_ownership_and_registrations(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     Purpose:
         Verify late binds wire ownership and registrations with eager
@@ -2777,7 +3041,9 @@ def test_bind_after_conjure_preserves_ownership_and_registrations(monkeypatch):
         When a conduit already exists, `bind()` stamps
         `resolution_required=False` (compilation is always full/eager) while
         preserving ownership, creations registration, lineage registration,
-        and risk-manager registration.
+        and risk-manager registration. The bind window is stubbed out, so a
+        BindWindow record stands in for the window's own (0.2.8335): the late
+        bind records its spell id there and stages the spell on it.
     Args:
         monkeypatch: Pytest fixture for patching Aether helpers.
     Returns:
@@ -2796,6 +3062,8 @@ def test_bind_after_conjure_preserves_ownership_and_registrations(monkeypatch):
     sb._binding_transaction_is_active = lambda: True
     sb._ensure_binding_transaction_active = lambda action: None
     sb.transaction = lambda *args, **kwargs: contextlib.nullcontext()
+    window = BindWindow("tx-late-bind-jit")
+    sb._current_bind_window = lambda: window
     sb._assert_lookup_key_available = lambda **kwargs: None
     sb._add_hooks_to_spell = lambda spell, **kwargs: None
 
@@ -2846,15 +3114,19 @@ def test_bind_after_conjure_preserves_ownership_and_registrations(monkeypatch):
     assert lineage_calls[0][2] is True  # bind passes the bound version's Spell.resolvable
     assert risk_calls == [("jit-cid", new_spell)]
     assert register_single_calls == [("jit-cid", idx, frame_name)]
+    assert window.late_bind_spell_ids == ("jit-sid",)
+    assert window.staged_spells == (new_spell,)
 
 
-def test_bind_after_conjure_stamps_resolution_required_false(monkeypatch):
+def test_bind_after_conjure_stamps_resolution_required_false(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     Purpose:
         Verify late binds always clear any pre-set deferred-resolution flag.
     Contract:
         `bind()` stamps `resolution_required=False` for newly bound spells
-        after conjure, even when the spell arrives with the flag set.
+        after conjure, even when the spell arrives with the flag set. The bind
+        window is stubbed out, so a BindWindow record stands in for the
+        window's own (0.2.8335).
     Args:
         monkeypatch: Pytest fixture for patching Aether helpers.
     Returns:
@@ -2873,6 +3145,8 @@ def test_bind_after_conjure_stamps_resolution_required_false(monkeypatch):
     sb._binding_transaction_is_active = lambda: True
     sb._ensure_binding_transaction_active = lambda action: None
     sb.transaction = lambda *args, **kwargs: contextlib.nullcontext()
+    window = BindWindow("tx-late-bind-aot")
+    sb._current_bind_window = lambda: window
     sb._assert_lookup_key_available = lambda **kwargs: None
     sb._add_hooks_to_spell = lambda spell, **kwargs: None
     sb._spell_system_states = types.SimpleNamespace(
@@ -4061,12 +4335,17 @@ def test_get_conjure_hook_map_handles_exception():
     assert SpellbookCreationSystem.get_conjure_hook_map(sb) is None
 
 
-def test_initialize_logging_fallback_on_provider_failure(monkeypatch):
+def test_initialize_logging_fallback_on_provider_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     Purpose:
         Ensure initialization falls back when provider resolution fails.
     Contract:
         Spellbook uses DummySafeLogger even if provider resolution raises.
+        The frame is created before the provider is made to fail: since
+        0.2.8335 the frame's RiskManager resolves a channel logger of its
+        own, and the patch replaces the shared InitHelpers method, so it is
+        put in place only once the frame exists and reaches the Spellbook's
+        own resolution alone.
     Args:
         monkeypatch: Pytest fixture for patching dependencies.
     Returns:
@@ -4074,6 +4353,7 @@ def test_initialize_logging_fallback_on_provider_failure(monkeypatch):
     Raises:
         AssertionError: If fallback logger is not set.
     """
+    Spellbook._aether._ensure_frame("default")
     monkeypatch.setattr(
         "melder.aether.spellbook.spellbook.InitHelpers.resolve_channel_logger",
         lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("boom")),
@@ -4682,7 +4962,11 @@ def test_find_contracted_spell_by_id_finds_match():
     spell = DummySpell(spell_id="id1")
     idx = DummySpellIndex(versions={"v1"})
     sb._contracted_spells = {"c": {idx: spell}}
-    assert sb._find_contracted_spell_by_id("v1", "c") is spell
+    sb._contracted_spells_by_id = {"c": {"id1": spell}}
+
+    assert sb._find_contracted_spell_by_id("id1", "c") is spell
+    # "v1" is another version of the same index: never answered with the copy of "id1" (#558).
+    assert sb._find_contracted_spell_by_id("v1", "c") is None
 
 
 def test_find_contracted_spell_by_id_returns_none_when_missing():
@@ -5068,7 +5352,7 @@ def test_inspect_spell_returns_none_on_missing(monkeypatch):
     """
     sb = Spellbook()
     sb._logger = DummySafeLogger()
-    sb._bind = types.SimpleNamespace(spell_id_inspector=lambda s: "id")
+    sb._bind = types.SimpleNamespace(spell_id_inspector=lambda s, installed_packages: "id")
     monkeypatch.setattr(type(Spellbook._aether), "_check_for_spell", lambda self, *_: False)
     assert sb.inspect_spell(DummySpell()) is None
 
@@ -5088,7 +5372,7 @@ def test_inspect_spell_returns_id_when_found(monkeypatch):
     """
     sb = Spellbook()
     sb._logger = DummySafeLogger()
-    sb._bind = types.SimpleNamespace(spell_id_inspector=lambda s: "id")
+    sb._bind = types.SimpleNamespace(spell_id_inspector=lambda s, installed_packages: "id")
     monkeypatch.setattr(type(Spellbook._aether), "_check_for_spell", lambda self, *_: True)
     assert sb.inspect_spell(DummySpell()) == "id"
 
@@ -5308,6 +5592,9 @@ def test_conjure_hooks_fire_in_order(monkeypatch):
     sb._logger = DummySafeLogger()
     spell = DummySpell()
     sb._spells = {DummySpellIndex(): spell}
+    # The frame's RiskManager cannot seed a bucket from dummy spells, and since 0.2.8344 its failure reaches
+    # conjure instead of a log line (GitHub #209); this test covers conjure's own steps.
+    monkeypatch.setattr(sb, "_register_conduit_with_risk_manager", lambda conduit: None)
     # Minimal conduit that satisfies conjure expectations
     class DummyConduitObj:
         """
@@ -5341,7 +5628,7 @@ def test_conjure_hooks_fire_in_order(monkeypatch):
             pass
 
     # Patch binder and crafter expectations that conjure touches
-    sb._bind = types.SimpleNamespace(build_conduit=lambda *a, **k: DummyConduitObj())
+    sb._bind = types.SimpleNamespace(build_conduit=lambda *a, **k: DummyConduitObj(), forget_code_memory=lambda: None)
     sb._validate_and_freeze_configuration = lambda: None
     sb._check_all_spells = lambda: None
     sb._logger = DummySafeLogger()
@@ -5468,6 +5755,9 @@ def test_conjure_sets_conduit_and_marks_conjured(monkeypatch):
     sb = Spellbook(configuration=DummyConfig())
     sb._logger = DummySafeLogger()
     sb._spells = {DummySpellIndex(): DummySpell()}
+    # The frame's RiskManager cannot seed a bucket from dummy spells, and since 0.2.8344 its failure reaches
+    # conjure instead of a log line (GitHub #209); this test covers conjure's own steps.
+    monkeypatch.setattr(sb, "_register_conduit_with_risk_manager", lambda conduit: None)
 
     class NoopScheduler(DummyPhaseScheduler):
         """
@@ -5557,6 +5847,9 @@ def test_conjure_twice_raises(monkeypatch):
     sb = Spellbook(configuration=DummyConfig())
     sb._logger = DummySafeLogger()
     sb._spells = {DummySpellIndex(): DummySpell()}
+    # The frame's RiskManager cannot seed a bucket from dummy spells, and since 0.2.8344 its failure reaches
+    # conjure instead of a log line (GitHub #209); this test covers conjure's own steps.
+    monkeypatch.setattr(sb, "_register_conduit_with_risk_manager", lambda conduit: None)
 
     class NoopScheduler(DummyPhaseScheduler):
         """

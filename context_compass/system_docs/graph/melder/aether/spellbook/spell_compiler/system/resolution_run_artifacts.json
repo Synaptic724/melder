@@ -1,0 +1,130 @@
+{
+ "schema_version": 1,
+ "source": "src/melder/aether/spellbook/spell_compiler/system/resolution_run_artifacts.py",
+ "source_sha256": "7407340764ddee7c7b8f13b3677c6db0529ce539edd10a4ff58ab2f8c00c2b2c",
+ "generator": "tools/system_documents/python/extract_graph.py",
+ "nodes": {
+  "melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts": {
+   "id": "melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts",
+   "label": "resolution_run_artifacts",
+   "kind": "module",
+   "file": "src/melder/aether/spellbook/spell_compiler/system/resolution_run_artifacts.py",
+   "lineno": 1,
+   "include": true,
+   "role": "The holder of what one whole-Book resolution run builds for the Book, owned by that run.",
+   "semantics_authored_against": ""
+  },
+  "melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts": {
+   "id": "melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts",
+   "label": "ResolutionRunArtifacts",
+   "kind": "class",
+   "file": "src/melder/aether/spellbook/spell_compiler/system/resolution_run_artifacts.py",
+   "lineno": 15,
+   "bases": [
+    "Cleanable"
+   ],
+   "markers": [],
+   "public_methods": [
+    "cleanup",
+    "root_blueprints",
+    "store",
+    "system_index",
+    "take_blueprint"
+   ],
+   "shape": {
+    "method_count": 6,
+    "has_bases": true,
+    "trivial": false
+   },
+   "span_sha256": "a9408c2cf77ea37b2515e253884cd21fa0518a57b6435f70301a2e37e65b5353",
+   "role": "What Phase 5 of one whole-Book resolution run builds for the Book, owned by that run.",
+   "responsibilities": [
+    "takes the SpellSystemIndex and the map of every root's blueprint from Phase 5 (store), ending an earlier Phase 5's results on the same system first",
+    "hands a root's blueprint to its spell once (take_blueprint); the spell owns it from then on, and the map still lists it",
+    "serves the index and the whole map to Phases 6 and 7 of the same run, and refuses to before Phase 5 stored them or after the run ended",
+    "cleans the index and every blueprint no spell took when the run ends, one dict.pop per blueprint so a phase that outlived its barrier is never given a blueprint the run cleans (0.2.8346, GitHub #384)"
+   ],
+   "owns_state": [
+    "_system_index",
+    "_root_blueprints",
+    "_untaken_blueprints"
+   ],
+   "phases": [
+    "validation",
+    "runtime",
+    "cleanup"
+   ],
+   "semantics_authored_against": "a9408c2cf77ea37b2515e253884cd21fa0518a57b6435f70301a2e37e65b5353"
+  }
+ },
+ "edges_out": [
+  {
+   "from": "melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts",
+   "to_label": "Cleanable",
+   "relation": "specializes",
+   "to": "melder.utilities.general_base.cleanable.Cleanable"
+  }
+ ],
+ "edge_candidates": [
+  {
+   "from": "melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts",
+   "to_label": "RuntimeError",
+   "relation": "creates",
+   "confidence": "candidate"
+  }
+ ],
+ "published_aliases": [],
+ "imports": {
+  "TYPE_CHECKING": "typing.TYPE_CHECKING",
+  "Dict": "typing.Dict",
+  "Optional": "typing.Optional",
+  "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
+  "RootResolutionBlueprint": "melder.aether.spellbook.spell_compiler.blueprints.root_resolution_blueprint.RootResolutionBlueprint",
+  "SpellSystemIndex": "melder.aether.spellbook.spell_compiler.system.spell_system_index.SpellSystemIndex"
+ },
+ "collapse_candidate": {
+  "module": "melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts",
+  "class": "melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts",
+  "label": "ResolutionRunArtifacts"
+ },
+ "edges_authored": [
+  {
+   "from": "melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts",
+   "to": "melder.aether.spellbook.spell_compiler.system.spell_system_index.SpellSystemIndex",
+   "relation": "owns_lifecycle_of",
+   "why": "The run owns the index Phase 5 stores in it and cleans it when it ends; no spell holds it.",
+   "cardinality": "one_to_one",
+   "phase": [
+    "validation",
+    "runtime",
+    "cleanup"
+   ],
+   "strength": "hard"
+  },
+  {
+   "from": "melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts",
+   "to": "melder.aether.spellbook.spell_compiler.blueprints.root_resolution_blueprint.RootResolutionBlueprint",
+   "relation": "owns_lifecycle_of",
+   "why": "The run owns each root blueprint no spell has taken (an existing object's, a borrowed spell's) and cleans those when it ends; a taken one is its spell's.",
+   "cardinality": "one_to_many",
+   "phase": [
+    "validation",
+    "runtime",
+    "cleanup"
+   ],
+   "strength": "hard"
+  },
+  {
+   "from": "melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts.ResolutionRunArtifacts",
+   "to": "melder.utilities.general_base.cleanable.Cleanable",
+   "relation": "specializes",
+   "why": "ResolutionRunArtifacts inherits the explicit cleanup lifecycle from Cleanable.",
+   "cardinality": "one_to_one",
+   "phase": [
+    "runtime",
+    "cleanup"
+   ],
+   "strength": "hard"
+  }
+ ]
+}

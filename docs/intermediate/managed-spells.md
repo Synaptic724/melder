@@ -155,6 +155,17 @@ and a decay interval that is not a positive finite number.
   forms - the class, a quoted name, `spell_id=` or `spell_index_id=` - and refuses a
   spell that is not managed with `ValueError`, before melding anything.
 
+## Overrides and the pool
+
+A meld with `override` always builds a new object, also when the pool has an idle
+one, and in every mode. That object doesn't count towards the limit while it's out.
+Once it's back, the pool can lend out more than its limit one time. When those
+objects come back, the surplus is closed, and the limit holds again.
+
+In the pool, it's an object like any other, and **the next holder can get it, with
+your override inside**. So give the class a reset method that puts back whatever an
+override can change. Or don't use overrides on a managed spell.
+
 ## Give objects back
 
 ```python
@@ -175,6 +186,10 @@ with md.ReleaseManagedSpell().managed(held) as same:  # wrap an object you alrea
 that class, pass `spell_id=` or `conduit=` to pick one. A class that no live root
 pools, a filter that no pool matches and a filter of the wrong type are refused.
 `release_all(objects)` gives several objects back at once.
+
+**Give each object back once.** Melder doesn't check it: an object that was given back
+twice is in the pool twice, and two holders can get it at the same time. With a lease,
+you don't have to think of it.
 
 A lease releases exactly once: a second `release()` does nothing, and `lease.object`
 raises `RuntimeError` once the object went back, because the pool may already have
@@ -235,6 +250,12 @@ and an object that is still out stays its holder's to dispose. The pools are the
 unregistered, so a later `ReleaseManagedSpell().release(obj)` raises `ValueError` and
 a lease's `release()` raises `RuntimeError`.
 
+That `ValueError` only comes when no other root pools the class. `release(obj)` goes by
+the class, so otherwise the object gets into the other root's pool, which hasn't built
+it. The same happens when a spell is cleaned up while one of its objects is out, and is
+then bound at another root. Dispose such an object yourself. A lease doesn't have that
+problem, because it only gives its object back to the pool that lent it.
+
 Because the pools are cleaned before the root's other disposals run, a consumer
 melded on the root itself that releases its object in its own disposal method meets
 a pool that is already gone, and the root's teardown raises an `ExceptionGroup`.
@@ -263,6 +284,22 @@ assert rebound == spell_id  # the same spell and the same pool, now with limit 3
 
 `transfer_spell_ownership` moves the spell to another root, and its pool goes with it,
 idle objects included. The new owner leases from it, releases still find it by class,
-and the old owner can no longer meld the spell. Read
-[Named conduits, transfer, and sever](ownership.md) before moving spells, then run
+and the old owner can no longer meld the spell.
+
+What moves is the pool, which is what builds the objects. An object that somebody has
+out is a thing of its own, and goes back into the pool that lent it, wherever that pool
+is by then.
+
+**With `move_creations=False`, everything has to be back first.** The new owner then
+starts with an empty pool, and the old one stays behind. While an object is still out, the
+transfer raises a `RuntimeError` that says how many are, and nothing has changed. Give
+them back and transfer again, or let the pool move along. An object that was lost without
+being given back counts as out for good, so then only the second way is left.
+
+**A pool can be left behind.** A version that isn't the active one keeps its pool at the
+old owner when the spell moves with `move_creations=False`. Nobody can lease from that
+pool any more. If the spell comes back later, it brings a pool with it. Then the one that
+was left behind ends, and its idle objects are disposed.
+
+Read [Named conduits, transfer, and sever](ownership.md) before moving spells, then run
 [Managed spell settings and transfer](../examples/intermediate/48-managed-spell-settings-and-transfer.md).

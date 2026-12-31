@@ -10,7 +10,6 @@ test thread binds. The last test locks the miss contract `Conduit.get_spell_by_s
 `get_conduit_by_spell_id` now document: an id no conduit claims raises ValueError, as it always did.
 """
 
-import sys
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -18,13 +17,13 @@ from typing import Any
 
 import pytest
 
+from melder.aether.spellbook.spell import Spell
 from melder.aether.aether import Aether
 from melder.aether.aetheric_frame.aetheric_frame import AethericFrame
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.spellbook.bind.spell_index import SpellIndex
 from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
 from melder.aether.spellbook.existence.existence import Existence
-from melder.aether.spellbook.spell_compiler.spell_compiler_system import SpellCompilerSystem
 from melder.aether.spellbook.spellbook import Spellbook
 
 from tests._frame_posture_test_support import (
@@ -192,38 +191,35 @@ def test_bind_publishes_only_after_a_book_locked_walk_finishes(monkeypatch: pyte
         book.cleanup()
 
 
-def test_validate_resolution_cleanup_pass_survives_a_concurrent_bind(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_validate_resolution_and_a_concurrent_bind_take_turns(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     Purpose:
-        Pin the snapshot walk of the book-wide resolution pass that public `validate_resolution` runs.
+        A bind that lands while `validate_resolution` checks a class waits for the check, and both finish.
+
     Contract:
-        `Conduit.validate_resolution` runs the book-wide phases with no Book lock, so a bind can land while
-        its artifact-cleanup pass walks the Book's spells; the pass walks a snapshot and the call returns the
-        conduit's resolution state, with the late spell registered. Before 0.2.8230 the pass walked the live
-        map and raised "dictionary changed size during iteration".
+        Since GitHub #531 the check holds the Book's transaction, so a bind can't change the Book's maps under it.
+        Before 0.2.8230 the check's walk over the live maps raised "dictionary changed size during iteration".
+
     Raises:
-        AssertionError: If validation raises, never reaches its cleanup pass, or the bind is lost.
+        AssertionError: If validation raises, the bind doesn't wait, or the bind is lost.
     """
     book = Spellbook(configuration=_dynamic_configuration())
-    _bind(book, _ServiceA, "a")
+    id_a = _bind(book, _ServiceA, "a")
     _bind(book, _ServiceB, "b")
     conduit = book.conjure(dynamic=True, name="validate")
+    # A change's mark, so the check has a class to judge.
+    book._spell_system_states.mark_structural_change(book._spells_by_id[id_a].spell_index)
     pass_paused = threading.Event()
     release_pass = threading.Event()
     outcome: dict[str, Any] = {}
-    original_cleanup = SpellCompilerSystem.cleanup_phase_artifacts
+    original_pass = Spellbook._run_resolution_phases_for_target_spell
 
-    def paused_cleanup(compiler_system: SpellCompilerSystem, spell: Any) -> Any:
-        """Park the validating thread inside the resolution cleanup pass, after its first spell."""
-        result = original_cleanup(compiler_system, spell)
-        if (
-                threading.current_thread() is validator
-                and sys._getframe(1).f_code.co_name == "cleanup_phase_artifacts_after_resolution"
-                and not pass_paused.is_set()
-        ):
+    def paused_pass(own_book: Spellbook, conduit_id: str, spell: Spell) -> object:
+        """Park the validating thread inside its check of a class."""
+        if threading.current_thread() is validator and not pass_paused.is_set():
             pass_paused.set()
-            assert release_pass.wait(timeout=30), "the test never released the cleanup pass"
-        return result
+            assert release_pass.wait(timeout=30), "the test never released the check"
+        return original_pass(own_book, conduit_id, spell)
 
     def validate() -> None:
         """Run the public validation hook from another thread."""
@@ -232,21 +228,33 @@ def test_validate_resolution_cleanup_pass_survives_a_concurrent_bind(monkeypatch
         except BaseException as exc:
             outcome["validate_error"] = exc
 
-    monkeypatch.setattr(SpellCompilerSystem, "cleanup_phase_artifacts", paused_cleanup)
+    def bind_late() -> None:
+        """Bind a third service while the check is parked."""
+        try:
+            outcome["id_c"] = _bind(book, _ServiceC, "c")
+        except BaseException as exc:
+            outcome["bind_error"] = exc
+
+    monkeypatch.setattr(Spellbook, "_run_resolution_phases_for_target_spell", paused_pass)
     validator = threading.Thread(target=validate, name="spell-map-validator")
+    binder = threading.Thread(target=bind_late, name="spell-map-binder")
     try:
         validator.start()
-        assert pass_paused.wait(timeout=60), "validate_resolution never reached its cleanup pass"
-        id_c = _bind(book, _ServiceC, "c")
+        assert pass_paused.wait(timeout=60), "validate_resolution never checked a class"
+        binder.start()
+        binder.join(timeout=0.5)
+        assert binder.is_alive(), "the bind didn't wait for the check"
     finally:
         release_pass.set()
         validator.join(timeout=60)
+        binder.join(timeout=60)
 
     try:
-        assert not validator.is_alive()
+        assert not validator.is_alive() and not binder.is_alive()
         assert "validate_error" not in outcome, outcome.get("validate_error")
+        assert "bind_error" not in outcome, outcome.get("bind_error")
         assert outcome["state"] is not None
-        assert book.find_spell_by_spell_id(id_c) is not None
+        assert book.find_spell_by_spell_id(outcome["id_c"]) is not None
     finally:
         conduit.permanent_cleanup()
 

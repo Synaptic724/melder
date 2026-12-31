@@ -1176,21 +1176,25 @@ class MutationResearch(Cleanable):
         Contract:
             - Requires a NON-EMPTY LIST of parent identities; an empty list raises rather
               than being treated as "no ancestry".
+            - Every parent has to be declared in the default set already (0.2.8367,
+              GitHub #402). Until then an unknown one was staged, and the next bind of
+              anybody failed on it, and so did every bind after that.
             - Staging is ambient state consumed by a later operation; clearing it is a
               separate explicit step.
 
         Args:
             parent_spell_ids:
-                Non-empty list of parent identities; each must be formally
-                declared by the time the world entry lands (the set
-                validates residence at mint time).
+                Non-empty list of parent identities, each of them formally
+                declared (the set validates residence here, and again at mint
+                time, because a restore of the network can take one away).
 
         Returns:
             None.
 
         Raises:
             ValueError:
-                If the list is empty or carries non-string entries.
+                If the list is empty or carries non-string entries, or a parent
+                isn't a declared spell version. Nothing is staged then.
         """
         self.check_cleaned()
         if not isinstance(parent_spell_ids, list) or not parent_spell_ids:
@@ -1202,6 +1206,7 @@ class MutationResearch(Cleanable):
                 raise ValueError(
                     "parent_spell_ids entries must be non-empty strings."
                 )
+        self.research_set()._refuse_unknown_parents(parent_spell_ids)
         with self._lock:
             self._staged_ancestry = list(parent_spell_ids)
 
@@ -2322,7 +2327,7 @@ class MutationResearch(Cleanable):
             The crystal-well dossier (units-and-scales philosophy 4.1):
             full source text labeled by kind (synthetic / user /
             live_disk), sealed fingerprint, recorded path, local
-            dependency edges both ways, export surface, and drift - the
+            dependency edges both ways, exported names, and drift - the
             single call behind "give me the module data from synthetic or
             physical modules".
 
@@ -2340,7 +2345,8 @@ class MutationResearch(Cleanable):
         Returns:
             Dict[str, object]:
                 Dossier payload; a module outside the world answers
-                `unknown_module: True` honestly.
+                `unknown_module: True` honestly. `export_surface` lists the
+                names that the module exports (`_exported_names`).
 
         Raises:
             ValueError:
@@ -2381,7 +2387,6 @@ class MutationResearch(Cleanable):
         )
         fingerprints = payload.get("physical_module_fingerprints")
         paths = payload.get("module_to_path")
-        exports = payload.get("export_surfaces")
         return {
             "spell_id": spell_id,
             "module_name": module_name,
@@ -2399,11 +2404,32 @@ class MutationResearch(Cleanable):
             ),
             "direct_dependencies": direct,
             "local_importers": importers,
-            "export_surface": (
-                list(exports.get(module_name, []))
-                if isinstance(exports, dict) else []
-            ),
+            "export_surface": self._exported_names(payload.get("export_surfaces"), module_name),
         }
+
+    @staticmethod
+    def _exported_names(export_surfaces: object, module_name: str) -> list[str]:
+        """
+        Name what one module exports: its static `__all__` when it declares names there, else its public names.
+
+        Contract:
+            - The public names are the module's own top-level classes, functions and assignments without a leading
+              underscore; names that it imports aren't among them.
+            - A computed `__all__`, or an empty one, answers the public names, because the record keeps no mark of
+              either.
+
+        Args:
+            export_surfaces: The crystal's `export_surfaces`, module name to `{"all_declared": [...],
+                "public_names": [...]}` (`CrystalAnalysisResult.record_export_surface`); None where it has none.
+            module_name: The module.
+
+        Returns:
+            list[str]: A new list, in source order. Empty when nothing was recorded for the module.
+        """
+        surface = export_surfaces.get(module_name) if isinstance(export_surfaces, dict) else None
+        if not isinstance(surface, dict):
+            return []
+        return list(surface.get("all_declared") or surface.get("public_names") or [])
 
     def part_view(
             self,
@@ -3024,7 +3050,8 @@ class MutationResearch(Cleanable):
             take_classes:
                 Top-level class names to take.
             stage_ancestry:
-                Stage [base, donor] as the next world entry's parents.
+                Stage [base, donor] as the next world entry's parents. Both
+                have to be declared; that is asked before anything is composed.
             set_name:
                 Research set for the preview's residency join.
 
@@ -3037,8 +3064,9 @@ class MutationResearch(Cleanable):
 
         Raises:
             ValueError:
-                If identities are empty, no selection is supplied, or a
-                selection is unknown to the donor.
+                If identities are empty, no selection is supplied, a
+                selection is unknown to the donor, or `stage_ancestry` is set
+                and one of the two isn't a declared version.
             RuntimeError:
                 If the crystallizer is cleaned or inactive.
             KeyError:
@@ -3059,6 +3087,8 @@ class MutationResearch(Cleanable):
                     f"member spell_ids (part_view on the composition "
                     f"finds the carrying member)."
                 )
+        if stage_ancestry:
+            self.research_set()._refuse_unknown_parents([base_spell_id, donor_spell_id])
         base_view = self.source_view(base_spell_id)
         donor_view = self.source_view(donor_spell_id)
         result: dict[str, object] = {

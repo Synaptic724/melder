@@ -1,3 +1,5 @@
+from typing import List, Tuple
+
 import pytest
 
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.conduit_resolution_state import (
@@ -150,8 +152,8 @@ def test_set_spell_validity_reuses_existing_without_change() -> None:
     assert state.get_spell_validity("spell-1") is SpellValidity.valid
 
 
-def test_set_spell_validity_validates_inputs_and_swallows_risk_callback_errors() -> None:
-    """Verify input guards and risk-callback failures do not escape."""
+def test_set_spell_validity_validates_inputs_and_propagates_risk_callback_errors() -> None:
+    """Verify input guards, and that a failing risk callback propagates after the verdict is stored (0.2.8335)."""
     state = ConduitResolutionState("cid")
 
     with pytest.raises(ValueError, match="spell_id"):
@@ -164,7 +166,8 @@ def test_set_spell_validity_validates_inputs_and_swallows_risk_callback_errors()
             raise RuntimeError("risk boom")
 
     state._set_risk_manager(_RiskManager())
-    state.set_spell_validity("spell-1", SpellValidity.valid)
+    with pytest.raises(RuntimeError, match="risk boom"):
+        state.set_spell_validity("spell-1", SpellValidity.valid)
 
     assert state.get_spell_validity("spell-1") is SpellValidity.valid
 
@@ -218,27 +221,51 @@ def test_bulk_set_spell_validity_marks_dirty_on_change() -> None:
     assert state.is_dirty() is False
 
 
-def test_bulk_set_spell_validity_validates_none_and_skips_invalid_entries() -> None:
-    """Verify bulk spell updates reject None maps and ignore invalid entries."""
+def test_bulk_set_spell_validity_skips_invalid_entries_and_stops_publishing_at_a_raising_callback() -> None:
+    """
+    Verify bulk spell updates reject None maps and ignore invalid entries, and that the publish stops at the first
+    entry whose risk callback raises (0.2.8335): every valid entry is stored, the later ones go unpublished.
+    """
     state = ConduitResolutionState("cid")
 
     with pytest.raises(ValueError, match="validity_map"):
         state.bulk_set_spell_validity(None)
 
     class _RiskManager:
-        def on_resolution_validity_change(self, conduit_id, spell_id, validity):
+        """
+        Records each spell-level publish, then fails it.
+        """
+
+        def __init__(self) -> None:
+            """
+            Start with no publishes.
+            """
+            self.published: List[str] = []
+
+        def on_resolution_validity_change(self, conduit_id: str, spell_id: str, validity: SpellValidity) -> None:
+            """
+            Record the publish, then fail it.
+
+            Raises:
+                RuntimeError: Always.
+            """
+            self.published.append(spell_id)
             raise RuntimeError("risk boom")
 
-    state._set_risk_manager(_RiskManager())
-    state.bulk_set_spell_validity(
-        {
-            "": SpellValidity.valid,
-            "spell-none": None,
-            "spell-1": SpellValidity.valid,
-        }
-    )
+    risk_manager = _RiskManager()
+    state._set_risk_manager(risk_manager)
+    with pytest.raises(RuntimeError, match="risk boom"):
+        state.bulk_set_spell_validity(
+            {
+                "": SpellValidity.valid,
+                "spell-none": None,
+                "spell-1": SpellValidity.valid,
+                "spell-2": SpellValidity.invalid,
+            }
+        )
 
-    assert state.snapshot_spell_validity() == {"spell-1": SpellValidity.valid}
+    assert state.snapshot_spell_validity() == {"spell-1": SpellValidity.valid, "spell-2": SpellValidity.invalid}
+    assert risk_manager.published == ["spell-1"]
 
 
 def test_bulk_set_spell_validity_same_values_updates_reason_without_dirtying() -> None:
@@ -298,8 +325,11 @@ def test_bulk_set_root_validity_marks_dirty_on_change() -> None:
     assert state.is_dirty() is True
 
 
-def test_set_root_validity_validates_inputs_and_swallows_risk_callback_errors() -> None:
-    """Verify root validity guards and risk-callback failures do not escape."""
+def test_set_root_validity_validates_inputs_and_propagates_root_callback_errors() -> None:
+    """
+    Verify root validity guards, and that a failing root-level risk callback propagates after the verdict is stored
+    (0.2.8335); the spell-level callback is never used for a root verdict.
+    """
     state = ConduitResolutionState("cid")
 
     with pytest.raises(ValueError, match="root_id"):
@@ -308,13 +338,38 @@ def test_set_root_validity_validates_inputs_and_swallows_risk_callback_errors() 
         state.set_root_validity("root-1", None)
 
     class _RiskManager:
-        def on_resolution_validity_change(self, conduit_id, root_id, validity):
+        """
+        Records spell-level publishes and fails every root-level one.
+        """
+
+        def __init__(self) -> None:
+            """
+            Start with no spell-level publishes.
+            """
+            self.spell_level: List[str] = []
+
+        def on_resolution_validity_change(self, conduit_id: str, spell_id: str, validity: SpellValidity) -> None:
+            """
+            Record one spell-level publish.
+            """
+            self.spell_level.append(spell_id)
+
+        def on_root_resolution_validity_change(self, conduit_id: str, root_id: str, validity: SpellValidity) -> None:
+            """
+            Fail the root-level publish.
+
+            Raises:
+                RuntimeError: Always.
+            """
             raise RuntimeError("risk boom")
 
-    state._set_risk_manager(_RiskManager())
-    state.set_root_validity("root-1", SpellValidity.valid)
+    risk_manager = _RiskManager()
+    state._set_risk_manager(risk_manager)
+    with pytest.raises(RuntimeError, match="risk boom"):
+        state.set_root_validity("root-1", SpellValidity.valid)
 
     assert state.get_root_validity("root-1") is SpellValidity.valid
+    assert risk_manager.spell_level == []
 
 
 def test_set_root_validity_same_value_updates_reason_without_dirtying() -> None:
@@ -333,27 +388,97 @@ def test_set_root_validity_same_value_updates_reason_without_dirtying() -> None:
     assert state._last_change_reason is SpellStateChangeReason.validation_passed
 
 
-def test_bulk_set_root_validity_validates_none_and_skips_invalid_entries() -> None:
-    """Verify bulk root updates reject None maps and ignore invalid entries."""
+def test_bulk_set_root_validity_skips_invalid_entries_and_stops_publishing_at_a_raising_callback() -> None:
+    """
+    Verify bulk root updates reject None maps and ignore invalid entries, and that the root-level publish stops at
+    the first entry whose callback raises (0.2.8335): every valid entry is stored, the later ones go unpublished.
+    """
     state = ConduitResolutionState("cid")
 
     with pytest.raises(ValueError, match="validity_map"):
         state.bulk_set_root_validity(None)
 
     class _RiskManager:
-        def on_resolution_validity_change(self, conduit_id, root_id, validity):
+        """
+        Records each root-level publish, then fails it.
+        """
+
+        def __init__(self) -> None:
+            """
+            Start with no publishes.
+            """
+            self.published: List[str] = []
+
+        def on_root_resolution_validity_change(self, conduit_id: str, root_id: str, validity: SpellValidity) -> None:
+            """
+            Record the publish, then fail it.
+
+            Raises:
+                RuntimeError: Always.
+            """
+            self.published.append(root_id)
             raise RuntimeError("risk boom")
 
-    state._set_risk_manager(_RiskManager())
-    state.bulk_set_root_validity(
-        {
-            "": SpellValidity.valid,
-            "root-none": None,
-            "root-1": SpellValidity.valid,
-        }
-    )
+    risk_manager = _RiskManager()
+    state._set_risk_manager(risk_manager)
+    with pytest.raises(RuntimeError, match="risk boom"):
+        state.bulk_set_root_validity(
+            {
+                "": SpellValidity.valid,
+                "root-none": None,
+                "root-1": SpellValidity.valid,
+                "root-2": SpellValidity.invalid,
+            }
+        )
 
-    assert state.snapshot_root_validity() == {"root-1": SpellValidity.valid}
+    assert state.snapshot_root_validity() == {"root-1": SpellValidity.valid, "root-2": SpellValidity.invalid}
+    assert risk_manager.published == ["root-1"]
+
+
+def test_root_verdicts_reach_only_the_root_level_callback() -> None:
+    """
+    Verify the root publishers use `on_root_resolution_validity_change` and the spell publishers
+    `on_resolution_validity_change`, so the two levels never share a risk key (0.2.8335).
+    """
+
+    class _RiskManager:
+        """
+        Records every publish at its level, as (conduit id, spell or root id, validity).
+        """
+
+        def __init__(self) -> None:
+            """
+            Start with no publishes at either level.
+            """
+            self.spell_level: List[Tuple[str, str, SpellValidity]] = []
+            self.root_level: List[Tuple[str, str, SpellValidity]] = []
+
+        def on_resolution_validity_change(self, conduit_id: str, spell_id: str, validity: SpellValidity) -> None:
+            """
+            Record one spell-level publish.
+            """
+            self.spell_level.append((conduit_id, spell_id, validity))
+
+        def on_root_resolution_validity_change(self, conduit_id: str, root_id: str, validity: SpellValidity) -> None:
+            """
+            Record one root-level publish.
+            """
+            self.root_level.append((conduit_id, root_id, validity))
+
+    state = ConduitResolutionState("cid")
+    risk_manager = _RiskManager()
+    state._set_risk_manager(risk_manager)
+
+    state.set_root_validity("root-1", SpellValidity.gated)
+    state.bulk_set_root_validity({"root-2": SpellValidity.valid})
+    state.set_spell_validity("spell-1", SpellValidity.valid)
+    state.bulk_set_spell_validity({"spell-2": SpellValidity.invalid})
+
+    assert risk_manager.root_level == [("cid", "root-1", SpellValidity.gated), ("cid", "root-2", SpellValidity.valid)]
+    assert risk_manager.spell_level == [
+        ("cid", "spell-1", SpellValidity.valid),
+        ("cid", "spell-2", SpellValidity.invalid),
+    ]
 
 
 def test_bulk_set_root_validity_same_values_updates_reason_without_dirtying() -> None:

@@ -104,8 +104,37 @@ class RecordVersion:
     # (`managed_spell_baseline_idle`, `managed_spell_stretch_percent`, `managed_spell_settle_time_seconds`,
     # `managed_spell_decay_percent_per_interval`, `managed_spell_decay_interval_seconds`), each written only when
     # the binding set it; 5.0 readers ignore them, and a 5.0 record replays them unset - today's pool.
-    CURRENT: ClassVar[str] = "5.1.0"
+    # Minor 5.2 (2026-12-28, #510) adds a checkpoint's `line_id`, the line of saves that it belongs to: a load takes
+    # only checkpoints of one line. 5.1 readers ignore it, and 5.1 checkpoints without it count as one line for each
+    # profile, in the order of their numbers, as they did before.
+    # Major 6 (2026-12-29, #512) changes what a checkpoint holds: the whole world, and no longer only what has changed
+    # since the one before it. Its keys `line_id`, `sequence_range` and `journal_segment` go. An older loader has to
+    # refuse it: it would read two of them as parts of one world, and what was removed in between would come back.
+    # Checkpoints of major 5 are still read as the parts that they are, and written out again under their own version.
+    # Formations and index grafts carry the same number, so an older version refuses the new ones, too, although their
+    # shape hasn't changed.
+    # Minor 6.1 (2026-12-30, #408) adds a spell index's `served_classes`, the classes its versions have answered for,
+    # so a loaded world or a graft keeps the consumers of a version that was removed; 6.0 readers ignore it, and a
+    # 6.0 record loads with the classes of the versions it holds.
+    # Minor 6.2 (2026-12-30, #569) adds `lending_rule` to a spell's and a spell index's records: what its owner blocks
+    # or whitelists. A reader without #569 ignores it, so a world loaded by one lends what was blocked; a record
+    # without it loads with no rule.
+    # Minor 6.3 (2026-12-30, #579) adds a contract's `made_by_a_pull`, whether only a pull with dependencies made
+    # the link; older readers ignore it, and a record without it loads the link as made by hand, unless the load
+    # has to make it, which only a pull's unrecorded link needs.
+    # Minor 6.4 (2026-12-30, #584) adds a cluster's `share_everything` and a contract's `made_by_cluster`; a record
+    # without them loads a cluster of the default kind and the link as made by hand. An older reader loads a sharing
+    # cluster as a default one.
+    # Minor 6.5 (2026-12-31, #599) adds a cluster's `share_by` and, on each shared entry, the `spell_ids` a member
+    # shared by hand; a record without them loads a cluster that shares by index. An older reader ignores both, and
+    # loads the shares as it loaded them before.
+    # Minor 6.6 (2026-12-31, #625) adds `manifest` to a checkpoint, a formation record and an index graft record: the
+    # Python and Melder versions that made it, the record format and the day. A load on another Python feature version
+    # refuses it (`SaveManifest.check_python`); older readers ignore the key. A record also holds that a Nexus token
+    # value was set, and not the value.
+    CURRENT: ClassVar[str] = "6.6.0"
     OLDEST_READABLE_MAJOR: ClassVar[int] = 5
+    WHOLE_CHECKPOINT_MAJOR: ClassVar[int] = 6
     KEY: ClassVar[str] = "record_version"
 
     @staticmethod
@@ -169,6 +198,27 @@ class RecordVersion:
         while len(numbers) < 3:
             numbers.append(0)
         return numbers[0], numbers[1], numbers[2]
+
+    @staticmethod
+    def holds_whole_world(cached_item: Dict[str, object]) -> bool:
+        """
+        Say whether a saved checkpoint holds the whole world, or only what had changed since the one before it.
+
+        Contract:
+            - Goes by the version that wrote it: whole from `WHOLE_CHECKPOINT_MAJOR` on (0.2.8356, GitHub #512).
+            - Doesn't say whether this code can read it. That is `check_readable`.
+
+        Args:
+            cached_item:
+                A checkpoint as it lies in the folder or in a database.
+
+        Returns:
+            bool: True when a load needs no other checkpoint.
+
+        Raises:
+            ValueError: If its version doesn't parse.
+        """
+        return RecordVersion.parse(RecordVersion.of(cached_item))[0] >= RecordVersion.WHOLE_CHECKPOINT_MAJOR
 
     @staticmethod
     def check_readable(

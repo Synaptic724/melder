@@ -39,12 +39,12 @@
    "responsibilities": [
     "builds pre-conjure and post-conjure bind admission plans from live topology",
     "derives spellbook, conduit, conduit-ward, and cluster scopes for bind-family requests",
-    "runs Spellbook-local bind transaction start/end effects after admission and finalization"
+    "claims the Spellbook and the clusters INTENT, and the conduit, its ward and the transaction-owner scopes EXCLUSIVE; on_start and on_end do nothing"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "90bb18df1b8724f06e5c5fe86b88292c3ff3cd14c90bedf413fe7fc0197c098e"
+   "semantics_authored_against": "4051878848dbdc92fd3244831ce21a161eadd1565cc7b9379def802f17efee22"
   }
  },
  "edges_out": [
@@ -107,7 +107,7 @@
    "from": "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.bind_transaction_strategy.BindTransactionStrategy",
    "to": "melder.aether.aetheric_frame.dev_ops.devops_information_registry.DevopsInformationRegistry",
    "relation": "borrows",
-   "why": "BindTransactionStrategy borrows the frame registry to resolve the paired root conduit, cluster memberships, and live spellbook objects for bind-family planning.",
+   "why": "BindTransactionStrategy borrows the frame registry to resolve the paired root conduit, its identity and its cluster memberships for bind-family planning.",
    "cardinality": "one_to_one",
    "phase": [
     "runtime"

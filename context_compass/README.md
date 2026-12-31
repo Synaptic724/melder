@@ -79,6 +79,7 @@ context_compass/
   agent_onboarding/
     default/                    ships with the package, replaced on upgrade
       new/  general/  engineer/  design_engineer/  platform_engineer/
+      architect/  project_manager/
       qa_engineer/  security_engineer/  story_designer/  story_novel_artist/
       researcher/  draft_writer/  developmental_editor/  line_copy_editor/
       continuity_fact_checker/  proofreader/
@@ -95,6 +96,7 @@ context_compass/
   artifacts/                    yours
   context_management/           yours - context board and artifacts
   special_instructions/         yours - project-specific rules
+  config/roles/                 yours - what each role specializes in
 
   attention_board.md            live routing; package owns only the MANAGED block
   issue_board.md                local agent claims for github_codex_plugin
@@ -102,8 +104,8 @@ context_compass/
   mailbox_board.md
 ```
 
-Five directories are yours and are never written to by an upgrade: `system_docs/`,
-`tickets/`, `artifacts/`, `context_management/`, `special_instructions/`, plus
+Six directories are yours and are never written to by an upgrade: `system_docs/`,
+`tickets/`, `artifacts/`, `context_management/`, `special_instructions/`, `config/roles/`, plus
 `agent_onboarding/user_defined/`. Everything else belongs to the package and is
 replaced when you upgrade. `MANIFEST.md` records which is which, per file.
 
@@ -118,7 +120,9 @@ Local Epic/Story/Task files remain the default. An opt-in setting in
 `github_issues`. `github_issues` keeps tickets and every board (focus, claims,
 roster, messages, artifacts and context packs) in GitHub Issues in one
 repository, with one writer per record; it needs only a `repository` setting
-and an agent with access to it.
+and an agent with access to it. In that mode each agent keeps one comment on the
+Attention Board, with the tickets it works on, and one on the Plan Board, with
+what it does next.
 Plugin mode requires a Codex `connection_nickname` and target `issues_repository`.
 The agent resolves that exact nickname before calling the plugin, rather than
 choosing a GitHub account implicitly. Plugin mode uses Issues for tickets, with Status
@@ -131,14 +135,13 @@ The two YAML examples, plugin setup, and migration instructions are in
 existing project with local tickets until you have reviewed their full content
 and the exact Issue destination.
 
-## Optional MCP Messaging
+## How agents message each other
 
-`agent_communication.backend` selects `mailbox`, `codex_mcp` or
-`claude_internal_communication` independently of ticket storage. Missing means
-`mailbox`, preserving existing installations. With `codex_mcp`, agents read the
-MCP skill instead of mailbox message features. With
-`claude_internal_communication`, a team made only of Claude agents messages through
-Claude Code's built-in agent messaging instead.
+`agent_communication.backend` selects `mailbox` or `custom` independently of ticket
+storage. Missing means `mailbox`, preserving existing installations. `custom` is a
+communication layer of your own: a message bus such as NATS, the messaging of an app
+for agents, or anything else. It requires a page in `special_instructions/` that says
+how it works; `examples/communication/` has some that are nearly ready.
 Existing registration and setup outcomes stay in the mailbox
 board's state sections; other boards and their ownership rules do not change.
 Stored messages and alerts are left untouched. Available tools and human
@@ -231,6 +234,8 @@ wins.
 - `general`
 - `engineer`
 - `design_engineer`
+- `architect`
+- `project_manager`
 - `platform_engineer`
 - `qa_engineer`
 - `security_engineer`
@@ -269,7 +274,14 @@ It does not enumerate roles and is never consulted to resolve one.
 - `workflow` for ticket microcycle behavior,
 - `artifacts` for artifact retention rules,
 - `documentation_format` for line length and evidence formatting,
-- `reading` for read-window and chunking limits.
+- `reading` for read-window and chunking limits,
+- `team` for agents that work together, which is off until the owner says yes,
+- `design` and `dev_cycle` for what an architect and a project manager may offer, alone
+  or in a team,
+- `skills` for how much a team's role reads at the start,
+- `owner_sign_off` for a last read of the code by the owner before a ticket closes,
+- `private_details` for the folder outside every repository that holds what a
+  team's documents must not name, such as hostnames.
 
 There is no stored active role. Role selection is per agent, per session, so
 several agents can hold different roles in the same repository at once.

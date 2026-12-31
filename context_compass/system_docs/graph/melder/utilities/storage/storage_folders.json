@@ -1,0 +1,95 @@
+{
+ "schema_version": 1,
+ "source": "src/melder/utilities/storage/storage_folders.py",
+ "source_sha256": "f9581bddb6ca1dedc9470da0dcf2be023b72b6897af9b16d718eb1df0477ba75",
+ "generator": "tools/system_documents/python/extract_graph.py",
+ "nodes": {
+  "melder.utilities.storage.storage_folders": {
+   "id": "melder.utilities.storage.storage_folders",
+   "label": "storage_folders",
+   "kind": "module",
+   "file": "src/melder/utilities/storage/storage_folders.py",
+   "lineno": 1,
+   "include": true,
+   "role": "Says where Melder stores things: the cache folder of this version and installed copy, and the data folder.",
+   "responsibilities": [
+    "use nothing else of Melder but its version, so code that runs at import can use it",
+    "keep what Melder stores outside the installed package"
+   ],
+   "phases": [
+    "init",
+    "runtime"
+   ],
+   "semantics_authored_against": ""
+  },
+  "melder.utilities.storage.storage_folders.StorageFolders": {
+   "id": "melder.utilities.storage.storage_folders.StorageFolders",
+   "label": "StorageFolders",
+   "kind": "class",
+   "file": "src/melder/utilities/storage/storage_folders.py",
+   "lineno": 11,
+   "bases": [],
+   "markers": [],
+   "public_methods": [
+    "cache_folder",
+    "check",
+    "data_folder",
+    "home",
+    "open_cache_folder",
+    "use_home"
+   ],
+   "shape": {
+    "method_count": 10,
+    "has_bases": false,
+    "trivial": false
+   },
+   "span_sha256": "b8c904edfb2b6b7da31cfb772347adde055429c02ccc6ce3f335a0dfc0efec7c",
+   "include": true,
+   "role": "Says where Melder stores things: the cache folder of this version and installed copy, and the data folder.",
+   "responsibilities": [
+    "answers cache_folder and data_folder: the usual folders of the operating system, or both under MELDER_HOME or a home set by the program",
+    "a relative MELDER_HOME makes every answer raise ValueError (check)",
+    "open_cache_folder creates the cache folder and, at a version's first start, deletes the folders of older versions, never a newer or a foreign one",
+    "holds only paths; the Aether owns one and lends it, the import loader and a lone CrystallizerCache make their own"
+   ],
+   "phases": [
+    "init",
+    "runtime"
+   ],
+   "semantics_authored_against": "b8c904edfb2b6b7da31cfb772347adde055429c02ccc6ce3f335a0dfc0efec7c"
+  }
+ },
+ "edges_out": [],
+ "edge_candidates": [
+  {
+   "from": "melder.utilities.storage.storage_folders.StorageFolders",
+   "to_label": "Path",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.utilities.storage.storage_folders.StorageFolders",
+   "to_label": "ValueError",
+   "relation": "creates",
+   "confidence": "candidate"
+  }
+ ],
+ "published_aliases": [],
+ "imports": {
+  "hashlib": "hashlib",
+  "os": "os",
+  "shutil": "shutil",
+  "sys": "sys",
+  "Path": "pathlib.Path",
+  "ClassVar": "typing.ClassVar",
+  "Optional": "typing.Optional",
+  "Tuple": "typing.Tuple",
+  "Union": "typing.Union",
+  "__version__": "melder.__version__.__version__"
+ },
+ "collapse_candidate": {
+  "module": "melder.utilities.storage.storage_folders",
+  "class": "melder.utilities.storage.storage_folders.StorageFolders",
+  "label": "StorageFolders"
+ }
+}

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aether_configuration.py",
- "source_sha256": "6b3807af63c1272b356186c4f6997d4fdcde25f84ca6e80f0a01b7fe00aeca42",
+ "source_sha256": "b1c9f260c1c3ec7d0ee6092b81757c7fdb45b0c44d76aa4468dbac1330596896",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aether_configuration": {
@@ -26,7 +26,7 @@
    "label": "AetherConfiguration",
    "kind": "class",
    "file": "src/melder/aether/aether_configuration.py",
-   "lineno": 12,
+   "lineno": 13,
    "bases": [
     "Cleanable"
    ],
@@ -45,31 +45,34 @@
     "frozen",
     "get_configuration_dictionary",
     "id",
+    "melder_home",
     "process_wide_unique_spell_ids",
     "set_channel_logger_activation_enabled",
     "set_channel_logger_resolver",
     "set_default_logger",
+    "set_melder_home",
     "set_process_wide_unique_spell_ids",
     "validate",
     "with_channel_logger_activation_enabled",
     "with_channel_logger_resolver",
     "with_default_logger",
     "with_defaults",
+    "with_melder_home",
     "with_process_wide_unique_spell_ids"
    ],
    "shape": {
-    "method_count": 24,
+    "method_count": 27,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "1bd95dac3cabbc1c0283353056e425b789808bf813e865bf826b3f28e35d8641",
+   "span_sha256": "a6981314d3c13129745ec0ec9f6df89a0b7d4a01104068700d743be6077a6b7a",
    "role": "Mutable-to-frozen root configuration surface for process-wide Aether policy.",
    "responsibilities": [
-    "stores the root logger activation and resolver policy for AetherUtilitySystem",
-    "validates, freezes, and activates the root configuration before Aether applies it",
+    "stores the root policy: channel-logger activation flag, channel-logger resolver, default logger, process_wide_unique_spell_ids (default True) and melder_home (an absolute path or None, with_melder_home; never in a record, because it belongs to one computer); every setter raises RuntimeError once frozen",
+    "freeze()/finalize() validate and seal the values; activate() freezes, marks the configuration activated and writes the Aether root twin when the Crystallizer is active",
     "keeps root policy separate from frame-level AethericFrameConfiguration concerns",
-    "exposes a lock-guarded value snapshot of its properties (get_configuration_dictionary) for host-side policy comparison",
-    "records process_wide_unique_spell_ids in the Aether root twin and reloads it in from_recorded_payload (reported missing when absent)"
+    "exposes a lock-guarded copy of its properties (get_configuration_dictionary)",
+    "the root twin records the activation flag, the spell-id regime and whether a resolver and a default logger are present; from_recorded_payload rebuilds a frozen, not activated configuration and reports the missing fields and the code participations (resolver, default logger) the caller has to re-supply"
    ],
    "owns_state": [
     "_id",
@@ -82,7 +85,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "3f76e67618dc71cdc8fd79b6b81f130e5b79427c4a41c433280c24e3f77d0f97"
+   "semantics_authored_against": "a6981314d3c13129745ec0ec9f6df89a0b7d4a01104068700d743be6077a6b7a"
   }
  },
  "edges_out": [
@@ -114,6 +117,12 @@
   },
   {
    "from": "melder.aether.aether_configuration.AetherConfiguration",
+   "to_label": "Path",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.aether.aether_configuration.AetherConfiguration",
    "to_label": "ValueError",
    "relation": "creates",
    "confidence": "candidate"
@@ -136,8 +145,10 @@
   "logging": "logging",
   "threading": "threading",
   "Callable": "collections.abc.Callable",
+  "Path": "pathlib.Path",
   "Any": "typing.Any",
   "Optional": "typing.Optional",
+  "Union": "typing.Union",
   "Crystallizer": "melder.crystallizer.crystallizer.Crystallizer",
   "AetherCrystal": "melder.crystallizer.crystals.aether_crystal.AetherCrystal",
   "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",

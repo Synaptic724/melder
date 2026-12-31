@@ -936,3 +936,43 @@ def test_grant_spells_to_ward_raises_for_missing_spell_id(contract, mock_conduit
         contract._grant(mock_conduit_ward_a, ["spell_2"], Permissions.read)
 
 
+@pytest.mark.parametrize("side", ["a", "b"])
+def test_a_contract_says_whether_one_side_lends_a_spell(
+        contract: Contract, sample_detail_a: MagicMock, sample_detail_b: MagicMock, side: str,
+) -> None:
+    """
+    Purpose:
+        Ensure `_shares_unless_cleaned` looks at what both sides lend.
+    Contract:
+        True for a spell that either ward lends, and False for one that nobody lends.
+    Args:
+        contract: Contract fixture under test.
+        sample_detail_a: What ward A lends.
+        sample_detail_b: What ward B lends.
+        side: The ward that lends.
+    Returns:
+        None.
+    """
+    ward, detail = (contract._ward_a, sample_detail_a) if side == "a" else (contract._ward_b, sample_detail_b)
+    contract._add(ward, detail)
+
+    assert contract._shares_unless_cleaned(detail.spell_id) is True
+    assert contract._shares_unless_cleaned("nobody lends this") is False
+
+
+def test_a_contract_that_has_ended_lends_nothing(contract: Contract, sample_detail_a: MagicMock) -> None:
+    """
+    Purpose:
+        Ensure a walk that reaches a contract after its end gets an answer (GitHub #545).
+    Contract:
+        `_shares_unless_cleaned` answers False, and doesn't raise.
+    Args:
+        contract: Contract fixture under test.
+        sample_detail_a: What ward A lent.
+    Returns:
+        None.
+    """
+    contract._add(contract._ward_a, sample_detail_a)
+    contract.cleanup()
+
+    assert contract._shares_unless_cleaned("spell_a_id") is False

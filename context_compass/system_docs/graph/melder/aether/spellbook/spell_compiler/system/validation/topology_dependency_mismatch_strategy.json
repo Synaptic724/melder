@@ -43,13 +43,13 @@
    "include": true,
    "role": "Guard that the Phase 3 socket-aware per-spell topology agrees with the index-level edges.",
    "responsibilities": [
-    "compare local topology sockets against the broader system graph's dependency edges",
+    "compares the targets of each node's NORMAL local-topology sockets with the node's index dependencies",
     "report where the socket view and the graph view disagree"
    ],
    "phases": [
     "compile"
    ],
-   "semantics_authored_against": "f864bbe5a4b3c7c7672cacac66c3f1a06dc423f1796cc63a5f4c689e7b7928e6"
+   "semantics_authored_against": "dda5e13cdfb075590ceef00a99eed8a0575b9bab0da7bcbea706b1a09fa718a5"
   }
  },
  "edges_out": [

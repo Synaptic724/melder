@@ -41,6 +41,7 @@ class _DummySpell:
         self.existence = SimpleNamespace(name="present")
         self.permissions = SimpleNamespace(name="default")
         self.resolvable = True
+        self._lending_rule = None
         # Capture-gap fields (restore_engine_2026_07_07): SpellCrystal also
         # reads the disposal contract and the attached profile object
         # (SimpleNamespace type-name classifies as the "general" fallback).

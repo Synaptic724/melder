@@ -123,7 +123,7 @@ work_tracking:
 # Roster and setup outcomes stay on the local mailbox board, or on agent issues
 # in github_issues mode.
 agent_communication:
-  backend: claude_internal_communication # mailbox | codex_mcp | claude_internal_communication (Claude agents only); absent means mailbox (Mark chose claude_internal_communication on 2026-11-07)
+  backend: claude_internal_communication # an older name for `custom`, which goes on working; its page is examples/communication/claude_code.md (Mark chose claude_internal_communication on 2026-11-07)
 
 # Guidance and templates for NEW tickets. This does not select an agent role
 # or rewrite existing tickets. Optional metadata belongs to the chosen design.
@@ -136,3 +136,66 @@ ticket_design:
     epic: templates/epic_template.md
     story: templates/story_template.md
     task: templates/task_template.md
+
+# Only the owner changes this block and the four below it.
+# What the values mean: agent_onboarding/default/general/skills/settings.md
+#
+# Several agents that work together, each with a role of its own. What a team shares out is
+# in team_onboarding/. It gives no role new skills, and takes none away.
+# enabled:
+# true  - they work as a team. They need work_tracking.backend: github_issues, and
+#         agent_communication.backend: custom, with a layer that reaches every agent.
+# false - one agent or several work as they do without a team. An architect still goes
+#         by the design block below, and a project manager by dev_cycle.
+# ask   - the first agent asks the owner once, and writes true or false here.
+#         Until then the team is off. What to tell the owner is in the file above.
+# kind: which team it is, the name of a folder in team_onboarding/default/ or in
+#         team_onboarding/user_defined/, where you can put one of your own.
+#         Missing means software_development.
+team:
+  enabled: true
+  kind: synaptic_software_development
+
+# How much has to be designed before there is code, and what the architect may offer.
+# Each category answers a different question and has a mode of its own:
+# open - offer whatever fits; choose - only what is listed; locked - what is listed,
+# everywhere; none - the plain way. `names` stays empty for open and none.
+design:
+  required_before_code: part # part, whole, new_only or none
+  architect_reads_code: true # true, or false: then a developer looks, and answers on the ticket
+  methodologies:
+    domain: {mode: open, names: []} # which words, rules and responsibilities belong together?
+    contracts: {mode: open, names: []} # what may the other side count on?
+    data: {mode: open, names: []} # which form keeps the result right?
+    people: {mode: open, names: []} # whose outcome changes, and how will anyone know?
+    risk: {mode: open, names: []} # which doubt has to be settled next?
+    construction: {mode: open, names: []} # which small step should shape the design next?
+  structure:
+    deployment: {mode: open, names: []} # what gets released, and what runs it?
+    code: {mode: open, names: []} # where does a feature's code live?
+    dependencies: {mode: open, names: []} # what may the business rules depend on?
+    communication: {mode: open, names: []} # how do the parts tell each other things?
+    processing: {mode: open, names: []} # how is work in steps divided?
+    extension: {mode: open, names: []} # who supplies the extras?
+
+# How the work is run: agile, waterfall and so on. The same four modes.
+dev_cycle: {mode: open, names: []}
+
+# How much of its own skills a role reads at the start, in percent. The rest opens
+# when it's needed. The cache is never read at the start, whatever this says.
+skills:
+  eager_percent: 40
+
+# With a team on, hostnames, addresses, account names and the like stay out of every
+# document, ticket, board and template, in a private repository too. This names the one
+# folder outside every repository that holds them, with a subfolder for each project.
+# Never write a value here.
+private_details:
+  folder: ~/.context_compass/private
+
+# A last read of the code by the owner, with a team and without one. Only the owner changes this.
+# true  - a ticket that changes code the project ships closes only after the owner has read that
+#         code and said yes in the chat. No other agent can give that yes, or pass it on.
+# false - tickets close as always. A missing line counts as false.
+owner_sign_off:
+  code_changes: true

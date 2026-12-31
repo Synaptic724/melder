@@ -993,7 +993,7 @@ def test_nexus_frame_manager_frame_is_in_active_rift_use_matrix(
     }
     monkeypatch.setattr(
         manager,
-        "list_accessible_frame_names_for_rift",
+        "_frame_names_within_reach_of",
         lambda rift_id: accessible_names,
     )
 
@@ -1016,6 +1016,6 @@ def test_nexus_frame_manager_frame_is_in_active_rift_use_ignores_access_errors(
         # propagate, so they are intentionally not exercised here.
         raise ValueError("access failure")
 
-    monkeypatch.setattr(manager, "list_accessible_frame_names_for_rift", _raise)
+    monkeypatch.setattr(manager, "_frame_names_within_reach_of", _raise)
 
     assert manager._frame_is_in_active_rift_use("ops") is False

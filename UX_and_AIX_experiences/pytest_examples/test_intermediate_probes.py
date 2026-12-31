@@ -305,30 +305,53 @@ def test_probe_sever_link_kills_the_contract():
     print("double-sever refusal type:", type(double_sever.value).__name__)
 
 
-def test_probe_upgrade_to_normal_keeps_creations_and_registers():
-    """Lesson 28 contract (mirrors the validated component test
-    test_component_conduit_upgrade_transfers_lesser_creations_and_
-    reuses_unique): a promoted lesser keeps its per-conduit creations
-    and becomes name-discoverable in the cloud."""
+class _Bench:
+    """Counts its own disposals, so a probe sees which scope ended it."""
+
+    def __init__(self) -> None:
+        """Start undisposed; holds a plain number, so it needs no cleanup of its own."""
+        self.disposals = 0
+
+    def cleanup(self) -> None:
+        """Count one disposal. Melder calls this as the bound disposal method."""
+        self.disposals += 1
+
+
+def test_probe_upgrade_to_normal_keeps_creations_but_not_definitions() -> None:
+    """Lesson 28 contract: a promoted lesser keeps what it built, and
+    starts with a NEW, EMPTY Book.
+
+    The creation stays the worker's own: it is disposed of at the worker's
+    cleanup, and not before. The definition stays behind in the former
+    Book, so the worker no longer resolves it while the old root still
+    does. The worker is found by its name in the cloud.
+
+    History: until the upgrade got a Book of its own (2026-09-22), the
+    worker went on melding its old spell, and this row pinned that."""
     import sys
     from pathlib import Path as _P
     sys.path.insert(0, str(_P(__file__).parent.parent / "02_intermediate"))
     from _dynamic_world import dynamic_spellbook
 
     book = dynamic_spellbook()
-    book.bind(spell=Payload, existence="unique_per_conduit")
+    book.bind(spell=_Bench, existence="unique_per_conduit",
+              disposal_method_names=["cleanup"])
     root = book.conjure(dynamic=True, name="factory-floor")
 
     worker = root.create_lesser_conduit()
-    before = worker.meld(spell=Payload)
+    bench = worker.meld(spell=_Bench)
 
     worker.upgrade_to_normal(name="worker")
 
-    after = worker.meld(spell=Payload)
-    assert after is before  # creations survive the promotion
+    with pytest.raises(KeyError):
+        worker.meld(spell=_Bench)
+    assert root.meld(spell=_Bench) is not bench
     cloud = root.get_conduit_cloud()
     assert cloud.get_conduit_by_name("worker") is worker
-    print("promotion kept creations and registered the name")
+    assert bench.disposals == 0  # the promotion ended nothing
+    worker.cleanup()
+    assert bench.disposals == 1  # its own scope did
+    print("promotion kept the creation, left the definition, registered the name")
 
 
 def test_probe_scoped_cleanup_child_disposes_root_survives():

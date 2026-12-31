@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aether_configuration_builder.py",
- "source_sha256": "2b2e1c4745ccd21b83abf26c41f927878c62a1df9b0b5c4aff7c097398e13649",
+ "source_sha256": "18cdcccb366344d338e7811cb8990e5cbf738a484beab90bcb7f9aad3d6e70f6",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aether_configuration_builder": {
@@ -25,7 +25,7 @@
    "label": "AetherConfigurationBuilder",
    "kind": "class",
    "file": "src/melder/aether/aether_configuration_builder.py",
-   "lineno": 11,
+   "lineno": 12,
    "bases": [
     "Cleanable"
    ],
@@ -36,19 +36,20 @@
     "with_channel_logger_activation_enabled",
     "with_channel_logger_resolver",
     "with_default_logger",
-    "with_defaults"
+    "with_defaults",
+    "with_melder_home"
    ],
    "shape": {
-    "method_count": 8,
+    "method_count": 9,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "7bb000dc9365a4941555e1a3acd5d1535d1a9d6b9175fe7059c86de4bac76698",
+   "span_sha256": "c1cbbf140c0ea06fd260551cb8b573f639b301fdee9c96595a86f3e3af2080c3",
    "role": "One-shot builder for Aether root configuration assembly.",
    "responsibilities": [
     "owns a mutable AetherConfiguration during fluent assembly",
-    "applies default and explicit logger-policy builder steps",
-    "finalizes and hands off configuration ownership to the caller"
+    "applies with_defaults, the logger-policy steps and with_melder_home; it has no step for process_wide_unique_spell_ids, so a built configuration keeps True",
+    "build() freezes the configuration without activating it, hands it to the caller and cleans the builder; cleanup() before build() cleans the configuration it still owns"
    ],
    "owns_state": [
     "_id",
@@ -60,7 +61,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "22271c08f495c37067f7408d5f35c8b74ab83737f56f73c7ccef26d12021df3e"
+   "semantics_authored_against": "c1cbbf140c0ea06fd260551cb8b573f639b301fdee9c96595a86f3e3af2080c3"
   }
  },
  "edges_out": [
@@ -96,8 +97,10 @@
   "logging": "logging",
   "threading": "threading",
   "Callable": "collections.abc.Callable",
+  "Path": "pathlib.Path",
   "Any": "typing.Any",
   "Optional": "typing.Optional",
+  "Union": "typing.Union",
   "AetherConfiguration": "melder.aether.aether_configuration.AetherConfiguration",
   "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
   "IDBuilder": "melder.utilities.helpers.id_builder.IDBuilder"

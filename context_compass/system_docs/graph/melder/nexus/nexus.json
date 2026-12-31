@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/nexus.py",
- "source_sha256": "9ec146d51b26b0a6aa0d99fb7acdf7489dcda2c32e62958c6670d1484c08af50",
+ "source_sha256": "a106ae061314be07bd32e62716cc9c80a5ba65ba72f9741dfb3aafc6bc4277c7",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.nexus": {
@@ -30,7 +30,7 @@
    "label": "Nexus",
    "kind": "class",
    "file": "src/melder/nexus/nexus.py",
-   "lineno": 64,
+   "lineno": 70,
    "bases": [
     "Cleanable"
    ],
@@ -93,11 +93,11 @@
     "set_rift_gate_entry_mode"
    ],
    "shape": {
-    "method_count": 99,
+    "method_count": 102,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "837b29ac0f272c0c624797e5bc095162ef3a25ff8d3548481ebd9d8121b2038f",
+   "span_sha256": "27f64a69084e8a516333164cd6177a0d72a216eaa860f4a4785e76e70bc70b0f",
    "role": "Public AR root.",
    "responsibilities": [
     "creates and registers live Rift instances",
@@ -109,7 +109,8 @@
     "keeps its installed policy while active: configure, and activate with another configuration, refuse until deactivate",
     "reserves and gives back target-frame budget slots for Rift attaches under its class-level lock",
     "removes a Rift by first draining its gate with its lock released - newcomers refused, the threads inside waited for up to projection_refresh_gate_timeout_seconds, the caller's own ticket not counted, a timeout raising and leaving the Rift registered with its gate closed - then marking it cleaned and taking its attached frames in one step inside its locked registry phase, decrementing exactly those frames, and tearing it down after releasing its lock",
-    "drains every Rift's gate under one shared deadline before its own cleanup, logging a WARNING and cleaning up anyway for threads that outstay it"
+    "drains every Rift's gate under one shared deadline before its own cleanup, logging a WARNING and cleaning up anyway for threads that outstay it",
+    "ends a registered Rift in one step that remove_rift and Rift.cleanup share (_end_rift, 0.2.8367, GitHub #495)"
    ],
    "owns_state": [
     "_rifts_by_id",
@@ -126,7 +127,7 @@
     "refresh",
     "cleanup"
    ],
-   "semantics_authored_against": "837b29ac0f272c0c624797e5bc095162ef3a25ff8d3548481ebd9d8121b2038f"
+   "semantics_authored_against": "27f64a69084e8a516333164cd6177a0d72a216eaa860f4a4785e76e70bc70b0f"
   }
  },
  "edges_out": [
@@ -153,12 +154,6 @@
   {
    "from": "melder.nexus.nexus.Nexus",
    "to_label": "NexusConfigurationBuilder",
-   "relation": "creates",
-   "confidence": "candidate"
-  },
-  {
-   "from": "melder.nexus.nexus.Nexus",
-   "to_label": "CompiledFrameACLAccessSurface",
    "relation": "creates",
    "confidence": "candidate"
   },
@@ -251,8 +246,10 @@
  "imports": {
   "threading": "threading",
   "time": "time",
+  "partial": "functools.partial",
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "Any": "typing.Any",
+  "Callable": "typing.Callable",
   "ClassVar": "typing.ClassVar",
   "Dict": "typing.Dict",
   "List": "typing.List",
@@ -260,6 +257,7 @@
   "Optional": "typing.Optional",
   "Sequence": "typing.Sequence",
   "Tuple": "typing.Tuple",
+  "TypeVar": "typing.TypeVar",
   "Union": "typing.Union",
   "RecordedUnitState": "melder.crystallizer.crystals.recorded_unit_state.RecordedUnitState",
   "FrameACLCompiler": "melder.nexus.acl.frame_acl_compiler.FrameACLCompiler",

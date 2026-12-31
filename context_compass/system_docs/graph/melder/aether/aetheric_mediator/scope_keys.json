@@ -41,7 +41,7 @@
     "init",
     "runtime"
    ],
-   "semantics_authored_against": "798e48f4aae31bdcc3e01366355b3fae513cd19643381b0a97a706e4b208b28c"
+   "semantics_authored_against": "513e6467d853b0125a2f0cf65bc01ee3978c0374f9d61964ad15f839d9988000"
   },
   "melder.aether.aetheric_mediator.scope_keys.ScopeKey": {
    "id": "melder.aether.aetheric_mediator.scope_keys.ScopeKey",
@@ -74,7 +74,7 @@
     "init",
     "runtime"
    ],
-   "semantics_authored_against": "f37eae59f5636cb53f5491483b2aab198bdcc8ff0d2731a94461c1464e8c7227"
+   "semantics_authored_against": "266257be4d5eeda0c6e689b03a2d299640481778ef2c6749342b03cfe83b22d3"
   }
  },
  "edges_out": [],

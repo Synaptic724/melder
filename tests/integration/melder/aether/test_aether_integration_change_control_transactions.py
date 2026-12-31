@@ -1397,8 +1397,8 @@ def test_change_control_refresh_cluster_shares_propagates_new_cluster_spell() ->
     Purpose:
         Validate refresh_cluster_shares_for_conduit propagates a late cluster spell.
     Contract:
-        - A post-join unique_per_conduit_cluster bind is not visible to the peer
-          until refresh_cluster_shares_for_conduit runs.
+        - A post-join unique_per_conduit_cluster bind reaches the peer at once (#599), and
+          refresh_cluster_shares_for_conduit keeps it.
         - The refresh leaves no live cluster-link session behind.
     Returns:
         None.
@@ -1429,7 +1429,7 @@ def test_change_control_refresh_cluster_shares_propagates_new_cluster_spell() ->
             binding_name="late-cluster",
         )
 
-    assert borrower.find_contracted_spell(late_spell_id) is None
+    assert borrower.find_contracted_spell(late_spell_id) is not None
 
     cloud.refresh_cluster_shares_for_conduit(owner)
 

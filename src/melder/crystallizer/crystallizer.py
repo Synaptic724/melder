@@ -30,8 +30,11 @@ from melder.crystallizer.crystals.spell_index_crystal import (
 )
 from melder.crystallizer.persistence.persistence_system import PersistenceSystem
 from melder.crystallizer.synthetic_module import SyntheticModule
+from melder.utilities.custom_exceptions.storage_folder_error import StorageFolderError
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.helpers.id_builder import IDBuilder
+from melder.utilities.helpers.init_helpers import InitHelpers
+from melder.utilities.logger.safe_logger import SafeLogger
 
 if TYPE_CHECKING:
     from melder.aether.aether import Aether
@@ -141,6 +144,7 @@ class Crystallizer(Cleanable):
         "_checkpoint_interval_seconds",
         "_last_automatic_checkpoint_monotonic",
         "_auto_flush_checkpoints",
+        "_logger",
     ]
 
     def __new__(
@@ -238,14 +242,20 @@ class Crystallizer(Cleanable):
             self._configuration: Optional[CrystallizerConfiguration] = None
             self._configured: bool = False
             self._activated: bool = False
+            # Silent until `activate()`: the Aether builds this root before the
+            # utility system that hands out loggers.
+            self._logger: SafeLogger = InitHelpers.resolve_safe_logger(None)
             self._persistence_system: PersistenceSystem = PersistenceSystem()
             # Same-rank children (V3 ownership): the record and the asset
             # system. The asset system BORROWS the record (feedstock in,
             # insert sink back) and OWNS the cache + the optional
             # ExternalPersistenceManager the user attaches via
-            # configure_external_persistence_manager.
+            # configure_external_persistence_manager. Its files lie where
+            # the Aether's StorageFolders say (0.2.8354, GitHub #488).
             self._asset_management_system: AssetManagementSystem = (
-                AssetManagementSystem(self._persistence_system)
+                AssetManagementSystem(
+                    self._persistence_system, storage_folders=aether.storage_folders
+                )
             )
             # The unfold owner (V3 third child): every load runs through
             # its mediated admission pipeline and it remembers the last
@@ -279,7 +289,8 @@ class Crystallizer(Cleanable):
             - Idempotent and terminal; public methods reject later use.
             - Cleans the loader and asset borrowers before the persistence
               record they reference, preserving the V3 edge and lock laws.
-            - Cleans the installed configuration after all three subsystems.
+            - Cleans the installed configuration after all three subsystems,
+              and its logger last.
             - Resets class-level singleton state only after instance teardown.
 
         Returns:
@@ -328,6 +339,8 @@ class Crystallizer(Cleanable):
             del self._configuration
             del self._aether
             del self._id
+            self._logger.cleanup()
+            del self._logger
         with Crystallizer._lock:
             Crystallizer._instance = None
             Crystallizer._initialized = False
@@ -619,6 +632,8 @@ class Crystallizer(Cleanable):
               activated".
             - This is the switch every emission seam in the codebase checks, which is
               why a missing record never implies a failed operation upstream.
+            - Takes the logger that the Aether's utility system hands out now. It
+              stays silent when a program hasn't switched on Melder's logging.
 
         Args:
             configuration:
@@ -641,6 +656,7 @@ class Crystallizer(Cleanable):
                 "CrystallizerConfiguration must be activated before activating Crystallizer."
             )
         self._configuration.validate()
+        self._refresh_logger()
         with self._lock:
             self._activated = True
             # Install the checkpoint policy from the frozen configuration:
@@ -693,6 +709,30 @@ class Crystallizer(Cleanable):
         ):
             self._aether.configuration.emit_configured_twin_when_recording()
 
+    def _refresh_logger(self) -> None:
+        """
+        Internal
+
+        Take the logger that the hosted utility system hands out now.
+
+        Contract:
+            - Cleans the wrapper that it replaces, except when both wrap the same
+              logger: cleaning the old one would then end the new one, too.
+
+        Returns:
+            None.
+        """
+        displaced = self._logger
+        self._logger = InitHelpers.resolve_channel_logger(
+            self,
+            groups=["crystallizer", "persistence"],
+            system_groups=["crystallizer", "aether"],
+            props={"component": "crystallizer"},
+            channels="system",
+        )
+        if displaced._logger is not self._logger._logger:
+            displaced.cleanup()
+
     def _emit_policy_twin(self, profile_name: Optional[str] = None) -> None:
         """
         Internal emission seam
@@ -704,10 +744,9 @@ class Crystallizer(Cleanable):
             The recorder's policy is recorded truth, and EVERY snapshot
             must be self-describing (owner ruling): activation emits the
             twin first, and every checkpoint seal re-emits it so each
-            sealed window carries the policy alongside all the other
+            checkpoint carries the policy alongside all the other
             captured items - a single cached crystal then tells a booting
-            process exactly which recording policy made it, no chain fold
-            required.
+            process exactly which recording policy made it.
 
         Contract:
             - NO-OP while not activated (emit gates internally as well).
@@ -715,14 +754,14 @@ class Crystallizer(Cleanable):
               configurations legally leave optional keys unset, and the
               reload lane backfills-with-report on the way back in.
             - Replace-on-emit keeps exactly one live twin per profile;
-              per-seal re-emission costs one journal entry per window.
+              per-seal re-emission costs one small payload per checkpoint.
 
         Args:
             profile_name:
                 Profile the policy twin records into; None means the
                 active profile. A profile-scoped checkpoint passes its
-                explicit target so the twin lands in the sealed profile's
-                window instead of leaking into the active one (BUG-158).
+                explicit target so the twin lands in the sealed profile
+                instead of leaking into the active one (BUG-158).
 
         Returns:
             None.
@@ -764,8 +803,8 @@ class Crystallizer(Cleanable):
             The emit-driven ticker: every sink verb calls this after
             recording. When at least `checkpoint_interval_minutes` of wall
             time passed since the previous automatic checkpoint, the active
-            profile's delta window is sealed into a new PersistenceCrystal.
-            Activity-driven by design - a quiet world journals nothing and
+            profile's whole record is sealed into a new PersistenceCrystal.
+            Activity-driven by design - a quiet world emits nothing and
             therefore mints nothing; no background thread exists.
 
         Contract:
@@ -774,6 +813,13 @@ class Crystallizer(Cleanable):
               cannot hot-loop on every subsequent emit.
             - Ledger retention (FIFO dropout) is enforced by the
               persistence system at every seal.
+            - A file that can't be written fails no caller (0.2.8354, GitHub
+              #488): the change that set this off, such as a late bind, has
+              done its work already. The refusal is logged at WARNING, and the
+              checkpoint stays in memory. Any other error propagates, also one
+              of an external manager with strict uploads.
+            - One that is never written harms no other checkpoint, because each
+              holds the whole world (0.2.8356, GitHub #512).
 
         Returns:
             None.
@@ -788,18 +834,25 @@ class Crystallizer(Cleanable):
             ):
                 return
             self._last_automatic_checkpoint_monotonic = now
-        # Every snapshot is self-describing: the policy twin re-emits into
-        # this seal's window (owner ruling).
+        # Every snapshot is self-describing: the policy twin re-emits before
+        # each seal (owner ruling).
         self._emit_policy_twin()
         sealed_id = self._persistence_system.create_checkpoint(
             description="automatic cadence checkpoint",
         )
         if self._auto_flush_checkpoints:
             # Crash-safe lane: the cadence seal ships to the local cache
-            # immediately (one atomic JSON write per interval), then to
+            # immediately (one atomic file per interval), then to
             # the external manager when one is attached (the DB opt-in).
             # S3 decomposition: one asset verb runs both legs.
-            self._asset_management_system.flush_checkpoint(sealed_id)
+            try:
+                self._asset_management_system.flush_checkpoint(sealed_id)
+            except StorageFolderError as error:
+                self._logger.warning(
+                    f"An automatic checkpoint wasn't written: {error} It stays in memory, and "
+                    f"flush_checkpoint({sealed_id!r}) can write it later.",
+                    "_maybe_create_automatic_checkpoint",
+                )
 
     def deactivate(self) -> None:
         """
@@ -1171,8 +1224,8 @@ class Crystallizer(Cleanable):
         """Record one scope's retirement without evicting its shared Spellbook.
 
         Contract:
-            Inactive recording is a no-op. The persistence owner removes and
-            journals the id, then normal checkpoint cadence may seal the event.
+            Inactive recording is a no-op. The persistence owner removes the
+            id's record, then normal checkpoint cadence may seal a checkpoint.
             The facade never reaches back into the live Conduit.
         Args:
             conduit_id: Retired runtime identity, used only within the record.
@@ -1223,9 +1276,12 @@ class Crystallizer(Cleanable):
         Build one relationship twin from a live ward Contract.
 
         Purpose:
-            Project the contract's full truth - both conduit endpoints and
-            both sides' spell Details and SpellIndex subscriptions - into
-            detached plain data. Callers emit the result so replace-on-emit
+            Project the contract's full truth - both conduit endpoints, both
+            sides' spell Details, SpellIndex subscriptions and borrow all
+            (#565), whether only a pull made the link (#579) or a sharing
+            cluster did (#584) - into detached plain data. A sharing
+            cluster's own switches aren't recorded: the load's rejoin makes
+            them again. Callers emit the result so replace-on-emit
             keeps exactly one snapshot per contract.
 
         Contract:
@@ -1292,6 +1348,16 @@ class Crystallizer(Cleanable):
                     _subscription_payload(entry)
                     for entry in contract._index_details_b.values()
                 ],
+                borrow_all_a=[
+                    {"way": way.value, "permissions": permission.name}
+                    for way, permission in contract._borrow_all_a.items()
+                ],
+                borrow_all_b=[
+                    {"way": way.value, "permissions": permission.name}
+                    for way, permission in contract._borrow_all_b.items()
+                ],
+                made_by_a_pull=contract._made_by_a_pull,
+                made_by_cluster=contract._made_by_cluster,
             )
 
     def emit_cluster_removed(self, cluster_id: str) -> None:
@@ -1383,6 +1449,8 @@ class Crystallizer(Cleanable):
             spellbook_id=spellbook_id,
             selected_spell_id=spell_index.selected_spell_id,
             member_spell_ids=list(spell_index._spells_in_index),
+            served_classes=spell_index._served_classes_for_record(),
+            lending_rule=None if spell_index._lending_rule is None else spell_index._lending_rule.value,
         )
 
     def emit_spell_index_removed(self, index_id: str) -> None:
@@ -1521,7 +1589,7 @@ class Crystallizer(Cleanable):
         Contract:
             - NO-OP while the crystallizer is not activated.
             - Tolerates missing custody (activity for a spell the record
-              never held is journaled without a crystal move).
+              never held is counted without a crystal move).
             - Addresses one custody key (0.2.8214): the spell id under
               process-wide ids (the frame is ignored), "<spell_id>@<frame>"
               under per-frame ids, so only that frame's copy moves.
@@ -1691,7 +1759,9 @@ class Crystallizer(Cleanable):
             when the installed policy enables it; bind-time fingerprints are
             recorded independently of that opt-in. The record key follows the
             regime in force: under per-frame spell ids the crystal is keyed
-            "<spell_id>@<frame>" (0.2.8214).
+            "<spell_id>@<frame>" (0.2.8214). The Aether's `InstalledPackages`
+            is lent to the analysis, so the record of an installed class names
+            the package that its spell_id counts (GitHub #523).
 
         Args:
             spell:
@@ -1718,6 +1788,7 @@ class Crystallizer(Cleanable):
                 self._configuration.site_package_dependency_descent
             ),
             per_frame_custody=not self._aether.process_wide_unique_spell_ids,
+            installed_packages=self._aether._installed_packages,
         )
 
 
@@ -1952,10 +2023,12 @@ class Crystallizer(Cleanable):
         Contract:
             - Checkpoint ids are ULIDs, while exact chronology comes from
               the ledger's insertion order (including same-millisecond seals).
-            - The crystallizer policy twin is emitted into the window before
-              sealing, so every checkpoint identifies the policy that made it.
-            - `PersistenceSystem` captures the current incremental window as
-              value-only twin custody and advances that profile's journal mark.
+            - The crystallizer policy twin is emitted before sealing, so every
+              checkpoint identifies the policy that made it.
+            - Each checkpoint holds the whole world that the profile has recorded
+              (0.2.8356, GitHub #512), so it can be loaded alone, whatever happens
+              to those before it. In memory, it shares what hasn't changed since
+              the one before. Until 0.2.8355, it held only what had changed.
             - Sealing updates the in-process ledger only. Use
               `flush_checkpoint()` to ship the sealed artifact to local cache
               and the optional external mesh.
@@ -1978,8 +2051,8 @@ class Crystallizer(Cleanable):
         """
         self.check_cleaned()
         self._require_activated()
-        # Every snapshot is self-describing: the policy twin re-emits into
-        # this seal's window (owner ruling), so a single cached crystal
+        # Every snapshot is self-describing: the policy twin re-emits before
+        # each seal (owner ruling), so a single cached crystal
         # carries the recording policy that made it.
         self._emit_policy_twin(profile_name)
         return self._persistence_system.create_checkpoint(
@@ -1998,6 +2071,9 @@ class Crystallizer(Cleanable):
               that shows up.
             - RECORD SIDE: delegates to the persistence system, which owns the ledger.
             - Describes one checkpoint by id without replaying or loading it.
+            - `whole` says that a load needs no other checkpoint. Only one that an
+              older version has saved is a part, and also has `line_id`,
+              `sequence_range` and `journal_entry_count` (0.2.8356, GitHub #512).
 
         Args:
             checkpoint_id:
@@ -2078,7 +2154,7 @@ class Crystallizer(Cleanable):
 
     def checkpoint_replay_data(self, checkpoint_id: str) -> dict[str, object]:
         """
-        Return one checkpoint's detached replay inputs (journal window +
+        Return one checkpoint's detached replay inputs (the units in replay order +
         captured payloads) - the restore engine's read surface.
 
         Contract:
@@ -2121,26 +2197,38 @@ class Crystallizer(Cleanable):
             - SEAL-THEN-SHIP, one verb covering both halves: the asset system pulls
               feedstock from the record, writes the cache, FIFO-caps it, and then runs
               the remote upload leg when a manager is attached.
+            - WITHOUT AN ID, IT TAKES WHAT ISN'T THERE YET (0.2.8356, GitHub #512): what
+              this process hasn't written, and what the attached database hasn't got from
+              it, such as an upload that failed before. Another database gets everything
+              once. A file that was deleted doesn't come back. With an id, that checkpoint
+              is written and sent, whether it's there or not.
             - THE REMOTE LEG IS LENIENT BY DEFAULT. Under the default posture an
               upload failure is logged and counted rather than raised, so a successful
               return does NOT prove the remote received anything - the local seal is
               what is guaranteed. Set `strict_uploads` if that must be an error.
             - The FIFO cap means an old cached checkpoint can be evicted as a side
-              effect of this call.
+              effect of this call. Programs that share a profile share the cap.
+            - The files lie in `Aether().storage_folders.data_folder`, in a folder for
+              each profile (0.2.8354, GitHub #488). Each is `<id>.json.gz`, a whole world
+              packed with gzip.
 
         Args:
             checkpoint_id:
-                One ledger ULID, or None to flush the whole ledger.
+                One ledger ULID, or None for everything in the ledger that isn't
+                stored yet.
 
         Returns:
             List[str]:
-                The flushed checkpoint ids.
+                The checkpoint ids that were written or sent now.
 
         Raises:
             RuntimeError:
                 If the crystallizer has been cleaned or is not activated.
             KeyError:
                 If `checkpoint_id` names no ledger crystal.
+            StorageFolderError:
+                If the system refuses to write a file. It names the folder, and how to
+                move it. The checkpoint stays in memory.
         """
         self.check_cleaned()
         self._require_activated()
@@ -2164,6 +2252,8 @@ class Crystallizer(Cleanable):
               any attached remote.
             - Reads from the LOCAL CACHE only; it does not consult any remote. A
               checkpoint that was recorded but never flushed is not reloadable here.
+            - After a start, only the checkpoint that it has loaded is in memory. This
+              reads an older one, which holds a whole world, too (0.2.8356, GitHub #512).
 
         Args:
             checkpoint_id:
@@ -2178,6 +2268,8 @@ class Crystallizer(Cleanable):
                 If the crystallizer has been cleaned or is not activated.
             KeyError:
                 If no cached item exists for `checkpoint_id`.
+            ValueError:
+                If its file is damaged, or its record version can't be read.
         """
         self.check_cleaned()
         self._require_activated()
@@ -2216,12 +2308,15 @@ class Crystallizer(Cleanable):
             profile_name: Optional[str] = None,
     ) -> dict[str, object]:
         """
-        Report one profile's checkpoint-chain fold-safety (read-only).
+        Report whether one profile's newest checkpoint can be loaded (read-only).
 
         Purpose:
-            Answer BEFORE a restore whether the retained chain is safe to
-            fold: "intact", "truncated_prefix" (head history dropped), or
-            "broken" (number/window damage with evidence rows).
+            Answer BEFORE a restore which checkpoint is the newest, and whether
+            the ledger holds everything that a load of it needs. A whole one
+            needs nothing else, and is "intact" (0.2.8356, GitHub #512). For the
+            parts that an older version has saved, it says whether the retained
+            chain is safe to fold: "intact", "truncated_prefix" (head history
+            dropped), or "broken" (number/window damage with evidence rows).
 
         Contract:
             - REQUIRES AN ACTIVATED CRYSTALLIZER: it calls the activation guard before
@@ -2259,10 +2354,11 @@ class Crystallizer(Cleanable):
         Reload EVERY cached checkpoint of one profile into the ledger.
 
         Purpose:
-            Facade over PersistenceSystem.reload_profile_from_cache: a
+            Facade over AssetManagementSystem.reload_profile_from_cache: a
             profile's cache folder IS its portable form - copy the
-            folder, reload it here, then load_checkpoint unfolds the
-            chain.
+            folder, reload it here, then load_checkpoint unfolds any of
+            them. A start needs only the newest one
+            (`reload_newest_checkpoint`).
 
         Contract:
             - REQUIRES AN ACTIVATED CRYSTALLIZER: it calls the activation guard before
@@ -2290,6 +2386,63 @@ class Crystallizer(Cleanable):
         self._require_activated()
         return self._asset_management_system.reload_profile_from_cache(
             profile_name
+        )
+
+    def reload_newest_checkpoint(
+            self,
+            profile_name: str,
+            include_external: bool = True,
+    ) -> dict[str, object]:
+        """
+        Reload the newest checkpoint of one profile into the ledger, from the folder or the database.
+
+        Purpose:
+            What a start does before its load (`CrystallizerBootstrap`). Each
+            checkpoint holds the whole world, so one is enough (0.2.8356, GitHub
+            #512). `verify_checkpoint_chain` then names it, and `load_checkpoint`
+            unfolds it.
+
+        Contract:
+            - REQUIRES AN ACTIVATED CRYSTALLIZER: it calls the activation guard before
+              doing anything, so a configured-but-not-activated crystallizer raises
+              rather than silently no-opping. Recording is opt-in and this is where
+              that shows up.
+            - ASSET SIDE: delegates to the asset system, which owns cache files and
+              any attached remote.
+            - Reads one checkpoint, the newest, wherever it lies. One that comes from the
+              database is also written into the folder.
+            - When the newest one was saved by an older version, it holds only what had
+              changed. Then this reads every checkpoint of the profile, from both places.
+            - An older checkpoint is read with `reload_cached_checkpoint(id)`.
+
+        Args:
+            profile_name:
+                Profile whose newest checkpoint should reload.
+            include_external:
+                Whether to look in the attached database, too. Without one, this
+                changes nothing.
+
+        Returns:
+            Dict[str, object]:
+                {"profile_name", "cache_reload", "remote_reload"}: what came from the
+                folder and from the database, each {"profile_name", "inserted",
+                "skipped_existing"}. The first is None when the folder has nothing for the
+                profile, and the second when no database was asked.
+
+        Raises:
+            RuntimeError:
+                If crystallizer is cleaned or not yet active, or the attached
+                database has no list or download handler.
+            ValueError:
+                If a file is damaged, a record version can't be read, or the database
+                lists an id that it can't return.
+            StorageFolderError:
+                If the system refuses to write what came from the database.
+        """
+        self.check_cleaned()
+        self._require_activated()
+        return self._asset_management_system.reload_newest_checkpoint(
+            profile_name, include_external
         )
 
     def save_formation(
@@ -2335,6 +2488,8 @@ class Crystallizer(Cleanable):
         Raises:
             RuntimeError: If crystallizer is cleaned or not yet active.
             ValueError/KeyError: Per the system verb's contract.
+            StorageFolderError: If the system refuses to write the file. It names
+                the folder, and how to move it.
         """
         self.check_cleaned()
         self._require_activated()
@@ -2362,9 +2517,10 @@ class Crystallizer(Cleanable):
             Facade over PersistenceSystem.restore_formation: reload JUST
             the formation - not the world - with the engine's normal
             all-or-nothing and shortfall semantics. S1 load-scope
-            maturity: formations COMPOSE into live worlds - optionally
-            retargeted onto another frame, optionally skipping host name
-            collisions instead of refusing on them.
+            maturity: a saved conduit COMPOSES into a live world -
+            optionally retargeted onto another frame, optionally built
+            without the names that are taken there. A whole saved frame
+            loads only where no frame of its name exists.
 
         Contract:
             - REQUIRES AN ACTIVATED CRYSTALLIZER: it calls the activation guard before
@@ -2374,6 +2530,19 @@ class Crystallizer(Cleanable):
             - THREE-STAGE: the asset side loads the stored record, the loader mints a
               SCOPED PLAN, and a gated engine runs it. The ledger deliberately no
               longer replays anything itself.
+            - NEVER OVER SOMETHING THAT IS THERE: the load raises before anything is built,
+              and leaves what is alive as it is (owner decisions, 2026-12-28 and 2026-12-29,
+              GitHub #416 and #499). In the way are a live frame of a saved frame's name (the
+              target's name when `target_frame_name` is given), empty or not and whatever its
+              mode; a conduit or cluster name that is taken in the live frame; a class or
+              function that is bound already, or whose address another spell has; and a module
+              that an agent has written, loaded with other code. The error names each of them
+              and how to clear it. A frame stays after its last root has ended, so clean up an
+              empty one first (`AethericFrame.cleanup()`). A saved conduit loads into a live
+              frame beside what is there.
+            - A LOAD THAT FAILS LEAVES NOTHING BEHIND (GitHub #517): everything that it has
+              built is taken back, also a frame that it has made. A frame that was there before
+              is never ended.
             - Restoration is PLANNED AND GATED rather than a blind replay, so it can
               legitimately refuse or partially apply - read the result rather than
               assuming a full restore.
@@ -2391,11 +2560,13 @@ class Crystallizer(Cleanable):
                 of its recorded frame (the rewrite happens in the
                 detached window; the stored record is never mutated).
             skip_existing:
-                When True, host name-collision blockers downgrade to
+                When True, taken conduit and cluster names downgrade to
                 "skipped_existing" in the admission view and the engine
                 runs its skip lanes (a taken conduit name builds unnamed
                 with a shortfall; an existing cluster is reused and
-                recorded members join it).
+                recorded members join it). It is for names only: a live
+                frame of a saved frame's name and a class that is bound
+                already refuse the load all the same.
 
         Returns:
             Dict[str, object]: The detached restore report (+ "admission"
@@ -2403,8 +2574,8 @@ class Crystallizer(Cleanable):
 
         Raises:
             RuntimeError: If crystallizer is cleaned or not yet active,
-                admission refused the load (host-collision or preflight
-                blockers), or the replay failed (torn down; cause
+                the piece can't be rebuilt here, something that it brings
+                is there already, or the replay failed (torn down; cause
                 chained).
             KeyError: If the formation does not exist.
             ValueError: If a retarget hits a multi-frame window or an
@@ -2514,12 +2685,13 @@ class Crystallizer(Cleanable):
 
         Purpose:
             Run the complete default `PersistenceAnalyzer` strategy set over
-            this checkpoint's captured window.
+            the world that this checkpoint holds.
 
         Contract:
-            This method analyzes the named checkpoint window only; it does not
-            fold the target's complete profile chain and does not replay any
-            runtime unit. `load_checkpoint()` owns chain detachment, folded
+            This method analyzes the named checkpoint only, and doesn't replay any
+            runtime unit. For a part that an older version has saved, that is what
+            had changed, because it doesn't fold the target's chain.
+            `load_checkpoint()` owns chain detachment, folded
             preflight, blocker refusal, and execution.
 
         Args:
@@ -2634,6 +2806,8 @@ class Crystallizer(Cleanable):
             stored cached items (list + per-id download through the
             user's callables) and the persistence system inserts them
             insert-if-absent - then load_checkpoint unfolds as usual.
+            Each one holds a whole world, so this can be a lot. A start
+            needs only the newest one (`reload_newest_checkpoint`).
 
         Contract:
             - REQUIRES AN ACTIVATED CRYSTALLIZER: it calls the activation guard before
@@ -2737,6 +2911,9 @@ class Crystallizer(Cleanable):
               "all profiles".
             - APPLIES A RETENTION POLICY REMOTELY, which can DELETE remote artifacts.
               This is a destructive maintenance operation, not a query.
+            - Each checkpoint that stays holds the whole world, so it still loads
+              (0.2.8356, GitHub #512). Only the parts that an older version has saved
+              need those before them.
 
         Args:
             profile_name:
@@ -3022,12 +3199,28 @@ class Crystallizer(Cleanable):
         Unfold one checkpoint's world into the live runtime (boot verb).
 
         Purpose:
-            Public seat of the restore engine: folds the target's profile
-            chain and replays it through the public runtime verbs in canon
-            order (all-or-nothing; shortfalls reported, never silently
-            under-built).
+            Public seat of the restore engine: replays the checkpoint's world
+            through the public runtime verbs in canon order (all-or-nothing;
+            shortfalls reported, never silently under-built). A checkpoint
+            needs no other one (0.2.8356, GitHub #512). Only a part that an
+            older version has saved is first folded with those before it in its
+            line.
 
         Contract:
+            NEVER OVER SOMETHING THAT IS THERE (0.2.8359, GitHub #499): the load is
+            refused before it builds anything when a frame of a recorded name is
+            alive, empty or not, when a recorded class or function is bound already,
+            when a module that an agent has written is loaded with other code, or
+            when the checkpoint holds a Nexus or a MutationResearch and the live one
+            is active. The error names each of them and how to clear it. So load
+            before the program builds anything, or end what is in the way first. A
+            frame stays after its last root has ended
+            (`Aether().find_frame(name).cleanup()`).
+            A LOAD THAT FAILS LEAVES NOTHING BEHIND (GitHub #517): everything that it
+            has built is taken back, its frames included. Nexus and MutationResearch
+            are off again, with what they held before the load. Only the recorded
+            settings of the Aether stay, when the program had given it none; its own
+            replace them.
             The owned loader builds a world-scoped `LoadPlan`, claims
             Aether's load authority for the replay span, refuses blocker
             verdicts before activation, and always releases authority.
@@ -3048,8 +3241,10 @@ class Crystallizer(Cleanable):
 
         Raises:
             RuntimeError:
-                If crystallizer is cleaned or not yet active, or a replay
-                stage failed (after teardown; original error chained).
+                If crystallizer is cleaned or not yet active, the checkpoint
+                can't be rebuilt here, something that it brings is there already,
+                or a replay stage failed (after teardown; original error
+                chained).
             KeyError:
                 If no checkpoint exists under `checkpoint_id`.
         """

@@ -58,9 +58,12 @@
     "stores the channel-logger resolver",
     "stores the default logger fallback",
     "resolves SafeLogger-compatible providers for runtime objects",
-    "re-emits the Aether root twin from live logger truth plus the Aether's regime in force, read only from an initialized, uncleaned Aether"
+    "after each policy change (switch, resolver, default logger) re-emits the Aether root twin when the Crystallizer is active, adding the spell-id regime only from an initialized, uncleaned Aether",
+    "holds the channel-logger activation switch (default off): while off, resolve_channel_logger answers a silent SafeLogger; while on it asks the resolver and falls back to the default logger when there is none or it raises",
+    "is a process singleton; cleanup() resets the class"
    ],
    "owns_state": [
+    "_channel_logger_activation_enabled",
     "_channel_logger_resolver",
     "_default_logger"
    ],
@@ -69,7 +72,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "56584a2b5b5e70b40186a4db1fb509e2c11ce5ce3ba1b980bd5efc931b2ce386"
+   "semantics_authored_against": "83605057b616f4a4778fbdfda1de3b0aa1332df6b17488cfe915c6e51fea0c1f"
   }
  },
  "edges_out": [

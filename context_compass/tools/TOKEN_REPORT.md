@@ -49,7 +49,7 @@ The selected detail view uses your current YAML settings unless you explicitly
 choose alternatives for the report:
 
 ```sh
-contextcompass token-report --role engineer --ticket-backend github_codex_plugin --communication-backend codex_mcp --event reonboard --out-dir context_compass_report
+contextcompass token-report --role engineer --ticket-backend github_codex_plugin --communication-backend custom --event reonboard --out-dir context_compass_report
 ```
 
 These flags do not edit YAML or enable a connector. They let you compare declared
@@ -63,6 +63,8 @@ trigger fires; in `full`, it also reads every lazy entry at onboarding and recov
 contextcompass token-report --role engineer --reading-mode full --out-dir context_compass_report
 ```
 
+`--team on|off` does the same for a team of roles, which adds to what each of its roles reads.
+
 ## What The Numbers Mean
 
 - **Known tokens:** one copy of the declared full reads plus any precisely identified
@@ -73,7 +75,7 @@ contextcompass token-report --role engineer --reading-mode full --out-dir contex
   The mailbox roster is measurable; relevant Notes and addressed messages are not
   assumed to mean the whole mailbox. A trailing `+` means this extra cost is unresolved.
 - **Full-file reference size:** the size of a file containing a required read. It
-  is not automatically the amount the agent should read. MCP attention-board costs
+  is not automatically the amount the agent should read. With `custom`, attention-board costs
   exclude the Message Alerts section.
 - **Conditional and self-directed paths:** shown separately, not added to the
   baseline. Their full sizes do not establish the cost of a topic-specific slice.
@@ -115,7 +117,8 @@ Reporting refuses to overwrite an unrelated directory or replace the input root.
 This is a report of the existing registry and declared skill lists, not a new
 onboarding engine. It validates inheritance and documented backend choices but
 does not interpret arbitrary natural-language overrides in `special_instructions/`.
-Those files are included and their possible effect is explicitly disclosed. Global
+Those files are included and their possible effect is explicitly disclosed. A folder
+`special_instructions/<role>/` only counts for that role. Global
 harness instructions and task-specific code reads are outside the default scope.
 
 Missing system-orientation documents are skipped only where the manifest says to

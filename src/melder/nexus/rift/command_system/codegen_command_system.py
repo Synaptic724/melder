@@ -1,14 +1,16 @@
 import hashlib
 import importlib.metadata
+import re
 import sys
 
-from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Set, Tuple, cast
 
 from melder.nexus.rift.command_system.command_system import (
     CommandSystem,
 )
 
 if TYPE_CHECKING:
+    from melder.mutation_research.mutation_research import MutationResearch
     from melder.nexus.rift.codegen_system.codegen_system import CodegenSystem
     from melder.nexus.rift.codegen_system.codegen_transaction_context import (
         CodegenTransactionContext,
@@ -44,6 +46,8 @@ class CodegenCommandSystem(CommandSystem):
         - Emits full-source top-level codegen memory records through the
           owning room's `RiftMemorySystem` instead of using the generic
           command-memory metadata shape.
+        - Its research commands answer only for versions that a linked world
+          holds, writes included (#428): see `CommandSystem`.
 
     Registration:
         MELDER KERNEL - guarded. Built by `CodegenRiftSpace` during room init
@@ -433,7 +437,7 @@ class CodegenCommandSystem(CommandSystem):
             compiled_access_surface = self._get_required_compiled_access_surface(
                 resolved_frame_name
             )
-            if conduit_id in compiled_access_surface.enabled_conduit_ids:
+            if compiled_access_surface.allows_command_conduit(conduit_id):
                 return conduit_id
             return None
 
@@ -1162,7 +1166,7 @@ class CodegenCommandSystem(CommandSystem):
             )
         return None
 
-    def _require_live_mutation_research(self) -> object:
+    def _require_live_mutation_research(self) -> MutationResearch:
         """
         Return the Aether-hosted MutationResearch root, when it is live.
 
@@ -1172,7 +1176,7 @@ class CodegenCommandSystem(CommandSystem):
               user ASKING for research deserves an error, not a None.
 
         Returns:
-            object: The live, activated MutationResearch root.
+            MutationResearch: The live, activated root.
 
         Raises:
             RuntimeError: If the root does not exist, is cleaned, or is
@@ -1191,6 +1195,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Return one research lane's line of versions with its ancestry hop.
 
+        Only versions that a linked world holds are listed (#428).
+
         Args:
             lane: Lane name or id; the default lane when omitted.
 
@@ -1202,42 +1208,43 @@ class CodegenCommandSystem(CommandSystem):
                 action_name="research_walk",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().research_set().walk(
-                lane,
-            )
+            return self._room_research_walk(self._require_live_mutation_research(), lane)
 
     def research_history(self, spell_id: str) -> object:
         """
         Return everything the research record knows about one identity.
+
+        Only a version that a linked world holds is answered, and others are left out (#428).
 
         Args:
             spell_id: Binding-signature SHA256 to report on.
 
         Returns:
             object: History payload (holder lane, record, journal events).
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_history",
                 frame_name=None,
         ), self._lock:
-            return (
-                self._require_live_mutation_research()
-                .research_set()
-                .history(spell_id)
-            )
+            return self._room_research_history(self._require_live_mutation_research(), spell_id)
 
     def research_heads(self) -> object:
         """
         Return the tip identity of every open research lane.
 
         Contract:
-            - Each tip is the newest version recorded on its lane - the last one
-              registered there - not the version the spell's SpellIndex has
-              active. After a notch back to an older version, the tip still
-              names the newer one; `research_residency(spell_id)` says which
-              version is active (GitHub #339).
-            - Open lanes only; an open lane with no node yet maps to None.
+            - Each tip is the newest version recorded on its lane that a linked
+              world holds (#428) - the last such one registered there - and
+              not the version the spell's SpellIndex has active. After a notch
+              back to an older version, the tip still names the newer one;
+              `research_residency(spell_id)` says which version is active
+              (GitHub #339).
+            - Open lanes only; a lane with none that is held, an empty one
+              included, maps to None.
 
         Returns:
             object: lane name -> tip spell id mapping (detached).
@@ -1247,28 +1254,29 @@ class CodegenCommandSystem(CommandSystem):
                 action_name="research_heads",
                 frame_name=None,
         ), self._lock:
-            return (
-                self._require_live_mutation_research().research_set().heads()
-            )
+            return self._room_research_heads(self._require_live_mutation_research())
 
     def research_residency(self, spell_id: str) -> object:
         """
         Return the query-time residency join for one identity.
+
+        Where the version lives is read from the linked worlds that hold it (#428).
 
         Args:
             spell_id: Binding-signature SHA256 to locate.
 
         Returns:
             object: Residency payload (declared/runtime/custody verdicts).
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_residency",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().residency_view(
-                spell_id,
-            )
+            return self._room_research_residency(self._require_live_mutation_research(), spell_id)
 
     def research_diff(
             self,
@@ -1279,6 +1287,8 @@ class CodegenCommandSystem(CommandSystem):
     ) -> object:
         """
         Return a derived diff between two research identities.
+
+        Both versions must be held by a linked world (#428).
 
         Args:
             left_spell_id: Left version identity.
@@ -1293,6 +1303,9 @@ class CodegenCommandSystem(CommandSystem):
 
         Returns:
             object: Detached diff verdict.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
@@ -1300,25 +1313,13 @@ class CodegenCommandSystem(CommandSystem):
                 frame_name=None,
         ), self._lock:
             research = self._require_live_mutation_research()
-            if strategy is None and not (
-                    research.is_composition(left_spell_id)
-                    and research.is_composition(right_spell_id)
-            ):
-                strategy = "structural"
-            if strategy is None:
-                return research.diff_research(
-                    left_spell_id,
-                    right_spell_id,
-                )
-            return research.diff_research(
-                left_spell_id,
-                right_spell_id,
-                strategy=strategy,
-            )
+            return self._room_research_diff(research, left_spell_id, right_spell_id, strategy)
 
     def research_campaign_view(self, campaign: str) -> object:
         """
         Return everything the record knows about one research campaign.
+
+        Only versions that a linked world holds are listed (#428).
 
         Args:
             campaign: Campaign stamp to gather.
@@ -1331,11 +1332,7 @@ class CodegenCommandSystem(CommandSystem):
                 action_name="research_campaign_view",
                 frame_name=None,
         ), self._lock:
-            return (
-                self._require_live_mutation_research()
-                .research_set()
-                .campaign_view(campaign)
-            )
+            return self._room_research_campaign_view(self._require_live_mutation_research(), campaign)
 
     def research_create_lane(
             self,
@@ -1349,6 +1346,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Create one research lane, optionally anchored onto an existing node.
 
+        The anchor must be held by a linked world (#428).
+
         Args:
             name: Unique lane name.
             lane_type: Optional policy vocabulary word
@@ -1360,21 +1359,26 @@ class CodegenCommandSystem(CommandSystem):
 
         Returns:
             object: The new lane's describe() payload (detached).
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_create_lane",
                 frame_name=None,
         ), self._lock:
-            lane = self._require_live_mutation_research().research_set(
-            ).create_lane(
+            research = self._require_live_mutation_research()
+            reach = self._research_reach()
+            self._research_assert_reached(research, reach, attach_at_spell_id)
+            lane = research.research_set().create_lane(
                 name,
                 lane_type=lane_type,
                 attach_to=attach_to,
                 attach_at_spell_id=attach_at_spell_id,
                 reason=reason,
             )
-            return lane.describe()
+            return self._research_lane_row(research, reach, lane.describe())
 
     def research_attach(
             self,
@@ -1387,6 +1391,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Anchor one lane's ancestry onto another lane's node.
 
+        The anchor must be held by a linked world (#428).
+
         Args:
             lane: Lane (name or id) being organized.
             onto: Lane (name or id) to anchor onto.
@@ -1395,13 +1401,18 @@ class CodegenCommandSystem(CommandSystem):
 
         Returns:
             None.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_attach",
                 frame_name=None,
         ), self._lock:
-            self._require_live_mutation_research().research_set().attach(
+            research = self._require_live_mutation_research()
+            self._research_assert_reached(research, self._research_reach(), at_spell_id)
+            research.research_set().attach(
                 lane,
                 onto=onto,
                 at_spell_id=at_spell_id,
@@ -1446,6 +1457,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Finish one lane into a receiving lane (divergence-aware).
 
+        The receiving lane names only versions that a linked world holds; a refusal names no other (#428).
+
         Args:
             lane: Source lane (name or id) to finish.
             into: Receiving lane (name or id).
@@ -1461,15 +1474,16 @@ class CodegenCommandSystem(CommandSystem):
                 action_name="research_join",
                 frame_name=None,
         ), self._lock:
-            receiver = self._require_live_mutation_research().research_set(
-            ).join(
-                lane,
-                into=into,
-                collapse=collapse,
-                force=force,
-                reason=reason,
-            )
-            return receiver.describe()
+            research = self._require_live_mutation_research()
+            reach = self._research_reach()
+            try:
+                receiver = research.research_set().join(
+                    lane, into=into, collapse=collapse, force=force, reason=reason,
+                )
+            except RuntimeError as refusal:
+                # A divergent join names both tips, which may be out of the room's reach; no chain to the original.
+                raise RuntimeError(self._scrub_research_ids(research, reach, str(refusal))) from None
+            return self._research_lane_row(research, reach, receiver.describe())
 
     def research_archive(
             self,
@@ -1545,6 +1559,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Return the code of one spell's module world (or one module of it).
 
+        Only a version that a linked world holds is read (#428).
+
         Args:
             spell_id: Binding-signature SHA256 whose world to read.
             module_name: Optional single module to return.
@@ -1552,15 +1568,18 @@ class CodegenCommandSystem(CommandSystem):
         Returns:
             object: Per-module source rows (recorded-first, live-disk
                 fallback, honest text_unavailable).
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_source",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().source_view(
-                spell_id,
-                module_name=module_name,
+            research = self._require_live_mutation_research()
+            return self._research_version_read(
+                research, spell_id, lambda version: research.source_view(version, module_name=module_name),
             )
 
     def research_impact(
@@ -1572,6 +1591,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Return one blast radius joined with research residency.
 
+        Only versions that a linked world holds are counted and can be at the centre (#428).
+
         Args:
             spell_id: Optional spell SHA256 at the blast center.
             module_name: Optional canonical module name at the blast center.
@@ -1579,20 +1600,22 @@ class CodegenCommandSystem(CommandSystem):
         Returns:
             object: Radius payload plus the per-spell `research` join
                 (declared/lane/campaign rows).
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_impact",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().impact_view(
-                spell_id=spell_id,
-                module_name=module_name,
-            )
+            return self._room_research_impact(self._require_live_mutation_research(), spell_id, module_name)
 
     def research_module_graph(self, spell_id: str) -> object:
         """
         Return one spell's module world as a walkable graph payload.
+
+        Only a version that a linked world holds is read (#428).
 
         Args:
             spell_id: Binding-signature SHA256 whose world to walk.
@@ -1600,19 +1623,23 @@ class CodegenCommandSystem(CommandSystem):
         Returns:
             object: Modules, dependency edges, local reverse edges,
                 export surfaces, fingerprints, paths, and load order.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_module_graph",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().module_graph_view(
-                spell_id,
-            )
+            research = self._require_live_mutation_research()
+            return self._research_version_read(research, spell_id, research.module_graph_view)
 
     def research_source_drift(self) -> object:
         """
         Return the full recorded-vs-disk drift report with radii.
+
+        Only the modules of versions that a linked world holds are reported (#428).
 
         Returns:
             object: Drift statuses per sealed module plus blast radii for
@@ -1623,9 +1650,7 @@ class CodegenCommandSystem(CommandSystem):
                 action_name="research_source_drift",
                 frame_name=None,
         ), self._lock:
-            return (
-                self._require_live_mutation_research().source_drift_view()
-            )
+            return self._room_research_source_drift(self._require_live_mutation_research())
 
     def research_module(
             self,
@@ -1635,6 +1660,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Return the full crystal dossier for one module of one version.
 
+        Only a version that a linked world holds is read (#428).
+
         Args:
             spell_id: Binding-signature SHA256 whose world carries it.
             module_name: Module to gather.
@@ -1642,15 +1669,18 @@ class CodegenCommandSystem(CommandSystem):
         Returns:
             object: Source (labeled synthetic/user/live_disk), fingerprint,
                 path, deps, local importers, export surface, drift.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_module",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().module_view(
-                spell_id,
-                module_name,
+            research = self._require_live_mutation_research()
+            return self._research_version_read(
+                research, spell_id, lambda version: research.module_view(version, module_name),
             )
 
     def research_part(
@@ -1664,6 +1694,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Return one named top-level function/class's text from a version.
 
+        Only a version that a linked world holds is searched (#428).
+
         Args:
             spell_id: Binding-signature SHA256 whose world to search.
             part_name: Top-level part name.
@@ -1672,18 +1704,17 @@ class CodegenCommandSystem(CommandSystem):
 
         Returns:
             object: Part text + span + carrying module, or an honest miss.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_part",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().part_view(
-                spell_id,
-                part_name,
-                kind=kind,
-                module_name=module_name,
-            )
+            research = self._require_live_mutation_research()
+            return self._room_research_part(research, spell_id, part_name, kind, module_name)
 
     def research_part_diff(
             self,
@@ -1697,6 +1728,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Unified text diff of one named part between two versions + radius.
 
+        Both versions must be held by a linked world (#428).
+
         Args:
             left_spell_id: Left version identity.
             right_spell_id: Right version identity.
@@ -1708,19 +1741,17 @@ class CodegenCommandSystem(CommandSystem):
             object: Per-side found flags/modules/kinds, unified diff of the
                 part text (recorded material only), and the carrying
                 module's residency-joined blast radius.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_part_diff",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().part_diff(
-                left_spell_id,
-                right_spell_id,
-                part_name,
-                kind=kind,
-                module_name=module_name,
-            )
+            research = self._require_live_mutation_research()
+            return self._room_research_part_diff(research, left_spell_id, right_spell_id, part_name, kind, module_name)
 
     def research_parts(
             self,
@@ -1731,6 +1762,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Return every top-level class/function of a version, with code.
 
+        Only a version that a linked world holds is listed (#428).
+
         Args:
             spell_id: Binding-signature SHA256 whose world to inventory.
             module_name: Optional single module to inventory.
@@ -1738,15 +1771,18 @@ class CodegenCommandSystem(CommandSystem):
         Returns:
             object: Per-module part rows (name/kind/span/text) with
                 per-module honesty (text_unavailable / parse_error).
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_parts",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().parts_view(
-                spell_id,
-                module_name=module_name,
+            research = self._require_live_mutation_research()
+            return self._research_version_read(
+                research, spell_id, lambda version: research.parts_view(version, module_name=module_name),
             )
 
     def research_preview(
@@ -1759,6 +1795,8 @@ class CodegenCommandSystem(CommandSystem):
     ) -> object:
         """
         Mock one candidate codegen and report what would happen next.
+
+        A version compared with must be held by a linked world (#428).
 
         Purpose:
             The codegen room's foresight centerpiece: BEFORE anything
@@ -1785,6 +1823,9 @@ class CodegenCommandSystem(CommandSystem):
 
         Returns:
             object: The root preview payload plus a `validation` section.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         validation: Optional[object] = None
@@ -1794,11 +1835,15 @@ class CodegenCommandSystem(CommandSystem):
                 action_name="research_preview",
                 frame_name=None,
         ), self._lock:
-            preview = self._require_live_mutation_research().preview_candidate(
+            research = self._require_live_mutation_research()
+            reach = self._research_reach()
+            self._research_assert_reached(research, reach, against_spell_id)
+            preview: Dict[str, Any] = research.preview_candidate(
                 code,
                 against_spell_id=against_spell_id,
                 module_name=module_name,
             )
+            self._keep_research_preview_in_reach(research, reach, preview)
         preview["validation"] = validation
         return preview
 
@@ -1813,6 +1858,8 @@ class CodegenCommandSystem(CommandSystem):
     ) -> object:
         """
         Surgically compose one candidate from two recorded versions.
+
+        Both versions must be held by a linked world (#428).
 
         Purpose:
             The codegen-workshop composition verb: take named top-level
@@ -1832,39 +1879,54 @@ class CodegenCommandSystem(CommandSystem):
         Returns:
             object: Synthesis verdict incl. composed_source, selections,
                 provenance, and the preview payload.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_synthesize",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research(
-            ).synthesize_candidate(
+            research = self._require_live_mutation_research()
+            reach = self._research_reach()
+            self._research_assert_reached(research, reach, base_spell_id, donor_spell_id)
+            verdict: Dict[str, Any] = research.synthesize_candidate(
                 base_spell_id,
                 donor_spell_id,
-                take_functions=take_functions,
-                take_classes=take_classes,
+                take_functions=cast("Optional[List[str]]", take_functions),
+                take_classes=cast("Optional[List[str]]", take_classes),
                 stage_ancestry=stage_ancestry,
             )
+            if verdict["preview"] is not None:
+                self._keep_research_preview_in_reach(research, reach, verdict["preview"])
+            return verdict
 
     def research_stage_ancestry(self, parent_spell_ids: object) -> None:
         """
         Stage parent ancestry for the NEXT world entry (one-shot).
+
+        Every parent must be held by a linked world (#428).
 
         Args:
             parent_spell_ids: Non-empty list of declared parent identities.
 
         Returns:
             None.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_stage_ancestry",
                 frame_name=None,
         ), self._lock:
-            self._require_live_mutation_research().stage_ancestry(
-                parent_spell_ids,
-            )
+            research = self._require_live_mutation_research()
+            if isinstance(parent_spell_ids, list):
+                # The research root refuses anything but a list itself.
+                self._research_assert_reached(research, self._research_reach(), *parent_spell_ids)
+            research.stage_ancestry(cast("List[str]", parent_spell_ids))
 
     def research_clear_staged_ancestry(self) -> None:
         """
@@ -1896,6 +1958,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Declare one subsystem composition over declared versions.
 
+        Every member must be held by a linked world (#428).
+
         Args:
             member_spell_ids: Non-empty member identities to pin.
             lane: Optional lane (name or id); default lane when omitted.
@@ -1903,21 +1967,28 @@ class CodegenCommandSystem(CommandSystem):
 
         Returns:
             object: The new composition node's describe() payload.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_register",
                 frame_name=None,
         ), self._lock:
+            research = self._require_live_mutation_research()
+            reach = self._research_reach()
+            members = list(cast("Iterable[str]", member_spell_ids)) if member_spell_ids else []
+            self._research_assert_reached(research, reach, *members)
             # Root facade (not the set directly): the ambient campaign
             # stamp rides compositions exactly as it rides runtime
             # auto-records (parity law).
-            node = self._require_live_mutation_research().register_group(
-                member_spell_ids,
+            node = research.register_group(
+                members,
                 lane=lane,
                 reason=reason,
             )
-            return node.describe()
+            return self._research_node_contents(research, reach, node.describe())
 
     def research_group_recompose(
             self,
@@ -1930,6 +2001,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Evolve one composition forward (iterate-and-add).
 
+        The composition and every member added or removed must be held by a linked world (#428).
+
         Args:
             previous_group_id: The composition being evolved.
             add: Member identities to add.
@@ -1938,39 +2011,50 @@ class CodegenCommandSystem(CommandSystem):
 
         Returns:
             object: The new composition node's describe() payload.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_recompose",
                 frame_name=None,
         ), self._lock:
+            research = self._require_live_mutation_research()
+            reach = self._research_reach()
+            added = list(cast("Iterable[str]", add)) if add else None
+            removed = list(cast("Iterable[str]", remove)) if remove else None
+            self._research_assert_reached(research, reach, previous_group_id, *(added or ()), *(removed or ()))
             # Root facade: ambient campaign stamp (parity law).
-            node = self._require_live_mutation_research().recompose_group(
+            node = research.recompose_group(
                 previous_group_id,
-                add=add,
-                remove=remove,
+                add=added,
+                remove=removed,
                 reason=reason,
             )
-            return node.describe()
+            return self._research_node_contents(research, reach, node.describe())
 
     def research_group_view(self, group_id: str) -> object:
         """
         Return one composition's roster with residence and drift truth.
+
+        Only the members that a linked world holds are listed and counted (#428).
 
         Args:
             group_id: Composition identity to gather.
 
         Returns:
             object: Roster + per-member lane joins + behind drift flags.
+
+        Raises:
+            ValueError: If no member of the composition is held by a world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_view",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().group_view(
-                group_id,
-            )
+            return self._room_research_group_view(self._require_live_mutation_research(), group_id)
 
     def research_group_diff(
             self,
@@ -1982,6 +2066,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Return a derived diff between two recorded compositions.
 
+        Only the members that a linked world holds are compared (#428).
+
         Args:
             left_group_id: Left composition identity.
             right_group_id: Right composition identity.
@@ -1990,22 +2076,23 @@ class CodegenCommandSystem(CommandSystem):
 
         Returns:
             object: Detached grouped-diff verdict.
+
+        Raises:
+            ValueError: If no member of the composition is held by a world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_diff",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research(
-            ).group_diff_research(
-                left_group_id,
-                right_group_id,
-                strategy=strategy,
-            )
+            research = self._require_live_mutation_research()
+            return self._room_research_group_diff(research, left_group_id, right_group_id, strategy)
 
     def research_group_impact(self, group_id: str) -> object:
         """
         Return one composition's union blast radius with closure math.
+
+        Only the members and versions that a linked world holds are counted (#428).
 
         Args:
             group_id: Composition identity at the blast center.
@@ -2013,18 +2100,22 @@ class CodegenCommandSystem(CommandSystem):
         Returns:
             object: Union radius, internal/outbound split, closure
                 fraction, affected compositions, residency join.
+
+        Raises:
+            ValueError: If no member of the composition is held by a world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_impact",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research(
-            ).group_impact_view(group_id)
+            return self._room_research_group_impact(self._require_live_mutation_research(), group_id)
 
     def research_group_footprint(self, group_id: str) -> object:
         """
         Return one composition's physical shadow (module footprint).
+
+        Only the modules of members that a linked world holds are listed (#428).
 
         Args:
             group_id: Composition identity to shadow.
@@ -2032,32 +2123,38 @@ class CodegenCommandSystem(CommandSystem):
         Returns:
             object: Union of member module worlds, per-module member map,
                 shared modules, honest unknown-custody members.
+
+        Raises:
+            ValueError: If no member of the composition is held by a world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_footprint",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research(
-            ).group_footprint_view(group_id)
+            return self._room_research_group_footprint(self._require_live_mutation_research(), group_id)
 
     def research_group_drift(self, group_id: str) -> object:
         """
         Return recorded-vs-disk drift filtered to one composition.
+
+        Only the modules of members that a linked world holds are reported (#428).
 
         Args:
             group_id: Composition identity to check.
 
         Returns:
             object: Footprint-narrowed drift statuses, radii, and counts.
+
+        Raises:
+            ValueError: If no member of the composition is held by a world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_drift",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research(
-            ).group_drift_view(group_id)
+            return self._room_research_group_drift(self._require_live_mutation_research(), group_id)
 
     def research_group_history(
             self,
@@ -2068,6 +2165,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Return the journal story of one subsystem area.
 
+        Members and events of versions that no linked world holds are left out (#428).
+
         Args:
             group_id: Composition identity to gather around.
             campaign: Optional campaign stamp - narrow the area's story
@@ -2076,18 +2175,22 @@ class CodegenCommandSystem(CommandSystem):
         Returns:
             object: Subsystem-lane, member, and member-lane events in
                 journal order, campaign stamps intact.
+
+        Raises:
+            ValueError: If no member of the composition is held by a world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_history",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research(
-            ).group_history_view(group_id, campaign=campaign)
+            return self._room_research_group_history(self._require_live_mutation_research(), group_id, campaign)
 
     def research_recent(self, *, limit: int = 50) -> object:
         """
         Return the newest journal events across the whole record.
+
+        Only events of versions that a linked world holds are listed (#428).
 
         Purpose:
             The cold-landing read: "what happened here lately" in one
@@ -2105,8 +2208,7 @@ class CodegenCommandSystem(CommandSystem):
                 action_name="research_recent",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research(
-            ).recent_activity_view(limit=limit)
+            return self._room_research_recent(self._require_live_mutation_research(), limit)
 
     def _emit_codegen_memory_if_enabled(
             self,
@@ -2189,6 +2291,47 @@ class CodegenCommandSystem(CommandSystem):
             raise RuntimeError("codegen system is not attached.")
         return self._codegen_system
 
+    def _keep_research_preview_in_reach(
+            self,
+            research: MutationResearch,
+            reach: Set[str],
+            preview: Dict[str, Any],
+    ) -> None:
+        """
+        Keep a candidate preview's impact to what the room may see (#428).
+
+        Args:
+            research: The live research root.
+            reach: `_research_reach()`.
+            preview: A `preview_candidate` payload, changed in place.
+
+        Returns:
+            None.
+        """
+        if preview["impact"] is not None:
+            modules = self._research_room_modules(research, reach)[0]
+            preview["impact"] = self._research_radius_row(reach, preview["impact"], modules)
+
+    def _scrub_research_ids(self, research: MutationResearch, reach: Set[str], message: str) -> str:
+        """
+        Take out of a research refusal every identity that the room may not see (#428).
+
+        Args:
+            research: The live research root.
+            reach: `_research_reach()`.
+            message: The root's message.
+
+        Returns:
+            str: The message, each 64-character hex identity out of reach given as "(out of reach)".
+        """
+        return re.sub(
+            r"\b[0-9a-f]{64}\b",
+            lambda found: (
+                found.group(0) if self._research_is_reached(research, reach, found.group(0)) else "(out of reach)"
+            ),
+            message,
+        )
+
     def _list_supported_command_methods_tuple(self) -> Tuple[str, ...]:
         """
         Return the codegen room's command list without any gate or room-policy
@@ -2198,8 +2341,10 @@ class CodegenCommandSystem(CommandSystem):
             - The two shared frame-navigation names (`link_frame`,
               `get_nexus_frame`), then the selected codegen runtime helpers,
               then the codegen execution seams and research commands, then the
-              two help commands `describe_commands` and `describe_command`
-              (GitHub #339), in stable presentation order.
+              DevOps commands `devops_list_incidents` and
+              `devops_validate_pending` (GitHub #380), then the two help
+              commands `describe_commands` and `describe_command` (GitHub
+              #339), in stable presentation order.
             - The single source of truth for this room's list:
               `list_supported_command_methods()` returns it inside its gate and
               `run_command` dispatches only these names.
@@ -2211,6 +2356,7 @@ class CodegenCommandSystem(CommandSystem):
             ("link_frame", "get_nexus_frame")
             + self._CODEGEN_RUNTIME_HELPER_METHOD_NAMES
             + self._CODEGEN_COMMAND_METHOD_NAMES
+            + self._DEVOPS_COMMAND_METHOD_NAMES
             + self._HELP_COMMAND_METHOD_NAMES
         )
 
@@ -2221,11 +2367,13 @@ class CodegenCommandSystem(CommandSystem):
         Purpose:
             Preserve the explicitly approved shared frame-navigation surface,
             append the selected codegen runtime helpers, then the codegen
-            execution seams, and then the two help commands.
+            execution seams, then the two DevOps commands, and then the two
+            help commands.
 
         Returns:
             Tuple[str, ...]: Shared frame-navigation names plus selected
                 codegen helper and execution method names, then
+                `devops_list_incidents` and `devops_validate_pending`, then
                 `describe_commands` and `describe_command`
                 (`_list_supported_command_methods_tuple()`).
         """

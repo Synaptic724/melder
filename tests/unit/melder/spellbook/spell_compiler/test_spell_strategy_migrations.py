@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import pytest
 
+from tests.mocks.spellbook.artifact_stand_in import ArtifactStandIn
 import melder.aether.spellbook.spell_compiler.codegen_planner.strategies.spell_generalized_codegen_plan_strategy as generalized_plan_strategy_module
 from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
 from melder.aether.spellbook.configuration.system_state import SystemState
@@ -131,7 +132,7 @@ def _make_runtime_spell(
         spell_name = spell_id
     if call_target is None:
         call_target = object()
-    return SimpleNamespace(
+    spell = SimpleNamespace(
         spell_id=spell_id,
         spell_name=spell_name,
         spell_index=SimpleNamespace(selected_spell_id=spell_id),
@@ -144,7 +145,10 @@ def _make_runtime_spell(
         has_disposal_methods=False,
         disposal_method_names=(),
         user_created_object=None,
+        requirements=None,
     )
+    spell._compiler_artifact = ArtifactStandIn(spell)
+    return spell
 
 
 def test_occurrence_order_processor_strategy_ports_occurrence_ordering_intent() -> None:
@@ -323,8 +327,9 @@ def test_occurrence_contract_processor_strategy_ports_contract_payload_intent() 
         spell_index=SimpleNamespace(selected_spell_id="consumer"),
         is_existing_creation=False,
         spell=object(),
-        _compiler_artifact=SimpleNamespace(_requirements=requirements),
+        requirements=requirements,
     )
+    consumer_spell._compiler_artifact = ArtifactStandIn(consumer_spell)
     provider_index = _SpellIndexProbe("provider")
     provider_spell = SimpleNamespace(
         spell_id="provider",
@@ -377,8 +382,9 @@ def test_occurrence_contract_processor_strategy_allows_missing_providers_only_in
         spell_index=SimpleNamespace(selected_spell_id="consumer"),
         is_existing_creation=False,
         spell=object(),
-        _compiler_artifact=SimpleNamespace(_requirements=requirements),
+        requirements=requirements,
     )
+    consumer_spell._compiler_artifact = ArtifactStandIn(consumer_spell)
     dynamic_spellbook = SimpleNamespace(
         _spell_id_pool={"consumer": consumer_spell},
         _lookup_contracted_spells={},

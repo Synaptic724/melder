@@ -78,9 +78,9 @@
    "role": "The immutable pre-admission record, FROZEN BEFORE ADMISSION so acquisition reads a fixed snapshot.",
    "responsibilities": [
     "state what is being done, by whom, over which scopes, in which modes",
-    "stay frozen so the same request cannot admit differently depending on read timing - this is what makes admission deterministic and replayable",
+    "stay frozen, so acquisition reads a fixed snapshot of the claims and metadata",
     "store the submitter as its two identity STRINGS, holding no live references",
-    "be cleaned by ONE owner at ONE moment: TransactionSession.cleanup()"
+    "be cleaned only by TransactionSession.cleanup(), which the Mediator calls on a failed begin and at its own teardown, not after a commit or fail"
    ],
    "owns_state": [
     "_request_id",
@@ -95,7 +95,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "791190d3ebd351436804bb7723d0a1c1b519d28ba45a81826a42d34d66dc7c39"
+   "semantics_authored_against": "45fa0df14aac669925b2876b79cb4a0369ac8c553e271e124d701395d3ea58da"
   }
  },
  "edges_out": [

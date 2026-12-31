@@ -66,12 +66,25 @@ class _SpellIndexStub:
     __slots__ = [
         "selected_spell_id",
         "id",
+        "served",
     ]
 
     def __init__(self, spell_id: str) -> None:
         """Store the current and lineage ids."""
         self.selected_spell_id = spell_id
         self.id = "lineage-{0}".format(spell_id)
+
+    def _has_served_unless_cleaned(self, asked: type) -> bool:
+        """
+        Return whether the stand-in's one version is, or is bound under, `asked`, as a real index answers.
+
+        Args:
+            asked: The class an annotation names.
+
+        Returns:
+            bool: True for the bound class, a supplied object's class or a Protocol it is bound under.
+        """
+        return asked in self.served
 
     def __hash__(self) -> int:
         """Keep the stub usable as a dictionary key like real SpellIndex."""
@@ -116,6 +129,9 @@ def _make_spell_stub(
     else:
         raise TypeError("test stub: a spellframe is a string or a Protocol, as Bind enforces")
 
+    index = _SpellIndexStub(spell_id)
+    index.served = (spell_obj if isinstance(spell_obj, type) else type(spell_obj), *implemented_protocols)
+
     return SimpleNamespace(
         spell_id=spell_id,
         spell=spell_obj,
@@ -126,7 +142,7 @@ def _make_spell_stub(
         binding_name=binding_name,
         spell_type=spell_type,
         resolvable=resolvable,
-        spell_index=_SpellIndexStub(spell_id),
+        spell_index=index,
         _add_build_details=_add_build_details,
         _build_details_calls=build_details,
     )
@@ -1977,7 +1993,7 @@ def _hidden_pool() -> dict[str, Any]:
     One HiddenEnglish at every address a class lookup does not reach, plus spells that must never count.
 
     `framed` under the Protocol, `category_named` under a category with a binding name, `bare_named` bare under a
-    binding name; `factory` a method spell named like the class (single sockets drop it), `definition` the Protocol's
+    binding name; `factory` a method spell named like the class (no class lookup takes it), `definition` the Protocol's
     own definition under a frame (never a candidate), `unresolvable` a non-resolvable framed definition of the class
     (single sockets count it, collections do not), `other` an unrelated bare class.
     """
@@ -2005,8 +2021,8 @@ def _hidden_pool() -> dict[str, Any]:
                      ("drafts", "greeters", "hiddenenglish", "hiddengreeter"), id="class-single"),
         pytest.param("HiddenEnglish", False, ("bare_named", "category_named", "framed", "unresolvable"),
                      ("drafts", "greeters", "hiddenenglish", "hiddengreeter"), id="string-single"),
-        pytest.param(HiddenEnglish, True, ("bare_named", "category_named", "factory", "framed"),
-                     ("factories", "greeters", "hiddenenglish", "hiddengreeter"), id="class-collection"),
+        pytest.param(HiddenEnglish, True, ("bare_named", "category_named", "framed"),
+                     ("greeters", "hiddenenglish", "hiddengreeter"), id="class-collection"),
         pytest.param("HiddenEnglish", True, (), (), id="string-collection-is-a-label-lookup"),
         pytest.param(HiddenGreeter, False, (), (), id="protocol-is-a-contract-lookup"),
         pytest.param("HiddenGreeter", False, (), (), id="definition-never-counts"),
@@ -2022,7 +2038,8 @@ def test_hidden_candidates_are_the_class_bound_where_a_class_lookup_does_not_rea
     Regression (patch hidden_provider_2026_11_07): a class lookup that finds nothing names the spells of its class
     bound under a spellframe or a binding name - the scan path and the `by_hidden_type` bucket give the same ids and
     address frame keys. A Protocol annotation and a string collection are not class lookups; a Protocol's own
-    definition never counts; method spells count only in a collection; non-resolvable definitions only on a single
+    definition never counts; a method spell serves no class, so no class lookup names it (#408, it counted in a
+    collection before); non-resolvable definitions only on a single
     socket.
     """
     phase = CompilerPhase3()

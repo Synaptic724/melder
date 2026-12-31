@@ -1,0 +1,28 @@
+melder 0.2.8345  Python 3.14.7
+PART 1 - one thread checks
+  check passed 473, failed 0, slowest 0.03 s
+  afterwards, on a quiet Book: the check passes and Show melds
+PART 2 - two threads check at the same time
+  check passed 167, failed 50, slowest 0.12 s
+          29 x PhaseExecutionError: Phase 'requirements_symbolic' encountered 1 error(s). Errors: RuntimeError: SpellCrafter Phase 2:
+           8 x PhaseExecutionError: Phase 'requirements_symbolic' encountered 2 error(s). Errors: RuntimeError: SpellCrafter Phase 2:
+           4 x PhaseExecutionError: Phase 'local_frame' encountered 2 error(s). Errors: RuntimeError: SpellCrafter Phase 3: cannot bu
+           4 x PhaseExecutionError: Phase 'local_frame' encountered 1 error(s). Errors: RuntimeError: SpellCrafter Phase 3: cannot bu
+  check passed 167, failed 47, slowest 0.12 s
+          34 x PhaseExecutionError: Phase 'requirements_symbolic' encountered 1 error(s). Errors: RuntimeError: SpellCrafter Phase 2:
+           4 x PhaseExecutionError: Phase 'local_frame' encountered 1 error(s). Errors: RuntimeError: SpellCrafter Phase 3: cannot bu
+           4 x PhaseExecutionError: Phase 'requirements_symbolic' encountered 2 error(s). Errors: RuntimeError: SpellCrafter Phase 2:
+           2 x PhaseExecutionError: Phase 'local_frame' encountered 1 error(s). Errors: RuntimeError: SpellSymbolicGraph has already 
+  afterwards, on a quiet Book: the check passes and Show melds
+PART 3 - one thread checks while another melds Show
+  check passed 31, failed 10, slowest 1.01 s
+           5 x PhaseTimeoutError: Phase 'local_frame' exceeded barrier timeout (1000 ms).
+           3 x PhaseExecutionError: Phase 'requirements_symbolic' encountered 1 error(s). Errors: RuntimeError: SpellCrafter Phase 2:
+           1 x PhaseExecutionError: Phase 'local_frame' encountered 1 error(s). Errors: RuntimeError: SpellCrafter Phase 3: cannot bu
+           1 x PhaseExecutionError: Phase 'local_frame' encountered 2 error(s). Errors: RuntimeError: SpellCrafter Phase 3: cannot bu
+  meld  passed 6379, failed 2743, slowest 1.02 s
+        2725 x RuntimeError: Cannot build CreationContext before spell_codegen_creation exists. Run analyzer -> processor -> planner 
+           8 x RuntimeError: Spell creation context was not published by the selected builder.
+           7 x AttributeError: 'NoneType' object has no attribute '_no_overrides_instance_executor'
+           3 x AttributeError: 'melder.aether.conduit.meld.creation_context.creation_context.CreationContext' object has no attribute
+        STUCK: 5 s after the part ended it still waits in _execute_admitted -> _get_or_build_creation_context -> get_or_build_for_spell -> selector

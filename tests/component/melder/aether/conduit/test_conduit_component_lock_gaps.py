@@ -238,9 +238,9 @@ def test_notch_emission_holds_off_a_concurrent_link_and_every_borrower_follows_t
 
 def test_contract_inspection_holds_off_a_concurrent_member_stage(monkeypatch: pytest.MonkeyPatch) -> None:
     """
-    A borrower's get_spell_in_contracts while the owner stages a member onto the linked index: the staging waits
-    for the inspection's walk, the inspection answers None for an unknown id, and the member then reaches the
-    borrower.
+    A borrower's contract check while the owner stages a member onto the linked index: the staging waits for the
+    check's walk of the contract's rows, the walk finds each row's copy, and the member then reaches the borrower.
+    Until #558 this was the walk of `get_spell_in_contracts`, which answers from the Book's by-id maps now.
     """
     owner_book = _make_book()
     # Every version of an index is bound the way its first version was (2026-10-25): head and members share
@@ -256,15 +256,15 @@ def test_contract_inspection_holds_off_a_concurrent_member_stage(monkeypatch: py
                         permissions="create", spellframe="linked", binding_name="a")
     _link_index(borrower, owner, index)
     staged: Dict[str, str] = {}
-    real_has_spell = Detail.has_spell
+    real_lookup = Spellbook._find_contracted_spell_by_id
 
     def park_here(park: Callable[[], None]) -> None:
-        def parking(self: Detail, spell_id: str) -> bool:
-            answer = real_has_spell(self, spell_id)
+        def parking(self: Spellbook, spell_id: str, conduit_id: str) -> object:
+            answer = real_lookup(self, spell_id, conduit_id)
             park()
             return answer
 
-        monkeypatch.setattr(Detail, "has_spell", parking)
+        monkeypatch.setattr(Spellbook, "_find_contracted_spell_by_id", parking)
 
     def stage() -> None:
         staged["id"] = owner.bind_inactive(spell=_MemberC, spell_index=index, existence=Existence.unique,
@@ -272,12 +272,12 @@ def test_contract_inspection_holds_off_a_concurrent_member_stage(monkeypatch: py
 
     outcome, stage_finished_mid_walk = _run_with_other_side_mid_walk(
         park_here,
-        lambda: borrower.get_spell_in_contracts("0" * 64),
+        borrower.validate_contracts_and_define,
         stage,
     )
 
     assert "error" not in outcome, outcome.get("error")
-    assert outcome["result"] is None
+    assert all(outcome["result"].values())
     assert stage_finished_mid_walk is False
     assert staged["id"] in borrower._spellbook._inactive_contracted_spells.get(owner._id, {})
 

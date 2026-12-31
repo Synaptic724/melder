@@ -8,6 +8,7 @@ from typing import Any, Dict, Optional, Protocol
 
 import pytest
 
+from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
 from melder.aether.conduit.meld.contracts.spell_map import SpellMap
 from melder.aether.spellbook.spell_compiler.dag.socket_kind import SocketKind
 from melder.aether.spellbook.spell_compiler.topology.spell_local_topology import (
@@ -17,6 +18,7 @@ from melder.aether.spellbook.spell_compiler.topology.spell_local_topology import
 from melder.aether.spellbook.spell_types.spell_types import SpellType
 from melder.aether.spellbook.spellframe_kind.spellframe_kind import SpellframeKind
 from melder.utilities.custom_exceptions.unresolved_input_error import UnresolvedInputError
+from melder.utilities.synchronization.running_checks import RunningChecks
 
 
 class Greeter(Protocol):
@@ -74,9 +76,16 @@ def _pooled(spell_id: str, spellframe: Any, binding_name: Optional[str], *, spel
         kind = SpellframeKind.category
     else:
         kind = SpellframeKind.contract
+    protocols = (spellframe,) if kind is SpellframeKind.contract else ()
+    served = (English, *protocols)
     return SimpleNamespace(spell=English, spell_name=spell_name, spellframe=spellframe, spellframe_kind=kind,
-                           binding_name=binding_name, spell_type=spell_type,
-                           spell_index=SimpleNamespace(selected_spell_id=spell_id))
+                           binding_name=binding_name, spell_type=spell_type, implemented_protocols=protocols,
+                           spell_index=SimpleNamespace(
+                               selected_spell_id=spell_id,
+                               _has_served_unless_cleaned=lambda asked: asked in served,
+                               _namesakes_unless_cleaned=lambda name: tuple(
+                                   f"{cls.__module__}.{cls.__qualname__}" for cls in served
+                                   if cls.__name__.lower() == name.lower())))
 
 
 def _consumer(consumer: type, pool: Dict[str, Any], *params: str) -> SimpleNamespace:
@@ -94,7 +103,10 @@ def _consumer(consumer: type, pool: Dict[str, Any], *params: str) -> SimpleNames
         spell_name=consumer.__name__,
         spell_index=SimpleNamespace(selected_spell_id="consumer"),
         _spell_system_states=SimpleNamespace(get_local_topology=lambda index: topology),
-        _spellbook=SimpleNamespace(_spell_id_pool=pool),
+        _spellbook=SimpleNamespace(
+            _spell_id_pool=pool, _aetheric_frame=SimpleNamespace(_running_checks=RunningChecks()),
+            _held_back_contracted_spells={},
+        ),
     )
 
 
@@ -185,3 +197,60 @@ def test_class_form_spellmap_parameter_runs_no_class_lookup_search() -> None:
     assert error.expected_type == "SpellMap(English)"
     assert "ByClassMap.greeter asks for the spell its default SpellMap(English) names" in str(error)
     assert error.hidden_spell_ids == ()
+
+
+class ByContract:
+    """Consumer whose first input comes by a contract over a category frame, and whose second by the class."""
+
+    def __init__(
+            self,
+            greeter: object = SpellContract(spellframe="greeters", binding_name="polite"),
+            other: object = SpellContract(spell=English),
+    ) -> None:
+        """Hold both."""
+        self.greeter = greeter
+        self.other = other
+
+
+def _waiting(*params: str) -> SimpleNamespace:
+    """ByContract, whose topology marks `params` as contracts that nobody has filled."""
+    topology = SpellLocalTopology("consumer", [
+        SpellSocketDescriptor(
+            spell_id="consumer", param_name=name, position=position, socket_kind=SocketKind.SPELL_CONTRACT,
+            is_collection=False, is_optional=False, target_spell_ids=(), contract_key=(name, "__default__"),
+        )
+        for position, name in enumerate(params)
+    ])
+    spell = _consumer(ByContract, {})
+    spell._spell_system_states = SimpleNamespace(get_local_topology=lambda index: topology)
+    return spell
+
+
+def test_an_open_contract_is_named_as_written_with_its_key_and_both_ways_out() -> None:
+    """The text names the contract, the Spellbook that lacks the provider, and what to do (0.2.8367, GitHub #532)."""
+    error = UnresolvedInputError.for_unsupplied(
+        _waiting("greeter", "other"), ["other", "greeter"],
+        SimpleNamespace(spell_name="Application", _spellbook=SimpleNamespace(_held_back_contracted_spells={})),
+    )
+
+    assert (
+        "ByContract.greeter is left open by its SpellContract(spellframe='greeters', binding_name='polite'), and "
+        "nothing fills it: no active spell with that frame and binding name (frame_key='greeters', "
+        "binding_key='polite') is contracted to the Spellbook of Application, and this meld did not supply it. "
+        "Contract one there from a linked conduit (add_index_to_contract, or add_spell_to_contract for one version) "
+        "and meld again. Or supply it with override={'greeter': ...} when melding ByContract, or a path key ending in "
+        "'>greeter' (or '**greeter') when ByContract is built as a dependency."
+    ) in str(error)
+    assert error.expected_type == "SpellContract(spellframe='greeters', binding_name='polite')"
+    assert (error.param_name, error.unresolved_params) == ("greeter", ("greeter", "other"))
+    assert "Also not supplied" in str(error)
+    assert (error.hidden_spell_ids, error.inner) == ((), None)
+
+
+def test_an_open_contract_of_the_melded_class_itself_asks_its_own_spellbook() -> None:
+    """Without another melded spell, the consumer is the one that is melded. A class reads by its name."""
+    error = UnresolvedInputError.for_unsupplied(_waiting("greeter", "other"), ["other"])
+
+    assert "ByContract.other is left open by its SpellContract(English)" in str(error)
+    assert "is contracted to the Spellbook of ByContract" in str(error)
+    assert "Also not supplied" not in str(error)

@@ -268,6 +268,9 @@ class SpellInputUtils:
             - Lowercases the resolved name: a class/Protocol uses `__name__`, a
               string uses itself, anything else falls back to `str(frame)`.
               Cached (`lru_cache`), so repeated identical frames are cheap.
+            - The cache holds the frame itself, which can be a class of the
+              program. `Aether.cleanup()` empties it at its end (0.2.8367, GitHub
+              #492); until then it kept up to 64 of them alive for good.
 
         Returns:
             str: Lowercased string used as the "frame" component of the key.

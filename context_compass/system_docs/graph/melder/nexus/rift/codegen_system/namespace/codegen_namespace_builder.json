@@ -48,8 +48,7 @@
     "_workstation_strategy",
     "_command_strategy",
     "_target_strategy",
-    "_builtins_strategy",
-    "_control_strategy"
+    "_builtins_strategy"
    ],
    "phases": [
     "runtime",

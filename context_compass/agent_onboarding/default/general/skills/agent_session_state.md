@@ -14,9 +14,11 @@ Use `mailbox_board.md` inside its USER-DEFINED region:
 - `## Notes` associated with the session key for harness setup outcomes per
   `harness_custom_instructions.md`.
 
-In `github_issues` mode the store is your own agent issue instead: its body holds
-your roster entry and setup notes, as `github/issues_backend.md` describes. The
-duties below are unchanged; read "row" as that body.
+In `github_issues` mode the store is your comment on the Attention Board issue
+instead: its name line holds your presence and last check, as
+`github/issues_backend.md` describes, and a setup outcome goes into the
+`## Notes` of a ticket you hold. The duties below are unchanged, except that an
+old last check is itself the stale mark; read "row" as that line.
 
 ## Session identity
 
@@ -35,8 +37,8 @@ hold references and responsibility; detailed history lives in tickets.
   `| <agent_name> | <owner> | <checked_in_at> | <last_checked> | active |`
 - `checked_in_at` is set when you first check in for the session.
 - `last_checked` updates every time you read the message section in mailbox
-  mode; that refresh behavior is retained. In `codex_mcp` or
-  `claude_internal_communication` mode update it on each narrow state
+  mode; that refresh behavior is retained. In
+  `custom` mode update it on each narrow state
   check-in pass.
 - When your session ends deliberately, set presence to `departed`. Stale
   marking applies only to `active` rows older than one day and may be set by
@@ -55,7 +57,7 @@ then consuming only the sections allowed by the selected transport.
 
 ## Narrow reads in chat transports
 
-In `codex_mcp` or `claude_internal_communication` mode, read only `## Checked-In Agents`
+In `custom` mode, read only `## Checked-In Agents`
 and relevant session `## Notes` above. Never read
 mailbox message instructions, `## Messages`, or `attention_board.md`
 message alerts for communication. Existing user-region names and table columns
@@ -82,6 +84,5 @@ Read only the protocol selected by `agent_communication.backend`.
 - `agent_onboarding/default/general/skills/agent_communication_backend.md`
 - `agent_onboarding/default/general/skills/harness_custom_instructions.md`
 - `agent_onboarding/default/general/skills/mailbox_protocol.md`
-- `agent_onboarding/default/general/skills/codex_mcp.md`
-- `agent_onboarding/default/general/skills/claude_internal_communication.md`
+- `agent_onboarding/default/general/skills/custom_communication.md`
 - `mailbox_board.md`

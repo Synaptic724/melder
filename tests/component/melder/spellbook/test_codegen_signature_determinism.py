@@ -156,10 +156,10 @@ class ContractConsumer:
 
 class StringPayloadContractConsumer:
     """
-    Same contract shape as `ContractConsumer` with a replayable (string) payload value.
+    Same contract shape as `ContractConsumer` with a plain (string) payload value.
 
     Contract:
-        - Its row carries the string itself; the object-payload sibling's row carries a reference.
+        - Its row carries a reference, as the object-payload sibling's row does (since 0.2.8361).
     """
 
     def __init__(
@@ -608,19 +608,12 @@ def _row_payload_value(rows: Tuple[Dict[str, Any], ...], param_name: str) -> Any
     raise AssertionError("no row carries the contract payload {0!r}".format(param_name))
 
 
-@pytest.mark.parametrize(
-    ("consumer_class", "expect_reference"),
-    [(ContractConsumer, True), (StringPayloadContractConsumer, False)],
-)
-def test_cache_package_carries_a_reference_for_an_object_payload(
-        consumer_class: type,
-        expect_reference: bool,
-) -> None:
+@pytest.mark.parametrize("consumer_class", [ContractConsumer, StringPayloadContractConsumer])
+def test_cache_package_carries_a_reference_for_every_payload(consumer_class: type) -> None:
     """
-    Both consumers package (the emission gate is retired, 2026-09-26). The object-payload
-    consumer's row carries the phase-9 reference naming the consumer, its parameter and the
-    payload key - never the object - and the whole package marshals; the string-payload
-    consumer's row carries the string itself, exactly as before.
+    Both consumers package (the emission gate is retired, 2026-09-26). Each row carries the
+    phase-9 reference naming the consumer, its parameter and the payload key - never the object,
+    and since 0.2.8361 never the string either - and the whole package marshals.
     """
     owner, borrower, borrower_book, consumer_id = _compile_contract_payload_book(consumer_class)
     try:
@@ -632,13 +625,10 @@ def test_cache_package_carries_a_reference_for_an_object_payload(
         assert package["spell_id"] == consumer_id
         rows = _package_no_overrides_rows(package)
         row_value = _row_payload_value(rows, "marker")
-        if expect_reference:
-            assert CodegenSignature.is_contract_override_ref(row_value)
-            assert row_value == CodegenSignature.build_contract_override_ref(
-                consumer_id, "service", "marker",
-            )
-        else:
-            assert row_value == "override"
+        assert CodegenSignature.is_contract_override_ref(row_value)
+        assert row_value == CodegenSignature.build_contract_override_ref(
+            consumer_id, "service", "marker",
+        )
         assert not any(
             isinstance(value, PayloadMarker)
             for row in rows for _name, value in row["contract_payload_items"]

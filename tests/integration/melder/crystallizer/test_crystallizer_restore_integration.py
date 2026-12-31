@@ -10,6 +10,8 @@ address a bare bind of RestoreAlpha has - because every version of an index is b
 
 Runs only on 3.14t (melder package root import chain).
 """
+from pathlib import Path
+
 import pytest
 
 from melder.aether.aether import Aether
@@ -420,7 +422,7 @@ def test_failed_replay_tears_the_partial_world_down(cache_root):
     Contract:
         A hand-built chain whose conduit twin carries an impossible policy
         fails the books_and_binds stage; the engine raises RuntimeError
-        naming the stage and the frame holds no leftover conduits.
+        naming the stage, and nothing is left, not even the frame.
     Returns:
         None.
     Raises:
@@ -468,8 +470,8 @@ def test_failed_replay_tears_the_partial_world_down(cache_root):
         engine.restore()
     assert "books_and_binds" in str(raised.value)
     engine.cleanup()
-    frame = Aether()._aetheric_frames["default"]
-    assert frame._conduits == {}
+    # The frame that the load had made is gone, too (GitHub #517).
+    assert Aether().list_frame_names() == ()
 
 
 def test_pre_patch_custody_without_gap_fields_still_restores(cache_root):
@@ -734,9 +736,9 @@ def test_pod_bootstrap_rebuilds_the_world_from_the_remote(
     assert report["restore_report"]["status"] == "complete"
     assert report["restore_report"]["built_counts"]["spellbook"] == 1
     # The rebuilt pod re-recorded the same content-stable spell SHA, and
-    # the remote pull re-flushed the item into the fresh local cache.
+    # what came from the remote was written into the fresh local cache.
     assert Crystallizer().get_spell_crystal(spell_id).id == spell_id
-    assert (cache_root / "default" / (checkpoint_id + ".json")).is_file()
+    assert (cache_root / "default" / (checkpoint_id + ".json.gz")).is_file()
 
 
 def test_saved_conduit_formation_restores_directly_after_reboot(
@@ -1089,7 +1091,7 @@ def test_user_source_retention_rebuilds_deleted_files(
         through the synthetic module lane with the honest shortfall.
     Contract:
         The report completes; the rebuild names itself
-        ("user_module_rebuilt_synthetic_from_retained_source"); the
+        ("user_module_kept_ready_from_retained_source"); the
         module is import-resolvable again for the rebuilt bind.
     Returns:
         None.
@@ -1145,7 +1147,7 @@ def test_user_source_retention_rebuilds_deleted_files(
         assert report["status"] == "complete"
         assert report["built_counts"]["spell_active"] == 1
         assert (
-            "user_module_rebuilt_synthetic_from_retained_source"
+            "user_module_kept_ready_from_retained_source"
             in str(report.get("shortfalls", []))
         )
         assert "s2_retained_widget" in sys.modules
@@ -2301,8 +2303,8 @@ def test_parallel_driver_failure_tears_the_partial_world_down(cache_root):
         engine.cleanup()
         scheduler.cleanup()
     assert "level_" in str(raised.value)
-    frame = Aether()._aetheric_frames["default"]
-    assert frame._conduits == {}
+    # The frame that the load had made is gone, too (GitHub #517).
+    assert Aether().list_frame_names() == ()
 
 
 def test_roots_only_configuration_parallel_restores_a_sealed_world(
@@ -2407,22 +2409,21 @@ def test_unknown_checkpoint_refusal_releases_load_authority(cache_root):
     assert conduit is not None
 
 
-def test_reload_over_live_world_fails_atomically_and_releases_authority(
+def test_reload_over_live_world_is_refused_and_releases_authority(
         cache_root,
 ):
     """
     Purpose:
-        Safety wave 2: the all-or-nothing law when a PARALLEL load fails
-        over a LIVE world. World-scope loads skip host preflight by
-        contract (load_admission._preflight_host), so replaying a
-        checkpoint onto its own restored world fails mid-replay on the
-        named-conduit collision - the failing run must tear down ONLY its
-        own partial units, release authority, and leave the first restored
-        world standing.
+        Safety wave 2: a checkpoint is loaded a second time over the LIVE
+        world that its first load has built. Until 0.2.8358 the second load
+        failed halfway, on the first conduit name that was taken. Now it is
+        refused before it builds anything, because its frame exists (GitHub
+        #499). Either way it must release authority, and leave the first
+        restored world standing.
     Contract:
         - First load completes (parallel driver, plan present).
-        - Second load of the SAME checkpoint raises RuntimeError (stage
-          failure, cause chained).
+        - Second load of the SAME checkpoint raises RuntimeError, which
+          names the frame.
         - Gate released; the restored world's named conduits are still
           registered afterwards (public cloud probe).
     Returns:
@@ -2456,7 +2457,7 @@ def test_reload_over_live_world_fails_atomically_and_releases_authority(
     assert first["status"] == "complete"
     assert first["plan"]["level_count"] >= 2
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="The frame 'default' already exists"):
         crystallizer.load_checkpoint(checkpoint_id)
 
     assert Aether()._load_gate.is_held() is False
@@ -2629,6 +2630,50 @@ def test_cluster_world_parallel_restore_rebuilds_membership(cache_root):
     assert report["plan"]["level_count"] >= 3
     assert report["built_counts"].get("cluster", 0) == 1
     assert report["built_counts"].get("cluster_member", 0) == 2
+
+
+def test_what_a_deleted_cluster_had_lent_isnt_in_the_saved_world(cache_root):
+    """
+    Purpose:
+        A checkpoint that is made after a cluster was deleted has nothing left of what the cluster had lent
+        (GitHub #527).
+    Contract:
+        The loaded world has the link that the owner of both conduits had made, and lends nothing over it. Until
+        0.2.8369, the deletion left the shares, so the checkpoint kept them, and the load lent them anew.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If the loaded world still lends the shared spell.
+    """
+    crystallizer = _activate_crystallizer()
+    owner_book = _dynamic_book()
+    shared_id = owner_book.bind(
+        spell=RestoreAlpha,
+        existence=Existence.unique_per_conduit_cluster,
+        permissions="create",
+    )
+    owner = owner_book.conjure(dynamic=True, name="alpha")
+    member = _dynamic_book().conjure(dynamic=True, name="beta")
+    owner.link(member)
+    cloud = Aether()._aetheric_frames["default"].conduit_cloud
+    cloud.create_cluster("workers")
+    cloud.add_conduit_to_cluster(owner, "workers")
+    cloud.add_conduit_to_cluster(member, "workers")
+    assert member.get_spell_in_contracts(shared_id) is not None
+    cloud.delete_cluster("workers")
+    checkpoint_id = crystallizer.create_checkpoint()
+    crystallizer.flush_checkpoint(checkpoint_id)
+
+    rebooted = _fresh_boot()
+    rebooted.reload_cached_checkpoint(checkpoint_id)
+    report = rebooted.load_checkpoint(checkpoint_id)
+
+    assert report["status"] == "complete"
+    assert "cluster" not in report["built_counts"]
+    assert "contract_detail" not in report["built_counts"]
+    loaded = Aether()._aetheric_frames["default"].conduit_cloud
+    assert loaded.get_conduit("beta").get_spell_in_contracts(shared_id) is None
+    assert loaded.get_conduit("beta")._conduit_ward._find_contract(loaded.get_conduit("alpha")) is not None
 
 
 def test_staged_member_world_restores_identically_on_both_drivers(
@@ -2856,6 +2901,226 @@ def test_skip_existing_formation_composes_over_a_live_world(cache_root):
     assert survivor.cleaned is False
 
 
+def _boot_with_a_saved_frame_and_conduit() -> Crystallizer:
+    """
+    Save one dynamic world twice, as a whole frame and as a single conduit,
+    then boot again without it.
+
+    Contract:
+        The frame is "default", and its only root conduit "keeper" holds
+        RestoreAlpha. The formations are "whole-frame" and "one-conduit".
+
+    Returns:
+        Crystallizer: The activated singleton after the boot; no frame is live.
+    """
+    crystallizer = _activate_crystallizer()
+    book = _dynamic_book()
+    book.bind(
+        spell=RestoreAlpha,
+        existence=Existence.unique,
+        permissions="create",
+    )
+    keeper = book.conjure(dynamic=True, name="keeper")
+    crystallizer.save_formation("whole-frame", frame_name="default")
+    crystallizer.save_formation("one-conduit", conduit_id=keeper._id)
+    return _fresh_boot()
+
+
+def _live_book(mode: str) -> Spellbook:
+    """
+    Put a Book of its own into the live "default" frame.
+
+    Args:
+        mode: "dynamic" or "automatic", the mode that the Book's conjure settles.
+
+    Returns:
+        Spellbook: The Book, holding RestoreGamma and not conjured yet.
+    """
+    if mode == "dynamic":
+        book = _dynamic_book()
+    else:
+        configuration = SpellbookConfiguration().with_defaults()
+        configuration.set_property("phase_scheduler_workers_per_spellbook", 1)
+        configuration.finalize()
+        book = Spellbook(configuration=configuration)
+    book.bind(
+        spell=RestoreGamma,
+        existence=Existence.unique,
+        permissions="create",
+    )
+    return book
+
+
+def test_saved_frame_loads_where_no_frame_of_its_name_exists(cache_root: Path) -> None:
+    """
+    Purpose:
+        A whole saved frame comes back after a restart, before anything has
+        created a frame of its name (GitHub #416).
+    Contract:
+        The load completes in the recorded mode, reports the frame as
+        missing before it, and the loaded conduit melds.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If the frame, its Book or its conduit isn't rebuilt.
+    """
+    rebooted = _boot_with_a_saved_frame_and_conduit()
+
+    report = rebooted.restore_formation("whole-frame")
+
+    assert report["status"] == "complete"
+    assert report["built_counts"]["frame"] == 1
+    assert report["built_counts"]["conduit"] == 1
+    assert report["admission"]["scope"] == "frame"
+    assert [row["check"] for row in report["admission"]["host"]["findings"]] == ["frame_missing"]
+    frame = Aether().find_frame("default")
+    assert frame.frame_configuration.system_state.name == "dynamic"
+    loaded = frame.conduit_cloud.get_conduit("keeper")
+    assert isinstance(loaded.meld(RestoreAlpha), RestoreAlpha)
+
+
+@pytest.mark.parametrize("skip_existing", [False, True])
+@pytest.mark.parametrize("mode", ["automatic", "dynamic"])
+def test_saved_frame_over_a_live_frame_is_refused_and_leaves_it_alone(
+        cache_root: Path,
+        mode: str,
+        skip_existing: bool,
+) -> None:
+    """
+    Purpose:
+        A whole saved frame isn't loaded over a live frame of its name
+        (owner decision, 2026-12-28, GitHub #416). Until then it was mixed
+        into the live one, and into an automatic one without its links.
+    Contract:
+        - The load raises, names the frame, and says that it exists already.
+        - `skip_existing` makes no difference: it is for names inside a frame.
+        - The live frame is the same object with the same conduits, it still
+          melds, and the load has let go of its authority.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If the load goes through, or changes the live frame.
+    """
+    rebooted = _boot_with_a_saved_frame_and_conduit()
+    resident = _live_book(mode).conjure(dynamic=mode == "dynamic", name="resident")
+    live_frame = Aether().find_frame("default")
+
+    with pytest.raises(RuntimeError, match="frame 'default' already exists"):
+        rebooted.restore_formation("whole-frame", skip_existing=skip_existing)
+
+    assert Aether().find_frame("default") is live_frame
+    assert live_frame.frame_configuration.system_state.name == mode
+    assert live_frame.conduit_cloud.list_conduit_names() == ("resident",)
+    assert isinstance(resident.meld(RestoreGamma), RestoreGamma)
+    assert Aether()._load_gate.is_held() is False
+
+
+def test_saved_frame_is_refused_while_a_live_book_is_not_conjured_yet(cache_root: Path) -> None:
+    """
+    Purpose:
+        A frame exists from its first Book on, and not from its first conjure
+        on, so the saved one is refused in between as well (GitHub #416).
+    Contract:
+        The load raises, and the live Book conjures afterward in the mode
+        that it was made for, instead of the recorded one.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If the load settles the live frame's mode.
+    """
+    rebooted = _boot_with_a_saved_frame_and_conduit()
+    book = _live_book("automatic")
+
+    with pytest.raises(RuntimeError, match="frame 'default' already exists"):
+        rebooted.restore_formation("whole-frame")
+
+    resident = book.conjure(name="resident")
+    assert Aether().find_frame("default").frame_configuration.system_state.name == "automatic"
+    assert isinstance(resident.meld(RestoreGamma), RestoreGamma)
+
+
+def test_saved_frame_loads_back_once_the_empty_frame_is_cleaned_up(cache_root: Path) -> None:
+    """
+    Purpose:
+        When its last root has ended, a frame is still there, empty, so the
+        saved one is refused. The error names the way out, and it works in
+        the same process (GitHub #416).
+    Contract:
+        - The refusal says to clean the frame up, and to load again.
+        - After that cleanup the same load completes, in the recorded mode
+          and not in the one that the empty frame had.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If the error leaves the way out unsaid, or it fails.
+    """
+    rebooted = _boot_with_a_saved_frame_and_conduit()
+    _live_book("automatic").conjure(name="resident").permanent_cleanup()
+
+    with pytest.raises(RuntimeError, match=r"end it with Aether\(\)\.find_frame\('default'\)\.cleanup\(\)"):
+        rebooted.restore_formation("whole-frame")
+    Aether().find_frame("default").cleanup()
+    report = rebooted.restore_formation("whole-frame")
+
+    assert report["status"] == "complete"
+    frame = Aether().find_frame("default")
+    assert frame.frame_configuration.system_state.name == "dynamic"
+    assert isinstance(frame.conduit_cloud.get_conduit("keeper").meld(RestoreAlpha), RestoreAlpha)
+
+
+def test_saved_frame_goes_by_its_target_name(cache_root: Path) -> None:
+    """
+    Purpose:
+        With `target_frame_name`, the target's name has to be free, and not
+        the recorded one (GitHub #416).
+    Contract:
+        Beside a live "default" frame, the saved one is refused under the
+        name of another live frame, and loads under a free one.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If the check looks at the recorded name instead.
+    """
+    rebooted = _boot_with_a_saved_frame_and_conduit()
+    _live_book("dynamic").conjure(dynamic=True, name="resident")
+    Spellbook(aetheric_frame="taken")
+
+    with pytest.raises(RuntimeError, match="frame 'taken' already exists"):
+        rebooted.restore_formation("whole-frame", target_frame_name="taken")
+    report = rebooted.restore_formation("whole-frame", target_frame_name="free")
+
+    assert report["status"] == "complete"
+    assert Aether().find_frame("free").conduit_cloud.list_conduit_names() == ("keeper",)
+    assert Aether().find_frame("default").conduit_cloud.list_conduit_names() == ("resident",)
+
+
+@pytest.mark.parametrize("mode", ["automatic", "dynamic"])
+def test_saved_conduit_still_loads_into_a_live_frame(cache_root: Path, mode: str) -> None:
+    """
+    Purpose:
+        The refusal is for whole frames only. A single saved conduit loads
+        beside what is live, as before (owner decision, 2026-12-28, GitHub
+        #416).
+    Contract:
+        The load completes, both conduits are there, and both meld.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If a saved conduit is refused because its frame exists.
+    """
+    rebooted = _boot_with_a_saved_frame_and_conduit()
+    resident = _live_book(mode).conjure(dynamic=mode == "dynamic", name="resident")
+
+    report = rebooted.restore_formation("one-conduit")
+
+    assert report["status"] == "complete"
+    assert report["admission"]["scope"] == "conduit"
+    cloud = Aether().find_frame("default").conduit_cloud
+    assert sorted(cloud.list_conduit_names()) == ["keeper", "resident"]
+    assert isinstance(cloud.get_conduit("keeper").meld(RestoreAlpha), RestoreAlpha)
+    assert isinstance(resident.meld(RestoreGamma), RestoreGamma)
+
+
 def test_wide_pool_chaos_tears_down_three_book_world(cache_root):
     """
     Purpose:
@@ -2864,7 +3129,7 @@ def test_wide_pool_chaos_tears_down_three_book_world(cache_root):
         concurrently, and the all-or-nothing teardown still leaves zero
         survivors.
     Contract:
-        RuntimeError names a level_N stage; the frame holds no conduits;
+        RuntimeError names a level_N stage; no frame is left;
         the report reads failed with the level stage.
     Returns:
         None.
@@ -2956,8 +3221,8 @@ def test_wide_pool_chaos_tears_down_three_book_world(cache_root):
     assert "level_" in str(raised.value)
     assert report_payload["status"] == "failed"
     assert str(report_payload["failed_stage"]).startswith("level_")
-    frame = Aether()._aetheric_frames["default"]
-    assert frame._conduits == {}
+    # The frame that the load had made is gone, too (GitHub #517).
+    assert Aether().list_frame_names() == ()
 
 
 def test_restored_borrower_melds_the_granted_spell(cache_root):

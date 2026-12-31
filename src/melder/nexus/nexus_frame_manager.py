@@ -599,6 +599,26 @@ class NexusFrameManager(Cleanable):
         """
         self.check_cleaned()
         self._require_nexus_enabled()
+        return self._frame_names_within_reach_of(rift_id)
+
+    def _frame_names_within_reach_of(self, rift_id: str) -> Tuple[str, ...]:
+        """
+        Work out which manager-owned frames one Rift can reach.
+
+        Contract:
+            - Goes by the registry and the topology mode alone, so it also
+              answers while Nexus is deactivated (0.2.8367, GitHub #495).
+
+        Args:
+            rift_id:
+                The Rift's id.
+
+        Returns:
+            Tuple[str, ...]: The frame names, sorted when there can be several.
+
+        Raises:
+            ValueError: If no Rift with that id is registered.
+        """
         self._nexus._get_required_rift(rift_id)
         with self._lock:
             nexus_frame_mode_name = self._get_nexus_frame_mode_name()
@@ -637,7 +657,9 @@ class NexusFrameManager(Cleanable):
         with self._lock:
             nexus_frame_mode_name = self._get_nexus_frame_mode_name()
             if nexus_frame_mode_name == "single":
-                if len(self._nexus.list_rift_ids()) != 0:
+                # The registry itself, and not `list_rift_ids()`, which needs an activated Nexus: a room can end
+                # while Nexus is deactivated (0.2.8367, GitHub #495).
+                if self._nexus._rifts_by_id:
                     return tuple()
                 shared_frame_name = self._get_default_nexus_frame_name()
                 configuration = self._configurations_by_frame_name.get(
@@ -1013,9 +1035,7 @@ class NexusFrameManager(Cleanable):
         """
         from melder.aether.spellbook.spellbook import Spellbook
 
-        runtime_aether = self._nexus._aether
-        Spellbook._aether = runtime_aether
-        frame = Spellbook._aether._ensure_frame(configuration.frame_name)
+        frame = self._nexus._aether._ensure_frame(configuration.frame_name)
         frame.bind_frame_configuration(
             configuration.to_aetheric_frame_configuration()
         )
@@ -1092,17 +1112,18 @@ class NexusFrameManager(Cleanable):
             bool: True when at least one active Rift can still reach the
             frame.
         """
-        for rift_id in self._nexus.list_rift_ids():
+        for rift_id in list(self._nexus._rifts_by_id):
             try:
                 accessible_frame_names = set(
-                    self.list_accessible_frame_names_for_rift(rift_id)
+                    self._frame_names_within_reach_of(rift_id)
                 )
             except ValueError:
                 # The rift was removed between the registry snapshot and this
                 # accessibility check; a vanished rift cannot hold the frame
-                # in active use, so skip it. Other errors (disabled Nexus,
-                # corrupt configuration) must propagate because non-use cannot
-                # be proven in those states.
+                # in active use, so skip it. Other errors (a corrupt
+                # configuration) must propagate because non-use cannot
+                # be proven in those states. A deactivated Nexus is none:
+                # its registry still says who is there (0.2.8367, GitHub #495).
                 continue
             if frame_name in accessible_frame_names:
                 return True

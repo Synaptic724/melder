@@ -67,6 +67,7 @@ class SpellRecord(Cleanable):
         "permissions",
         "existence",
         "payload",
+        "__weakref__",
     ]
 
     def __init__(
@@ -168,20 +169,20 @@ class SpellRecord(Cleanable):
 
         Contract:
             - Keys the record by originating spellbook plus current spell id.
+            - Readable also after cleanup, for a read that started before it.
             - Uses the published spell_id, not the stable SpellIndex id.
         """
-        self.check_cleaned()
         return self.origin_spellbook_id, self.spell_id
 
     def cleanup(self) -> None:
         """
-        Idempotently clear the record and its owned payload.
+        Idempotently mark the record and its owned payload cleaned.
 
         Contract:
             - Safe to call more than once.
-            - Clears every stored publication field.
-            - Cleans the owned descriptor payload before dropping the payload
-              reference.
+            - Keeps the published values readable, so a read that started before this record was replaced
+              or removed finishes with them (GitHub #594); only the lock and the record id are let go.
+            - Marks the owned descriptor payload cleaned as well.
             - Leaves future callers to fail through `check_cleaned()`.
             - Runs grouped teardown under the record-owned instance lock.
 
@@ -197,18 +198,5 @@ class SpellRecord(Cleanable):
             if self.payload is not None:
                 self.payload.cleanup()
 
-            del self.nexus_label
-            del self.nexus_version
-            del self.origin_spellbook_id
-            del self.frame_name
-            del self.owner_conduit_id
-            del self.spell_id
-            del self.spell_index_id
-            del self.spell_name
-            del self.spellframe
-            del self.binding_name
-            del self.permissions
-            del self.existence
-            del self.payload
             del self._id
             del self._lock

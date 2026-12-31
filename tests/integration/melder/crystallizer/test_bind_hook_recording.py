@@ -142,7 +142,7 @@ def test_markers_survive_formation_capture_and_checkpoint_json(scope: str) -> No
     root = book.conjure(dynamic=True)
     try:
         checkpoint_id, window = _checkpoint(crystallizer)
-        cached_item, = crystallizer._persistence_system.cached_item_forms(checkpoint_id)
+        cached_item = crystallizer._persistence_system.cached_item_form(checkpoint_id)
         restored = PersistenceCrystal.from_cached_item(json.loads(json.dumps(cached_item)))
         try:
             assert restored.replay_data() == window

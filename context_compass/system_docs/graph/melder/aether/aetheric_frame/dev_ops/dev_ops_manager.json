@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/dev_ops_manager.py",
- "source_sha256": "e9ab9ba92b940f0c10b1978cff086ab67b256c15a92bd322f758127b13c50a25",
+ "source_sha256": "52e6955f5dc282a01a55a50da7cc2348b54932f64cca9e7bb46e00703720747e",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.dev_ops_manager": {
@@ -46,13 +46,14 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "b4a75dd08a7f36290a7f512120946415fb0d4ec3fded05fcbf95d693c5cede18",
+   "span_sha256": "239efc3986abe19e19d7bf101df88cafc6aa5a22cade807691811db9cc5dfe85",
    "role": "Frame-level DevOps and admission-control hub.",
    "responsibilities": [
     "exposes incident, change-control, and risk management through one frame-local hub",
     "owns the frame-local creation gate controller",
     "provides conduit and lineage gate control entrypoints",
-    "provides dirty-root revalidation entrypoints"
+    "provides dirty-root revalidation entrypoints",
+    "wires the incidents' resolution path once at construction: registers the IncidentManager's on_lineage_settled with the RiskManager (add_lineage_settled_listener) after both exist and before SpellSystemStates is attached, keeping no state for it; its cleanup order is unchanged, the IncidentManager first (0.2.8335)"
    ],
    "owns_state": [
     "_incident_manager",
@@ -67,7 +68,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "b4a75dd08a7f36290a7f512120946415fb0d4ec3fded05fcbf95d693c5cede18"
+   "semantics_authored_against": "239efc3986abe19e19d7bf101df88cafc6aa5a22cade807691811db9cc5dfe85"
   }
  },
  "edges_out": [

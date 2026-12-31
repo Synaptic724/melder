@@ -14,8 +14,8 @@ It sits beside `caching_system.py` because that is where melder's cache
 machinery lives, and the two are deliberately different scopes of the same
 idea: `CachingSystem` is a per-conduit instance cache with a lock, a logger and
 a lifecycle; this is a process-lifetime, read-mostly bundle for build assets.
-Both write `.meldercache` under `__melder_cache__`, both stamp
-`sys.implementation.cache_tag`, and both treat a bad bundle as a cold cache.
+Both write `.meldercache` into the cache folder that `StorageFolders` names, both
+stamp `sys.implementation.cache_tag`, and both treat a bad bundle as a cold cache.
 
 Importing this module does NOT pull in `caching_system.py` - there is no
 `__init__.py` in this directory (PEP 420 namespace package), so the sibling
@@ -31,9 +31,10 @@ mistake this module exists to prevent:
                diffable in review, and the thing `--check` gates on. This is
                the TRUTH.
 
-    CACHE      `__melder_cache__/__<asset>__/<asset>.meldercache`
-               DERIVED and GITIGNORED. One marshal bundle, rebuilt on demand.
-               This is SPEED, and nothing else.
+    CACHE      `<cache folder>/__<asset>__/<asset>.meldercache`
+               DERIVED, and outside the package since 0.2.8354 (GitHub #488).
+               One marshal bundle, rebuilt on demand. This is SPEED, and
+               nothing else.
 
 WHY THE CACHE CANNOT BE THE TRUTH
 ---------------------------------
@@ -72,14 +73,17 @@ by any real edit, and CI gates manifest-vs-source separately through
 
 IMPORT COST
 -----------
-`marshal`, `os` and `sys` only. All three are already resident before any
-melder code runs, so this module adds nothing measurable to boot. `pathlib`
-(3.77 ms) and `typing` (2.88 ms) are deliberately absent - both were measured
-costing more than the hydration they were meant to describe.
+Nothing here is the first to import anything big. `marshal`, `os` and `sys` are
+resident before any melder code runs. `StorageFolders` needs `pathlib`, `typing`,
+`hashlib` and `shutil`: the first three are loaded by the time the first loader
+runs, and the runtime needs `shutil` a moment later anyway (measured for 0.2.8354).
 """
 import marshal
 import os
 import sys
+from collections.abc import Callable
+
+from melder.utilities.storage.storage_folders import StorageFolders
 
 
 class AssetCachePolicy:
@@ -98,13 +102,6 @@ class AssetCachePolicy:
             that caused it.
         CURRENT_VERSION: The layout written today; anything else is cold.
         BUNDLE_SUFFIX: Cache bundle extension, matching `CachingSystem`.
-        CACHE_ROOT_DIR_NAME: Package-level cache root shared with the conjure
-            and crystallizer caches.
-        PACKAGE_ROOT: Absolute path of the `melder` package. Resolved once at
-            import from this file's own location - this module sits at
-            `melder/utilities/caching_system/asset_cache.py`, so the package
-            root is three directories up. Computed here rather than at each
-            call so the walk happens once per process.
     """
 
     # Version 1: `{version, python, manifest_size, manifest_mtime_ns, payload}`
@@ -116,38 +113,34 @@ class AssetCachePolicy:
     CURRENT_VERSION = max(CACHE_VERSION_HISTORY)
 
     BUNDLE_SUFFIX = ".meldercache"
-    CACHE_ROOT_DIR_NAME = "__melder_cache__"
-
-    # melder/utilities/caching_system/asset_cache.py -> melder/
-    PACKAGE_ROOT = os.path.dirname(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    )
 
 
-def cache_path_for(asset_name):
+def cache_path_for(asset_name: str, folders: StorageFolders) -> str:
     """
     Return the cache bundle path for one asset.
 
     Contract:
-        `<package>/__melder_cache__/__<asset>__/<asset>.meldercache` - the same
-        `<root>/<scope>/<name>.meldercache` shape `CachingSystem` uses for conduits,
-        so every cache in the tree is discoverable by one mental model.
+        `<cache folder>/__<asset>__/<asset>.meldercache`. Each asset has a folder of
+        its own there, so its bundle never lies among the saved build plans.
 
     Args:
         asset_name: Bare asset name, e.g. `bind_guard`.
+        folders: The one that says where Melder's cache folder is.
 
     Returns:
         str: Absolute path to the cache bundle.
+
+    Raises:
+        ValueError: If `MELDER_HOME` holds a relative path.
     """
     return os.path.join(
-        AssetCachePolicy.PACKAGE_ROOT,
-        AssetCachePolicy.CACHE_ROOT_DIR_NAME,
+        folders.cache_folder,
         f"__{asset_name}__",
         f"{asset_name}{AssetCachePolicy.BUNDLE_SUFFIX}",
     )
 
 
-def hydrate(asset_name, manifest_file, build_payload):
+def hydrate(asset_name: str, manifest_file: str, build_payload: Callable[[], object]) -> object:
     """
     Return an asset's payload from cache, rebuilding from the manifest on a miss.
 
@@ -160,6 +153,11 @@ def hydrate(asset_name, manifest_file, build_payload):
           written by THIS interpreter, matches `CURRENT_VERSION`, and was built
           from a manifest with the same `(size, mtime_ns)`.
         - Otherwise calls `build_payload()` and writes a fresh bundle.
+        - Closes the bundle that it reads (GitHub #506).
+        - Makes a `StorageFolders` of its own, because this runs at import, before
+          there is an Aether. So `MELDER_HOME` moves this cache, and a home that a
+          program sets in code comes too late for it. With a wrong `MELDER_HOME`
+          it goes on without a cache, and the first world raises.
         - NEVER raises for cache reasons. Every failure - missing, truncated,
           foreign interpreter, unreadable directory - degrades to the manifest,
           because the manifest can always answer and an import-time raise here
@@ -179,7 +177,11 @@ def hydrate(asset_name, manifest_file, build_payload):
     Returns:
         object: The asset payload.
     """
-    bundle_path = cache_path_for(asset_name)
+    folders = StorageFolders()
+    try:
+        bundle_path = cache_path_for(asset_name, folders)
+    except ValueError:
+        return build_payload()
     try:
         stamp = os.stat(manifest_file)
     except OSError:
@@ -188,7 +190,8 @@ def hydrate(asset_name, manifest_file, build_payload):
         return build_payload()
 
     try:
-        bundle = marshal.loads(open(bundle_path, "rb").read())
+        with open(bundle_path, "rb") as handle:
+            bundle = marshal.loads(handle.read())
         if (
             bundle["version"] == AssetCachePolicy.CURRENT_VERSION
             and bundle["python"] == sys.implementation.cache_tag
@@ -203,11 +206,12 @@ def hydrate(asset_name, manifest_file, build_payload):
         pass
 
     payload = build_payload()
+    folders.open_cache_folder()
     _write_bundle(bundle_path, stamp, payload)
     return payload
 
 
-def _write_bundle(bundle_path, stamp, payload):
+def _write_bundle(bundle_path: str, stamp: os.stat_result, payload: object) -> None:
     """
     Persist one cache bundle atomically, best-effort.
 

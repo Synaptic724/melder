@@ -48,11 +48,11 @@
    },
    "span_sha256": "e2e176eed38f69fdacb35e0283c45744c68a09c58bdc10b1b6dec55f256af169",
    "include": true,
-   "role": "Pure-data twin of one ROOT conduit: identity, conjure posture and its initiated link edges.",
+   "role": "Pure-data twin of one recorded conduit (a root or a named lesser): identity, conjure posture and its initiated link edges.",
    "responsibilities": [
-    "carry name / policy / dynamic as conjured",
+    "carry the conduit name, the ward's current policy name and the dynamic flag",
     "carry outbound link targets",
-    "carries detached named lesser role, parent/root and required unnamed ancestry values"
+    "carry a deep-copied configuration_payload: conduit_state, root_conduit_id, pool-presence flags and, for a named lesser, parent_conduit_id and lineage_ancestors"
    ],
    "owns_state": [
     "_conduit_id",
@@ -65,9 +65,10 @@
    ],
    "phases": [
     "init",
-    "runtime"
+    "runtime",
+    "cleanup"
    ],
-   "semantics_authored_against": "76c2e2343cdd5cec199848b501452d1b49740fc6aa108f8b915d59dac367e13d"
+   "semantics_authored_against": "e2e176eed38f69fdacb35e0283c45744c68a09c58bdc10b1b6dec55f256af169"
   }
  },
  "edges_out": [

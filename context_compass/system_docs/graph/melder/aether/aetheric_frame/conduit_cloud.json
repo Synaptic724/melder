@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/conduit_cloud.py",
- "source_sha256": "def9b0ded939188d2f40c2eff541fd8f7d0c04ada795aa72ac9064a3368501ba",
+ "source_sha256": "4b7842a25860df66a5493e6712fb450f5370fe7b2b389deedb8e65a43184185b",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.conduit_cloud": {
@@ -19,7 +19,7 @@
    "label": "ConduitCloud",
    "kind": "class",
    "file": "src/melder/aether/aetheric_frame/conduit_cloud.py",
-   "lineno": 23,
+   "lineno": 27,
    "bases": [
     "Cleanable"
    ],
@@ -49,11 +49,11 @@
     "remove_conduit_from_cluster"
    ],
    "shape": {
-    "method_count": 31,
+    "method_count": 35,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "a7a2c8b2fb5e2944c479c7de782e9aedd144e674bdc856a7ab2ae7b5d4c6e773",
+   "span_sha256": "3b3659108aa6107e2e909315d6761c0d4f63462088feb2d80e31a21380fbb67f",
    "role": "Frame-scoped registry of named conduits.",
    "responsibilities": [
     "stores conduit name to conduit mappings",
@@ -63,7 +63,8 @@
     "serializes frame-wide name admission, identity-safe retirement and temporary promotion claims",
     "lists its named conduits as a tuple snapshot under its lock (list_conduits)",
     "reserves pending cluster admissions under the Cloud lock, rejects competing adds to the same or different clusters, releases reservations in finally, and runs registration/recording and sharing outside the Cloud lock (0.2.8265)",
-    "runs an explicit cluster leave through ConduitCluster.release_member and answers get_clusters_for_conduit from the frame's membership index through _cluster_names_by_id (0.2.8236); delete_cluster raises the deleted cluster's disposal failures after removing it (0.2.8237)"
+    "runs an explicit cluster leave through ConduitCluster.release_member and answers get_clusters_for_conduit from the frame's membership index through _cluster_names_by_id (0.2.8236); delete_cluster raises the deleted cluster's disposal failures after removing it (0.2.8237)",
+    "admits a conduit to several clusters, at most one with a leader (_leadership_claim, 0.2.8400, GitHub #598)"
    ],
    "owns_state": [
     "_named_conduits",
@@ -81,7 +82,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "a7a2c8b2fb5e2944c479c7de782e9aedd144e674bdc856a7ab2ae7b5d4c6e773"
+   "semantics_authored_against": "3b3659108aa6107e2e909315d6761c0d4f63462088feb2d80e31a21380fbb67f"
   }
  },
  "edges_out": [
@@ -139,8 +140,10 @@
  "published_aliases": [],
  "imports": {
   "threading": "threading",
+  "contextmanager": "contextlib.contextmanager",
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "Dict": "typing.Dict",
+  "Iterator": "typing.Iterator",
   "List": "typing.List",
   "Optional": "typing.Optional",
   "Set": "typing.Set",
@@ -149,6 +152,9 @@
   "TracebackType": "types.TracebackType",
   "new_ulid": "melder.utilities.helpers.ulid_factory.new_ulid",
   "ConduitCluster": "melder.aether.conduit.conduit_cluster.ConduitCluster",
+  "BorrowAllWay": "melder.aether.conduit.conduit_ward.contract.borrow_all_way.BorrowAllWay",
+  "Policies": "melder.aether.conduit.conduit_ward.policies.policies.Policies",
+  "EnumHelpers": "melder.utilities.helpers.general_helpers.EnumHelpers",
   "ConduitState": "melder.aether.conduit.conduit_state.conduit_state.ConduitState",
   "DevopsIdentity": "melder.aether.aetheric_frame.dev_ops.devops_identity.DevopsIdentity",
   "DevopsInformationRegistry": "melder.aether.aetheric_frame.dev_ops.devops_information_registry.DevopsInformationRegistry",

@@ -5,7 +5,9 @@
 - Status: in_progress
 - Owner:
 - Created: 2026-01-22
-- Updated: 2026-12-06T15:01:03Z
+- Updated: 2026-12-24T13:50:23Z
+- History: git keeps it, not this document. Commit d404fbac4 holds the hand-over notes that were taken out on
+  2026-12-24 (GitHub #401).
 
 ## Scope and Intent
 This document describes the tests architecture (C4) for `tests/` and how it
@@ -183,7 +185,9 @@ Primary test entrypoint:
 CI entrypoint (verified 2026-09-26 against the files named):
 - `.github/scripts/run_runtime_tests.py`, called by `.github/workflows/test-runtime.yml`
   (itself called by `.github/workflows/ci.yml` for pull requests). It calls
-  `pytest.main` with `-q tests/unit tests/component tests/integration` and a JUnit
+  `pytest.main` with `-q tests/unit tests/component tests/integration` and the lessons
+  (`UX_and_AIX_experiences/pytest_examples`, commit c0386b449, GitHub #505; each lesson test saves its checkpoints in
+  a folder of its own, from the lessons' `conftest.py`) and a JUnit
   report, adds `--cov=melder --cov-branch` when a coverage report is requested, and
   raises before AND after the run unless the process is Python 3.14+ built
   free-threaded with the GIL off. `tests/experimentation/` is therefore collected by
@@ -201,7 +205,9 @@ CI entrypoint (verified 2026-09-26 against the files named):
   suites by hand with `PYTHON_GIL=1` on the same interpreter.
 
 Verified test-runner configuration:
-- `testpaths = ["tests"]`
+- `testpaths = ["tests", "UX_and_AIX_experiences/pytest_examples"]` (commit c0386b449, GitHub #505): a plain
+  `pytest` runs the lessons too. Their parent folder stays in `norecursedirs`, because only the harness holds tests,
+  and pytest collects a folder that `testpaths` names in any case.
 - `norecursedirs` excludes, VERIFIED against `pyproject.toml` on 2026-08-02 (the
   previous list named `codex`, `codex_agent_2` and `codex_agent_3`, none of
   which appear in the file - it was labelled "Verified" while being wrong):
@@ -332,18 +338,20 @@ The most important recent integration addition is the dedicated
   `import tests.mocks...` and the `tests/_*_support` modules resolve only when
   the project root is importable. `python -m pytest` gets that free from the
   cwd; a bare `pytest` does not.
-- GUARDRAIL - SCOPE: `testpaths` pins collection to `tests/`, and
+- GUARDRAIL - SCOPE: `testpaths` pins collection to `tests/` and the lessons' harness, and
   `norecursedirs` keeps benchmark, planning, experience and build trees out of
   collection even though they contain Python.
+- GUARDRAIL - STORAGE (0.2.8354, GitHub #488): `tests/conftest.py` and the lessons' `conftest.py` set `MELDER_HOME`
+  to a folder of the run before melder is imported, and remove it when the process ends, so no test writes into the
+  user's folders and the programs a test starts inherit it.
 - GUARDRAIL - SINGLETON RESET: runtime-heavy tests reset singleton state rather
   than inheriting it. `Aether` is a process singleton, so without this a test
   file would silently depend on whichever file ran before it.
   A reset BOOTS NOTHING: `_reset_singleton_for_tests()` cleans the instance and
-  clears the bookkeeping, and constructs no new world. `Spellbook`, `CommandSystem`
-  and `StaticFrameViewer` hold class-level `_aether` references bound at import, and
-  `Spellbook()` asks for the Nexus that an Aether boot builds. A fixture that
-  resets must therefore boot `Aether()` again and rebind the class references its
-  tests use, after as well as before (see `### Flow: Singleton Reset And Re-Boot`).
+  clears the bookkeeping, and constructs no new world. Only `CommandSystem` holds a class-level `_aether` reference,
+  which each new room renews; a `Spellbook` takes the live `Aether()` when it is built (0.2.8352, GitHub #496), and
+  asks for the Nexus that an Aether boot builds. A fixture only has to boot `Aether()` when its tests ask for
+  `Nexus()` or another hosted root first (see `### Flow: Singleton Reset And Re-Boot`).
 
 ## Boot and Configuration Sequence
 1. `pytest` reads `[tool.pytest.ini_options]` from `pyproject.toml`;
@@ -352,7 +360,7 @@ The most important recent integration addition is the dedicated
 2. Root `tests/conftest.py` runs at collection time and performs the two
    `sys.path` insertions above, guarding each with a membership test so a
    repeated invocation cannot duplicate an entry.
-   EVIDENCE: tests/conftest.py:1-22
+   EVIDENCE: tests/conftest.py:1-31
 3. Scoped conftests apply beneath their directories, and there are FOUR in the
    tree (three until the CI tests arrived) - the root,
    `tests/integration/melder/live_sim/conftest.py` (28 lines, providing
@@ -394,11 +402,11 @@ The most important recent integration addition is the dedicated
 ### Flow: Singleton Reset And Re-Boot
 1. an autouse fixture resets `AetherUtilitySystem`, `Nexus` and `Aether`.
 2. it boots a fresh `Aether()`, which builds the Nexus, utility system and the
-   other hosted roots, and rebinds the class-level `_aether` references its tests
-   use (`Spellbook._aether` at least).
+   other hosted roots. Setting `Spellbook._aether` is no longer needed; nothing in `src/` reads it (0.2.8352, GitHub
+   #496), but some test files read it back from the class, so such a line goes only together with those reads.
 3. the test runs; teardown repeats steps 1-2 so the next file finds a live world.
-4. skipping step 2 leaves no Aether behind: the next `Spellbook()` raises "Nexus
-   must be initialized with an Aether instance" inside a test that did nothing
+4. skipping step 2 leaves no Aether behind: a test that asks for `Nexus()` or another hosted root first then gets
+   "There is no live Nexus. ..." (0.2.8353), inside a test that did nothing
    wrong. The system-document view fixtures did this until 2026-09-26, which made
    `test_bind_rejects_internal_class` depend on test order.
 
@@ -412,7 +420,7 @@ The most important recent integration addition is the dedicated
 3. the pass under test runs once: before the fix it fails the way the race did,
    after it passes. The multithreading suite stays the stress layer, but a rare
    race is proven by the stand-in, not by rerunning the suite.
-   EVIDENCE: tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_pool_snapshot_reads.py:51-103
+   EVIDENCE: tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_pool_snapshot_reads.py:52-104
 
 ### Flow: Cleanup Recheck Handshake
 1. a cleanup-recheck regression proves an object's inner `_cleaned` check with two real `cleanup()` callers
@@ -465,7 +473,7 @@ The most important recent integration addition is the dedicated
 3. X is bound, Y is tried on the path under test and the refusal's text is asserted; X alone must then be
    active at the address, hold the frame's claim and answer the meld by address.
 4. the world cleans the roots last first, then the Books; a failing cleanup fails the test.
-   EVIDENCE: tests/_one_active_spell_per_address_support.py:375-522
+   EVIDENCE: tests/_one_active_spell_per_address_support.py:377-524
 
 
 ## Operational Invariants
@@ -475,9 +483,11 @@ The most important recent integration addition is the dedicated
   Mediator tests assert stable lowercase participant/session projections and the literal world/frame
   keys while checking a real frame-create plan against an existing world claim. AdmissionReason tests
   pin exact uppercase values and JSON, old lowercase pickles and lowercase verdict descriptions.
-  Managed-mode and flag tests check foreign-family boundaries; direct mediator commits assert that
-  canonical BIND cannot skip structural failure. All 29 focused files passed 377 cases in each GIL
-  mode; those overlapping results are not a whole-suite claim.
+  Managed-mode and flag tests check foreign-family boundaries; direct mediator commits asserted that
+  canonical BIND cannot skip structural failure until 0.2.8328, when a bind's commit stopped compiling (#362), and
+  since 0.2.8334 (C15 of GitHub #209) `test_devops_transaction_type_strenum_657.py` pins that the default structural
+  gate runs no phases for any spelling of BIND or NOTCH and that a BIND commit commits without them. All 29 focused
+  files passed 377 cases in each GIL mode; those overlapping results are not a whole-suite claim.
   EVIDENCE: `tests/unit/melder/aether/test_nexus_rift_enum_strings_657.py`,
   `tests/integration/melder/crystallizer/test_nexus_config_enum_persistence_657.py`,
   `tests/integration/melder/crystallizer/test_crystallizer_restore_integration.py`,
@@ -506,10 +516,11 @@ The most important recent integration addition is the dedicated
   EVIDENCE: `tests/unit/melder/test_cleaned_enum_contracts_656.py`,
   `tests/unit/melder/utilities/helpers/test_general_helpers.py` and
   `tests/integration/melder/crystallizer/test_cleaned_record_names_656.py`.
-- Cluster admission regressions coordinate real threads at the admission/write boundaries (0.2.8265),
-  forcing competing empty reads on the old code while retaining real membership and share operations.
-  They require one success and seven exclusivity refusals across same-cluster and two-cluster races;
-  callback observers separately prove Cloud reads remain available during recording and sharing.
+- Cluster admission regressions coordinate real threads at the admission/write boundaries (0.2.8265), forcing competing
+  empty reads on the old code while retaining real membership and share operations. They require one success and seven
+  exclusivity refusals across same-cluster and two-cluster races (since 0.2.8400 the two-cluster race has a leader in
+  each cluster, and a refusal is "already in cluster" or the leader rule); callback observers separately prove Cloud
+  reads remain available during recording and sharing.
   EVIDENCE: `tests/integration/melder/aether/test_aether_integration_cluster_transactions_concurrency.py`
   and `tests/unit/melder/aether/test_conduit_cloud.py`.
 - The suite is source-tree first: tests run against `src/` from the local
@@ -627,16 +638,16 @@ The most important recent integration addition is the dedicated
   EVIDENCE:
   - tests/component/melder/aether/conduit/test_conduit_component_creations.py:347-354
   - tests/integration/melder/spellbook/test_spellbook_integration_parked_before_conjure.py:224-232
-  - tests/unit/melder/aether/conduit/meld/test_meld.py:328-330
-  - tests/unit/melder/aether/conduit/creations/test_creations_store_slots.py:180-186
+  - tests/unit/melder/aether/conduit/meld/test_meld.py:358-360
+  - tests/unit/melder/aether/conduit/creations/test_creations_store_slots.py:252-258
 - A one-active-spell test runs once per address shape (0.2.8279-0.2.8280): the five ways two spells claim one
   normalized address - a category in three spellings, a Protocol, two Protocols named alike, three bare classes
   of one name in three scopes, three names differing in case - give X, Y and W their own code and spell_id, so
   each refusal is pinned for every shape, not one. Each test runs in fresh singletons on dynamic frames with
   caching off, and its world cleans the roots last first, then the Books, a failing cleanup failing the test.
   EVIDENCE:
-  - tests/_one_active_spell_per_address_support.py:304-356
-  - tests/_one_active_spell_per_address_support.py:375-522
+  - tests/_one_active_spell_per_address_support.py:304-358
+  - tests/_one_active_spell_per_address_support.py:377-524
   - tests/integration/melder/aether/conduit/test_one_active_spell_per_address_integration.py:65-113
 - A waiting consumer's answer is checked against its late twin (0.2.8281): the hidden-provider component and
   integration tests bind the same annotation again after the event and require one answer from the consumer
@@ -644,7 +655,7 @@ The most important recent integration addition is the dedicated
   never AssertionError, so a strict xfail (`raises=AssertionError`) cannot absorb a world that was not set up.
   EVIDENCE:
   - tests/component/melder/aether/conduit/test_conduit_component_waiting_consumer_wakes_for_its_provider.py:344-385
-  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:240-249
+  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:252-261
 
 ## Source Coverage and Evidence
 Direct evidence used in this pass:
@@ -674,13 +685,20 @@ Direct evidence used in this pass:
 - direct filesystem inventory over `tests/`
 
 Current Python test inventory from direct filesystem count:
-- `unit/`: 570 `.py` files, 567 of them `test_*.py` (569 and 566 at 0.2.8324, 568 and 565 at 0.2.8323, 558 and 555
-  at 0.2.8301, 557 and 554 on 2026-11-08, 465 on 2026-09-26, 334 on 2026-06-13)
-- `component/`: 191 `.py` files, 189 of them `test_*.py` (189 and 187 at 0.2.8324, 188 and 186 at 0.2.8323, 182 and
-  180 at 0.2.8301, 181 and 179 on 2026-11-08 at 0.2.8292, 178 and 177 earlier that day, 143, 81)
-- `integration/`: 199 `.py` files, 192 of them `test_*.py` (196 and 189 on 2026-11-08, 149, 88)
+- `unit/`: 585 `.py` files, 582 of them `test_*.py` (583 and 580 at 0.2.8335-0.2.8337, 570 and 567 at 0.2.8325, 569
+  and 566 at 0.2.8324, 568 and 565 at 0.2.8323, 558 and 555 at 0.2.8301, 557 and 554 on 2026-11-08, 465 on
+  2026-09-26, 334 on 2026-06-13)
+- `component/`: 206 `.py` files, 204 of them `test_*.py` (205 and 203 at 0.2.8336-0.2.8337, 204 and 202 at
+  0.2.8335, 191 and 189 at 0.2.8325, 189 and 187 at 0.2.8324, 188 and 186 at 0.2.8323, 182 and 180 at 0.2.8301, 181
+  and 179 on 2026-11-08 at 0.2.8292, 178 and 177 earlier that day, 143, 81)
+- `integration/`: 200 `.py` files, 193 of them `test_*.py` (199 and 192 at 0.2.8325, 196 and 189 on 2026-11-08, 149,
+  88)
 - `mocks/`: 44 `.py` files (44, 42)
 - `experimentation/`: 204 `.py` files, 33 of them `test_*.py` (196 on 2026-09-26)
+Recounted 2026-12-17 at 0.2.8338 with `find tests/<tier> -name '*.py'` (pycache excluded), the three untracked
+DevOps modules among them; the three tiers' 979 `test_*.py` modules (976 at 0.2.8336-0.2.8337, 975 at 0.2.8335, 948
+at 0.2.8325) are the count `tests_components` states. The counts in parentheses for 0.2.8335-0.2.8337 come from the
+notes of those passes, which did not update this list.
 Recounted 2026-11-08 with `find tests/<tier> -name '*.py'` (pycache excluded), every module on disk counted,
 the day's three untracked test modules among them, then again at 0.2.8289 with the untracked Rift race module,
 at 0.2.8292 with the untracked Rift agents-and-teardown module, and on 2026-11-09 at 0.2.8301 with the two untracked
@@ -804,20 +822,21 @@ the race module, 880 on 2026-11-01) are the count `tests_components` states.
   build. The failure surfaces in an unrelated test file, which is what makes it
   expensive - the reset fixtures exist to stop it.
 - SINGLETON VOID: the reverse, a teardown that resets without booting a new Aether.
-  The next test's `Spellbook()` raises "Nexus must be initialized with an Aether
-  instance". It passes alone and fails after the offending file, so check the
+  A `Spellbook()` of the next test builds the Aether itself since 0.2.8352, but asking for `Nexus()` or another
+  hosted root raises "There is no live Nexus. ..." until an `Aether()` is built (0.2.8353, GitHub #504). It passes
+  alone and fails after the offending file, so check the
   previous file's fixture teardown before the failing test.
 - RUNTIME POSTURE (CI): a GIL-enabled process fails the CI driver's gate before or
   after pytest, with the instruction to use a free-threaded build and `PYTHON_GIL=0`.
 - TREE ARTIFACTS: cache tests write inside the repository - twelve `CachingSystem`
   unit tests use cwd-relative `tests/unit/melder/utilities/_caching_system_tmp_*`
   directories (under `tests/tests/...` when pytest runs from `tests/`), and
-  component cache tests write under the package directory (`src/melder/tests/...`).
+  component cache tests write into Melder's cache folder of the run (0.2.8354).
   `.gitignore` covers `*.meldercache`, the legacy `*.melc` and the `tests/tests/...` form, so the caches
   never reach a commit (six `bundle.json` files under the `_load_*` directories did;
   see `## Unknowns`), but they survive between runs; newer tests use `tmp_path`. The 0.2.8266 refused-save
-  component tests and the Windows-only held-bundle meld test turn caching on for frames of their own under the
-  default conjure-cache root (`src/melder/__melder_cache__/__conjure_cache__/<frame>/` from a source checkout),
+  component tests and the Windows-only held-bundle meld test turn caching on for frames of their own under
+  Melder's cache folder of the run (below `MELDER_HOME`, 0.2.8354),
   empty those folders first and remove them at teardown, best-effort (a scanner may still hold a bundle on
   Windows). The
   two synthetic-module benches write case packages under
@@ -835,7 +854,7 @@ the race module, 880 on 2026-11-01) are the count `tests_components` states.
   threads behind one barrier and join each with a timeout, so a deadlock or a lost wake-up fails the test (the
   pool's file names it "a worker hung") instead of stalling the CI cell; the queue pools there also give every
   waiting lease a deadline of its own.
-  EVIDENCE: tests/unit/melder/aether/conduit/creations/test_managed_spell_quantity_multithreaded.py:94-124
+  EVIDENCE: tests/unit/melder/aether/conduit/creations/test_managed_spell_quantity_multithreaded.py:100-130
 - HANDSHAKE FAILURE (unit-tier cleanup-recheck tests, 2026-11-08): a broken two-caller run fails with its
   reason instead of hanging - the first caller never took the lock (the cleanup did not take `_lock`, or the
   object was already cleaned), the second never reached it within `WAIT_SECONDS`, a caller still ran after
@@ -848,17 +867,17 @@ the race module, 880 on 2026-11-01) are the count `tests_components` states.
   `test_conduit_integration_notch_revalidation.py` held `xfail(strict=False)` naming
   TASK-2026-10-16-order_inflight_borrower_melds_against_notch_fanout from 0.2.8250; design 2
   closed the race and the marker is deleted. The test passed 40 of 40 GIL-off runs at the fix.
-  EVIDENCE: tests/integration/melder/conduit/test_conduit_integration_notch_revalidation.py:713-740
+  EVIDENCE: tests/integration/melder/conduit/test_conduit_integration_notch_revalidation.py:727-754
 - KNOWN GAPS HELD (integration spellbook, 0.2.8281): the class-lookup module holds five strict xfail cases
   (`raises=AssertionError`) on GitHub #210 - a consumer waiting in the root a transfer brings its framed class
   into, a dependent melded while its dependency was refused, and three contract and link departures - where a
   refused consumer keeps a refusal its fresh twin no longer gives; each becomes an unexpected pass, a failure
   under strict, the day its path re-gates the consumer.
   EVIDENCE:
-  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:644-662
-  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:665-699
-  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:702-706
-  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:791-811
+  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:646-664
+  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:667-701
+  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:704-708
+  - tests/integration/melder/spellbook/test_class_lookup_hidden_by_a_frame_is_refused_integration.py:773-783
 
 ## C1 Code Map (Core Only)
 - path: `tests/unit/melder/spellbook/bind/test_lifetime_enums_strenum_657.py`
@@ -873,9 +892,9 @@ the race module, 880 on 2026-11-01) are the count `tests_components` states.
   verified_at: 2026-11-02T12:02:57Z
 - path: `tests/unit/melder/spellbook/spell_compiler/test_socket_kind_strenum_657.py`
   start_line: 1
-  end_line: 129
-  loc: 129
-  verified_at: 2026-11-02T12:02:57Z
+  end_line: 147
+  loc: 147
+  verified_at: 2026-12-24T11:21:14Z
 - path: `tests/unit/melder/aether/dev_ops/spell_system_states/test_spell_state_strenum_657.py`
   start_line: 1
   end_line: 85
@@ -883,9 +902,10 @@ the race module, 880 on 2026-11-01) are the count `tests_components` states.
   verified_at: 2026-11-23T10:55:43Z
 - path: `tests/unit/melder/aether/dev_ops/change_control_manager/test_devops_transaction_type_strenum_657.py`
   start_line: 1
-  end_line: 214
-  loc: 214
-  verified_at: 2026-11-02T12:29:20Z
+  end_line: 225
+  loc: 225
+  verified_at: 2026-12-14T21:39:03Z
+  note: remeasured at 0.2.8334 (C15 of #209; it read 214, and 223 on 0.2.8333's tree).
 - path: `tests/unit/melder/aether/aetheric_mediator/test_claim_mode_strenum_657.py`
   start_line: 1
   end_line: 96
@@ -913,9 +933,9 @@ the race module, 880 on 2026-11-01) are the count `tests_components` states.
   verified_at: 2026-11-08T14:40:42Z
 - path: `tests/unit/melder/aether/dev_ops/incident_manager/test_incident_enums_strenum_657.py`
   start_line: 1
-  end_line: 72
-  loc: 72
-  verified_at: 2026-11-08T14:40:42Z
+  end_line: 75
+  loc: 75
+  verified_at: 2026-12-15T23:02:21Z
 - path: `tests/unit/melder/aether/dev_ops/spell_system_states/test_change_reason_strenum_657.py`
   start_line: 1
   end_line: 74
@@ -953,14 +973,14 @@ the race module, 880 on 2026-11-01) are the count `tests_components` states.
   verified_at: 2026-11-08T14:40:42Z
 - path: `tests/integration/melder/spellbook/test_socket_cache_strenum_657.py`
   start_line: 1
-  end_line: 85
-  loc: 85
-  verified_at: 2026-11-08T14:40:42Z
+  end_line: 84
+  loc: 84
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/integration/melder/crystallizer/test_crystallizer_restore_integration.py`
   start_line: 1
-  end_line: 3153
-  loc: 3153
-  verified_at: 2026-11-01T23:27:10Z
+  end_line: 3418
+  loc: 3418
+  verified_at: 2026-12-29T22:46:16Z
 - path: `tests/integration/melder/crystallizer/test_restore_spellframe_kind_integration.py`
   start_line: 1
   end_line: 283
@@ -978,9 +998,9 @@ the race module, 880 on 2026-11-01) are the count `tests_components` states.
   verified_at: 2026-11-01T23:25:22Z
 - path: `tests/integration/melder/crystallizer/test_nexus_config_enum_persistence_657.py`
   start_line: 1
-  end_line: 98
-  loc: 98
-  verified_at: 2026-11-01T23:25:22Z
+  end_line: 99
+  loc: 99
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/unit/melder/spellbook/spellframe_kind/test_spellframe_kind_strenum_657.py`
   start_line: 1
   end_line: 117
@@ -1013,9 +1033,9 @@ the race module, 880 on 2026-11-01) are the count `tests_components` states.
   verified_at: 2026-11-02T12:02:57Z
 - path: `tests/unit/melder/aether/aetheric_mediator/test_aetheric_mediator_unit.py`
   start_line: 1
-  end_line: 1148
-  loc: 1148
-  verified_at: 2026-11-01T23:25:22Z
+  end_line: 1191
+  loc: 1191
+  verified_at: 2026-12-24T11:21:14Z
 - path: `tests/unit/melder/utilities/helpers/test_general_helpers.py`
   start_line: 1
   end_line: 204
@@ -1030,9 +1050,9 @@ the race module, 880 on 2026-11-01) are the count `tests_components` states.
 
 - path: `tests/integration/melder/crystallizer/test_cleaned_record_names_656.py`
   start_line: 1
-  end_line: 170
-  loc: 170
-  verified_at: 2026-11-01T13:44:23Z
+  end_line: 175
+  loc: 175
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/unit/melder/test_cleaned_strenum_657.py`
   start_line: 1
   end_line: 78
@@ -1056,14 +1076,14 @@ constituent files.
 
 - path: `pyproject.toml`
   start_line: 1
-  end_line: 248
-  loc: 248
-  verified_at: 2026-10-25T11:55:34Z
+  end_line: 250
+  loc: 250
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/conftest.py`
   start_line: 1
-  end_line: 22
-  loc: 22
-  verified_at: 2026-09-26T21:51:55Z
+  end_line: 31
+  loc: 31
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/_frame_posture_test_support.py`
   start_line: 1
   end_line: 263
@@ -1094,9 +1114,9 @@ constituent files.
     by events (2026-11-08).
 - path: `tests/_one_active_spell_per_address_support.py`
   start_line: 1
-  end_line: 541
-  loc: 541
-  verified_at: 2026-11-08T14:40:42Z
+  end_line: 543
+  loc: 543
+  verified_at: 2026-12-30T14:18:53Z
   note: `AddressShape` and `AddressWorld`: five address shapes of three spells and the world of one test, torn
     down roots first (0.2.8279-0.2.8280; catalogued 2026-11-08).
 - path: `tests/experimentation/unittest_synthetic_module_edge_cases_testbench.py`
@@ -1141,9 +1161,9 @@ constituent files.
   verified_at: 2026-09-26T21:51:55Z
 - path: `tests/unit/melder/aether/test_nexus.py`
   start_line: 1
-  end_line: 6420
-  loc: 6420
-  verified_at: 2026-11-22T16:11:43Z
+  end_line: 6438
+  loc: 6438
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/unit/melder/aether/test_rift_runtime_contracts.py`
   start_line: 1
   end_line: 458
@@ -1231,9 +1251,9 @@ constituent files.
   verified_at: 2026-10-24T19:37:10Z
 - path: `.github/scripts/run_runtime_tests.py`
   start_line: 1
-  end_line: 54
-  loc: 54
-  verified_at: 2026-09-26T21:51:55Z
+  end_line: 58
+  loc: 58
+  verified_at: 2026-12-29T14:13:50Z
 - path: `tests/unit/github_workflows/conftest.py`
   start_line: 1
   end_line: 85
@@ -1246,14 +1266,14 @@ constituent files.
   verified_at: 2026-09-26T21:51:55Z
 - path: `tests/unit/melder/aether/conduit/conftest.py`
   start_line: 1
-  end_line: 445
-  loc: 445
-  verified_at: 2026-09-26T21:51:55Z
+  end_line: 446
+  loc: 446
+  verified_at: 2026-12-29T23:03:33Z
 - path: `tests/unit/melder/spellbook/spell_compiler/phases/test_compiler_pool_snapshot_reads.py`
   start_line: 1
-  end_line: 235
-  loc: 235
-  verified_at: 2026-09-26T21:51:55Z
+  end_line: 256
+  loc: 256
+  verified_at: 2026-12-29T14:13:50Z
 
 ## Diagrams
 ### ASCII Diagram (C4)
@@ -1312,6 +1332,7 @@ graph TD
 ```
 
 ## Information Sources
+- `UX_and_AIX_experiences/pytest_examples/conftest.py`
 - `tests/unit/melder/spellbook/bind/test_lifetime_enums_strenum_657.py`
 - `tests/component/melder/aether/conduit/test_transaction_type_compatibility_657.py`
 - `tests/unit/melder/spellbook/spell_compiler/test_socket_kind_strenum_657.py`
@@ -1392,7 +1413,8 @@ graph TD
 - `tests/integration/melder/conduit/test_conduit_integration_windows_held_cache_bundle.py`
 - `tests/unit/architecture_and_design/test_lifetime_pages_name_every_existence_member.py`
 - `tests/unit/architecture_and_design/test_source_follows_the_code_rules.py`
-- `src/melder/aether/aetheric_frame/aetheric_frame_configuration.py` (`resolve_conjure_cache_root_path`)
+- `src/melder/utilities/storage/storage_folders.py` (`StorageFolders`; the two root resolvers of the frame's
+  configuration are gone since 0.2.8354)
 - the next 19 files read whole (2026-11-08), and an AST scan of the suite's fixtures for an Aether reset after
   `yield` with no `Aether()` after it
 - `tests/_one_active_spell_per_address_support.py`
@@ -1433,329 +1455,16 @@ graph TD
 - `tests/component/melder/aether/test_rift_component_gate_drains_before_teardown.py`
 - `tests/unit/melder/aether/test_rift_gate_thread_tickets.py`
 - `src/melder/nexus/rift/rift_gate/rift_gate.py`
-
-## Context / Handoff Summary
-2026-12-06 bind or find in one step (0.2.8325; GitHub #358; patch ensure_bound_2026_12_06): the inventory follows the
-three new modules - unit 570 `.py`, 567 of them `test_*.py`; component 191, 189; integration 199, 192 - the three
-tiers' 948 test modules.
-
-2026-12-06 a spell-ID collision has a type (0.2.8324; GitHub #356; patch spell_id_collision_error_2026_12_06): the
-inventory follows the two new modules - unit 569 `.py`, 566 of them `test_*.py`; component 189, 187; integration 199,
-192 - the three tiers' 945 test modules.
-
-2026-12-06 Melder's annotations spell unions with Optional and Union (0.2.8323; GitHub #357; patch
-union_annotation_sweep_2026_12_06): the `architecture_and_design` tree also checks src/melder's three typing rules
-(`test_source_follows_the_code_rules.py`, read with `ast` and `tokenize`, nothing imported), and the inventory is
-recounted from disk - unit 568 `.py`, 565 of them `test_*.py`; component 188, 186; integration 199, 192 - the three
-tiers' 943 test modules (924 at 0.2.8301, the last count this document recorded).
-
-2026-11-09 the Rift gate (no notch from this pass; documentation only; GitHub #274 step 3, 0.2.8301): one invariant
-joins the operational invariants - that a call WAITS is proven by one bounded observation window, the only timed
-check of the Rift gate modules: the gate-drain component module holds an agent inside a Rift call at a named point,
-gives the removal or cleanup 0.5 s to return wrongly, then releases the agent in a `finally` and joins every daemon
-thread within 5 s, and the thread-tickets unit module bounds each re-entry and refusal by 1 s - with five citations
-of the two modules. The deadlock invariant notes that the agents-and-teardown module's removals now assert the wait
-and a teardown with 0 threads inside, and its four citations of that module are remapped (1-21, 83-211, 282-462,
-732-968; they read 1-17, 78-206, 277-393 and 663-852). The inventory follows the two new files (unit 558 `.py`, 555
-of them `test_*.py`; component 182, 180; 924 test modules in the three tiers, the count `tests_components` states),
-and the two modules and rift_gate.py join the sources. No tier, conftest, marker or shared support module changes
-(`_nexus_viewer_matrix_support.py`'s viewer double gained a `RiftGate`; this map gains no record - the new modules
-are in `tests_components`' core set, 362 paths - and remeasures that file, 654 lines, and `test_nexus.py`, 6381,
-whose detached Rift double gained the same gate). The twelve Rift gate and room modules ran with the GIL off (275
-passed); nothing else was run.
-
-2026-11-08 Rift agents and teardown (no notch from this pass; documentation only; GitHub #274, 0.2.8290-0.2.8292):
-one invariant joins the operational invariants - a deadlock is proven by real agent threads that a bound joins,
-never by sleeps: the new component module runs each other agent on a daemon thread ordered by `threading.Event`
-handshakes at named points (a lock stand-in's first entry by a watched thread, a room action hook, a patched Nexus
-or engine step) and joins each within 5 s, so a deadlock fails its test instead of hanging the suite - with four
-citations of the module. The inventory follows the new file (component 181 `.py`, 179 of them `test_*.py`; 922 test
-modules in the three tiers, the count `tests_components` states), and the module joins the sources. No tier,
-conftest, marker or shared support module changes, and this map gains no record (the module, and the Nexus
-orchestration unit file catalogued beside it, are in `tests_components`' core set, 359 paths). Nothing was run by
-this pass.
-
-2026-11-08 the Rift races (no notch from this pass; documentation only; GitHub #274, 0.2.8289): one sentence joins
-the stand-in invariant - the Rift's attach and refresh races are reproduced on one thread as the FrameLinkContract's
-are, by a class-level patch of a Nexus step that runs the overlapping attach or `Nexus.remove_rift` inside the first
-call, and by `_RunBeforeFirstAcquireLock`, the Rift-side twin of `_CleanupBeforeAcquireLock` - with two citations of
-the new component module. The inventory follows the new file (component 180 `.py`, 178 of them `test_*.py`; 921
-test modules in the three tiers), and the module and `rift.py` join the sources. No tier, conftest, marker or shared
-support module changes, and this map gains no record (the module is in `tests_components`' core set, 357 paths).
-The module ran with the GIL off (4 passed); nothing else was run.
-
-2026-11-08 the FrameLink lifecycle races (no notch from this pass; documentation only; GitHub #271, 0.2.8288):
-one statement joins the stand-in invariant - a window before a caller has even loaded its lock is reproduced on
-one thread too, by a data descriptor that runs the overtaking cleanup inside the caller's `_lock` read
-(`_LockReadHook`) and by a lock whose first entry runs it (`_CleanupBeforeAcquireLock`). The handshake invariant's
-FrameLink evidence moved with the test (275-302; it read 102-129), the handshake flow and the C2 overview count
-34 tests in 31 files (32 in 30 before; the two FrameLink tests were never hand-made), and the two FrameLink files
-and their src join the sources. No tier, conftest, marker or shared support module changes; this map and the
-inventory are unchanged. The two files ran with the GIL off (41 passed); nothing else was run. Corrected the
-same day after the owner's decision that FrameLink's cleanup deletes `_lock` again, FrameLinkContract keeping its
-lock as the documented exception: the stand-in invariant names the contract's tests only, and its citation of the
-link file's removed D1 test (364-384) became a note; both files ran again with the GIL off (40 passed).
-
-2026-11-08 the follow-up (no notch from this pass; documentation only; GitHub #272): one shared support module is
-catalogued, `tests/_one_active_spell_per_address_support.py` (`AddressShape`, `AddressWorld`; 0.2.8279-0.2.8280),
-and with it the evidence, a responsibility, the C2 overview, a data flow, an operational invariant (an address
-test runs once per shape) and its record in this map. Two more invariants: the thirteen enum modules of the
-0.2.8277 conversion, catalogued in `tests_components`, and a waiting consumer checked against its late twin, with
-preconditions that raise RuntimeError so a strict xfail cannot absorb a broken world. The singleton re-boot
-invariant is qualified in place - an AST scan finds 28 fixtures that reset Aether at teardown without booting a
-new one, two of them read in full - and the question is under `## Unknowns`. KNOWN GAPS HELD, under Failure Modes
-and Error Paths, names the class-lookup module's five strict xfails on GitHub #210. This map gains 15 records (74
-paths, 59 before: the thirteen enum modules, the CLEANED module and the support module), every one in the core
-set of `tests_components`, 354 paths after its own pass. The inventory is unchanged (unit 557 `.py`, 554 of them
-`test_*.py`; component 179, 177; integration 196, 189; 920 test modules). No tier, conftest or declared marker
-changes; nothing was run.
-
-2026-11-08 the refused-save tests, the cleanup-recheck handshake and today's test files (no notch from this
-pass; tests and documentation): one shared support module joins the suite, `tests/_cleanup_recheck_support.py`
-(`CleanupRecheckLock`, `CleanupRecheckHandshake`; GitHub #269), and with it the evidence, the responsibilities,
-the C2 overview, a data flow, an operational invariant (a cleanup's inner recheck is proven by two real callers
-whose order events fix), the HANDSHAKE FAILURE entry under Failure Modes and Error Paths and this map (59
-paths; the paragraph read 40 although the string-enum records had made 58). A second invariant records how the
-0.2.8266 refused-save tests fail a save - at the operating-system boundary, under the test's own cache folder -
-and that the Windows-only held-bundle module is the only test module skipped by platform; TREE ARTIFACTS names
-where the refused-save component tests and the held-bundle meld test write their bundles, and the architecture
-summary says the architecture_and_design tree now also checks the two lifetime design pages against the live
-`Existence` enum. The KNOWN RACE CLOSED evidence into the notch-revalidation file is remapped (713-740; it read
-633-660) after the 0.2.8278 lane inserted a case above the race test. The inventory is recounted (unit 557
-`.py`, 554 of them `test_*.py`; component 179, 177; integration 196, 189; 920 test modules in the three tiers):
-today's lanes add three test modules, catalogued in `tests_components`, and the rest of the rise from 880 comes
-from other lanes, 22 of whose modules no `tests_components` cluster lists yet. No tier, conftest or declared
-marker changes, and every extent in this map matches disk.
-
-String-backed enum verification now covers old pickles, native family boundaries, real cached
-records, binding/graft and scope-key contention. The selected 832-test run is bounded; whole-suite
-coverage and unobserved external serializers are not established by it.
-
-2026-11-01 native-name verification (0.2.8276; value assertions updated for 0.2.8277): enum
-cases pin names, order, current values, historical inputs and native case/family input; helper cases isolate cache behavior and foreign
-StrEnum refusal. Real cached-state cases own normal reset/reboot and temporary filesystem custody,
-record actual lifecycle acts and use public reload/load for both drivers. They assert terminal
-shortfalls and zero rebuilds, with live-state and major-admission controls. The three mapped test
-surfaces and their measured ranges are current; earlier unrelated unknowns and history remain.
-
-2026-10-25 a store files each binding's objects apart (0.2.8274;
-STORY-2026-10-25-creations_store_slots_by_binding, on the owner's go): a new operational invariant says a test
-reads a Creations store by the binding's store key and counts a spell over its shelf - the 28 modules that read a
-store or stub a spell name the key now - and the strict-xfail entry under Failure Modes and Error Paths is gone:
-the two defect tests of `test_conduit_component_rebind_while_old_objects_are_alive.py` pass, so their markers came
-off, this lane landing the store requirement of STORY-2026-10-18-revalidate_on_binding_change (its binding-change
-verb stays parked). The inventory is recounted (unit 525 `.py`, 522 of them `test_*.py`; component 176, 174;
-integration 189, 182; 878 test modules in the three tiers): this lane adds three unit modules and one component
-module, catalogued in `tests_components`, and the count takes in D-20's integration module, landed at 0.2.8272.
-No tier, conftest, declared marker or shared support module changes, and no extent in this map moves.
-
-2026-10-25 every version of a SpellIndex is bound the way its first version was (0.2.8273): a new operational
-invariant says the suite stages every version at its index's binding - 36 modules across the three tiers were
-rewritten so, distinct classes bound under one category or Protocol and binding name - and that the refusals are
-pinned by ValueError naming both bindings, a notch's by RuntimeError naming the holder. The inventory is recounted
-(unit 522 `.py`, 519 of them `test_*.py`; component 175, 173; integration 188, 181; 873 test modules in the three
-tiers): this lane adds two unit modules, one component and one integration module, catalogued in
-`tests_components`, and five untracked modules of lanes in progress are left out. The xfail evidence into the
-notch-revalidation file is remapped (633-682; it read 626-675) and `pyproject.toml` is remeasured in this map
-(248). No tier, conftest, declared marker or shared support module changes.
-
-2026-10-25 a rebind while the removed definition's objects are alive (no notch; tests and documentation only): the
-inventory is recounted (unit 520 `.py`, 517 of them `test_*.py`; component 174, 172; integration 187, 180; 869 test
-modules in the three tiers) - this lane adds one component module, catalogued in `tests_components`, whose two
-defect tests hold S3's gap as strict xfails, named under Failure Modes and Error Paths beside the meld-vs-notch
-race. No tier, conftest, declared marker or shared support module changes.
-
-2026-10-25 the release's provenance (no notch; CI, tests and documentation only): `python-publish.yml` uploads to
-PyPI by Trusted Publishing and `Release / provenance` verifies every released file's attestation after the upload,
-so the CI/CD bullets say so and name the release's provenance script; the github_workflows conftest gains a loader
-fixture, so its extent is remeasured (85) in the boot sequence and the core map; the inventory is recounted (unit
-520 `.py`, 517 of them `test_*.py`; component 173, 171; integration 187, 180; 868 test modules in the three tiers) -
-this lane adds one unit module, catalogued in `tests_components`, and the count also takes in two modules of
-another lane. No tier, declared marker or shared support module changes.
-
-2026-10-25 the candidate's provenance (no notch; CI, tests and documentation only): the release candidate uploads
-to TestPyPI by Trusted Publishing and `RC / provenance` verifies every uploaded file's attestation before the
-probes, so the CI/CD bullets say so and name the provenance script and the contract test's standard-library rule;
-the github_workflows conftest gains a loader fixture, so its extent is remeasured (79) in the boot sequence and the
-core map; the inventory is recounted (unit 519 `.py`, 516 of them `test_*.py`; integration 186, 179; 865 test
-modules in the three tiers) - this lane adds one unit module, catalogued in `tests_components`, and the count also
-takes in another lane's integration module. No tier, declared marker or shared support module changes.
-
-2026-10-24 a `many` belongs to the scope that built it (0.2.8267): the inventory is recounted from disk (unit 518
-`.py`, 515 of them `test_*.py`; component 172, 170; integration 185, 178; 863 test modules in the three tiers) - the
-lane deletes four modules (the 0.2.8235 and 0.2.8238 feature tests, one of them a unit test of the removed holder
-record) and adds three for the new contract, catalogued in `tests_components`; the count also takes in the two
-0.2.8266 regression modules. No tier, conftest, declared marker or shared support module changes, and no extent in
-this map moves.
-
-2026-10-24 Python 3.14.9, 3.15.0 and 3.15.1 cells; publication without a test rerun (no notch; CI and
-documentation only): the test manifests add three releases (36 cells) and pin Melder's runtime dependency (pip)
-beside the test group, the 3.15 pair building PyYAML from its sdist; `python-publish.yml` no longer runs the
-runtime tests again, so the CI/CD bullet says what it checks and the matrix bullet what a manifest pins. The C1
-extent of `test-runtime.yml` is remeasured (175: its release-event coverage override went with that run). No
-tier, conftest, declared marker or shared support module changes.
-
-2026-10-19 cluster admission (0.2.8265): the operational invariants identify the deterministic thread
-coordination used by the cluster race checks and the separate callback observers. The test component
-map carries their measured files and contracts; the CI module counts and runner are unchanged.
-
-2026-10-19 staging keeps the active signature (0.2.8263): the inventory is recounted from disk (component 171
-`.py`, 169 of them `test_*.py`; 861 test modules in the three tiers) - the lane adds one component module (staging,
-an index move back and a lone parked disposal keep the active spell's signature), catalogued in `tests_components`.
-No tier, conftest, declared marker or shared support module changes, and no extent in this map moves.
-
-2026-10-19 a refused notch moves nothing (0.2.8262): the inventory is unchanged (unit 517 `.py`, 514 of them
-`test_*.py`; integration 185, 178; 860 test modules in the three tiers) - the lane's two modules, the refused
-notch's integration module and the validation error's preface unit module, were on disk and counted before this
-landing and are catalogued in `tests_components` now. No tier, conftest, declared marker or shared support
-module changes, and no extent in this map moves.
-
-2026-10-19 cleanup releases the contracts (0.2.8261): the inventory is recounted from disk (component 170
-`.py`, 168 of them `test_*.py`; integration 185, 178; 860 test modules in the three tiers) - the lane
-adds one component module (the contracts-first order of a disposal) and one integration module (a disposed
-version leaving every contract), catalogued in `tests_components`. No tier, conftest, declared marker or
-shared support module changes, and no extent in this map moves.
-
-2026-10-19 a Book's teardown retires its parked versions (0.2.8260): the inventory is recounted from disk
-(integration 184 `.py`, 177 of them `test_*.py`; 858 test modules in the three tiers) - the lane adds one
-integration module (a Book's teardown retiring its parked versions), catalogued in `tests_components`. No tier,
-conftest, declared marker or shared support module changes, and no extent in this map moves.
-
-2026-10-19 the minted index is registered (0.2.8259): the inventory is recounted from disk (unit 517 `.py`,
-component 169, integration 183; 857 test modules in the three tiers) - the lane adds one integration module (a
-version moved into an index of its own, known to its frame), catalogued in `tests_components`, and changes one unit
-module (the residency join's frame doubles). No tier, conftest, declared marker or shared support module changes,
-and no extent in this map moves.
-
-2026-10-18 spell identity is the code (0.2.8257-0.2.8258): the inventory is recounted from disk (unit 517 `.py`,
-component 169, integration 183, mocks 44, experimentation 204; 857 test modules in the three tiers) - the lane adds
-four unit modules (the digest's, the libraries', the manifest's and the crystal's binding hash) and one component
-module (spell identity over real wiring), catalogued in `tests_components`, and the integration count takes in the
-red-test module of STORY-2026-10-17-minted_index_missing_from_frame_registry
-(`test_separated_version_is_known_to_its_frame_integration.py`), which fails on purpose until that story lands. One
-shared support module joins the suite, `tests/_spell_identity_test_support.py` (`version_of`), and with it the
-evidence, the responsibilities, the C2 overview, a new operational invariant (one object is one spell in the suite
-too) and this map (37 paths). The xfail evidence into the notch-revalidation file is remapped to the marker's
-decorator and body (626-675); every range in this map was checked against disk (re-stamped: none). No tier, conftest
-or declared marker changes.
-
-2026-10-18 direct cleanup refusal (0.2.8256): the inventory is recounted from disk (unit 513 `.py`, component
-168, integration 182, mocks 44, experimentation 204; 851 test modules in the three tiers) - the lane adds one
-integration module (the three cleanup doors refusing an index's active version while parked versions remain),
-catalogued in `tests_components`. The count also takes in the two red-test modules written for the held
-STORY-2026-10-17-failed_notch_keeps_switch_without_borrowers (one unit, one integration), whose 18 tests
-fail on purpose until that story lands and catalogues them. No tier, conftest, declared marker or shared
-support module changes, and no extent in this map moves.
-
-2026-10-18 managed settings leave the spell_id (0.2.8254): the inventory is recounted from disk (unit 512 `.py`,
-component 168, integration 180, mocks 44, experimentation 204; 848 test modules in the three tiers) - the lane adds
-one integration module (a managed spell's settings outside its spell_id), catalogued in `tests_components`, and a
-ninth-thread rebind case to the managed pool's stress file after its other cases, so the worker-hang guard's evidence
-under `## Failure Modes and Error Paths` (`_run_threads`, 94-124) does not move. No tier, conftest, declared marker or
-shared support module changes, and no extent in this map moves.
-
-2026-10-17 lookup by spell_id is exact (0.2.8253): the inventory is recounted from disk (unit 512 `.py`,
-component 168, integration 179, mocks 44, experimentation 204; 847 test modules in the three tiers) - the lane
-adds one unit module (the Rift rooms' lookups by spell_id over doubles) and two integration modules (a lender
-and borrower world; a capability room) and renames one component module, catalogued in `tests_components`.
-Its codemod renamed the lookups in 82 test files and rewrote a comment in the notch-revalidation module as two
-lines, so the race test's evidence under `## Failure Modes and Error Paths` moves one line (624-673). No tier,
-conftest, declared marker or shared support module changes, and no extent in this map moves.
-
-2026-10-16 contract recheck on notch (0.2.8250): the inventory is recounted from disk (unit 511 `.py`,
-component 168, integration 177, mocks 44, experimentation 204; 844 test modules in the three tiers) - the lane
-adds one unit module (the registry's downstream walk) and one integration module (contract consumers and
-dependents following a provider change), catalogued in `tests_components`. `## Failure Modes and Error Paths`
-gains the known meld-vs-notch race, held as a non-strict xfail in that integration module. No tier, conftest,
-declared marker or shared support module changes, and no extent in this map moves.
-
-2026-10-16 public notch target (0.2.8249): the inventory is recounted from disk (unit 510 `.py`, component 168,
-integration 176, mocks 44, experimentation 204; 842 test modules in the three tiers) - the lane adds two unit and
-two integration modules (the notch target, then on the owner's extension the index moves by spell_id),
-catalogued in `tests_components`. No tier, conftest, marker or shared support module changes, and no extent in
-this map moves.
-
-2026-10-16 parked versions wired at conjure (0.2.8248): the inventory is recounted from disk (unit 508 `.py`,
-component 168, integration 174, mocks 44, experimentation 204; 838 test modules in the three tiers) - the lane
-adds one unit and one integration module, catalogued in `tests_components`. No tier, conftest, marker or shared
-support module changes, and no extent in this map moves.
-
-2026-10-16 non-resolvable definitions (0.2.8247): the inventory is recounted from disk (unit 507 `.py`,
-component 168, integration 173, mocks 44, experimentation 204; 836 test modules in the three tiers) - the lane
-adds two unit modules and one component module, catalogued in `tests_components`. No tier, conftest, marker or
-shared support module changes, and no extent in this map moves.
-
-2026-10-15 managed spells (no notch here; the lane landed 0.2.8241-0.2.8246): the inventory is recounted from
-disk (unit 505 `.py`, component 167, integration 173, mocks 44, experimentation 204; 833 test modules in the
-three tiers); the two stale code-map extents, both stale since earlier lanes (`test_nexus.py` 6374,
-`test_command_system_direct.py` 477), are remeasured and every other extent matched disk; and the code-map header
-no longer calls this map the union of `tests_components`' key files - it is the 36 surfaces this document names.
-Failure Modes gains the worker-hang guard of the unit tier's two managed stress files. The lane adds no tier,
-conftest, marker or shared support module; its 28 test files are catalogued in `tests_components`.
-
-2026-10-06 speed tests beside CI (no notch; CI and documentation only): `### CI/CD Pipeline` names a fourth entry
-workflow, `speed-tests.yml`, which runs the three speed tests on dev-to-preprod pull requests beside `ci.yml`. They
-are no longer CI jobs, so neither `CI / merge-ready` nor the CI run that later promotions reuse waits for them.
-
-2026-10-05 CI/CD guide (no notch): `### CI/CD Pipeline` under the system boundary points at `.github/ci_cd/`,
-the agent guide to every workflow, script, ruleset and Python manifest, and sketches the three entry workflows.
-
-2026-10-05 manifest-driven CI (no notch; CI and documentation only): each CI cell's Python release and test
-dependencies come from a manifest in `.github/python/tests/` (3.14.0 through 3.14.8); discovery reads no
-network catalog and cells install exactly their manifest's pins with `uv pip install --no-deps`. The CI
-entrypoint, the qualification flow and the C1 extent of `test-runtime.yml` follow; the per-run matrix
-unknown is resolved.
-
-2026-10-04 cache suffix (0.2.8223): cache tests now leave `.meldercache` bundles in the tree; `.gitignore`
-ignores them and still ignores legacy `.melc` files. A unit regression shows a legacy bundle is never read.
-
-2026-09-30 (root configuration guards pass): three code-map extents remeasured by the verification
-recipe - `pyproject.toml` 246, `test_nexus.py` 6377 (two setup rows now deactivate the live Nexus first) and
-`test_command_system_direct.py` 483. No architecture change.
-
-REFRESHED 2026-09-26 (first update since 2026-06-13 besides the August
-recomposition). CI now lives in the repository: one free-threaded pytest process per
-OS/Python cell over the three tiers, with `tests/experimentation/` collected only
-locally. Added the fourth conftest (CI scripts), the singleton-reset rule that a
-reset boots nothing (and the SINGLETON VOID failure it prevents), the
-concurrent-writer stand-in pattern for race regressions, the in-tree cache
-artifacts, and recounted the inventory. The index commands were moved out of
-`## Indexing` to the documentation tooling (portability rule). C1 ranges remeasured.
-Open: the per-run CI matrix, and six tracked `bundle.json` leftovers under
-tests/unit/melder/utilities/ that no test references. Same-day follow-up, found
-while refreshing `tests_components`: twelve cache tests write cwd-relative
-directories (not nine), the "never reach a commit" claim now covers only `.melc`
-files, the 140 tracked case packages under tests/experimentation/ and the opt-in
-profiling tree are recorded, and a pointer at an authoring skill was removed.
-
-RECOMPOSED 2026-08-02 to the Required Section Contract - which is
-`src_architecture.md`'s contract name for name, because the pair must stay
-navigable by the same query.
-
-- Five sections RENAMED to contract names (`C4 Architecture Summary` ->
-  `Architecture Summary (C4)`, `External Interfaces and Entry Points` ->
-  `System Boundary and External Interfaces`, `Data Flows and Lifecycle` ->
-  `Data Flows and Sequences`, `Invariants and Guarantees` ->
-  `Operational Invariants`, `C1 Code Map (Key Paths)` ->
-  `C1 Code Map (Core Only)`).
-- Four sections ADDED because they did not exist: `## Indexing`,
-  `## System Context (C4)`, `## Boot and Configuration Sequence`,
-  `## Failure Modes and Error Paths`.
-- `## C1 Code Map (Core Only)` REBUILT: 30 entries, each with path, range, LOC
-  and `verified_at` measured from disk. The previous version was a bare path
-  list with no ranges at all, and it contained a DIRECTORY entry
-  (`tests/mocks/spellbook/`) which carries no evidence and cannot be
-  remeasured; it was expanded into its constituent files.
-- ONE FALSE "VERIFIED" CLAIM CORRECTED. The runner section listed
-  `norecursedirs` as excluding `codex`, `codex_agent_2` and `codex_agent_3`
-  under the heading "Verified test-runner configuration". None of those three
-  appears in `pyproject.toml`. The real list is now recorded, and the two
-  declared markers (`integration`, `component`) were undocumented entirely.
-- `## Table of Contents` and `## Documentation Quality Standard` MOVED, NOT
-  DELETED, to the recomposition patch lane, each superseded by a named
-  authority. Until re-absorbed they live in neither canonical document.
-The test system is now mapped as a real three-tier pytest suite with shared
-runtime reset, shared matrix fixtures, and dedicated static/capability AR
-integration harnesses. The next highest-value doc gap is deeper per-component
-coverage inside `tests_components.md` and any external CI/sharding
-documentation.
+- the three DevOps modules read whole and their tests counted from the syntax tree, not run by this pass; the room
+  commands, the room-owned DevOps system and the conduit's private methods they pin read in src; every tier
+  recounted from disk (2026-12-17, GitHub #380, 0.2.8338)
+- `tests/unit/melder/aether/test_rift_devops_system.py`
+- `tests/unit/melder/aether/test_command_system_devops_commands.py`
+- `tests/component/melder/aether/test_rift_devops_commands_component.py`
+- `src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py`
+- the diff of the four changed modules read against HEAD and their tests counted from the syntax tree, not run by
+  this pass; the room lists and the owed-check summaries they pin read in src; no module added or removed (2026-12-17,
+  GitHub #380, 0.2.8339)
+- `tests/unit/melder/aether/test_command_system_devops_commands.py`
+- `tests/component/melder/aether/test_rift_devops_commands_component.py`
+- `src/melder/nexus/rift/command_system/capability_command_system.py`

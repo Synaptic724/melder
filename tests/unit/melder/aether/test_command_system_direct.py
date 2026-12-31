@@ -11,6 +11,7 @@ from melder.nexus.rift.command_system.command_system import (
 from melder.nexus.rift.rift_space.memory_system.rift_memory_system import (
     RiftMemorySystem,
 )
+from tests.mocks.nexus.room_doubles import FrameDescriptorDouble, answer_one_record_checks
 
 
 def _make_conduit_record(
@@ -20,6 +21,7 @@ def _make_conduit_record(
     return SimpleNamespace(
         conduit_id=conduit_id,
         payload=SimpleNamespace(conduit_name=conduit_name),
+        cleaned=False,
     )
 
 
@@ -37,27 +39,23 @@ def _make_spell_record(
         spell_index_id=spell_index_id,
         spell_name="OpsSpell",
         binding_name="ops_spell",
+        cleaned=False,
     )
 
 
-def _make_descriptor() -> object:
-    return SimpleNamespace(
-        frame_overview=SimpleNamespace(frame_name="ops"),
-        frame_handle=None,
-        conduit_records_by_id={},
-        spell_records_by_key={},
-    )
+def _make_descriptor() -> FrameDescriptorDouble:
+    return FrameDescriptorDouble(frame_overview=SimpleNamespace(frame_name="ops"))
 
 
 class _Viewer:
     def __init__(self) -> None:
         self.default_view_frame_name = "ops"
         self.descriptor = _make_descriptor()
-        self.compiled_access_surface = SimpleNamespace(
+        self.compiled_access_surface = answer_one_record_checks(SimpleNamespace(
             command_frame_enabled=True,
             enabled_conduit_ids=tuple(),
             enabled_spell_index_ids=tuple(),
-        )
+        ))
         self.frame_links = []
 
     def execute_method(self, method_name: str, *, frame_name: str = None):

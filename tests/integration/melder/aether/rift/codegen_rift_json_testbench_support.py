@@ -177,13 +177,7 @@ class CodegenRiftJsonBench:
         container = self.nexus._frame_acl_manager._get_required_frame_acl_container(
             frame_name
         )
-        contract_name = (
-            frame_name
-            if frame_name in self.rift.list_assigned_frame_names()
-            else "default"
-        )
         builder = container.frame_acl_builder.begin_codegen_change(
-            contract_name=contract_name,
             reason="codegen_json_bench",
         )
         builder.use_profile(profile_name)

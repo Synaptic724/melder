@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, Dict, List, Optional, Set, Tuple
+from typing import TYPE_CHECKING, Dict, Iterator, List, Optional, Set, Tuple
 
 if TYPE_CHECKING:
     from melder.aether.spellbook.spellbook import Spellbook
@@ -195,7 +195,9 @@ class BindingResolutionCycleStrategy(SpellValidationStrategy):
             - The result is treated as immutable by all consumers; pass-cache
               reuse depends on that.
             - Consults durable Phase-3 topology when present to exclude required
-              supplied and unresolved inputs. Before topology exists, declaration-only analysis
+              supplied and unresolved inputs, and lists that gathered nothing: the edges go by
+              name, and an empty list may name a class that Phase 3 left out as another one of
+              the same name (GitHub #408). Before topology exists, declaration-only analysis
               remains available; non-resolvable constructors never contribute edges.
         Args:
             spellbook: Owning Spellbook whose local pool should be modeled.
@@ -217,36 +219,39 @@ class BindingResolutionCycleStrategy(SpellValidationStrategy):
             if not spell_instance.resolvable:
                 continue
 
-            requirements = spell_instance.requirements
-            if requirements is None:
-                continue
-            if requirements.cleaned:
-                continue
-            try:
-                parameters = requirements.parameters
-            except RuntimeError:
-                continue
+            # The pool holds borrowed spells too, whose Books free these when their own compiles end (#624).
+            with spell_instance._compiler_artifact.reading_requirements() as requirements:
+                if requirements is None:
+                    continue
+                if requirements.cleaned:
+                    continue
+                try:
+                    parameters = requirements.parameters
+                except RuntimeError:
+                    continue
 
-            spell_key = spell_instance.key
-            topology = spell_instance._spell_system_states.get_local_topology(spell_instance.spell_index)
-            adjacency: Optional[Set[Tuple[str, str]]] = None
-            for param in parameters:
-                if topology is not None and any(
-                        socket.socket_kind is SocketKind.OVERRIDE_REQUIRED
-                        or socket.socket_kind is SocketKind.UNRESOLVED_INPUT
-                        or socket.socket_kind is SocketKind.AMBIGUOUS_INPUT
-                        for socket in topology.get_sockets_for_param(param.name)
-                ):
-                    continue
-                target_key = self._binding_key_for_requirement(param)
-                if target_key is None:
-                    continue
-                if adjacency is None:
-                    adjacency = binding_graph.get(spell_key)
+                spell_key = spell_instance.key
+                topology = spell_instance._spell_system_states.get_local_topology(spell_instance.spell_index)
+                adjacency: Optional[Set[Tuple[str, str]]] = None
+                for param in parameters:
+                    if topology is not None and any(
+                            socket.socket_kind is SocketKind.OVERRIDE_REQUIRED
+                            or socket.socket_kind is SocketKind.UNRESOLVED_INPUT
+                            or socket.socket_kind is SocketKind.AMBIGUOUS_INPUT
+                            or (socket.socket_kind is SocketKind.NORMAL and socket.is_collection
+                                and not socket.target_spell_ids)
+                            for socket in topology.get_sockets_for_param(param.name)
+                    ):
+                        continue
+                    target_key = self._binding_key_for_requirement(param)
+                    if target_key is None:
+                        continue
                     if adjacency is None:
-                        adjacency = set()
-                        binding_graph[spell_key] = adjacency
-                adjacency.add(target_key)
+                        adjacency = binding_graph.get(spell_key)
+                        if adjacency is None:
+                            adjacency = set()
+                            binding_graph[spell_key] = adjacency
+                    adjacency.add(target_key)
 
         return binding_graph
 
@@ -325,33 +330,29 @@ class BindingResolutionCycleStrategy(SpellValidationStrategy):
         cycles: List[List[Tuple[str, str]]] = []
         seen_cycles: Set[Tuple[Tuple[str, str], ...]] = set()
 
-        def _walk(node_key: Tuple[str, str]) -> None:
-            if cancel_event is not None and cancel_event.is_set:
-                cancel_event.throw_if_set()
+        # A stack of its own, so a chain of any length is walked without recursion (GitHub #574). The first
+        # entry of `pending` holds the root; each entry above it holds the neighbors of one key of `stack`.
+        pending: List[Iterator[Tuple[str, str]]] = [iter((root_key,))]
+        while pending:
+            for node_key in pending[-1]:
+                if cancel_event is not None and cancel_event.is_set:
+                    cancel_event.throw_if_set()
 
-            if node_key in stack_index:
-                start = stack_index[node_key]
-                cycle = stack[start:] + [node_key]
-                normalized = self._normalize_cycle(cycle)
-                if normalized not in seen_cycles:
-                    seen_cycles.add(normalized)
-                    cycles.append(list(normalized))
-                return
-
-            if node_key in visited:
-                return
-
-            visited.add(node_key)
-            stack_index[node_key] = len(stack)
-            stack.append(node_key)
-
-            for neighbor in graph.get(node_key, ()):
-                _walk(neighbor)
-
-            stack.pop()
-            stack_index.pop(node_key, None)
-
-        _walk(root_key)
+                if node_key in stack_index:
+                    normalized = self._normalize_cycle(stack[stack_index[node_key]:] + [node_key])
+                    if normalized not in seen_cycles:
+                        seen_cycles.add(normalized)
+                        cycles.append(list(normalized))
+                elif node_key not in visited:
+                    visited.add(node_key)
+                    stack_index[node_key] = len(stack)
+                    stack.append(node_key)
+                    pending.append(iter(graph.get(node_key, ())))
+                    break
+            else:
+                pending.pop()
+                if pending:
+                    stack_index.pop(stack.pop(), None)
         return cycles
 
     def _normalize_cycle(

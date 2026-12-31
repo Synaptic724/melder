@@ -70,8 +70,9 @@ class FrameACLContainer(Cleanable):
         storage is separate family chains. The three families may legitimately
         hold divergent named contracts, and treating same-name selection as the
         storage model would collapse that freedom.
-        The Rift frame-link path chooses NOT to use it, pinning a fixed
-        same-name selection per attached frame. Both facts hold at once: storage
+        The Rift frame-link path chooses NOT to use it: every room reads the set
+        `default`, in all three families (0.2.8367, GitHub #423; until then a copy
+        of it under the frame's name). Both facts hold at once: storage
         permits divergence, and the Rift attachment path deliberately forgoes it
         so a Rift's effective permissions stay comprehensible.
         Keeping the builder as a stable object-singleton inside the container is
@@ -453,7 +454,11 @@ class FrameACLContainer(Cleanable):
 
         Raises:
             TypeError: If `configuration` is not a FrameACLConfiguration.
-            ValueError: If it targets another frame or is not locked.
+            ValueError: If it targets another frame, is not locked, or the name is
+                taken. Also if `contract_name` is the frame's own name: until
+                0.2.8367 the rooms read such a set, and now they read `default`, so
+                its rules would count for no room, without a word (GitHub #423).
+                It stays refused until a Rift can choose its set (#427).
         """
         self.check_cleaned()
         if not isinstance(configuration, FrameACLConfiguration):
@@ -470,6 +475,12 @@ class FrameACLContainer(Cleanable):
         if not configuration.locked:
             raise ValueError(
                 "Named ACL configuration must be locked before registration."
+            )
+        if contract_name == self._frame_name:
+            raise ValueError(
+                "An ACL contract can't have the name of its frame, '{0}': rooms read 'default', so its rules would "
+                "count for no room. Change 'default' instead, which is what a change without a contract_name does, "
+                "or give this contract another name.".format(self._frame_name)
             )
         self._register_family_configuration(
             "view",
@@ -1248,6 +1259,36 @@ class FrameACLContainer(Cleanable):
             )
             return configuration
 
+    def holds_configuration(
+            self,
+            family_name: str,
+            contract_name: str,
+            configuration_id: str,
+    ) -> bool:
+        """
+        Return whether one named chain holds a revision.
+
+        Purpose:
+            Tells `FrameACLBuilder` whether its draft is in use, also after an
+            insert that raised late (0.2.8367, GitHub #424).
+
+        Args:
+            family_name:
+                ACL family name.
+            contract_name:
+                Named contract inside that family.
+            configuration_id:
+                Revision id to look for.
+
+        Returns:
+            bool: True when the chain owns that revision.
+
+        Raises:
+            KeyError: If the family has no contract of that name.
+            ValueError: If the family is unknown or the name is empty.
+        """
+        return self._get_required_family_chain(family_name, contract_name).has_configuration(configuration_id)
+
     def _get_family_registry(
             self,
             family_name: str,
@@ -1287,6 +1328,11 @@ class FrameACLContainer(Cleanable):
 
         Returns:
             FrameACLConfigurationChain: Required family chain.
+
+        Raises:
+            KeyError: If the family has no contract of that name. The message
+                names the ones it has, and says which one the rooms read.
+            ValueError: If the family is unknown or the name is empty.
         """
         if not contract_name:
             raise ValueError("contract_name cannot be empty.")
@@ -1296,10 +1342,12 @@ class FrameACLContainer(Cleanable):
                 return registry[contract_name]
             except KeyError as exc:
                 raise KeyError(
-                    "No ACL {0} contract named '{1}' is registered for frame '{2}'.".format(
+                    "No ACL {0} contract named '{1}' is registered for frame '{2}'. There is: {3}. "
+                    "Rooms read 'default', so a change that is meant for them leaves contract_name out.".format(
                         family_name,
                         contract_name,
                         self._frame_name,
+                        ", ".join(sorted(registry)),
                     )
                 ) from exc
 
@@ -1333,8 +1381,27 @@ class FrameACLContainer(Cleanable):
         """
         Notify the owning manager/Nexus that this frame ACL state changed.
 
+        Contract:
+            - The change is in use before this runs. When refreshing the open
+              rooms fails, the error says so, and how to refresh them (0.2.8367,
+              GitHub #424); until then the refresh's own error came through, as
+              if nothing had changed.
+
         Returns:
             None.
+
+        Raises:
+            RuntimeError: If the open rooms couldn't be refreshed, such as when a
+                thread stays inside one of them; chained from the cause.
+            Exception: Any other error of the refresh, as it is.
         """
-        if self._change_callback is not None:
+        if self._change_callback is None:
+            return
+        try:
             self._change_callback(self._frame_name)
+        except RuntimeError as error:
+            raise RuntimeError(
+                "The access rules of frame '{0}' have changed, and every new room gets them. Its open rooms can still "
+                "have the old ones, because refreshing them failed: {1} Call refresh_runtime_projections() on each "
+                "open room, from outside its own calls.".format(self._frame_name, error)
+            ) from error

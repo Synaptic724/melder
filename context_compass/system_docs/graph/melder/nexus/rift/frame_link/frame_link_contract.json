@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/rift/frame_link/frame_link_contract.py",
- "source_sha256": "31cff9014c4505b72a8042f234e3ab9cffe3ecdf0e586bc500ffb33ace08c90f",
+ "source_sha256": "e6d0000409084307f96dcfc6cfc87bfd75190ac5a3ed0c99ee95435019c0b7c9",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.rift.frame_link.frame_link_contract": {
@@ -40,12 +40,13 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "be7c3b1beb2c9561889f00548fecfb255163802ee00cb9f35e8891dba7f16376",
+   "span_sha256": "48abce4d9f04a93a68d38daf6e85760da458160417ba5c72bc59039b1a1c509a",
    "role": "Per-frame ACL contract selection for one Rift.",
    "responsibilities": [
     "stores selected view, command, and codegen contract names for one frame",
     "owns the per-frame contract identity for one Rift/frame pair",
-    "tears its state down once under _lock and keeps _lock after cleanup as a documented tombstone, so a second concurrent cleanup returns; get_selected_contract_names, get_selected_contract_name, describe and clone check _cleaned again under _lock and raise the cleaned RuntimeError when a cleanup overtakes them; the contract_id, rift_id, frame_name and metadata properties take no lock (0.2.8288, GitHub #271)"
+    "tears its state down once under _lock and keeps _lock after cleanup as a documented tombstone, so a second concurrent cleanup returns; get_selected_contract_names, get_selected_contract_name, describe and clone check _cleaned again under _lock and raise the cleaned RuntimeError when a cleanup overtakes them; the contract_id, rift_id, frame_name and metadata properties take no lock (0.2.8288, GitHub #271)",
+    "selects the \"default\" access set in all three families; no copy is made (0.2.8367, GitHub #423)"
    ],
    "owns_state": [
     "_frame_name",
@@ -57,7 +58,7 @@
     "refresh",
     "cleanup"
    ],
-   "semantics_authored_against": "be7c3b1beb2c9561889f00548fecfb255163802ee00cb9f35e8891dba7f16376"
+   "semantics_authored_against": "48abce4d9f04a93a68d38daf6e85760da458160417ba5c72bc59039b1a1c509a"
   }
  },
  "edges_out": [

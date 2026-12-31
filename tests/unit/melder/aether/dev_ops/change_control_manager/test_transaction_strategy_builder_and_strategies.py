@@ -371,8 +371,8 @@ def test_bind_transaction_strategy_hooks_do_not_touch_spellbook() -> None:
         metadata={},
     )
 
-    spellbook._prepare_bind_transaction_state.assert_not_called()
-    spellbook._clear_bind_transaction_state.assert_not_called()
+    # No call of any kind: the Book's own bind methods (the window's record since 0.2.8335) included.
+    assert spellbook.mock_calls == []
 
 
 def test_link_transaction_strategy_requires_local_and_peer_participants() -> None:
@@ -1011,9 +1011,9 @@ class _RecordingGateOps:
         """Record a terminal drain request for one root lineage."""
         self.closed.append(root_id)
 
-    def quiesce_conduit_lineage(self, root_id: str) -> None:
-        """Record a park-mode freeze+drain request for one root lineage."""
-        self.quiesced.append(root_id)
+    def quiesce_conduit_lineages(self, root_ids: Iterable[str]) -> None:
+        """Record a park-mode freeze+drain request for the root lineages of one change."""
+        self.quiesced.extend(root_ids)
 
     def enable_conduit_lineage(self, root_id: str) -> None:
         """Record a reopen request for one root lineage."""

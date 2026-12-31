@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/aetheric_frame.py",
- "source_sha256": "224049e2235d05b1b3a673d79acea4601a9b15428d45b1e2b97c7fbeab743633",
+ "source_sha256": "90103edd306aa3acf5abb3fab79d178f8f9072bae1a2a70215ea1483b10be5d8",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.aetheric_frame": {
@@ -19,7 +19,7 @@
    "label": "AethericFrame",
    "kind": "class",
    "file": "src/melder/aether/aetheric_frame/aetheric_frame.py",
-   "lineno": 29,
+   "lineno": 30,
    "bases": [
     "Cleanable"
    ],
@@ -56,11 +56,11 @@
     "update_lookup"
    ],
    "shape": {
-    "method_count": 31,
+    "method_count": 33,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "47ec279e716b5e9fb4a7f31ef384cfbca497046574e1239524c02449e69002dd",
+   "span_sha256": "cc113570bb3d362b49d6adb2dc59b61af853b8ba7d0f36b2dc4bb72a14e173dd",
    "role": "Per-frame runtime container.",
    "responsibilities": [
     "stores frame-local conduits and registries",
@@ -74,7 +74,9 @@
     "holds its uniqueness scope's SpellIdRegistry - the Aether's under process-wide unique spell ids, its own under per-frame ones (_owns_spell_id_registry) - exposes it as spell_id_registry and cleans it only when it owns it (#361, 0.2.8327); keeps its lock after cleanup (0.2.8231)",
     "reads each conjured Book's live id set in one call, so a bind into that Book cannot tear the read (0.2.8231)",
     "fronts its LookupContainer for the Books' binding-signature claims (claim_lookup, update_lookup, the releases, get_lookup), including repoint_lookup, the compare-and-set a notch moves its index's address with (2026-10-25)",
-    "keeps a root's spell-registry entry - its SpellIndex set - from conjure (register_conduit_spells) to the root's teardown (unregister_conduit_spells, whatever the set holds); register_spell_index and unregister_spell_index change one index (#343, 0.2.8318); since 0.2.8327 it keeps no link to the Book's spell ids"
+    "keeps a root's spell-registry entry - its SpellIndex set - from conjure (register_conduit_spells) to the root's teardown (unregister_conduit_spells, whatever the set holds); register_spell_index and unregister_spell_index change one index (#343, 0.2.8318); since 0.2.8327 it keeps no link to the Book's spell ids",
+    "owns the frame's RunningChecks, the count of checks running in the frame, and ends it after its conduits (0.2.8351)",
+    "ends its roots with each borrower before its lender, so what a borrower built is closed while what it uses is open; in a ring one has to be first; a conduit that can't say who borrows from it is logged (_roots_borrowers_first, 0.2.8358, GitHub #403)"
    ],
    "owns_state": [
     "_conduits",
@@ -85,14 +87,15 @@
     "_configuration",
     "_lookup_container",
     "_spell_id_registry",
-    "_owns_spell_id_registry"
+    "_owns_spell_id_registry",
+    "_running_checks"
    ],
    "phases": [
     "init",
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "47ec279e716b5e9fb4a7f31ef384cfbca497046574e1239524c02449e69002dd"
+   "semantics_authored_against": "cc113570bb3d362b49d6adb2dc59b61af853b8ba7d0f36b2dc4bb72a14e173dd"
   }
  },
  "edges_out": [
@@ -113,6 +116,12 @@
   {
    "from": "melder.aether.aetheric_frame.aetheric_frame.AethericFrame",
    "to_label": "LookupContainer",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.aether.aetheric_frame.aetheric_frame.AethericFrame",
+   "to_label": "RunningChecks",
    "relation": "creates",
    "confidence": "candidate"
   },
@@ -176,6 +185,7 @@
   "threading": "threading",
   "TracebackType": "types.TracebackType",
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
+  "List": "typing.List",
   "Optional": "typing.Optional",
   "Set": "typing.Set",
   "Dict": "typing.Dict",
@@ -195,6 +205,7 @@
   "DevOpsManager": "melder.aether.aetheric_frame.dev_ops.dev_ops_manager.DevOpsManager",
   "ConduitState": "melder.aether.conduit.conduit_state.conduit_state.ConduitState",
   "SystemState": "melder.aether.spellbook.configuration.system_state.SystemState",
+  "RunningChecks": "melder.utilities.synchronization.running_checks.RunningChecks",
   "Conduit": "melder.aether.conduit.conduit.Conduit",
   "SpellIndex": "melder.aether.spellbook.bind.spell_index.SpellIndex",
   "SpellbookConfiguration": "melder.aether.spellbook.configuration.spellbook_configuration.SpellbookConfiguration",
@@ -322,6 +333,19 @@
     "cleanup"
    ],
    "strength": "borrowed"
+  },
+  {
+   "from": "melder.aether.aetheric_frame.aetheric_frame.AethericFrame",
+   "to": "melder.utilities.synchronization.running_checks.RunningChecks",
+   "relation": "owns_lifecycle_of",
+   "why": "AethericFrame builds one RunningChecks and cleans it after its conduits.",
+   "cardinality": "one_to_one",
+   "phase": [
+    "init",
+    "runtime",
+    "cleanup"
+   ],
+   "strength": "hard"
   }
  ]
 }

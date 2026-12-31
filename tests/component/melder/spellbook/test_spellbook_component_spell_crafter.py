@@ -213,28 +213,6 @@ def _run_phase_root_blueprints_local(spell: object, conduit_id: str) -> None:
         compiler_system.cleanup()
 
 
-def _run_phase_system_validation(spell: object, conduit_id: str) -> None:
-    """
-    Purpose:
-        Run compiler phase 6 frame-wide through the compiler-system surface.
-    Contract:
-        - Uses the spell-owned Spellbook as the live compiler context.
-        - Cleans the compiler system before returning.
-    Args:
-        spell:
-            Lead/root spell under test.
-        conduit_id:
-            Conduit identifier used for the phase.
-    Returns:
-        None.
-    """
-    compiler_system = SpellCompilerSystem()
-    try:
-        compiler_system.run_phase_system_validation(spell._spellbook, spell, conduit_id)
-    finally:
-        compiler_system.cleanup()
-
-
 def _run_phase_system_validation_local(spell: object, conduit_id: str) -> None:
     """
     Purpose:
@@ -457,6 +435,8 @@ class _SpellValidationSystemStub:
     Contract:
         - validate_spell returns the configured result and records call count.
         - shared-view hooks record invocation for phase orchestration.
+        - cleanup does nothing, so one stub can serve several compiler systems,
+          each of which cleans the validator it owns.
     """
     def __init__(self, result: _ValidationResultStub) -> None:
         """
@@ -474,6 +454,14 @@ class _SpellValidationSystemStub:
         self.call_count = 0
         self.shared_view_prepared = False
         self.shared_view_cleared = False
+
+    def cleanup(self) -> None:
+        """
+        Purpose:
+            Accept the compiler system's teardown of its validator.
+        Returns:
+            None.
+        """
 
     def validate_spell(
         self,

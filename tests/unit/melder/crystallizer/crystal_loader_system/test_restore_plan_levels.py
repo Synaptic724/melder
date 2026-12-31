@@ -47,9 +47,10 @@ def test_full_world_compiles_to_the_expected_dependency_levels():
     Contract:
         - Level 0: dependency-free roots (frame, nexus) in ascending id.
         - Level 1: both books (each depends on the frame).
-        - Level 2: cluster + link (each depends on the member/endpoint
-          books), ascending id.
-        - Level 3: contract (depends on its link node).
+        - Level 2: link (depends on the endpoint books).
+        - Level 3: cluster (depends on the member books and on their links,
+          over which it lends, #599) + contract (depends on its link node),
+          ascending id.
     Returns:
         None.
     Raises:
@@ -75,8 +76,8 @@ def test_full_world_compiles_to_the_expected_dependency_levels():
         assert levels == [
             [("frame", "default"), ("nexus", None)],
             [("book", "bookA"), ("book", "bookB")],
-            [("cluster", "clu1"), ("link", ("condA", "condB"))],
-            [("contract", "ctrX")],
+            [("link", ("condA", "condB"))],
+            [("cluster", "clu1"), ("contract", "ctrX")],
         ]
     finally:
         engine.cleanup()

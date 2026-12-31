@@ -1,3 +1,4 @@
+import sys
 from typing import Dict, Optional
 
 import pytest
@@ -677,3 +678,35 @@ def test_validate_keeps_the_member_wording_for_a_self_loop_member() -> None:
 
     assert issues[0].message.startswith("Spell 'Node' is part of a dependency cycle: 'Node' -> 'Node'.")
     assert "cannot be built" not in issues[0].message
+
+
+def test_a_cycle_longer_than_the_recursion_limit_allows_is_reported() -> None:
+    """A long cycle is one issue that names the whole path, not a RecursionError (#574)."""
+    spells = [_SpellStub(spell_id=f"s{index}", dependencies=[f"s{(index + 1) % 600}"]) for index in range(600)]
+    issues: list[SpellValidationIssue] = []
+    context = _make_context(spell=spells[0], spellbook=_SpellbookStub(spells), issues=issues)
+    previous = sys.getrecursionlimit()
+    sys.setrecursionlimit(400)
+    try:
+        CircularDependencyStrategy().validate(context)
+    finally:
+        sys.setrecursionlimit(previous)
+
+    assert [issue.code for issue in issues] == ["CIRCULAR_DEPENDENCY"]
+    assert issues[0].details["cycle"] == [f"s{index}" for index in range(600)] + ["s0"]
+
+
+def test_the_cycle_behind_the_first_dependency_is_the_one_reported() -> None:
+    """Dependencies are walked depth first in their order, so the first branch's cycle is named."""
+    spells = [
+        _SpellStub(spell_id="root", dependencies=["left", "right"]),
+        _SpellStub(spell_id="left", dependencies=["left_two"]),
+        _SpellStub(spell_id="left_two", dependencies=["left"]),
+        _SpellStub(spell_id="right", dependencies=["right"]),
+    ]
+    issues: list[SpellValidationIssue] = []
+    context = _make_context(spell=spells[0], spellbook=_SpellbookStub(spells), issues=issues)
+
+    CircularDependencyStrategy().validate(context)
+
+    assert [issue.details["cycle"] for issue in issues] == [["left", "left_two", "left"]]

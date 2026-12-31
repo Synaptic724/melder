@@ -1,0 +1,27 @@
+melder 0.2.8346  Python 3.14.7
+PART 1 - who keeps the blueprints after conjure
+  Unused   keeps the blueprints of None
+  English  keeps the blueprints of None
+  Speaker  keeps the blueprints of None
+  Show     keeps the blueprints of None
+PART 2 - a spell nothing uses is cleaned up, then English is notched to EnglishTwo
+  [Unused bound first, cleaned up]
+    meld 1 of Show: builds a new EnglishTwo
+    meld 2 of Show: builds a new EnglishTwo
+    meld 3 of Show: builds a new EnglishTwo
+    after validate_resolution(): builds a new EnglishTwo
+  [Unused bound last, cleaned up]
+    meld 1 of Show: builds a new EnglishTwo
+    meld 2 of Show: builds a new EnglishTwo
+    meld 3 of Show: builds a new EnglishTwo
+    after validate_resolution(): builds a new EnglishTwo
+  [Unused bound first, left alone]
+    meld 1 of Show: builds a new EnglishTwo
+    meld 2 of Show: builds a new EnglishTwo
+    meld 3 of Show: builds a new EnglishTwo
+    after validate_resolution(): builds a new EnglishTwo
+PART 3 - English, the only provider, is cleaned up
+    after the cleanup: English still bound False; incidents [], Book flag True
+    meld 1 of Show: UnresolvedInputError: [MELD] Execution failed for spell 'Speaker' (7fde4f77327b006e544a460b7; incidents [], Book flag False
+    meld 2 of Show: UnresolvedInputError: [MELD] Execution failed for spell 'Speaker' (7fde4f77327b006e544a460b7; incidents [], Book flag False
+    after validate_resolution(): UnresolvedInputError: [MELD] Execution failed for spell 'Speaker' (7fde4f77327b006e544a460b7

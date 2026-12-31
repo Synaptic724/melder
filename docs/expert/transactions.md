@@ -36,6 +36,20 @@ window is compiled, so another thread's meld of it in the window builds it - the
 window's spells included - without the refusal. Nothing undoes a late bind, so the
 spells it was built from stay registered.
 
+## Cleaning up a spell while other threads work
+
+`cleanup_spell` takes its spell off every list first, and takes it apart afterward. In between it waits for the checks
+that were already running in the frame, on any thread: those of a bind after `conjure`, of a first meld and of a notch.
+A `validate_resolution()` that is running ends before the spell leaves the lists. So no check meets a spell that is half
+gone.
+
+Only the thread that cleans up waits. Binds, melds and checks on the others go on, and a check that begins later is none
+to wait for. The wait is usually a fraction of a millisecond, and as long as the check beside a `validate_resolution()`.
+After ten seconds the cleanup goes on anyway, with a warning in the log.
+
+This orders the checks, and nothing else. It is still up to you that no other thread melds or notches the very spell
+that you clean up.
+
 ## A gate is more than a mutex
 
 Stopping new entrants does not prove existing readers have left. The gate lesson

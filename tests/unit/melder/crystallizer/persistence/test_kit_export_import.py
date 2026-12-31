@@ -1,6 +1,6 @@
 """
 Unit tests for the profile-scoped checkpoint cache (owner ruling: the
-cache IS the transport - profile folders under __crystallizer_cache__,
+cache IS the transport - profile folders under Melder's data folder,
 FIFO file retention without a DB emitter, and reload_profile_from_cache
 as the "import a world" verb). Supersedes the removed kit layer.
 
@@ -10,6 +10,7 @@ the asset system over a borrowed record instead of the old ledger verbs.
 
 Runs only on 3.14t (melder package root import chain).
 """
+import time
 import pytest
 
 from melder.crystallizer.asset_management.asset_management_system import (
@@ -85,15 +86,16 @@ def _cached_ids_for_profile(profile_name):
 def test_flush_stores_checkpoints_under_their_profile_folder(cache_root):
     """
     Contract: cached checkpoints land at
-    __crystallizer_cache__/{profile}/{checkpoint_id}.json - a profile
-    name with checkpoints under it, nothing else.
+    <the folder of all profiles>/{profile}/{checkpoint_id}.json.gz - a
+    profile name with checkpoints under it, nothing else.
     """
     system, assets, emit = _world_with_journal_driver()
     emit()
     checkpoint_id = system.create_checkpoint()
     assets.flush_checkpoint(checkpoint_id)
-    expected = cache_root / "default" / "{0}.json".format(checkpoint_id)
+    expected = cache_root / "default" / "{0}.json.gz".format(checkpoint_id)
     assert expected.is_file()
+    assert [path.name for path in (cache_root / "default").iterdir()] == [expected.name]
     assert _cached_ids_for_profile("default") == [checkpoint_id]
     _teardown(assets, system)
 
@@ -113,6 +115,8 @@ def test_cache_files_follow_the_checkpoint_limit(cache_root):
         checkpoint_id = system.create_checkpoint()
         assets.flush_checkpoint(checkpoint_id)
         flushed_ids.append(checkpoint_id)
+        # Names order by their millisecond; two made in the same one have no order.
+        time.sleep(0.005)
     cached = _cached_ids_for_profile("default")
     assert len(cached) == 2
     assert flushed_ids[0] not in cached
@@ -120,29 +124,29 @@ def test_cache_files_follow_the_checkpoint_limit(cache_root):
     _teardown(assets, system)
 
 
-def test_cache_retention_orders_by_checkpoint_number_not_ulid_name(cache_root):
+def test_cache_retention_orders_by_ulid_name_not_checkpoint_number(cache_root):
     """
-    Regression (owner-run flake, 2026-07-12): two checkpoints sealed
-    within one millisecond share a ULID time component and order by
-    their RANDOM tails, so filename order can invert true creation
-    order and retention would evict the NEWER file. Retention must
-    order by the recorded `checkpoint_number` (monotonic per profile);
-    the filename only breaks ties. Reproduced deterministically here
-    with an inverted name/number pair.
+    Retention goes by the file name, a ULID that begins with the time
+    (owner decision 2026-12-28, 0.2.8353, GitHub #508). From 2026-07-12
+    on it went by the recorded `checkpoint_number`, because two
+    checkpoints from one millisecond don't sort by time. That number
+    starts at 1 again in every process, which is worse: a new process
+    lost its first checkpoints. Which one of two goes first when both
+    are from the same millisecond, as here, doesn't matter.
     """
     import json as _json
 
     profile_directory = cache_root / "default"
     profile_directory.mkdir(parents=True)
-    # OLDER by number, but LARGER by name (the same-ms tail inversion).
-    older_name = "01AAAAAAAAAAAAAAAAAAAAAAAB"
-    newer_name = "01AAAAAAAAAAAAAAAAAAAAAAAA"
-    (profile_directory / f"{older_name}.json").write_text(
-        _json.dumps({"checkpoint_id": older_name, "checkpoint_number": 1}),
+    # LARGER by name, but SMALLER by number: the number doesn't count.
+    larger_name = "01AAAAAAAAAAAAAAAAAAAAAAAB"
+    smaller_name = "01AAAAAAAAAAAAAAAAAAAAAAAA"
+    (profile_directory / f"{larger_name}.json").write_text(
+        _json.dumps({"checkpoint_id": larger_name, "checkpoint_number": 1}),
         encoding="utf-8",
     )
-    (profile_directory / f"{newer_name}.json").write_text(
-        _json.dumps({"checkpoint_id": newer_name, "checkpoint_number": 2}),
+    (profile_directory / f"{smaller_name}.json").write_text(
+        _json.dumps({"checkpoint_id": smaller_name, "checkpoint_number": 2}),
         encoding="utf-8",
     )
 
@@ -152,14 +156,15 @@ def test_cache_retention_orders_by_checkpoint_number_not_ulid_name(cache_root):
     finally:
         probe.cleanup()
 
-    assert removed == [older_name]
-    assert _cached_ids_for_profile("default") == [newer_name]
+    assert removed == [smaller_name]
+    assert _cached_ids_for_profile("default") == [larger_name]
 
 
-def test_cache_retention_reclaims_unreadable_files_first(cache_root):
+def test_cache_retention_takes_an_unreadable_file_when_its_turn_comes(cache_root):
     """
-    Contract: a cache file that cannot rehydrate (unreadable JSON) is
-    dead weight - retention reclaims it before any numbered checkpoint.
+    Contract: retention opens no file (0.2.8353, GitHub #508), so a file
+    that nobody can read is as old as its name says. Until 0.2.8352 it
+    went first, and every flush read all files to find out.
     """
     import json as _json
 
@@ -181,14 +186,14 @@ def test_cache_retention_reclaims_unreadable_files_first(cache_root):
     finally:
         probe.cleanup()
 
-    assert removed == ["01ZZZZZZZZZZZZZZZZZZZZZZZZ"]
+    assert removed == ["01AAAAAAAAAAAAAAAAAAAAAAAA"]
 
 
 def test_reload_profile_from_cache_imports_a_world_idempotently(cache_root):
     """
     Contract: copying a profile folder + reload_profile_from_cache IS the
     import lane - every cached checkpoint inserts through the record's
-    sink, re-running skips all, and the reloaded chain verifies intact.
+    sink, re-running skips all, and the newest one can be loaded.
     """
     source, source_assets, emit = _world_with_journal_driver()
     for _round in range(2):
@@ -208,7 +213,7 @@ def test_reload_profile_from_cache_imports_a_world_idempotently(cache_root):
     assert len(second["skipped_existing"]) == 2
     report = target.verify_checkpoint_chain()
     assert report["verdict"] == "intact"
-    assert report["ledger_count"] == 2
+    assert report["last_checkpoint_number"] == 2
     _teardown(target_assets, target)
 
 

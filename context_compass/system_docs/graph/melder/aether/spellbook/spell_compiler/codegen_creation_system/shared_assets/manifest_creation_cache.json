@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/codegen_creation_system/shared_assets/manifest_creation_cache.py",
- "source_sha256": "462d3afc6b6b8ed45956bb697a313362b5c905fa7fa98048fce86eb335457899",
+ "source_sha256": "03b1f21da1f14f73b912f4ce07e2df7cd7f811f537277f54f2d8889c85b7c48b",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.manifest_creation_cache": {
@@ -25,7 +25,8 @@
    ],
    "phases": [
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   }
  },
  "edges_out": [],
@@ -64,9 +65,31 @@
   },
   {
    "from": "melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.manifest_creation_cache",
-   "to": "melder.aether.spellbook.spell_compiler.codegen_planner.data.spell_generalized_codegen_lane_plan.SpellGeneralizedCodegenLanePlan",
+   "to": "melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.generalized_creation_cache",
    "relation": "uses",
-   "why": "manifest_creation_cache dispatches generalized lane-plan reload through the cached phase-11 row and transient-plan surfaces on SpellGeneralizedCodegenLanePlan.",
+   "why": "load_creation_context_lazy imports and calls the generalized family loader for its family id.",
+   "cardinality": "one_to_one",
+   "phase": [
+    "runtime"
+   ],
+   "strength": "borrowed"
+  },
+  {
+   "from": "melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.manifest_creation_cache",
+   "to": "melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.solo_creation_cache",
+   "relation": "uses",
+   "why": "load_creation_context_lazy imports and calls the solo family loader for its family id.",
+   "cardinality": "one_to_one",
+   "phase": [
+    "runtime"
+   ],
+   "strength": "borrowed"
+  },
+  {
+   "from": "melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.manifest_creation_cache",
+   "to": "melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.many_only.many_only_creation_cache",
+   "relation": "uses",
+   "why": "load_creation_context_lazy imports and calls the many_only family loader for its family id.",
    "cardinality": "one_to_one",
    "phase": [
     "runtime"

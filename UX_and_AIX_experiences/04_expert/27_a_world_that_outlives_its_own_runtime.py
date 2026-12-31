@@ -28,22 +28,25 @@ GOAL: TEAR THE RUNTIME DOWN ON PURPOSE, THEN COME BACK. Expert 24 walked
       deterministically rather than leaving owned objects to the
       collector, so a collect is how the old world is PROVEN gone.
 
-      AND THE LAST RUNG DEMANDS A COMPLETE BUNDLE
-      Unfolding into a virgin runtime is the strictest act here and the
-      one that can refuse. `load_checkpoint` is MEDIATED: the folded
-      chain PRE-FLIGHTS before any replay, and a `blockers` verdict
-      refuses at the one seam owning authoritative folded truth. A
-      refusal ends "nothing was built" - all-or-nothing declining to
-      START rather than half-building a world and unwinding it.
+      ONE CHECKPOINT IS ENOUGH, HOWEVER OFTEN YOU SEALED
+      Each holds the WHOLE recorded world, so a load needs no other one.
+      After a teardown the fresh ledger is empty, and
+      `reload_cached_checkpoint` brings back exactly the id you ask for.
+      That is all that `load_checkpoint` wants.
 
-      THE CHAIN COMES FROM THE LEDGER, which is the part worth knowing.
-      `plan_checkpoint_load` detaches the target's SAME-PROFILE CHAIN in
-      creation order, not the single id you named. After a teardown the
-      fresh ledger is empty and `reload_cached_checkpoint` restores only
-      the id you ask for - so a world sealed across SEVERAL checkpoints
-      and partially reloaded folds an INCOMPLETE chain and refuses
-      exactly as a corrupt one would. Seal more than once and you want
-      `flush_checkpoint()` with NO argument, then every id back.
+      AND THE LAST RUNG CHECKS BEFORE IT BUILDS
+      Unfolding into a virgin runtime is the strictest act here and the
+      one that can refuse. `load_checkpoint` is MEDIATED: the recorded
+      world PRE-FLIGHTS before any replay, and a `blockers` verdict
+      refuses. A refusal ends "nothing was built" - all-or-nothing
+      declining to START rather than half-building a world and unwinding
+      it.
+
+      A PROGRAM OF ONE FILE COMES BACK, TOO. Run this lesson as a script:
+      `Vault` is defined in the file you started, and Python calls that
+      file `__main__`, whatever its name is. So the check goes by the
+      name of the file. This lesson gets its own world back, and another
+      program that starts on the same profile is refused.
 SURFACE EXERCISED: md.Crystallizer create_checkpoint / flush_checkpoint /
                    list_checkpoint_ids / list_cached_checkpoint_ids /
                    reload_cached_checkpoint / load_checkpoint,
@@ -159,14 +162,13 @@ def main() -> None:
     del aether
 
     # ------- AFTER: a runtime that has never seen this world -------
+    # Only the recorder comes up here. The checkpoint brings its own research
+    # and its own Nexus, and a load never builds over something that is there
+    # (expert 24).
     reborn = md.Crystallizer()
     reborn.activate(
         md.CrystallizerConfigurationBuilder().with_defaults().activate(),
     )
-    research = md.MutationResearch()
-    configuration = research.create_configuration()
-    configuration.with_defaults().activate()
-    research.activate(configuration)
 
     assert checkpoint_id in reborn.list_cached_checkpoint_ids(), (
         "the flushed checkpoint must survive the singleton teardown - if "
@@ -179,31 +181,29 @@ def main() -> None:
     assert isinstance(summary, dict)
     print("reload_cached_checkpoint -> summary keys:", sorted(summary)[:5])
 
-    # THE BOOT VERB. Refuses if the folded chain is incomplete.
-    try:
-        report = reborn.load_checkpoint(checkpoint_id)
-    except RuntimeError as refusal:
-        print()
-        print("load_checkpoint REFUSED at admission:")
-        print("  ", str(refusal)[:130])
-        print("  preflight ran BEFORE any replay and the message ends")
-        print("  `nothing was built` - the chain folded incomplete")
-    else:
-        assert isinstance(report, dict)
-        print()
-        print("load_checkpoint -> RestoreReport keys:", sorted(report))
-        for key in ("identity_translation", "identity_translation_map",
-                    "translation_map", "identity_map"):
-            if key in report:
-                print("   %s: %d remapped" % (key, len(report[key])))
-                print("  rebuilt objects get NEW ids - the world that comes")
-                print("  back is EQUIVALENT, not identical")
-                break
+    # THE BOOT VERB. It checks the whole world first, and refuses before
+    # it builds anything. Vault is found in this file, also when it's the
+    # one that you started.
+    report = reborn.load_checkpoint(checkpoint_id)
+    assert report["status"] == "complete"
+    print()
+    print("load_checkpoint -> status:", report["status"])
+    print("RestoreReport keys:", sorted(report))
+    for key in ("identity_translation", "identity_translation_map",
+                "translation_map", "identity_map"):
+        if key in report:
+            print("   %s: %d remapped" % (key, len(report[key])))
+            print("  rebuilt objects get NEW ids - the world that comes")
+            print("  back is EQUIVALENT, not identical")
+            break
+    returned = md.Aether().get_conduit_by_name("outlive-root", FRAME)
+    assert returned.meld("Vault", binding_name="outlive-vault").contents == []
+    print("the vault is back, and empty: a record holds no contents")
 
     print()
     print("the CACHE outlived the runtime that minted it; ledger is memory")
     print("cleanup() IS the reset, and it is public")
-    print("the last rung wants a COMPLETE bundle, checked before it builds")
+    print("the last rung checks the whole world BEFORE it builds anything")
 
 
 if __name__ == "__main__":

@@ -80,3 +80,33 @@ def test_live_sim_dynamic_bootstrap_links_and_melds_application() -> None:
     finally:
         borrower.conduit.cleanup()
         owner.conduit.cleanup()
+
+
+def test_live_sim_dynamic_borrower_melds_without_a_check_of_its_own() -> None:
+    """
+    Purpose:
+        The owner's classes take each other by contract, and only the borrower has all the providers. It melds its
+        application right after the link (0.2.8367, GitHub #532).
+    Contract:
+        - No `validate_resolution()` runs in between.
+        - Each contract below the application has its provider, and no SpellContract object is left in its place.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If a level of the application has something else in it.
+    """
+    configuration = create_live_sim_dynamic_configuration()
+    owner = create_live_sim_dynamic_owner(configuration)
+    borrower = create_live_sim_dynamic_borrower(configuration)
+    context = link_live_sim_dynamic(owner, borrower)
+
+    try:
+        app = borrower.conduit.meld(spell_id=context.application_id)
+        assert isinstance(app.worker.handler.cache, LiveSimCache)
+        assert isinstance(app.worker.handler.service, ServiceWithRepository)
+        assert isinstance(app.worker.repository, RepositoryWithLogger)
+        assert isinstance(app.logger, BasicLogger)
+        assert isinstance(app.config, BasicConfig)
+    finally:
+        borrower.conduit.cleanup()
+        owner.conduit.cleanup()

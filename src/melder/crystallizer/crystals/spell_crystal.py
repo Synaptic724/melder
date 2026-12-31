@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 if TYPE_CHECKING:
+    from melder.aether.spellbook.bind.installed_packages import InstalledPackages
     from melder.aether.spellbook.spell import Spell
     from melder.crystallizer.crystal_analysis.crystal_analysis_result import (
         CrystalAnalysisResult,
@@ -50,6 +51,9 @@ class SpellCrystal(Cleanable):
           per-frame ids, where one spell id may be bound in several frames
           (0.2.8214)
         - resolves the root target module (crystal-side identity work)
+        - records what a worker process saves as its program would record it:
+          `multiprocessing` runs the started file again as `__mp_main__`, and
+          the crystal says `__main__` (0.2.8362)
         - DELEGATES the module-world analysis to `CrystalAnalyzer`
           (crystal_analysis subsystem) and CARRIES the returned
           `CrystalAnalysisResult` - per the V3 carrier law, crystals own
@@ -145,6 +149,7 @@ class SpellCrystal(Cleanable):
         "_existence_name",
         "_permissions_name",
         "_resolvable",
+        "_lending_rule_name",
         "_disposal_method_names",
         "_profile_family",
         "_rebindability",
@@ -174,6 +179,7 @@ class SpellCrystal(Cleanable):
             retain_user_sources: bool = False,
             site_package_dependency_descent: bool = True,
             per_frame_custody: bool = False,
+            installed_packages: Optional[InstalledPackages] = None,
     ) -> None:
         """
         Initialize one spell-targeted module dependency manifest.
@@ -192,7 +198,8 @@ class SpellCrystal(Cleanable):
               walk, and synthetic harvest to a single-use `CrystalAnalyzer`
               and stores the returned result (V3 carrier law).
             - Does not retain the live `Spell`, the live root target
-              reference, or the analyzer after construction.
+              reference, the analyzer or `installed_packages` after
+              construction.
             - Captures resolved disposal names in execution order. This detached
               persistence value does not sort or reapply book policy.
             - Captures native resolution capability so replay cannot enable a definition.
@@ -247,6 +254,12 @@ class SpellCrystal(Cleanable):
                 where one spell id may be bound in several frames); False
                 (default) keys it by the spell id alone, as process-wide
                 worlds always have been.
+            installed_packages:
+                The Aether's, which the analyzer asks for the package that
+                an installed class comes from, so the record names the one
+                that the spell_id counts (GitHub #523). The crystallizer
+                facade passes it. None lets the analysis look it up with
+                one of its own.
 
         Returns:
             None.
@@ -330,7 +343,9 @@ class SpellCrystal(Cleanable):
         # Plain values only; the enum is read off the Spell, never imported here.
         self._spellframe_kind: str = spell.spellframe_kind.name
         self._spellframe_module: Optional[str] = (
-            spellframe.__module__ if self._spellframe_kind == "contract" else None
+            SpellCrystal._recorded_module_name(spellframe.__module__)
+            if self._spellframe_kind == "contract"
+            else None
         )
         self._spellframe_qualname: Optional[str] = (
             spellframe.__qualname__ if self._spellframe_kind == "contract" else None
@@ -338,6 +353,8 @@ class SpellCrystal(Cleanable):
         self._existence_name: str = spell.existence.name
         self._permissions_name: str = spell.permissions.name
         self._resolvable: bool = spell.resolvable
+        # What the owner said about lending this version (record 6.2, #569); None for nothing said.
+        self._lending_rule_name: Optional[str] = None if spell._lending_rule is None else spell._lending_rule.value
         # Binding hash (record 4.3.0, EPIC-2026-10-18-spell_identity_is_the_code): the SHA256 of how this
         # version is bound - its address, spellframe and kind, existence, disposal order, resolvable and
         # managed settings - apart from its code (`spell_id`). A restore compares the binding it rebuilds
@@ -418,6 +435,7 @@ class SpellCrystal(Cleanable):
             site_package_root_paths=self._site_package_root_paths,
             retain_user_sources=retain_user_sources,
             site_package_dependency_descent=site_package_dependency_descent,
+            installed_packages=installed_packages,
         )
         try:
             self._analysis: CrystalAnalysisResult = analyzer.analyze_spell_root(
@@ -490,6 +508,7 @@ class SpellCrystal(Cleanable):
             del self._existence_name
             del self._permissions_name
             del self._resolvable
+            del self._lending_rule_name
             del self._binding_hash
             del self._managed_spell_mode_name
             del self._managed_spell_limit
@@ -606,6 +625,32 @@ class SpellCrystal(Cleanable):
         """
         return custody_key.split("@", 1)[0]
 
+    @staticmethod
+    def file_target(payload: Mapping[str, object]) -> Optional[Tuple[str, str]]:
+        """
+        Return the module and qualified name that a load imports to rebuild one version from a file.
+
+        Purpose:
+            A file holds one version of a name. Versions with the same answer are rebuilt from one class, so a load or
+            a graft can bind only one of them (GitHub #621).
+
+        Contract:
+            - None for a version that isn't rebuilt by an import (its `rebindability` isn't "hydratable") and for one
+              that keeps its own code (a synthetic module).
+            - Reads the recorded keys only; imports nothing.
+
+        Args:
+            payload: One spell's custody payload (a `describe()` snapshot, as recorded).
+
+        Returns:
+            Optional[Tuple[str, str]]: (module name, qualified name), or None.
+        """
+        if str(payload.get("rebindability")) != "hydratable":
+            return None
+        if str(payload.get("root_module_kind")) == "synthetic_module":
+            return None
+        return str(payload.get("root_module_name")), str(payload.get("root_target_qualname"))
+
     @property
     def root_module_name(self) -> str:
         """
@@ -617,7 +662,9 @@ class SpellCrystal(Cleanable):
 
         Returns:
             str:
-                Canonical dotted module name for the root spell target.
+                Canonical dotted module name for the root spell target. It's
+                `__main__` for one from the started file, also in a worker
+                process.
         """
         self.check_cleaned()
         with self._lock:
@@ -823,7 +870,8 @@ class SpellCrystal(Cleanable):
 
         Returns:
             Optional[str]: `__module__` of the Protocol spellframe when the kind
-            is "contract"; None for a bare binding or a string category.
+            is "contract" (`__main__` for one from the started file, also in a
+            worker process); None for a bare binding or a string category.
         """
         self.check_cleaned()
         with self._lock:
@@ -1337,7 +1385,8 @@ class SpellCrystal(Cleanable):
         Returns:
             Tuple[Any, str, str, str, str]:
                 `(root_target, target_name, target_qualname, target_kind,
-                root_module_name)`.
+                root_module_name)`, with the module's name as it's recorded
+                (`_recorded_module_name`).
 
         Raises:
             ValueError:
@@ -1371,8 +1420,29 @@ class SpellCrystal(Cleanable):
             root_target_name,
             root_target_qualname,
             root_target_kind,
-            root_module_name,
+            self._recorded_module_name(root_module_name),
         )
+
+    @staticmethod
+    def _recorded_module_name(module_name: str) -> str:
+        """
+        Internal
+
+        Return the name under which every process of a program finds a module again.
+
+        Contract:
+            - Under `multiprocessing` with spawn, Python runs the started file again in each worker, and calls it
+              `__mp_main__` there. `__main__` is the same module in that worker, and the started file in the program
+              itself. So that name is recorded, and every process of the program can load what a worker has saved.
+            - Every other name stays as it is.
+
+        Args:
+            module_name: The name that the class or the Protocol gives for its module.
+
+        Returns:
+            str: The name for the record.
+        """
+        return "__main__" if module_name == "__mp_main__" else module_name
 
     # NOTE (S1 decomposition): module-path resolution, file-extension
     # resolution, synthetic-protocol detection, and root-module resolution
@@ -1451,6 +1521,8 @@ class SpellCrystal(Cleanable):
                 "existence_name": self._existence_name,
                 "permissions_name": self._permissions_name,
                 "resolvable": self._resolvable,
+                # Record 6.2: a load applies a whitelist at once and a block after the loans (#569).
+                "lending_rule": self._lending_rule_name,
                 # Record 4.3.0: written for every spell; a restore compares it.
                 "binding_hash": self._binding_hash,
                 "disposal_method_names": list(self._disposal_method_names),

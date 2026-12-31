@@ -75,7 +75,7 @@ class CodegenNamespaceConfiguration(Cleanable):
             include_command: bool = True,
             include_codegen: bool = True,
             imports_enabled: bool = False,
-            allowed_import_module_roots: Tuple[str, ...] = tuple(),
+            allowed_import_module_roots: Optional[Tuple[str, ...]] = None,
             denied_import_module_roots: Tuple[str, ...] = tuple(),
             denied_builtin_names: Tuple[str, ...] = tuple(),
             static_only_denied_builtin_names: Tuple[str, ...] = tuple(),
@@ -103,7 +103,7 @@ class CodegenNamespaceConfiguration(Cleanable):
             imports_enabled:
                 Whether import statements are enabled.
             allowed_import_module_roots:
-                Allowed import module roots.
+                Allowed import module roots; None for no allow list, empty when nothing may be imported.
             denied_import_module_roots:
                 Denied import module roots.
             denied_builtin_names:
@@ -138,8 +138,8 @@ class CodegenNamespaceConfiguration(Cleanable):
         self._include_command: bool = include_command
         self._include_codegen: bool = include_codegen
         self._imports_enabled: bool = imports_enabled
-        self._allowed_import_module_roots: Tuple[str, ...] = tuple(
-            allowed_import_module_roots
+        self._allowed_import_module_roots: Optional[Tuple[str, ...]] = (
+            tuple(allowed_import_module_roots) if allowed_import_module_roots is not None else None
         )
         self._denied_import_module_roots: Tuple[str, ...] = tuple(
             denied_import_module_roots
@@ -194,7 +194,7 @@ class CodegenNamespaceConfiguration(Cleanable):
             frame_name: str,
             include_target: bool = True,
             imports_enabled: bool = False,
-            allowed_import_module_roots: Tuple[str, ...] = tuple(),
+            allowed_import_module_roots: Optional[Tuple[str, ...]] = None,
             denied_import_module_roots: Tuple[str, ...] = tuple(),
             denied_builtin_names: Tuple[str, ...] = tuple(),
             static_only_denied_builtin_names: Tuple[str, ...] = tuple(),
@@ -214,7 +214,7 @@ class CodegenNamespaceConfiguration(Cleanable):
             imports_enabled:
                 Whether import statements are enabled.
             allowed_import_module_roots:
-                Allowed import module roots.
+                Allowed import module roots; None for no allow list, empty when nothing may be imported.
             denied_import_module_roots:
                 Denied import module roots.
             denied_builtin_names:
@@ -296,12 +296,13 @@ class CodegenNamespaceConfiguration(Cleanable):
             return self._imports_enabled
 
     @property
-    def allowed_import_module_roots(self) -> Tuple[str, ...]:
+    def allowed_import_module_roots(self) -> Optional[Tuple[str, ...]]:
         """
         Return the allowed import module roots.
 
         Returns:
-            Tuple[str, ...]: Allowed import module roots.
+            Optional[Tuple[str, ...]]: Allowed import module roots; None when no allow list applies, and empty when
+                nothing may be imported.
         """
         self.check_cleaned()
         with self._lock:

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/creations/managed_spell_quantity.py",
- "source_sha256": "d1b493e6b19b37708ceb037bcb593317e697f1184907b5a14406ab8bd798d22a",
+ "source_sha256": "6ced16d25d43f27b4d5d67db4d07109efd841f3873395e7170338d69f1cd0ba5",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.creations.managed_spell_quantity": {
@@ -43,6 +43,7 @@
     "destroy_object",
     "disposal_method_names",
     "frame_name",
+    "let_go_of_idle",
     "limit",
     "managed_class",
     "mode",
@@ -57,11 +58,11 @@
     "timeout_seconds"
    ],
    "shape": {
-    "method_count": 33,
+    "method_count": 34,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "83f306dd3644b598eda89e3d2b8d5ffd5c111fb37bc5a44c5e66d44d7729b869",
+   "span_sha256": "218b23e890010f7dd0a8eaca9b703ef29ceb59a25a8f0764a8931db7cfd9f3cc",
    "include": true,
    "role": "The pool of one Existence.managed_spell_quantity version in its owner root's Creations: idle objects for reuse, a count of the objects alive, and the version's mode applied when a lease misses.",
    "responsibilities": [
@@ -71,10 +72,11 @@
     "is sized by mode through _retention_for, the one sizing __init__ and the rebind share: elastic takes each of its Spell's five retention settings the binding set (managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds, managed_spell_decay_percent_per_interval, managed_spell_decay_interval_seconds; 0.2.8322, #351) and the default for each one left unset - baseline min(20, limit), and the base pool's no headroom, settle 1800 s and decay 10% per 600 s - with at most limit idle; limited_quantity and queue are fixed at their limit, so count never exceeds it and nothing is evicted while that limit stands - after a rebind to a lower limit (r9) the objects alive stay counted above it, and each release that leaves more idle objects than the new limit evicts the oldest one",
     "keeps no reference to an object that is out (identity is not tracked): only id(obj) keys the record of the disposal-bearing many children adopt() records for it, and a record whose id was reused moves to the orphaned records",
     "abandon(children, error): a failed build gives its place back, wakes one waiter and disposes the children it built, each failure added as a note on the build's error",
-    "destroy_object: the Spell's disposal methods, then the object's recorded children newest first, count down by one and one waiter woken; disposal never runs on a plain release",
-    "cleanup(): under the lock drains the idle objects, swaps the children maps for empty ones, deletes the borrowed Spell and wakes every waiter; outside it disposes the idle objects with their children, then the children of objects still out, then the orphans, failures as one ExceptionGroup; other fields stay as tombstones",
+    "destroy_object: the Spell's disposal methods, then the object's recorded children newest first, count down by one, never below the number of idle objects (D75, 0.2.8363), and one waiter woken; disposal never runs on a plain release",
+    "cleanup(): under the lock drains the idle objects, swaps the children maps for empty ones, deletes the borrowed Spell and the managed class, copies the disposal names and wakes every waiter; outside it disposes the idle objects with their children, then the children of objects still out, then the orphans, failures as one ExceptionGroup; the fields that hold plain values stay as tombstones, and managed_class raises afterwards (0.2.8355, GitHub #491)",
     "describe(): the base retention keys - the effective baseline, ceiling, target, stretch, settle and decay values - without in_use_count, plus identity, policy, count, out_count and children_recorded",
-    "_rebind_spell(spell): a definition bound again under the same spell_id (cleanup_spell, then bind) meets this pool through Creations.ensure_managed_quantity after the store lock is released; under the pool lock it re-points the Spell, the class key and the disposal list and, when a setting differs - the mode, limit, queue timeout, reset names or the effective retention _retention_for gives (0.2.8322) - takes the new values and writes the baseline, stretch, settle, decay percent and decay interval exactly as a fresh pool of those settings is sized (the ceiling the limit, the target back at the baseline, the decay step recomputed), then wakes every waiter to re-check; equal settings (an ownership transfer's restamp) only re-point; nothing is destroyed - the count stays the objects alive (0.2.8254)"
+    "_rebind_spell(spell): a definition bound again under the same spell_id (cleanup_spell, then bind) meets this pool through Creations.ensure_managed_quantity after the store lock is released; under the pool lock it re-points the Spell, the class key and the disposal list and, when a setting differs - the mode, limit, queue timeout, reset names or the effective retention _retention_for gives (0.2.8322) - takes the new values and writes the baseline, stretch, settle, decay percent and decay interval exactly as a fresh pool of those settings is sized (the ceiling the limit, the target back at the baseline, the decay step recomputed), then wakes every waiter to re-check; equal settings (an ownership transfer's restamp) only re-point; nothing is destroyed - the count stays the objects alive (0.2.8254)",
+    "let_go_of_idle(): drops the idle objects undisposed, frees their places, keeps their recorded children for cleanup and wakes waiters (0.2.8358, GitHub #404)"
    ],
    "owns_state": [
     "_count",
@@ -95,7 +97,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "83f306dd3644b598eda89e3d2b8d5ffd5c111fb37bc5a44c5e66d44d7729b869"
+   "semantics_authored_against": "218b23e890010f7dd0a8eaca9b703ef29ceb59a25a8f0764a8931db7cfd9f3cc"
   }
  },
  "edges_out": [

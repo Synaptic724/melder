@@ -8,12 +8,14 @@ from typing import (
     Dict,
     List,
     Callable,
+    Mapping,
     TYPE_CHECKING,
     ClassVar,
     Any,
 )
 
 from melder.utilities.general_base.cleanable import Cleanable
+from melder.aether.aetheric_frame.dev_ops.change_control_manager.change_record.change_record import ChangeRecord
 from melder.aether.aetheric_frame.dev_ops.devops_information_registry import (
     DevopsInformationRegistry,
 )
@@ -74,6 +76,12 @@ class TransactionMediator(Cleanable):
           existing orchestrator path; strategy commit deltas run after the
           session commit pipeline and before orchestrator commit, while the
           transaction still holds its scopes.
+        - Every root transaction that ends leaves exactly one `ChangeRecord`
+          (patch incidents_and_change_records_2026_12_15): written through the
+          injected `record_change_fn` after the strategy's `on_end`, on every
+          exit path, with outcome `committed`, `aborted` or `failed`. A refused
+          admission, a nested leave and a session that never ends write none,
+          and neither does a check (`VALIDATE`), which changes nothing.
 
     Threading:
         - Shared mediator state is guarded by an internal `RLock`.
@@ -126,6 +134,7 @@ class TransactionMediator(Cleanable):
         "_devops_information_registry",
         "_max_transaction_wait_time_in_seconds",
         "_admit_request",
+        "_record_change",
         "_strategy_builder",
         "_sessions_by_request_id",
         "_thread_local",
@@ -142,6 +151,7 @@ class TransactionMediator(Cleanable):
             devops_information_registry: Optional[DevopsInformationRegistry],
             max_transaction_wait_time_in_seconds: float = 30.0,
             admit_request_fn: Optional[Callable[["ChangeControlTransactionRequest"], ChangeControlAdmissionResult]] = None,
+            record_change_fn: Optional[Callable[[ChangeRecord], None]] = None,
             load_gate: Optional["LoadGate"] = None,
     ) -> None:
         """
@@ -164,6 +174,13 @@ class TransactionMediator(Cleanable):
                 transaction admission goes through that facade instead of
                 calling the orchestrator directly so manager-level policy like
                 change-control disablement still applies.
+            record_change_fn:
+                Optional frame-owned writer of change records - the
+                ChangeControlManager passes its bound `record_change`. When
+                supplied, every root end writes one `ChangeRecord` through it
+                (`_finalize_root_session`); a failure it raises propagates.
+                None writes nothing (unit-test posture, as for
+                `admit_request_fn`). Borrowed, never cleaned here.
             load_gate:
                 Optional Aether-owned LoadGate (borrowed, never cleaned here).
                 When supplied, every NEW-ROOT start waits for passage first:
@@ -213,6 +230,7 @@ class TransactionMediator(Cleanable):
             max_transaction_wait_time_in_seconds
         )
         self._admit_request = admit_request_fn
+        self._record_change: Optional[Callable[[ChangeRecord], None]] = record_change_fn
         self._strategy_builder: TransactionStrategyBuilder = (
             TransactionStrategyBuilder(
                 transaction_manager,
@@ -256,6 +274,7 @@ class TransactionMediator(Cleanable):
             del self._orchestrator
             del self._max_transaction_wait_time_in_seconds
             del self._admit_request
+            del self._record_change
             del self._strategy_builder
             del self._thread_local
             del self._load_gate
@@ -453,8 +472,14 @@ class TransactionMediator(Cleanable):
 
         Returns:
             TransactionSession: The active root session for this frame.
+
+        Raises:
+            ValueError: If `identity` is None.
+            RuntimeError: If the identity doesn't support the kind, or the change isn't admitted.
+            BaseException: Whatever else fails while the root session starts, unchanged, after its claims are given
+                back (GitHub #564).
         """
-        
+
         if identity is None:
             raise ValueError("identity must not be None.")
 
@@ -518,7 +543,44 @@ class TransactionMediator(Cleanable):
             contract_keys=contract_keys,
             metadata=normalized_metadata,
         )
-        self._admit_with_scope_wait(request)
+        try:
+            self._admit_with_scope_wait(request)
+            session = self._open_root_session(request, identity, current_thread_id, capabilities)
+            self._get_stack().append(request.request_id)
+        except BaseException:
+            # All or nothing (GitHub #564): a start that fails after taking its claims would keep them until the
+            # process ends, and every later change of those scopes would time out.
+            self._withdraw_start(request.request_id)
+            raise
+        return session
+
+    def _open_root_session(
+            self,
+            request: ChangeControlTransactionRequest,
+            identity: DevopsIdentity,
+            thread_id: int,
+            capabilities: Optional[Iterable[str]],
+    ) -> TransactionSession:
+        """
+        Internal
+
+        Make the root session of an admitted request, record it and register it.
+
+        Args:
+            request: The admitted request.
+            identity: The submitter's identity.
+            thread_id: The thread that owns the session.
+            capabilities: The capabilities granted to the session.
+
+        Returns:
+            TransactionSession: The new root session.
+
+        Raises:
+            BaseException: Whatever building or registering the session raises; the caller withdraws the start.
+
+        Threading:
+            Holds the mediator lock.
+        """
         with self._lock:
             staged = self._orchestrator.get_staged(request.request_id)
             if staged is None:
@@ -540,13 +602,42 @@ class TransactionMediator(Cleanable):
                 request=request,
                 staged=staged,
                 submitter_identity=identity,
-                owner_thread_id=current_thread_id,
+                owner_thread_id=thread_id,
                 capabilities=capabilities,
             )
             self._sessions_by_request_id[request.request_id] = session
             self._register_transaction_session_locked(session)
-        self._get_stack().append(request.request_id)
         return session
+
+    def _withdraw_start(self, request_id: str) -> None:
+        """
+        Internal
+
+        Take back whatever a start that failed had made: its session, its registry entry, its admission and its claims.
+
+        Contract:
+            - Safe for a start that was never admitted, such as one that was refused or gave up waiting: every step
+              does nothing then (releasing claims that aren't held only wakes the waiting starts).
+
+        Args:
+            request_id: The failed start's request id.
+
+        Returns:
+            None.
+
+        Threading:
+            The session and registry entry go under the mediator lock; the admission and claims under the
+            orchestrator's and the lock table's own locks.
+        """
+        with self._lock:
+            if self._sessions_by_request_id.pop(request_id, None) is not None:
+                self._unregister_transaction_session_locked(request_id)
+        self._orchestrator.abort_request(
+            request_id,
+            transaction_manager=self._transaction_manager,
+            embargo_manager=self._embargo_manager,
+        )
+        self._embargo_manager.release_owner(request_id)
 
     def get_session_for_identity(
             self,
@@ -893,13 +984,17 @@ class TransactionMediator(Cleanable):
         remaining_depth = session.leave()
         if remaining_depth > 0:
             return session
+        after_release: List[Callable[[], None]] = []
         try:
-            self._finalize_root_session(session)
+            after_release = self._finalize_root_session(session)
         finally:
             with self._lock:
                 self._unregister_transaction_session_locked(request_id)
                 self._sessions_by_request_id.pop(request_id, None)
                 self._wait_condition.notify_all()
+        # Only a committed root has any: they run with its claims released and its session gone (GitHub #592).
+        for callback in after_release:
+            callback()
         return session
 
     def end_frame(self, *, success: bool = True) -> TransactionSession:
@@ -928,13 +1023,17 @@ class TransactionMediator(Cleanable):
         remaining_depth = session.leave()
         if remaining_depth > 0:
             return session
+        after_release: List[Callable[[], None]] = []
         try:
-            self._finalize_root_session(session)
+            after_release = self._finalize_root_session(session)
         finally:
             with self._lock:
                 self._unregister_transaction_session_locked(request_id)
                 self._sessions_by_request_id.pop(request_id, None)
                 self._wait_condition.notify_all()
+        # Only a committed root has any: they run with its claims released and its session gone (GitHub #592).
+        for callback in after_release:
+            callback()
         return session
 
     def mark_active_session_abort_only(
@@ -1048,7 +1147,7 @@ class TransactionMediator(Cleanable):
                 "request_ids": tuple(sorted(self._sessions_by_request_id.keys())),
             }
 
-    def _finalize_root_session(self, session: TransactionSession) -> None:
+    def _finalize_root_session(self, session: TransactionSession) -> List[Callable[[], None]]:
         """
         Commit or abort one root session through the existing orchestrator path.
 
@@ -1062,7 +1161,25 @@ class TransactionMediator(Cleanable):
               notch_conduit_gate_freeze_2026_07_12 patch this dispatch lived
               only on the identity-end and start-failure paths, so plain
               `end_transaction` callers leaked their freeze on success.
+            - One `ChangeRecord` is written after `on_end`, on every exit path
+              (patch incidents_and_change_records_2026_12_15; invariant 6), in
+              a nested finally so a record failure never skips `on_end`. Its
+              outcome is fixed by the branch that completed: `committed` once
+              the orchestrator committed (also when `on_end` raises after it -
+              the change stands); `aborted` once an abort-only session's
+              rollback completed; `failed` when the commit pipeline, the
+              strategy delta or the orchestrator commit raised and the session
+              was rolled back, or when the abort path itself raised.
+            - A record-write failure propagates (the mediator holds no logger,
+              and a silent loss would break the one-record-per-end law); with
+              an error already in flight it chains over it, as `on_end`'s does.
+
+        Returns:
+            List[Callable[[], None]]: What the session registered to run after its claims' release, for a committed
+            root only (GitHub #592); the caller runs it once the session is unregistered. Empty otherwise.
         """
+        # Holds until a branch completes: an exit that raises before that is a failed change.
+        outcome = ChangeRecord.OUTCOME_FAILED
         try:
             if session.status == TransactionSession.STATUS_ABORT_ONLY:
                 session.run_abort_pipeline()
@@ -1072,7 +1189,8 @@ class TransactionMediator(Cleanable):
                     transaction_manager=self._transaction_manager,
                     embargo_manager=self._embargo_manager,
                 )
-                return
+                outcome = ChangeRecord.OUTCOME_ABORTED
+                return []
 
             session.mark_committing()
             try:
@@ -1083,7 +1201,8 @@ class TransactionMediator(Cleanable):
                     transaction_manager=self._transaction_manager,
                     embargo_manager=self._embargo_manager,
                 )
-            except Exception as exc:
+            except BaseException as exc:
+                # An interrupt rolls the commit back as well, or the claims would stay held (0.2.8357, GitHub #483).
                 session.mark_abort_only("Commit pipeline failed.", exc)
                 session.run_abort_pipeline()
                 session.mark_aborted()
@@ -1095,8 +1214,131 @@ class TransactionMediator(Cleanable):
                 raise
             else:
                 session.mark_committed()
+                outcome = ChangeRecord.OUTCOME_COMMITTED
         finally:
-            self._dispatch_strategy_on_end(session)
+            try:
+                self._dispatch_strategy_on_end(session)
+            finally:
+                # Runs even when on_end raises: every root end of a change leaves its record.
+                self._write_change_record(session, outcome)
+        return session.take_after_release()
+
+    def _write_change_record(self, session: TransactionSession, outcome: str) -> None:
+        """
+        Write the change record of one root end through the injected writer.
+
+        Purpose:
+            The single seam between the mediator and the ChangeControlManager's
+            change-record queue: `_finalize_root_session` calls it once per
+            root end, after `on_end`.
+
+        Contract:
+            - No writer (`record_change_fn=None`): writes nothing.
+            - A check (`VALIDATE`) writes nothing: a record stands for a change,
+              and a check of the Book, or a late bind's compile inside one,
+              changes nothing.
+            - Otherwise builds the record from the session
+              (`_change_record_for`) and hands it to the writer; whatever the
+              writer raises propagates.
+            - No mediator lock is held here (the close primitives unregister
+              the session only after finalization), so the writer may take its
+              own leaf lock.
+
+        Args:
+            session:
+                The root session that ended.
+            outcome:
+                `ChangeRecord.OUTCOME_COMMITTED`, `OUTCOME_ABORTED` or
+                `OUTCOME_FAILED`.
+
+        Returns:
+            None.
+
+        Raises:
+            Exception: Whatever building the record or the writer raises (a
+                cleaned ChangeControlManager raises RuntimeError).
+        """
+        if self._record_change is None:
+            return
+        # A check changes nothing, so it leaves no change record (GitHub #531).
+        if session.request.request_type is ChangeTransactionType.VALIDATE:
+            return
+        self._record_change(self._change_record_for(session, outcome))
+
+    def _change_record_for(self, session: TransactionSession, outcome: str) -> ChangeRecord:
+        """
+        Build the change record of one root end from the session alone.
+
+        Contract:
+            - change_id: the request id; change_type: the request type's
+              lowercase name (`bind`, `notch`, ...); spellbook_id and
+              conduit_ids: the request's.
+            - initiator_kind / initiator_id: the live submitter identity's
+              `owner_kind` / `owner_id` (as `on_end` reads it), None for a
+              session with no identity (`begin_frame`).
+            - spell_id, spell_index_id (or, when absent, `index_id`, the key
+              the contract verbs use) and why (`change_reason`, the notch's)
+              come from the staged metadata, which merges every join's;
+              `_metadata_text` keeps only non-empty str values.
+            - recorded_at: `time.time()` now - the clock of the request's
+              `created_at`.
+
+        Args:
+            session:
+                The root session that ended.
+            outcome:
+                The record's outcome.
+
+        Returns:
+            ChangeRecord: The record.
+
+        Raises:
+            RuntimeError: If the submitter identity was cleaned before its
+                root ended (it is read live).
+            ValueError: If the outcome is not one of the three.
+        """
+        request = session.request
+        metadata = session.staged.metadata
+        identity = session.submitter_identity
+        return ChangeRecord(
+            change_id=request.request_id,
+            change_type=self._normalize_transaction_name(request.request_type),
+            initiator_kind=identity.owner_kind if identity is not None else None,
+            initiator_id=identity.owner_id if identity is not None else None,
+            spellbook_id=request.spellbook_id,
+            conduit_ids=request.conduit_ids,
+            spell_id=self._metadata_text(metadata, "spell_id"),
+            spell_index_id=(
+                self._metadata_text(metadata, "spell_index_id") or self._metadata_text(metadata, "index_id")
+            ),
+            why=self._metadata_text(metadata, "change_reason"),
+            outcome=outcome,
+            recorded_at=time.time(),
+        )
+
+    @staticmethod
+    def _metadata_text(metadata: Mapping[str, object], key: str) -> Optional[str]:
+        """
+        Read one text value from transaction metadata.
+
+        Contract:
+            - Metadata values are untyped (`Dict[str, Any]` on the request and
+              the staged mutation), so only a non-empty str is returned; any
+              other value - absent, None, empty, a number - gives None.
+
+        Args:
+            metadata:
+                The staged mutation's metadata.
+            key:
+                The key to read.
+
+        Returns:
+            Optional[str]: The value, or None.
+        """
+        value = metadata.get(key)
+        if isinstance(value, str) and value:
+            return value
+        return None
 
     def _dispatch_strategy_on_end(self, session: TransactionSession) -> None:
         """
@@ -1409,6 +1651,30 @@ class TransactionMediator(Cleanable):
     ) -> TransactionSession:
         """
         Resolve and start one strategy-owned transaction.
+
+        Contract:
+            - Joins the thread's active session of the same identity and kind,
+              when there is one; the strategy starts nothing then.
+            - Otherwise admits the request, and then runs the strategy's
+              `on_start`. When that raises, the transaction ends as failed
+              before the error goes on, so that `on_end` opens again what
+              `on_start` has closed. That goes for an interrupt such as
+              KeyboardInterrupt too (0.2.8357, GitHub #483): a notch waits here
+              for the running melds, and until then a Ctrl+C in that wait left
+              the gates closed for good and the claims held.
+
+        Args:
+            identity: The submitter's identity.
+            transaction_type: The kind of the change.
+            metadata: The caller's metadata, which the strategy plans with.
+
+        Returns:
+            TransactionSession: The session that was joined or started.
+
+        Raises:
+            RuntimeError: When the change is not admitted, or its strategy
+                refuses the start.
+            BaseException: Whatever else `on_start` raises, unchanged.
         """
         
         active = self.get_session_for_identity(
@@ -1450,7 +1716,7 @@ class TransactionMediator(Cleanable):
                 metadata=dict(bind_request["metadata"]),
             )
             return session
-        except Exception:
+        except BaseException:
             session.mark_abort_only(
                 f"{transaction_type.wire_value} transaction start strategy failed.",
             )

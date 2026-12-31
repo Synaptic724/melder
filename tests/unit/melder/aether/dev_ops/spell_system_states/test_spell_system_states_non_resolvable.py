@@ -57,6 +57,17 @@ class _FlagReadingRiskManager:
     ) -> None:
         """Resolution events are not part of these cases."""
 
+    def on_root_resolution_validity_change(
+            self,
+            conduit_id: str,
+            root_id: str,
+            validity: Optional[SpellValidity],
+    ) -> None:
+        """Root-level resolution events are not part of these cases."""
+
+    def on_resolution_verdicts_retired(self, lineage_id: str) -> None:
+        """Verdict retirements, which every registration now reports, are not part of these cases."""
+
 
 @pytest.fixture
 def information_registry() -> Iterator[DevopsInformationRegistry]:
@@ -169,7 +180,7 @@ def test_register_index_flags_a_non_resolvable_selection_before_the_gate_publish
 
 
 def test_register_index_still_gates_a_non_resolvable_selection(states: SpellSystemStates) -> None:
-    """The declaration changes nothing on the gate: the index is gated and dirty like any registration."""
+    """The declaration changes nothing on the gate: beside it, the index carries exactly a registration's mark."""
     index = SpellIndex("definition-v1")
 
     state = states.register_index(index, "book", resolvable=False)
@@ -177,7 +188,8 @@ def test_register_index_still_gates_a_non_resolvable_selection(states: SpellSyst
     assert state.validity is SpellValidity.gated
     assert state.change_reason is SpellStateChangeReason.register_or_rebind
     assert state.has_flag(SpellState.structure_changed) is True
-    assert states.consume_dirty_indexes() == [index.id]
+    assert state.transitively_dirty is False
+    assert state.flags == {SpellState.new_index, SpellState.structure_changed, SpellState.non_resolvable}
 
 
 def test_register_index_clears_the_flag_for_a_resolvable_selection_before_the_gate_publishes(
@@ -243,14 +255,14 @@ def test_register_index_refuses_a_non_bool_capability_and_registers_nothing(
         states: SpellSystemStates,
         capability: Union[int, str, list],
 ) -> None:
-    """Only None or a bool is a capability; anything else raises before the registry changes."""
+    """Only None or a bool is a capability; anything else raises before the registry changes - no state, no mark."""
     index = SpellIndex("definition-v1")
 
     with pytest.raises(TypeError, match="Spell.resolvable"):
         states.register_index(index, "book", resolvable=capability)
 
     assert states.get_by_index_id(index.id) is None
-    assert states.consume_dirty_indexes() == []
+    assert states.iter_states() == []
 
 
 def test_unregister_index_takes_the_flag_with_the_state(states: SpellSystemStates) -> None:
@@ -324,16 +336,18 @@ def test_republish_validity_without_a_risk_manager_does_nothing() -> None:
     assert state.validity is SpellValidity.unknown
 
 
-def test_republish_validity_contains_a_failing_callback() -> None:
-    """A callback failure is contained exactly as `set_validity` contains it."""
+def test_republish_validity_propagates_a_failing_callback() -> None:
+    """A callback failure propagates to the caller, exactly as `set_validity` lets it (0.2.8335)."""
     state = SpellSystemState("lineage", "version-a")
     manager = MagicMock()
     manager.on_structural_validity_change.side_effect = RuntimeError("risk manager gone")
     state._set_risk_manager(manager)
 
-    state._republish_validity()
+    with pytest.raises(RuntimeError, match="risk manager gone"):
+        state._republish_validity()
 
     manager.on_structural_validity_change.assert_called_once_with("lineage", SpellValidity.unknown)
+    assert state.validity is SpellValidity.unknown
 
 
 def test_republish_validity_refuses_a_cleaned_state() -> None:

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/frame_descriptor/conduit_descriptor_payload.py",
- "source_sha256": "6f9549c40b23fac28b740df92dd4707d9601664169821a1c7d87e10cd02df379",
+ "source_sha256": "080466c815898e3f43e0e72332ba211ddc429a1d1adb0df332179bc2ed0e7ab6",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.frame_descriptor.conduit_descriptor_payload": {
@@ -38,7 +38,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "134bdfa38ef8b9baf46517adf58fd0b5e71205b08937ca9a499c99016f4f3e80",
+   "span_sha256": "411d313209785477736b8c44ce1cf7e51d29330cad1004e0f6df24773b17f795",
    "role": "Descriptor-safe published conduit payload.",
    "responsibilities": [
     "stores published conduit posture and lineage summary values",
@@ -56,7 +56,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "0d1eb211ebfa0ad0b7b01e11008e268d8817e5a44cd17566d13963a78359bd82"
+   "semantics_authored_against": "411d313209785477736b8c44ce1cf7e51d29330cad1004e0f6df24773b17f795"
   }
  },
  "edges_out": [

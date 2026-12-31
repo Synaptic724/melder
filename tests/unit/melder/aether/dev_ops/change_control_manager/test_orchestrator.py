@@ -368,3 +368,37 @@ def test_orchestrator_abort_request_noops_when_request_missing() -> None:
     )
 
     assert transaction_manager.list_in_flight() == []
+
+
+@pytest.mark.parametrize("failing", ["audit logger", "staging"])
+def test_an_admission_that_fails_after_its_claims_keeps_none(monkeypatch: pytest.MonkeyPatch, failing: str) -> None:
+    """
+    Purpose:
+        `admit_request` is all or nothing (GitHub #564): a failure after the claims are taken gives them back.
+    Contract:
+        - The error reaches the caller unchanged.
+        - No request stays in flight or staged, and the same scope is admitted at once afterwards.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If anything of the failed admission remains.
+    """
+    transaction_manager, conflict_manager, embargo_manager, orchestrator = _build_managers()
+
+    def refuse(*arguments: object) -> None:
+        """Fail where the parameter says."""
+        raise ValueError("made to fail")
+
+    if failing == "audit logger":
+        transaction_manager.set_audit_logger(refuse)
+    else:
+        monkeypatch.setattr(ChangeControlOrchestrator, "_stage_request", refuse)
+
+    with pytest.raises(ValueError, match="made to fail"):
+        _admit_bind_request(transaction_manager, conflict_manager, embargo_manager, orchestrator)
+
+    assert transaction_manager.list_in_flight() == []
+    assert orchestrator.list_staged() == ()
+    transaction_manager.set_audit_logger(None)
+    monkeypatch.undo()
+    _admit_bind_request(transaction_manager, conflict_manager, embargo_manager, orchestrator)

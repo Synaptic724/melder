@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/contract/details.py",
- "source_sha256": "8db19882730985952d6d0d5ddc19434cf9a9c722f29c426b39f594b81f2646eb",
+ "source_sha256": "5b18fe1f96e5b4149ecfc0a80a9ffa3d7785a1bdc16e7cf873bfeda02570b80c",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.contract.details": {
@@ -44,11 +44,13 @@
    "span_sha256": "2b0df185cbaf4cb82a7aa61a8d41f57ae3e28205084d4f48ac9a73ff1b7f3a52",
    "role": "Spell-level permission entry stored inside a contract.",
    "responsibilities": [
-    "stores lineage identity, version-at-contract time, permission, and direction metadata",
+    "holds the SpellIndex, the granted version's spell_id, the permission, the ContractTypes and the DetailReason",
     "tracks source root spell ids for reversible dependency-linked sharing",
     "answers lineage membership through SpellIndex._has_spell_unless_cleaned, so an index its owner cleaned answers False instead of raising"
    ],
    "owns_state": [
+    "_lock",
+    "_id",
     "spell_index",
     "spell_id",
     "permissions",
@@ -60,7 +62,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "aa78e4c5676a96152fa062e1ce3549c075f83e5011a7c3b4183b80d1c3c9c88d"
+   "semantics_authored_against": "2b0df185cbaf4cb82a7aa61a8d41f57ae3e28205084d4f48ac9a73ff1b7f3a52"
   },
   "melder.aether.conduit.conduit_ward.contract.details.IndexDetail": {
    "id": "melder.aether.conduit.conduit_ward.contract.details.IndexDetail",
@@ -85,14 +87,17 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "00f86d40b748ee367fa9ab0674dbe13461429e221e3cd568d4c894e268a6f258",
+   "span_sha256": "4d651930cd7834633350bd0505bad496ce1d6414cd78a77953075919e6cb57e5",
    "include": true,
    "role": "Index-level entry subscribing a peer to a whole SpellIndex rather than one version.",
    "responsibilities": [
-    "follow the index's selected member rather than pinning a version",
-    "answers lineage membership through SpellIndex._has_spell_unless_cleaned, so an index its owner cleaned answers False instead of raising"
+    "follows the index's selected member rather than pinning a version: selected_spell_id is rewritten by update_selected on a notch",
+    "answers lineage membership through SpellIndex._has_spell_unless_cleaned, so an index its owner cleaned answers False instead of raising",
+    "remembers in memory whether its link hands lower versions over with their own permission (lends_lower_versions, 0.2.8405, GitHub #609)"
    ],
    "owns_state": [
+    "_lock",
+    "_id",
     "spell_index",
     "selected_spell_id",
     "permissions",
@@ -101,9 +106,10 @@
     "sources"
    ],
    "phases": [
-    "runtime"
+    "runtime",
+    "cleanup"
    ],
-   "semantics_authored_against": "8b9089f17f6717ceec20cb9d3cb1c8056291301b74af5ce4d65e1117feb12c8e"
+   "semantics_authored_against": "4d651930cd7834633350bd0505bad496ce1d6414cd78a77953075919e6cb57e5"
   }
  },
  "edges_out": [

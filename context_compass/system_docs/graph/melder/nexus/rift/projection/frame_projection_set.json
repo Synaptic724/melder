@@ -48,8 +48,7 @@
    "owns_state": [
     "_view_projection",
     "_command_projection",
-    "_codegen_projection",
-    "_generation"
+    "_codegen_projection"
    ],
    "phases": [
     "refresh",

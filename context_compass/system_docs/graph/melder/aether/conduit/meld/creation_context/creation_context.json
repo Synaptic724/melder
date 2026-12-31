@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/meld/creation_context/creation_context.py",
- "source_sha256": "23633afe6926d2630c4d9e943beca4cafb68c85666947e5e876a36192da32eb8",
+ "source_sha256": "35af689b283f8595c687a083d1d2e2757f552a0439aae85792aca462a9cc4992",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.meld.creation_context.creation_context": {
@@ -43,7 +43,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "9ffacd1d4ee3cc5ea1d718f240485b735ac6494513226dd7d3828bf85fbc48b5",
+   "span_sha256": "eef3e0d18606e26ea52141393429cc0d8158f979d0dbdfb1f6a48763118ac0cf",
    "role": "Compiled execution context for one spell.",
    "responsibilities": [
     "holds compiled execution lanes",
@@ -51,15 +51,13 @@
     "registers or reuses instances through Creations"
    ],
    "owns_state": [
-    "_spell",
-    "_compiled_no_override_lane",
-    "_compiled_override_lane"
+    "_spell"
    ],
    "phases": [
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "9ffacd1d4ee3cc5ea1d718f240485b735ac6494513226dd7d3828bf85fbc48b5"
+   "semantics_authored_against": "eef3e0d18606e26ea52141393429cc0d8158f979d0dbdfb1f6a48763118ac0cf"
   }
  },
  "edges_out": [

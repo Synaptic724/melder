@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_request/transaction_request.py",
- "source_sha256": "c0afdcaf67ea82c8958776fc94112c80ce2f5d972e7795d4cb759d6c62ee02ac",
+ "source_sha256": "77286bcd536dbbfef14ef4c0adb506ced2a74eb5cc0124ccd92d77d66b76878b",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_request.transaction_request": {
@@ -32,29 +32,40 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "84572745014e081b34775c7192243d8460b0568cab09bc90536c67095e96df45",
+   "span_sha256": "1c1ec0680fb57591ed02d31330e9fac8c5458de761ba813e11cff112716d146c",
    "role": "Enum of supported change-control transaction kinds.",
    "responsibilities": [
-    "labels bind, link, transfer ownership, mutation, and cluster link transactions"
+    "labels the sixteen kinds of change-control transaction, from conjure and bind through contract, index, notch and transfer changes to the cluster kinds"
    ],
    "owns_state": [
     "BIND",
+    "CONJURE",
     "LINK",
     "TRANSFER_OWNERSHIP",
     "MUTATION",
-    "CLUSTER_LINK"
+    "CLUSTER_LINK",
+    "UNLINK",
+    "ADD_SPELL_OR_INDEX_TO_CONTRACT",
+    "REMOVE_SPELL_OR_INDEX_FROM_CONTRACT",
+    "NOTCH",
+    "ADD_TO_INDEX",
+    "REMOVE_FROM_INDEX",
+    "ELECT_CONDUIT_CLUSTER_LEADER",
+    "UNELECT_CONDUIT_CLUSTER_LEADER",
+    "CLUSTER_JOIN",
+    "CLUSTER_LEAVE"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "5d58de41ab5662aa2681bcc5983593ed8cb0af2f8815e57f804ac87c2264d9b6"
+   "semantics_authored_against": "1c1ec0680fb57591ed02d31330e9fac8c5458de761ba813e11cff112716d146c"
   },
   "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_request.transaction_request.ChangeControlTransactionRequest": {
    "id": "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_request.transaction_request.ChangeControlTransactionRequest",
    "label": "ChangeControlTransactionRequest",
    "kind": "class",
    "file": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_request/transaction_request.py",
-   "lineno": 134,
+   "lineno": 137,
    "bases": [],
    "markers": [],
    "public_methods": [],
@@ -88,7 +99,7 @@
    "label": "ChangeControlAdmissionResult",
    "kind": "class",
    "file": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_request/transaction_request.py",
-   "lineno": 229,
+   "lineno": 232,
    "bases": [],
    "markers": [],
    "public_methods": [],

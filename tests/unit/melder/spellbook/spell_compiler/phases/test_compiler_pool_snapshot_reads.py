@@ -21,6 +21,7 @@ from melder.aether.spellbook.spell_compiler.spell_analyzer.strategies.spell_occu
     SpellOccurrenceGraphAnalyzerStrategy,
 )
 from melder.aether.spellbook.spell_compiler.spell_compiler_system import SpellCompilerSystem
+from melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts import ResolutionRunArtifacts
 from melder.aether.spellbook.spellbook import Spellbook
 
 
@@ -184,6 +185,7 @@ def test_frame_wide_phases_5_and_6_survive_a_bind() -> None:
     book, conduit, spells = _conjured_book()
     service = spells[PoolService]
     _install_growing_pool(book, spells[PoolConfig])
+    run_artifacts = ResolutionRunArtifacts()
 
     CompilerPhase5().run_frame_wide(
         service,
@@ -191,15 +193,17 @@ def test_frame_wide_phases_5_and_6_survive_a_bind() -> None:
         book,
         book._spell_system_states,
         conduit._id,
+        run_artifacts=run_artifacts,
     )
     CompilerPhase6().run_frame_wide(
         service._compiler_artifact,
         book,
         book._spell_system_states,
         conduit._id,
+        run_artifacts=run_artifacts,
     )
 
-    node_ids = set(service._compiler_artifact._spell_system_index_phase5.nodes.keys())
+    node_ids = set(run_artifacts.system_index.nodes.keys())
     assert node_ids == {spell.spell_id for spell in spells.values()}
     assert service._compiler_artifact._validated_phase6 is True
 
@@ -209,6 +213,7 @@ def test_frame_wide_phase5_leaves_out_a_pool_entry_whose_state_is_not_registered
     book, conduit, spells = _conjured_book()
     service = spells[PoolService]
     book._spell_id_pool["registered-later-id"] = spells[PoolConfig]
+    run_artifacts = ResolutionRunArtifacts()
 
     CompilerPhase5().run_frame_wide(
         service,
@@ -216,9 +221,10 @@ def test_frame_wide_phase5_leaves_out_a_pool_entry_whose_state_is_not_registered
         book,
         book._spell_system_states,
         conduit._id,
+        run_artifacts=run_artifacts,
     )
 
-    node_ids = set(service._compiler_artifact._spell_system_index_phase5.nodes.keys())
+    node_ids = set(run_artifacts.system_index.nodes.keys())
     assert "registered-later-id" not in node_ids
     assert node_ids == {spell.spell_id for spell in spells.values()}
 
@@ -233,3 +239,18 @@ def test_phase8_pool_walk_keeps_its_rows_when_a_bind_lands() -> None:
     assert walk is not None
     spell_rows = walk[0]
     assert {row[0] for row in spell_rows} == {spell.spell_id for spell in spells.values()}
+
+
+def test_phase8_pool_walk_says_so_when_a_spell_in_it_is_gone() -> None:
+    """
+    The walk raises. Until 0.2.8350 it answered None, the pass went on without the analysis, and the plan it then chose
+    refused override names for good (GitHub #391).
+    """
+    _book, _conduit, spells = _conjured_book()
+    gone = spells[PoolConfig]
+    pool = {spell.spell_id: spell for spell in spells.values()}
+    gone._spellbook_cleanup = True
+    gone.cleanup()
+
+    with pytest.raises(AttributeError):
+        SpellOccurrenceGraphAnalyzerStrategy._build_spell_walk_rows(spell_lookup=pool)

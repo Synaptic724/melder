@@ -12,12 +12,12 @@
    "lineno": 1,
    "role": "Validator strategy module for precision view-profile configuration.",
    "responsibilities": [
-    "provides one validator-side profile strategy or helper surface"
+    "validate_profile_configuration() is FrameACLValidator's 'precision' view strategy: raises ValueError unless the configuration's minimum_spell_payload_type is 'detailed'; the profile argument is ignored"
    ],
    "phases": [
-    "validation",
-    "runtime"
-   ]
+    "validation"
+   ],
+   "semantics_authored_against": ""
   }
  },
  "edges_out": [],
@@ -31,9 +31,9 @@
  "edges_authored": [
   {
    "from": "melder.nexus.acl.validator.profiles.view.precision_strategy",
-   "to": "melder.nexus.acl.configurations.profiles.view.frame_acl_view_profile.FrameACLViewProfile",
+   "to": "melder.nexus.acl.configurations.frame_acl_view_configuration.FrameACLViewConfiguration",
    "relation": "validates",
-   "why": "The precision view validator strategy validates precision view profile configuration.",
+   "why": "Checks the minimum spell payload type of a view configuration whose profile names the 'precision' strategy.",
    "cardinality": "many_to_one",
    "phase": [
     "validation"

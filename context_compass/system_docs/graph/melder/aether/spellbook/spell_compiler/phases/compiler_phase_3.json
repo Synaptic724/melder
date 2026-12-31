@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/phases/compiler_phase_3.py",
- "source_sha256": "4594bf92c3a743ccd6d725f91e4172b0a362cb3bdf12262870fedb76d1ca7b99",
+ "source_sha256": "4aa89ccb777be6c0d2bc264a4d274ae05580f9181dbb369417c3a044e41a7150",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.phases.compiler_phase_3": {
@@ -29,11 +29,11 @@
     "run"
    ],
    "shape": {
-    "method_count": 32,
+    "method_count": 33,
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "f029e05894d50cb7bf19c44156187f227a0b611e4ab515f522982ca96990bd36",
+   "span_sha256": "c7fddedd2b235a861408f4034d3bc7a34a28bf405e93702dc452fd133c4a2ada",
    "role": "Compiler-owned phase-3 local-frame and DAG build surface.",
    "responsibilities": [
     "resolves symbolic constructor sockets into concrete dependency spell ids",
@@ -48,13 +48,14 @@
     "indexes candidates once per resolution pass into five buckets (by_type, by_label, by_contract, by_definition and, since 0.2.8281, by_hidden_type) read through _index_buckets_for (a single-socket name reads by_type, by_contract and by_definition); the scan (_matches_annotation over _spell_keys_for) and the index read one table and one class-lookup predicate, so their membership is equal; _eq_safe_object is kept only as the structural snapshot's replayability rule",
     "records a single annotation with several resolvable candidates as an AMBIGUOUS_INPUT socket (candidate ids as references, no dependency id) instead of raising, so Phase 4 reports AMBIGUOUS_PROVIDER through the readable report (0.2.8224)",
     "resolves a SpellMap default by normalized binding names and string-frame keys (_spellmap_frame_matches; class and Protocol frames by identity), the address rule bind and meld use (0.2.8226); an explicit spell with no spellframe is a class lookup (0.2.8278) - only that object bound with no spellframe, under the default binding unless a binding_name names another; on Phase 3's own call (hidden_out given) every miss returns empty and the socket becomes UNRESOLVED_INPUT - carrying the registrations of a spell registered elsewhere as hidden candidates (0.2.8281), none for a plain miss (0.2.8303); several candidates raise RuntimeError, and a direct caller gets the RuntimeError for every miss, with a sentence naming where the spell is bound in the hidden shape (_spellmap_hidden_sentence)",
-    "names a class lookup's hidden candidates with one predicate, _hidden_type_key - the type key of a spell bound under a spellframe or a binding name, None for one bound bare under the default binding and for a Protocol's own definition - read from the by_hidden_type bucket or the pool scan (_hidden_class_candidates); _record_unresolved_miss records them per shape: a single or SpellMap socket gets ids and frame keys, a required list[Class] resolvable ids only (it stays NORMAL for Phase 6's report), an optional collection nothing (0.2.8281)"
+    "names a class lookup's hidden candidates with one predicate, _hidden_type_key - the type key of a spell bound under a spellframe or a binding name, None for one bound bare under the default binding and for a Protocol's own definition - read from the by_hidden_type bucket or the pool scan (_hidden_class_candidates); _record_unresolved_miss records them per shape: a single or SpellMap socket gets ids and frame keys, a required list[Class] resolvable ids only (it stays NORMAL for Phase 6's report), an optional collection nothing (0.2.8281)",
+    "takes a class or Protocol candidate only when its index has served that class (0.2.8384, GitHub #408)"
    ],
    "phases": [
     "validation",
     "runtime"
    ],
-   "semantics_authored_against": "f029e05894d50cb7bf19c44156187f227a0b611e4ab515f522982ca96990bd36"
+   "semantics_authored_against": "c7fddedd2b235a861408f4034d3bc7a34a28bf405e93702dc452fd133c4a2ada"
   }
  },
  "edges_out": [],

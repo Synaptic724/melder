@@ -282,8 +282,9 @@ def test_invalidation_event_after_a_hydrated_conjure_matches_the_cold_world(
 
 def _contract_world(fragment: Path) -> Tuple[Tuple[str, Tuple[str, ...]], Any]:
     """
-    Fresh world with a SpellContract consumer and no provider: conjure (gated verdict), then grant the contract
-    from a provider conduit and meld. Returns (consumer verdict after conjure, meld outcome).
+    Fresh world with a SpellContract consumer and no provider: conjure (a valid verdict, 0.2.8367; until then a
+    gated one), then grant the contract from a provider conduit and meld. Returns (consumer verdict after conjure,
+    meld outcome).
     """
     book = _new_world_book(FRAME, fragment)
     consumer_id = book.bind(spell=ContractConsumerPrimary, existence=Existence.unique, permissions="create")
@@ -306,9 +307,10 @@ def _contract_world(fragment: Path) -> Tuple[Tuple[str, Tuple[str, ...]], Any]:
     return verdict, (type(instance).__name__, type(instance.service).__name__)
 
 
-def test_gated_contract_verdict_replays_verbatim_and_the_grant_still_melds(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_an_open_contracts_verdict_replays_verbatim_and_the_grant_still_melds(monkeypatch: pytest.MonkeyPatch) -> None:
     """
-    Purpose: A gated (contract_unvalidated) verdict is replayed as recorded and the contract flow is unchanged.
+    Purpose: The verdict of a consumer with an open contract is replayed as recorded, and the contract flow is
+        unchanged. An open contract stops no spell, so that verdict is valid (0.2.8367, GitHub #532).
     Contract: The hydrated consumer carries the same validity and flags as the cold one right after conjure, and
         granting the contract afterwards melds the same objects.
     """
@@ -319,7 +321,7 @@ def test_gated_contract_verdict_replays_verbatim_and_the_grant_still_melds(monke
     warm = _contract_world(fragment)
 
     assert spy.root_paths == ["miss", "full_hit"]
-    assert cold[0] == ("gated", ("contract_unvalidated",))
+    assert cold[0] == ("valid", ())
     assert warm == cold
 
 

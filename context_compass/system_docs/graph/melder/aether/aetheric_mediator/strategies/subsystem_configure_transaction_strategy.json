@@ -12,10 +12,15 @@
    "lineno": 1,
    "include": true,
    "role": "The configuration family: declaring how a subsystem would run, without running it.",
+   "responsibilities": [
+    "claims 'world' INTENT plus 'subsystem:<name>' EXCLUSIVE ('world' EXCLUSIVE without a name); commit calls InformationRegistry.record_conditions with the declared keys",
+    "nothing in src begins SUBSYSTEM_CONFIGURE"
+   ],
    "phases": [
     "init",
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   },
   "melder.aether.aetheric_mediator.strategies.subsystem_configure_transaction_strategy.SubsystemConfigureTransactionStrategy": {
    "id": "melder.aether.aetheric_mediator.strategies.subsystem_configure_transaction_strategy.SubsystemConfigureTransactionStrategy",

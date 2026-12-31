@@ -12,6 +12,12 @@ from melder.aether.spellbook.spell_compiler.phases.compiler_phase_7 import (
 from melder.aether.spellbook.spell_compiler.spell_compiler_artifact import (
     SpellCompilerArtifact,
 )
+from melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts import (
+    ResolutionRunArtifacts,
+)
+from melder.aether.spellbook.spell_compiler.system.spell_system_index import (
+    SpellSystemIndex,
+)
 
 
 class _SpellIndexStub:
@@ -137,6 +143,34 @@ class _CancelStub:
         raise RuntimeError("cancelled")
 
 
+def _run_after_phase5(*root_ids: str) -> ResolutionRunArtifacts:
+    """Return the holder of a run whose Phase 5 built a blueprint for each given root."""
+    run_artifacts = ResolutionRunArtifacts()
+    run_artifacts.store(
+        system_index=SpellSystemIndex(),
+        root_blueprints={root_id: _RootBlueprintStub(root_id) for root_id in root_ids},
+    )
+    return run_artifacts
+
+
+def test_run_frame_wide_requires_phase5_of_the_same_run() -> None:
+    """Phase 7 should refuse a run whose Phase 5 has stored nothing, whatever the spell holds."""
+    manager = _ChangeControlManagerStub()
+    spellbook = _make_spellbook_stub(manager=manager)
+    root_spell = _make_spell_stub("root", spellbook=spellbook)
+    root_spell._compiler_artifact._entire_dag_blueprint_phase5 = {"root": _RootBlueprintStub("root")}
+
+    with pytest.raises(RuntimeError, match="run Phase 5"):
+        CompilerPhase7().run_frame_wide(
+            root_spell._compiler_artifact,
+            spellbook,
+            "cid",
+            run_artifacts=ResolutionRunArtifacts(),
+        )
+
+    assert manager.rebuild_calls == []
+
+
 def test_run_frame_wide_rebuilds_owned_roots_and_registers_revalidator(
         monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -146,22 +180,20 @@ def test_run_frame_wide_rebuilds_owned_roots_and_registers_revalidator(
     spellbook = _make_spellbook_stub(manager=manager)
     owned_spell = _make_spell_stub("owned", spellbook=spellbook, owned=True)
     _make_spell_stub("contracted", spellbook=spellbook, owned=False)
-    owned_spell._compiler_artifact._entire_dag_blueprint_phase5 = {
-        "owned": _RootBlueprintStub("owned"),
-        "contracted": _RootBlueprintStub("contracted"),
-    }
+    run_artifacts = _run_after_phase5("owned", "contracted")
 
     phase.run_frame_wide(
         owned_spell._compiler_artifact,
         spellbook,
         "cid",
+        run_artifacts=run_artifacts,
     )
 
     assert manager.rebuild_calls == [
         {
             "conduit_id": "cid",
             "root_blueprints": {
-                "owned": owned_spell._compiler_artifact._entire_dag_blueprint_phase5["owned"],
+                "owned": run_artifacts.root_blueprints["owned"],
             },
         }
     ]
@@ -177,9 +209,6 @@ def test_run_frame_wide_revalidator_replays_all_phases_for_dirty_roots(
     manager = _ChangeControlManagerStub()
     spellbook = _make_spellbook_stub(manager=manager)
     root_spell = _make_spell_stub("root", spellbook=spellbook, owned=True)
-    root_spell._compiler_artifact._entire_dag_blueprint_phase5 = {
-        "root": _RootBlueprintStub("root"),
-    }
     run_calls: list[dict[str, Any]] = []
     cleanup_calls: list[str] = []
 
@@ -216,6 +245,7 @@ def test_run_frame_wide_revalidator_replays_all_phases_for_dirty_roots(
         root_spell._compiler_artifact,
         spellbook,
         "cid",
+        run_artifacts=_run_after_phase5("root"),
     )
 
     revalidate_fn = manager._revalidate_fn_by_conduit.get("cid")
@@ -239,19 +269,21 @@ def test_run_frame_wide_skips_revalidator_registration_when_present() -> None:
     """Phase 7 should not replace an existing revalidator."""
     phase = CompilerPhase7()
     manager = _ChangeControlManagerStub()
-    sentinel = lambda dirty_roots, cancel_event: set()  # noqa: E731
-    manager._revalidate_fn_by_conduit["cid"] = sentinel
+
+    def _registered(dirty_roots: Set[str], cancel_event: Any) -> Set[str]:
+        """Stand for the revalidator an earlier run registered."""
+        return set()
+
+    manager._revalidate_fn_by_conduit["cid"] = _registered
     spellbook = _make_spellbook_stub(manager=manager)
     root_spell = _make_spell_stub("root", spellbook=spellbook, owned=True)
-    root_spell._compiler_artifact._entire_dag_blueprint_phase5 = {
-        "root": _RootBlueprintStub("root"),
-    }
 
     phase.run_frame_wide(
         root_spell._compiler_artifact,
         spellbook,
         "cid",
+        run_artifacts=_run_after_phase5("root"),
     )
 
     assert manager.set_calls == 0
-    assert manager._revalidate_fn_by_conduit["cid"] is sentinel
+    assert manager._revalidate_fn_by_conduit["cid"] is _registered

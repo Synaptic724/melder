@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/structural_snapshot/structural_snapshot.py",
- "source_sha256": "c5e0fcc72d5011bc5da1568306e4a9dec0241fcd29c9cf12a1140445f54b7599",
+ "source_sha256": "768eda08943b784d1fc609067ac983b5ea69201980b91682e79b188975c15c5a",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.structural_snapshot.structural_snapshot": {
@@ -25,11 +25,10 @@
    "label": "StructuralSnapshot",
    "kind": "class",
    "file": "src/melder/aether/spellbook/spell_compiler/structural_snapshot/structural_snapshot.py",
-   "lineno": 35,
+   "lineno": 29,
    "bases": [],
    "markers": [],
    "public_methods": [
-    "annotation_refs",
     "bind_time_requirements",
     "build_payload",
     "capture_at_conjure_end",
@@ -39,21 +38,20 @@
     "pool_replayable",
     "rebuild_topology",
     "structural_key",
-    "type_refs",
     "world_stamp"
    ],
    "shape": {
-    "method_count": 13,
+    "method_count": 15,
     "has_bases": false,
     "trivial": false
    },
-   "span_sha256": "09c00456ce07ce61649ee88ea7643060cbb677d4d5ff62068277b550bf3995e0",
+   "span_sha256": "4fd0f604af6f3e3f53e7c6ddf1369dc1e25de5a020c25bb77807fbd7f196acba",
    "include": true,
    "role": "Slot-only static helper that captures each owned spell's phase 3-4 results as marshal-safe value rows and, on a full structural hit, replays them instead of running the structural phases.",
    "responsibilities": [
-    "builds one payload per owned spell at conjure end (capture_at_conjure_end, build_payload): the structural key (format, spell_id, binding hash, annotation type references), the world stamp, the replayable flag, phase-3 dependency ids and socket rows and the phase-4 validity and contract_unvalidated flag - values only, never index ids, objects or reprs",
+    "builds one payload per owned spell at conjure end (capture_at_conjure_end, build_payload): the structural key (format, spell_id, binding hash), the world stamp, the replayable flag, phase-3 dependency ids and socket rows and the phase-4 validity and contract_unvalidated flag - values only, never index ids, objects or reprs",
     "writes a socket row as the SpellSocketDescriptor fields in order - payload format 3 adds hidden_spell_ids and hidden_frame_keys (0.2.8281) - and rebuilds descriptors from rows (rebuild_topology)",
-    "stamps the world as a SHA-256 over the sorted pool ids with their binding hashes, the frame posture and the sorted borrowed ids with theirs (world_stamp); a pool holding an object or spellframe that overrides __eq__ is not replayable (pool_replayable, CompilerPhase3._eq_safe_object)",
+    "stamps the world as a SHA-256 over the sorted pool ids with their binding hashes and what their parameters mean (0.2.8361, GitHub #464; the one rule by which both cache tiers follow the meanings), the frame posture and the sorted borrowed ids with theirs (world_stamp); a pool holding an object or spellframe that overrides __eq__ is not replayable (pool_replayable, CompilerPhase3._eq_safe_object)",
     "classifies each owned spell as a hit only when its payload is well-formed and carries the live key, the live world stamp and replayable True (classify, payload_well_formed): disabled, full_hit, partial or miss",
     "on a full hit replays phase 3's durable writes through the registry helpers phase 3 calls, then the phase-4 verdict (hydrate_full_hit); capture is best-effort per spell, logs and drops a payload it cannot build and removes the payloads of spells no longer live, never raising into conjure"
    ],
@@ -61,11 +59,17 @@
    "phases": [
     "validation"
    ],
-   "semantics_authored_against": "09c00456ce07ce61649ee88ea7643060cbb677d4d5ff62068277b550bf3995e0"
+   "semantics_authored_against": "4fd0f604af6f3e3f53e7c6ddf1369dc1e25de5a020c25bb77807fbd7f196acba"
   }
  },
  "edges_out": [],
  "edge_candidates": [
+  {
+   "from": "melder.aether.spellbook.spell_compiler.structural_snapshot.structural_snapshot.StructuralSnapshot",
+   "to_label": "CompilerPhase3",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
   {
    "from": "melder.aether.spellbook.spell_compiler.structural_snapshot.structural_snapshot.StructuralSnapshot",
    "to_label": "SpellLocalTopology",
@@ -95,8 +99,6 @@
  "imports": {
   "hashlib": "hashlib",
   "time": "time",
-  "types": "types",
-  "typing": "typing",
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "Any": "typing.Any",
   "ClassVar": "typing.ClassVar",
@@ -106,18 +108,13 @@
   "Sequence": "typing.Sequence",
   "Set": "typing.Set",
   "Tuple": "typing.Tuple",
-  "Union": "typing.Union",
-  "get_args": "typing.get_args",
-  "get_origin": "typing.get_origin",
   "SpellState": "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state.SpellState",
   "SpellStateChangeReason": "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason.SpellStateChangeReason",
   "SpellValidity": "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity.SpellValidity",
   "SocketKind": "melder.aether.spellbook.spell_compiler.dag.socket_kind.SocketKind",
   "CompilerPhase3": "melder.aether.spellbook.spell_compiler.phases.compiler_phase_3.CompilerPhase3",
-  "ParameterDIShape": "melder.aether.spellbook.spell_compiler.spell_requirements_finder.parameter_di_shape.ParameterDIShape",
   "SpellLocalTopology": "melder.aether.spellbook.spell_compiler.topology.spell_local_topology.SpellLocalTopology",
   "SpellSocketDescriptor": "melder.aether.spellbook.spell_compiler.topology.spell_local_topology.SpellSocketDescriptor",
-  "SpellInputUtils": "melder.utilities.helpers.general_helpers.SpellInputUtils",
   "SpellSystemStates": "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates",
   "Spell": "melder.aether.spellbook.spell.Spell",
   "Spellbook": "melder.aether.spellbook.spellbook.Spellbook",

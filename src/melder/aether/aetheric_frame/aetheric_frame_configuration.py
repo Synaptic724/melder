@@ -255,9 +255,8 @@ class AethericFrameConfiguration(Cleanable):
         Build the default cache root fragment.
 
         Returns:
-            Path: Relative `__melder_cache__` fragment resolved later against
-            the `melder` package root (site-packages when installed,
-            `src/melder` in a source checkout).
+            Path: `__melder_cache__`, the folder inside Melder's cache folder
+            that all worlds share which name none of their own.
         """
         return Path("__melder_cache__")
 
@@ -283,7 +282,8 @@ class AethericFrameConfiguration(Cleanable):
         normalized_root_path = Path(root_path)
         if normalized_root_path.is_absolute():
             raise ValueError(
-                "system_cache_root_path must remain relative to the melder package root."
+                "system_cache_root_path must be relative: it names a folder inside Melder's cache folder. To move "
+                "that one, use AetherConfiguration.with_melder_home(path) or the variable MELDER_HOME."
             )
         return normalized_root_path
 
@@ -748,15 +748,16 @@ class AethericFrameConfiguration(Cleanable):
             root_path: Union[str, Path],
     ) -> "AethericFrameConfiguration":
         """
-        Set the relative cache-root fragment for the frame and return `self`.
+        Give this frame a folder of its own for its build plans, and return `self`.
 
         Contract:
-            - MUST BE RELATIVE. An absolute path raises `ValueError`. The
-              fragment is resolved later against the MELDER PACKAGE ROOT -
-              site-packages when installed, `src/melder` in a source checkout -
-              so the cache lives with the package, NOT under the working
-              directory. You cannot redirect it outside the package with this
-              setter.
+            - MUST BE RELATIVE. An absolute path raises `ValueError`. It names a
+              folder inside Melder's cache folder
+              (`Aether().storage_folders.cache_folder`), and no longer one inside
+              the installed package (0.2.8354, GitHub #488). To move the cache
+              folder itself, use `AetherConfiguration.with_melder_home(path)` or
+              the variable `MELDER_HOME`.
+            - The folder has a limit of its own, 100 plans.
             - Passing `None` restores the default `__melder_cache__` fragment,
               even though the annotation reads `Union[str, Path]`. The None
               path is supported by the normalizer.
@@ -778,8 +779,8 @@ class AethericFrameConfiguration(Cleanable):
 
         Args:
             root_path:
-                Relative directory fragment under which cache profile folders
-                are written. None restores the default location.
+                Relative path of the folder. None restores the default, which all
+                worlds share that name none of their own.
 
         Raises:
             TypeError: If `root_path` is not a str or Path.
@@ -1674,13 +1675,12 @@ class AethericFrameConfiguration(Cleanable):
     @property
     def system_cache_root_path(self) -> Path:
         """
-        Return the configured relative cache-root fragment for the frame.
+        Return the folder for this frame's build plans, relative to Melder's cache folder.
 
         Contract:
-            - A RELATIVE fragment, resolved against the melder PACKAGE root -
-              site-packages when installed, `src/melder` in a source checkout.
-              It is not relative to the working directory, and absolute paths
-              are rejected by the setter.
+            - A RELATIVE path inside `Aether().storage_folders.cache_folder`. It is
+              not relative to the working directory, and absolute paths are
+              rejected by the setter.
             - Defaults to `__melder_cache__`, and `with_defaults()` recomputes
               that default rather than preserving a custom fragment.
             - Reflects the settled posture once the frame is frozen; posture cannot
@@ -1696,50 +1696,11 @@ class AethericFrameConfiguration(Cleanable):
             rather than returning a stale value.
 
         Returns:
-            Path: Package-relative cache root fragment.
+            Path: The relative path, `__melder_cache__` by default.
         """
         self.check_cleaned()
         with self._lock:
             return self._system_cache_root_path
-
-    def resolve_system_cache_root_path(self) -> Path:
-        """
-        Resolve the cache-root fragment against the melder package root.
-
-        Contract:
-            - The cache always lives under the `melder` package root itself:
-              `<site-packages>/melder/<fragment>` for installed runs and
-              `src/melder/<fragment>` for source-checkout runs.
-            - Never resolves against the caller's working directory, so cache
-              placement is independent of where the process is launched from.
-
-        Returns:
-            Path: Absolute cache root path under the `melder` package root.
-        """
-        self.check_cleaned()
-        with self._lock:
-            fragment = self._system_cache_root_path
-        return (
-            Path(__file__).resolve().parent.parent.parent / fragment
-        ).resolve()
-
-    def resolve_conjure_cache_root_path(self) -> Path:
-        """
-        Resolve the conjure-cache subsystem root under the shared cache root.
-
-        Contract:
-            - The shared cache root (`resolve_system_cache_root_path`) hosts
-              one subdirectory per caching subsystem; compiler artifact
-              bundles (the conjure cache) live under `__conjure_cache__`.
-            - Sibling subsystems own their own fragments (for example the
-              crystallizer's `__crystallizer_cache__`); this method never
-              returns the shared root itself.
-
-        Returns:
-            Path: Absolute conjure-cache root
-            (`<melder package root>/__melder_cache__/__conjure_cache__`).
-        """
-        return self.resolve_system_cache_root_path() / "__conjure_cache__"
 
     @property
     def disable_all_transactions_after_conjure(self) -> bool:

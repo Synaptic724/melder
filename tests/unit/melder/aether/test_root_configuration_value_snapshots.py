@@ -86,6 +86,7 @@ def _public_values(configuration: RootConfiguration) -> dict[str, object]:
             "channel_logger_resolver": configuration.channel_logger_resolver,
             "default_logger": configuration.default_logger,
             "process_wide_unique_spell_ids": configuration.process_wide_unique_spell_ids,
+            "melder_home": configuration.melder_home,
         }
     keys = configuration.get_configuration_dictionary().keys()
     assert all(configuration.has_property(key) for key in keys)
@@ -186,6 +187,7 @@ def test_aether_snapshot_holds_logger_values_by_reference() -> None:
         "channel_logger_resolver",
         "default_logger",
         "process_wide_unique_spell_ids",
+        "melder_home",
     }
 
 

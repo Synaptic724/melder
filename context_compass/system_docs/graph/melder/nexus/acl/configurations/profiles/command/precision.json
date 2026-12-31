@@ -12,11 +12,12 @@
    "lineno": 1,
    "role": "Factory module for reusable precision command ACL profile.",
    "responsibilities": [
-    "constructs one reusable ACL profile variant"
+    "PrecisionCommandProfileStrategy.build() returns a new FrameACLCommandProfile 'precision' with the hybrid rules; only the name and the validation strategy name ('precision') differ"
    ],
    "phases": [
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   },
   "melder.nexus.acl.configurations.profiles.command.precision.PrecisionCommandProfileStrategy": {
    "id": "melder.nexus.acl.configurations.profiles.command.precision.PrecisionCommandProfileStrategy",

@@ -12,11 +12,11 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `tests_components.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-10T07:37:12Z |
-| line_count | 6943 |
+| generated_at | 2026-12-31T16:58:35Z |
+| line_count | 7904 |
 | line_ending | lf |
-| content_sha256 | `5cde0d9ba307167642c4e61351d9b4130922a45c17ce0f199313419b112b9620` |
-| sections | 82 |
+| content_sha256 | `40fd2f1d0eae851bcbd59638365a6d80a54b4ccc1f1f5e7b89c28c23244e4788` |
+| sections | 117 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
 before slicing. On any mismatch: STOP, do not slice, do not eyeball an
@@ -27,85 +27,120 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 3-9 | 2 | Metadata |
-| 10-20 | 2 | Scope |
-| 21-30 | 2 | Documentation Quality Standard |
-| 31-118 | 2 | Indexing |
-| 48-118 | 3 | Indexing > Verifying the cited test paths and ranges in this document |
-| 119-124 | 2 | DO NOT ASSUME / Unknowns Gate |
-| 125-155 | 2 | Unknowns |
-| 156-171 | 2 | Table of Contents |
-| 172-189 | 2 | Component Template |
-| 190-1065 | 2 | C3 Components Catalog |
-| 192-262 | 3 | C3 Components Catalog > Component: Pytest Runner And Path Bootstrap |
-| 263-372 | 3 | C3 Components Catalog > Component: Shared Test Support And Matrix Fixtures |
-| 373-545 | 3 | C3 Components Catalog > Component: Unit Test Suite |
-| 546-673 | 3 | C3 Components Catalog > Component: Component Test Suite |
-| 674-802 | 3 | C3 Components Catalog > Component: Integration Runtime Suite |
-| 803-892 | 3 | C3 Components Catalog > Component: Mock Fixture Corpus |
-| 893-955 | 3 | C3 Components Catalog > Component: Experimentation And Profiling Trees (Local Only) |
-| 956-989 | 3 | C3 Components Catalog > Component: Native Enum and Cached Terminal State Contracts |
-| 990-1065 | 3 | C3 Components Catalog > Component: String Enum Compatibility and Persistence Tests |
-| 1066-3139 | 2 | C2 Subcomponents Catalog |
-| 1068-1076 | 3 | C2 Subcomponents Catalog > Subcomponent: `conftest.py` Path Bootstrap |
-| 1077-1087 | 3 | C2 Subcomponents Catalog > Subcomponent: Frame Posture Test Support |
-| 1088-1100 | 3 | C2 Subcomponents Catalog > Subcomponent: Nexus Viewer Matrix Support |
-| 1101-1122 | 3 | C2 Subcomponents Catalog > Subcomponent: Annotation Integrity Audit Support |
-| 1123-1134 | 3 | C2 Subcomponents Catalog > Subcomponent: Static Rift JSON Bench |
-| 1135-1146 | 3 | C2 Subcomponents Catalog > Subcomponent: Capability Rift JSON Bench |
-| 1147-1158 | 3 | C2 Subcomponents Catalog > Subcomponent: Synthetic Module Experiment Benches |
-| 1159-1173 | 3 | C2 Subcomponents Catalog > Subcomponent: Compiler And Codegen Test Helpers |
-| 1174-1218 | 3 | C2 Subcomponents Catalog > Subcomponent: Cleanup Recheck Handshake Support |
-| 1219-1390 | 3 | C2 Subcomponents Catalog > Subcomponent: Aether/Nexus/Rift Unit Cluster |
-| 1391-1405 | 3 | C2 Subcomponents Catalog > Subcomponent: Aetheric Mediator Lifecycle Unit Cluster |
-| 1406-1464 | 3 | C2 Subcomponents Catalog > Subcomponent: DevOps Control Plane Unit Cluster |
-| 1465-1545 | 3 | C2 Subcomponents Catalog > Subcomponent: Managed Spell Pools Unit Cluster |
-| 1546-1632 | 3 | C2 Subcomponents Catalog > Subcomponent: Crystallizer Unit Cluster |
-| 1633-1654 | 3 | C2 Subcomponents Catalog > Subcomponent: MutationResearch Unit Cluster |
-| 1655-1836 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Runtime And Binding Unit Cluster |
-| 1837-1926 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Compiler Unit Cluster |
-| 1927-1962 | 3 | C2 Subcomponents Catalog > Subcomponent: Package Root Unit Cluster |
-| 1963-1985 | 3 | C2 Subcomponents Catalog > Subcomponent: Build Assets Unit Cluster |
-| 1986-2072 | 3 | C2 Subcomponents Catalog > Subcomponent: Utilities Unit Cluster |
-| 2073-2143 | 3 | C2 Subcomponents Catalog > Subcomponent: Repository Tooling Unit Cluster |
-| 2144-2399 | 3 | C2 Subcomponents Catalog > Subcomponent: Aether Component Cluster |
-| 2400-2412 | 3 | C2 Subcomponents Catalog > Subcomponent: Crystallizer Component Cluster |
-| 2413-2423 | 3 | C2 Subcomponents Catalog > Subcomponent: MutationResearch Component Cluster |
-| 2424-2576 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Runtime And Binding Component Cluster |
-| 2577-2600 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Compiler Component Cluster |
-| 2601-2616 | 3 | C2 Subcomponents Catalog > Subcomponent: Utilities Component Cluster |
-| 2617-2705 | 3 | C2 Subcomponents Catalog > Subcomponent: Aether Integration Cluster |
-| 2706-2771 | 3 | C2 Subcomponents Catalog > Subcomponent: Crystallizer Integration Cluster |
-| 2772-2788 | 3 | C2 Subcomponents Catalog > Subcomponent: MutationResearch Integration Cluster |
-| 2789-2954 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Integration Cluster |
-| 2955-3074 | 3 | C2 Subcomponents Catalog > Subcomponent: Conduit Integration Cluster |
-| 3075-3103 | 3 | C2 Subcomponents Catalog > Subcomponent: Multithreading Integration Cluster |
-| 3104-3118 | 3 | C2 Subcomponents Catalog > Subcomponent: Live Sim Integration Cluster |
-| 3119-3127 | 3 | C2 Subcomponents Catalog > Subcomponent: Mock Spellbook Fixtures |
-| 3128-3139 | 3 | C2 Subcomponents Catalog > Subcomponent: Mock Crystallizer Harnesses |
-| 3140-3505 | 2 | Method-Level Call Flows (C1) |
-| 3142-3147 | 3 | Method-Level Call Flows (C1) > Flow: Pytest Bootstrap |
-| 3148-3165 | 3 | Method-Level Call Flows (C1) > Flow: Singleton Reset And Re-Boot |
-| 3166-3173 | 3 | Method-Level Call Flows (C1) > Flow: Viewer Matrix Fixture Build |
-| 3174-3180 | 3 | Method-Level Call Flows (C1) > Flow: Static Rift JSON Bench |
-| 3181-3187 | 3 | Method-Level Call Flows (C1) > Flow: Capability Rift JSON Bench |
-| 3188-3201 | 3 | Method-Level Call Flows (C1) > Flow: CI Runtime Qualification |
-| 3202-3226 | 3 | Method-Level Call Flows (C1) > Flow: Candidate Provenance Check End To End |
-| 3227-3253 | 3 | Method-Level Call Flows (C1) > Flow: Release Provenance Check End To End |
-| 3254-3269 | 3 | Method-Level Call Flows (C1) > Flow: Concurrent-Writer Stand-In |
-| 3270-3281 | 3 | Method-Level Call Flows (C1) > Flow: FrameLink Cleanup Guard Stand-In |
-| 3282-3308 | 3 | Method-Level Call Flows (C1) > Flow: FrameLink Lifecycle Race Stand-Ins |
-| 3309-3338 | 3 | Method-Level Call Flows (C1) > Flow: Rift Attach And Refresh Race Stand-Ins |
-| 3339-3392 | 3 | Method-Level Call Flows (C1) > Flow: Rift Agents And Teardown Handshakes |
-| 3393-3428 | 3 | Method-Level Call Flows (C1) > Flow: Rift Gate Drain Handshakes |
-| 3429-3453 | 3 | Method-Level Call Flows (C1) > Flow: Cleanup Recheck Handshake |
-| 3454-3474 | 3 | Method-Level Call Flows (C1) > Flow: Managed Pool Stress Under Eight Threads |
-| 3475-3483 | 3 | Method-Level Call Flows (C1) > Flow: Cached Terminal State Round Trip |
-| 3484-3505 | 3 | Method-Level Call Flows (C1) > Flow: One Active Spell Per Address World |
-| 3506-5814 | 2 | C1 Code Map (Core) |
-| 5815-5865 | 2 | Diagrams |
-| 5816-5842 | 3 | Diagrams > ASCII Component Diagram (C3/C2) |
-| 5843-5865 | 3 | Diagrams > Mermaid Component Diagram (C3/C2) |
-| 5866-6185 | 2 | Information Sources |
-| 6186-6195 | 2 | Open Questions |
-| 6196-6943 | 2 | Context / Handoff Summary |
+| 3-11 | 2 | Metadata |
+| 12-22 | 2 | Scope |
+| 23-32 | 2 | Documentation Quality Standard |
+| 33-120 | 2 | Indexing |
+| 50-120 | 3 | Indexing > Verifying the cited test paths and ranges in this document |
+| 121-126 | 2 | DO NOT ASSUME / Unknowns Gate |
+| 127-157 | 2 | Unknowns |
+| 158-172 | 2 | Table of Contents |
+| 173-190 | 2 | Component Template |
+| 191-1094 | 2 | C3 Components Catalog |
+| 193-264 | 3 | C3 Components Catalog > Component: Pytest Runner And Path Bootstrap |
+| 265-375 | 3 | C3 Components Catalog > Component: Shared Test Support And Matrix Fixtures |
+| 376-559 | 3 | C3 Components Catalog > Component: Unit Test Suite |
+| 560-698 | 3 | C3 Components Catalog > Component: Component Test Suite |
+| 699-829 | 3 | C3 Components Catalog > Component: Integration Runtime Suite |
+| 830-919 | 3 | C3 Components Catalog > Component: Mock Fixture Corpus |
+| 920-982 | 3 | C3 Components Catalog > Component: Experimentation And Profiling Trees (Local Only) |
+| 983-1016 | 3 | C3 Components Catalog > Component: Native Enum and Cached Terminal State Contracts |
+| 1017-1094 | 3 | C3 Components Catalog > Component: String Enum Compatibility and Persistence Tests |
+| 1095-4367 | 2 | C2 Subcomponents Catalog |
+| 1097-1105 | 3 | C2 Subcomponents Catalog > Subcomponent: `conftest.py` Path Bootstrap |
+| 1106-1116 | 3 | C2 Subcomponents Catalog > Subcomponent: Frame Posture Test Support |
+| 1117-1129 | 3 | C2 Subcomponents Catalog > Subcomponent: Nexus Viewer Matrix Support |
+| 1130-1151 | 3 | C2 Subcomponents Catalog > Subcomponent: Annotation Integrity Audit Support |
+| 1152-1163 | 3 | C2 Subcomponents Catalog > Subcomponent: Static Rift JSON Bench |
+| 1164-1175 | 3 | C2 Subcomponents Catalog > Subcomponent: Capability Rift JSON Bench |
+| 1176-1187 | 3 | C2 Subcomponents Catalog > Subcomponent: Synthetic Module Experiment Benches |
+| 1188-1205 | 3 | C2 Subcomponents Catalog > Subcomponent: Compiler And Codegen Test Helpers |
+| 1206-1250 | 3 | C2 Subcomponents Catalog > Subcomponent: Cleanup Recheck Handshake Support |
+| 1251-1468 | 3 | C2 Subcomponents Catalog > Subcomponent: Aether/Nexus/Rift Unit Cluster |
+| 1469-1492 | 3 | C2 Subcomponents Catalog > Subcomponent: Aetheric Mediator Lifecycle Unit Cluster |
+| 1493-1638 | 3 | C2 Subcomponents Catalog > Subcomponent: DevOps Control Plane Unit Cluster |
+| 1639-1719 | 3 | C2 Subcomponents Catalog > Subcomponent: Managed Spell Pools Unit Cluster |
+| 1720-1753 | 3 | C2 Subcomponents Catalog > Subcomponent: Storage Folders And Restart Tests |
+| 1754-1776 | 3 | C2 Subcomponents Catalog > Subcomponent: Threads Beside Changes And Ending Conduits Tests |
+| 1777-1799 | 3 | C2 Subcomponents Catalog > Subcomponent: Links, Transfers And Ending Roots Tests |
+| 1800-1821 | 3 | C2 Subcomponents Catalog > Subcomponent: Installed Packages, Parent Protocols And Cache Damage Tests |
+| 1822-1848 | 3 | C2 Subcomponents Catalog > Subcomponent: Rooms, Clusters, Research And Open Contracts Tests |
+| 1849-1875 | 3 | C2 Subcomponents Catalog > Subcomponent: Transfers Beside Ending Roots And Held Files Tests |
+| 1876-1892 | 3 | C2 Subcomponents Catalog > Subcomponent: Cluster Give-Back And Star Key Tests |
+| 1893-1913 | 3 | C2 Subcomponents Catalog > Subcomponent: Link Policies, Contract Switch And Refused Bind Tests |
+| 1914-1925 | 3 | C2 Subcomponents Catalog > Subcomponent: Transfer Loan Tests |
+| 1926-1958 | 3 | C2 Subcomponents Catalog > Subcomponent: Code Digest Reading And Code Memory Tests |
+| 1959-1976 | 3 | C2 Subcomponents Catalog > Subcomponent: Exact Loans, Cluster Deletions And Loaded Loans Tests |
+| 1977-1994 | 3 | C2 Subcomponents Catalog > Subcomponent: Class Identity Tests |
+| 1995-2018 | 3 | C2 Subcomponents Catalog > Subcomponent: Borrow All, Blocked Versions And Definition-Only Input Tests |
+| 2019-2030 | 3 | C2 Subcomponents Catalog > Subcomponent: Loaded Link Policy Tests |
+| 2031-2042 | 3 | C2 Subcomponents Catalog > Subcomponent: Saved Pull Tests |
+| 2043-2057 | 3 | C2 Subcomponents Catalog > Subcomponent: Blocks And Whitelists Tests |
+| 2058-2072 | 3 | C2 Subcomponents Catalog > Subcomponent: Borrower Melds First Tests |
+| 2073-2093 | 3 | C2 Subcomponents Catalog > Subcomponent: Sharing Cluster And Meld-Beside-Links Tests |
+| 2094-2111 | 3 | C2 Subcomponents Catalog > Subcomponent: Check Of A Book Tests |
+| 2112-2123 | 3 | C2 Subcomponents Catalog > Subcomponent: Live Room Tests |
+| 2124-2138 | 3 | C2 Subcomponents Catalog > Subcomponent: Judged Loan Tests |
+| 2139-2153 | 3 | C2 Subcomponents Catalog > Subcomponent: Several Clusters Tests |
+| 2154-2165 | 3 | C2 Subcomponents Catalog > Subcomponent: Borrower Holds Every Part Tests |
+| 2166-2177 | 3 | C2 Subcomponents Catalog > Subcomponent: Index Link Keeps Its Version Tests |
+| 2178-2189 | 3 | C2 Subcomponents Catalog > Subcomponent: A Join Is One Change Tests |
+| 2190-2201 | 3 | C2 Subcomponents Catalog > Subcomponent: Index Link Hands Over Tests |
+| 2202-2216 | 3 | C2 Subcomponents Catalog > Subcomponent: Kept Objects And Unlink Tests |
+| 2217-2234 | 3 | C2 Subcomponents Catalog > Subcomponent: Claims And Incidents Tests |
+| 2235-2246 | 3 | C2 Subcomponents Catalog > Subcomponent: Transfer Keeps Reasons Tests |
+| 2247-2264 | 3 | C2 Subcomponents Catalog > Subcomponent: Cluster Sharing Ways And Index Link Transfer Tests |
+| 2265-2279 | 3 | C2 Subcomponents Catalog > Subcomponent: Room Research Reach And Recorded Path Tests |
+| 2280-2291 | 3 | C2 Subcomponents Catalog > Subcomponent: Meld Beside A Take-Back Tests |
+| 2292-2303 | 3 | C2 Subcomponents Catalog > Subcomponent: New Version Beside An Unlink Tests |
+| 2304-2321 | 3 | C2 Subcomponents Catalog > Subcomponent: Worker Threads After Conjure Tests |
+| 2322-2334 | 3 | C2 Subcomponents Catalog > Subcomponent: Release Beside A Read Tests |
+| 2335-2346 | 3 | C2 Subcomponents Catalog > Subcomponent: Restore Of Hot-Swapped File Classes Tests |
+| 2347-2453 | 3 | C2 Subcomponents Catalog > Subcomponent: Crystallizer Unit Cluster |
+| 2454-2485 | 3 | C2 Subcomponents Catalog > Subcomponent: MutationResearch Unit Cluster |
+| 2486-2726 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Runtime And Binding Unit Cluster |
+| 2727-2835 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Compiler Unit Cluster |
+| 2836-2871 | 3 | C2 Subcomponents Catalog > Subcomponent: Package Root Unit Cluster |
+| 2872-2894 | 3 | C2 Subcomponents Catalog > Subcomponent: Build Assets Unit Cluster |
+| 2895-3016 | 3 | C2 Subcomponents Catalog > Subcomponent: Utilities Unit Cluster |
+| 3017-3087 | 3 | C2 Subcomponents Catalog > Subcomponent: Repository Tooling Unit Cluster |
+| 3088-3521 | 3 | C2 Subcomponents Catalog > Subcomponent: Aether Component Cluster |
+| 3522-3534 | 3 | C2 Subcomponents Catalog > Subcomponent: Crystallizer Component Cluster |
+| 3535-3544 | 3 | C2 Subcomponents Catalog > Subcomponent: MutationResearch Component Cluster |
+| 3545-3737 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Runtime And Binding Component Cluster |
+| 3738-3767 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Compiler Component Cluster |
+| 3768-3783 | 3 | C2 Subcomponents Catalog > Subcomponent: Utilities Component Cluster |
+| 3784-3881 | 3 | C2 Subcomponents Catalog > Subcomponent: Aether Integration Cluster |
+| 3882-3976 | 3 | C2 Subcomponents Catalog > Subcomponent: Crystallizer Integration Cluster |
+| 3977-3993 | 3 | C2 Subcomponents Catalog > Subcomponent: MutationResearch Integration Cluster |
+| 3994-4180 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Integration Cluster |
+| 4181-4302 | 3 | C2 Subcomponents Catalog > Subcomponent: Conduit Integration Cluster |
+| 4303-4331 | 3 | C2 Subcomponents Catalog > Subcomponent: Multithreading Integration Cluster |
+| 4332-4346 | 3 | C2 Subcomponents Catalog > Subcomponent: Live Sim Integration Cluster |
+| 4347-4355 | 3 | C2 Subcomponents Catalog > Subcomponent: Mock Spellbook Fixtures |
+| 4356-4367 | 3 | C2 Subcomponents Catalog > Subcomponent: Mock Crystallizer Harnesses |
+| 4368-4732 | 2 | Method-Level Call Flows (C1) |
+| 4370-4375 | 3 | Method-Level Call Flows (C1) > Flow: Pytest Bootstrap |
+| 4376-4392 | 3 | Method-Level Call Flows (C1) > Flow: Singleton Reset And Re-Boot |
+| 4393-4400 | 3 | Method-Level Call Flows (C1) > Flow: Viewer Matrix Fixture Build |
+| 4401-4407 | 3 | Method-Level Call Flows (C1) > Flow: Static Rift JSON Bench |
+| 4408-4414 | 3 | Method-Level Call Flows (C1) > Flow: Capability Rift JSON Bench |
+| 4415-4428 | 3 | Method-Level Call Flows (C1) > Flow: CI Runtime Qualification |
+| 4429-4453 | 3 | Method-Level Call Flows (C1) > Flow: Candidate Provenance Check End To End |
+| 4454-4480 | 3 | Method-Level Call Flows (C1) > Flow: Release Provenance Check End To End |
+| 4481-4496 | 3 | Method-Level Call Flows (C1) > Flow: Concurrent-Writer Stand-In |
+| 4497-4508 | 3 | Method-Level Call Flows (C1) > Flow: FrameLink Cleanup Guard Stand-In |
+| 4509-4535 | 3 | Method-Level Call Flows (C1) > Flow: FrameLink Lifecycle Race Stand-Ins |
+| 4536-4565 | 3 | Method-Level Call Flows (C1) > Flow: Rift Attach And Refresh Race Stand-Ins |
+| 4566-4619 | 3 | Method-Level Call Flows (C1) > Flow: Rift Agents And Teardown Handshakes |
+| 4620-4655 | 3 | Method-Level Call Flows (C1) > Flow: Rift Gate Drain Handshakes |
+| 4656-4680 | 3 | Method-Level Call Flows (C1) > Flow: Cleanup Recheck Handshake |
+| 4681-4701 | 3 | Method-Level Call Flows (C1) > Flow: Managed Pool Stress Under Eight Threads |
+| 4702-4710 | 3 | Method-Level Call Flows (C1) > Flow: Cached Terminal State Round Trip |
+| 4711-4732 | 3 | Method-Level Call Flows (C1) > Flow: One Active Spell Per Address World |
+| 4733-7330 | 2 | C1 Code Map (Core) |
+| 7331-7381 | 2 | Diagrams |
+| 7332-7358 | 3 | Diagrams > ASCII Component Diagram (C3/C2) |
+| 7359-7381 | 3 | Diagrams > Mermaid Component Diagram (C3/C2) |
+| 7382-7895 | 2 | Information Sources |
+| 7896-7904 | 2 | Open Questions |

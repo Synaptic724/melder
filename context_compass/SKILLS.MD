@@ -11,8 +11,8 @@ Purpose
 - This table is the only place roles are declared. No other file lists roles.
 - `config/context_compass_config.yaml` holds **behaviour settings only**. It does
   not enumerate roles and is never consulted to discover or resolve a role.
-- Adding a role is a two-step change: add one row here, and create the
-  `SKILLS.MD` it points to. Nothing else needs editing.
+- Adding a role is a two-step change: add one row under **Your project's roles**
+  below, and create the `SKILLS.MD` it points to. Nothing else needs editing.
 - Role selection is **per agent, per session**. There is no stored or global
   active role. Multiple agents may hold different roles in the same repository
   at the same time, which is why no single value can represent "the" role.
@@ -27,7 +27,9 @@ Purpose
 | `new` | `agent_onboarding/default/new/SKILLS.MD` | - | no | no | yes |
 | `general` | `agent_onboarding/default/general/SKILLS.MD` | - | no | yes | no |
 | `engineer` | `agent_onboarding/default/engineer/SKILLS.MD` | `general` | no | yes | no |
-| `design_engineer` | `agent_onboarding/default/design_engineer/SKILLS.MD` | `engineer` | no | yes | no |
+| `design_engineer` | `agent_onboarding/default/design_engineer/SKILLS.MD` | `general` | no | yes | no |
+| `architect` | `agent_onboarding/default/architect/SKILLS.MD` | `general` | no | yes | no |
+| `project_manager` | `agent_onboarding/default/project_manager/SKILLS.MD` | `general` | no | yes | no |
 | `platform_engineer` | `agent_onboarding/default/platform_engineer/SKILLS.MD` | `engineer` | no | yes | no |
 | `qa_engineer` | `agent_onboarding/default/qa_engineer/SKILLS.MD` | `engineer` | no | yes | no |
 | `security_engineer` | `agent_onboarding/default/security_engineer/SKILLS.MD` | `engineer` | no | yes | no |
@@ -43,7 +45,21 @@ Purpose
 | `synaptic_python_developer` | `agent_onboarding/user_defined/synaptic_python_developer/SKILLS.MD` | `engineer` | yes | yes | no |
 | `data_engineer` | `agent_onboarding/user_defined/data_engineer/SKILLS.MD` | `engineer` | yes | yes | no |
 
-Column meanings
+If your project has a role of its own with the name `architect` or `project_manager`, that
+one counts while `team.enabled` in the config isn't `true`. Rename it before you switch a
+team on.
+
+### Your project's roles
+
+Register the roles you add here, between the markers, not in the table above. An
+upgrade replaces the table above and keeps this one.
+
+| role | skills path | extends | user-defined | selectable after onboarding | reads README |
+| --- | --- | --- | --- | --- | --- |
+<!-- BEGIN USER-DEFINED: project_roles -->
+<!-- END USER-DEFINED: project_roles -->
+
+Column meanings, for both tables
 - **extends**: the parent role whose `SKILLS.MD` chain is read first. Must match
   the `INHERITS_SKILLS_FROM` header inside the role's own `SKILLS.MD`.
 - **user-defined**: lives under `agent_onboarding/user_defined/` rather than
@@ -58,7 +74,7 @@ Column meanings
 Unregistered overlays
 - `agent_onboarding/user_defined/<name>/SKILLS.MD` is the path convention for a
   new user-defined role, but a role at that path is **not selectable until it has
-  a row in the table above**. A directory on disk with no row is not a role.
+  a row under Your project's roles**. A directory on disk with no row is not a role.
 
 ## Role selection directive (non-negotiable)
 
@@ -73,6 +89,9 @@ not only the question to the user; they do not create unregistered roles.
 3. Resolve the selected role to its `SKILLS.MD` path from the table.
 4. Read that `SKILLS.MD`, then walk `INHERITS_SKILLS_FROM` upward and read the
    whole chain **parent-first**.
+   With a team on (`team.enabled: true`), read
+   `team_onboarding/default/software_development/general/TEAM_SKILLS.MD` after it, and
+   then the one in the folder of your role beside it, or of the closest role it is built on.
 5. Treat the resolved chain as the routing manifest:
    - You MUST read every path in every section a `SKILLS.MD` in the chain marks
      as **baseline**. Roles name those sections differently - **Active skills**,
@@ -122,7 +141,9 @@ readset*: read in full at onboarding and at recovery. Its On-demand sections are
 its *lazy readset*, written as an index the agent holds from onboarding. Each
 lazy entry is the usual path line followed by two indented sub-items: `Covers:`
 (what the file is for, in one line) and `Trigger:` (the request, state or action
-that loads it). Sub-items never change the entry line itself. When a trigger
+that loads it). Sub-items never change the entry line itself. In a team's lists,
+`Covers:` is left out when the file's name says it, and an entry of the cache
+that has only `Covers:` opens when somebody names one of its skills. When a trigger
 fires, read that whole file before acting in its scope. Self-directed reads
 belong to neither set: they have no trigger and are read when the work needs them.
 `reading.mode` in config chooses how the lazy readset loads: `lean`, the default,
@@ -171,7 +192,9 @@ package. If it cannot, the role file is wrong, not the parser.
 - The roles are delta layers, not separate systems:
   - `general` is the shared baseline for all work.
   - `engineer` extends `general` for implementation-focused engineering.
-  - `design_engineer`, `platform_engineer`, `qa_engineer`, and
-    `security_engineer` extend `engineer` for specialized software workflows.
+  - `platform_engineer`, `qa_engineer`, and `security_engineer` extend `engineer`
+    for specialized software workflows.
+  - `design_engineer`, `architect` and `project_manager` extend `general`: they
+    document, design and plan software, and don't write the product's code.
   - The fiction-authoring roles extend `general`.
   - The `user_defined` roles extend `engineer`.

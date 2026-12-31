@@ -25,9 +25,9 @@ def test_dispatch_and_describe_detachment():
     Purpose:
         Verify record() routes index twins and describe() detaches.
     Contract:
-        The twin lands in its level map (spell_index_count), journals kind
-        "spell_index", and mutating a described member list never touches
-        the twin.
+        The twin lands in its level map (spell_index_count), a capture holds
+        it under "spell_index", and mutating a described member list never
+        touches the twin.
     Returns:
         None.
     Raises:
@@ -40,8 +40,7 @@ def test_dispatch_and_describe_detachment():
     described = twin.describe()
     described["member_spell_ids"].append("sha-x")
     assert twin.describe()["member_spell_ids"] == ["sha-a", "sha-b"]
-    _payloads, entries, _rng = profile.capture_segment_since(0)
-    assert entries == [(1, "spell_index", "idx-1")]
+    assert profile.capture_whole() == {"spell_index": {"idx-1": twin.describe()}}
 
 
 def test_replace_on_emit_keeps_one_snapshot_per_index():
@@ -49,8 +48,8 @@ def test_replace_on_emit_keeps_one_snapshot_per_index():
     Purpose:
         Verify membership snapshots replace by index_id.
     Contract:
-        A re-emitted index displaces + cleans the previous snapshot; the
-        capture window reports the CURRENT membership.
+        A re-emitted index displaces + cleans the previous snapshot; a
+        capture reports the CURRENT membership.
     Returns:
         None.
     Raises:
@@ -62,20 +61,18 @@ def test_replace_on_emit_keeps_one_snapshot_per_index():
     profile.record(_index(members=("sha-a", "sha-b"), selected="sha-b"))
     assert first.cleaned is True
     assert profile.describe()["spell_index_count"] == 1
-    payloads, _entries, _rng = profile.capture_segment_since(0)
-    snapshot = payloads["spell_index"]["idx-1"]
+    snapshot = profile.capture_whole()["spell_index"]["idx-1"]
     assert snapshot["member_spell_ids"] == ["sha-a", "sha-b"]
     assert snapshot["selected_spell_id"] == "sha-b"
 
 
-def test_removal_evicts_and_captures_tombstone():
+def test_removal_evicts_the_index() -> None:
     """
     Purpose:
         Verify index destruction leaves the record truthfully.
     Contract:
-        remove_spell_index_crystal cleans + evicts the twin, tolerates an
-        unrecorded index, and captures the {"index_id", "removed"}
-        tombstone.
+        remove_spell_index_crystal cleans + evicts the twin, so no capture
+        holds it any more, and tolerates an unrecorded index.
     Returns:
         None.
     Raises:
@@ -88,13 +85,7 @@ def test_removal_evicts_and_captures_tombstone():
     assert twin.cleaned is True
     assert profile.describe()["spell_index_count"] == 0
     profile.remove_spell_index_crystal("ghost-idx")
-    payloads, _entries, _rng = profile.capture_segment_since(0)
-    assert payloads["spell_index_removed"]["idx-1"] == {
-        "index_id": "idx-1", "removed": True,
-    }
-    assert payloads["spell_index_removed"]["ghost-idx"] == {
-        "index_id": "ghost-idx", "removed": True,
-    }
+    assert profile.capture_whole() == {}
 
 
 def test_subtree_sweep_takes_index_twins_by_owner_edge():

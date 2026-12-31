@@ -4,6 +4,7 @@ import base64
 import pickle
 from enum import Enum, StrEnum
 from types import SimpleNamespace
+from typing import Any, Dict
 
 import pytest
 
@@ -17,6 +18,23 @@ from melder.aether.spellbook.spell_compiler.spell_analyzer.strategies.spell_occu
     SpellOccurrenceGraphAnalyzerStrategy,
 )
 from melder.aether.spellbook.spell_compiler.topology.spell_local_topology import SpellSocketDescriptor
+
+
+def _topology_reads(topologies: Dict[str, Any]) -> SimpleNamespace:
+    """
+    A SpellSystemStates stand-in with the two reads the occurrence-graph analyzer uses since 0.2.8345: a copy of the
+    topology map (`local_topologies_by_spell_id`) and one topology by spell id (`get_local_topology_by_id`).
+
+    Args:
+        topologies: Spell id -> the topology stand-in it reads.
+
+    Returns:
+        SimpleNamespace: The stand-in.
+    """
+    return SimpleNamespace(
+        local_topologies_by_spell_id=lambda: dict(topologies),
+        get_local_topology_by_id=topologies.get,
+    )
 
 
 class ForeignKind(Enum):
@@ -99,7 +117,7 @@ def test_actual_compiler_rows_keep_historical_integer_codes(kind: SocketKind, co
         _lookup_contracted_spells={}, _contracted_spells={},
         _aetheric_frame_configuration=SimpleNamespace(system_state=SystemState.automatic),
     )
-    states = SimpleNamespace(_local_topologies={"root": SimpleNamespace(sockets=[socket])})
+    states = _topology_reads({"root": SimpleNamespace(sockets=[socket])})
     shape = SpellOccurrenceGraphAnalyzerStrategy()._build_graph_shape_rows(
         spellbook=book, spell_system_states=states,
     )

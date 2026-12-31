@@ -1,0 +1,81 @@
+{
+ "schema_version": 1,
+ "source": "src/melder/crystallizer/crystal_analysis/recorded_path_rule.py",
+ "source_sha256": "ec46e69be13b401d4531244ac5ee3fb61f7162dbfb66ad762001aac455f110fd",
+ "generator": "tools/system_documents/python/extract_graph.py",
+ "nodes": {
+  "melder.crystallizer.crystal_analysis.recorded_path_rule": {
+   "id": "melder.crystallizer.crystal_analysis.recorded_path_rule",
+   "label": "recorded_path_rule",
+   "kind": "module",
+   "file": "src/melder/crystallizer/crystal_analysis/recorded_path_rule.py",
+   "lineno": 1,
+   "role": "Module holding RecordedPathRule (0.2.8410).",
+   "responsibilities": [
+    "defines RecordedPathRule"
+   ],
+   "owns_state": [],
+   "phases": [
+    "init"
+   ],
+   "semantics_authored_against": ""
+  },
+  "melder.crystallizer.crystal_analysis.recorded_path_rule.RecordedPathRule": {
+   "id": "melder.crystallizer.crystal_analysis.recorded_path_rule.RecordedPathRule",
+   "label": "RecordedPathRule",
+   "kind": "class",
+   "file": "src/melder/crystallizer/crystal_analysis/recorded_path_rule.py",
+   "lineno": 8,
+   "bases": [],
+   "markers": [],
+   "public_methods": [
+    "allows",
+    "is_network",
+    "of_this_process"
+   ],
+   "shape": {
+    "method_count": 4,
+    "has_bases": false,
+    "trivial": false
+   },
+   "span_sha256": "d17244d4cbb4c6adf040ef54bfbd361807eff11dab3932691b8d5944a7e8e03a",
+   "role": "Which paths that a record names Melder may open: those under the program's user source roots.",
+   "responsibilities": [
+    "judges a path by its text alone, so a refused path is never opened",
+    "allows a network spelling only when a root is that share"
+   ],
+   "owns_state": [
+    "the folded roots"
+   ],
+   "phases": [
+    "runtime"
+   ],
+   "semantics_authored_against": "d17244d4cbb4c6adf040ef54bfbd361807eff11dab3932691b8d5944a7e8e03a"
+  }
+ },
+ "edges_out": [],
+ "edge_candidates": [
+  {
+   "from": "melder.crystallizer.crystal_analysis.recorded_path_rule.RecordedPathRule",
+   "to_label": "Aether",
+   "relation": "creates",
+   "confidence": "candidate"
+  }
+ ],
+ "published_aliases": [],
+ "imports": {
+  "os": "os",
+  "Path": "pathlib.Path",
+  "Optional": "typing.Optional",
+  "Sequence": "typing.Sequence",
+  "Tuple": "typing.Tuple",
+  "Union": "typing.Union",
+  "CrystalAnalyzer": "melder.crystallizer.crystal_analysis.crystal_analyzer.CrystalAnalyzer",
+  "Aether": "melder.aether.aether.Aether"
+ },
+ "collapse_candidate": {
+  "module": "melder.crystallizer.crystal_analysis.recorded_path_rule",
+  "class": "melder.crystallizer.crystal_analysis.recorded_path_rule.RecordedPathRule",
+  "label": "RecordedPathRule"
+ }
+}

@@ -10,17 +10,17 @@
    "kind": "module",
    "file": "src/melder/__graph_network__.py",
    "lineno": 1,
-   "role": "Top-level packaged graph-network hardcopy module.",
+   "role": "Publishes `melder.__graph_network__`, the SystemGraphView of the packaged graph network document.",
    "responsibilities": [
-    "publishes the top-level packaged graph-network document object"
+    "binds `__graph_network__` at import to `system_documents.get('__graph_network__')`, a SystemGraphView",
+    "melder/__init__.py imports the name and lists it in `__all__`"
    ],
-   "owns_state": [
-    "__graph_network__"
-   ],
+   "owns_state": [],
    "phases": [
     "init",
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   }
  },
  "edges_out": [],
@@ -33,15 +33,15 @@
  "edges_authored": [
   {
    "from": "melder.__graph_network__",
-   "to": "melder.system_document.StaticSystemDocument",
-   "relation": "creates",
-   "why": "The packaged graph-network module instantiates one top-level StaticSystemDocument for graph-network hardcopy access.",
+   "to": "melder.utilities.ai_native_support_tools.system_document_view.SystemGraphView",
+   "relation": "borrows",
    "cardinality": "one_to_one",
    "phase": [
     "init",
     "runtime"
    ],
-   "strength": "hard"
+   "strength": "borrowed",
+   "why": "The module binds `__graph_network__` to the SystemGraphView that system_documents.get returns from its DOCUMENTS map; it builds no document object."
   }
  ]
 }

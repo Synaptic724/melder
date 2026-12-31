@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/rift/codegen_system/namespace/codegen_namespace_configuration.py",
- "source_sha256": "34b49b9a714cc872f7b23e2ce99372d06466b59ceb1b3ba1490eb21248eaba8a",
+ "source_sha256": "d9b9e57b3bce2858161534b76414cf3c8e34ee781bad92293cdc2adcc66a631d",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.rift.codegen_system.namespace.codegen_namespace_configuration": {
@@ -44,7 +44,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "c7136433291fb5905dd9b9006951d1b24d10abff3be890f2026b26203b87af8c",
+   "span_sha256": "608045a4bfaa0841b47872320435dd0fcfd0e63266263a3965c4b351bd38c4ec",
    "role": "Namespace exposure policy for one codegen request.",
    "responsibilities": [
     "defines which stable room names are exposed",
@@ -71,7 +71,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "c7136433291fb5905dd9b9006951d1b24d10abff3be890f2026b26203b87af8c"
+   "semantics_authored_against": "608045a4bfaa0841b47872320435dd0fcfd0e63266263a3965c4b351bd38c4ec"
   }
  },
  "edges_out": [

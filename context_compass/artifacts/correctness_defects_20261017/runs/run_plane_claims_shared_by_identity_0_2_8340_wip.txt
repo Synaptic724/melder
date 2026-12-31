@@ -1,0 +1,8 @@
+1. A (Aether's identity) opens the birth of 'tenant'; admitted: True
+   claims while A's birth is open: scope_count=2 scopes={'frame:tenant': [['aether:01MA7XHDGE11KXAX1PN3549YA7 (aether:frame_create)', 'x']], 'world': [['aether:01MA7XHDGE11KXAX1PN3549YA7 (aether:frame_create)', 'ix']]}
+2. C (another identity) asks to birth 'tenant' while A holds it; admitted within 0.5 s: False (correct: it waits)
+3. B (Aether's identity, a second thread) asks to birth 'tenant' while A holds it; admitted within 0.5 s: True
+4. B ends; A's birth is still open. Claims now: scope_count=0 scopes={}
+5. C admitted within 1.5 s after B ended, while A's birth is still open: True
+6. D (a checkpoint load, world EXCLUSIVE) admitted within 1.5 s while A's birth is still open: True
+7. All ended. Claims: scope_count=0 scopes={} | errors: []

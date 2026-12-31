@@ -217,11 +217,12 @@ def test_transfer_spell_ownership_delegates_when_dynamic(
 
     Args:
         conduit_dynamic_normal (Conduit): Dynamic normal conduit instance.
-        conduit_lesser (Conduit): Target conduit instance.
+        conduit_lesser (Conduit): Target conduit instance, made a root here, because only a root can be a target.
 
     Raises:
         AssertionError: If delegation fails.
     """
+    conduit_lesser._conduit_state = ConduitState.normal
     conduit_dynamic_normal._conduit_ward = MagicMock()
     conduit_dynamic_normal._conduit_ward._transfer_spell_ownership.return_value = {
         "ok": True
