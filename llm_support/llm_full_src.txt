@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 45252fba69916a73c3e9a1b3113003bd8842a56eb58eb2ef5f06faddf45e7338
+SOURCE FINGERPRINT: 1598ccd2712825ef3bb3d267edc44b8c251382cda14e6a6213ba3da302bb0e20
 FILE COUNT: 612
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 0c77a9b25bc03b81e93bc7883e9a2af35f88c848c4270d97220fc518b9d25572
+CONTENT SHA256: 52addcdcf89df5458926e388de51a3cc9989dedc45201ea589cb6f93f9c79610
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8422"
+__version__ = "0.2.8430"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================

@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: d2410d0c2b2531394b05c0a9c31c980255089246205f6f73b91861093d55a804
+SOURCE FINGERPRINT: 8910b5308c537579d2fed8c925ae71f40af8c600682f5596c8a5c9339ccdc656
 FILE COUNT: 451
 
 ================================================================================
@@ -86639,10 +86639,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 90722aa531cc052f5c857085db1ec73e07c13c5d24a9e1931bea0d09d5830674
+CONTENT SHA256: d8c7d3bd48deea2bdb0d860c8d8a994c67b8e525591c7d1f4471fff13c8b61ab
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8422
+# Melder 0.2.8430
 
 **Unreleased**
 
