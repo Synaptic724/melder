@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 5b5cbf46324c677a3e3d01133972296a2a6c562e87b98c7195fd7c37a258e80f
+SOURCE FINGERPRINT: 98b017b3cd838346477ce74edfb00a52a73baeace70359341bd2bed76c299d40
 FILE COUNT: 611
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 57661ad69bbf86402d364a41a71b826027894493f3772d5f832cc7681bb3ac8c
+CONTENT SHA256: a10d7e86922be4e3579f32f2659cdc77dfb5519416b01b6d91bc9be53b751ea3
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8416"
+__version__ = "0.2.8417"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -83109,7 +83109,7 @@ END FILE: src/melder/aether/conduit/meld/creation_context/creation_context_facto
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/creation_context/creation_context_rebuild.py
-CONTENT SHA256: 56a222f2884908594f34340007037bcee767d1c10582f9229254bc87e8ee73eb
+CONTENT SHA256: f58136775775c62e01f24efe5fec22da29ac6c9c730b3e7a632ebadcc14db252
 SOURCE ENCODING: utf-8
 ================================================================================
 """Rare-path ownership of shared context input replacement and publication."""
@@ -83142,8 +83142,9 @@ class CreationContextRebuild(Cleanable):
         Gate transition locks serialize only overlapping producers. They are
         acquired by stable index id before any gate is frozen, then admission
         is frozen and existing readers/builders drain before input mutation.
-        Ordinary admission remains lock-free. Phase workers borrow this
-        enclosing authority and must not acquire the held gate locks again.
+        Ordinary admission remains lock-free. Phase units borrow this
+        enclosing authority (a check's run on the calling thread, GitHub #622)
+        and must not acquire the held gate locks again.
 
         The retained Spell tuple and gate/posture ledger are required to release
         exactly the resources acquired by this operation, even when publication
@@ -97847,7 +97848,7 @@ END FILE: src/melder/aether/spellbook/bind_window.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/configuration/spellbook_configuration.py
-CONTENT SHA256: 74e70a927f20c490499d2fa57b24799b7a1f1f42473bd1a4fbca0c5392ad8d72
+CONTENT SHA256: 83b50920aea5dc97c8c9b7d19229f6a1ffa94e82f94a16d26b00214542fe4749
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -99006,6 +99007,10 @@ class SpellbookConfiguration(Cleanable):
         Set the number of worker threads used by the Resolution Phase Scheduler.
         Must be >= 1.
 
+        A conjure runs its phases on these threads and ends them when it
+        finishes. The checks after conjure (a meld that has to resolve,
+        `validate_resolution()`) run on the calling thread (GitHub #622).
+
         Args:
             workers (int): Number of worker threads.
 
@@ -99026,6 +99031,10 @@ class SpellbookConfiguration(Cleanable):
         """
         Set the barrier timeout in milliseconds used by the Resolution Phase Scheduler.
         Must be >= 0.
+
+        It interrupts a phase that runs on the worker threads (conjure). A check
+        on the calling thread looks at it between units only, so it can't
+        interrupt one that never returns.
 
         Args:
             timeout_milliseconds (int): Barrier timeout in milliseconds.
@@ -158444,7 +158453,7 @@ END FILE: src/melder/aether/spellbook/spellbinder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook.py
-CONTENT SHA256: b502a4b8a10363544f73ed37deb7d965c1b2ffc7667c4ff1ed02b241ed69c033
+CONTENT SHA256: 154e267cbb3744b0c77198875458509ce02d557d66a103b05ed612af8c7ac35d
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -158760,10 +158769,10 @@ class Spellbook(Cleanable):
         # window start could empty them under a window still finishing (C16). Until 0.2.8328 three more collections
         # recorded what a refused window's undo had to take back; the undo is retired, and they with it.
         self._bind_windows: dict[str, BindWindow] = {}
-        # Spellbook-owned persistent phase scheduler (lazy): one worker pool
-        # reused across every conjure phase group and lazy revalidation run.
-        # Created on first phase run; cleaned (sentinels + joins) exactly
-        # once in Spellbook cleanup.
+        # Spellbook-owned persistent phase scheduler (lazy), borrowed by every
+        # conjure phase group and lazy revalidation run. Created on first phase
+        # run and cleaned once in Spellbook cleanup; its worker pool serves
+        # conjure only, which ends it when it finishes (GitHub #622).
         self._phase_scheduler: Optional[PhaseScheduler] = None
         # Serializes phase RUNS on the shared persistent scheduler: the
         # per-run phase registry is scheduler state, so concurrent meld-time
@@ -158939,8 +158948,9 @@ class Spellbook(Cleanable):
         if self._conduit is not None:
             self._unregister_conduit_from_risk_manager(self._conduit._id)
         # 0) Stop the persistent phase-worker pool before registries die so
-        # no in-flight phase unit can observe a half-torn Spellbook. This is
-        # the single place pool threads are sentinelled and joined.
+        # no in-flight phase unit can observe a half-torn Spellbook. A pool
+        # still running here (conjure ends its own, GitHub #622) is
+        # sentinelled and joined now.
         if self._phase_scheduler is not None:
             try:
                 self._phase_scheduler.cleanup()
@@ -169204,10 +169214,14 @@ class Spellbook(Cleanable):
                 validation_warnings=validation_warnings,
             )
         finally:
-            mediator.end_transaction_for_identity(
-                identity=self._transaction_identity,
-                transaction_type=ChangeTransactionType.CONJURE,
-            )
+            try:
+                mediator.end_transaction_for_identity(
+                    identity=self._transaction_identity,
+                    transaction_type=ChangeTransactionType.CONJURE,
+                )
+            finally:
+                # The conjure's runs are over: a conjured Book holds no worker threads (GitHub #622).
+                self._release_phase_workers()
 
     def _conjure_existing_conduit(
             self,
@@ -169436,10 +169450,14 @@ class Spellbook(Cleanable):
                 )
                 return conduit
         finally:
-            mediator.end_transaction_for_identity(
-                identity=self._transaction_identity,
-                transaction_type=ChangeTransactionType.CONJURE,
-            )
+            try:
+                mediator.end_transaction_for_identity(
+                    identity=self._transaction_identity,
+                    transaction_type=ChangeTransactionType.CONJURE,
+                )
+            finally:
+                # The conjure's runs are over: a conjured Book holds no worker threads (GitHub #622).
+                self._release_phase_workers()
 
     def _conjure_within_transaction_window(
             self,
@@ -169737,9 +169755,10 @@ class Spellbook(Cleanable):
         lazily on first use.
 
         Purpose:
-            Provide the single long-lived scheduler (and its worker pool)
-            that every conjure phase group and lazy revalidation run borrows,
-            replacing the per-group construct/spawn/join lifecycle.
+            Provide the single long-lived scheduler that every conjure phase
+            group and lazy revalidation run borrows, replacing the per-group
+            construct/spawn/join lifecycle. Conjure runs use its worker pool
+            and end it; revalidation runs use the calling thread (GitHub #622).
 
         Contract:
             - Creates the scheduler on first call with this Spellbook and its
@@ -169788,6 +169807,30 @@ class Spellbook(Cleanable):
         )
         self._phase_scheduler = scheduler
         return scheduler
+
+    def _release_phase_workers(self) -> None:
+        """
+        Internal
+
+        End the phase scheduler's worker threads once a conjure is done, so a
+        conjured Spellbook holds none (GitHub #622).
+
+        Contract:
+            - The scheduler itself stays: the checks after conjure borrow it and
+              run on their calling thread, and a later pooled run would start a
+              new pool.
+            - Under the phase run lock, so it never cuts a run short.
+            - Does nothing before the first run or after cleanup.
+
+        Returns:
+            None.
+        """
+        if self._cleaned:
+            return
+        with self._phase_run_lock:
+            scheduler = self._phase_scheduler
+            if scheduler is not None:
+                scheduler.release_workers()
 
     def _run_post_conjure_structural_phases(self, spells: Sequence[Spell]) -> None:
         """
@@ -169930,7 +169973,7 @@ END FILE: src/melder/aether/spellbook/spellbook.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook_creation_system.py
-CONTENT SHA256: 4c19ccf9f4ffc0499df109f04c6f6904126322f5082ca1bc577c19c2c789db78
+CONTENT SHA256: e95313c1826c75339e7275dca21f2fa1ee2604be9007bc51e322ad30e3791227
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -172068,7 +172111,8 @@ class SpellbookCreationSystem(Cleanable):
         Contract:
             - Borrows (lazily creating) the Spellbook's long-lived scheduler
               instead of constructing a fresh one per orchestration run, so
-              every conjure group and revalidation reuses one worker pool.
+              a conjure's groups reuse one worker pool, which the conjure
+              ends when it finishes (GitHub #622).
             - Preserves the `phase_scheduler_cls` patch seam through the
               Spellbook accessor (a stub class replaces the live instance).
             - The historical name is retained as the single creation-system
@@ -172094,8 +172138,9 @@ class SpellbookCreationSystem(Cleanable):
             Release a borrowed persistent scheduler after one orchestration
             run, with standardized error logging.
         Contract:
-            - Does NOT clean the scheduler: the pool is Spellbook-owned and
-              torn down exactly once in Spellbook cleanup. This release only
+            - Does NOT clean the scheduler: it is Spellbook-owned and torn
+              down once in Spellbook cleanup, and its worker pool ends when the
+              conjure does (GitHub #622). This release only
               clears per-run phase registrations so a registration failure
               before `run_all_phases(...)` can never leak stale phases into
               the next run on the same pool.
@@ -172126,6 +172171,7 @@ class SpellbookCreationSystem(Cleanable):
             phase_scheduler_cls: type[PhaseScheduler],
             context_name: str,
             register_phases: Callable[[PhaseScheduler], None],
+            on_caller: bool = False,
     ) -> dict[str, Sequence[UnitOfWork]]:
         """
         Purpose:
@@ -172133,11 +172179,15 @@ class SpellbookCreationSystem(Cleanable):
         Contract:
             - Always attempts scheduler cleanup in `finally`.
             - Returns scheduler `run_all_phases()` mapping.
+            - A conjure's runs go to the Spellbook's worker pool, which the
+              conjure ends when it finishes. A target pass after conjure runs
+              on the calling thread and starts no worker (GitHub #622).
         Args:
             spellbook: Owning Spellbook instance.
             phase_scheduler_cls: Scheduler class to instantiate.
             context_name: Logging context label.
             register_phases: Callback that registers phases on the scheduler.
+            on_caller: Run every unit on the calling thread instead of the pool.
         Returns:
             Dict[str, Sequence[UnitOfWork]]: Phase execution results.
         Raises:
@@ -172155,6 +172205,8 @@ class SpellbookCreationSystem(Cleanable):
             )
             try:
                 register_phases(scheduler)
+                if on_caller:
+                    return scheduler.run_all_phases(on_caller=True)
                 return scheduler.run_all_phases()
             finally:
                 SpellbookCreationSystem._cleanup_phase_scheduler(
@@ -172466,6 +172518,7 @@ class SpellbookCreationSystem(Cleanable):
                 phase_scheduler_cls=phase_scheduler_cls,
                 context_name="_run_resolution_phases_for_target_spell",
                 register_phases=_register,
+                on_caller=True,
             )
         finally:
             compiler_system.cleanup()
@@ -172568,6 +172621,7 @@ class SpellbookCreationSystem(Cleanable):
                 phase_scheduler_cls=phase_scheduler_cls,
                 context_name="_run_resolution_phases_for_target_spell",
                 register_phases=_register,
+                on_caller=True,
             )
         finally:
             compiler_system.cleanup()
@@ -190309,7 +190363,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/bootstrap_loader.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py
-CONTENT SHA256: 29d4b12eaa1a62b7f01c0e099978e18d71e4a5486baa7bfc8c20c19591fed040
+CONTENT SHA256: 7e91789d26153b813cca059bfc4997bd01b6bdfbe30f512c9a44bc51f4430347
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -190607,6 +190661,25 @@ class CrystalLoaderSystem(Cleanable):
         for ident in self._restore_scheduler.worker_thread_idents():
             self._aether.enroll_load_worker(ident)
 
+    def _release_restore_workers(self) -> None:
+        """
+        Internal
+
+        End the restore pool's threads once a load's span is over, so that an
+        idle loader holds none (GitHub #622). The scheduler stays; the next
+        load's enrollment starts a new pool.
+
+        Contract:
+            - Runs after the load authority is released, because the gate's
+              cohort names the pool's threads until then.
+            - Does nothing without a restore scheduler or after its cleanup.
+
+        Returns:
+            None.
+        """
+        if self._restore_scheduler is not None and not self._restore_scheduler.cleaned:
+            self._restore_scheduler.release_workers()
+
     @contextmanager
     def _held_plane_claim(
             self,
@@ -190749,8 +190822,12 @@ class CrystalLoaderSystem(Cleanable):
                     self._last_load = dict(payload)
                     return payload
                 finally:
-                    if self._aether is not None:
-                        self._aether.release_load_authority()
+                    try:
+                        if self._aether is not None:
+                            self._aether.release_load_authority()
+                    finally:
+                        # After the authority: its cohort names the pool threads until then.
+                        self._release_restore_workers()
 
     def restore_formation_record(
             self,
@@ -190844,8 +190921,12 @@ class CrystalLoaderSystem(Cleanable):
                     self._last_load = dict(payload)
                     return payload
                 finally:
-                    if self._aether is not None:
-                        self._aether.release_load_authority()
+                    try:
+                        if self._aether is not None:
+                            self._aether.release_load_authority()
+                    finally:
+                        # After the authority: its cohort names the pool threads until then.
+                        self._release_restore_workers()
 
     def describe_last_load(self) -> Dict[str, object]:
         """
@@ -323641,10 +323722,11 @@ END FILE: src/melder/utilities/synchronization/phase_latch.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/utilities/synchronization/phase_scheduler.py
-CONTENT SHA256: 182089be2e46ca3b6f6b819a3313c370878107eb152e96c1a1424802ca88482b
+CONTENT SHA256: 2dc1d7749ff73d845b47537cc6b96c2adb9f94c6df4ba82a9e22ecca5b648660
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
+import time
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -323697,12 +323779,14 @@ class PhaseScheduler(Cleanable):
           construction overrides (both required together when no
           configuration is supplied)
     - Owns:
-        * A fixed pool of worker threads, spawned lazily once and reused
-          across ALL runs for the scheduler's lifetime (v2: the pool is no
-          longer torn down per conjure group; thread spawn/join cost moves
-          to Spellbook teardown).
-        * A single queue feeding all worker threads. Workers block on the
-          queue (no idle polling) and exit only on an explicit sentinel.
+        * A fixed pool of worker threads, spawned lazily at the first pooled
+          run and reused by every pooled run after it until the owner ends it
+          with `release_workers()` (or cleans the scheduler). A Spellbook ends
+          it when a conjure finishes, and the restore lane when a load
+          finishes, so an idle owner holds no threads (GitHub #622): on
+          free-threaded Windows builds each thread costs about 32 MB.
+        * One queue per pool, feeding that pool's worker threads. Workers block
+          on the queue (no idle polling) and exit only on an explicit sentinel.
         * A per-run CancellationEventSignal: every `run_all_phases(...)`
           call begins a fresh cooperative-cancellation scope, so one run's
           failure can never poison a later run on the same pool.
@@ -323724,8 +323808,10 @@ class PhaseScheduler(Cleanable):
       every phase run (conjure groups and lazy revalidations).
     - Phase registrations are per-run state: they are consumed by
       `run_all_phases(...)` and cleared afterward (or via `clear_phases()`).
-    - `cleanup()` permanently breaks the scheduler: workers are sentinelled
-      and joined exactly once, at owner teardown.
+    - The worker pool lives shorter than the scheduler: `release_workers()`
+      sentinels and joins it, and the next pooled run starts a new one.
+    - `cleanup()` permanently breaks the scheduler: a running pool is
+      sentinelled and joined, at owner teardown.
 
     Integration pattern
     -------------------
@@ -323741,16 +323827,22 @@ class PhaseScheduler(Cleanable):
         ... at Spellbook teardown ...
         scheduler.cleanup()
 
-    Control contract (why workers never run inline)
-    -----------------------------------------------
-    Units always execute on worker threads, even with one worker. An inline
-    workers==1 fast path was tried and reverted: synchronous execution in
-    the caller thread cannot honor the scheduler's async control contract.
-    A unit blocked on an external signal deadlocks the caller (external
-    cancel can never be observed), and preemptive barrier timeouts
-    (PhaseTimeoutError while a unit is still running) are impossible
-    without a separate execution thread. The persistent pool in this
-    version is the sanctioned answer to single-run thread-spawn overhead.
+    Control contract (pooled runs, and runs on the calling thread)
+    --------------------------------------------------------------
+    A pooled run (`run_all_phases()`) always executes its units on worker
+    threads, even with one worker. An inline workers==1 fast path was tried
+    and reverted: synchronous execution in the caller thread cannot honor the
+    scheduler's async control contract. A unit blocked on an external signal
+    deadlocks the caller (external cancel can never be observed), and
+    preemptive barrier timeouts (PhaseTimeoutError while a unit is still
+    running) are impossible without a separate execution thread.
+
+    A run asked for on the calling thread (`run_all_phases(on_caller=True)`)
+    gives up exactly that, by the owner's decision (GitHub #622): the units run
+    one after the other on the caller, an external cancel and the barrier
+    budget are looked at between units only, and a unit that never returns
+    holds its caller. A Spellbook runs its checks after conjure this way, so
+    they start no thread and cost no hand-off.
 
     Notes
     -----
@@ -323806,11 +323898,11 @@ class PhaseScheduler(Cleanable):
         block.
 
     Owned State:
-        - Persistent worker pool, spawned lazily on first run and reused for
-          the scheduler's whole lifetime. Spawn/join cost moves to owner
-          teardown rather than being paid per conjure.
-        - One queue feeding every worker; workers block on it and exit only on
-          an explicit sentinel.
+        - Worker pool, spawned lazily on the first pooled run and reused until
+          `release_workers()` or `cleanup()` ends it. A conjure pays one spawn
+          and join; a check on the calling thread pays none.
+        - One queue per pool, feeding that pool's workers; workers block on it
+          and exit only on an explicit sentinel.
         - A per-run `CancellationEventSignal`, replaced at each
           `run_all_phases(...)`, so one run's failure can never poison a later
           run on the same pool.
@@ -323837,15 +323929,18 @@ class PhaseScheduler(Cleanable):
         constructor. A `PhaseExecutionError` or `PhaseTimeoutError` here is what
         the Spellbook surfaces to a user as a failed conjure - which is why the
         quiesce matters: without it, a failed conjure could tear down a world
-        while units are still writing into it.
+        while units are still writing into it. A Spellbook's target passes
+        after conjure (a meld that has to resolve, validate_resolution) run
+        here too, on the calling thread.
 
     AGENT_ACCESS: internal
 
     AGENT_PURPOSE:
-        access: internal. Persistent multi-phase runner. register_phase() in order, then
-        run_all_phases(): each phase is a barrier, units run on a reused worker pool, a unit
-        failure wakes the barrier immediately, and the phase QUIESCES before raising so caller
-        teardown never races in-flight stragglers. Never kills threads - cancellation is
+        access: internal. Multi-phase runner. register_phase() in order, then run_all_phases():
+        each phase is a barrier, units run on a reused worker pool, a unit failure wakes the
+        barrier immediately, and the phase QUIESCES before raising so caller teardown never races
+        in-flight stragglers. run_all_phases(on_caller=True) runs the units on the calling thread
+        instead; release_workers() ends the pool. Never kills threads - cancellation is
         cooperative, so a unit that ignores its cancel event leaks a worker.
     """
     __slots__ = Cleanable.__slots__ + [
@@ -324054,9 +324149,9 @@ class PhaseScheduler(Cleanable):
             - Marks the scheduler as cleaned; further use is illegal.
 
         Ordering:
-            This is the ONLY place pool threads are joined. Owners (the
-            Spellbook) call this once at their own teardown, which is where
-            per-conjure thread churn moved in the persistent-pool design.
+            Owners (the Spellbook) call this once at their own teardown. Pool
+            threads are joined here and in `release_workers()`, which owners
+            call when the work that needed them is done.
 
         Returns:
             None.
@@ -324238,12 +324333,12 @@ class PhaseScheduler(Cleanable):
             idents only exist once the persistent pool has started.
 
         Contract:
-            - Starts the worker pool on first call (idempotent; the pool
-              is persistent and started at most once per scheduler life).
+            - Starts the worker pool when none runs (idempotent while it runs).
             - Returns a DETACHED sorted list; mutating it never touches
               scheduler state.
-            - Stable across calls for the scheduler's lifetime (workers
-              exit only at cleanup).
+            - Stable across calls while the pool runs: its workers exit only
+              at `release_workers()` or cleanup, after which the next call
+              starts a new pool with new identities.
 
         Returns:
             List[int]: Sorted worker thread identities.
@@ -324328,12 +324423,14 @@ class PhaseScheduler(Cleanable):
 
     def _start_workers_if_needed(self) -> None:
         """
-        Start the worker pool once and only once for the scheduler lifetime.
+        Start the worker pool when none is running.
 
         Contract:
             - Returns immediately when workers are already running.
-            - Creates exactly "self._workers" daemon threads on the first
-              start; the pool is then reused by every later run.
+            - Creates exactly "self._workers" daemon threads; pooled runs
+              reuse them until `release_workers()` or cleanup ends them.
+            - Each worker is bound to the queue it was started with, so a
+              sentinel meant for a released pool never reaches a new one.
         """
         if self._workers_started:
             return
@@ -324345,6 +324442,7 @@ class PhaseScheduler(Cleanable):
             for i in range(self._workers):
                 thread = threading.Thread(
                     target=self._worker_loop,
+                    args=(self._queue,),
                     name=f"MelderPhaseWorker-{i}",
                     daemon=True,
                 )
@@ -324353,12 +324451,55 @@ class PhaseScheduler(Cleanable):
 
             self._workers_started = True
 
-    def _worker_loop(self) -> None:
+    def release_workers(self) -> None:
+        """
+        End the pool's worker threads; the next pooled run starts new ones.
+
+        Purpose:
+            An owner calls this once the work that needed the threads is done (a
+            Spellbook after a conjure, the restore lane after a load), so that an
+            idle owner holds no threads (GitHub #622).
+
+        Contract:
+            - No pooled run may be in progress; the owner serializes its runs and
+              releases between them.
+            - Sends one sentinel to each started worker and joins it for at most
+              five seconds, as `cleanup()` does. A straggler of a timed-out run
+              that outlives the join exits once it takes its sentinel, from the
+              queue it was started with; the next pool reads a new queue.
+            - Does nothing when no pool is running or the scheduler is cleaned.
+
+        Threading:
+            The pool is detached under the scheduler lock and joined outside it.
+
+        Returns:
+            None.
+        """
+        if self._cleaned:
+            return
+        with self._lock:
+            if self._cleaned or not self._workers_started:
+                return
+            released_queue = self._queue
+            released_threads = list(self._threads)
+            self._threads.clear()
+            self._queue = SimpleQueue()
+            self._workers_started = False
+            for _ in released_threads:
+                released_queue.put(self._sentinel)
+        for thread in released_threads:
+            thread.join(timeout=5.0)
+
+    def _worker_loop(self, work: SimpleQueue[Any]) -> None:
         """
         Worker thread loop.
 
-        Blocks on the shared queue for `(unit, latch)` work items and
+        Blocks on its pool's queue for `(unit, latch)` work items and
         executes them until the shutdown sentinel arrives.
+
+        Args:
+            work:
+                The queue of the pool this worker belongs to.
 
         Contract:
             - Fully blocking dequeue: idle workers consume zero CPU (no
@@ -324374,7 +324515,7 @@ class PhaseScheduler(Cleanable):
             - Workers never die from unit exceptions; the latch carries the
               failure to the control thread.
         """
-        queue_get = self._queue.get
+        queue_get = work.get
         sentinel = self._sentinel
         while True:
             item = queue_get()
@@ -324405,6 +324546,7 @@ class PhaseScheduler(Cleanable):
             self,
             phase_name: str,
             factory: Callable[[], Sequence[UnitOfWork]],
+            on_caller: bool = False,
     ) -> Sequence[UnitOfWork]:
         """
         Internal
@@ -324418,12 +324560,16 @@ class PhaseScheduler(Cleanable):
                (bounded by the barrier budget), then aggregate exceptions
                and raise PhaseExecutionError.
 
+        With `on_caller`, steps 2 to 4 are `_run_phase_on_caller` instead.
+
         Args:
             phase_name:
                 Logical name of the phase.
             factory:
                 Callable[[] -> Sequence[UnitOfWork]] used to build the phase's
                 UnitsOfWork.
+            on_caller:
+                Run the units on the calling thread, starting no worker.
 
         Returns:
             Sequence[UnitOfWork]:
@@ -324449,16 +324595,19 @@ class PhaseScheduler(Cleanable):
         if not units:
             return units
 
-        # NOTE: units always execute on worker threads, even with one worker.
-        # An inline workers==1 fast path was tried and reverted: synchronous
-        # execution in the caller thread cannot honor the scheduler's async
-        # control contract. A unit blocked on an external signal deadlocks
-        # the caller (external cancel can never be observed), and preemptive
-        # barrier timeouts (PhaseTimeoutError while a unit is still running)
-        # are impossible without a separate execution thread. The persistent
-        # pool IS the sanctioned single-worker-overhead answer.
+        if on_caller:
+            return self._run_phase_on_caller(phase_name, units)
 
-        # Make sure workers are up (first run only).
+        # NOTE: in a pooled run, units always execute on worker threads, even
+        # with one worker. An inline workers==1 fast path was tried and
+        # reverted: synchronous execution in the caller thread cannot honor the
+        # scheduler's async control contract. A unit blocked on an external
+        # signal deadlocks the caller (external cancel can never be observed),
+        # and preemptive barrier timeouts (PhaseTimeoutError while a unit is
+        # still running) are impossible without a separate execution thread.
+        # Only a run asked for on the caller gives that up (class docstring).
+
+        # Make sure workers are up (a new pool after each release).
         self._start_workers_if_needed()
 
         # One latch per phase: the only barrier synchronization object.
@@ -324551,12 +324700,106 @@ class PhaseScheduler(Cleanable):
 
         return units
 
+    def _run_phase_on_caller(
+            self,
+            phase_name: str,
+            units: Sequence[UnitOfWork],
+    ) -> Sequence[UnitOfWork]:
+        """
+        Internal
+
+        Run one phase's units one after the other on the calling thread, with
+        the outcomes of a pooled phase.
+
+        Contract:
+            - Fail-fast: the first unit failure cancels the run; the units after
+              it aren't run and record an OperationCancelledError, and the
+              failure is raised as PhaseExecutionError.
+            - An external `cancel()` is seen between units and raises
+              PhaseSchedulerError; the barrier budget is checked between units,
+              and a phase that took longer raises PhaseTimeoutError. A unit that
+              never returns holds the caller (class docstring).
+            - A unit handed over already failed raises PhaseExecutionError, as
+              after a pooled barrier.
+
+        Args:
+            phase_name:
+                Logical name of the phase.
+            units:
+                The phase's units, built by its factory.
+
+        Returns:
+            Sequence[UnitOfWork]: `units`, all done.
+
+        Raises:
+            PhaseExecutionError: If any unit raised or was handed over failed.
+            PhaseTimeoutError: If the phase ran longer than the barrier budget.
+            PhaseSchedulerError: If the run was cancelled from outside.
+        """
+        deadline = time.monotonic() + self._barrier_timeout_ms / 1000.0
+        failure: Optional[BaseException] = None
+        timed_out = False
+        for uow in units:
+            if self._cancel_signal.is_set:
+                break
+            outcome = uow.run_for_scheduler()
+            if outcome is not None and not isinstance(outcome, OperationCancelledError):
+                failure = outcome
+                break
+            if time.monotonic() > deadline:
+                timed_out = True
+                break
+
+        if failure is not None:
+            self._abort_unfinished(units, f"Phase '{phase_name}' aborted due to an earlier failure.")
+            raise PhaseExecutionError(phase_name, [failure])
+        if self._cancel_signal.is_set:
+            self._abort_unfinished(units, f"Phase '{phase_name}' cancelled during execution.")
+            raise PhaseSchedulerError(
+                f"Phase '{phase_name}' cancelled during execution."
+            )
+        if timed_out:
+            self._abort_unfinished(units, f"Phase '{phase_name}' timed out after {self._barrier_timeout_ms}ms.")
+            raise PhaseTimeoutError(phase_name, self._barrier_timeout_ms)
+
+        stored_errors = [exc for exc in (uow.exception() for uow in units) if exc is not None]
+        if stored_errors:
+            self._cancel_signal.cancel()
+            raise PhaseExecutionError(phase_name, stored_errors)
+        return units
+
+    def _abort_unfinished(self, units: Sequence[UnitOfWork], reason: str) -> None:
+        """
+        Internal
+
+        Cancel the current run and give every unit that didn't finish an outcome,
+        so that nothing is left pending.
+
+        Args:
+            units:
+                The phase's units.
+            reason:
+                Message of the OperationCancelledError each unfinished unit records.
+
+        Returns:
+            None.
+        """
+        self._cancel_signal.cancel()
+        for uow in units:
+            if not uow.done():
+                uow.set_exception(OperationCancelledError(reason))
+
 
     # ------------------------------------------------------------------
     # Public run API
     # ------------------------------------------------------------------
 
-    def run_all_phases(self, conduit_id: Optional[str] = None) -> Dict[str, Sequence[UnitOfWork]]:
+    def run_all_phases(
+            self,
+            conduit_id: Optional[str] = None,
+            *,
+            on_caller: bool = False,
+    ) -> Dict[str, Sequence[UnitOfWork]]:
         """
         Execute all registered phases in the registration order as one run.
 
@@ -324574,6 +324817,9 @@ class PhaseScheduler(Cleanable):
                 align phase execution with a specific conduit context. The
                 scheduler does not use this value directly; phase factories
                 may capture it via closure as needed.
+            on_caller:
+                Run every unit on the calling thread and start no worker (a
+                Spellbook's checks after conjure; class docstring).
         Returns:
             Dict[str, Sequence[UnitOfWork]]:
                 Mapping of phase_name -> Sequence[UnitOfWork]. Callers may
@@ -324607,7 +324853,7 @@ class PhaseScheduler(Cleanable):
                         f"Internal error: phase '{name}' has no registered factory."
                     )
 
-                units = self._run_single_phase(name, factory)
+                units = self._run_single_phase(name, factory, on_caller)
                 results[name] = units
 
                 if self._cancel_signal.is_set:

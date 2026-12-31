@@ -19,8 +19,8 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8416"
-SOURCE_SHA256 = "edfe0dd75e702b66b44232fae2a52130c74363d08883bc22d9105cdc9c008247"
+BUILT_FOR_VERSION = "0.2.8417"
+SOURCE_SHA256 = "bd70b5fca470fb1d43349473508b622716fc233fb24586991b79f9deb9d2bc77"
 MARKED_COUNT = 499
 EXEMPT_COUNT = 142
 PENDING_COUNT = 23
@@ -519,7 +519,7 @@ AGENT_METADATA = {
     ('melder.utilities.synchronization.fast_switch', 'FastSwitch'): ('public', 'access: public. Cheapest possible boolean/counter primitive, backed by deque ticket count. Truthy when at least one ticket exists. No lock, no underflow guard - set_false() on empty raises IndexError, and cleanup() is not idempotent. Use only where you own the invariant.'),
     ('melder.utilities.synchronization.load_gate', 'LoadGate'): ('internal', "access: internal. Process-wide exclusive load authority. acquire(label) claims the system for one loading thread; enroll_worker() adds that span's workers so they pass too; every foreign thread parks at wait_for_passage() until release or times out naming the holding load. One load at a time - nested acquire is a pairing bug, not a wait."),
     ('melder.utilities.synchronization.phase_latch', 'PhaseLatch'): ('internal', 'access: internal. Phase completion barrier for PhaseScheduler. Two events: wait() wakes on all-done OR first error (fail-fast), wait_all_reported() wakes only when nothing is still running (quiesce before teardown). One latch per phase run; never reused.'),
-    ('melder.utilities.synchronization.phase_scheduler', 'PhaseScheduler'): ('internal', 'access: internal. Persistent multi-phase runner. register_phase() in order, then run_all_phases(): each phase is a barrier, units run on a reused worker pool, a unit failure wakes the barrier immediately, and the phase QUIESCES before raising so caller teardown never races in-flight stragglers. Never kills threads - cancellation is cooperative, so a unit that ignores its cancel event leaks a worker.'),
+    ('melder.utilities.synchronization.phase_scheduler', 'PhaseScheduler'): ('internal', 'access: internal. Multi-phase runner. register_phase() in order, then run_all_phases(): each phase is a barrier, units run on a reused worker pool, a unit failure wakes the barrier immediately, and the phase QUIESCES before raising so caller teardown never races in-flight stragglers. run_all_phases(on_caller=True) runs the units on the calling thread instead; release_workers() ends the pool. Never kills threads - cancellation is cooperative, so a unit that ignores its cancel event leaks a worker.'),
     ('melder.utilities.synchronization.running_checks', 'RunningChecks'): ('internal', "access: internal. The checks running in one frame. registered() counts the calling thread's check while its block runs; wait_for_earlier() waits, until a deadline, for the checks that began before it. Melder kernel machinery: read it to understand the runtime, do not drive it directly."),
     ('melder.utilities.synchronization.safeguard', 'SafeGuard'): ('public', 'access: public. Deadlock-safe multi-lock acquisition. Use as a context manager over several locks: SafeGuard(a, b, c) acquires them in a globally consistent order and releases in reverse. Single-use by default. Import and call directly; cannot be bound as a spell.'),
     ('melder.utilities.synchronization.sync_weak_ref', 'SyncWeakRef'): ('internal', 'access: internal. Thread-safe non-owning weak-ref cell with CAS/swap and phantom on-collect (get/try_get/is_alive, cas/swap/locked). Melder-owned runtime machinery, not part of the exported surface; it synchronizes the CELL, not the referent, and is guarded so it cannot be bound as a spell.'),
