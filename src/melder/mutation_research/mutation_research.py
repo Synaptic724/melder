@@ -2327,7 +2327,7 @@ class MutationResearch(Cleanable):
             The crystal-well dossier (units-and-scales philosophy 4.1):
             full source text labeled by kind (synthetic / user /
             live_disk), sealed fingerprint, recorded path, local
-            dependency edges both ways, export surface, and drift - the
+            dependency edges both ways, exported names, and drift - the
             single call behind "give me the module data from synthetic or
             physical modules".
 
@@ -2345,7 +2345,8 @@ class MutationResearch(Cleanable):
         Returns:
             Dict[str, object]:
                 Dossier payload; a module outside the world answers
-                `unknown_module: True` honestly.
+                `unknown_module: True` honestly. `export_surface` lists the
+                names that the module exports (`_exported_names`).
 
         Raises:
             ValueError:
@@ -2386,7 +2387,6 @@ class MutationResearch(Cleanable):
         )
         fingerprints = payload.get("physical_module_fingerprints")
         paths = payload.get("module_to_path")
-        exports = payload.get("export_surfaces")
         return {
             "spell_id": spell_id,
             "module_name": module_name,
@@ -2404,11 +2404,32 @@ class MutationResearch(Cleanable):
             ),
             "direct_dependencies": direct,
             "local_importers": importers,
-            "export_surface": (
-                list(exports.get(module_name, []))
-                if isinstance(exports, dict) else []
-            ),
+            "export_surface": self._exported_names(payload.get("export_surfaces"), module_name),
         }
+
+    @staticmethod
+    def _exported_names(export_surfaces: object, module_name: str) -> list[str]:
+        """
+        Name what one module exports: its static `__all__` when it declares names there, else its public names.
+
+        Contract:
+            - The public names are the module's own top-level classes, functions and assignments without a leading
+              underscore; names that it imports aren't among them.
+            - A computed `__all__`, or an empty one, answers the public names, because the record keeps no mark of
+              either.
+
+        Args:
+            export_surfaces: The crystal's `export_surfaces`, module name to `{"all_declared": [...],
+                "public_names": [...]}` (`CrystalAnalysisResult.record_export_surface`); None where it has none.
+            module_name: The module.
+
+        Returns:
+            list[str]: A new list, in source order. Empty when nothing was recorded for the module.
+        """
+        surface = export_surfaces.get(module_name) if isinstance(export_surfaces, dict) else None
+        if not isinstance(surface, dict):
+            return []
+        return list(surface.get("all_declared") or surface.get("public_names") or [])
 
     def part_view(
             self,

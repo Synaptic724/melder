@@ -220,7 +220,7 @@ class _FakeCrystallizer:
                 "pkg.root": ["pkg.helper"],
                 "pkg.helper": [],
             },
-            "export_surfaces": {"pkg.root": ["cast"]},
+            "export_surfaces": {"pkg.root": {"all_declared": ["cast"], "public_names": ["cast"]}},
             "module_load_order": ["pkg.helper", "pkg.root"],
         }
         self.source_overrides = {}

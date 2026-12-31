@@ -1,6 +1,17 @@
-# Melder 0.2.8410
+# Melder 0.2.8411
 
 **Unreleased**
+
+## `research_module` lists the names a module exports
+
+A module dossier's `export_surface` (`MutationResearch.module_view`, the rooms' `research_module`) listed the two keys
+of the stored record, `all_declared` and `public_names`, instead of names. It now lists the module's `__all__` when it
+declares names there, else its public names: its own top-level classes, functions and assignments without a leading
+underscore (GitHub issue #586).
+
+```python
+commands.research_module(spell_id, module_name)["export_surface"]  # e.g. ['Store', 'make_store']
+```
 
 ## A room's research stays in its worlds, and record checks in your source folders
 
@@ -1560,4 +1571,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy`, `ValidateTransactionStrategy`
 a cluster's `ClusterSwitch` and the Crystallizer's `RecordedPathRule` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8410.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8411.
