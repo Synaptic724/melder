@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_graph.md'
 LINE_COUNT = 30057
-CONTENT_SHA256 = 'e090492f5935aaaf18ad06ca7817aaa8098c4dcdba48a9eadc9aa3e3237ff89e'
+CONTENT_SHA256 = '00b6e76605028bef83dbffcba5582e2a4fd0b35d166f7e054528ed0d0a7bd80d'
 
 TEXT = """# src_graph
 
@@ -227,7 +227,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `038fe6686ba571b2f5823bd0e703de54f0574b6e524c99f52be187b6dff93dae`
+- source_sha256: `c4cbc0ed66b4c4624e74b5ccaaa4253abc4bc8babc18dbcf8e420dee32cd0585`
 - nodes: 1
 
 ### Nodes
@@ -316,7 +316,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `a6e2b83165fb2f24b545c0437402ce6efc7e5d613506bc70eb57f6a7b2e7e8f3`
+- source_sha256: `a797048ebe7b364c1b2d1ebcb9582eddc5c5a4eb0a99bb8d91b65836407b6b4e`
 - nodes: 1
 
 ### Nodes
@@ -395,7 +395,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `a9fcf71a37ee9ee7c244e0ea2930bb18d3c3e3c7318a5c58e4caf85c0279ec5b`
+- source_sha256: `f6c52e2ac25a04898d195678da437c91781f8681569451b9430387b1bc2e97fd`
 - nodes: 1
 
 ### Nodes
@@ -473,7 +473,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `8cfe450942097b2580e022d888303bcf13119f7fd48dfcbd874e1c23d9f6b554`
+- source_sha256: `444cac71dac2c4f18200891daebc8c80c17151291d142544dc1359413bd77012`
 - nodes: 1
 
 ### Nodes
@@ -490,7 +490,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `7e72756013db636855f9c5136524b957913ae7d2b6a63d18879adb75065151d1`
+- source_sha256: `29485f6afb4b372aef40294d090ba8db2eb667a2a373e7ad583a9f8249599c60`
 - nodes: 1
 
 ### Nodes
@@ -507,7 +507,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `a010cfda004b36280cf56ea95d2db37771d7795641b9e0f029b60e5ab93bc775`
+- source_sha256: `827c0b990303b24b93fe30bbda4633c2a82df85a584653b9436bf3bdfc4db216`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `ed91a6aedb18869d2a53367ff8a235668c38a403fe6d4ab06e87e4559a25b10e`
+- source_sha256: `f8bfd19f236fa006eba50856ba9c8fc9e1668f7180cad39db19d27f1519dc7d4`
 - nodes: 1
 
 ### Nodes
@@ -544,7 +544,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `b0ca41f80fd6c7e5df21e6c42101546955dbbca10f18ad979fa9cac1d268bdb1`
+- source_sha256: `a834d4342d34651fd93dd76287af2f6d3faeb895d66f395748a9a14f1a096b89`
 - nodes: 1
 
 ### Nodes
@@ -561,7 +561,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `dd869a006a2c1cd9ca4bac0fd3e94f13363a862327799e79e7b5b9698b6b682f`
+- source_sha256: `7ff842f0ec1bc77e3e68cc1dec6d05407535eb32a6ac8f5f562ec31aefacf123`
 - nodes: 1
 
 ### Nodes
@@ -1040,7 +1040,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/conduit_cloud.py
 
-- source_sha256: `4b7d4964ef719eee8ec9afc757fbf4b87707cd5e9ddf1eb9b61bf25f64799178`
+- source_sha256: `772e2f653fb7bfcc07e14140cf8a5b90656229b1512357561f9c17a742d4beff`
 - nodes: 2
 
 ### Nodes
@@ -4973,7 +4973,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_cluster.py
 
-- source_sha256: `75089337a618e2a247df3ea34b909c44e3bbb89ac5ffcc6eca53bab1cc37ddff`
+- source_sha256: `7aaf44a67d768096a920c726270596d75b54438c825f6c47b98a01ab55b47ea6`
 - nodes: 2
 
 ### Nodes
@@ -5131,7 +5131,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/conduit_ward.py
 
-- source_sha256: `47d543566c4ce71e218e70299483549c7f8699bf7e6dd2a70c7e42ed2f32eeda`
+- source_sha256: `bee59cafe9e61c60275a664692f565737fb31df81043ac78e86823a178fd8a01`
 - nodes: 2
 
 ### Nodes

@@ -2175,6 +2175,18 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: A Join Is One Change Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #591 and #611 (0.2.8404).
+Protects:
+- `tests/component/melder/aether/conduit/test_conduit_component_a_join_is_one_change.py`
+  (12): the join adds its member inside its own change.
+Key Files (C1):
+- `tests/component/melder/aether/conduit/test_conduit_component_a_join_is_one_change.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:

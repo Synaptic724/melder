@@ -2902,10 +2902,11 @@ Concurrency/Threading:
 - One frame-level `RLock` guarding the frame's own registry and services.
 - Root registration enters Cloud's leaf directory lock under frame -> Cloud ordering. Names share
   one collision authority; root/cluster ownership maps remain normal-only.
-- Cluster admission checks the membership index and `_pending_cluster_admissions` under the Cloud lock,
-  then reserves the id. `ConduitCluster.add_member` runs outside the Cloud lock because its record emission
-  can call a user persistence handler. A finally discards the reservation after registration or failure;
-  `handle_join` then runs its existing transaction outside the Cloud lock too (0.2.8265).
+- Cluster admission checks the membership index and `_pending_cluster_admissions` under the Cloud lock, then marks the
+  join as pending. Since 0.2.8404 (GitHub #591, #611) `ConduitCluster.handle_join` makes the member itself, inside its
+  own `CLUSTER_JOIN` change, outside the Cloud lock, after checking that the conduit wasn't cleaned up while it waited;
+  record emission can call a user persistence handler there. The mark stands until the member is made or the join has
+  raised.
   EVIDENCE: `src/melder/aether/aetheric_frame/conduit_cloud.py:ConduitCloud.add_conduit_to_cluster`.
 - Two-conduit operations acquire BOTH conduit/ward locks together, through `SafeGuard`; the frame is not involved.
 - HOW THE TWO-LOCK ORDERING ACTUALLY WORKS. `SafeGuard` normalises a lock set -
@@ -6072,7 +6073,7 @@ Invariants/Guarantees:
 - `_get_spell_contract_keys` reads only parameter defaults and reads the signature in
   `Format.FORWARDREF`, like `Meld`, so an annotation naming a `TYPE_CHECKING`-only type cannot raise
   there (2026-09-26).
-  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:4008-4063 (remeasured 2026-12-06 at 0.2.8322).
+  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:4042-4097 (remeasured 2026-12-06 at 0.2.8322).
 
 Failure Modes:
 - RuntimeError for invalid policy or state transitions.
@@ -11151,9 +11152,9 @@ Contract/Interface:
   `_release_conduit_name`.
 - Names are exact/nonempty and shared with roots. Unnamed scopes never enter the directory.
 - Cluster operations still use borrowed normal-root maps and retain dynamic admission.
-- Admission reserves one conduit id under the Cloud RLock after checking pending and published
-  membership (0.2.8265). `add_member`, its recording callbacks and `handle_join` execute outside that
-  lock. Registration's finally discards the pending id, so failure before publication permits retry.
+- Admission marks one join as pending under the Cloud RLock after checking pending and published membership (0.2.8265).
+  `handle_join`, which since 0.2.8404 adds the member and runs its recording callbacks inside the join's change,
+  executes outside that lock. A finally discards the pending mark, so a failure before publication permits retry.
 - `remove_conduit_from_cluster` runs `ConduitCluster.release_member` (0.2.8236); `get_clusters_for_conduit` reads
   the frame's membership index and names clusters through `_cluster_names_by_id`; `delete_cluster` raises the
   deleted cluster's disposal failures after it is gone (0.2.8237).

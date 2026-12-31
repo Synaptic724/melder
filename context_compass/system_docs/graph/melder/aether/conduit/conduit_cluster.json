@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_cluster.py",
- "source_sha256": "75089337a618e2a247df3ea34b909c44e3bbb89ac5ffcc6eca53bab1cc37ddff",
+ "source_sha256": "7aaf44a67d768096a920c726270596d75b54438c825f6c47b98a01ab55b47ea6",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_cluster": {
@@ -66,7 +66,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "65cc8ce09bdb583a5625b11c3ac1964066f69e19e84a7080dddc7a7b1fb21703",
+   "span_sha256": "dcbce148652de7ca6be191a6a34b831cdf4ce6e676fd29b0c4eef94062e28570",
    "role": "Cluster-local conduit membership and shared-root manager.",
    "responsibilities": [
     "tracks conduit membership by cluster",
@@ -99,7 +99,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "65cc8ce09bdb583a5625b11c3ac1964066f69e19e84a7080dddc7a7b1fb21703"
+   "semantics_authored_against": "dcbce148652de7ca6be191a6a34b831cdf4ce6e676fd29b0c4eef94062e28570"
   }
  },
  "edges_out": [

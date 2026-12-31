@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_architecture.md'
 LINE_COUNT = 7609
-CONTENT_SHA256 = '8b1aa7ce566d6fc9e26ae7a93b338e084b75579e860571505c1cb6ef8bc9fd55'
+CONTENT_SHA256 = 'cfe38bf93f6dfde3ce08b4f96d12f58131d11aa0c7ea0b207255125e4908b8ec'
 
 TEXT = """# Src Architecture (C4)
 
@@ -1546,7 +1546,7 @@ changes after conjure, and before conjure no consumer is marked, because conjure
    - src/melder/aether/conduit/conduit.py:7371-7400
    - src/melder/aether/conduit/conduit.py:7402-7445
    - src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/notch_transaction_strategy.py:246-276
-   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2769-2850
+   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2803-2884
    - src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1189-1434
 
 ### Sequence: Change-Control Revalidation
@@ -2986,13 +2986,13 @@ each entry in `src_components.md`; this list is the set that crosses components.
 
 ### Cluster admission: one conduit at a time
 
-- Cluster admission reserves one conduit at a time (0.2.8265): ConduitCloud checks registered membership and pending
-  admissions under its own lock, reserves the conduit id, then registers it outside that lock. The reservation is
-  released in finally after registration; recording callbacks and the join's sharing transaction run without the Cloud
-  lock. Since 0.2.8400 (GitHub #598) a conduit can be admitted to several clusters; competing calls for one cluster
-  still admit one. At most one of a conduit's clusters has a leader: a join checks and marks that in
-  `ConduitCloud._add_conduit_to_cluster`, an election in `_leadership_claim`, both under the Cloud lock. A failure
-  before registration leaves admission available for retry.
+- Cluster admission checks registered membership and pending joins under the Cloud lock and marks the join as pending
+  (0.2.8265). Since 0.2.8404 (GitHub #591, #611) the join's own change adds the member (`ConduitCluster.handle_join`),
+  not the cloud before it, so a join is one change that a deletion waits for; recording callbacks and the sharing run
+  there, without the Cloud lock. The mark is discarded in a finally. Since 0.2.8400 (GitHub #598) a conduit can be
+  admitted to several clusters; competing calls for one cluster still admit one. At most one of a conduit's clusters has
+  a leader: a join checks and marks that in `ConduitCloud._add_conduit_to_cluster`, an election in `_leadership_claim`,
+  both under the Cloud lock. A failure before registration leaves admission available for retry.
   EVIDENCE: `src/melder/aether/aetheric_frame/conduit_cloud.py:ConduitCloud.add_conduit_to_cluster`.
 
 ### Binding signatures: parked version moves keep other spells'
