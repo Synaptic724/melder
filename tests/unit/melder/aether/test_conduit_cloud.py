@@ -429,7 +429,7 @@ def test_cluster_operations_reject_disable_conduit_cluster_flag(
 
 def test_add_conduit_to_cluster_delegates_to_cluster(conduit_cloud, mock_conduit) -> None:
     """
-    Verify add_conduit_to_cluster delegates membership and join handling.
+    Verify add_conduit_to_cluster hands the join to the cluster, which makes the member inside its own change.
     """
     cloud, _, _ = conduit_cloud
     cluster = MagicMock()
@@ -438,20 +438,17 @@ def test_add_conduit_to_cluster_delegates_to_cluster(conduit_cloud, mock_conduit
 
     cloud.add_conduit_to_cluster(mock_conduit, "cluster-1")
 
-    cluster.add_member.assert_called_once_with("conduit-1")
+    cluster.add_member.assert_not_called()
     cluster.handle_join.assert_called_once_with(mock_conduit, link_members=True)
 
 
-@pytest.mark.parametrize("callback_stage", ["membership_record", "sharing"])
-def test_cluster_join_does_not_hold_cloud_lock_during_sharing(
-        conduit_cloud, mock_conduit, callback_stage: str,
-) -> None:
-    """Allow another thread's Cloud lookup during registration or sharing callbacks.
+def test_cluster_join_does_not_hold_cloud_lock_during_sharing(conduit_cloud, mock_conduit) -> None:
+    """Allow another thread's Cloud lookup while the join records the member and shares.
 
     Contract:
-        add_member may emit a recording callback, and handle_join opens the share
-        transaction. Neither boundary may retain the Cloud lock and block readers.
-        The observer always joins before fixture teardown, including on failure.
+        handle_join opens the join's change, records the member inside it and shares.
+        None of that may retain the Cloud lock and block readers. The observer
+        always joins before fixture teardown, including on failure.
     """
     cloud, _, _ = conduit_cloud
     cluster = MagicMock()
@@ -469,12 +466,9 @@ def test_cluster_join_does_not_hold_cloud_lock_during_sharing(
     def callback_after_admission(target: object, link_members: bool = True) -> None:
         """Require the recording/sharing collaborator's observer to make progress."""
         observer.start()
-        assert observed.wait(5), f"Cloud lock was held across {callback_stage}."
+        assert observed.wait(5), "Cloud lock was held across the join."
 
-    if callback_stage == "membership_record":
-        cluster.add_member.side_effect = callback_after_admission
-    else:
-        cluster.handle_join.side_effect = callback_after_admission
+    cluster.handle_join.side_effect = callback_after_admission
     try:
         cloud.add_conduit_to_cluster(mock_conduit, "cluster-1")
     finally:
@@ -483,31 +477,29 @@ def test_cluster_join_does_not_hold_cloud_lock_during_sharing(
 
     assert not observer.is_alive()
     assert observed.is_set()
-    cluster.add_member.assert_called_once_with("conduit-1")
+    cluster.handle_join.assert_called_once_with(mock_conduit, link_members=True)
 
 
 def test_failed_cluster_registration_releases_admission_for_retry(conduit_cloud, mock_conduit) -> None:
-    """A registration that fails before publishing membership must not strand admission.
+    """A join that fails before it makes the member must not strand admission.
 
     Contract:
-        The original error propagates, no sharing begins, and a later call can
-        register the same conduit. This checks reservation cleanup through behavior.
+        The original error propagates, and a later call can register the same
+        conduit. This checks reservation cleanup through behavior.
     """
     cloud, _, _ = conduit_cloud
     cluster = MagicMock()
-    cluster.handle_join.return_value = []
     cloud._conduit_clusters["cluster-1"] = cluster
-    cluster.add_member.side_effect = RuntimeError("registration refused")
+    cluster.handle_join.side_effect = RuntimeError("registration refused")
 
     with pytest.raises(RuntimeError, match="registration refused"):
         cloud.add_conduit_to_cluster(mock_conduit, "cluster-1")
-    cluster.handle_join.assert_not_called()
 
-    cluster.add_member.side_effect = None
+    cluster.handle_join.side_effect = None
+    cluster.handle_join.return_value = []
     cloud.add_conduit_to_cluster(mock_conduit, "cluster-1")
 
-    assert cluster.add_member.call_count == 2
-    cluster.handle_join.assert_called_once_with(mock_conduit, link_members=True)
+    assert cluster.handle_join.call_count == 2
 
 
 def test_remove_conduit_from_cluster_delegates_to_cluster(conduit_cloud, mock_conduit) -> None:

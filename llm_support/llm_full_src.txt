@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 9a664cf9064a8449a1edfcc39bdbe3355ab4d8ef016bc35b1f34eb603a09b74f
+SOURCE FINGERPRINT: 4f8408282200fb2f362de25b448c1cc481605202ea841270aab91eea7df5ae77
 FILE COUNT: 609
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 0b063cf4c3df75bccef093305b0afb13e31284a9fa811b5489f40516f8c465ea
+CONTENT SHA256: c4cbc0ed66b4c4624e74b5ccaaa4253abc4bc8babc18dbcf8e420dee32cd0585
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8403"
+__version__ = "0.2.8404"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -12145,7 +12145,7 @@ END FILE: src/melder/aether/aetheric_frame/aetheric_frame_configuration.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/aetheric_frame/conduit_cloud.py
-CONTENT SHA256: 4b7d4964ef719eee8ec9afc757fbf4b87707cd5e9ddf1eb9b61bf25f64799178
+CONTENT SHA256: 772e2f653fb7bfcc07e14140cf8a5b90656229b1512357561f9c17a742d4beff
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -13174,14 +13174,16 @@ class ConduitCloud(Cleanable):
               lends what it whitelists and gets what the others give (#584).
             - A join of a sharing cluster that can't give something still adds the
               member, and raises at its end, naming who didn't get what.
+            - The conduit becomes a member once its join's change is admitted
+              (GitHub #591, #611). A join that isn't admitted raises and leaves the
+              cluster as it was.
 
         Threading:
             Reserves the conduit id for the cluster under `self._lock` after checking
-            pending admissions, published membership and the leader rule. Registration,
-            including record emission, runs outside that lock; its finally releases the
-            reservation after the membership index is published or registration raises.
-            `handle_join` also runs outside the Cloud lock, so recording callbacks
-            and transaction waits do not block unrelated Cloud access.
+            pending admissions, published membership and the leader rule. `handle_join`
+            runs outside that lock, so recording callbacks and transaction waits do not
+            block unrelated Cloud access. It registers the member inside its change; the
+            finally releases the reservation once it has, or once it raises.
 
         Lifecycle / Cleanup:
             Guarded by `check_cleaned()`.
@@ -13189,8 +13191,10 @@ class ConduitCloud(Cleanable):
         Raises:
             RuntimeError: If the cloud has been cleaned, frame posture refuses
                 clusters, or the conduit is not normal, or the cluster is being
-                deleted (GitHub #549), with nothing changed; or, with the member
-                added, when a sharing cluster couldn't give it something (#584).
+                deleted (GitHub #549), or the join's change isn't admitted, or the
+                conduit is cleaned up while it waits (#611), with nothing changed; or,
+                with the member added, when a sharing cluster couldn't give it
+                something (#584).
             ValueError: If the cluster does not exist, the conduit is already in it, or
                 the join would give the conduit two clusters with leaders.
 
@@ -13237,7 +13241,8 @@ class ConduitCloud(Cleanable):
                     f"no cluster. Set another policy first."
                 )
             # Joins under way count as memberships, so two joins, or a join and an election, can't both pass a check
-            # that the other hasn't reached yet (GitHub #598). The mark covers add_member's publication and more.
+            # that the other hasn't reached yet (GitHub #598). The mark stands until `handle_join` has made the
+            # member, inside its change (GitHub #611), or has raised.
             joined = set(self.get_clusters_for_conduit(conduit.id))
             joined |= self._pending_cluster_admissions.get(conduit.id, set())
             if cluster_name in joined:
@@ -13256,7 +13261,6 @@ class ConduitCloud(Cleanable):
         try:
             # One counted change: a deletion waits for the whole join, and a later one is refused (GitHub #549).
             with cluster._change("join the cluster"):
-                cluster.add_member(conduit.id)
                 return cluster.handle_join(conduit, link_members=link_members)
         finally:
             with self._lock:
@@ -60125,7 +60129,7 @@ END FILE: src/melder/aether/conduit/conduit.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_cluster.py
-CONTENT SHA256: 75089337a618e2a247df3ea34b909c44e3bbb89ac5ffcc6eca53bab1cc37ddff
+CONTENT SHA256: 7aaf44a67d768096a920c726270596d75b54438c825f6c47b98a01ab55b47ea6
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -60878,11 +60882,19 @@ class ConduitCluster(Cleanable):
         """
         Add a conduit id to the cluster membership.
 
+        Contract:
+            - Records the id in `members` and in the DevOps membership index, and emits the cluster record.
+            - A join calls it inside its own change (`handle_join`), so the member set grows only while the join's
+              claims are held (GitHub #591, #611).
+
         Args:
             conduit_id: Conduit identifier.
 
         Returns:
             None.
+
+        Raises:
+            RuntimeError: If the cluster has been cleaned.
         """
         self.check_cleaned()
         with self._lock:
@@ -60989,7 +61001,12 @@ class ConduitCluster(Cleanable):
         Add a member and auto-share all roots between the new member and existing peers.
 
         Contract:
-            - Adds the joining conduit id to cluster membership first.
+            - Makes the joining conduit a member inside this `CLUSTER_JOIN` change,
+              once its claims are held (GitHub #591, #611). An election, unelection or
+              leave that holds its claims is over before the member appears, and a
+              join that isn't admitted leaves the cluster as it was.
+            - Refuses a conduit that was cleaned up while the change waited, before it
+              becomes a member.
             - Refreshes shareable roots for all current members, including the
               new member.
             - Shares roots in both directions between the joiner and each
@@ -61005,6 +61022,11 @@ class ConduitCluster(Cleanable):
         Returns:
             List[str]: One line for each thing that a sharing cluster couldn't give;
                 [] for a default cluster.
+
+        Raises:
+            RuntimeError: If the cluster has been cleaned, the conduit is not normal,
+                the change isn't admitted, or the conduit has been cleaned up
+                meanwhile. The conduit is then not a member.
         """
         self.check_cleaned()
         self._assert_normal_conduit(conduit)
@@ -61025,8 +61047,11 @@ class ConduitCluster(Cleanable):
         succeeded = False
         refused: List[str] = []
         try:
+            # Cleaned up while this change waited for its claims, the conduit is refused before it becomes a member:
+            # its teardown found no membership, so nothing would take it out again.
+            conduit.check_cleaned()
+            self.add_member(conduit._id)
             with self._lock:
-                self.members.add(conduit._id)
                 member_ids = set(self.members)
 
             if self.share_everything:
@@ -61382,10 +61407,10 @@ class ConduitCluster(Cleanable):
 
         Threading:
             Runs inside the election transaction's held window, after the member
-            conduits are sealed, so membership is stable for the walk and no meld
-            is mid-create against an inert facade (election is inert -> active).
-            Members are live root conduits and the member set is a thread-safe
-            collection, so the walk needs no snapshot and no extra lock.
+            conduits are sealed, so no meld is mid-create against an inert facade
+            (election is inert -> active). A join adds its member and a leave takes
+            one out only inside their own changes, which wait for this one, so the
+            walk needs no snapshot and no extra lock (GitHub #591).
 
         Returns:
             None.
@@ -61442,9 +61467,10 @@ class ConduitCluster(Cleanable):
         Threading:
             Runs inside the unelection transaction's held window, after every
             member root lineage has been drained to zero, so no meld is mid-create
-            against the team store when the facades release it. Members are live root
-            conduits and the member set is a thread-safe collection, so the walk
-            needs no snapshot and no extra lock.
+            against the team store when the facades release it. A join adds its
+            member and a leave takes one out only inside their own changes, which
+            wait for this one, so the walk needs no snapshot and no extra lock
+            (GitHub #591).
 
         Returns:
             None.

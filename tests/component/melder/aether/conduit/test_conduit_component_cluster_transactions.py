@@ -114,6 +114,10 @@ class _MembershipConduitStub:
         self._conduit_ward = WardStandIn()
         self._cluster_creations = ClusterCreations()
 
+    def check_cleaned(self) -> None:
+        """A stub is never cleaned up, so there is nothing to refuse."""
+        return None
+
     def _get_required_transaction_mediator(self) -> _RecordingMediator:
         """Return the shared recording mediator (the cluster opens its tx through this)."""
         return self._mediator

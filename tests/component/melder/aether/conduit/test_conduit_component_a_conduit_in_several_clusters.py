@@ -9,7 +9,7 @@ holds it. Index links count as something on a link (GitHub #601).
 import threading
 from collections.abc import Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
-from typing import Callable, Protocol, Tuple
+from typing import Callable, List, Protocol, Tuple
 
 import pytest
 
@@ -264,15 +264,15 @@ def test_an_election_during_a_join_is_refused(monkeypatch: pytest.MonkeyPatch) -
         cloud.add_conduit_to_cluster(member, "crew")
     w.link(boss)
     held, release = threading.Event(), threading.Event()
-    add = ConduitCluster.add_member
+    join_of = ConduitCluster.handle_join
 
-    def held_add(cluster: ConduitCluster, conduit_id: str) -> None:
-        """Hold the join of `team`."""
+    def held_join(cluster: ConduitCluster, conduit: Conduit, *, link_members: bool = True) -> List[str]:
+        """Hold the join of `team` before its change claims anything, so the election doesn't wait for it."""
         held.set()
         assert release.wait(10)
-        add(cluster, conduit_id)
+        return join_of(cluster, conduit, link_members=link_members)
 
-    monkeypatch.setattr(ConduitCluster, "add_member", held_add)
+    monkeypatch.setattr(ConduitCluster, "handle_join", held_join)
     with ThreadPoolExecutor(max_workers=1) as pool:
         join: Future[None] = pool.submit(cloud.add_conduit_to_cluster, w, "team")
         assert held.wait(10)

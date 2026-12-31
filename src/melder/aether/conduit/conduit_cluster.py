@@ -748,11 +748,19 @@ class ConduitCluster(Cleanable):
         """
         Add a conduit id to the cluster membership.
 
+        Contract:
+            - Records the id in `members` and in the DevOps membership index, and emits the cluster record.
+            - A join calls it inside its own change (`handle_join`), so the member set grows only while the join's
+              claims are held (GitHub #591, #611).
+
         Args:
             conduit_id: Conduit identifier.
 
         Returns:
             None.
+
+        Raises:
+            RuntimeError: If the cluster has been cleaned.
         """
         self.check_cleaned()
         with self._lock:
@@ -859,7 +867,12 @@ class ConduitCluster(Cleanable):
         Add a member and auto-share all roots between the new member and existing peers.
 
         Contract:
-            - Adds the joining conduit id to cluster membership first.
+            - Makes the joining conduit a member inside this `CLUSTER_JOIN` change,
+              once its claims are held (GitHub #591, #611). An election, unelection or
+              leave that holds its claims is over before the member appears, and a
+              join that isn't admitted leaves the cluster as it was.
+            - Refuses a conduit that was cleaned up while the change waited, before it
+              becomes a member.
             - Refreshes shareable roots for all current members, including the
               new member.
             - Shares roots in both directions between the joiner and each
@@ -875,6 +888,11 @@ class ConduitCluster(Cleanable):
         Returns:
             List[str]: One line for each thing that a sharing cluster couldn't give;
                 [] for a default cluster.
+
+        Raises:
+            RuntimeError: If the cluster has been cleaned, the conduit is not normal,
+                the change isn't admitted, or the conduit has been cleaned up
+                meanwhile. The conduit is then not a member.
         """
         self.check_cleaned()
         self._assert_normal_conduit(conduit)
@@ -895,8 +913,11 @@ class ConduitCluster(Cleanable):
         succeeded = False
         refused: List[str] = []
         try:
+            # Cleaned up while this change waited for its claims, the conduit is refused before it becomes a member:
+            # its teardown found no membership, so nothing would take it out again.
+            conduit.check_cleaned()
+            self.add_member(conduit._id)
             with self._lock:
-                self.members.add(conduit._id)
                 member_ids = set(self.members)
 
             if self.share_everything:
@@ -1252,10 +1273,10 @@ class ConduitCluster(Cleanable):
 
         Threading:
             Runs inside the election transaction's held window, after the member
-            conduits are sealed, so membership is stable for the walk and no meld
-            is mid-create against an inert facade (election is inert -> active).
-            Members are live root conduits and the member set is a thread-safe
-            collection, so the walk needs no snapshot and no extra lock.
+            conduits are sealed, so no meld is mid-create against an inert facade
+            (election is inert -> active). A join adds its member and a leave takes
+            one out only inside their own changes, which wait for this one, so the
+            walk needs no snapshot and no extra lock (GitHub #591).
 
         Returns:
             None.
@@ -1312,9 +1333,10 @@ class ConduitCluster(Cleanable):
         Threading:
             Runs inside the unelection transaction's held window, after every
             member root lineage has been drained to zero, so no meld is mid-create
-            against the team store when the facades release it. Members are live root
-            conduits and the member set is a thread-safe collection, so the walk
-            needs no snapshot and no extra lock.
+            against the team store when the facades release it. A join adds its
+            member and a leave takes one out only inside their own changes, which
+            wait for this one, so the walk needs no snapshot and no extra lock
+            (GitHub #591).
 
         Returns:
             None.

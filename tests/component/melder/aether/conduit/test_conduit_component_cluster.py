@@ -114,6 +114,10 @@ class _ContractingConduitStub:
         self._conduit_ward = WardStandIn()
         self._cluster_creations = ClusterCreations()
 
+    def check_cleaned(self) -> None:
+        """A stub is never cleaned up, so there is nothing to refuse."""
+        return None
+
     def _get_required_transaction_mediator(self) -> _NoOpClusterMediator:
         """Return a no-op transaction mediator for cluster membership flows."""
         return _NoOpClusterMediator()

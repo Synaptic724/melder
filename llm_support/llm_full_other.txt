@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: e77c63e0e6618839bca1f69280186fa667004925a7c3133f6225c0aec5e52b83
+SOURCE FINGERPRINT: ea50f2761b7b9e73871e2fa17c4dfb122e6336cd2a46f38d6cfd3690ef710d88
 FILE COUNT: 447
 
 ================================================================================
@@ -86134,10 +86134,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: a390bdd6d3f876797e55b0068ce34504426bc81eb82632d2bfb7d2529e196990
+CONTENT SHA256: 452b33ebd9936f83c2cd0dbcedef2fad1413054f7f6ba6a357616b2a73c555e2
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8403
+# Melder 0.2.8404
 
 **Unreleased**
 
@@ -87212,6 +87212,16 @@ stays (GitHub issues #552 and #557).
   (GitHub issue #549). A conduit that joins once a deletion has begun is refused, where it joined and gave everything
   back.
 
+## A join that is refused leaves the cluster as it was
+
+- A join adds its conduit inside its own change, once that change is admitted. A join that isn't admitted, such as one
+  that gives up waiting for a busy member, leaves the cluster as it was. Until now the conduit stayed a member with
+  nothing shared, and could not join again before it left (GitHub issue #611).
+- A join beside the election or unelection of a leader waits for it. Until now either could fail with
+  "Set changed size during iteration" and leave the cluster half set up (GitHub issue #591).
+- A conduit that is cleaned up while its join waits is refused and never listed. Until now its id could stay a member,
+  and later elections failed.
+
 ## A load gives back loans as they were lent
 
 - After a load, what a cluster had lent, and what came with a pulled root, is taken back as before the save. Until now
@@ -87625,7 +87635,7 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy` and `ValidateTransactionStrategy`
 joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8403.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8404.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

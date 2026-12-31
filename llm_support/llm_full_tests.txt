@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 68cfe917593ae41f850283a63774fff3de6803f1af12a15f45286d86b6c1c339
+SOURCE FINGERPRINT: e40418de583c4b87c879a593c6026225562aa1b9a3c1cce7017ae7da96d0da48
 FILE COUNT: 1396
 
 ================================================================================
@@ -12758,7 +12758,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_cluster
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_conduit_in_several_clusters.py
-CONTENT SHA256: e1026d1b0d1124a25030885ccc7687ec4dd65c0e8877ce1fd579522eefb6f628
+CONTENT SHA256: 6951c7b307fde8e1351ced17bfca4fe085b2e28bdf1f258e3006ed3c9f412d8e
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -12772,7 +12772,7 @@ holds it. Index links count as something on a link (GitHub #601).
 import threading
 from collections.abc import Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
-from typing import Callable, Protocol, Tuple
+from typing import Callable, List, Protocol, Tuple
 
 import pytest
 
@@ -13027,15 +13027,15 @@ def test_an_election_during_a_join_is_refused(monkeypatch: pytest.MonkeyPatch) -
         cloud.add_conduit_to_cluster(member, "crew")
     w.link(boss)
     held, release = threading.Event(), threading.Event()
-    add = ConduitCluster.add_member
+    join_of = ConduitCluster.handle_join
 
-    def held_add(cluster: ConduitCluster, conduit_id: str) -> None:
-        """Hold the join of `team`."""
+    def held_join(cluster: ConduitCluster, conduit: Conduit, *, link_members: bool = True) -> List[str]:
+        """Hold the join of `team` before its change claims anything, so the election doesn't wait for it."""
         held.set()
         assert release.wait(10)
-        add(cluster, conduit_id)
+        return join_of(cluster, conduit, link_members=link_members)
 
-    monkeypatch.setattr(ConduitCluster, "add_member", held_add)
+    monkeypatch.setattr(ConduitCluster, "handle_join", held_join)
     with ThreadPoolExecutor(max_workers=1) as pool:
         join: Future[None] = pool.submit(cloud.add_conduit_to_cluster, w, "team")
         assert held.wait(10)
@@ -22300,7 +22300,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_cleanup_s
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_cluster.py
-CONTENT SHA256: 0061b7d8a762a00d3b918a624a2a5fb9a42325edc2ad21c32ad447e14735fdbd
+CONTENT SHA256: 7d24efbd1a74189ee8313e1bc0e8415add2d602c573894c957a22284c785fcef
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -22418,6 +22418,10 @@ class _ContractingConduitStub:
         self.remove_root_calls: list[dict[str, object]] = []
         self._conduit_ward = WardStandIn()
         self._cluster_creations = ClusterCreations()
+
+    def check_cleaned(self) -> None:
+        """A stub is never cleaned up, so there is nothing to refuse."""
+        return None
 
     def _get_required_transaction_mediator(self) -> _NoOpClusterMediator:
         """Return a no-op transaction mediator for cluster membership flows."""
@@ -23226,7 +23230,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_cluster.p
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_cluster_transactions.py
-CONTENT SHA256: 0d3f78db9cf995410e64bb439b9df661c3191578cb2e53ba0f8eeb2de3d8fca4
+CONTENT SHA256: df50015954fa73a0f60967bb1da4e16ffda55052734ca2171379d053725e1f26
 SOURCE ENCODING: utf-8
 ================================================================================
 from contextlib import contextmanager
@@ -23344,6 +23348,10 @@ class _MembershipConduitStub:
         self.contract_calls: List[Dict[str, object]] = []
         self._conduit_ward = WardStandIn()
         self._cluster_creations = ClusterCreations()
+
+    def check_cleaned(self) -> None:
+        """A stub is never cleaned up, so there is nothing to refuse."""
+        return None
 
     def _get_required_transaction_mediator(self) -> _RecordingMediator:
         """Return the shared recording mediator (the cluster opens its tx through this)."""
@@ -272943,7 +272951,7 @@ END FILE: tests/unit/melder/aether/conduit/test_conduit_change_records.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/test_conduit_cluster.py
-CONTENT SHA256: 608415530c93fe64335bb52dcd9a6bb2540bb1d0ab7f85fceb821ebe34734ed1
+CONTENT SHA256: 4bcb5aa872de3de70deb1212729e5a948f1663bed7320ba6885293d0498b17bd
 SOURCE ENCODING: utf-8
 ================================================================================
 """tests/aether/conduit/test_conduit_cluster.py
@@ -273053,6 +273061,10 @@ class _ConduitStub:
         self.remove_root_calls: list[dict[str, Any]] = []
         self._conduit_ward = WardStandIn()
         self._cluster_creations = ClusterCreations()
+
+    def check_cleaned(self) -> None:
+        """A stub is never cleaned up, so there is nothing to refuse."""
+        return None
 
     def _get_required_transaction_mediator(self) -> _NoOpClusterMediator:
         """Return a no-op transaction mediator for cluster membership flows."""
@@ -317772,7 +317784,7 @@ END FILE: tests/unit/melder/aether/test_command_system_spell_id_lookups.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/test_conduit_cloud.py
-CONTENT SHA256: d7c78bbb9cd0f810a6988d5598312d36f2c504f39c55832dd2846ae9a4705e0a
+CONTENT SHA256: 35a347cfb57dbeb694f70b20cfbb57a067c51654e9e862de129c2faf5da5c915
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -318206,7 +318218,7 @@ def test_cluster_operations_reject_disable_conduit_cluster_flag(
 
 def test_add_conduit_to_cluster_delegates_to_cluster(conduit_cloud, mock_conduit) -> None:
     """
-    Verify add_conduit_to_cluster delegates membership and join handling.
+    Verify add_conduit_to_cluster hands the join to the cluster, which makes the member inside its own change.
     """
     cloud, _, _ = conduit_cloud
     cluster = MagicMock()
@@ -318215,20 +318227,17 @@ def test_add_conduit_to_cluster_delegates_to_cluster(conduit_cloud, mock_conduit
 
     cloud.add_conduit_to_cluster(mock_conduit, "cluster-1")
 
-    cluster.add_member.assert_called_once_with("conduit-1")
+    cluster.add_member.assert_not_called()
     cluster.handle_join.assert_called_once_with(mock_conduit, link_members=True)
 
 
-@pytest.mark.parametrize("callback_stage", ["membership_record", "sharing"])
-def test_cluster_join_does_not_hold_cloud_lock_during_sharing(
-        conduit_cloud, mock_conduit, callback_stage: str,
-) -> None:
-    """Allow another thread's Cloud lookup during registration or sharing callbacks.
+def test_cluster_join_does_not_hold_cloud_lock_during_sharing(conduit_cloud, mock_conduit) -> None:
+    """Allow another thread's Cloud lookup while the join records the member and shares.
 
     Contract:
-        add_member may emit a recording callback, and handle_join opens the share
-        transaction. Neither boundary may retain the Cloud lock and block readers.
-        The observer always joins before fixture teardown, including on failure.
+        handle_join opens the join's change, records the member inside it and shares.
+        None of that may retain the Cloud lock and block readers. The observer
+        always joins before fixture teardown, including on failure.
     """
     cloud, _, _ = conduit_cloud
     cluster = MagicMock()
@@ -318246,12 +318255,9 @@ def test_cluster_join_does_not_hold_cloud_lock_during_sharing(
     def callback_after_admission(target: object, link_members: bool = True) -> None:
         """Require the recording/sharing collaborator's observer to make progress."""
         observer.start()
-        assert observed.wait(5), f"Cloud lock was held across {callback_stage}."
+        assert observed.wait(5), "Cloud lock was held across the join."
 
-    if callback_stage == "membership_record":
-        cluster.add_member.side_effect = callback_after_admission
-    else:
-        cluster.handle_join.side_effect = callback_after_admission
+    cluster.handle_join.side_effect = callback_after_admission
     try:
         cloud.add_conduit_to_cluster(mock_conduit, "cluster-1")
     finally:
@@ -318260,31 +318266,29 @@ def test_cluster_join_does_not_hold_cloud_lock_during_sharing(
 
     assert not observer.is_alive()
     assert observed.is_set()
-    cluster.add_member.assert_called_once_with("conduit-1")
+    cluster.handle_join.assert_called_once_with(mock_conduit, link_members=True)
 
 
 def test_failed_cluster_registration_releases_admission_for_retry(conduit_cloud, mock_conduit) -> None:
-    """A registration that fails before publishing membership must not strand admission.
+    """A join that fails before it makes the member must not strand admission.
 
     Contract:
-        The original error propagates, no sharing begins, and a later call can
-        register the same conduit. This checks reservation cleanup through behavior.
+        The original error propagates, and a later call can register the same
+        conduit. This checks reservation cleanup through behavior.
     """
     cloud, _, _ = conduit_cloud
     cluster = MagicMock()
-    cluster.handle_join.return_value = []
     cloud._conduit_clusters["cluster-1"] = cluster
-    cluster.add_member.side_effect = RuntimeError("registration refused")
+    cluster.handle_join.side_effect = RuntimeError("registration refused")
 
     with pytest.raises(RuntimeError, match="registration refused"):
         cloud.add_conduit_to_cluster(mock_conduit, "cluster-1")
-    cluster.handle_join.assert_not_called()
 
-    cluster.add_member.side_effect = None
+    cluster.handle_join.side_effect = None
+    cluster.handle_join.return_value = []
     cloud.add_conduit_to_cluster(mock_conduit, "cluster-1")
 
-    assert cluster.add_member.call_count == 2
-    cluster.handle_join.assert_called_once_with(mock_conduit, link_members=True)
+    assert cluster.handle_join.call_count == 2
 
 
 def test_remove_conduit_from_cluster_delegates_to_cluster(conduit_cloud, mock_conduit) -> None:

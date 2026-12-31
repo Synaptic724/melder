@@ -1024,14 +1024,16 @@ class ConduitCloud(Cleanable):
               lends what it whitelists and gets what the others give (#584).
             - A join of a sharing cluster that can't give something still adds the
               member, and raises at its end, naming who didn't get what.
+            - The conduit becomes a member once its join's change is admitted
+              (GitHub #591, #611). A join that isn't admitted raises and leaves the
+              cluster as it was.
 
         Threading:
             Reserves the conduit id for the cluster under `self._lock` after checking
-            pending admissions, published membership and the leader rule. Registration,
-            including record emission, runs outside that lock; its finally releases the
-            reservation after the membership index is published or registration raises.
-            `handle_join` also runs outside the Cloud lock, so recording callbacks
-            and transaction waits do not block unrelated Cloud access.
+            pending admissions, published membership and the leader rule. `handle_join`
+            runs outside that lock, so recording callbacks and transaction waits do not
+            block unrelated Cloud access. It registers the member inside its change; the
+            finally releases the reservation once it has, or once it raises.
 
         Lifecycle / Cleanup:
             Guarded by `check_cleaned()`.
@@ -1039,8 +1041,10 @@ class ConduitCloud(Cleanable):
         Raises:
             RuntimeError: If the cloud has been cleaned, frame posture refuses
                 clusters, or the conduit is not normal, or the cluster is being
-                deleted (GitHub #549), with nothing changed; or, with the member
-                added, when a sharing cluster couldn't give it something (#584).
+                deleted (GitHub #549), or the join's change isn't admitted, or the
+                conduit is cleaned up while it waits (#611), with nothing changed; or,
+                with the member added, when a sharing cluster couldn't give it
+                something (#584).
             ValueError: If the cluster does not exist, the conduit is already in it, or
                 the join would give the conduit two clusters with leaders.
 
@@ -1087,7 +1091,8 @@ class ConduitCloud(Cleanable):
                     f"no cluster. Set another policy first."
                 )
             # Joins under way count as memberships, so two joins, or a join and an election, can't both pass a check
-            # that the other hasn't reached yet (GitHub #598). The mark covers add_member's publication and more.
+            # that the other hasn't reached yet (GitHub #598). The mark stands until `handle_join` has made the
+            # member, inside its change (GitHub #611), or has raised.
             joined = set(self.get_clusters_for_conduit(conduit.id))
             joined |= self._pending_cluster_admissions.get(conduit.id, set())
             if cluster_name in joined:
@@ -1106,7 +1111,6 @@ class ConduitCloud(Cleanable):
         try:
             # One counted change: a deletion waits for the whole join, and a later one is refused (GitHub #549).
             with cluster._change("join the cluster"):
-                cluster.add_member(conduit.id)
                 return cluster.handle_join(conduit, link_members=link_members)
         finally:
             with self._lock:

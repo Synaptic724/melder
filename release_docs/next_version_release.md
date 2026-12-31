@@ -1,4 +1,4 @@
-# Melder 0.2.8403
+# Melder 0.2.8404
 
 **Unreleased**
 
@@ -1073,6 +1073,16 @@ stays (GitHub issues #552 and #557).
   (GitHub issue #549). A conduit that joins once a deletion has begun is refused, where it joined and gave everything
   back.
 
+## A join that is refused leaves the cluster as it was
+
+- A join adds its conduit inside its own change, once that change is admitted. A join that isn't admitted, such as one
+  that gives up waiting for a busy member, leaves the cluster as it was. Until now the conduit stayed a member with
+  nothing shared, and could not join again before it left (GitHub issue #611).
+- A join beside the election or unelection of a leader waits for it. Until now either could fail with
+  "Set changed size during iteration" and leave the cluster half set up (GitHub issue #591).
+- A conduit that is cleaned up while its join waits is refused and never listed. Until now its id could stay a member,
+  and later elections failed.
+
 ## A load gives back loans as they were lent
 
 - After a load, what a cluster had lent, and what came with a pulled root, is taken back as before the save. Until now
@@ -1486,4 +1496,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy` and `ValidateTransactionStrategy`
 joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8403.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8404.
