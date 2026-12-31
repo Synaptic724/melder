@@ -60,10 +60,10 @@ class Incident(Cleanable):
       a label on a resolved incident would reopen what only melder resolves.
     - `resolve` is final: the first resolution stands, and a resolved incident
       is never refreshed, converted or linked again.
-    - The underscore methods (`_refresh`, `_convert`, `_add_dependent`,
-      `_remove_dependent`) and `resolve` are for the IncidentManager only, which
-      calls them under its own lock; agents receive `IncidentRecord`s
-      (`to_record`), never an `Incident`.
+    - The underscore methods (`_refresh`, `_convert`, `_relink`,
+      `_add_dependent`, `_remove_dependent`) and `resolve` are for the
+      IncidentManager only, which calls them under its own lock; agents receive
+      `IncidentRecord`s (`to_record`), never an `Incident`.
     - Cleanup releases internal references and invalidates the record for
       future use.
 
@@ -666,13 +666,14 @@ class Incident(Cleanable):
         kind: str,
         severity: IncidentSeverity,
         summary: str,
-        root_cause_code: str,
-        root_cause_details: str,
+        root_cause_code: Optional[str],
+        root_cause_details: Optional[str],
         root_ids: Iterable[str],
         conduit_ids: Iterable[str],
         change_id: Optional[str],
         found_by: Optional[str],
         seen_at: float,
+        root_incident_id: Optional[str] = None,
     ) -> None:
         """
         Internal
@@ -683,15 +684,18 @@ class Incident(Cleanable):
             A failed full check turns a `validation_required` or
             `impacted_by_dependency` incident into the `spell_broken` root of
             its key (Invariant 4): the same incident, so its id, its change id
-            and its label follow it.
+            and its label follow it. A check that fails only for a class it is
+            built on turns a `validation_required` or `spell_broken` incident
+            into an `impacted_by_dependency` one under that class's root (#529).
 
         Contract:
         - kind, severity, summary, root cause and root ids take the given
           values; conduit ids are added; a given change id or check replaces
           the held one and None keeps it.
-        - The root link is cleared: a converted dependent becomes a root of
-          its own. Unlinking the former root's side is the manager's step
-          (`_remove_dependent` on that root).
+        - The root link takes `root_incident_id`: None for a root of its own,
+          which a converted dependent becomes. Both sides of a link to another
+          incident are the manager's step (`_add_dependent`,
+          `_remove_dependent` on the roots).
         - `occurrence_count` + 1; `last_seen_at` as in `_refresh`.
 
         Args:
@@ -705,6 +709,7 @@ class Incident(Cleanable):
             change_id: The change that surfaced the failure, or None to keep the held one.
             found_by: The check that found it, or None to keep the held one.
             seen_at: Wall-clock seconds of the detection.
+            root_incident_id: The root this incident now points to, or None.
 
         Returns:
             None.
@@ -726,9 +731,47 @@ class Incident(Cleanable):
                 self._change_id = change_id
             if found_by is not None:
                 self._found_by = found_by
-            self._root_incident_id = None
+            self._root_incident_id = root_incident_id
             self._occurrence_count += 1
             self._last_seen_at = max(self._last_seen_at, seen_at)
+
+    def _relink(
+        self,
+        *,
+        root_incident_id: str,
+        summary: str,
+        root_cause_code: Optional[str],
+        root_cause_details: Optional[str],
+    ) -> None:
+        """
+        Internal
+
+        Move a dependent under another root, when its root turned out to fail for that one itself. For the
+        IncidentManager only.
+
+        Contract:
+        - The link, the summary and the root cause take the new root's; the kind, the label and the counts are kept.
+        - Both roots' lists are the manager's step.
+
+        Args:
+            root_incident_id: The new root's id.
+            summary: The line naming the new root.
+            root_cause_code: The new root's failure code.
+            root_cause_details: The new root's failure text.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: If the incident is resolved or has been cleaned.
+        """
+        self.check_cleaned()
+        with self._lock:
+            self._refuse_if_resolved_locked("move")
+            self._root_incident_id = root_incident_id
+            self._summary = summary
+            self._root_cause_code = root_cause_code
+            self._root_cause_details = root_cause_details
 
     def _add_dependent(self, incident_id: str) -> None:
         """

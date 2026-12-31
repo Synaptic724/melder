@@ -52,8 +52,11 @@ class IncidentManager(Cleanable):
     - Incident ids are allocated sequentially for the lifetime of the manager.
     - At most one unresolved `spell_broken`, `impacted_by_dependency` or
       `validation_required` incident per (Book, lineage) - the key; a
-      re-detection refreshes it and a failed check converts the other two into
-      `spell_broken` in place. Per-event incidents stay outside the key.
+      re-detection refreshes it, a failed check converts the other two into
+      `spell_broken` in place, and a check that fails only for a class it is
+      built on converts `spell_broken` or `validation_required` into
+      `impacted_by_dependency` under that class's root (GitHub #529). Per-event
+      incidents stay outside the key.
     - A root and its dependents are linked both ways, in one locked section.
     - Only melder opens and resolves incidents; labels are an agent's only
       acts. The manager writes no verdict, reason or flag, and meld never
@@ -142,6 +145,8 @@ class IncidentManager(Cleanable):
     # Root-cause codes when no recorded error names one (`root_cause_of`'s `failure_code`).
     CAUSE_STRUCTURE_NOT_VALID: ClassVar[str] = "STRUCTURE_NOT_VALID"
     CAUSE_RESOLUTION_NOT_VALID: ClassVar[str] = "RESOLUTION_NOT_VALID"
+    # The diagnostic of a class a Book can't see: the refused class's own problem (`fault_sources`, design D99).
+    CAUSE_VISIBILITY_GAP: ClassVar[str] = "visibility_gap_dependency_filtered"
     # The order `list_records` returns: open first, resolved last (opening order inside each).
     _RECORD_STATUS_ORDER: ClassVar[Tuple[IncidentStatus, ...]] = (
         IncidentStatus.open,
@@ -526,6 +531,167 @@ class IncidentManager(Cleanable):
             )
             return root.id
 
+    def broken_spell_incident_id(self, spellbook_id: str, spell_index_id: str) -> Optional[str]:
+        """
+        Return the id of the unresolved `spell_broken` incident of (Book, lineage), or None.
+
+        Purpose:
+            A producer that points a class at its cause asks this before it checks the cause again.
+
+        Contract:
+            - Reads only.
+
+        Args:
+            spellbook_id: The Book.
+            spell_index_id: The lineage.
+
+        Returns:
+            Optional[str]: The incident's id, or None when the key holds no unresolved `spell_broken`.
+
+        Raises:
+            RuntimeError: If the manager has been cleaned.
+
+        Threading:
+            One hold of the manager's leaf lock.
+        """
+        self.check_cleaned()
+        with self._lock:
+            self.check_cleaned()
+            held = self._held_locked((spellbook_id, spell_index_id))
+            return held.id if held is not None and held.kind == self.KIND_SPELL_BROKEN else None
+
+    def open_impacted_by_dependency_incident(
+        self,
+        *,
+        spellbook_id: str,
+        spell_index_id: str,
+        causes: Sequence[Tuple[str, str, str]],
+        change_id: Optional[str],
+        found_by: Optional[str],
+        conduit_ids: Sequence[str],
+    ) -> Optional[str]:
+        """
+        Point a class refused only for what it is built on at the incident of its cause (GitHub #529, design D25).
+
+        Purpose:
+            The producers' call when a class's full check failed on faults of other classes alone, after those
+            classes have their own `spell_broken` incidents.
+
+        Contract:
+            - The root is the first of `causes` - (Book id, lineage id, spell name) - whose key holds an unresolved
+              `spell_broken` incident; with none, nothing changes and None is returned.
+            - The class's key holds nothing: an `impacted_by_dependency` incident (severity warning) opens under the
+              root, with the root's cause, the given change id or check and conduits, and the line naming the root;
+              both are linked.
+            - `validation_required`, or a `spell_broken` incident of its own that the class no longer has a fault
+              for: converted in place (same id, count + 1) into `impacted_by_dependency` under the root, and what
+              pointed to it points to the root.
+            - `impacted_by_dependency` already: left under its root, unchanged (an incident keeps one cause).
+            - The root's own key: unchanged.
+
+        Args:
+            spellbook_id: The Book the class is pinned to; non-empty.
+            spell_index_id: The class's lineage; non-empty.
+            causes: The candidate causes, in the order they are tried.
+            change_id: The change that surfaced the failure, or None.
+            found_by: The check that found it, or None. Exactly one of `change_id` and `found_by` is given.
+            conduit_ids: The conduits involved.
+
+        Returns:
+            Optional[str]: The id of the class's incident, or None when no cause has a `spell_broken` incident.
+
+        Raises:
+            ValueError: Before anything changes, for an empty Book or lineage, an empty string as change id or
+                found_by, or both or neither of them.
+            RuntimeError: If the manager has been cleaned.
+
+        Threading:
+            One hold of the manager's leaf lock covers the root and the class, so the link is never seen half made.
+        """
+        self.check_cleaned()
+        subject = f"open an impacted_by_dependency incident for lineage {spell_index_id}"
+        self._require_text(subject, "spellbook_id", spellbook_id)
+        self._require_text(subject, "spell_index_id", spell_index_id)
+        if (change_id is None) == (found_by is None):
+            raise ValueError(f"Cannot {subject}: give exactly one of change_id and found_by.")
+        self._require_text(subject, "change_id" if found_by is None else "found_by", change_id or found_by)
+        with self._lock:
+            self.check_cleaned()
+            for cause_book, cause_lineage, cause_name in causes:
+                root = self._held_locked((cause_book, cause_lineage))
+                if root is not None and root.kind == self.KIND_SPELL_BROKEN:
+                    return self._point_at_root_locked(
+                        root, root_name=cause_name, key=(spellbook_id, spell_index_id), change_id=change_id,
+                        found_by=found_by, conduit_ids=conduit_ids, now=time.time(),
+                    )
+            return None
+
+    def _point_at_root_locked(
+        self,
+        root: Incident,
+        *,
+        root_name: str,
+        key: Tuple[str, str],
+        change_id: Optional[str],
+        found_by: Optional[str],
+        conduit_ids: Sequence[str],
+        now: float,
+    ) -> str:
+        """
+        Internal
+
+        Open or convert the class's incident into a dependent of `root` (`open_impacted_by_dependency_incident`).
+
+        Caller contract:
+            `self._lock` must already be held; `root` is an unresolved `spell_broken` incident.
+
+        Returns:
+            str: The id of the incident now on the key.
+        """
+        held = self._held_locked(key)
+        if held is not None and (held is root or held.kind == self.KIND_IMPACTED_BY_DEPENDENCY):
+            return held.id
+        summary = self._dependent_line(
+            spell_name=root_name, spell_id=root.root_ids[0], spellbook_id=root.spellbook_id, root_id=root.id,
+        )
+        if held is None:
+            held = Incident(
+                incident_id=self._allocate_id(),
+                kind=self.KIND_IMPACTED_BY_DEPENDENCY,
+                severity=IncidentSeverity.warning,
+                summary=summary,
+                spellbook_id=key[0],
+                opened_at=now,
+                spell_index_id=key[1],
+                conduit_ids=conduit_ids,
+                change_id=change_id,
+                found_by=found_by,
+                root_cause_code=root.root_cause_code,
+                root_cause_details=root.root_cause_details,
+                root_incident_id=root.id,
+            )
+            self._register_locked(held, keyed=True)
+        else:
+            moved = held.dependent_incident_ids
+            held._convert(
+                kind=self.KIND_IMPACTED_BY_DEPENDENCY, severity=IncidentSeverity.warning, summary=summary,
+                root_cause_code=root.root_cause_code, root_cause_details=root.root_cause_details, root_ids=(),
+                conduit_ids=conduit_ids, change_id=change_id, found_by=found_by, seen_at=now,
+                root_incident_id=root.id,
+            )
+            # What pointed to this class fails for the root now, too.
+            for dependent_id in moved:
+                held._remove_dependent(dependent_id)
+                dependent = self._incidents_by_id.get(dependent_id)
+                if dependent is not None and dependent.status is not IncidentStatus.resolved:
+                    dependent._relink(
+                        root_incident_id=root.id, summary=summary, root_cause_code=root.root_cause_code,
+                        root_cause_details=root.root_cause_details,
+                    )
+                    root._add_dependent(dependent_id)
+        root._add_dependent(held.id)
+        return held.id
+
     def open_validation_required_incident(
         self,
         *,
@@ -805,6 +971,74 @@ class IncidentManager(Cleanable):
         if error_diagnostics:
             return error_diagnostics[0].code, error_diagnostics[0].message
         return fallback_code, f"No recorded validation error names '{spell.spell_name}' (spell_id {spell.spell_id})."
+
+    @staticmethod
+    def fault_sources(spell_id: str, diagnostics: Sequence[SystemDiagnostic]) -> Tuple[bool, Tuple[str, ...]]:
+        """
+        Tell whether a failed full check of a class found a fault of the class's own, and which other classes it
+        found faults in (GitHub #529, design D25 and D99).
+
+        Purpose:
+            A check of a class walks the classes it is built on, so it finds their faults too. A class refused only
+            for those points at their incidents instead of being recorded as broken itself.
+
+        Contract:
+            - Only ERROR diagnostics count.
+            - A fault of the class's own: a diagnostic naming it as `spell_id`; a class it can't see
+              (`visibility_gap_dependency_filtered`, whatever class it names: a borrower's missing part is the
+              borrower's own, D99); or a diagnostic naming no class that isn't only a restatement
+              (`SpellbookValidationError.RESTATING_CODES`).
+            - The other classes: each other `spell_id` a diagnostic names, in first-occurrence order.
+            - Pure: reads the diagnostics and changes nothing, takes no lock of the manager's.
+
+        Args:
+            spell_id: The checked class.
+            diagnostics: What the conduit recorded for the check.
+
+        Returns:
+            Tuple[bool, Tuple[str, ...]]: (whether the class has a fault of its own, the other classes named).
+
+        Raises:
+            RuntimeError: When a diagnostic was cleaned meanwhile.
+        """
+        own_fault = False
+        others: Dict[str, None] = {}
+        for diagnostic in diagnostics:
+            if diagnostic.severity is not SystemDiagnosticSeverity.ERROR:
+                continue
+            if diagnostic.code == IncidentManager.CAUSE_VISIBILITY_GAP or diagnostic.spell_id == spell_id:
+                own_fault = True
+            elif diagnostic.spell_id is None:
+                own_fault = own_fault or diagnostic.code not in SpellbookValidationError.RESTATING_CODES
+            else:
+                others[diagnostic.spell_id] = None
+        return own_fault, tuple(others)
+
+    @staticmethod
+    def only_visibility_gaps(diagnostics: Sequence[SystemDiagnostic]) -> bool:
+        """
+        Report whether a failed check found only classes the Book can't see (GitHub #529, design D99).
+
+        Purpose:
+            A borrower refused for a part it doesn't hold has a fault of its own, and nothing is recorded on the
+            lender's class for it.
+
+        Contract:
+            - True when there is an ERROR diagnostic and every ERROR diagnostic is a
+              `visibility_gap_dependency_filtered`.
+            - Pure: reads the diagnostics and changes nothing.
+
+        Args:
+            diagnostics: What the conduit recorded for the check.
+
+        Returns:
+            bool: Whether only missing classes were found.
+
+        Raises:
+            RuntimeError: When a diagnostic was cleaned meanwhile.
+        """
+        errors = [item for item in diagnostics if item.severity is SystemDiagnosticSeverity.ERROR]
+        return bool(errors) and all(item.code == IncidentManager.CAUSE_VISIBILITY_GAP for item in errors)
 
     def _open_root_locked(
         self,

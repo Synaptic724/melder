@@ -8012,7 +8012,9 @@ class Conduit(Cleanable):
                 spell_system_states.mark_dependents_for_revalidation(broken_before + spellbook._invalid_index_ids())
             refusal = self._refusal_of_check(failures, found)
             if self.__dynamic_environment__:
-                self._record_broken_spells(refusal, conduit_id, findings=found)
+                cause_ids = {spell.spell_id for spell in refusal.broken_spells}
+                built_on = [spell for spell, _error, _restated in failures if spell.spell_id not in cause_ids]
+                self._record_broken_spells(refusal, conduit_id, findings=found, built_on=built_on)
             raise refusal
         finally:
             for diagnostic in previous + [copy for copies in found.values() for copy in copies]:
@@ -8026,6 +8028,11 @@ class Conduit(Cleanable):
 
         Run the meld's gates over every class owed a check, dependencies first, and collect what failed.
 
+        Contract:
+            - In a dynamic frame a class that a failed check finds a fault in is checked too when no change marked it,
+              so that the fault is recorded as that class's own (#529), and a class that fails only for classes that
+              failed is marked as built on them.
+
         Args:
             spellbook: This conduit's Book.
             conduit_id: The root conduit whose verdicts are written.
@@ -8033,19 +8040,25 @@ class Conduit(Cleanable):
             found: Filled with each judged class's spell_id and copies of what its pass recorded.
 
         Returns:
-            List[Tuple[Spell, SpellbookValidationError, bool]]: Each failed class, its error, and whether it only
-            restates a broken dependency.
+            List[Tuple[Spell, SpellbookValidationError, bool]]: Each failed class, its error, and whether it is only
+            refused for what it is built on (it restates a broken dependency, or every fault found is of a class that
+            failed).
 
         Raises:
             MeldExecutionError: A refusal other than another thread's open late bind.
         """
         failures: List[Tuple[Spell, SpellbookValidationError, bool]] = []
-        for spell in self._in_dependency_order(self._classes_owed_a_check(spellbook, conduit_id)):
+        pending = self._in_dependency_order(self._classes_owed_a_check(spellbook, conduit_id))
+        queued = {spell.spell_id for spell in pending}
+        # The list grows while it's walked: a cause that no change marked is checked after the classes that named it.
+        for spell in pending:
             try:
                 self._meld._check_for_validation(spell, spellbook, refresh_structural=refresh_structural)
             except SpellbookValidationError as error:
                 diagnostics = self._meld._recorded_diagnostics(spell, conduit_id)
                 failures.append((spell, error, self._meld._restates_broken_dependency(spell, diagnostics)))
+                if self.__dynamic_environment__:
+                    pending.extend(self._causes_to_check(spellbook, spell, diagnostics, queued))
             except MeldExecutionError as error:
                 # A class built on a late bind that hasn't finished is left as it is: the bind checks itself, and
                 # marks what takes it once it has (GitHub #531).
@@ -8054,7 +8067,62 @@ class Conduit(Cleanable):
                 continue
             resolution_state = spellbook._spell_system_states.get_conduit_resolution_state(conduit_id)
             found[spell.spell_id] = [] if resolution_state is None else resolution_state.copy_diagnostics()
-        return failures
+        return self._marked_as_built_on(failures, found) if self.__dynamic_environment__ else failures
+
+    @staticmethod
+    def _causes_to_check(spellbook: Spellbook, spell: Spell, diagnostics: Sequence[SystemDiagnostic],
+                         queued: Set[str]) -> List[Spell]:
+        """
+        Internal
+
+        Name the classes a failed check found a fault in that the check hasn't queued yet (#529).
+
+        Args:
+            spellbook: This conduit's Book.
+            spell: The class that failed.
+            diagnostics: What its check recorded.
+            queued: The spell_ids queued already; the ones returned are added.
+
+        Returns:
+            List[Spell]: The active, resolvable causes this Book holds, in the order the findings name them, apart from
+            one that this thread is inside a meld of: its check would wait for that very meld (#473).
+        """
+        _own_fault, cause_ids = IncidentManager.fault_sources(spell.spell_id, diagnostics)
+        causes: List[Spell] = []
+        for cause_id in cause_ids:
+            cause = spellbook._spell_id_pool.get(cause_id)
+            if (cause is None or cause_id in queued or cause.cleaned or not cause.resolvable
+                    or cause.spell_index.selected_spell_id != cause_id):
+                continue
+            if cause._creation_gate is not None and cause._creation_gate.calling_thread_is_inside():
+                continue
+            queued.add(cause_id)
+            causes.append(cause)
+        return causes
+
+    @staticmethod
+    def _marked_as_built_on(failures: List[Tuple[Spell, SpellbookValidationError, bool]],
+                            found: Dict[str, List[SystemDiagnostic]],
+                            ) -> List[Tuple[Spell, SpellbookValidationError, bool]]:
+        """
+        Internal
+
+        Mark each failed class whose only faults are of classes that failed as refused for what it is built on (#529).
+
+        Args:
+            failures: Each failed class, its error, and whether it only restates a broken dependency.
+            found: The findings of each judged class, by spell_id.
+
+        Returns:
+            List[Tuple[Spell, SpellbookValidationError, bool]]: The failures, marked.
+        """
+        failed_ids = {spell.spell_id for spell, _error, _restated in failures}
+        marked: List[Tuple[Spell, SpellbookValidationError, bool]] = []
+        for spell, error, restated in failures:
+            own_fault, cause_ids = IncidentManager.fault_sources(spell.spell_id, found.get(spell.spell_id, ()))
+            built_on = bool(cause_ids) and not own_fault and failed_ids.issuperset(cause_ids)
+            marked.append((spell, error, restated or built_on))
+        return marked
 
     @staticmethod
     def _keep_findings(spellbook: Spellbook, conduit_id: str, previous: List[SystemDiagnostic],
@@ -8088,8 +8156,8 @@ class Conduit(Cleanable):
         Make the one error of a check from its failures: the causes' own errors, and what stands on them.
 
         Contract:
-            - A class refused only for what it is built on (it restates a broken dependency) isn't a cause; when
-              every failure restates, all count as causes.
+            - A class refused only for what it is built on (it restates a broken dependency, or every fault found is
+              of a class that failed) isn't a cause; when every failure is, all count as causes.
             - One cause raises its own error unchanged; several raise one report of them all, from their findings.
             - The classes refused for what they are built on are named in one more note.
 
@@ -8189,15 +8257,20 @@ class Conduit(Cleanable):
         return ordered
 
     def _record_broken_spells(self, error: SpellbookValidationError, conduit_id: str,
-                              findings: Optional[Mapping[str, Sequence[SystemDiagnostic]]] = None) -> None:
+                              findings: Optional[Mapping[str, Sequence[SystemDiagnostic]]] = None,
+                              built_on: Sequence[Spell] = ()) -> None:
         """
         Internal
 
-        Record each spell of `validate_resolution()`'s error - the causes among its failures - as its lineage's
-        `spell_broken` incident (producer P7 of patch incidents_and_change_records_2026_12_15, lifecycle P).
+        Record what `validate_resolution()`'s failures found: each spell of its error - the causes - as its lineage's
+        `spell_broken` incident (producer P7 of patch incidents_and_change_records_2026_12_15, lifecycle P), and each
+        class refused only for what it is built on as pointing to its cause's (GitHub #529, D25).
 
         Contract:
-            - For each spell of `error.broken_spells`, in order, the protocol's steps 1-4: the pin - its lineage's
+            - Dependencies first. A spell whose findings show no fault of its own but a fault of another class
+              (`IncidentManager.fault_sources`) becomes `impacted_by_dependency` under that class's `spell_broken`
+              incident (`open_impacted_by_dependency_incident`), found by "validate_resolution".
+            - Otherwise, for each spell of `error.broken_spells`, the protocol's steps 1-4: the pin - its lineage's
               owner Book (`SpellSystemStates.owner_spellbook_id`) or, when the registry records no owner, the spell's
               own Book (`spell._spellbook.id`), never nothing (melder_0's ruling of 2026-12-15, the rule of every
               producer); the dependents - the registry's read-only walk (`dependents_of`), in sorted index-id order,
@@ -8210,6 +8283,9 @@ class Conduit(Cleanable):
               id, found by
               "validate_resolution" and `conduit_ids=(conduit_id,)`; then the post-open check - when the lineage has
               no open reason left in that Book, the IncidentManager is told it settled there.
+            - A class of `built_on` with no incident to point to records nothing (C4).
+            - A borrowed class refused only for parts this Book lacks records nothing: the fault is the borrower's,
+              and nothing opens on the lender's class (D99).
             - Best-effort per spell (Invariant 9): a failure of one spell's steps becomes one note on `error`, "The
               incident for '<name>' (spell_id <id>) could not be recorded: <type>: <message>", and the next spell is
               still recorded. Nothing is raised; the caller re-raises `error` itself, with no first line added (Scope
@@ -8220,15 +8296,17 @@ class Conduit(Cleanable):
             error: The check's SpellbookValidationError; its spells, the causes, are recorded and it takes the notes.
             conduit_id: The resolution conduit `validate_resolution()` ran for (the root's for a lesser conduit).
             findings: What each judged class's pass recorded, by spell_id, for the root cause; None when there is none.
+            built_on: The failed classes refused only for what they are built on.
 
         Returns:
             None.
 
         Threading:
-            Holds no conduit lock. Each open takes the IncidentManager's leaf lock; the registry and RiskManager
-            reads take their own locks.
+            Holds no conduit lock and no spell's. Each open takes the IncidentManager's leaf lock; the registry and
+            RiskManager reads take their own locks.
         """
-        for spell in error.broken_spells:
+        cause_ids_of_error = {spell.spell_id for spell in error.broken_spells}
+        for spell in self._in_dependency_order(list(error.broken_spells) + list(built_on)):
             try:
                 spell_system_states = spell._spell_system_states
                 lineage_id = spell.spell_index.id
@@ -8236,16 +8314,27 @@ class Conduit(Cleanable):
                 # Book, so no incident is lost (melder_0's ruling of 2026-12-15; every producer follows it).
                 owner_id = spell_system_states.owner_spellbook_id(lineage_id)
                 spellbook_id = owner_id if owner_id is not None else spell._spellbook.id
+                diagnostics = () if findings is None else findings.get(spell.spell_id, ())
+                if spell._spellbook is not self._spellbook and IncidentManager.only_visibility_gaps(diagnostics):
+                    continue
                 dev_ops_manager = self._aetheric_frame.dev_ops_manager
                 incident_manager = dev_ops_manager.incident_manager
                 risk_manager = dev_ops_manager.risk_manager
+                own_fault, cause_ids = IncidentManager.fault_sources(spell.spell_id, diagnostics)
+                if cause_ids and not own_fault and incident_manager.open_impacted_by_dependency_incident(
+                        spellbook_id=spellbook_id, spell_index_id=lineage_id,
+                        causes=self._meld._cause_keys(cause_ids), change_id=None,
+                        found_by=IncidentManager.FOUND_BY_VALIDATE_RESOLUTION, conduit_ids=(conduit_id,),
+                ) is not None:
+                    continue
+                if spell.spell_id not in cause_ids_of_error:
+                    continue
                 dependents: List[Tuple[str, str]] = []
                 for dependent_id in sorted(spell_system_states.dependents_of((lineage_id,))):
                     dependent_owner_id = spell_system_states.owner_spellbook_id(dependent_id)
                     dependent_book_id = dependent_owner_id if dependent_owner_id is not None else spellbook_id
                     if risk_manager.lineage_has_open_reason(dependent_book_id, dependent_id):
                         dependents.append((dependent_book_id, dependent_id))
-                diagnostics = () if findings is None else findings.get(spell.spell_id, ())
                 root_cause_code, root_cause_details = IncidentManager.root_cause_of(
                     spell, diagnostics=diagnostics,
                     failure_code=IncidentManager.CAUSE_RESOLUTION_NOT_VALID if diagnostics else None,

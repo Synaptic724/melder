@@ -1208,6 +1208,8 @@ class Meld(Cleanable, ABC):
             # The catch-up (D2) runs before this spell's window and lock; it takes
             # each stale dependency's own window and lock, one at a time.
             self._refresh_stale_dependencies(spell)
+        failure: Optional[Tuple[SpellbookValidationError, Optional[List[SystemDiagnostic]]]] = None
+        unresolved = False
         # Rebuild window first (dynamic only), then the spell lock: see
         # `_rebuild_window`. Phase 11 resets the shared context.
         with self._rebuild_window(spell), spell._lock:
@@ -1231,22 +1233,40 @@ class Meld(Cleanable, ABC):
                     # No Phase 5 root blueprint: the 8-11 pass would skip this
                     # spell, so its own full target pass (5-11) builds its plan.
                     # Its failure, in either shape, is a P5 site (U25, 0.2.8335).
-                    self._run_reported_target_pass(spellbook, conduit_id, spell)
-                    self._raise_unless_resolution_valid(spell, conduit_id)
+                    failure = self._run_target_pass(spellbook, conduit_id, spell)
+                    unresolved = failure is None and self._is_left_unresolved(spell, conduit_id)
                 else:
                     spellbook._run_deferred_resolution_phases_for_target_spell(
                         conduit_id,
                         spell,
                     )
             except Exception:
-                spell.resolution_complete = False
-                spell.resolution_required = True
-                # Invalidate fast-meld-door entries: resolution regressed.
-                spell._door_epoch += 1
+                self._mark_resolution_regressed(spell)
                 raise
 
-            spell.resolution_complete = True
-            spell.resolution_required = False
+            if failure is None and not unresolved:
+                spell.resolution_complete = True
+                spell.resolution_required = False
+                return
+            self._mark_resolution_regressed(spell)
+        # Reported with the class let go (#529).
+        self._raise_reported_failure(spell, conduit_id, failure)
+
+    @staticmethod
+    def _mark_resolution_regressed(spell: Spell) -> None:
+        """
+        Put a spell back to owing its deferred resolution after that resolution failed.
+
+        Args:
+            spell: The spell, under its rebuild window and lock.
+
+        Returns:
+            None.
+        """
+        spell.resolution_complete = False
+        spell.resolution_required = True
+        # Invalidate fast-meld-door entries: resolution regressed.
+        spell._door_epoch += 1
 
     def _requires_own_target_pass(self, spell: Spell) -> bool:
         """
@@ -1423,43 +1443,33 @@ class Meld(Cleanable, ABC):
         if state is None or state.validity is not SpellValidity.valid:
             raise SpellbookValidationError([spell])
 
-    def _raise_unless_resolution_valid(self, spell: Spell, conduit_id: str) -> None:
+    def _is_left_unresolved(self, spell: Spell, conduit_id: str) -> bool:
         """
-        Confirm that a spell's own full target pass left it resolution-valid
-        for the conduit.
+        Report whether a spell's own full target pass left it not resolution-valid for the conduit.
 
         Contract:
             - Reads the effective conduit-local verdict
-              (`_get_resolution_validity`) after the pass; valid returns.
-            - Anything else raises SpellbookValidationError. A visibility
-              failure records invalid verdicts and returns without raising;
-              marking that spell complete would only move the failure into the
-              CreationContext build.
-            - That error is P5's second shape (0.2.8335): `_report_broken_spell`
-              builds it - in a dynamic frame with a first line naming the
-              lineage's `spell_broken` incident, whose root cause the conduit's
-              recorded diagnostics name; the report stays `[spell]` without
-              diagnostics, as before.
+              (`_get_resolution_validity`) after the pass; valid is False.
+            - Anything else is True. A visibility failure records invalid
+              verdicts and returns without raising; marking that spell complete
+              would only move the failure into the CreationContext build. It is
+              P5's second shape (0.2.8335), which `_raise_reported_failure`
+              reports.
+            - A borrowed class refused only for parts this Book lacks is False:
+              the gate has already decided it (#602).
+            - Reads only.
 
         Args:
-            spell: The spell whose full target pass just ran.
+            spell: The spell whose full target pass just ran, under its window and lock.
             conduit_id: The resolution conduit id the pass ran for.
 
-        Raises:
-            SpellbookValidationError: When the verdict is not valid.
+        Returns:
+            bool: True when the pass left the spell unresolved.
         """
         resolution_state = spell._spell_system_states.get_conduit_resolution_state(conduit_id)
-        if self._get_resolution_validity(spell, resolution_state) is not SpellValidity.valid:
-            if spell._spellbook is not self._spellbook and self._unheld_parts(spell, self._spellbook):
-                # Refused for parts this Book lacks, which the gate has already decided (#602).
-                return
-            raise self._report_broken_spell(
-                spell,
-                consumer=None,
-                failure_code=IncidentManager.CAUSE_RESOLUTION_NOT_VALID,
-                resolution_conduit_id=conduit_id,
-                error=None,
-            )
+        if self._get_resolution_validity(spell, resolution_state) is SpellValidity.valid:
+            return False
+        return not (spell._spellbook is not self._spellbook and self._unheld_parts(spell, self._spellbook))
 
     def _get_cached_change_control_manager(
             self,
@@ -1612,11 +1622,13 @@ class Meld(Cleanable, ABC):
         and hard-blocks invalid, disabled, or cleaned states.
 
         A rerun that fails is P5 (patch incidents_and_change_records_2026_12_15,
-        0.2.8335): the target pass raising (`_run_reported_target_pass`), or
+        0.2.8335): the target pass raising (`_run_target_pass`), or
         returning with the verdict still not valid, is reported through
-        `_report_broken_spell` - in a dynamic frame it records the lineage's
-        `spell_broken` incident, unless the failure only restates a broken
-        dependency (C4). The hard blocks rerun nothing and record nothing.
+        `_report_broken_spell` once the spell's window and lock are let go -
+        in a dynamic frame it records the lineage's `spell_broken` incident,
+        or, when the class fails only for what it is built on, the causes'
+        incidents and one of the class pointing to them (#529). The hard
+        blocks rerun nothing and record nothing.
 
         Args:
             spell: The spell being melded.
@@ -1670,17 +1682,21 @@ class Meld(Cleanable, ABC):
                 spellbook = spell._spellbook
                 if spellbook is None:
                     raise RuntimeError("Spell has no owning Spellbook surface.")
-                # P5, first shape (0.2.8335): the pass raising is reported by `_report_broken_spell`.
-                self._run_reported_target_pass(spellbook, conduit_id, spell)
+                # P5, first shape (0.2.8335): the pass raising is kept, and reported below.
+                failure = self._run_target_pass(spellbook, conduit_id, spell)
 
-                resolution_state = spell_system_states.get_conduit_resolution_state(conduit_id)
-                resolution_validity = self._get_resolution_validity(spell, resolution_state)
-                if resolution_validity is SpellValidity.valid:
-                    return
-                # A borrowed class refused only for parts this Book lacks is no broken class (#602).
-                if spell._spellbook is not self._spellbook and self._allowed_without_parts(spell, override_map):
-                    return
+                if failure is None:
+                    resolution_state = spell_system_states.get_conduit_resolution_state(conduit_id)
+                    resolution_validity = self._get_resolution_validity(spell, resolution_state)
+                    if resolution_validity is SpellValidity.valid:
+                        return
+                    # A borrowed class refused only for parts this Book lacks is no broken class (#602).
+                    if spell._spellbook is not self._spellbook and self._allowed_without_parts(spell, override_map):
+                        return
 
+            # Reported with the class let go: its causes are checked first, and a check holds one class (#529, #531).
+            if failure is not None:
+                self._raise_reported_failure(spell, conduit_id, failure)
             # P5, second shape: the pass returned and the verdict is still not valid (a visibility failure, for one).
             raise self._report_broken_spell(
                 spell,
@@ -2374,24 +2390,28 @@ class Meld(Cleanable, ABC):
             dependency._cleanup_creation_context()
             spell_compiler_system.clear_phase5_artifacts(dependency)
 
-    def _run_reported_target_pass(self, spellbook: Spellbook, conduit_id: str, spell: Spell) -> None:
+    def _run_target_pass(
+            self,
+            spellbook: Spellbook,
+            conduit_id: str,
+            spell: Spell,
+    ) -> Optional[Tuple[SpellbookValidationError, Optional[List[SystemDiagnostic]]]]:
         """
-        Run the spell's full target pass (Phases 5-11) and report its SpellbookValidationError as P5's first shape.
+        Run the spell's full target pass (Phases 5-11) and keep its SpellbookValidationError, P5's first shape, for
+        the caller to report once it lets the spell go.
 
         Purpose:
             The one place the gate (`_ensure_resolution_resolvable`), the deferred lane's own target pass
             (`_ensure_runtime_resolution_ready`) and `_run_full_target_pass` run the pass, so its failure is recorded
-            the same way at all three (patch incidents_and_change_records_2026_12_15, producer P5; U25).
+            the same way at all three (patch incidents_and_change_records_2026_12_15, producer P5; U25). The report
+            waits because it checks the classes the pass found faults in, one at a time (#529, #531).
 
         Contract:
             - Calls `spellbook._run_resolution_phases_for_target_spell(conduit_id, spell)`; a pass that returns is
               left to the caller, which reads the verdict it published.
-            - A SpellbookValidationError of the pass - the conduit's resolution has an ERROR after its foundational
-              phases - goes to `_report_broken_spell` with failure code `RESOLUTION_NOT_VALID` and `conduit_id`,
-              whose recorded diagnostics it reads inside its best-effort block (Invariant 9). When that
-              returns the pass's own error (an automatic Meld, a failure that only restates a broken dependency, a
-              recording failure, which adds its note), it is re-raised as it is; otherwise the rebuilt error, whose
-              first line names the incident, is raised chained from it.
+            - A SpellbookValidationError - the conduit's resolution has an ERROR after its foundational phases - is
+              returned with copies of what the conduit recorded for it (`_copy_recorded_diagnostics`), taken here:
+              a later pass replaces the originals.
             - Any other error of the pass propagates unchanged.
 
         Args:
@@ -2400,30 +2420,96 @@ class Meld(Cleanable, ABC):
             spell: The target spell.
 
         Returns:
-            None.
+            Optional[Tuple[SpellbookValidationError, Optional[List[SystemDiagnostic]]]]: None when the pass raised no
+            SpellbookValidationError; else the error and the copies, which `_raise_reported_failure` cleans.
 
         Raises:
-            SpellbookValidationError: The pass's own error, or its rebuild naming the incident.
             Exception: Whatever else the pass raises.
 
         Threading:
-            The caller holds the spell's rebuild window and lock, the order every producer takes; the recording
-            takes only leaf and registry locks beneath them.
+            The caller holds the spell's rebuild window and lock.
         """
         try:
             spellbook._run_resolution_phases_for_target_spell(conduit_id, spell)
             self._refuse_reached_without_parts(conduit_id, spell)
         except SpellbookValidationError as error:
+            return error, self._copy_recorded_diagnostics(spell, conduit_id)
+        return None
+
+    def _copy_recorded_diagnostics(self, spell: Spell, conduit_id: Optional[str]) -> Optional[List[SystemDiagnostic]]:
+        """
+        Copy what a conduit recorded for its resolution, for a report made after the spell is let go.
+
+        Contract:
+            - None in an automatic Meld, which records nothing and reads nothing (Invariant 7), and without a conduit
+              id.
+            - None when the state can't be read, as after a frame teardown: the report reads it again and notes why.
+            - An empty list when the conduit has no resolution state.
+
+        Args:
+            spell: The spell whose check failed; its registry holds the conduit's state.
+            conduit_id: The resolution conduit, or None.
+
+        Returns:
+            Optional[List[SystemDiagnostic]]: Copies the caller owns and cleans up, or None.
+        """
+        if not self._dynamic_environment or conduit_id is None:
+            return None
+        try:
+            resolution_state = spell._spell_system_states.get_conduit_resolution_state(conduit_id)
+            return [] if resolution_state is None else resolution_state.copy_diagnostics()
+        except RuntimeError:
+            return None
+
+    def _raise_reported_failure(
+            self,
+            spell: Spell,
+            conduit_id: str,
+            failure: Optional[Tuple[SpellbookValidationError, Optional[List[SystemDiagnostic]]]],
+    ) -> NoReturn:
+        """
+        Report a failed full target pass of a spell that was let go, and raise its error.
+
+        Contract:
+            - With `failure` (P5's first shape): `_report_broken_spell` with failure code `RESOLUTION_NOT_VALID`, the
+              conduit and the pass's copied diagnostics, which are cleaned afterwards. When it returns the pass's own
+              error (an automatic Meld, a failure that only restates a broken dependency, a recording failure, which
+              adds its note), that is raised as it is; otherwise the rebuilt error, whose first line names the
+              incident, is raised chained from it.
+            - Without it (P5's second shape): the report `_report_broken_spell` builds is raised.
+
+        Args:
+            spell: The spell whose pass failed.
+            conduit_id: The resolution conduit the pass ran for.
+            failure: The pass's error and diagnostics (`_run_target_pass`), or None for the second shape.
+
+        Raises:
+            SpellbookValidationError: Always.
+
+        Threading:
+            The caller holds no spell's window or lock: the report checks the causes, each under its own.
+        """
+        error: Optional[SpellbookValidationError] = None
+        diagnostics: Optional[List[SystemDiagnostic]] = None
+        if failure is not None:
+            error, diagnostics = failure
+        try:
             report = self._report_broken_spell(
                 spell,
                 consumer=None,
                 failure_code=IncidentManager.CAUSE_RESOLUTION_NOT_VALID,
                 resolution_conduit_id=conduit_id,
                 error=error,
+                recorded_diagnostics=diagnostics,
             )
-            if report is error:
-                raise
-            raise report from error
+        finally:
+            for diagnostic in diagnostics or ():
+                diagnostic.cleanup()
+        if error is None:
+            raise report
+        if report is error:
+            raise error
+        raise report from error
 
     def _run_full_target_pass(self, spell: Spell) -> None:
         """
@@ -2441,8 +2527,9 @@ class Meld(Cleanable, ABC):
             - RuntimeError when the Meld has no resolution conduit id or the spell no owning Book, before anything
               runs (as the deferred lane refuses).
             - Under the spell's rebuild window, then `spell._lock` - the order every producer takes - runs the pass
-              (`_run_reported_target_pass`: its SpellbookValidationError reported as P5's first shape), then reads
-              the effective verdict (`_raise_unless_resolution_valid`: not valid is P5's second shape).
+              (`_run_target_pass`: its SpellbookValidationError is P5's first shape), then reads the effective
+              verdict (`_is_left_unresolved`: not valid is P5's second shape); either is reported after the spell is
+              let go (`_raise_reported_failure`).
             - Changes neither `resolution_required` nor `resolution_complete`: the deferred lane owns them.
             - Records nothing on success: the verdicts the pass publishes settle the lineage through the
               RiskManager's announcement, which resolves the incident.
@@ -2460,8 +2547,8 @@ class Meld(Cleanable, ABC):
             Exception: Whatever else the pass raises.
 
         Threading:
-            Holds the spell's rebuild window and lock for the pass and the verdict read, as the gate does; the caller
-            holds a creation-gate ticket of its conduit and no spell lock.
+            Holds the spell's rebuild window and lock for the pass and the verdict read, as the gate does, and not for
+            the report; the caller holds a creation-gate ticket of its conduit and no spell lock.
         """
         conduit_id = self._resolution_conduit_id
         if not conduit_id:
@@ -2470,8 +2557,10 @@ class Meld(Cleanable, ABC):
         if spellbook is None:
             raise RuntimeError("Spell has no owning Spellbook surface.")
         with self._rebuild_window(spell), spell._lock:
-            self._run_reported_target_pass(spellbook, conduit_id, spell)
-            self._raise_unless_resolution_valid(spell, conduit_id)
+            failure = self._run_target_pass(spellbook, conduit_id, spell)
+            unresolved = failure is None and self._is_left_unresolved(spell, conduit_id)
+        if failure is not None or unresolved:
+            self._raise_reported_failure(spell, conduit_id, failure)
 
     def _report_broken_spell(
             self,
@@ -2481,6 +2570,7 @@ class Meld(Cleanable, ABC):
             failure_code: Optional[str],
             resolution_conduit_id: Optional[str],
             error: Optional[SpellbookValidationError],
+            recorded_diagnostics: Optional[Sequence[SystemDiagnostic]] = None,
     ) -> SpellbookValidationError:
         """
         Record a check the gate found failing as the lineage's `spell_broken` incident, and build the error to raise.
@@ -2494,8 +2584,10 @@ class Meld(Cleanable, ABC):
         Contract:
             - Automatic Meld (`_dynamic_environment` False): records nothing (Invariant 7) and returns today's error
               - `error` itself when given, else `SpellbookValidationError([broken])`.
-            - Dynamic Meld: the protocol's steps 1-4 run in `_record_broken_spell`. When it records nothing - a P5
-              failure that only restates a broken dependency (C4) - today's error is returned unchanged.
+            - Dynamic Meld: the protocol's steps 1-4 run in `_record_broken_spell`, which records the incident of the
+              class itself or, when it fails only for classes it is built on, their incidents and one of the class
+              pointing to them (#529). When it records nothing - a P5 failure that only restates a broken dependency
+              and finds no incident to point to (C4) - today's error is returned unchanged.
             - Recorded: returns a new error whose first line (`preface`) names the incident and its Book, for
               example "'Mid' (spell_id ...) failed its structural check at this meld; incident inc-3 is open for it
               on Spellbook <id> (devops_list_incidents in a Nexus capability or codegen room)."; the report follows
@@ -2503,9 +2595,9 @@ class Meld(Cleanable, ABC):
               `error`, or with it rebuilt from
               `error.broken_spells` with the diagnostics it read (as the notch rebuilds its report), for the site to
               raise chained from `error`.
-            - P5's diagnostics are read here, inside the best-effort block (`_recorded_diagnostics`), never by the
-              site: a read that fails - a registry or state cleaned by a frame teardown - cannot replace the check's
-              own error.
+            - P5's diagnostics are the copies the site took with the class still held (`recorded_diagnostics`), or
+              are read here, inside the best-effort block (`_recorded_diagnostics`), when it gave none: a read that
+              fails - a registry or state cleaned by a frame teardown - cannot replace the check's own error.
             - Best-effort (Invariant 9): an error of steps 1-4, the diagnostics read included, is not raised.
               Today's error is returned with one note,
               "The incident for '<name>' (spell_id <id>) could not be recorded: <type>: <message>", naming `broken`
@@ -2520,6 +2612,8 @@ class Meld(Cleanable, ABC):
             resolution_conduit_id: For P5, the conduit whose resolution failed: its recorded diagnostics give the
                 root cause and the C4 test, and its Meld's Book takes the incident; None for P3 and P4.
             error: For P5's first shape, the target pass's own SpellbookValidationError; otherwise None.
+            recorded_diagnostics: For P5, copies of the conduit's diagnostics taken with the class held, or None to
+                read them here. The caller cleans them up.
 
         Returns:
             SpellbookValidationError: The error the site raises - `error` itself when nothing new was built.
@@ -2528,15 +2622,16 @@ class Meld(Cleanable, ABC):
             Nothing: a recording failure becomes a note.
 
         Threading:
-            Runs under the spell's window and lock (P3, P5's first shape), the dependency's (P4), or none (P5's
-            second shape in the gate). The IncidentManager's lock is a leaf and the RiskManager and registry reads
-            take their own locks only, so no lock order changes.
+            Runs under the spell's window and lock (P3), the dependency's (P4), or none (P5, whose causes it checks,
+            each under its own). The IncidentManager's lock is a leaf and the RiskManager and registry reads take
+            their own locks only, so no lock order changes.
         """
         if not self._dynamic_environment:
             return error if error is not None else SpellbookValidationError([broken])
         diagnostics: Sequence[SystemDiagnostic] = ()
         try:
-            diagnostics = self._recorded_diagnostics(broken, resolution_conduit_id)
+            diagnostics = (recorded_diagnostics if recorded_diagnostics is not None
+                           else self._recorded_diagnostics(broken, resolution_conduit_id))
             summary, head = self._broken_spell_texts(broken, consumer=consumer, failure_code=failure_code)
             recorded = self._record_broken_spell(
                 broken, consumer=consumer, summary=summary, failure_code=failure_code, diagnostics=diagnostics,
@@ -2567,14 +2662,21 @@ class Meld(Cleanable, ABC):
             summary: str,
             failure_code: Optional[str],
             diagnostics: Sequence[SystemDiagnostic],
+            checked: Optional[Set[str]] = None,
     ) -> Optional[Tuple[str, str]]:
         """
         Run the producer protocol's steps 1-4 for one failed gate check (lifecycle P).
 
         Contract:
+            - Every other class the diagnostics find a fault in (`IncidentManager.fault_sources`) gets its own
+              incident first, from its own check (`_open_causes`), whether or not `broken` has a fault of its own
+              (#529, D25).
+            - A P5 failure with no fault of `broken`'s own and such a cause records `broken` as
+              `impacted_by_dependency`, pointing to the cause's `spell_broken` incident, converting what its key
+              holds; nothing else is done for it. When no cause has an incident, the steps below run.
             - C4: a P5 failure whose ERROR diagnostics naming `broken` all restate a broken dependency
-              (`_restates_broken_dependency`) records nothing - the dependency's own incident explains it, and a
-              dependent is never converted into a root by its root's breakage.
+              (`_restates_broken_dependency`), with no incident to point to, records nothing - a dependent is never
+              converted into a root by its root's breakage.
             - Step 1, the pin. P5 (`failure_code` RESOLUTION_NOT_VALID): this Meld's Book - the conduit whose
               resolution failed keeps its verdict, and with it the reason that holds the flag up, in that Book's
               bucket (melder_0's ruling of 2026-12-15); for an owned spell it is the owner Book, for a borrowed one
@@ -2600,15 +2702,21 @@ class Meld(Cleanable, ABC):
             summary: The incident's one-line summary (`_broken_spell_texts`).
             failure_code: The code when no recorded error names one.
             diagnostics: The resolution conduit's recorded diagnostics (P5), else empty.
+            checked: The spell ids whose checks this report has run, so none runs twice; None for a new report.
 
         Returns:
             Optional[Tuple[str, str]]: (incident id, pinned Book id), or None when nothing was recorded (C4).
 
         Raises:
-            Exception: Whatever a manager or registry read raises; `_report_broken_spell` turns it into a note.
+            Exception: Whatever a manager or registry read, or a cause's check, raises; `_report_broken_spell` turns
+                it into a note.
         """
-        if self._restates_broken_dependency(broken, diagnostics):
-            return None
+        own_fault, cause_ids = IncidentManager.fault_sources(broken.spell_id, diagnostics)
+        causes: List[Tuple[str, str, str]] = []
+        if cause_ids:
+            checked_ids = set() if checked is None else checked
+            checked_ids.add(broken.spell_id)
+            causes = self._open_causes(cause_ids, checked_ids)
         spell_system_states = broken._spell_system_states
         lineage_id = broken.spell_index.id
         # P5 is pinned to this Meld's Book: the conduit whose resolution failed holds that verdict - and the reason
@@ -2623,6 +2731,16 @@ class Meld(Cleanable, ABC):
         dev_ops_manager = self._spellbook._aetheric_frame.dev_ops_manager
         incident_manager = dev_ops_manager.incident_manager
         risk_manager = dev_ops_manager.risk_manager
+        conduit_ids = (self._conduit_id,) if self._conduit_id is not None else ()
+        if causes and not own_fault:
+            pointed = incident_manager.open_impacted_by_dependency_incident(
+                spellbook_id=spellbook_id, spell_index_id=lineage_id, causes=causes, change_id=None,
+                found_by=IncidentManager.FOUND_BY_MELD, conduit_ids=conduit_ids,
+            )
+            if pointed is not None:
+                return pointed, spellbook_id
+        if self._restates_broken_dependency(broken, diagnostics):
+            return None
         candidates = spell_system_states.dependents_of((lineage_id,))
         if consumer is not None:
             candidates = candidates | {consumer.spell_index.id}
@@ -2645,13 +2763,130 @@ class Meld(Cleanable, ABC):
             root_cause_details=root_cause_details,
             change_id=None,
             found_by=IncidentManager.FOUND_BY_MELD,
-            conduit_ids=(self._conduit_id,) if self._conduit_id is not None else (),
+            conduit_ids=conduit_ids,
             dependents=dependents,
         )
         # The post-open check: a settlement announced between the failed check and the open is applied now.
         if not risk_manager.lineage_has_open_reason(spellbook_id, lineage_id):
             incident_manager.on_lineage_settled(spellbook_id, lineage_id, RiskManager.LINEAGE_SETTLED_VALIDATED)
         return incident_id, spellbook_id
+
+    def _open_causes(self, cause_ids: Sequence[str], checked: Set[str]) -> List[Tuple[str, str, str]]:
+        """
+        Give each class that a failed check found a fault in its own incident, and name where those incidents are.
+
+        Contract:
+            - A cause with no unresolved `spell_broken` incident is checked as its own check does
+              (`_check_cause`), once per report (`checked`).
+            - A cause this Book doesn't hold is left out.
+
+        Args:
+            cause_ids: The other classes' spell ids, in the order the findings name them.
+            checked: The spell ids this report has checked; the ones it checks are added.
+
+        Returns:
+            List[Tuple[str, str, str]]: `_cause_keys(cause_ids)` after the checks.
+
+        Raises:
+            Exception: Whatever a cause's check or recording raises.
+
+        Threading:
+            Called with no spell's window or lock held: a cause's check takes the cause's own, one at a time (#531).
+        """
+        incident_manager = self._spellbook._aetheric_frame.dev_ops_manager.incident_manager
+        for cause_id in cause_ids:
+            cause = self._spellbook._spell_id_pool.get(cause_id)
+            if cause is None or cause_id in checked:
+                continue
+            if all(incident_manager.broken_spell_incident_id(book_id, lineage_id) is None
+                   for book_id, lineage_id, _name in self._cause_keys((cause_id,))):
+                checked.add(cause_id)
+                self._check_cause(cause, checked)
+        return self._cause_keys(cause_ids)
+
+    def _cause_keys(self, cause_ids: Sequence[str]) -> List[Tuple[str, str, str]]:
+        """
+        Name where each cause's incident can stand: this Meld's Book, then the Book that owns its lineage.
+
+        Contract:
+            - A resolution failure (P5) is pinned to the Book whose check failed, a structural one to the lineage's
+              owner; both are named, in that order.
+            - A cause this Book doesn't hold is left out. Reads only.
+
+        Args:
+            cause_ids: The causes' spell ids.
+
+        Returns:
+            List[Tuple[str, str, str]]: (Book id, lineage id, spell name), per cause in the given order.
+        """
+        keys: List[Tuple[str, str, str]] = []
+        for cause_id in cause_ids:
+            cause = self._spellbook._spell_id_pool.get(cause_id)
+            if cause is None:
+                continue
+            lineage_id = cause.spell_index.id
+            owner_id = cause._spell_system_states.owner_spellbook_id(lineage_id)
+            keys.append((self._spellbook.id, lineage_id, cause.spell_name))
+            if owner_id is not None and owner_id != self._spellbook.id:
+                keys.append((owner_id, lineage_id, cause.spell_name))
+        return keys
+
+    def _check_cause(self, cause: Spell, checked: Set[str]) -> None:
+        """
+        Check a class that another class's check found a fault in, as its own check does, and record what it finds.
+
+        Purpose:
+            What the cause's incident says is what a check of the cause finds, whichever class was melded first
+            (#529).
+
+        Contract:
+            - `_check_for_validation`, resolved in this Meld's Book. A cause that passes records nothing.
+            - A failing one is recorded by the same protocol (`_record_broken_spell`): a structural failure as P3
+              records it, a resolution failure as P5 does with the pass's diagnostics.
+            - A cause whose pass can't run (PhaseExecutionError) or that reaches another thread's open late bind is
+              left alone: its own check comes with its first meld, or with that bind. So is a cause that this thread is
+              inside a meld of (a constructor that melds again): its window would wait for that very meld (#473).
+
+        Args:
+            cause: The class.
+            checked: The spell ids this report has checked.
+
+        Returns:
+            None.
+
+        Raises:
+            Exception: Whatever else the check or the recording raises.
+
+        Threading:
+            The caller holds no spell's window or lock; the check holds the cause's own.
+        """
+        gate = cause._creation_gate
+        if gate is not None and gate.calling_thread_is_inside():
+            return
+        try:
+            self._check_for_validation(cause, self._spellbook, refresh_structural=False)
+            return
+        except SpellbookValidationError:
+            pass
+        except PhaseExecutionError:
+            return
+        except MeldExecutionError as error:
+            if not error.late_bind_open:
+                raise
+            return
+        structural = cause.is_broken
+        failure_code = None if structural else IncidentManager.CAUSE_RESOLUTION_NOT_VALID
+        conduit_id = self._resolution_conduit_id
+        diagnostics = [] if structural else (self._copy_recorded_diagnostics(cause, conduit_id) or [])
+        try:
+            summary, _head = self._broken_spell_texts(cause, consumer=None, failure_code=failure_code)
+            self._record_broken_spell(
+                cause, consumer=None, summary=summary, failure_code=failure_code, diagnostics=diagnostics,
+                checked=checked,
+            )
+        finally:
+            for diagnostic in diagnostics:
+                diagnostic.cleanup()
 
     def _broken_spell_texts(
             self,

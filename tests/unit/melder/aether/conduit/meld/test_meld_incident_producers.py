@@ -134,6 +134,21 @@ class _ResolutionStateDouble:
         """Return the recorded diagnostics."""
         return list(self.diagnostics)
 
+    def copy_diagnostics(self) -> List[SystemDiagnostic]:
+        """
+        Return copies the caller owns, as the real state does; a state whose read fails, fails here too.
+
+        Returns:
+            List[SystemDiagnostic]: A copy of each recorded diagnostic.
+        """
+        return [
+            SystemDiagnostic(
+                code=item.code, message=item.message, severity=item.severity, spell_id=item.spell_id,
+                root_id=item.root_id,
+            )
+            for item in self.list_diagnostics()
+        ]
+
 
 class _RegistryDouble:
     """
