@@ -582,7 +582,7 @@ class ConduitMeld(Meld):
 
         # 3) SpellSystemState / SpellValidity gate + lazy revalidation.
         if self._spellbook._spellbook_validation_required:
-            self._ensure_lineage_resolvable(target_spell)
+            self._ensure_lineage_resolvable(target_spell, override_map)
         if target_spell.resolution_required:
             self._ensure_runtime_resolution_ready(target_spell)
         # After the checks that were owed, because they say anew whether the spell needs a spell space. Until 0.2.8362
@@ -1025,6 +1025,24 @@ class ConduitMeld(Meld):
                 spell.spell_id,
             )
         return "Spell spell_id={0}".format(spell.spell_id)
+
+    def _hands_out_stored_object(self, spell: Spell) -> bool:
+        """
+        As `Meld._hands_out_stored_object`; an object of a spell space is never this door's to hand out, so its probe,
+        which doesn't know the existence, isn't asked.
+
+        Args:
+            spell: The spell, melded or taken as a part.
+
+        Returns:
+            bool: True when the object is there.
+
+        Raises:
+            RuntimeError: As `_describe_spell_live_creation_status` raises.
+        """
+        if spell.existence is Existence.unique_per_spell_space:
+            return False
+        return super()._hands_out_stored_object(spell)
 
     def _describe_spell_live_creation_status(self, spell: Spell) -> Dict[str, object]:
         """

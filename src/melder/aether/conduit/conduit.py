@@ -8654,7 +8654,7 @@ class Conduit(Cleanable):
             aetheric_frame: str = "default",
             reason: DetailReason = DetailReason.manual,
             root_spell_id: Optional[str] = None,
-            link_dependencies: bool = False,
+            link_dependencies: Optional[bool] = None,
     ) -> Optional[bool]:
         """
         Public API
@@ -8676,7 +8676,11 @@ class Conduit(Cleanable):
             permissions (str): The permission level granted for this spell (default is "create").
             aetheric_frame (str): Optional frame override used to locate the target conduit.
             reason (DetailReason): The reason for the contract (default is DetailReason.manual).
-            link_dependencies (bool): Whether to link dependencies (default is False).
+            link_dependencies (Optional[bool]): Whether to borrow the parts along, which a borrowed class builds with
+                (GitHub #602). None (default): the parts this conduit doesn't hold are brought, and one it holds
+                already stays as it is, whatever its permission. True: the same, and a part held with another
+                permission refuses the borrow. False: the class alone, so a meld needs its parts borrowed or passed by
+                name.
             root_spell_id (str, optional): The root spell id for this contract (default is None).
 
         Returns:
@@ -8712,7 +8716,7 @@ class Conduit(Cleanable):
             aetheric_frame: str = "default",
             reason: DetailReason = DetailReason.manual,
             root_spell_id: Optional[str] = None,
-            link_dependencies: bool = False,
+            link_dependencies: Optional[bool] = False,
     ) -> Optional[bool]:
         """
         Internal
@@ -8726,7 +8730,7 @@ class Conduit(Cleanable):
 
         Args:
             spell, spell_id, conduit, conduit_id, permissions, aetheric_frame, reason, root_spell_id,
-            link_dependencies: As for `add_spell_to_contract`.
+            link_dependencies: As for `add_spell_to_contract`; Melder's own callers say which, False when left out.
 
         Raises:
             RuntimeError: As for `add_spell_to_contract`.
@@ -8816,6 +8820,7 @@ class Conduit(Cleanable):
             permissions: str = "create",
             aetheric_frame: str = "default",
             reason: DetailReason = DetailReason.manual,
+            link_dependencies: Optional[bool] = None,
     ) -> bool:
         """
         Public API
@@ -8841,6 +8846,11 @@ class Conduit(Cleanable):
             permissions: Permission to grant (default "create").
             aetheric_frame: Frame override used to locate the target conduit.
             reason: Why this index contract exists.
+            link_dependencies: Whether to borrow along the parts of the version that the index has active, which a
+                borrowed class builds with (GitHub #602). None (default): those this conduit doesn't hold are brought,
+                and one it holds already stays as it is, whatever its permission. True: the same, and a part held with
+                another permission refuses the link. False: the index alone. A part that is blocked, or can't be
+                lent, refuses the link. A notch brings the new version and not its parts.
 
         Returns:
             bool: True if the index link was created.
@@ -8888,6 +8898,7 @@ class Conduit(Cleanable):
                 permissions=permissions,
                 aetheric_frame=aetheric_frame,
                 reason=reason,
+                link_dependencies=link_dependencies,
             )
 
             if self._crystallizer.activated:
@@ -9488,7 +9499,7 @@ class Conduit(Cleanable):
             permissions: str = "create",
             aetheric_frame: str = "default",
             reason: DetailReason = DetailReason.manual,
-            link_dependencies: bool = False,
+            link_dependencies: Optional[bool] = None,
     ) -> Dict[str, bool]:
         """
         Public API
@@ -9505,7 +9516,11 @@ class Conduit(Cleanable):
             permissions (str): The permission level granted for all spells (default is "create").
             aetheric_frame (str): Optional frame override used to locate the target conduit.
             reason (DetailReason): The reason for the contract (default is DetailReason.manual).
-            link_dependencies (bool): Whether to link dependencies (default is False).
+            link_dependencies (Optional[bool]): Whether to borrow the parts along, which a borrowed class builds with
+                (GitHub #602). None (default): the parts this conduit doesn't hold are brought, and one it holds
+                already stays as it is, whatever its permission. True: the same, and a part held with another
+                permission refuses the borrow. False: the class alone, so a meld needs its parts borrowed or passed by
+                name.
 
         Returns:
             Dict: Dictionary of `spell_id` -> success boolean for each attempted contract.

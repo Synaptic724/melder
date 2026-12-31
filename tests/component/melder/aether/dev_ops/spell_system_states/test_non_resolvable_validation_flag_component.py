@@ -10,7 +10,7 @@ back after a repeat notch, a contract consumer that follows its lender's notch, 
 
 import threading
 from collections.abc import Iterator
-from typing import Any, ClassVar, Dict, List, Protocol, runtime_checkable
+from typing import Any, ClassVar, Dict, List, Optional, Protocol, runtime_checkable
 
 import pytest
 
@@ -144,10 +144,10 @@ def gate_entries(monkeypatch: pytest.MonkeyPatch) -> Dict[str, int]:
     counter: Dict[str, int] = {"count": 0}
     original = Meld._ensure_lineage_resolvable
 
-    def counting(meld: Meld, spell: Any) -> None:
+    def counting(meld: Meld, spell: Any, override_map: Optional[Dict[str, Any]] = None) -> None:
         """Count one entry, then run the real gate."""
         counter["count"] += 1
-        original(meld, spell)
+        original(meld, spell, override_map)
 
     monkeypatch.setattr(Meld, "_ensure_lineage_resolvable", counting)
     return counter

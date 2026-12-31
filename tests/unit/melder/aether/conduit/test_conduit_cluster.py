@@ -476,7 +476,7 @@ def test_remove_and_strip_spell_removes_then_readds_root() -> None:
             "aetheric_frame": "frame-1",
             "reason": DetailReason.manual,
             "root_spell_id": spell.spell_id,
-            "link_dependencies": False,
+            "link_dependencies": None,
         }
     ]
 

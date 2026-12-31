@@ -14,7 +14,7 @@ Each test forces the order: one side is held until the other one has got to the 
 """
 import threading
 import time
-from typing import Any, Callable, ClassVar, Dict, Iterator, List, Tuple
+from typing import Any, Callable, ClassVar, Dict, Iterator, List, Optional, Tuple
 
 import pytest
 
@@ -102,12 +102,12 @@ def test_a_meld_in_a_spell_space_and_a_notch_beside_it_both_work(asks: str, monk
     checking, go_on = threading.Event(), threading.Event()
     check = Meld._ensure_resolution_resolvable
 
-    def _held_check(self: Meld, spell: Spell) -> Any:
+    def _held_check(self: Meld, spell: Spell, override_map: Optional[Dict[str, Any]] = None) -> Any:
         """Hold the first check until the test lets it go on."""
         if not checking.is_set():
             checking.set()
             assert go_on.wait(10)
-        return check(self, spell)
+        return check(self, spell, override_map)
 
     monkeypatch.setattr(Meld, "_ensure_resolution_resolvable", _held_check)
     melded: List[int] = []

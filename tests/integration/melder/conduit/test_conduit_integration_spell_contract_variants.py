@@ -516,6 +516,7 @@ def test_spell_contract_missing_dependency_does_not_gate_provider_state() -> Non
                 spell_id=service_id,
                 conduit=owner,
                 permissions="create",
+                link_dependencies=False,
             )
         assert borrower.validate_contracts_and_define()
 

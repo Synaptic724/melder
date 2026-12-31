@@ -167,10 +167,10 @@ def test_after_a_failed_pull_the_same_pull_works_once_the_reason_is_gone(
 def test_a_failed_pull_leaves_what_the_same_root_was_lent_before(
         refuse_part: Callable[[Dict[str, Conduit]], None],
 ) -> None:
-    """The borrower has the machine already, and only asks for its parts now."""
+    """The borrower has the machine already, without its parts, and only asks for them now."""
     roots = roots_with_a_dependency("lent-before")
     borrower = roots["borrower"]
-    pull(borrower, roots["machines"], "Machine")
+    pull(borrower, roots["machines"], "Machine", link_dependencies=False)
     refuse_part(roots)
 
     with pytest.raises(RuntimeError, match="no parts today"):

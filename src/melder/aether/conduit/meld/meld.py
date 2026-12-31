@@ -6,6 +6,7 @@ from typing import (
     TYPE_CHECKING,
     Optional,
     Dict,
+    Set,
     Any,
     Callable,
     List,
@@ -37,7 +38,10 @@ from melder.aether.spellbook.spell_compiler.dag.socket_kind import SocketKind
 # The gate's incident producers (P3-P5, 0.2.8335) read these managers' class constants and `root_cause_of`.
 from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_manager import IncidentManager
 from melder.aether.aetheric_frame.dev_ops.risk_manager.risk_manager import RiskManager
-from melder.aether.spellbook.spell_compiler.system.system_diagnostic import SystemDiagnosticSeverity
+from melder.aether.spellbook.spell_compiler.system.system_diagnostic import (
+    SystemDiagnostic,
+    SystemDiagnosticSeverity,
+)
 if TYPE_CHECKING:
     from melder.aether.spellbook.spell_compiler.spell_compiler_system import (
         SpellCompilerSystem,
@@ -45,11 +49,11 @@ if TYPE_CHECKING:
     from melder.aether.spellbook.spell import Spell
     from melder.aether.spellbook.spellbook import Spellbook
     from melder.aether.spellbook.bind.spell_index import SpellIndex
+    from melder.aether.spellbook.spell_compiler.topology.spell_local_topology import SpellSocketDescriptor
     from melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager import ChangeControlManager
     from melder.aether.aetheric_frame.dev_ops.spell_system_states.conduit_resolution_state import ConduitResolutionState
     from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states import SpellSystemStates
     from melder.aether.conduit.meld.creation_context.creation_context import CreationContext
-    from melder.aether.spellbook.spell_compiler.system.system_diagnostic import SystemDiagnostic
     from melder.utilities.synchronization.creation_gate import CreationGate
 
 class Meld(Cleanable, ABC):
@@ -1015,7 +1019,7 @@ class Meld(Cleanable, ABC):
         finally:
             creation_gate.unregister_ticket()
 
-    def _ensure_lineage_resolvable(self, spell: Spell) -> None:
+    def _ensure_lineage_resolvable(self, spell: Spell, override_map: Optional[Dict[str, Any]] = None) -> None:
         """
         Ensure the spell is structurally valid enough to continue toward
         resolution.
@@ -1078,6 +1082,8 @@ class Meld(Cleanable, ABC):
 
         Args:
             spell: The spell being melded.
+            override_map: The meld's overrides by parameter name, or None. A borrowed class builds with parts its
+                borrower holds, or with what is passed by name (GitHub #602, `_allowed_without_parts`).
 
         Raises:
             SpellbookValidationError: If structural or conduit-local validity
@@ -1134,7 +1140,10 @@ class Meld(Cleanable, ABC):
 
         # Resolution gating (per-conduit)
         if not spell.resolution_required:
-            self._ensure_resolution_resolvable(spell)
+            self._ensure_resolution_resolvable(spell, override_map)
+        elif spell._spellbook is not self._spellbook:
+            # The deferred lane builds after this gate, so a borrowed class's parts are decided here (#602).
+            self._allowed_without_parts(spell, override_map)
 
     @abstractmethod
     def _describe_spell_live_creation_status(self, spell: Spell) -> Dict[str, object]:
@@ -1353,13 +1362,44 @@ class Meld(Cleanable, ABC):
             resolution_state = spell_system_states.get_conduit_resolution_state(conduit_id)
             if resolution_state is not None:
                 resolution_state.forget_spell(spell.spell_id)
+            if owner_book is not book:
+                self._refuse_borrowed_without_parts(spell, book, conduit_id)
             book._run_resolution_phases_for_target_spell(conduit_id, spell)
             if book._spell_id_pool.get(spell.spell_id) is not spell:
                 return
+            self._refuse_reached_without_parts(conduit_id, spell)
             resolution_state = spell_system_states.get_conduit_resolution_state(conduit_id)
             if self._get_resolution_validity(spell, resolution_state) is not SpellValidity.valid:
                 raise SpellbookValidationError(
                     [spell], system_diagnostics=self._recorded_diagnostics(spell, conduit_id))
+
+    def _refuse_borrowed_without_parts(self, spell: Spell, book: Spellbook, conduit_id: str) -> None:
+        """
+        Refuse a borrowed class in a check when the borrowing Book lacks a part it is built with (GitHub #602).
+
+        Contract:
+            - Runs no phase: a pass in the borrower's Book that fails clears the class's plan, which its owner and every
+              other borrower build from.
+            - Records the invalid verdict and the reasons for this conduit alone.
+
+        Args:
+            spell: The borrowed class.
+            book: The borrowing Book.
+            conduit_id: The conduit whose verdicts are written.
+
+        Raises:
+            SpellbookValidationError: When a part is missing, naming each.
+
+        Threading:
+            The caller holds the class's window and lock.
+        """
+        unheld = self._unheld_parts(spell, book)
+        if not unheld:
+            return
+        findings = self._missing_part_findings(spell, unheld)
+        self._refuse_borrowed_verdict(conduit_id, spell)
+        spell._spell_system_states.record_conduit_diagnostics(conduit_id, findings)
+        raise SpellbookValidationError([spell], system_diagnostics=findings)
 
     def _check_structure(self, spell: Spell, owner_book: Spellbook) -> None:
         """
@@ -1410,6 +1450,9 @@ class Meld(Cleanable, ABC):
         """
         resolution_state = spell._spell_system_states.get_conduit_resolution_state(conduit_id)
         if self._get_resolution_validity(spell, resolution_state) is not SpellValidity.valid:
+            if spell._spellbook is not self._spellbook and self._unheld_parts(spell, self._spellbook):
+                # Refused for parts this Book lacks, which the gate has already decided (#602).
+                return
             raise self._report_broken_spell(
                 spell,
                 consumer=None,
@@ -1554,7 +1597,8 @@ class Meld(Cleanable, ABC):
         reasons = [] if resolution_state is None else resolution_state.spell_reasons(spell.spell_id)
         return SpellbookValidationError([spell], system_diagnostics=reasons or None)
 
-    def _ensure_resolution_resolvable(self, spell: Spell) -> None:
+    def _ensure_resolution_resolvable(self, spell: Spell,
+                                      override_map: Optional[Dict[str, Any]] = None) -> None:
         """
         Ensure the spell is resolution-valid for the active conduit.
 
@@ -1573,6 +1617,11 @@ class Meld(Cleanable, ABC):
         `_report_broken_spell` - in a dynamic frame it records the lineage's
         `spell_broken` incident, unless the failure only restates a broken
         dependency (C4). The hard blocks rerun nothing and record nothing.
+
+        Args:
+            spell: The spell being melded.
+            override_map: As for `_ensure_lineage_resolvable`; it decides a borrowed class refused only for parts
+                this Book lacks (GitHub #602).
 
         Raises:
             SpellbookValidationError: If conduit-scoped resolution cannot be
@@ -1594,6 +1643,9 @@ class Meld(Cleanable, ABC):
             or resolution_validity is SpellValidity.disabled
             or resolution_validity is SpellValidity.CLEANED
         ):
+            if (resolution_validity is SpellValidity.invalid and spell._spellbook is not self._spellbook
+                    and self._allowed_without_parts(spell, override_map)):
+                return
             raise self._refusal_with_reasons(spell, resolution_state)
 
         if resolution_validity is SpellValidity.unknown or resolution_validity is SpellValidity.gated:
@@ -1610,6 +1662,9 @@ class Meld(Cleanable, ABC):
                         or resolution_validity is SpellValidity.disabled
                         or resolution_validity is SpellValidity.CLEANED
                 ):
+                    if (resolution_validity is SpellValidity.invalid and spell._spellbook is not self._spellbook
+                            and self._allowed_without_parts(spell, override_map)):
+                        return
                     raise self._refusal_with_reasons(spell, resolution_state)
 
                 spellbook = spell._spellbook
@@ -1621,6 +1676,9 @@ class Meld(Cleanable, ABC):
                 resolution_state = spell_system_states.get_conduit_resolution_state(conduit_id)
                 resolution_validity = self._get_resolution_validity(spell, resolution_state)
                 if resolution_validity is SpellValidity.valid:
+                    return
+                # A borrowed class refused only for parts this Book lacks is no broken class (#602).
+                if spell._spellbook is not self._spellbook and self._allowed_without_parts(spell, override_map):
                     return
 
             # P5, second shape: the pass returned and the verdict is still not valid (a visibility failure, for one).
@@ -1963,30 +2021,245 @@ class Meld(Cleanable, ABC):
             return []
         if spellbook is None:
             raise RuntimeError("Spell has no owning Spellbook surface.")
-        spell_id_pool = spellbook._spell_id_pool
         dependencies: List[Spell] = []
         for socket in topology.sockets:
-            for target_spell_id in socket.target_spell_ids:
-                target = self._current_in_pool(spell_system_states, spell_id_pool, target_spell_id)
-                if target is not None:
-                    dependencies.append(target)
-            contract_key = socket.contract_key
-            if socket.socket_kind is not SocketKind.SPELL_CONTRACT or contract_key is None:
-                continue
-            for conduit_id, lookup_map in list(spellbook._lookup_contracted_spells.items()):
-                spell_index = lookup_map.get(contract_key)
-                if spell_index is None:
-                    continue
-                contracted_map = spellbook._contracted_spells.get(conduit_id)
-                if contracted_map is None:
-                    continue
-                provider = contracted_map.get(spell_index)
-                if provider is None:
-                    continue
-                target = self._current_in_pool(spell_system_states, spell_id_pool, provider.spell_id)
-                if target is not None:
-                    dependencies.append(target)
+            dependencies.extend(self._socket_parts(socket, spellbook, spell_system_states))
         return dependencies
+
+    def _socket_parts(
+            self,
+            socket: SpellSocketDescriptor,
+            spellbook: Spellbook,
+            spell_system_states: SpellSystemStates,
+    ) -> List[Spell]:
+        """
+        Return the parts that one parameter's socket takes, as `_iter_planned_dependencies` describes.
+
+        Args:
+            socket: The parameter's socket.
+            spellbook: The compiling Book.
+            spell_system_states: The frame's SpellIndex state registry.
+
+        Returns:
+            List[Spell]: The current versions the Book's pool holds.
+        """
+        spell_id_pool = spellbook._spell_id_pool
+        parts: List[Spell] = []
+        for target_spell_id in socket.target_spell_ids:
+            target = self._current_in_pool(spell_system_states, spell_id_pool, target_spell_id)
+            if target is not None:
+                parts.append(target)
+        contract_key = socket.contract_key
+        if socket.socket_kind is not SocketKind.SPELL_CONTRACT or contract_key is None:
+            return parts
+        for conduit_id, lookup_map in list(spellbook._lookup_contracted_spells.items()):
+            spell_index = lookup_map.get(contract_key)
+            if spell_index is None:
+                continue
+            contracted_map = spellbook._contracted_spells.get(conduit_id)
+            if contracted_map is None:
+                continue
+            provider = contracted_map.get(spell_index)
+            if provider is None:
+                continue
+            target = self._current_in_pool(spell_system_states, spell_id_pool, provider.spell_id)
+            if target is not None:
+                parts.append(target)
+        return parts
+
+    def _unheld_parts(self, spell: Spell, holder: Spellbook,
+                      skip_stored: bool = False) -> Dict[str, List[Spell]]:
+        """
+        Name, for each parameter of a borrowed class, the parts under it that the borrowing Book doesn't hold
+        (GitHub #602).
+
+        Contract:
+            - A part is a planned dependency at any depth, as its owner's Book takes it.
+            - Reads topology and the two Books' pools; changes nothing.
+
+        Args:
+            spell: The borrowed class.
+            holder: The borrowing Book.
+            skip_stored: True to leave out what lies under a held part whose object this scope is handed, because a
+                meld builds neither it nor its own parts.
+
+        Returns:
+            Dict[str, List[Spell]]: Parameter name to the missing parts under it; empty when none is missing.
+
+        Raises:
+            RuntimeError: When a part's topology can't be resolved through its owner's Book.
+
+        Threading:
+            Holds no lock while walking; a topology read takes the registry lock for the read only.
+        """
+        owner_book = spell._spellbook
+        states = spell._spell_system_states
+        unheld: Dict[str, List[Spell]] = {}
+        topology = states.get_local_topology_by_id(spell.spell_id)
+        if topology is None or owner_book is None:
+            return unheld
+        for socket in topology.sockets:
+            pending = self._socket_parts(socket, owner_book, states)
+            seen: Set[str] = set()
+            while pending:
+                part = pending.pop()
+                if part.spell_id in seen:
+                    continue
+                seen.add(part.spell_id)
+                if part.spell_id not in holder._spell_id_pool:
+                    unheld.setdefault(socket.param_name, []).append(part)
+                elif skip_stored and self._hands_out_stored_object(part):
+                    continue
+                pending.extend(self._iter_planned_dependencies(part, owner_book, states))
+        return unheld
+
+    def _hands_out_stored_object(self, spell: Spell) -> bool:
+        """
+        Say whether a meld of the spell from this scope hands out an object that exists already, building nothing.
+
+        Contract:
+            - Never for `many` or a managed quantity, which may build at any meld.
+            - Otherwise what the live-creation probe finds in the store that the meld would read.
+            - Creates nothing.
+
+        Args:
+            spell: The spell, melded or taken as a part.
+
+        Returns:
+            bool: True when the object is there.
+
+        Raises:
+            RuntimeError: As `_describe_spell_live_creation_status` raises.
+        """
+        existence = spell.existence
+        if existence is Existence.many or existence is Existence.managed_spell_quantity:
+            return False
+        return bool(self._describe_spell_live_creation_status(spell)["is_live"])
+
+    def _missing_part_findings(self, spell: Spell, unheld: Dict[str, List[Spell]]) -> List[SystemDiagnostic]:
+        """
+        Build the reasons that refuse a borrowed class for the parts its borrower lacks, one for each parameter.
+
+        Args:
+            spell: The borrowed class.
+            unheld: Parameter name to the missing parts, as `_unheld_parts` returns them.
+
+        Returns:
+            List[SystemDiagnostic]: ERROR findings with the code of a visibility gap, filed under the class.
+        """
+        return [
+            SystemDiagnostic(
+                code="visibility_gap_dependency_filtered",
+                message=(
+                    f"Spell '{spell.spell_name}' parameter '{param_name}' is built with "
+                    f"{', '.join(sorted({part.spell_name for part in parts}))}, which is not visible to this "
+                    f"Spellbook: borrow it (add_spell_to_contract) or its index (add_index_to_contract), "
+                    f"or pass '{param_name}' by name."
+                ),
+                severity=SystemDiagnosticSeverity.ERROR,
+                spell_id=spell.spell_id,
+                root_id=None,
+                source="BorrowedPartsGuard",
+                details={"param_name": param_name,
+                         "missing_dependency_ids": sorted(part.spell_id for part in parts)},
+            )
+            for param_name, parts in unheld.items()
+        ]
+
+    def _allowed_without_parts(self, spell: Spell, override_map: Optional[Dict[str, Any]]) -> bool:
+        """
+        Decide a meld of a borrowed class whose parts this Book may not all hold: it builds only with parts it holds
+        (GitHub #602).
+
+        Contract:
+            - Every part held: there is nothing to decide, and False, so the caller's own refusal stands.
+            - A part missing: True when the meld builds nothing with it, because the class's object is handed out as it
+              is (#588), or a held part's object covers it, or every parameter it lies under is passed by name.
+              Otherwise the meld is refused.
+
+        Args:
+            spell: The borrowed class.
+            override_map: The meld's overrides by parameter name, or None.
+
+        Returns:
+            bool: True when the meld may go on although a part is missing.
+
+        Raises:
+            SpellbookValidationError: When the meld would build with a part this Book doesn't hold, naming each.
+
+        Threading:
+            The caller may hold the spell's window and lock; only topology and the scope's stores are read.
+        """
+        if not self._unheld_parts(spell, self._spellbook):
+            return False
+        if self._hands_out_stored_object(spell):
+            return True
+        needed = self._unheld_parts(spell, self._spellbook, skip_stored=True)
+        if needed.keys() <= (override_map.keys() if override_map is not None else set()):
+            return True
+        raise SpellbookValidationError([spell], system_diagnostics=self._missing_part_findings(spell, needed))
+
+    def _refuse_reached_without_parts(self, conduit_id: str, spell: Spell) -> None:
+        """
+        After a target pass, refuse for this conduit every borrowed class it reached that lacks a part here
+        (GitHub #602).
+
+        Contract:
+            - A Book that has borrowed nothing holds all it has, so nothing is walked.
+            - The pass's target and everything it is planned on, each class read through its own Book.
+            - A pass in this Book takes a missing `SpellContract` provider as a missing input, and so marks a
+              borrowed class valid; that class's own plan builds it with the provider that its owner holds.
+
+        Args:
+            conduit_id: The conduit whose verdicts the pass wrote.
+            spell: The pass's target.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: When a part's topology can't be resolved through its owner's Book.
+
+        Threading:
+            The caller holds the target's window and lock; only topology and pools are read.
+        """
+        if not self._spellbook._contracted_spells:
+            return
+        states = spell._spell_system_states
+        pending: List[Spell] = [spell]
+        seen: Set[str] = set()
+        while pending:
+            current = pending.pop()
+            book = current._spellbook
+            if current.spell_id in seen or book is None:
+                continue
+            seen.add(current.spell_id)
+            if (book is not self._spellbook and current.spell_id in self._spellbook._spell_id_pool
+                    and self._unheld_parts(current, self._spellbook)):
+                self._refuse_borrowed_verdict(conduit_id, current)
+            pending.extend(self._iter_planned_dependencies(current, book, states))
+
+    def _refuse_borrowed_verdict(self, conduit_id: str, spell: Spell) -> None:
+        """
+        Mark a borrowed class as refused for this conduit, which lacks one of its parts, so that its melds come back
+        to the gate (GitHub #602).
+
+        Args:
+            conduit_id: The conduit whose verdicts are written.
+            spell: The borrowed class.
+
+        Returns:
+            None.
+        """
+        states = spell._spell_system_states
+        states.bulk_set_conduit_spell_validity(
+            conduit_id, {spell.spell_id: SpellValidity.invalid},
+            change_reason=SpellStateChangeReason.validation_failed,
+        )
+        states.bulk_set_conduit_root_validity(
+            conduit_id, {spell.spell_id: SpellValidity.invalid},
+            change_reason=SpellStateChangeReason.validation_failed,
+        )
 
     @staticmethod
     def _current_in_pool(
@@ -2139,6 +2412,7 @@ class Meld(Cleanable, ABC):
         """
         try:
             spellbook._run_resolution_phases_for_target_spell(conduit_id, spell)
+            self._refuse_reached_without_parts(conduit_id, spell)
         except SpellbookValidationError as error:
             report = self._report_broken_spell(
                 spell,

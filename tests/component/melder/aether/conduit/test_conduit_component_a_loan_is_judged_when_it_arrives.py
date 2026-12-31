@@ -11,7 +11,7 @@ meld judges it, and a check of the borrower reports it as before.
 
 import threading
 from collections.abc import Callable, Iterator
-from typing import ClassVar, List, Protocol, Tuple
+from typing import Any, ClassVar, Dict, List, Optional, Protocol, Tuple
 
 import pytest
 
@@ -239,12 +239,12 @@ def _hold_the_judging(monkeypatch: pytest.MonkeyPatch) -> Tuple[threading.Event,
     release = threading.Event()
     real = Meld._ensure_lineage_resolvable
 
-    def held(meld: Meld, spell: Spell) -> None:
+    def held(meld: Meld, spell: Spell, override_map: Optional[Dict[str, Any]] = None) -> None:
         """Wait on Lent for the test, then judge."""
         if threading.current_thread().name == "linker" and spell.spell_name == "Lent":
             at_loan.set()
             release.wait(10)
-        real(meld, spell)
+        real(meld, spell, override_map)
 
     monkeypatch.setattr(Meld, "_ensure_lineage_resolvable", held)
     return at_loan, release
@@ -384,7 +384,8 @@ def test_592_a_loan_its_lender_cannot_build_is_refused_at_its_meld_and_judged_ag
         borrower.meld(NeedsPart)
 
     lender.cleanup_spell(spell_id=framed_id)
-    lender.bind(spell=Part, existence=Existence.many, permissions="create")
+    part_id = lender.bind(spell=Part, existence=Existence.many, permissions="create")
+    borrower.add_spell_to_contract(spell_id=part_id, conduit=lender)
 
     assert isinstance(borrower.meld(NeedsPart).part, Part)
     assert _verdict(borrower, needs_id) is SpellValidity.valid
@@ -408,12 +409,17 @@ def _needs_part(frame: str) -> Tuple[Conduit, Conduit, str, str]:
 
 
 def test_592_a_loan_whose_part_the_borrower_lacks_is_left_for_its_meld() -> None:
-    """A class built with a part that only its lender has isn't judged at the loan; its meld builds it as before."""
-    lender, borrower, _part_id, needs_id = _needs_part("loan-part")
+    """A class lent without its part isn't judged at the loan; its meld refuses it until the part is lent (#602)."""
+    lender, borrower, part_id, needs_id = _needs_part("loan-part")
 
-    borrower.add_spell_to_contract(spell_id=needs_id, conduit=lender, permissions="create")
+    borrower.add_spell_to_contract(spell_id=needs_id, conduit=lender, permissions="create", link_dependencies=False)
 
     assert _verdict(borrower, needs_id) is not SpellValidity.valid
+    with pytest.raises(SpellbookValidationError, match="not visible"):
+        borrower.meld(NeedsPart)
+
+    borrower.add_spell_to_contract(spell_id=part_id, conduit=lender, permissions="create")
+
     assert isinstance(borrower.meld(NeedsPart).part, Part)
     assert _verdict(borrower, needs_id) is SpellValidity.valid
 
@@ -421,7 +427,7 @@ def test_592_a_loan_whose_part_the_borrower_lacks_is_left_for_its_meld() -> None
 def test_592_a_check_of_a_borrower_that_lacks_a_part_reports_it_as_before() -> None:
     """A check of the borrower still judges the loan against the borrower's Book, as it did before the loan was."""
     lender, borrower, _part_id, needs_id = _needs_part("loan-checked")
-    borrower.add_spell_to_contract(spell_id=needs_id, conduit=lender, permissions="create")
+    borrower.add_spell_to_contract(spell_id=needs_id, conduit=lender, permissions="create", link_dependencies=False)
 
     with pytest.raises(SpellbookValidationError, match="not visible"):
         borrower.validate_resolution()
@@ -453,10 +459,10 @@ def test_592_a_class_borrowed_and_never_melded_leaves_the_borrowers_melds_unchec
     checked: List[str] = []
     real = Meld._ensure_lineage_resolvable
 
-    def counting(meld: Meld, spell: Spell) -> None:
+    def counting(meld: Meld, spell: Spell, override_map: Optional[Dict[str, Any]] = None) -> None:
         """Note a meld that takes the checking path."""
         checked.append(spell.spell_name)
-        real(meld, spell)
+        real(meld, spell, override_map)
 
     monkeypatch.setattr(Meld, "_ensure_lineage_resolvable", counting)
 
@@ -581,7 +587,7 @@ def test_592_a_loan_that_cannot_be_judged_stays_owed_and_the_loan_stands(
     lent_id = lender_book.bind(spell=Lent, existence=Existence.many, permissions="create")
     lender, borrower = _pair("loan-fault", lender_book)
 
-    def failing(meld: Meld, spell: Spell) -> None:
+    def failing(meld: Meld, spell: Spell, override_map: Optional[Dict[str, Any]] = None) -> None:
         """Fail the judging of the loan."""
         if fault == "the pass fails":
             raise PhaseExecutionError("root_blueprints_local", [ValueError("broken on purpose")])
@@ -607,7 +613,7 @@ def test_592_an_unexplained_fault_while_judging_is_raised(
     lent_id = lender_book.bind(spell=Lent, existence=Existence.many, permissions="create")
     lender, borrower = _pair("loan-raise", lender_book)
 
-    def failing(meld: Meld, spell: Spell) -> None:
+    def failing(meld: Meld, spell: Spell, override_map: Optional[Dict[str, Any]] = None) -> None:
         """Fail in a way no departure or late bind explains."""
         if error is MeldExecutionError:
             raise MeldExecutionError(spell_id=spell.spell_id, spell_name=spell.spell_name,
@@ -650,10 +656,10 @@ def test_592_borrowing_all_of_a_class_and_its_part_leaves_the_borrowers_melds_un
     checked: List[str] = []
     real = Meld._ensure_lineage_resolvable
 
-    def counting(meld: Meld, spell: Spell) -> None:
+    def counting(meld: Meld, spell: Spell, override_map: Optional[Dict[str, Any]] = None) -> None:
         """Note a meld that takes the checking path."""
         checked.append(spell.spell_name)
-        real(meld, spell)
+        real(meld, spell, override_map)
 
     monkeypatch.setattr(Meld, "_ensure_lineage_resolvable", counting)
 

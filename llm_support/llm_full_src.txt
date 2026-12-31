@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 027df3fc7c7b2b303382eb6b51ef5269ea25e9586cc4f786f036fcabd2056d39
+SOURCE FINGERPRINT: c7d14e1f2bfd6429c3ceebbbb8cfcb8c5acbf994f6789afa97ff191a9e43aea1
 FILE COUNT: 609
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 8bb69e38e1f6a69ac53ca91256bfb66b89d74a9823b13e9497e4656cc39d00c0
+CONTENT SHA256: 92fa2c5e5c8d2da3990a05ccf43c74534badbbd3fbb398d079ea901e002d42ea
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8400"
+__version__ = "0.2.8401"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -49828,7 +49828,7 @@ END FILE: src/melder/aether/aetheric_mediator/unwind_conflict_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit.py
-CONTENT SHA256: 2a0b18bbb335b3ae398da61b4ab2a2b7376ea5adfc1c7ef33ff4ab85443582a8
+CONTENT SHA256: 2cdc06ca9125b22a80f802f582ed1051e1817009d2ab1ba501ef243b84f3db62
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -58487,7 +58487,7 @@ class Conduit(Cleanable):
             aetheric_frame: str = "default",
             reason: DetailReason = DetailReason.manual,
             root_spell_id: Optional[str] = None,
-            link_dependencies: bool = False,
+            link_dependencies: Optional[bool] = None,
     ) -> Optional[bool]:
         """
         Public API
@@ -58509,7 +58509,11 @@ class Conduit(Cleanable):
             permissions (str): The permission level granted for this spell (default is "create").
             aetheric_frame (str): Optional frame override used to locate the target conduit.
             reason (DetailReason): The reason for the contract (default is DetailReason.manual).
-            link_dependencies (bool): Whether to link dependencies (default is False).
+            link_dependencies (Optional[bool]): Whether to borrow the parts along, which a borrowed class builds with
+                (GitHub #602). None (default): the parts this conduit doesn't hold are brought, and one it holds
+                already stays as it is, whatever its permission. True: the same, and a part held with another
+                permission refuses the borrow. False: the class alone, so a meld needs its parts borrowed or passed by
+                name.
             root_spell_id (str, optional): The root spell id for this contract (default is None).
 
         Returns:
@@ -58545,7 +58549,7 @@ class Conduit(Cleanable):
             aetheric_frame: str = "default",
             reason: DetailReason = DetailReason.manual,
             root_spell_id: Optional[str] = None,
-            link_dependencies: bool = False,
+            link_dependencies: Optional[bool] = False,
     ) -> Optional[bool]:
         """
         Internal
@@ -58559,7 +58563,7 @@ class Conduit(Cleanable):
 
         Args:
             spell, spell_id, conduit, conduit_id, permissions, aetheric_frame, reason, root_spell_id,
-            link_dependencies: As for `add_spell_to_contract`.
+            link_dependencies: As for `add_spell_to_contract`; Melder's own callers say which, False when left out.
 
         Raises:
             RuntimeError: As for `add_spell_to_contract`.
@@ -58649,6 +58653,7 @@ class Conduit(Cleanable):
             permissions: str = "create",
             aetheric_frame: str = "default",
             reason: DetailReason = DetailReason.manual,
+            link_dependencies: Optional[bool] = None,
     ) -> bool:
         """
         Public API
@@ -58674,6 +58679,11 @@ class Conduit(Cleanable):
             permissions: Permission to grant (default "create").
             aetheric_frame: Frame override used to locate the target conduit.
             reason: Why this index contract exists.
+            link_dependencies: Whether to borrow along the parts of the version that the index has active, which a
+                borrowed class builds with (GitHub #602). None (default): those this conduit doesn't hold are brought,
+                and one it holds already stays as it is, whatever its permission. True: the same, and a part held with
+                another permission refuses the link. False: the index alone. A part that is blocked, or can't be
+                lent, refuses the link. A notch brings the new version and not its parts.
 
         Returns:
             bool: True if the index link was created.
@@ -58721,6 +58731,7 @@ class Conduit(Cleanable):
                 permissions=permissions,
                 aetheric_frame=aetheric_frame,
                 reason=reason,
+                link_dependencies=link_dependencies,
             )
 
             if self._crystallizer.activated:
@@ -59321,7 +59332,7 @@ class Conduit(Cleanable):
             permissions: str = "create",
             aetheric_frame: str = "default",
             reason: DetailReason = DetailReason.manual,
-            link_dependencies: bool = False,
+            link_dependencies: Optional[bool] = None,
     ) -> Dict[str, bool]:
         """
         Public API
@@ -59338,7 +59349,11 @@ class Conduit(Cleanable):
             permissions (str): The permission level granted for all spells (default is "create").
             aetheric_frame (str): Optional frame override used to locate the target conduit.
             reason (DetailReason): The reason for the contract (default is DetailReason.manual).
-            link_dependencies (bool): Whether to link dependencies (default is False).
+            link_dependencies (Optional[bool]): Whether to borrow the parts along, which a borrowed class builds with
+                (GitHub #602). None (default): the parts this conduit doesn't hold are brought, and one it holds
+                already stays as it is, whatever its permission. True: the same, and a part held with another
+                permission refuses the borrow. False: the class alone, so a meld needs its parts borrowed or passed by
+                name.
 
         Returns:
             Dict: Dictionary of `spell_id` -> success boolean for each attempted contract.
@@ -60110,7 +60125,7 @@ END FILE: src/melder/aether/conduit/conduit.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_cluster.py
-CONTENT SHA256: 3d55bb0ab7e2075d56f05b90ea0c31603dbbac148c2c0fc52baae2a8b0fe1248
+CONTENT SHA256: 75089337a618e2a247df3ea34b909c44e3bbb89ac5ffcc6eca53bab1cc37ddff
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -61847,7 +61862,7 @@ class ConduitCluster(Cleanable):
                             aetheric_frame=self._aetheric_frame_name,
                             reason=DetailReason.manual,
                             root_spell_id=spell.spell_id,
-                            link_dependencies=False,
+                            link_dependencies=None,
                         )
                 except Exception:
                     continue
@@ -62423,7 +62438,7 @@ END FILE: src/melder/aether/conduit/conduit_state/conduit_state.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/conduit_ward.py
-CONTENT SHA256: be426bb12131f433bae1e9995a10548fb93ef5988115f0d416894da24e3cd634
+CONTENT SHA256: 5e38492a4fbc9f7f1f2d010f2d9e343e4c4d086b7809308ea2127a0e2428a7a7
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -64538,7 +64553,7 @@ class ConduitWard(Cleanable):
             aetheric_frame: str = "default",
             reason: DetailReason = DetailReason.manual,
             root_spell_id: Optional[str] = None,
-            link_dependencies: bool = False,
+            link_dependencies: Optional[bool] = False,
             moving: bool = False,
     ) -> Optional[bool]:
         """
@@ -64572,7 +64587,9 @@ class ConduitWard(Cleanable):
             aetheric_frame (str): The Aetheric Frame to resolve entities in.
             reason (DetailReason): Why the spell is shared; it stands in the contract entry.
             root_spell_id (str, optional): The root that the share belongs to. The spell itself, when left out.
-            link_dependencies (bool): Also contract everything that the spell depends on.
+            link_dependencies (Optional[bool]): True also contracts everything that the spell depends on, and refuses
+                a dependency held with another permission. None does the same, and keeps such a one as it is (the
+                public calls' default, GitHub #602). False contracts the spell alone.
             moving (bool): A transfer is carrying a loan over, so a block holds its copy back instead of refusing it.
 
         Returns:
@@ -64664,7 +64681,7 @@ class ConduitWard(Cleanable):
             check_contracted=True,
         )
 
-        if link_dependencies:
+        if link_dependencies is not False:
             self._preflight_contract_dependency_collisions(
                 root_spell=spell,
                 root_spell_id=source_root_id,
@@ -64742,7 +64759,7 @@ class ConduitWard(Cleanable):
             system_groups=self._log_sysgroups,
         )
 
-        if link_dependencies:
+        if link_dependencies is not False:
             try:
                 self._link_spell_dependencies(
                     root_spell=spell,
@@ -64750,6 +64767,7 @@ class ConduitWard(Cleanable):
                     requested_permissions=permissions_enum,
                     added_shares=added_shares,
                     aetheric_frame=aetheric_frame,
+                    keep_held=link_dependencies is None,
                 )
             except Exception as e:
                 try:
@@ -64794,6 +64812,7 @@ class ConduitWard(Cleanable):
             moving: bool = False,
             lower_allowed: bool = False,
             sources: Optional[Set[str]] = None,
+            link_dependencies: Optional[bool] = False,
     ) -> bool:
         """
         Internal
@@ -64822,6 +64841,10 @@ class ConduitWard(Cleanable):
 
         Returns:
             bool: True on success.
+
+        Unless `link_dependencies` is False, the parts of the version that the index has active are borrowed first, so
+        a part that can't be lent refuses the link (GitHub #602); None and True as for `_add_spell_to_contract`. The
+        internal callers (moves, a saved world's replay) lend exactly what they name.
 
         Raises:
             RuntimeError: If no contract exists with the conduit, the index is not an
@@ -64867,6 +64890,12 @@ class ConduitWard(Cleanable):
             )
         if not moving:
             self._check_spell_if_eligible(active_spell, conduit, permissions_enum)
+
+        if link_dependencies is not False:
+            # The parts first, so that one that can't be lent refuses before anything of the index is (#602).
+            self._pull_index_parts(
+                index, conduit, permissions_enum, lower_allowed, link_dependencies is None, aetheric_frame,
+            )
 
         added_new = False
         with contract._lock:
@@ -64928,6 +64957,58 @@ class ConduitWard(Cleanable):
             if granted is not None:
                 self._contract_member_spell(contract, owner_ward, member_spell, granted, reason)
         return True
+
+    def _pull_index_parts(self, index: SpellIndex, conduit: Conduit, permissions: Permissions, lower_allowed: bool,
+                          keep_held: bool, aetheric_frame: str) -> None:
+        """
+        Internal
+
+        Borrow the parts of the version that an index has active, before the index link is made (GitHub #602).
+
+        Contract:
+            - The active version's alone: it is what the borrower builds. A notch brings the new version and not its
+              parts, so what a version the lender has left needs refuses nothing.
+            - Each part is tagged with that version's spell_id, as a hand pull tags it.
+            - A failure takes back what this call added, and nothing else.
+
+        Args:
+            index: The owner's SpellIndex.
+            conduit: The owner's conduit.
+            permissions: The permission the index link asks for.
+            lower_allowed: Whether the version may be granted a lower permission.
+            keep_held: Whether a part that is contracted already keeps its permission.
+            aetheric_frame: The Aetheric Frame to resolve entities in.
+
+        Raises:
+            RuntimeError: As `_link_spell_dependencies` raises: a part without an owner, not eligible, or that can't
+                be lent.
+
+        Threading:
+            The caller holds the link window over both conduits.
+        """
+        member_id = index.selected_spell_id
+        member_spell = None if member_id is None else conduit._spellbook._get_owned_spell(member_id)
+        if member_spell is None:
+            return
+        granted = conduit._conduit_ward._permission_for_version(
+            member_spell, permissions, lower_allowed=lower_allowed, ignore_block=False,
+        )
+        if granted is None:
+            return
+        links_before = set(self._contracts)
+        added_shares: set[tuple[str, str]] = set()
+        pulled = False
+        try:
+            self._link_spell_dependencies(
+                root_spell=member_spell, root_spell_id=member_id, requested_permissions=granted,
+                added_shares=added_shares, aetheric_frame=aetheric_frame, keep_held=keep_held,
+            )
+            pulled = True
+        finally:
+            if not pulled:
+                self._remove_root_from_contracts(
+                    root_spell_id=member_id, only_shares=added_shares, links_before=links_before,
+                )
 
     def _remove_index_from_contract(
             self,
@@ -67079,6 +67160,7 @@ class ConduitWard(Cleanable):
             requested_permissions: Permissions,
             added_shares: set[tuple[str, str]],
             aetheric_frame: str = "default",
+            keep_held: bool = False,
     ) -> None:
         """
         Internal
@@ -67098,6 +67180,8 @@ class ConduitWard(Cleanable):
                 Gets the contract's id and the spell_id of each share that this call adds, also when it raises
                 later. So the caller can take them back.
             aetheric_frame (str): The Aetheric Frame to resolve entities in.
+            keep_held (bool): A dependency that is contracted already keeps its permission and only gains this
+                root (GitHub #602). False refuses one that is held with another permission.
 
         Raises:
             RuntimeError: When a dependency has no owner, isn't eligible, or can't be shared. A share that the
@@ -67170,6 +67254,12 @@ class ConduitWard(Cleanable):
             if requested_permissions == Permissions.read or dep_permissions == Permissions.read:
                 dep_permissions = Permissions.read
 
+            if keep_held:
+                # What the borrower holds already is enough to build with, and its loan keeps its permission (#602).
+                with contract._lock:
+                    held = contract._get_detail_map(owner_conduit._conduit_ward).get(dep_spell.spell_id)
+                if held is not None:
+                    dep_permissions = held.permissions
             self._check_spell_if_eligible(dep_spell, owner_conduit, dep_permissions)
 
             detail = self._create_detail(
@@ -67407,7 +67497,8 @@ class ConduitWard(Cleanable):
     def _add_spells_to_contract(self, *, spell_ids: Optional[list[str]] = None, conduit: Optional[Conduit] = None,
                                 conduit_id: Optional[str] = None, permissions: str = "create",
                                 aetheric_frame: str = "default", reason: DetailReason = DetailReason.manual,
-                                link_dependencies: bool = False) -> dict[str, Union[list[str], dict[str, str]]]:
+                                link_dependencies: Optional[bool] = False,
+                                ) -> dict[str, Union[list[str], dict[str, str]]]:
         """
         Internal
 
@@ -78380,7 +78471,7 @@ END FILE: src/melder/aether/conduit/creations/release_managed_spell.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/conduit_meld.py
-CONTENT SHA256: 5f23d8b417c413bb59674c7e760438b56e2eb8b65c8ab7e3f49512a23cbe234a
+CONTENT SHA256: ad008c2d6c25511c69be204aa61b3079fc7e1aaf11cdcc3f24c0a705a388ac68
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Optional, Dict, Any, Callable, ClassVar, Union
@@ -78967,7 +79058,7 @@ class ConduitMeld(Meld):
 
         # 3) SpellSystemState / SpellValidity gate + lazy revalidation.
         if self._spellbook._spellbook_validation_required:
-            self._ensure_lineage_resolvable(target_spell)
+            self._ensure_lineage_resolvable(target_spell, override_map)
         if target_spell.resolution_required:
             self._ensure_runtime_resolution_ready(target_spell)
         # After the checks that were owed, because they say anew whether the spell needs a spell space. Until 0.2.8362
@@ -79410,6 +79501,24 @@ class ConduitMeld(Meld):
                 spell.spell_id,
             )
         return "Spell spell_id={0}".format(spell.spell_id)
+
+    def _hands_out_stored_object(self, spell: Spell) -> bool:
+        """
+        As `Meld._hands_out_stored_object`; an object of a spell space is never this door's to hand out, so its probe,
+        which doesn't know the existence, isn't asked.
+
+        Args:
+            spell: The spell, melded or taken as a part.
+
+        Returns:
+            bool: True when the object is there.
+
+        Raises:
+            RuntimeError: As `_describe_spell_live_creation_status` raises.
+        """
+        if spell.existence is Existence.unique_per_spell_space:
+            return False
+        return super()._hands_out_stored_object(spell)
 
     def _describe_spell_live_creation_status(self, spell: Spell) -> Dict[str, object]:
         """
@@ -81505,7 +81614,7 @@ END FILE: src/melder/aether/conduit/meld/creation_context/creation_context_rebui
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/meld.py
-CONTENT SHA256: c573cfdcd554ad79d397b0100606c35c1568d5f0d5b21f67531d416cd80007c4
+CONTENT SHA256: ee8006cf1d372968f0fd30e667ae1d8a4f5f14cac60992d2f6bad769008bcd22
 SOURCE ENCODING: utf-8
 ================================================================================
 from abc import ABC, abstractmethod
@@ -81516,6 +81625,7 @@ from typing import (
     TYPE_CHECKING,
     Optional,
     Dict,
+    Set,
     Any,
     Callable,
     List,
@@ -81547,7 +81657,10 @@ from melder.aether.spellbook.spell_compiler.dag.socket_kind import SocketKind
 # The gate's incident producers (P3-P5, 0.2.8335) read these managers' class constants and `root_cause_of`.
 from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_manager import IncidentManager
 from melder.aether.aetheric_frame.dev_ops.risk_manager.risk_manager import RiskManager
-from melder.aether.spellbook.spell_compiler.system.system_diagnostic import SystemDiagnosticSeverity
+from melder.aether.spellbook.spell_compiler.system.system_diagnostic import (
+    SystemDiagnostic,
+    SystemDiagnosticSeverity,
+)
 if TYPE_CHECKING:
     from melder.aether.spellbook.spell_compiler.spell_compiler_system import (
         SpellCompilerSystem,
@@ -81555,11 +81668,11 @@ if TYPE_CHECKING:
     from melder.aether.spellbook.spell import Spell
     from melder.aether.spellbook.spellbook import Spellbook
     from melder.aether.spellbook.bind.spell_index import SpellIndex
+    from melder.aether.spellbook.spell_compiler.topology.spell_local_topology import SpellSocketDescriptor
     from melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager import ChangeControlManager
     from melder.aether.aetheric_frame.dev_ops.spell_system_states.conduit_resolution_state import ConduitResolutionState
     from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states import SpellSystemStates
     from melder.aether.conduit.meld.creation_context.creation_context import CreationContext
-    from melder.aether.spellbook.spell_compiler.system.system_diagnostic import SystemDiagnostic
     from melder.utilities.synchronization.creation_gate import CreationGate
 
 class Meld(Cleanable, ABC):
@@ -82525,7 +82638,7 @@ class Meld(Cleanable, ABC):
         finally:
             creation_gate.unregister_ticket()
 
-    def _ensure_lineage_resolvable(self, spell: Spell) -> None:
+    def _ensure_lineage_resolvable(self, spell: Spell, override_map: Optional[Dict[str, Any]] = None) -> None:
         """
         Ensure the spell is structurally valid enough to continue toward
         resolution.
@@ -82588,6 +82701,8 @@ class Meld(Cleanable, ABC):
 
         Args:
             spell: The spell being melded.
+            override_map: The meld's overrides by parameter name, or None. A borrowed class builds with parts its
+                borrower holds, or with what is passed by name (GitHub #602, `_allowed_without_parts`).
 
         Raises:
             SpellbookValidationError: If structural or conduit-local validity
@@ -82644,7 +82759,10 @@ class Meld(Cleanable, ABC):
 
         # Resolution gating (per-conduit)
         if not spell.resolution_required:
-            self._ensure_resolution_resolvable(spell)
+            self._ensure_resolution_resolvable(spell, override_map)
+        elif spell._spellbook is not self._spellbook:
+            # The deferred lane builds after this gate, so a borrowed class's parts are decided here (#602).
+            self._allowed_without_parts(spell, override_map)
 
     @abstractmethod
     def _describe_spell_live_creation_status(self, spell: Spell) -> Dict[str, object]:
@@ -82863,13 +82981,44 @@ class Meld(Cleanable, ABC):
             resolution_state = spell_system_states.get_conduit_resolution_state(conduit_id)
             if resolution_state is not None:
                 resolution_state.forget_spell(spell.spell_id)
+            if owner_book is not book:
+                self._refuse_borrowed_without_parts(spell, book, conduit_id)
             book._run_resolution_phases_for_target_spell(conduit_id, spell)
             if book._spell_id_pool.get(spell.spell_id) is not spell:
                 return
+            self._refuse_reached_without_parts(conduit_id, spell)
             resolution_state = spell_system_states.get_conduit_resolution_state(conduit_id)
             if self._get_resolution_validity(spell, resolution_state) is not SpellValidity.valid:
                 raise SpellbookValidationError(
                     [spell], system_diagnostics=self._recorded_diagnostics(spell, conduit_id))
+
+    def _refuse_borrowed_without_parts(self, spell: Spell, book: Spellbook, conduit_id: str) -> None:
+        """
+        Refuse a borrowed class in a check when the borrowing Book lacks a part it is built with (GitHub #602).
+
+        Contract:
+            - Runs no phase: a pass in the borrower's Book that fails clears the class's plan, which its owner and every
+              other borrower build from.
+            - Records the invalid verdict and the reasons for this conduit alone.
+
+        Args:
+            spell: The borrowed class.
+            book: The borrowing Book.
+            conduit_id: The conduit whose verdicts are written.
+
+        Raises:
+            SpellbookValidationError: When a part is missing, naming each.
+
+        Threading:
+            The caller holds the class's window and lock.
+        """
+        unheld = self._unheld_parts(spell, book)
+        if not unheld:
+            return
+        findings = self._missing_part_findings(spell, unheld)
+        self._refuse_borrowed_verdict(conduit_id, spell)
+        spell._spell_system_states.record_conduit_diagnostics(conduit_id, findings)
+        raise SpellbookValidationError([spell], system_diagnostics=findings)
 
     def _check_structure(self, spell: Spell, owner_book: Spellbook) -> None:
         """
@@ -82920,6 +83069,9 @@ class Meld(Cleanable, ABC):
         """
         resolution_state = spell._spell_system_states.get_conduit_resolution_state(conduit_id)
         if self._get_resolution_validity(spell, resolution_state) is not SpellValidity.valid:
+            if spell._spellbook is not self._spellbook and self._unheld_parts(spell, self._spellbook):
+                # Refused for parts this Book lacks, which the gate has already decided (#602).
+                return
             raise self._report_broken_spell(
                 spell,
                 consumer=None,
@@ -83064,7 +83216,8 @@ class Meld(Cleanable, ABC):
         reasons = [] if resolution_state is None else resolution_state.spell_reasons(spell.spell_id)
         return SpellbookValidationError([spell], system_diagnostics=reasons or None)
 
-    def _ensure_resolution_resolvable(self, spell: Spell) -> None:
+    def _ensure_resolution_resolvable(self, spell: Spell,
+                                      override_map: Optional[Dict[str, Any]] = None) -> None:
         """
         Ensure the spell is resolution-valid for the active conduit.
 
@@ -83083,6 +83236,11 @@ class Meld(Cleanable, ABC):
         `_report_broken_spell` - in a dynamic frame it records the lineage's
         `spell_broken` incident, unless the failure only restates a broken
         dependency (C4). The hard blocks rerun nothing and record nothing.
+
+        Args:
+            spell: The spell being melded.
+            override_map: As for `_ensure_lineage_resolvable`; it decides a borrowed class refused only for parts
+                this Book lacks (GitHub #602).
 
         Raises:
             SpellbookValidationError: If conduit-scoped resolution cannot be
@@ -83104,6 +83262,9 @@ class Meld(Cleanable, ABC):
             or resolution_validity is SpellValidity.disabled
             or resolution_validity is SpellValidity.CLEANED
         ):
+            if (resolution_validity is SpellValidity.invalid and spell._spellbook is not self._spellbook
+                    and self._allowed_without_parts(spell, override_map)):
+                return
             raise self._refusal_with_reasons(spell, resolution_state)
 
         if resolution_validity is SpellValidity.unknown or resolution_validity is SpellValidity.gated:
@@ -83120,6 +83281,9 @@ class Meld(Cleanable, ABC):
                         or resolution_validity is SpellValidity.disabled
                         or resolution_validity is SpellValidity.CLEANED
                 ):
+                    if (resolution_validity is SpellValidity.invalid and spell._spellbook is not self._spellbook
+                            and self._allowed_without_parts(spell, override_map)):
+                        return
                     raise self._refusal_with_reasons(spell, resolution_state)
 
                 spellbook = spell._spellbook
@@ -83131,6 +83295,9 @@ class Meld(Cleanable, ABC):
                 resolution_state = spell_system_states.get_conduit_resolution_state(conduit_id)
                 resolution_validity = self._get_resolution_validity(spell, resolution_state)
                 if resolution_validity is SpellValidity.valid:
+                    return
+                # A borrowed class refused only for parts this Book lacks is no broken class (#602).
+                if spell._spellbook is not self._spellbook and self._allowed_without_parts(spell, override_map):
                     return
 
             # P5, second shape: the pass returned and the verdict is still not valid (a visibility failure, for one).
@@ -83473,30 +83640,245 @@ class Meld(Cleanable, ABC):
             return []
         if spellbook is None:
             raise RuntimeError("Spell has no owning Spellbook surface.")
-        spell_id_pool = spellbook._spell_id_pool
         dependencies: List[Spell] = []
         for socket in topology.sockets:
-            for target_spell_id in socket.target_spell_ids:
-                target = self._current_in_pool(spell_system_states, spell_id_pool, target_spell_id)
-                if target is not None:
-                    dependencies.append(target)
-            contract_key = socket.contract_key
-            if socket.socket_kind is not SocketKind.SPELL_CONTRACT or contract_key is None:
-                continue
-            for conduit_id, lookup_map in list(spellbook._lookup_contracted_spells.items()):
-                spell_index = lookup_map.get(contract_key)
-                if spell_index is None:
-                    continue
-                contracted_map = spellbook._contracted_spells.get(conduit_id)
-                if contracted_map is None:
-                    continue
-                provider = contracted_map.get(spell_index)
-                if provider is None:
-                    continue
-                target = self._current_in_pool(spell_system_states, spell_id_pool, provider.spell_id)
-                if target is not None:
-                    dependencies.append(target)
+            dependencies.extend(self._socket_parts(socket, spellbook, spell_system_states))
         return dependencies
+
+    def _socket_parts(
+            self,
+            socket: SpellSocketDescriptor,
+            spellbook: Spellbook,
+            spell_system_states: SpellSystemStates,
+    ) -> List[Spell]:
+        """
+        Return the parts that one parameter's socket takes, as `_iter_planned_dependencies` describes.
+
+        Args:
+            socket: The parameter's socket.
+            spellbook: The compiling Book.
+            spell_system_states: The frame's SpellIndex state registry.
+
+        Returns:
+            List[Spell]: The current versions the Book's pool holds.
+        """
+        spell_id_pool = spellbook._spell_id_pool
+        parts: List[Spell] = []
+        for target_spell_id in socket.target_spell_ids:
+            target = self._current_in_pool(spell_system_states, spell_id_pool, target_spell_id)
+            if target is not None:
+                parts.append(target)
+        contract_key = socket.contract_key
+        if socket.socket_kind is not SocketKind.SPELL_CONTRACT or contract_key is None:
+            return parts
+        for conduit_id, lookup_map in list(spellbook._lookup_contracted_spells.items()):
+            spell_index = lookup_map.get(contract_key)
+            if spell_index is None:
+                continue
+            contracted_map = spellbook._contracted_spells.get(conduit_id)
+            if contracted_map is None:
+                continue
+            provider = contracted_map.get(spell_index)
+            if provider is None:
+                continue
+            target = self._current_in_pool(spell_system_states, spell_id_pool, provider.spell_id)
+            if target is not None:
+                parts.append(target)
+        return parts
+
+    def _unheld_parts(self, spell: Spell, holder: Spellbook,
+                      skip_stored: bool = False) -> Dict[str, List[Spell]]:
+        """
+        Name, for each parameter of a borrowed class, the parts under it that the borrowing Book doesn't hold
+        (GitHub #602).
+
+        Contract:
+            - A part is a planned dependency at any depth, as its owner's Book takes it.
+            - Reads topology and the two Books' pools; changes nothing.
+
+        Args:
+            spell: The borrowed class.
+            holder: The borrowing Book.
+            skip_stored: True to leave out what lies under a held part whose object this scope is handed, because a
+                meld builds neither it nor its own parts.
+
+        Returns:
+            Dict[str, List[Spell]]: Parameter name to the missing parts under it; empty when none is missing.
+
+        Raises:
+            RuntimeError: When a part's topology can't be resolved through its owner's Book.
+
+        Threading:
+            Holds no lock while walking; a topology read takes the registry lock for the read only.
+        """
+        owner_book = spell._spellbook
+        states = spell._spell_system_states
+        unheld: Dict[str, List[Spell]] = {}
+        topology = states.get_local_topology_by_id(spell.spell_id)
+        if topology is None or owner_book is None:
+            return unheld
+        for socket in topology.sockets:
+            pending = self._socket_parts(socket, owner_book, states)
+            seen: Set[str] = set()
+            while pending:
+                part = pending.pop()
+                if part.spell_id in seen:
+                    continue
+                seen.add(part.spell_id)
+                if part.spell_id not in holder._spell_id_pool:
+                    unheld.setdefault(socket.param_name, []).append(part)
+                elif skip_stored and self._hands_out_stored_object(part):
+                    continue
+                pending.extend(self._iter_planned_dependencies(part, owner_book, states))
+        return unheld
+
+    def _hands_out_stored_object(self, spell: Spell) -> bool:
+        """
+        Say whether a meld of the spell from this scope hands out an object that exists already, building nothing.
+
+        Contract:
+            - Never for `many` or a managed quantity, which may build at any meld.
+            - Otherwise what the live-creation probe finds in the store that the meld would read.
+            - Creates nothing.
+
+        Args:
+            spell: The spell, melded or taken as a part.
+
+        Returns:
+            bool: True when the object is there.
+
+        Raises:
+            RuntimeError: As `_describe_spell_live_creation_status` raises.
+        """
+        existence = spell.existence
+        if existence is Existence.many or existence is Existence.managed_spell_quantity:
+            return False
+        return bool(self._describe_spell_live_creation_status(spell)["is_live"])
+
+    def _missing_part_findings(self, spell: Spell, unheld: Dict[str, List[Spell]]) -> List[SystemDiagnostic]:
+        """
+        Build the reasons that refuse a borrowed class for the parts its borrower lacks, one for each parameter.
+
+        Args:
+            spell: The borrowed class.
+            unheld: Parameter name to the missing parts, as `_unheld_parts` returns them.
+
+        Returns:
+            List[SystemDiagnostic]: ERROR findings with the code of a visibility gap, filed under the class.
+        """
+        return [
+            SystemDiagnostic(
+                code="visibility_gap_dependency_filtered",
+                message=(
+                    f"Spell '{spell.spell_name}' parameter '{param_name}' is built with "
+                    f"{', '.join(sorted({part.spell_name for part in parts}))}, which is not visible to this "
+                    f"Spellbook: borrow it (add_spell_to_contract) or its index (add_index_to_contract), "
+                    f"or pass '{param_name}' by name."
+                ),
+                severity=SystemDiagnosticSeverity.ERROR,
+                spell_id=spell.spell_id,
+                root_id=None,
+                source="BorrowedPartsGuard",
+                details={"param_name": param_name,
+                         "missing_dependency_ids": sorted(part.spell_id for part in parts)},
+            )
+            for param_name, parts in unheld.items()
+        ]
+
+    def _allowed_without_parts(self, spell: Spell, override_map: Optional[Dict[str, Any]]) -> bool:
+        """
+        Decide a meld of a borrowed class whose parts this Book may not all hold: it builds only with parts it holds
+        (GitHub #602).
+
+        Contract:
+            - Every part held: there is nothing to decide, and False, so the caller's own refusal stands.
+            - A part missing: True when the meld builds nothing with it, because the class's object is handed out as it
+              is (#588), or a held part's object covers it, or every parameter it lies under is passed by name.
+              Otherwise the meld is refused.
+
+        Args:
+            spell: The borrowed class.
+            override_map: The meld's overrides by parameter name, or None.
+
+        Returns:
+            bool: True when the meld may go on although a part is missing.
+
+        Raises:
+            SpellbookValidationError: When the meld would build with a part this Book doesn't hold, naming each.
+
+        Threading:
+            The caller may hold the spell's window and lock; only topology and the scope's stores are read.
+        """
+        if not self._unheld_parts(spell, self._spellbook):
+            return False
+        if self._hands_out_stored_object(spell):
+            return True
+        needed = self._unheld_parts(spell, self._spellbook, skip_stored=True)
+        if needed.keys() <= (override_map.keys() if override_map is not None else set()):
+            return True
+        raise SpellbookValidationError([spell], system_diagnostics=self._missing_part_findings(spell, needed))
+
+    def _refuse_reached_without_parts(self, conduit_id: str, spell: Spell) -> None:
+        """
+        After a target pass, refuse for this conduit every borrowed class it reached that lacks a part here
+        (GitHub #602).
+
+        Contract:
+            - A Book that has borrowed nothing holds all it has, so nothing is walked.
+            - The pass's target and everything it is planned on, each class read through its own Book.
+            - A pass in this Book takes a missing `SpellContract` provider as a missing input, and so marks a
+              borrowed class valid; that class's own plan builds it with the provider that its owner holds.
+
+        Args:
+            conduit_id: The conduit whose verdicts the pass wrote.
+            spell: The pass's target.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: When a part's topology can't be resolved through its owner's Book.
+
+        Threading:
+            The caller holds the target's window and lock; only topology and pools are read.
+        """
+        if not self._spellbook._contracted_spells:
+            return
+        states = spell._spell_system_states
+        pending: List[Spell] = [spell]
+        seen: Set[str] = set()
+        while pending:
+            current = pending.pop()
+            book = current._spellbook
+            if current.spell_id in seen or book is None:
+                continue
+            seen.add(current.spell_id)
+            if (book is not self._spellbook and current.spell_id in self._spellbook._spell_id_pool
+                    and self._unheld_parts(current, self._spellbook)):
+                self._refuse_borrowed_verdict(conduit_id, current)
+            pending.extend(self._iter_planned_dependencies(current, book, states))
+
+    def _refuse_borrowed_verdict(self, conduit_id: str, spell: Spell) -> None:
+        """
+        Mark a borrowed class as refused for this conduit, which lacks one of its parts, so that its melds come back
+        to the gate (GitHub #602).
+
+        Args:
+            conduit_id: The conduit whose verdicts are written.
+            spell: The borrowed class.
+
+        Returns:
+            None.
+        """
+        states = spell._spell_system_states
+        states.bulk_set_conduit_spell_validity(
+            conduit_id, {spell.spell_id: SpellValidity.invalid},
+            change_reason=SpellStateChangeReason.validation_failed,
+        )
+        states.bulk_set_conduit_root_validity(
+            conduit_id, {spell.spell_id: SpellValidity.invalid},
+            change_reason=SpellStateChangeReason.validation_failed,
+        )
 
     @staticmethod
     def _current_in_pool(
@@ -83649,6 +84031,7 @@ class Meld(Cleanable, ABC):
         """
         try:
             spellbook._run_resolution_phases_for_target_spell(conduit_id, spell)
+            self._refuse_reached_without_parts(conduit_id, spell)
         except SpellbookValidationError as error:
             report = self._report_broken_spell(
                 spell,
@@ -85079,7 +85462,7 @@ END FILE: src/melder/aether/conduit/meld/meld.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/meld/spellspace_meld.py
-CONTENT SHA256: ec9144fd6f921c4f892eb7b0cd783b1d3f592c27e1ece3d57b2b541dc6791aad
+CONTENT SHA256: dceb4afe932057a0576c1a23606d72dab43c85f84121298830911fc2533e8630
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Optional, Dict, Any, Callable, ClassVar, Union
@@ -85607,7 +85990,7 @@ class SpellSpaceMeld(Meld):
 
         # 3) SpellSystemState / SpellValidity gate + lazy revalidation.
         if self._spellbook._spellbook_validation_required:
-            self._ensure_lineage_resolvable(target_spell)
+            self._ensure_lineage_resolvable(target_spell, override_map)
         if target_spell.resolution_required:
             self._ensure_runtime_resolution_ready(target_spell)
 

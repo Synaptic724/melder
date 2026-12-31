@@ -4,6 +4,8 @@ Component tests - a borrowed spell that waits for its check is checked against i
 A spell bound before its owner had a dependency is checked again at its first meld. That check read the Book of the
 conduit that melds, so a borrower melding first rebuilt the one shared spell without the dependency: the borrower
 failed, and the owner failed from then on as well.
+
+Since #602 a borrower builds the spell only with a part it holds itself, and asking first without it breaks nothing.
 """
 import threading
 from typing import Dict, Iterator, List, Protocol
@@ -11,6 +13,7 @@ from typing import Dict, Iterator, List, Protocol
 import pytest
 
 from melder.aether.conduit.conduit import Conduit
+from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
 from melder.utilities.custom_exceptions.unresolved_input_error import UnresolvedInputError
 from tests._linked_roots_support import new_book, spell_id_of
 from tests._threads_beside_changes_support import reset_aether
@@ -105,12 +108,34 @@ def _lent_before_the_part(how: str, existence: str) -> Dict[str, Conduit]:
     return world
 
 
+def _lend_the_part_too(world: Dict[str, Conduit], how: str) -> None:
+    """Lend `Press`'s part to the borrower as well, from whoever holds it (#602)."""
+    if how == "borrowed":
+        world["borrower"].link(world["parts"])
+        _borrow(world, "borrower", "parts", "Part")
+    else:
+        _borrow(world, "borrower", "machines", "Part")
+
+
+def _meld_through(root: Conduit, door: str) -> object:
+    """Meld `Press` through a lesser conduit or a spell space of `root`."""
+    if door == "lesser conduit":
+        return root.create_lesser_conduit().meld(spell=Press)
+    with root.enter_spellspace() as space:
+        return space.meld(spell=Press)
+
+
 @pytest.mark.parametrize("first", ["borrower", "machines"], ids=["borrower first", "owner first"])
 @pytest.mark.parametrize("existence", ["unique", "many", "unique_per_conduit"])
 @pytest.mark.parametrize("how", ["borrowed", "late bound"])
 def test_whoever_melds_first_both_get_the_owners_part(how: str, existence: str, first: str) -> None:
     """The one spell is checked against its owner's Book, so both can build it, in either order."""
     world = _lent_before_the_part(how, existence)
+    if first == "borrower":
+        # Asked first without the part, the borrower is refused, and the owner's spell stays whole.
+        with pytest.raises(SpellbookValidationError, match="not visible"):
+            world["borrower"].meld(spell=Press)
+    _lend_the_part_too(world, how)
     second = "machines" if first == "borrower" else "borrower"
 
     one = world[first].meld(spell=Press)
@@ -122,14 +147,13 @@ def test_whoever_melds_first_both_get_the_owners_part(how: str, existence: str, 
 
 @pytest.mark.parametrize("door", ["lesser conduit", "spell space"])
 def test_a_borrowers_child_or_space_melding_first_breaks_nothing(door: str) -> None:
-    """They meld through the borrower's Book, which lacks the part."""
+    """They meld through the borrower's Book, which is refused while it lacks the part and leaves the owner's spell."""
     world = _lent_before_the_part("borrowed", "unique")
+    with pytest.raises(SpellbookValidationError, match="not visible"):
+        _meld_through(world["borrower"], door)
+    _lend_the_part_too(world, "borrowed")
 
-    if door == "lesser conduit":
-        made = world["borrower"].create_lesser_conduit(name="bench").meld(spell=Press)
-    else:
-        with world["borrower"].enter_spellspace() as space:
-            made = space.meld(spell=Press)
+    made = _meld_through(world["borrower"], door)
 
     assert world["machines"].meld(spell=Press) is made
 
@@ -141,6 +165,7 @@ def test_a_spell_its_owner_cannot_build_yet_says_so_to_both_and_is_not_broken() 
     world["machines"].bind(spell=Saw, existence="unique", permissions="create")
     _borrow(world, "borrower", "machines", "Saw")
     _borrow(world, "machines", "parts", "Part")
+    _lend_the_part_too(world, "borrowed")
 
     for name in ("borrower", "machines", "borrower"):
         with pytest.raises(UnresolvedInputError, match="gear"):
@@ -179,6 +204,7 @@ def test_a_borrower_melds_while_the_owner_changes_its_book() -> None:
         others.append(type("Other{0}".format(index), (), {"__module__": __name__}))
         parts.bind(spell=others[index], existence="unique", permissions="create")
     _borrow(world, "machines", "parts", "Part")
+    _lend_the_part_too(world, "borrowed")
     started = threading.Barrier(2)
     melded = threading.Event()
     failures: List[BaseException] = []

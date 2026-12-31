@@ -18,6 +18,7 @@ from melder.aether.conduit.conduit import Conduit
 from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
 from melder.aether.spellbook.spellbook import Spellbook
 from melder.utilities.custom_exceptions.meld_execution_error import MeldExecutionError
+from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
 from tests._linked_roots_support import pull, spell_id_of
 from tests._open_contracts_support import Chain, Handed, refused, thing_of
 from tests._threads_beside_changes_support import Threads, new_book, reset_aether, wait_until
@@ -429,7 +430,10 @@ def test_a_class_above_a_borrowed_one_asks_its_own_spellbook(lent: tuple) -> Non
 
 
 def test_a_borrowed_class_that_is_melded_by_itself_asks_the_spellbook_that_owns_it() -> None:
-    """It has one plan for everybody. So the owner's provider counts for it, and the borrower's doesn't."""
+    """
+    It has one plan for everybody. So the owner's provider counts for it, and the borrower's doesn't. The borrower
+    builds it once it holds that provider too (GitHub #602).
+    """
     chain = Chain("by-itself")
     roots = borrowing(chain, "ByContract")
     owner, borrower = roots["owner"], roots["borrower"]
@@ -440,8 +444,12 @@ def test_a_borrowed_class_that_is_melded_by_itself_asks_the_spellbook_that_owns_
     chain.open_again(borrower, lender)
     pull(owner, lender, "Thing")
 
-    assert isinstance(thing_of(borrower.meld("ByContract")), chain.classes["Thing"])
     refused(lambda: borrower.meld("Top"))
+    with pytest.raises(SpellbookValidationError, match="not visible"):
+        borrower.meld("ByContract")
+    pull(borrower, lender, "Thing")
+
+    assert isinstance(thing_of(borrower.meld("ByContract")), chain.classes["Thing"])
 
 
 def test_a_borrowers_provider_leaves_the_owners_plans_alone() -> None:

@@ -1,4 +1,4 @@
-# Melder 0.2.8400
+# Melder 0.2.8401
 
 **Unreleased**
 
@@ -1323,8 +1323,34 @@ A conduit that had borrowed a class and never melded it took the checking path o
 about four times slower, until the borrowed class was melded or `validate_resolution()` ran. A borrowed class is now
 checked for the borrower as soon as the borrow, the cluster share, the lender's notch or the lender's late bind brings
 it, as its first meld would check it, so melds keep their speed (GitHub issue #592). Borrowing costs about 1.5
-milliseconds a class for that. A borrowed class that is built with a part the borrower doesn't hold, or that still
-waits to be compiled, as after a load or a notch with `validate=False`, is checked at its first meld, as before.
+milliseconds a class for that. A borrowed class that still waits to be compiled, as after a load or a notch with
+`validate=False`, is checked at its first meld, as before; so is one built with a part the borrower doesn't hold,
+which that meld now refuses (GitHub issue #602).
+
+## A borrower builds only with parts it holds (GitHub issue #602)
+
+A plain borrow took a class alone, and its meld built it with the lender's parts, also with one that the lender binds
+with `block`: the borrower couldn't meld that part, and got it inside the class that takes it.
+
+- **Breaking change:** `add_spell_to_contract` and `add_spells_to_contract` borrow a class's parts with it, and
+  `add_index_to_contract` borrows those of the index's active version; it takes `link_dependencies` now. A part that
+  is blocked, or can't be lent, refuses the borrow. A part the borrower holds already stays as it is, whatever its
+  permission. `link_dependencies=True` also refuses one held with another permission, and `False` borrows the class or
+  the index alone.
+- **Breaking change:** a meld of a borrowed class is refused, naming the part, while the borrower doesn't hold a part
+  that it would be built with: one that the lender bound or borrowed after the borrow, an item added to a list that the
+  class takes, a provider that the lender holds for a `SpellContract`, or a version that the lender notched in.
+  Borrow the part by its id (`add_spell_to_contract`) or its index (`add_index_to_contract`), or pass the parameter by
+  name. A borrow by id is that one version: to follow a part's notches, borrow its index. Until now such a meld built
+  with the lender's part (GitHub issue #580), while `validate_resolution()` reported it (GitHub issue #600).
+- A cluster told to share without dependencies, with `set_auto_link_dependencies(False)`, gives a member the class
+  alone, so its meld is refused until it holds the parts.
+- Giving a borrowed class or index back leaves the parts borrowed, as it did for a borrow that brought them before.
+  `remove_root_from_contracts(root_spell_id=...)` gives the class and its parts back together.
+- What a meld hands out without building is handed out as before: an object that exists already, and whatever is built
+  on it.
+- A borrower's `validate_resolution()` that refused a borrowed class left the lender and every other borrower unable to
+  meld it, with a `RuntimeError` about its creation context. It now refuses the borrower alone.
 
 ## Packaging and documentation
 
@@ -1457,4 +1483,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy` and `ValidateTransactionStrategy`
 joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8400.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8401.

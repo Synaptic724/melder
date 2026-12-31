@@ -523,7 +523,7 @@ class SpellSpaceMeld(Meld):
 
         # 3) SpellSystemState / SpellValidity gate + lazy revalidation.
         if self._spellbook._spellbook_validation_required:
-            self._ensure_lineage_resolvable(target_spell)
+            self._ensure_lineage_resolvable(target_spell, override_map)
         if target_spell.resolution_required:
             self._ensure_runtime_resolution_ready(target_spell)
 

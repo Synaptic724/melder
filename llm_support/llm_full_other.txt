@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 76769da1204ad25e9df561df41f8646bec02c4ddcbd874fa5273dba8c27c0155
+SOURCE FINGERPRINT: 65d0356e44f2948bb6043bda9061c21fbd6ea8b54a54ccb2ee371ef877c91e92
 FILE COUNT: 447
 
 ================================================================================
@@ -72301,7 +72301,7 @@ END FILE: docs/advanced/checkpoints.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/advanced/clusters.md
-CONTENT SHA256: 82502667bbb1169630eda4d06ff307dd0b398e9834cc9212ada03d3eee6a38b3
+CONTENT SHA256: 23706f1b42b89c8ea4e1cc1105ce2142e2fb015d5be9420c7d8038dd2b891549
 SOURCE ENCODING: utf-8
 ================================================================================
 # Share one instance across a cluster
@@ -72354,6 +72354,13 @@ What you linked or borrowed by hand stays yours.
   `unique_per_conduit_cluster` is one for the cluster, served by its elected leader.
 - A saved world keeps the cluster's kind and links, and a load makes no link that the saved world didn't have.
 
+## Be in more than one cluster
+
+A conduit can be in several clusters, at most one of which has a leader; the others share
+their spells on top of it. A join that would give a conduit a second cluster with a leader
+is refused and says which one to leave first, and so is an election while a member is in
+another cluster with a leader.
+
 ## Leave a cluster, or delete it
 
 `remove_conduit_from_cluster` takes one conduit out, and `delete_cluster` ends the
@@ -72368,14 +72375,13 @@ aren't handed out again. The conduit's own objects aren't closed, but a deleted 
 closes its shared objects, so a kept object can hold a closed one. See
 [what a borrower keeps when a loan ends](../intermediate/ownership.md#what-a-borrower-keeps-when-a-loan-ends).
 
-A leave also cuts the links between the conduit and the others in the cluster, unless
-something else is lent over them. Link them again before the conduit comes back,
-otherwise it's served nothing. A cluster that shares everything ends only the links
-that it made itself, and links again when a conduit joins again.
+A leave doesn't cut a link that you made with `link()`: it stays until you call
+`sever_link()`. A link that a cluster made, or that only a borrow with its dependencies
+made, goes once nothing is on it and no cluster has both its ends. A cluster that shares
+everything links again when a conduit joins again.
 
-When the cluster is deleted, the links between its conduits stay, except those that a
-cluster that shares everything made. So they can make another cluster at once. What
-you've lent yourself stays in both cases.
+When the cluster is deleted, the same rule applies, so the conduits can make another
+cluster at once. What you've lent yourself stays.
 
 A join, leave, election, unelection or refresh that meets the deletion of its
 cluster is refused with a `RuntimeError` and changes nothing; one that started
@@ -72550,7 +72556,7 @@ END FILE: docs/advanced/overrides.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/advanced/policies.md
-CONTENT SHA256: 71c5bd4caefe6434842fa9a69237113920f82bb485e60ff3481b6d3c049a5dc7
+CONTENT SHA256: 1f6dd959ea283ae2b44fbed4f154b2005f78e1169bdf01bfdeb78a734ea12633
 SOURCE ENCODING: utf-8
 ================================================================================
 # Read ward policy before changing it
@@ -72584,10 +72590,11 @@ conduit must be normal, and `block_all` is refused while the conduit has a link
 or is in a cluster. A policy change does not silently tear down existing
 relationships. `whitelist_all` only opens more, so it can be set at any time.
 
-Read the current relationships, end the contracts deliberately if that is the
-intended application operation, leave the cluster, then apply the policy. Use
-the existing [severing guide](../intermediate/ownership.md) for the
-relationship's lifecycle.
+Read the current relationships, end the contracts deliberately if that is the intended
+application operation, leave its clusters, sever the links with `sever_link()` (a link
+that you made stays also after you have given everything back), then apply the policy. Use
+the existing [severing guide](../intermediate/ownership.md) for the relationship's
+lifecycle.
 
 ## Frames that refuse contract changes
 
@@ -86087,10 +86094,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: cc4b1dfd7fb8aa2a62736efa6346b47ffe304356b32064c1a1f144f3498f5b19
+CONTENT SHA256: 28abb2993fce617a3426c0110a75e173a9063d44a61095fff6e69731911d7671
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8400
+# Melder 0.2.8401
 
 **Unreleased**
 
@@ -87415,8 +87422,34 @@ A conduit that had borrowed a class and never melded it took the checking path o
 about four times slower, until the borrowed class was melded or `validate_resolution()` ran. A borrowed class is now
 checked for the borrower as soon as the borrow, the cluster share, the lender's notch or the lender's late bind brings
 it, as its first meld would check it, so melds keep their speed (GitHub issue #592). Borrowing costs about 1.5
-milliseconds a class for that. A borrowed class that is built with a part the borrower doesn't hold, or that still
-waits to be compiled, as after a load or a notch with `validate=False`, is checked at its first meld, as before.
+milliseconds a class for that. A borrowed class that still waits to be compiled, as after a load or a notch with
+`validate=False`, is checked at its first meld, as before; so is one built with a part the borrower doesn't hold,
+which that meld now refuses (GitHub issue #602).
+
+## A borrower builds only with parts it holds (GitHub issue #602)
+
+A plain borrow took a class alone, and its meld built it with the lender's parts, also with one that the lender binds
+with `block`: the borrower couldn't meld that part, and got it inside the class that takes it.
+
+- **Breaking change:** `add_spell_to_contract` and `add_spells_to_contract` borrow a class's parts with it, and
+  `add_index_to_contract` borrows those of the index's active version; it takes `link_dependencies` now. A part that
+  is blocked, or can't be lent, refuses the borrow. A part the borrower holds already stays as it is, whatever its
+  permission. `link_dependencies=True` also refuses one held with another permission, and `False` borrows the class or
+  the index alone.
+- **Breaking change:** a meld of a borrowed class is refused, naming the part, while the borrower doesn't hold a part
+  that it would be built with: one that the lender bound or borrowed after the borrow, an item added to a list that the
+  class takes, a provider that the lender holds for a `SpellContract`, or a version that the lender notched in.
+  Borrow the part by its id (`add_spell_to_contract`) or its index (`add_index_to_contract`), or pass the parameter by
+  name. A borrow by id is that one version: to follow a part's notches, borrow its index. Until now such a meld built
+  with the lender's part (GitHub issue #580), while `validate_resolution()` reported it (GitHub issue #600).
+- A cluster told to share without dependencies, with `set_auto_link_dependencies(False)`, gives a member the class
+  alone, so its meld is refused until it holds the parts.
+- Giving a borrowed class or index back leaves the parts borrowed, as it did for a borrow that brought them before.
+  `remove_root_from_contracts(root_spell_id=...)` gives the class and its parts back together.
+- What a meld hands out without building is handed out as before: an object that exists already, and whatever is built
+  on it.
+- A borrower's `validate_resolution()` that refused a borrowed class left the lender and every other borrower unable to
+  meld it, with a `RuntimeError` about its creation context. It now refuses the borrower alone.
 
 ## Packaging and documentation
 
@@ -87549,7 +87582,7 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy` and `ValidateTransactionStrategy`
 joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8400.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8401.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

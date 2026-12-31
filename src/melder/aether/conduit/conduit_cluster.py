@@ -1732,7 +1732,7 @@ class ConduitCluster(Cleanable):
                             aetheric_frame=self._aetheric_frame_name,
                             reason=DetailReason.manual,
                             root_spell_id=spell.spell_id,
-                            link_dependencies=False,
+                            link_dependencies=None,
                         )
                 except Exception:
                     continue

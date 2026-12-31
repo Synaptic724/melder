@@ -2110,7 +2110,7 @@ class ConduitWard(Cleanable):
             aetheric_frame: str = "default",
             reason: DetailReason = DetailReason.manual,
             root_spell_id: Optional[str] = None,
-            link_dependencies: bool = False,
+            link_dependencies: Optional[bool] = False,
             moving: bool = False,
     ) -> Optional[bool]:
         """
@@ -2144,7 +2144,9 @@ class ConduitWard(Cleanable):
             aetheric_frame (str): The Aetheric Frame to resolve entities in.
             reason (DetailReason): Why the spell is shared; it stands in the contract entry.
             root_spell_id (str, optional): The root that the share belongs to. The spell itself, when left out.
-            link_dependencies (bool): Also contract everything that the spell depends on.
+            link_dependencies (Optional[bool]): True also contracts everything that the spell depends on, and refuses
+                a dependency held with another permission. None does the same, and keeps such a one as it is (the
+                public calls' default, GitHub #602). False contracts the spell alone.
             moving (bool): A transfer is carrying a loan over, so a block holds its copy back instead of refusing it.
 
         Returns:
@@ -2236,7 +2238,7 @@ class ConduitWard(Cleanable):
             check_contracted=True,
         )
 
-        if link_dependencies:
+        if link_dependencies is not False:
             self._preflight_contract_dependency_collisions(
                 root_spell=spell,
                 root_spell_id=source_root_id,
@@ -2314,7 +2316,7 @@ class ConduitWard(Cleanable):
             system_groups=self._log_sysgroups,
         )
 
-        if link_dependencies:
+        if link_dependencies is not False:
             try:
                 self._link_spell_dependencies(
                     root_spell=spell,
@@ -2322,6 +2324,7 @@ class ConduitWard(Cleanable):
                     requested_permissions=permissions_enum,
                     added_shares=added_shares,
                     aetheric_frame=aetheric_frame,
+                    keep_held=link_dependencies is None,
                 )
             except Exception as e:
                 try:
@@ -2366,6 +2369,7 @@ class ConduitWard(Cleanable):
             moving: bool = False,
             lower_allowed: bool = False,
             sources: Optional[Set[str]] = None,
+            link_dependencies: Optional[bool] = False,
     ) -> bool:
         """
         Internal
@@ -2394,6 +2398,10 @@ class ConduitWard(Cleanable):
 
         Returns:
             bool: True on success.
+
+        Unless `link_dependencies` is False, the parts of the version that the index has active are borrowed first, so
+        a part that can't be lent refuses the link (GitHub #602); None and True as for `_add_spell_to_contract`. The
+        internal callers (moves, a saved world's replay) lend exactly what they name.
 
         Raises:
             RuntimeError: If no contract exists with the conduit, the index is not an
@@ -2439,6 +2447,12 @@ class ConduitWard(Cleanable):
             )
         if not moving:
             self._check_spell_if_eligible(active_spell, conduit, permissions_enum)
+
+        if link_dependencies is not False:
+            # The parts first, so that one that can't be lent refuses before anything of the index is (#602).
+            self._pull_index_parts(
+                index, conduit, permissions_enum, lower_allowed, link_dependencies is None, aetheric_frame,
+            )
 
         added_new = False
         with contract._lock:
@@ -2500,6 +2514,58 @@ class ConduitWard(Cleanable):
             if granted is not None:
                 self._contract_member_spell(contract, owner_ward, member_spell, granted, reason)
         return True
+
+    def _pull_index_parts(self, index: SpellIndex, conduit: Conduit, permissions: Permissions, lower_allowed: bool,
+                          keep_held: bool, aetheric_frame: str) -> None:
+        """
+        Internal
+
+        Borrow the parts of the version that an index has active, before the index link is made (GitHub #602).
+
+        Contract:
+            - The active version's alone: it is what the borrower builds. A notch brings the new version and not its
+              parts, so what a version the lender has left needs refuses nothing.
+            - Each part is tagged with that version's spell_id, as a hand pull tags it.
+            - A failure takes back what this call added, and nothing else.
+
+        Args:
+            index: The owner's SpellIndex.
+            conduit: The owner's conduit.
+            permissions: The permission the index link asks for.
+            lower_allowed: Whether the version may be granted a lower permission.
+            keep_held: Whether a part that is contracted already keeps its permission.
+            aetheric_frame: The Aetheric Frame to resolve entities in.
+
+        Raises:
+            RuntimeError: As `_link_spell_dependencies` raises: a part without an owner, not eligible, or that can't
+                be lent.
+
+        Threading:
+            The caller holds the link window over both conduits.
+        """
+        member_id = index.selected_spell_id
+        member_spell = None if member_id is None else conduit._spellbook._get_owned_spell(member_id)
+        if member_spell is None:
+            return
+        granted = conduit._conduit_ward._permission_for_version(
+            member_spell, permissions, lower_allowed=lower_allowed, ignore_block=False,
+        )
+        if granted is None:
+            return
+        links_before = set(self._contracts)
+        added_shares: set[tuple[str, str]] = set()
+        pulled = False
+        try:
+            self._link_spell_dependencies(
+                root_spell=member_spell, root_spell_id=member_id, requested_permissions=granted,
+                added_shares=added_shares, aetheric_frame=aetheric_frame, keep_held=keep_held,
+            )
+            pulled = True
+        finally:
+            if not pulled:
+                self._remove_root_from_contracts(
+                    root_spell_id=member_id, only_shares=added_shares, links_before=links_before,
+                )
 
     def _remove_index_from_contract(
             self,
@@ -4651,6 +4717,7 @@ class ConduitWard(Cleanable):
             requested_permissions: Permissions,
             added_shares: set[tuple[str, str]],
             aetheric_frame: str = "default",
+            keep_held: bool = False,
     ) -> None:
         """
         Internal
@@ -4670,6 +4737,8 @@ class ConduitWard(Cleanable):
                 Gets the contract's id and the spell_id of each share that this call adds, also when it raises
                 later. So the caller can take them back.
             aetheric_frame (str): The Aetheric Frame to resolve entities in.
+            keep_held (bool): A dependency that is contracted already keeps its permission and only gains this
+                root (GitHub #602). False refuses one that is held with another permission.
 
         Raises:
             RuntimeError: When a dependency has no owner, isn't eligible, or can't be shared. A share that the
@@ -4742,6 +4811,12 @@ class ConduitWard(Cleanable):
             if requested_permissions == Permissions.read or dep_permissions == Permissions.read:
                 dep_permissions = Permissions.read
 
+            if keep_held:
+                # What the borrower holds already is enough to build with, and its loan keeps its permission (#602).
+                with contract._lock:
+                    held = contract._get_detail_map(owner_conduit._conduit_ward).get(dep_spell.spell_id)
+                if held is not None:
+                    dep_permissions = held.permissions
             self._check_spell_if_eligible(dep_spell, owner_conduit, dep_permissions)
 
             detail = self._create_detail(
@@ -4979,7 +5054,8 @@ class ConduitWard(Cleanable):
     def _add_spells_to_contract(self, *, spell_ids: Optional[list[str]] = None, conduit: Optional[Conduit] = None,
                                 conduit_id: Optional[str] = None, permissions: str = "create",
                                 aetheric_frame: str = "default", reason: DetailReason = DetailReason.manual,
-                                link_dependencies: bool = False) -> dict[str, Union[list[str], dict[str, str]]]:
+                                link_dependencies: Optional[bool] = False,
+                                ) -> dict[str, Union[list[str], dict[str, str]]]:
         """
         Internal
 

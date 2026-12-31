@@ -419,7 +419,7 @@ def test_541_a_borrower_class_works_once_what_the_borrowed_class_lacked_is_lent(
     lender_root = lender.conjure(name="change-541-lender")
     root = borrower.conjure(name="change-541-borrower")
     root.link(lender_root)
-    root.add_spell_to_contract(spell_id=mid, conduit=lender_root)
+    root.add_spell_to_contract(spell_id=mid, conduit=lender_root, link_dependencies=False)
     _bind_refused(root, App)
     _given(str(_melded(root, App)).startswith("raises"), True, "App before Part is lent")
     root.add_spell_to_contract(spell_id=part, conduit=lender_root)

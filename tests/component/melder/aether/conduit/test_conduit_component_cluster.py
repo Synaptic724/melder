@@ -436,7 +436,7 @@ def test_component_cluster_remove_and_strip_spell_uses_real_spell() -> None:
             "aetheric_frame": "frame-1",
             "reason": DetailReason.manual,
             "root_spell_id": spell.spell_id,
-            "link_dependencies": False,
+            "link_dependencies": None,
         }
     ]
 
