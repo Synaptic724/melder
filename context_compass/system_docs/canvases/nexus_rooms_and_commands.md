@@ -3,7 +3,10 @@
 
 # Canvas: Nexus rooms: the Rift and its room
 
-**Signed off:** Not yet. This is a draft.
+**Signed off:** By the owner, 2026-12-31, by voice (#450): the sheet as it stood at commit 52f60a7fc.
+
+**Out of date since:** #594 (0.2.8396) made a room live. What this sheet says about a room that waits for a
+refresh is no longer so, and is still to be corrected.
 
 The 19 modules and 21 classes of story #450 that aren't the command system, as they are today, at source 0.2.8394.
 The command system's classes stand in `nexus_commands.md`. A canvas says what an object does, why it was built like

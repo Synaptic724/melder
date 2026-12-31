@@ -3,7 +3,7 @@
 
 # Canvas: Nexus, room code
 
-**Signed off:** Not yet. This is a draft.
+**Signed off:** By the owner, 2026-12-31, by voice (#452): the sheet as it stood at commit 52f60a7fc.
 
 The 28 modules and 28 classes of story #452, as they are today, at source 0.2.8393: everything under
 `nexus/rift/codegen_system/`. This is how a codegen room runs code that an agent wrote. A canvas says what an object

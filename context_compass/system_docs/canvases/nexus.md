@@ -3,7 +3,7 @@
 
 # Canvas: Nexus, the whole
 
-**Signed off:** Not yet. This is a draft.
+**Signed off:** By the owner, 2026-12-31, by voice (#428): the sheet as it stood at commit 52f60a7fc.
 
 How the parts of Nexus fit together, as they are today, at source 0.2.8393. Each part has, or gets, a sheet of its
 own under epic #430: core and publishing (#448), access rules (#449), rooms and commands (#450), views (#451),

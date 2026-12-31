@@ -3,7 +3,10 @@
 
 # Canvas: Nexus access rules (the ACLs)
 
-**Signed off:** Not yet. This is a draft.
+**Signed off:** By the owner, 2026-12-31, by voice (#449): the sheet as it stood at commit 52f60a7fc.
+
+**Out of date since:** #594 (0.2.8396) made a room live. What this sheet says about a room that waits for a
+refresh is no longer so, and is still to be corrected.
 
 The 46 modules and 39 classes of story #449, as they are today, at source 0.2.8394. A canvas says what an object
 does, why it was built like that, who relies on it, and what looks odd. It changes nothing. What the part has to

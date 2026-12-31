@@ -3,7 +3,7 @@
 
 # Canvas: Nexus room commands
 
-**Signed off:** Not yet. This is a draft.
+**Signed off:** By the owner, 2026-12-31, by voice (#450): the sheet as it stood at commit 52f60a7fc.
 
 The 5 modules and 5 classes of story #450 that are the command system, as they are today, at source 0.2.8393. A canvas
 says what an object does, why it was built like that, who relies on it, and what looks odd. It changes nothing. What
