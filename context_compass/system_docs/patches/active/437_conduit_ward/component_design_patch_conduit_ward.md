@@ -6,7 +6,8 @@
 - **Signed off:** 2026-12-30, #558 (D88), the line on lookups by id; #552 (D86) and #559 (D87): the lines on
   what a transfer does
   for borrowers and clusters. The rest is a draft.
-- **Worked in:** 2026-12-30, at 0.2.8380 (1d904ef0d): the line on lookups by id (D88), with its check. Before it,
+- **Worked in:** 2026-12-31, at 0.2.8402: who holds a link, a borrower's parts and what it keeps (D97 to D99).
+  2026-12-30, at 0.2.8380 (1d904ef0d): the line on lookups by id (D88), with its check. Before it,
   at 0.2.8375 (8cff9f0b9): the two lines on transfers (D86, D87). They stand in the
   design docs now, with their checks. The rest of this file is still a draft.
 - **Comes from:** Its canvas is `canvases/conduit_ward.md`, and the numbers below that begin with "canvas" are from

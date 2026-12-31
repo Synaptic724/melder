@@ -212,7 +212,7 @@ for `pool: Work.Pool`.
 12. A warm meld takes as long as in the version before.
 ### Component: ConduitWard and Contracts
 
-**Signed off:** by the owner on 2026-12-29 (#519) and 2026-12-30 (#552, #558).
+**Signed off:** by the owner on 2026-12-29 (#519), 2026-12-30 (#552, #558) and 2026-12-31 (#598, #602, #603).
 
 1. Transfer a managed spell without its objects while one is out. It's refused, and nothing has changed.
 2. Give the object back, and transfer again. It goes through.
@@ -244,6 +244,17 @@ For lookups by id, with D88:
 
 13. A borrower holds a parked version. The lookups by its id and the lists give it, and a meld of it is refused.
     Asked for a version that it doesn't hold, the lookups give nothing, not the one that it holds.
+
+For who holds a link, what a borrower holds and what it keeps, with D97 to D99:
+
+14. Link by hand, borrow one spell, give it back. The link stays; `sever_link()` severs it.
+15. Follow an index while no version of it may be lent, and give another loan on that link back. The link stays, and
+    the next lendable version arrives.
+16. Borrow a class that takes a part. It melds. With the part blocked the borrow is refused; borrowed alone
+    (`link_dependencies=False`) the meld is refused and names the part.
+17. Build something from a loan, then end the loan. What was stored is handed out, also into something new. A meld of
+    the lent spell raises. Passed as an `override`, the held object builds the new one. In a share-everything cluster
+    and for a `SpellContract` parameter this differs today (#604).
 
 
 ### Component: Creations and SpellSpace
@@ -279,16 +290,15 @@ For lookups by id, with D88:
 
 ### Component: ConduitCluster Auto-Sharing
 
-**Signed off:** by the owner on 2026-12-29 (#494) and 2026-12-30 (#527, #559, #549).
+**Signed off:** by the owner on 2026-12-29 (#494), 2026-12-30 (#527, #559, #549) and 2026-12-31 (#598).
 
 1. End a cluster with `cluster.cleanup()`. Its members meld, its name is free, and nothing is left listed.
 2. Call `delete_cluster` from inside a meld. It's refused, and the cluster is as before.
 3. Lend through a cluster, and have two members share one spell by hand. A member leaves, or the cluster is
    deleted. A meld of a shared spell, or of what it needs, raises `KeyError`. What was shared by hand still melds.
-4. Link two members by hand, so that only the cluster's loan is on the link. A leave ends the link. A deletion
-   leaves it. With something lent by hand over it, it stays in both.
-5. A member is linked by hand to a conduit outside the cluster. That link stays after a leave and a deletion. A
-   link that the cluster made itself is gone once it's empty, after either.
+4. Link two members by hand, so that only the cluster's loan is on the link. A leave and a deletion leave the link.
+5. A link that the cluster made itself is gone once nothing is on it, after either. With a loan by hand on it, it
+   stays until that loan is given back.
 6. Transfer a shared spell to another member, with and without `force_unshare`. The members meld it from the new
    owner, and the cluster lists that one as who shares it.
 7. Transfer it to a conduit outside the cluster. The members no longer have it, the old owner is off the list, and
@@ -296,6 +306,9 @@ For lookups by id, with D88:
 8. A leave, join, election or unelection beside a deletion is refused with a clear error, and changes nothing. One
    that started first finishes, and the deletion after it.
 9. Save and load a world. A cluster's loan and a dependency's loan are taken back as before the save.
+10. Join a second cluster. It's accepted, and a second one with a leader is refused. Electing a leader while a member
+    is in another cluster with a leader is refused.
+11. Leave a cluster without a leader. The object of the cluster with the leader is the same one afterward.
 
 ### Component: Aether Singleton (Global Runtime)
 

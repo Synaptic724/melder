@@ -6,7 +6,8 @@
 - **Signed off:** Not yet. This is a draft. The owner agreed to the idea on 2026-12-30 (#583), and asked that it be
   tested before it's built. Lines marked (the owner) are what the owner said; lines marked (*proposed*) are the
   architect's. Row 10 and the link rule under the table are signed off (the owner, 2026-12-31, #598).
-- **Worked in:** Nothing yet.
+- **Worked in:** 2026-12-31, at 0.2.8402: rows 1 to 6, 8 and 10 and the link rule, into the component design (D97).
+  Row 9 stands as D96. Waiting: what is kept after a share-everything leave and by a `SpellContract` (#604).
 - **Comes from:** #583.
 - **Builds on:** `518_cluster_shares_all`.
 

@@ -6,6 +6,8 @@
 - **Signed off:** The rule under "The rule", by the owner on 2026-12-31 (#598). The rest says how things are today, and
   needs no sign-off (melder_architect). It changes no code.
 - **Comes from:** #583, and point 4 of #598.
+- **Built:** the link rule (0.2.8400) and a borrower's parts (0.2.8401), worked into the component design on
+  2026-12-31 as D97 to D99. The two sections "today" below describe links before 0.2.8400. Open: #604.
 - **Checked at:** commit e1f936e84. "Run" means that a script did it. "Read" means that the code says so.
 
 ## What a link is

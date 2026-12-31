@@ -317,6 +317,8 @@ ends: what a child conduit has stored stays there, and is handed out again after
 the first lender has ended, and what the object was built on is closed. The decision says nothing about the
 borrower's own end: there, D11 counts. It says nothing either about objects that the change doesn't concern.
 
+D98 (2026-12-31) takes the place of letting go: what a conduit has in its own creations stays usable.
+
 ### D43. Whoever gets a managed object gives it back
 
 2026-10-13, epic `managed_spell_quantity`. For Creations.
@@ -334,6 +336,8 @@ has emptied, also one made by hand. A link that the cluster made itself ends onc
 deletion ends no other link. Turned down: a leave that keeps the links, so that a conduit can come back without
 linking again, which 0.2.8370 did. The price: whoever comes back links the two again first. Built in Melder
 0.2.8372.
+
+D97 (2026-12-31) takes the place of what this says about links, and D98 of letting go of what was built.
 
 ## Changing a running world
 
@@ -540,6 +544,36 @@ member's own winning over a shared one, and refusing the join. The price: a clas
 it names one. *Not built yet*, and borrow all has the same gap today.
 
 A note of 2026-12-30 (#584): it holds for every borrowed copy, also one from borrow all or a loan by hand.
+
+### D97. A link knows who holds it
+
+2026-12-31, #598 (story #583). For ConduitWard, ConduitCluster Auto-Sharing.
+
+A `link()` holds its link until `sever_link()`. Each cluster that has both its ends holds it, also before it has lent
+anything over it, and a borrow that had to make it holds it while something of it is on it. It's severed when the last
+holder lets go and nothing is on it, index links included; `sever_link()` and the end of a root sever it whoever holds
+it. Turned down: a link that ends with its last share. The price: `block_all` needs `sever_link()` first. It takes the
+place of what D85 says about links.
+
+### D98. What a conduit has in its own creations stays usable after a loan ends
+
+2026-12-31, #588, #603 and #604. For ConduitWard, Creations.
+
+A loan that ends takes the lent spell away, also as a part of something new. What the borrower built and keeps stays
+usable, in every kind of cluster and however its class took the spell. An error comes only when something new would
+have to be made from what was lent. Passing an object that is still held as an `override` is fine. Turned down: letting
+go of what was built. The price: a kept object can hold one that has been closed since. *Not built yet* in two places:
+a share-everything cluster's leave and a `SpellContract` parameter (#604).
+
+### D99. A borrower holds every part that it builds with
+
+2026-12-31, #602. For ConduitWard, Meld.
+
+A borrow brings the parts, and a `SpellContract` provider counts as one. A part that is blocked or can't be lent refuses
+the borrow, and a meld refuses a part that the borrower doesn't hold, unless the object is there already or the
+parameter is passed. Sharing stays explicit: a part held by its id stops counting when the lender notches it, and a
+shared index follows the notch. Turned down: enforcing only the block. The price: borrows and melds that went through
+before are refused now.
 
 ## Marks and checks
 
