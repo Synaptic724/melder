@@ -35,9 +35,19 @@ against the rule, and one that joins after the notch gets the new version.
 A cluster without share-everything doesn't carry a notch or a later bind of its cluster spells today (melder_1, run on
 0.2.8408).
 
-**How it's kept** (the owner's direction, 2026-12-31): copy the mechanics of borrow all. A cluster's automatic sharing
-works as borrow all does, by index or by spell id as the cluster is set, so later binds, notches and transfers reach
-the members and blocked versions don't. A cluster without share-everything does that for its cluster spells only.
+**How it's kept** (the owner's direction, 2026-12-31: copy the mechanics of borrow all, with low overhead; the
+details are melder_architect's):
+
+- A cluster without share-everything uses the same switch for each pair of members as one with it, limited to cluster
+  spells. The switch records whether it goes by index or by id (D100).
+- Changes reach members on the paths that borrow all uses: a bind, a new version, a notch, an unblock, a transfer in.
+  No new path, and nothing on the meld path.
+- Lending only its cluster spells, it also brings the parts each one needs, also a part that a new version adds (D99).
+  Sharing everything brings them anyway.
+- Cost: a spell that isn't a cluster spell is left out before any member is visited, and a Book with no such switch
+  pays nothing new.
+- A link made between two members after they joined starts no sharing until a refresh, as today (run, 2026-12-31),
+  unless the owner says otherwise.
 
 **A plain borrow** outside a cluster, handed the spell or its id, keeps that version; only a borrow by index follows
 (the owner, 2026-12-31). No change.
