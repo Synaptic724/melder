@@ -28,8 +28,8 @@ with borrower.transaction("link", conduits=[borrower, owner]):
 report = borrower.meld(Report)
 ```
 
-A part that the owner blocks, or that can't be lent, refuses the borrow, and the error names
-it. `link_dependencies` says how the parts come:
+A part that the owner blocks, or that can't be lent, refuses the borrow.
+`link_dependencies` says how the parts come:
 
 | `link_dependencies` | What the borrow does |
 | --- | --- |
