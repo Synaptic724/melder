@@ -2,13 +2,13 @@
   "corpora": {
     "other": {
       "bundle": {
-        "bytes": 3997621,
-        "lines": 86842,
+        "bytes": 3998588,
+        "lines": 86860,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "621ce739f8bb60cbc9fdfa353f4939953a59840addc2a0051f13204495ade241"
+        "sha256": "f4b90d6b7d23e849e2e7e1328fc8ee5bb9fd91f6a32a665a656f8ada5ded8d24"
       },
-      "content_bytes": 3747074,
-      "content_lines": 83244,
+      "content_bytes": 3748041,
+      "content_lines": 83262,
       "file_count": 449,
       "files": {
         ".gitattributes": {
@@ -2520,9 +2520,9 @@
           "source_encoding": "utf-8"
         },
         "new_tickets/full_lifecycle_investigation/00_EPIC_full_runtime_evolution_workspace_and_bytecode_investigation.md": {
-          "content_bytes": 34372,
-          "content_lines": 157,
-          "content_sha256": "56841878a8a8788939b05b12af93c1aaf447b20e0418aaf2a5bc11c9bc19a4e5",
+          "content_bytes": 35339,
+          "content_lines": 175,
+          "content_sha256": "54c8fb2e854f3d11a1ce02c2776c32eadebd970135f04323726829370c6b4103",
           "source_encoding": "utf-8"
         },
         "new_tickets/full_lifecycle_investigation/01_EXPLORATION_STYLE_1_greenfield_in_memory_to_project_or_formation.md": {
@@ -2710,9 +2710,9 @@
         "bytes": 75771,
         "lines": 471,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "69d446cd6f58d8e1e67683ffac5c3cb9977ddd128e3902a5666aec3c8e31a88c"
+        "sha256": "2154d3f1f2b6a78f9d9e0e829d50a9cb03eaee31ff4747ac73cf26a102982627"
       },
-      "source_fingerprint": "955625c06af850b196dd6c5537ac26ebb61df82fd7296ccdd2b897997237d26a"
+      "source_fingerprint": "d4829b8493cf39cf626f29e5a6d78fe6028bae901e8ad3b879cf8c55c14adcfc"
     },
     "src": {
       "bundle": {

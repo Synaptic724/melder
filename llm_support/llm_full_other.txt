@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 955625c06af850b196dd6c5537ac26ebb61df82fd7296ccdd2b897997237d26a
+SOURCE FINGERPRINT: d4829b8493cf39cf626f29e5a6d78fe6028bae901e8ad3b879cf8c55c14adcfc
 FILE COUNT: 449
 
 ================================================================================
@@ -80323,7 +80323,7 @@ END FILE: docs/tools/site_model.py
 ================================================================================
 ================================================================================
 BEGIN FILE: new_tickets/full_lifecycle_investigation/00_EPIC_full_runtime_evolution_workspace_and_bytecode_investigation.md
-CONTENT SHA256: 56841878a8a8788939b05b12af93c1aaf447b20e0418aaf2a5bc11c9bc19a4e5
+CONTENT SHA256: 54c8fb2e854f3d11a1ce02c2776c32eadebd970135f04323726829370c6b4103
 SOURCE ENCODING: utf-8
 ================================================================================
 # Epic: Holistic Melder Runtime Lifecycle Investigation — Scoped Modules, Module Spells & `ModuleCrystal`, Grouped Notch Transactions, Nexus Room Parity, Workspace Scan/Emit, and Pure-Bytecode Execution
@@ -80340,6 +80340,24 @@ SOURCE ENCODING: utf-8
 - Updated: 2026-11-30T01:20:00Z
 - Target Window: 2026-Q4 / 2027-Q1
 - Related Program/Initiative: End-to-End Melder Runtime & AIX Lifecycle (`Aether` + `Crystallizer` + `MutationResearch` + `Nexus` + `Workspace`) on `Python 3.14+` Free-Threading (`3.14t`)
+
+---
+
+## Goal (Mark, 2026-12-31)
+
+The point of Melder is runtime evolution: agents change a program while it runs, instead of working through files.
+
+- A user's code is brought in from its folders and kept as synthetic modules in a database (Postgres as the standard,
+  Turso as another option). The module stays the base unit.
+- The work happens at runtime, on shared live objects: when a new version is notched in, everyone who shares the object
+  gets it.
+- Before a change, an agent can see what it reaches, as a graph it queries with Cypher, with an impact map and a list of
+  targets. The point is context: read what matters instead of searching files.
+- The source stays readable in the synthetic module. At the end the result is written back to files and goes to Git as
+  a commit and a pull request.
+
+Open: how modules are bound (likely as non-resolvable entries) needs its own investigation. Agents and their
+coordination stay outside Melder (Guardrail 1).
 
 ---
 

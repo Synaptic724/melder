@@ -15,6 +15,24 @@
 
 ---
 
+## Goal (Mark, 2026-12-31)
+
+The point of Melder is runtime evolution: agents change a program while it runs, instead of working through files.
+
+- A user's code is brought in from its folders and kept as synthetic modules in a database (Postgres as the standard,
+  Turso as another option). The module stays the base unit.
+- The work happens at runtime, on shared live objects: when a new version is notched in, everyone who shares the object
+  gets it.
+- Before a change, an agent can see what it reaches, as a graph it queries with Cypher, with an impact map and a list of
+  targets. The point is context: read what matters instead of searching files.
+- The source stays readable in the synthetic module. At the end the result is written back to files and goes to Git as
+  a commit and a pull request.
+
+Open: how modules are bound (likely as non-resolvable entries) needs its own investigation. Agents and their
+coordination stay outside Melder (Guardrail 1).
+
+---
+
 ## Mandatory Operating Mandate for the Agent Reading This Epic
 
 > [!IMPORTANT]

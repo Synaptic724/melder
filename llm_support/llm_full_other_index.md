@@ -10,9 +10,9 @@ Line numbers are 1-based and inclusive.
 | bundle | llm_full_other.txt |
 | schema_version | 1.0.0 |
 | generator_sha256 | d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3 |
-| source_fingerprint | 955625c06af850b196dd6c5537ac26ebb61df82fd7296ccdd2b897997237d26a |
-| bundle_sha256 | 621ce739f8bb60cbc9fdfa353f4939953a59840addc2a0051f13204495ade241 |
-| bundle_line_count | 86842 |
+| source_fingerprint | d4829b8493cf39cf626f29e5a6d78fe6028bae901e8ad3b879cf8c55c14adcfc |
+| bundle_sha256 | f4b90d6b7d23e849e2e7e1328fc8ee5bb9fd91f6a32a665a656f8ada5ded8d24 |
+| bundle_line_count | 86860 |
 | bundle_line_ending | lf |
 | files | 449 |
 
@@ -438,34 +438,34 @@ Line numbers are 1-based and inclusive.
 | 80169-80248 | 80174-80245 | 3510 | utf-8 | 9c406c13a3d2fe9700bc9d18cd96a4ccf0c1977224e7b597a079e2f66e000050 | docs/tools/install_tectonic.py |
 | 80249-80294 | 80254-80291 | 1595 | utf-8 | 455b2395dc270ae50b546d78518a8110b4f9dc09f35bbc96a4ded2cec87464d6 | docs/tools/page_metadata.py |
 | 80295-80323 | 80300-80320 | 464 | utf-8 | 8c616af406d11267294c71aa8814e29115fa1956d3e9f8c1085b4cf42707429d | docs/tools/site_model.py |
-| 80324-80488 | 80329-80485 | 34372 | utf-8 | 56841878a8a8788939b05b12af93c1aaf447b20e0418aaf2a5bc11c9bc19a4e5 | new_tickets/full_lifecycle_investigation/00_EPIC_full_runtime_evolution_workspace_and_bytecode_investigation.md |
-| 80489-80568 | 80494-80565 | 11235 | utf-8 | 5346af6ff1a8ff6b4602ff1888b88748fedd9005bb290b42607ab59f874435f7 | new_tickets/full_lifecycle_investigation/01_EXPLORATION_STYLE_1_greenfield_in_memory_to_project_or_formation.md |
-| 80569-80672 | 80574-80669 | 10489 | utf-8 | 7baeee2142f22248db370003e7708632ad6d6bf569f661b6ba5920de9de6b5a4 | new_tickets/full_lifecycle_investigation/02_EXPLORATION_STYLE_2_existing_repo_scan_evolve_and_emit.md |
-| 80673-80755 | 80678-80752 | 9277 | utf-8 | 5c2bb5c697fd29997198f7bdaa620b00069732cb487effe92a392b3141f62391 | new_tickets/full_lifecycle_investigation/03_EXPLORATION_STYLE_3_pure_bytecode_build_run_and_hot_patch.md |
-| 80756-80864 | 80761-80861 | 12517 | utf-8 | 2707cb8829ec307b1a1cfe6e607c28586e39643051a0c71e2166515635e6ea8c | new_tickets/full_lifecycle_investigation/04_INVESTIGATION_scoped_sys_modules_and_importlib_isolation.md |
-| 80865-80988 | 80870-80985 | 16076 | utf-8 | 31cea047328e374fe3f091dc86c5fda695a1a7fcd93f708ad573dfa9ea61e1ea | new_tickets/full_lifecycle_investigation/05_INVESTIGATION_first_class_synthetic_module_spells_and_module_crystal.md |
-| 80989-81120 | 80994-81117 | 15105 | utf-8 | 22692934b1254bbbf368518c878645166167c17e5edb2ba59023a89783733738 | new_tickets/full_lifecycle_investigation/06_INVESTIGATION_grouped_notch_promotion_transactions_and_mediator_forks.md |
-| 81121-81223 | 81126-81220 | 11517 | utf-8 | 81b0562f72a56acd11741378bc0e3f109a5a3fd2d5d1a7831875badab359e2b1 | new_tickets/full_lifecycle_investigation/07_INVESTIGATION_same_module_concurrency_synthesizer_and_name_collisions.md |
-| 81224-81326 | 81229-81323 | 15779 | utf-8 | 13b7b58130f0a77842c158eda49c87433da3bde8a1a42095f67a0f2768a59a13 | new_tickets/full_lifecycle_investigation/08_INVESTIGATION_nexus_rooms_command_parity_provenance_and_libraries.md |
-| 81327-81417 | 81332-81414 | 6010 | utf-8 | 20cc67bbd2f59d471fe0d1ba11a6a9163f176f0f3f270950c0770f92b75418a1 | new_tickets/full_lifecycle_investigation/09_INVESTIGATION_rift_cleanup_vs_nexus_remove_rift_contract.md |
-| 81418-81553 | 81423-81550 | 12923 | utf-8 | f2f933632447a2b4cabc101280b82bd54c49613c06e6271e6bccb3ab6ff4cb74 | new_tickets/full_lifecycle_investigation/10_INVESTIGATION_workspace_subsystem_scanner_wiring_scaffolder_and_emitter.md |
-| 81554-81653 | 81559-81650 | 10034 | utf-8 | 02be0ba353e70358103d094009376b7716ed0d95a1c4b95efd06a5d34c37c4f0 | new_tickets/full_lifecycle_investigation/11_INVESTIGATION_bytecode_packaging_entrypoint_spec_and_debug_symbols.md |
-| 81654-81894 | 81659-81891 | 15050 | utf-8 | 441b3fba2fabffc4e9903cc32f4dee9d733ac18c81f085ff647edcdd70465dd1 | new_tickets/full_lifecycle_investigation/12_EMPIRICAL_PROBE_SUITE_python_314t_findings_and_repro_harness.md |
-| 81895-82021 | 81900-82018 | 13614 | utf-8 | b66f7567b89da9947595f52cfb612ec8f788753ea54093bc2e524f9088e3f169 | new_tickets/investigation_findings_runtime_assumptions.md |
-| 82022-82123 | 82027-82120 | 10740 | utf-8 | b1a838093e235501f35c26669ae8ad5479363c3d4c08511b79e6bd9fdea77a87 | new_tickets/investigation_first_class_module_spells_and_module_crystal.md |
-| 82124-82223 | 82129-82220 | 8751 | utf-8 | 8d19d12e906c00b602278c3afe1819de005ae359cf9609093b945b1a751ae7fc | new_tickets/investigation_grouped_notch_promotion_transactions.md |
-| 82224-82317 | 82229-82314 | 9713 | utf-8 | 05ecaa1bb4375c958f7990433c5ae3cc7a3dc6aee920616f91e6fed84ac4fdcc | new_tickets/investigation_repo_scan_emit_and_same_module_concurrency.md |
-| 82318-82420 | 82323-82417 | 7297 | utf-8 | 5a6c921c63eed3c66f459884cbe21ffdcf6f05d36a6a6efb31481d6ca13e84cb | new_tickets/investigation_rift_cleanup_vs_nexus_remove_rift.md |
-| 82421-82518 | 82426-82515 | 8711 | utf-8 | 5b7026abe0bbd57a1375424ed44b3900f57bd4d938b81436366da011e516db7f | new_tickets/investigation_scoped_sys_modules.md |
-| 82519-82619 | 82524-82616 | 6074 | utf-8 | 9648253641ec1d1f8ba2fbe8997909f7bfc48cc38537946f6272321788465b84 | pages/assets/fonts/LICENSE-lato.txt |
-| 82620-82828 | 82625-82825 | 11404 | utf-8 | 58fde637cb64b89166884b28067832233d8440e409b1666d6455c578bf135cf8 | pages/assets/fonts/LICENSE-roboto-slab.txt |
-| 82829-83086 | 82834-83083 | 8069 | utf-8 | 9148261fcef89249080fec2a5a85f03bee76b68013b29df194b88009b3c08071 | pyproject.toml |
-| 83087-83364 | 83092-83361 | 19844 | utf-8 | d4d2094cfda18c5e30c0069e012bfcb79f0ee7627c2517afdfc95d36a9dbcaf7 | release_docs/0.2.8300.md |
-| 83365-83578 | 83370-83575 | 16872 | utf-8 | 6893a75eed5a1276c7e846e3345d96f35377df628bcee1c25ac7c29b7f8de541 | release_docs/0.2.8310.md |
-| 83579-84061 | 83584-84058 | 34698 | utf-8 | 478bfd632f9bd481bfb978b260a288ff4c6de8593c2251bc5be1d59d6643610c | release_docs/0.2.8330.md |
-| 84062-85749 | 84067-85746 | 119893 | utf-8 | 2e22b8366e69115296a784d56324efd8e6b8f6c8ce1096fd5dd20713a45020e4 | release_docs/0.2.8430.md |
-| 85750-85757 | - | 0 | utf-8 | e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 | release_docs/next_version_release.md |
-| 85758-85828 | 85763-85825 | 2570 | utf-8 | fa1313e7bdf5593ff76e92896118e61d7d4d35b22d93df32e741ee187e16c558 | requirements.txt |
-| 85829-85855 | 85834-85852 | 1035 | utf-8 | f2d8050c4a7c4e4ee7cd5067e7d71636969e0387f7a8dd6b7e9c3fbbc1d5cc52 | roadmap.md |
-| 85856-86356 | 85861-86353 | 26171 | utf-8 | c88d2075a3fdea71e193bb3a1082ce0fba894e11d2259b283940453c0cc7ed23 | roadmap/melder-roadmap-expanded.md |
-| 86357-86842 | 86362-86839 | 22675 | utf-8 | 83f37b9881d1f47c25415e94e5b018b5c130677d8adc59e587456ca1d104e32f | roadmap/melder-roadmap-source-notes.md |
+| 80324-80506 | 80329-80503 | 35339 | utf-8 | 54c8fb2e854f3d11a1ce02c2776c32eadebd970135f04323726829370c6b4103 | new_tickets/full_lifecycle_investigation/00_EPIC_full_runtime_evolution_workspace_and_bytecode_investigation.md |
+| 80507-80586 | 80512-80583 | 11235 | utf-8 | 5346af6ff1a8ff6b4602ff1888b88748fedd9005bb290b42607ab59f874435f7 | new_tickets/full_lifecycle_investigation/01_EXPLORATION_STYLE_1_greenfield_in_memory_to_project_or_formation.md |
+| 80587-80690 | 80592-80687 | 10489 | utf-8 | 7baeee2142f22248db370003e7708632ad6d6bf569f661b6ba5920de9de6b5a4 | new_tickets/full_lifecycle_investigation/02_EXPLORATION_STYLE_2_existing_repo_scan_evolve_and_emit.md |
+| 80691-80773 | 80696-80770 | 9277 | utf-8 | 5c2bb5c697fd29997198f7bdaa620b00069732cb487effe92a392b3141f62391 | new_tickets/full_lifecycle_investigation/03_EXPLORATION_STYLE_3_pure_bytecode_build_run_and_hot_patch.md |
+| 80774-80882 | 80779-80879 | 12517 | utf-8 | 2707cb8829ec307b1a1cfe6e607c28586e39643051a0c71e2166515635e6ea8c | new_tickets/full_lifecycle_investigation/04_INVESTIGATION_scoped_sys_modules_and_importlib_isolation.md |
+| 80883-81006 | 80888-81003 | 16076 | utf-8 | 31cea047328e374fe3f091dc86c5fda695a1a7fcd93f708ad573dfa9ea61e1ea | new_tickets/full_lifecycle_investigation/05_INVESTIGATION_first_class_synthetic_module_spells_and_module_crystal.md |
+| 81007-81138 | 81012-81135 | 15105 | utf-8 | 22692934b1254bbbf368518c878645166167c17e5edb2ba59023a89783733738 | new_tickets/full_lifecycle_investigation/06_INVESTIGATION_grouped_notch_promotion_transactions_and_mediator_forks.md |
+| 81139-81241 | 81144-81238 | 11517 | utf-8 | 81b0562f72a56acd11741378bc0e3f109a5a3fd2d5d1a7831875badab359e2b1 | new_tickets/full_lifecycle_investigation/07_INVESTIGATION_same_module_concurrency_synthesizer_and_name_collisions.md |
+| 81242-81344 | 81247-81341 | 15779 | utf-8 | 13b7b58130f0a77842c158eda49c87433da3bde8a1a42095f67a0f2768a59a13 | new_tickets/full_lifecycle_investigation/08_INVESTIGATION_nexus_rooms_command_parity_provenance_and_libraries.md |
+| 81345-81435 | 81350-81432 | 6010 | utf-8 | 20cc67bbd2f59d471fe0d1ba11a6a9163f176f0f3f270950c0770f92b75418a1 | new_tickets/full_lifecycle_investigation/09_INVESTIGATION_rift_cleanup_vs_nexus_remove_rift_contract.md |
+| 81436-81571 | 81441-81568 | 12923 | utf-8 | f2f933632447a2b4cabc101280b82bd54c49613c06e6271e6bccb3ab6ff4cb74 | new_tickets/full_lifecycle_investigation/10_INVESTIGATION_workspace_subsystem_scanner_wiring_scaffolder_and_emitter.md |
+| 81572-81671 | 81577-81668 | 10034 | utf-8 | 02be0ba353e70358103d094009376b7716ed0d95a1c4b95efd06a5d34c37c4f0 | new_tickets/full_lifecycle_investigation/11_INVESTIGATION_bytecode_packaging_entrypoint_spec_and_debug_symbols.md |
+| 81672-81912 | 81677-81909 | 15050 | utf-8 | 441b3fba2fabffc4e9903cc32f4dee9d733ac18c81f085ff647edcdd70465dd1 | new_tickets/full_lifecycle_investigation/12_EMPIRICAL_PROBE_SUITE_python_314t_findings_and_repro_harness.md |
+| 81913-82039 | 81918-82036 | 13614 | utf-8 | b66f7567b89da9947595f52cfb612ec8f788753ea54093bc2e524f9088e3f169 | new_tickets/investigation_findings_runtime_assumptions.md |
+| 82040-82141 | 82045-82138 | 10740 | utf-8 | b1a838093e235501f35c26669ae8ad5479363c3d4c08511b79e6bd9fdea77a87 | new_tickets/investigation_first_class_module_spells_and_module_crystal.md |
+| 82142-82241 | 82147-82238 | 8751 | utf-8 | 8d19d12e906c00b602278c3afe1819de005ae359cf9609093b945b1a751ae7fc | new_tickets/investigation_grouped_notch_promotion_transactions.md |
+| 82242-82335 | 82247-82332 | 9713 | utf-8 | 05ecaa1bb4375c958f7990433c5ae3cc7a3dc6aee920616f91e6fed84ac4fdcc | new_tickets/investigation_repo_scan_emit_and_same_module_concurrency.md |
+| 82336-82438 | 82341-82435 | 7297 | utf-8 | 5a6c921c63eed3c66f459884cbe21ffdcf6f05d36a6a6efb31481d6ca13e84cb | new_tickets/investigation_rift_cleanup_vs_nexus_remove_rift.md |
+| 82439-82536 | 82444-82533 | 8711 | utf-8 | 5b7026abe0bbd57a1375424ed44b3900f57bd4d938b81436366da011e516db7f | new_tickets/investigation_scoped_sys_modules.md |
+| 82537-82637 | 82542-82634 | 6074 | utf-8 | 9648253641ec1d1f8ba2fbe8997909f7bfc48cc38537946f6272321788465b84 | pages/assets/fonts/LICENSE-lato.txt |
+| 82638-82846 | 82643-82843 | 11404 | utf-8 | 58fde637cb64b89166884b28067832233d8440e409b1666d6455c578bf135cf8 | pages/assets/fonts/LICENSE-roboto-slab.txt |
+| 82847-83104 | 82852-83101 | 8069 | utf-8 | 9148261fcef89249080fec2a5a85f03bee76b68013b29df194b88009b3c08071 | pyproject.toml |
+| 83105-83382 | 83110-83379 | 19844 | utf-8 | d4d2094cfda18c5e30c0069e012bfcb79f0ee7627c2517afdfc95d36a9dbcaf7 | release_docs/0.2.8300.md |
+| 83383-83596 | 83388-83593 | 16872 | utf-8 | 6893a75eed5a1276c7e846e3345d96f35377df628bcee1c25ac7c29b7f8de541 | release_docs/0.2.8310.md |
+| 83597-84079 | 83602-84076 | 34698 | utf-8 | 478bfd632f9bd481bfb978b260a288ff4c6de8593c2251bc5be1d59d6643610c | release_docs/0.2.8330.md |
+| 84080-85767 | 84085-85764 | 119893 | utf-8 | 2e22b8366e69115296a784d56324efd8e6b8f6c8ce1096fd5dd20713a45020e4 | release_docs/0.2.8430.md |
+| 85768-85775 | - | 0 | utf-8 | e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 | release_docs/next_version_release.md |
+| 85776-85846 | 85781-85843 | 2570 | utf-8 | fa1313e7bdf5593ff76e92896118e61d7d4d35b22d93df32e741ee187e16c558 | requirements.txt |
+| 85847-85873 | 85852-85870 | 1035 | utf-8 | f2d8050c4a7c4e4ee7cd5067e7d71636969e0387f7a8dd6b7e9c3fbbc1d5cc52 | roadmap.md |
+| 85874-86374 | 85879-86371 | 26171 | utf-8 | c88d2075a3fdea71e193bb3a1082ce0fba894e11d2259b283940453c0cc7ed23 | roadmap/melder-roadmap-expanded.md |
+| 86375-86860 | 86380-86857 | 22675 | utf-8 | 83f37b9881d1f47c25415e94e5b018b5c130677d8adc59e587456ca1d104e32f | roadmap/melder-roadmap-source-notes.md |
