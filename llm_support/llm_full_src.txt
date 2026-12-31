@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: a20e0bebf77ac62deb59a2c4686a75bc4c166f7565128766a72999f3d263cf8c
+SOURCE FINGERPRINT: 9d9b7a90668b2fb3f307b54a6e3a75b797f2060d61de12a2df4aa65d2fcaf425
 FILE COUNT: 611
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: c62e0eb44685aaeb079624960ecff1186c6af4f6ae1ec8e80714006062656717
+CONTENT SHA256: 52932802507422d46518bfc7011d886e6580ddf74b2ffec26560a178102129f6
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8410"
+__version__ = "0.2.8411"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -213497,7 +213497,7 @@ END FILE: src/melder/mutation_research/mutation_configuration_builder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/mutation_research/mutation_research.py
-CONTENT SHA256: b258e67d4d452c3135636ea813da851a377639c2c8d5da327fb198dd6d549f48
+CONTENT SHA256: 6ec40ed1ca8ff2a238092d2a44f6a5ac6bc122ad3000388e3aa1aa5b1e1c65b3
 SOURCE ENCODING: utf-8
 ================================================================================
 import ast
@@ -215829,7 +215829,7 @@ class MutationResearch(Cleanable):
             The crystal-well dossier (units-and-scales philosophy 4.1):
             full source text labeled by kind (synthetic / user /
             live_disk), sealed fingerprint, recorded path, local
-            dependency edges both ways, export surface, and drift - the
+            dependency edges both ways, exported names, and drift - the
             single call behind "give me the module data from synthetic or
             physical modules".
 
@@ -215847,7 +215847,8 @@ class MutationResearch(Cleanable):
         Returns:
             Dict[str, object]:
                 Dossier payload; a module outside the world answers
-                `unknown_module: True` honestly.
+                `unknown_module: True` honestly. `export_surface` lists the
+                names that the module exports (`_exported_names`).
 
         Raises:
             ValueError:
@@ -215888,7 +215889,6 @@ class MutationResearch(Cleanable):
         )
         fingerprints = payload.get("physical_module_fingerprints")
         paths = payload.get("module_to_path")
-        exports = payload.get("export_surfaces")
         return {
             "spell_id": spell_id,
             "module_name": module_name,
@@ -215906,11 +215906,32 @@ class MutationResearch(Cleanable):
             ),
             "direct_dependencies": direct,
             "local_importers": importers,
-            "export_surface": (
-                list(exports.get(module_name, []))
-                if isinstance(exports, dict) else []
-            ),
+            "export_surface": self._exported_names(payload.get("export_surfaces"), module_name),
         }
+
+    @staticmethod
+    def _exported_names(export_surfaces: object, module_name: str) -> list[str]:
+        """
+        Name what one module exports: its static `__all__` when it declares names there, else its public names.
+
+        Contract:
+            - The public names are the module's own top-level classes, functions and assignments without a leading
+              underscore; names that it imports aren't among them.
+            - A computed `__all__`, or an empty one, answers the public names, because the record keeps no mark of
+              either.
+
+        Args:
+            export_surfaces: The crystal's `export_surfaces`, module name to `{"all_declared": [...],
+                "public_names": [...]}` (`CrystalAnalysisResult.record_export_surface`); None where it has none.
+            module_name: The module.
+
+        Returns:
+            list[str]: A new list, in source order. Empty when nothing was recorded for the module.
+        """
+        surface = export_surfaces.get(module_name) if isinstance(export_surfaces, dict) else None
+        if not isinstance(surface, dict):
+            return []
+        return list(surface.get("all_declared") or surface.get("public_names") or [])
 
     def part_view(
             self,

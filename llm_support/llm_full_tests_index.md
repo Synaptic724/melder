@@ -10,8 +10,8 @@ Line numbers are 1-based and inclusive.
 | bundle | llm_full_tests.txt |
 | schema_version | 1.0.0 |
 | generator_sha256 | d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3 |
-| source_fingerprint | 0194fc7fce5b0d2b3bab2768ceb1419dbf80179e98597545d1320e117d113fef |
-| bundle_sha256 | fb0d1e0f6049e40133c2976295a2b8615cfda1cef9ccf4e948c6f08cb202b096 |
+| source_fingerprint | d27e3118e25e9a6954f6df2920306560579b1c43a371dae8b13d14a48b96d702 |
+| bundle_sha256 | cb1181800d45fb8a2280b8256c0c321be3ebddd8a7091216519d563d957d3d91 |
 | bundle_line_count | 464387 |
 | bundle_line_ending | lf |
 | files | 1410 |
@@ -703,7 +703,7 @@ Line numbers are 1-based and inclusive.
 | 198631-199053 | 198636-199050 | 16258 | utf-8 | 81e0f861a00c3f4e351c1dd4544bc54347f72ec3fead76df157178e236938f92 | tests/integration/melder/multithreading/test_multithreading_system_document_view.py |
 | 199054-199312 | 199059-199309 | 8292 | utf-8 | 1bdbf3a9cef371c221ff12614d7692fb45934af117671424f0950d7644b77a13 | tests/integration/melder/mutation_research/test_mutation_research_root_integration.py |
 | 199313-199435 | 199318-199432 | 4494 | utf-8 | 36f407c2b87923c93369efdd5fa2000bffe3c174e4581241a04ac8d0a17b7c19 | tests/integration/melder/mutation_research/test_research_lane_runtime_isolation_integration.py |
-| 199436-199971 | 199441-199968 | 18645 | utf-8 | d802f307571e2a1c2d726676015954bb6a409016d27d35498733043ba645e585 | tests/integration/melder/mutation_research/test_research_room_commands_integration.py |
+| 199436-199971 | 199441-199968 | 18689 | utf-8 | c18eb7d05bc9d365c205736331ba1457464fd031df90feb5fed50da6b8717206 | tests/integration/melder/mutation_research/test_research_room_commands_integration.py |
 | 199972-200150 | 199977-200147 | 8750 | utf-8 | 4b693fa3e799b76c56ae8762511b6e65a9a41f8515128cece0bd9434565ef422 | tests/integration/melder/spellbook/test_binding_name_case_parity_integration.py |
 | 200151-200491 | 200156-200488 | 12138 | utf-8 | a80fa5e6d1ccf66c44de364a7853ee68cb498946b9e3160164421ba1b12e41e2 | tests/integration/melder/spellbook/test_book_teardown_retires_parked_versions_integration.py |
 | 200492-201067 | 200497-201064 | 22739 | utf-8 | cb733745ad9f4dd761e711a935a1a04a7916ea5e7dbbed91b6ffef25d1f73295 | tests/integration/melder/spellbook/test_cache_runtime_integration.py |
@@ -1157,7 +1157,7 @@ Line numbers are 1-based and inclusive.
 | 375392-375693 | 375397-375690 | 9226 | utf-8 | 3a4a2d0573906b89b20fb99ac3689fd0b18fe1bd016ba433d2d81f59557b2150 | tests/unit/melder/mutation_research/synthesis/test_structural_synthesizer.py |
 | 375694-375809 | 375699-375806 | 3908 | utf-8 | eea1110b506b9f04371b16230bf0f2054da9eaefaacb163dd8a4f8680b907a0b | tests/unit/melder/mutation_research/test_mutation_configuration_reload.py |
 | 375810-376341 | 375815-376338 | 18918 | utf-8 | 90fffa8021676dfebe3376f8c7de70b7e06b257292c2bd66c85c5a95a8a3fadc | tests/unit/melder/mutation_research/test_mutation_research_compositions.py |
-| 376342-377090 | 376347-377087 | 25700 | utf-8 | 4a2816ae59c64eb503b5e174ccae9dfcc1e83e831540dc79cc445c0588a580c5 | tests/unit/melder/mutation_research/test_mutation_research_foresight.py |
+| 376342-377090 | 376347-377087 | 25808 | utf-8 | 2f30a77f48fac7802670ea4e107d6dbad80f2dda71668089a9aa19e9495af587 | tests/unit/melder/mutation_research/test_mutation_research_foresight.py |
 | 377091-377216 | 377096-377213 | 4475 | utf-8 | 7a00437fa43b68575aa668d18a4ca482be7b82204e3ccdfde87e07410ffe15cb | tests/unit/melder/mutation_research/test_mutation_research_refuses_at_the_call_that_errs.py |
 | 377217-378224 | 377222-378221 | 36301 | utf-8 | 73b7233310596339c1bc6dd4f33a525ba814566d5c7ac18c609132348cc1f1c3 | tests/unit/melder/mutation_research/test_mutation_research_root.py |
 | 378225-378370 | 378230-378367 | 4409 | utf-8 | d413b91e4db8e1cf31230fabd43e0ecdbf986f629e4a38b50ffe76460c3f7771 | tests/unit/melder/mutation_research/test_mutation_research_root_matrix.py |

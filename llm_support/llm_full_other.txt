@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 4fe2779de08f6352e25004e3ab0c10d8cb7dc4d738a89be1808dc45ecdb05689
+SOURCE FINGERPRINT: b99886c427c0866523cd22cc9d615c16272928738a495873b003b412b41bffd7
 FILE COUNT: 448
 
 ================================================================================
@@ -86174,12 +86174,23 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 4704f1e4ddf8cdb3693aec59f62cdaf3f191c8761194231adf19136f641c6551
+CONTENT SHA256: e12ae0f1d2a2f97135badda2cce484cbe7b26a10e806daedceaa63f1f00770fa
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8410
+# Melder 0.2.8411
 
 **Unreleased**
+
+## `research_module` lists the names a module exports
+
+A module dossier's `export_surface` (`MutationResearch.module_view`, the rooms' `research_module`) listed the two keys
+of the stored record, `all_declared` and `public_names`, instead of names. It now lists the module's `__all__` when it
+declares names there, else its public names: its own top-level classes, functions and assignments without a leading
+underscore (GitHub issue #586).
+
+```python
+commands.research_module(spell_id, module_name)["export_surface"]  # e.g. ['Store', 'make_store']
+```
 
 ## A room's research stays in its worlds, and record checks in your source folders
 
@@ -87739,7 +87750,7 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy`, `ValidateTransactionStrategy`
 a cluster's `ClusterSwitch` and the Crystallizer's `RecordedPathRule` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8410.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8411.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

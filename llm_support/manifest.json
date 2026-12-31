@@ -2,13 +2,13 @@
   "corpora": {
     "other": {
       "bundle": {
-        "bytes": 4138407,
-        "lines": 88830,
+        "bytes": 4138962,
+        "lines": 88841,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "919e59dea543a001609732e7f877adb5b68c0a352952aefd6fe2fdaf08bf65ef"
+        "sha256": "ffe4610610b3c6bd5a9d55b65325d82377327aa8f08c0e1e3e4cd1f09e37428c"
       },
-      "content_bytes": 3888424,
-      "content_lines": 85240,
+      "content_bytes": 3888979,
+      "content_lines": 85251,
       "file_count": 448,
       "files": {
         ".gitattributes": {
@@ -2670,9 +2670,9 @@
           "source_encoding": "utf-8"
         },
         "release_docs/next_version_release.md": {
-          "content_bytes": 111730,
-          "content_lines": 1563,
-          "content_sha256": "4704f1e4ddf8cdb3693aec59f62cdaf3f191c8761194231adf19136f641c6551",
+          "content_bytes": 112285,
+          "content_lines": 1574,
+          "content_sha256": "e12ae0f1d2a2f97135badda2cce484cbe7b26a10e806daedceaa63f1f00770fa",
           "source_encoding": "utf-8"
         },
         "requirements.txt": {
@@ -2704,19 +2704,19 @@
         "bytes": 75618,
         "lines": 470,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "0e4e291bf1c98a6127316280e080f1e82bd1454450ac45210435590c56213778"
+        "sha256": "755c52e4c87b0533d5343e0fd3943765b49fdd3f0c7268eccb158d7a49fc80ed"
       },
-      "source_fingerprint": "4fe2779de08f6352e25004e3ab0c10d8cb7dc4d738a89be1808dc45ecdb05689"
+      "source_fingerprint": "b99886c427c0866523cd22cc9d615c16272928738a495873b003b412b41bffd7"
     },
     "src": {
       "bundle": {
-        "bytes": 13484870,
-        "lines": 326513,
+        "bytes": 13486068,
+        "lines": 326534,
         "path": "llm_support/llm_full_src.txt",
-        "sha256": "c3e0edc9d38eb10f44d6fec8264e7507a8637142dba233323d77f084ef06f1d9"
+        "sha256": "fd97e7a4caa5968298637ec072e43caf5ddf943b8840f219470dd4b981633faa"
       },
-      "content_bytes": 13115222,
-      "content_lines": 321619,
+      "content_bytes": 13116420,
+      "content_lines": 321640,
       "file_count": 611,
       "files": {
         "src/melder/__architecture__.py": {
@@ -2770,7 +2770,7 @@
         "src/melder/__version__.py": {
           "content_bytes": 316,
           "content_lines": 12,
-          "content_sha256": "c62e0eb44685aaeb079624960ecff1186c6af4f6ae1ec8e80714006062656717",
+          "content_sha256": "52932802507422d46518bfc7011d886e6580ddf74b2ffec26560a178102129f6",
           "source_encoding": "utf-8"
         },
         "src/melder/_build_assets/_agent_documentation/_builder.py": {
@@ -5240,9 +5240,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/mutation_research/mutation_research.py": {
-          "content_bytes": 157859,
-          "content_lines": 4049,
-          "content_sha256": "b258e67d4d452c3135636ea813da851a377639c2c8d5da327fb198dd6d549f48",
+          "content_bytes": 159057,
+          "content_lines": 4070,
+          "content_sha256": "6ec40ed1ca8ff2a238092d2a44f6a5ac6bc122ad3000388e3aa1aa5b1e1c65b3",
           "source_encoding": "utf-8"
         },
         "src/melder/mutation_research/research_set/grouped_research_node.py": {
@@ -6390,18 +6390,18 @@
         "bytes": 119609,
         "lines": 633,
         "path": "llm_support/llm_full_src_index.md",
-        "sha256": "c3d698e8cb9c3fbc26736aaa3461dffbc5ebbe0ff31cd94ba814ee4a66cc6b23"
+        "sha256": "80d6fbfd6f9803be04f010bd574f3c91580b318402466c5b87d40b1b09dd16a5"
       },
-      "source_fingerprint": "a20e0bebf77ac62deb59a2c4686a75bc4c166f7565128766a72999f3d263cf8c"
+      "source_fingerprint": "9d9b7a90668b2fb3f307b54a6e3a75b797f2060d61de12a2df4aa65d2fcaf425"
     },
     "tests": {
       "bundle": {
-        "bytes": 17633389,
+        "bytes": 17633541,
         "lines": 464387,
         "path": "llm_support/llm_full_tests.txt",
-        "sha256": "fb0d1e0f6049e40133c2976295a2b8615cfda1cef9ccf4e948c6f08cb202b096"
+        "sha256": "cb1181800d45fb8a2280b8256c0c321be3ebddd8a7091216519d563d957d3d91"
       },
-      "content_bytes": 16771335,
+      "content_bytes": 16771487,
       "content_lines": 453101,
       "file_count": 1410,
       "files": {
@@ -10504,9 +10504,9 @@
           "source_encoding": "utf-8"
         },
         "tests/integration/melder/mutation_research/test_research_room_commands_integration.py": {
-          "content_bytes": 18645,
+          "content_bytes": 18689,
           "content_lines": 528,
-          "content_sha256": "d802f307571e2a1c2d726676015954bb6a409016d27d35498733043ba645e585",
+          "content_sha256": "c18eb7d05bc9d365c205736331ba1457464fd031df90feb5fed50da6b8717206",
           "source_encoding": "utf-8"
         },
         "tests/integration/melder/spellbook/test_binding_name_case_parity_integration.py": {
@@ -13228,9 +13228,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/mutation_research/test_mutation_research_foresight.py": {
-          "content_bytes": 25700,
+          "content_bytes": 25808,
           "content_lines": 741,
-          "content_sha256": "4a2816ae59c64eb503b5e174ccae9dfcc1e83e831540dc79cc445c0588a580c5",
+          "content_sha256": "2f30a77f48fac7802670ea4e107d6dbad80f2dda71668089a9aa19e9495af587",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/mutation_research/test_mutation_research_refuses_at_the_call_that_errs.py": {
@@ -14870,9 +14870,9 @@
         "bytes": 279184,
         "lines": 1432,
         "path": "llm_support/llm_full_tests_index.md",
-        "sha256": "b538a94cd3e90c07adb58108a706be8cd76ac39cd34e5107b6ce5122839f9450"
+        "sha256": "24e63a3723c8c3c50c5c2b5c209fecae602baf71ec8271aa5280b4961a30c7c2"
       },
-      "source_fingerprint": "0194fc7fce5b0d2b3bab2768ceb1419dbf80179e98597545d1320e117d113fef"
+      "source_fingerprint": "d27e3118e25e9a6954f6df2920306560579b1c43a371dae8b13d14a48b96d702"
     }
   },
   "generator_sha256": "d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3",
