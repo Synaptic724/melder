@@ -2,14 +2,14 @@
   "corpora": {
     "other": {
       "bundle": {
-        "bytes": 4173110,
-        "lines": 89415,
+        "bytes": 3997188,
+        "lines": 86837,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "259b009f519e022a0e58de32039a29a7409998664d70398527b1bdbd40f40239"
+        "sha256": "251f5686e968136cdce0b5cec726922cf09be022b2db12f7c00343f4f8620279"
       },
-      "content_bytes": 3921562,
-      "content_lines": 85801,
-      "file_count": 451,
+      "content_bytes": 3747141,
+      "content_lines": 83247,
+      "file_count": 448,
       "files": {
         ".gitattributes": {
           "content_bytes": 2948,
@@ -1410,9 +1410,9 @@
           "source_encoding": "utf-8"
         },
         "agents/MELDER_AGENT_OPERATIONS.md": {
-          "content_bytes": 59135,
+          "content_bytes": 59209,
           "content_lines": 683,
-          "content_sha256": "f248e4f3af5650eda4913bc088c714d1c875dfe92334aa693589ca8b70dcdeaf",
+          "content_sha256": "bfed1e8e67e78e7f89695516280fcab026f40ebaf055609de9d2c5931e2ef1bf",
           "source_encoding": "utf-8"
         },
         "architecture_and_design/01_overview/capability_ladder.md": {
@@ -2060,7 +2060,7 @@
         "docs/advanced/checkpoints.md": {
           "content_bytes": 1923,
           "content_lines": 33,
-          "content_sha256": "63260cb6de1262c4dfad9b9925f1ede4fa0f70aa01761edc7ba43913130613f8",
+          "content_sha256": "2575fef7fb5ec43f7343ccbb3dfeb74a86facee9423bafff3913f6b9aa4dd469",
           "source_encoding": "utf-8"
         },
         "docs/advanced/clusters.md": {
@@ -2244,9 +2244,9 @@
           "source_encoding": "utf-8"
         },
         "docs/expert/restore.md": {
-          "content_bytes": 9987,
-          "content_lines": 171,
-          "content_sha256": "6b2b6df36038769a49ca311d3741d87064b72f2e83a8797adbdf9e98d42558c7",
+          "content_bytes": 10189,
+          "content_lines": 174,
+          "content_sha256": "ff99a5b9bcc9d5e6bf8b5b0cccdf3565b520f057c197b36ace3709a4648784e8",
           "source_encoding": "utf-8"
         },
         "docs/expert/self-documents.md": {
@@ -2651,24 +2651,6 @@
           "content_sha256": "9148261fcef89249080fec2a5a85f03bee76b68013b29df194b88009b3c08071",
           "source_encoding": "utf-8"
         },
-        "release_docs/0.2.8227.md": {
-          "content_bytes": 41777,
-          "content_lines": 605,
-          "content_sha256": "6646878d3aebed185dead51cc1b2bb7f935906dc74e6ffa74cb7625b0177af79",
-          "source_encoding": "utf-8"
-        },
-        "release_docs/0.2.8265.md": {
-          "content_bytes": 96987,
-          "content_lines": 1429,
-          "content_sha256": "07277834260d8ce49a7976478d04528ac858cfda9d2a2e6fce23c4c58889ff61",
-          "source_encoding": "utf-8"
-        },
-        "release_docs/0.2.8275.md": {
-          "content_bytes": 35933,
-          "content_lines": 523,
-          "content_sha256": "4e790525877d88c703497865d7a5084cdc23623110c8c210e8d2cefa21896102",
-          "source_encoding": "utf-8"
-        },
         "release_docs/0.2.8300.md": {
           "content_bytes": 19844,
           "content_lines": 270,
@@ -2719,12 +2701,12 @@
         }
       },
       "index": {
-        "bytes": 76064,
-        "lines": 473,
+        "bytes": 75645,
+        "lines": 470,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "2ee4c71be48469dc8089eb3fcf4cb9a7a692a866f73cc409af8f583fd79fc048"
+        "sha256": "cd3208c442be6a8f5b517ed41f0495bbd2ded2c253ec501d1a5a3660362ba3ce"
       },
-      "source_fingerprint": "8910b5308c537579d2fed8c925ae71f40af8c600682f5596c8a5c9339ccdc656"
+      "source_fingerprint": "023d506c2f40fc7823a107cd096ca8125c91d5dd10384caccabd00492c5e1b0c"
     },
     "src": {
       "bundle": {

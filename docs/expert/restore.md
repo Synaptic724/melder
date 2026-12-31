@@ -28,10 +28,13 @@ together with the ones before them. For these, reload the whole profile with
 
 ## A saved world belongs to its Python version
 
-Load a saved world with the Python version that saved it, such as 3.14. Moving one to another version, such as from
-3.14 to 3.15, isn't supported for now. A spell ID includes the Python version, so every ID changes, and a saved
-research history would still name the old ones. Melder doesn't refuse such a load, so don't count on what it builds.
-An upgrader for saved worlds may come later.
+Load a saved world with the Python series that saved it, such as 3.14. Any release of that series does. A load or a
+graft of a save made under another series, such as 3.15, is refused before anything is built, and the error names both
+versions. A spell ID includes the series, so every ID would change, and a saved research history would still name the
+old ones. An upgrader for saved worlds may come later. Until then, keep the old Python, or record the world again in a
+new profile.
+
+A save from an older Melder doesn't say which Python made it. It loads as before, and the report says so.
 
 ## A load never builds over something that is there
 

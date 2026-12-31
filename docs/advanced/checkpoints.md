@@ -10,8 +10,8 @@ checkpoint receives a different ID.
 Only a dynamic world is recorded. Your program builds an automatic one anew at every
 start, so a checkpoint doesn't hold it, and a load says "complete" and builds nothing.
 
-A saved world is for the Python version that saved it; moving it to another one
-[isn't supported for now](../expert/restore.md#a-saved-world-belongs-to-its-python-version).
+A saved world is for the Python series that saved it, such as 3.14; a load under another one
+[is refused](../expert/restore.md#a-saved-world-belongs-to-its-python-version).
 
 ## Know which operation completed
 
