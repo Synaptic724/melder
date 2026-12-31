@@ -63,7 +63,8 @@ in an overlay.
   and each check and its change are under one lock (two joins at once got past separate checks in 192 of 200 rounds,
   melder_1 on #583).
 - **A lent spell that needs a unique-per-cluster one** (the owner, 2026-12-30): lent as today. It builds that one in
-  the borrower's own cluster with a leader, and is refused when the borrower has none.
+  the borrower's own cluster with a leader, and is refused when the borrower has none. From #602 (the owner,
+  2026-12-31) the borrower also has to hold that one; a borrow brings it by default, and without it the meld is refused.
 - **A cluster that gets its leader after its members joined** gives them its unique-per-cluster spells then, as today
   (*proposed*, the architect).
 
