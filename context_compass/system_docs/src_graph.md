@@ -208,7 +208,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `8bb69e38e1f6a69ac53ca91256bfb66b89d74a9823b13e9497e4656cc39d00c0`
+- source_sha256: `038fe6686ba571b2f5823bd0e703de54f0574b6e524c99f52be187b6dff93dae`
 - nodes: 1
 
 ### Nodes
@@ -297,7 +297,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `24ff539902c8d4bbf5446d25780b9ebc06765b17d51f8f3254d8b4d3ea0c5b25`
+- source_sha256: `a6e2b83165fb2f24b545c0437402ce6efc7e5d613506bc70eb57f6a7b2e7e8f3`
 - nodes: 1
 
 ### Nodes
@@ -376,7 +376,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `9ed5009d36e338fa72c2d9868d3a25df7e0f7cf12eb851f89f4946f0b066bc0e`
+- source_sha256: `a9fcf71a37ee9ee7c244e0ea2930bb18d3c3e3c7318a5c58e4caf85c0279ec5b`
 - nodes: 1
 
 ### Nodes
@@ -454,7 +454,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `62b49a652f477e3e034dcee67be10cdd368e79242b1733e2ec018b2eb19b7cbd`
+- source_sha256: `a66ecebfd88752e9be69b376e78ae66c620c56232646f2ac40173b0989957f48`
 - nodes: 1
 
 ### Nodes
@@ -471,7 +471,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `7a4db61f8542b58514426686909099ac84327eaec1863c8ba3a73618acf609e6`
+- source_sha256: `97bddd97031106bda1aef59a40d09142c8aadf0ed47d1a6e28956deb34eb1983`
 - nodes: 1
 
 ### Nodes
@@ -488,7 +488,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `679897e9da511ad3aad95582ef212438ba2de3a678b66c3619bd02cd2579fadd`
+- source_sha256: `8f2d24270fda6c45191ef483ce985d4afd57dc896068dd2806e1036c3e49d5f9`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `d09f7c74c0bb734749572764d440c494bcbded499e2a670f7ea7dd630e7aedfb`
+- source_sha256: `1133efa35e94137cffb3bc174890e1d5b7bd19b7ffc18f7091f5ec2fe5cd8465`
 - nodes: 1
 
 ### Nodes
@@ -525,7 +525,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `67e92df31b573dceba11b3452fa2f25c1cae166dd18729b46ceb0eb18765ccd2`
+- source_sha256: `46c3931a4641d430a5c60ca9af523b972189c56112eda0406ad812314464e688`
 - nodes: 1
 
 ### Nodes
@@ -542,7 +542,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `288de9ad184c4991dcdea00431f8f8648244414ae04a6580284b7ae63f578173`
+- source_sha256: `8a665c67b0b171666b3720f975ddddb05d89e1ac6dc73a418d1c7260c2ee02ae`
 - nodes: 1
 
 ### Nodes
@@ -4803,7 +4803,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit.py
 
-- source_sha256: `2a0b18bbb335b3ae398da61b4ab2a2b7376ea5adfc1c7ef33ff4ab85443582a8`
+- source_sha256: `2cdc06ca9125b22a80f802f582ed1051e1817009d2ab1ba501ef243b84f3db62`
 - nodes: 2
 
 ### Nodes
@@ -4882,6 +4882,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - block and whitelist calls for spells and spell indexes (0.2.8389, GitHub #569)
   - validate_resolution checks marked and refused classes one at a time in a VALIDATE transaction (0.2.8395, GitHub #531)
   - judges borrowed classes that owe a check once their arrival has committed (_judge_loans, 0.2.8398, GitHub #592)
+  - a borrow brings the parts the borrower doesn't hold (0.2.8401, GitHub #602)
 - owns_state: `_meld`, `_creations`, `_conduit_ward`, `_creation_gate`, `_spellspace_stack`, `_spellspace_pool`, `_conduit_pool`, `_cluster_creations`, `_transaction_identity`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `add_bind_hooks`, `add_index_to_contract`, `add_spell_to_contract`, `add_spell_to_contract_with_dependencies`, `add_spells_to_contract`, `add_to_spell_index`, `begin_transaction`, `bind`, `bind_inactive`, `block_spell_index`, `block_spells`, `borrow_all_indexes` (+80 more)
@@ -4953,7 +4954,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_cluster.py
 
-- source_sha256: `3d55bb0ab7e2075d56f05b90ea0c31603dbbac148c2c0fc52baae2a8b0fe1248`
+- source_sha256: `75089337a618e2a247df3ea34b909c44e3bbb89ac5ffcc6eca53bab1cc37ddff`
 - nodes: 2
 
 ### Nodes
@@ -5111,7 +5112,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/conduit_ward.py
 
-- source_sha256: `be426bb12131f433bae1e9995a10548fb93ef5988115f0d416894da24e3cd634`
+- source_sha256: `47d543566c4ce71e218e70299483549c7f8699bf7e6dd2a70c7e42ed2f32eeda`
 - nodes: 2
 
 ### Nodes
@@ -5972,7 +5973,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/meld/conduit_meld.py
 
-- source_sha256: `5f23d8b417c413bb59674c7e760438b56e2eb8b65c8ab7e3f49512a23cbe234a`
+- source_sha256: `ad008c2d6c25511c69be204aa61b3079fc7e1aaf11cdcc3f24c0a705a388ac68`
 - nodes: 2
 
 ### Nodes
@@ -6319,7 +6320,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/meld/meld.py
 
-- source_sha256: `c573cfdcd554ad79d397b0100606c35c1568d5f0d5b21f67531d416cd80007c4`
+- source_sha256: `ee8006cf1d372968f0fd30e667ae1d8a4f5f14cac60992d2f6bad769008bcd22`
 - nodes: 2
 
 ### Nodes
@@ -6340,7 +6341,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `Meld` (abstract)
 
 - id: `melder.aether.conduit.meld.meld.Meld`
-- defined at: `src/melder/aether/conduit/meld/meld.py:55`
+- defined at: `src/melder/aether/conduit/meld/meld.py:59`
 - extends: `Cleanable`
 - markers: `ABC`
 - role: Resolution runtime orchestrator.
@@ -6370,6 +6371,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - keeps the input-resolution cache within its limit with several threads, taking its lock only to remember a lookup that was not in it (_remember_resolution; 0.2.8357, GitHub #477)
   - a lookup by class refuses another class of the same name (_is_another_class, 0.2.8384, GitHub #408)
   - rechecks a borrowed spell from its owner's Book (0.2.8390, GitHub #580)
+  - refuses a borrowed class whose Book lacks a part (_unheld_parts, 0.2.8401, GitHub #602)
 - owns_state: `_input_resolution_cache`, `_change_control_manager_by_frame`, `_spell_compiler_system`, `_fast_meld_doors`, `_fast_input_doors`, `_meld_hooks`, `_baseline_meld_hooks`, `_meld_hooks_modified`
 - phases: `runtime`, `cleanup`
 - public methods: `cleanup`, `describe_live_creation_status`, `has_live_creation`, `hooks_modified`, `meld`, `meld_existing_spell`, `purge`, `register_meld_hooks`, `set_meld_hooks`
@@ -6393,7 +6395,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.aether.conduit.meld.meld.Meld` -> `melder.aether.spellbook.spellbook.Spellbook`: Meld borrows Spellbook lookup maps and spell metadata for resolution.
 - `melder.aether.conduit.meld.meld.Meld` -> `melder.aether.conduit.meld.creation_context.creation_context_rebuild.CreationContextRebuild`: Meld creates one short-lived CreationContextRebuild per conduit-local rebuild of a dynamic spell so admitted melds drain before phases replace the shared plan and context.
 
-### Edge candidates (11, unconfirmed)
+### Edge candidates (12, unconfirmed)
 
 Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
 
@@ -6406,6 +6408,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 - `melder.aether.conduit.meld.meld.Meld` creates `ValueError`
 - `melder.aether.conduit.meld.meld.Meld` creates `KeyError`
 - `melder.aether.conduit.meld.meld.Meld` creates `RuntimeError`
+- `melder.aether.conduit.meld.meld.Meld` creates `SystemDiagnostic`
 - `melder.aether.conduit.meld.meld.Meld` creates `SpellCompilerSystem`
 - `melder.aether.conduit.meld.meld.Meld` creates `HookExecutionError`
 
@@ -6415,7 +6418,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/meld/spellspace_meld.py
 
-- source_sha256: `ec9144fd6f921c4f892eb7b0cd783b1d3f592c27e1ece3d57b2b541dc6791aad`
+- source_sha256: `dceb4afe932057a0576c1a23606d72dab43c85f84121298830911fc2533e8630`
 - nodes: 2
 
 ### Nodes

@@ -6072,7 +6072,7 @@ Invariants/Guarantees:
 - `_get_spell_contract_keys` reads only parameter defaults and reads the signature in
   `Format.FORWARDREF`, like `Meld`, so an annotation naming a `TYPE_CHECKING`-only type cannot raise
   there (2026-09-26).
-  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:3942-3997 (remeasured 2026-12-06 at 0.2.8322).
+  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:4008-4063 (remeasured 2026-12-06 at 0.2.8322).
 
 Failure Modes:
 - RuntimeError for invalid policy or state transitions.
@@ -6185,6 +6185,12 @@ judged (`Meld._ready_to_judge`); any other is left to its first meld, and a chec
 It raises nothing for a class that fails to be judged (a fault nothing explains, or the mediator timing out, still
 raises from the call that lent); a refused loan shows at its meld and in the incidents, which read as a meld's. So an
 unused loan no longer makes every meld of the borrower take the checking path; a borrow costs about 1.4 ms a class.
+
+A borrower holds every part it builds with (0.2.8401, GitHub #602, #600): `add_spell_to_contract` brings the parts that
+the borrower doesn't hold and keeps those it holds, with any permission (`link_dependencies=None`, the default); `True`
+also refuses another permission, `False` brings none. A part that is blocked or can't be lent refuses the borrow.
+`add_index_to_contract` brings the active version's parts only. `ConduitCluster.remove_and_strip_spell` adds the class
+back with its parts. A part that appears after the borrow isn't brought along.
 
 ### Component: Creations and SpellSpace
 Purpose:
@@ -6763,10 +6769,10 @@ codegen room's alone at 0.2.8338, the capability room's too since 0.2.8339 - and
 blueprint of its own, whose spell-level verdict a consumer's pass stamped valid, so the gate runs no pass and the
 root-level verdict its notch gated is never published again). No gate decision changes, meld never reads an incident,
 and the warm path writes nothing.
-EVIDENCE: src/melder/aether/conduit/meld/meld.py:1097-1137 (P3), src/melder/aether/conduit/meld/meld.py:1214-1227
-(the deferred lane), src/melder/aether/conduit/meld/meld.py:1386-1419 (`_raise_unless_resolution_valid`),
-src/melder/aether/conduit/meld/meld.py:1557-1634 (P5 in the gate), src/melder/aether/conduit/meld/meld.py:2022-2102
-(P4) and src/melder/aether/conduit/meld/meld.py:2104-2489 (`_run_reported_target_pass`, `_run_full_target_pass`,
+EVIDENCE: src/melder/aether/conduit/meld/meld.py:1103-1143 (P3), src/melder/aether/conduit/meld/meld.py:1223-1236
+(the deferred lane), src/melder/aether/conduit/meld/meld.py:1426-1462 (`_raise_unless_resolution_valid`),
+src/melder/aether/conduit/meld/meld.py:1600-1692 (P5 in the gate), src/melder/aether/conduit/meld/meld.py:2295-2375
+(P4) and src/melder/aether/conduit/meld/meld.py:2377-2763 (`_run_reported_target_pass`, `_run_full_target_pass`,
 `_report_broken_spell`, `_record_broken_spell`, `_broken_spell_texts`, `_restates_broken_dependency`,
 `_recorded_diagnostics`).
 Both structural reruns, P3 and P4, run as registered checks of the frame, so no spell they walk is taken apart under
@@ -7175,7 +7181,7 @@ Concurrency/Threading:
 - The Meld instance `RLock` does NOT serialise resolution. It guards cleanup, lazy SpellCompilerSystem creation,
   hook-map changes and, since 0.2.8357, writing to the input-resolution cache (`_remember_resolution`, GitHub #477); a
   lookup that is in the cache takes no lock, and two melds on one conduit run concurrently.
-  EVIDENCE: src/melder/aether/conduit/meld/meld.py:302 (the RLock, in `__init__`) and its `with self._lock` sites:
+  EVIDENCE: src/melder/aether/conduit/meld/meld.py:306 (the RLock, in `__init__`) and its `with self._lock` sites:
   400 (`cleanup`), 914 (`_remember_resolution`), 2404 (`_get_spell_compiler_system`), 2433 (`hooks_modified`), 2488
   (`_reset_pooled_meld_hooks`), 2549 (`register_meld_hooks`) and 2602 (`set_meld_hooks`); remeasured 2026-12-29 at
   0.2.8357.
@@ -7293,8 +7299,8 @@ Observability:
   precondition failed (no owning Spellbook, no selected spell id or resolution conduit id, an index that resolved to
   no spell object, shared hooks changed through a lesser). Reading only the message loses that split.
   EVIDENCE:
-  - src/melder/aether/conduit/meld/meld.py:23-27
-  - src/melder/aether/conduit/meld/meld.py:1500-1508 (`Meld._gated_validation_required`: the dirty-root refusal)
+  - src/melder/aether/conduit/meld/meld.py:24-28
+  - src/melder/aether/conduit/meld/meld.py:1543-1551 (`Meld._gated_validation_required`: the dirty-root refusal)
 
 Extension Points:
 - Hook maps from `SpellbookConfiguration`, resolved per spellbook id. A hook
@@ -7447,6 +7453,13 @@ The check's gate (0.2.8395, #531): `Meld._check_for_validation` runs the meld's 
 checking conduit's Book; a class that reaches another thread's open late bind raises `MeldExecutionError` with
 `late_bind_open`, and the check passes it over, still owed. A check leaves a class's compile results on it, as a first
 meld does.
+
+Parts of a borrowed class (0.2.8401, #602): its structure is still rechecked in the owner's Book, and the borrower's
+Book decides which parts are held (`Meld._unheld_parts`): a part, at any depth, that the borrower doesn't hold refuses
+the meld and names it, so a borrower no longer builds with the lender's part (#580). A `SpellContract` provider counts
+as a part, and the rule is applied after every target pass in the borrower's conduit. A stored object is handed out
+without its parts; `many` and managed quantities never count as stored. A check of a borrowed class that lacks a part
+refuses it without running a pass, so the owner's plan stays.
 
 ### Component: SpellCompiler and Validation Pipeline
 Purpose:
@@ -8275,7 +8288,7 @@ Dirty terminology guardrail for this pipeline:
     (`run_phase_change_control_local`)
   - `src/melder/aether/aetheric_frame/dev_ops/change_control_manager/change_control_manager.py:1752`
     (`is_root_dirty`; corrected 2026-12-14 at 0.2.8334: on 0.2.8333's tree it cited a line of another method)
-  - `src/melder/aether/conduit/meld/meld.py:1467` (`_gated_validation_required`)
+  - `src/melder/aether/conduit/meld/meld.py:1510` (`_gated_validation_required`)
 
 PhaseScheduler coordinates these phases using persistent worker threads and a fresh cancellation
 event per run; broken spells trigger SpellbookValidationError. Local Phase-5/6 registration defers
@@ -13360,7 +13373,7 @@ EVIDENCE: src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_man
 src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:520-635,
 src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:1156-1263,
 src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:1380-1424,
-src/melder/aether/spellbook/spellbook.py:7293-7563, src/melder/aether/conduit/meld/meld.py:2202-2380,
+src/melder/aether/spellbook/spellbook.py:7293-7563, src/melder/aether/conduit/meld/meld.py:2476-2654,
 src/melder/aether/conduit/conduit.py:8191-8327,
 src/melder/nexus/rift/command_system/command_system.py:1289-1349 (`devops_list_incidents`) and
 src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:174-212 (`list_incidents`).
@@ -13395,7 +13408,7 @@ and a capability and codegen room command since 0.2.8339 (GitHub #380, the owner
    settle the lineage (the Incident flow, steps 6-7).
 EVIDENCE: src/melder/nexus/rift/command_system/command_system.py:1351-1417 (`devops_validate_pending`),
 src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:214-257 (`validate_pending`),
-src/melder/aether/conduit/conduit.py:8329-8475 and src/melder/aether/conduit/meld/meld.py:2104-2200.
+src/melder/aether/conduit/conduit.py:8329-8475 and src/melder/aether/conduit/meld/meld.py:2377-2474.
 
 ### Flow: Root Transaction End -> ChangeRecord
 0.2.8335 (GitHub #372).

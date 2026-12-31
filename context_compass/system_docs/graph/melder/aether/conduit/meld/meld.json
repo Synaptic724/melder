@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/meld/meld.py",
- "source_sha256": "c573cfdcd554ad79d397b0100606c35c1568d5f0d5b21f67531d416cd80007c4",
+ "source_sha256": "ee8006cf1d372968f0fd30e667ae1d8a4f5f14cac60992d2f6bad769008bcd22",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.meld.meld": {
@@ -30,7 +30,7 @@
    "label": "Meld",
    "kind": "abstract",
    "file": "src/melder/aether/conduit/meld/meld.py",
-   "lineno": 55,
+   "lineno": 59,
    "bases": [
     "Cleanable"
    ],
@@ -49,11 +49,11 @@
     "set_meld_hooks"
    ],
    "shape": {
-    "method_count": 65,
+    "method_count": 73,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "f1e2dc36785169deb1b04c6e874fa3e3d6e86daf795d967738082e76b7c8e56a",
+   "span_sha256": "b6724375f9060a8d7e36131376a47bced87f0d4f95b814f21aa5617fbe9258da",
    "role": "Resolution runtime orchestrator.",
    "responsibilities": [
     "resolves target spells",
@@ -80,7 +80,8 @@
     "runs its own structural rerun and a stale dependency's as registered checks of the frame (RunningChecks), so no spell they walk is taken apart under them (0.2.8351)",
     "keeps the input-resolution cache within its limit with several threads, taking its lock only to remember a lookup that was not in it (_remember_resolution; 0.2.8357, GitHub #477)",
     "a lookup by class refuses another class of the same name (_is_another_class, 0.2.8384, GitHub #408)",
-    "rechecks a borrowed spell from its owner's Book (0.2.8390, GitHub #580)"
+    "rechecks a borrowed spell from its owner's Book (0.2.8390, GitHub #580)",
+    "refuses a borrowed class whose Book lacks a part (_unheld_parts, 0.2.8401, GitHub #602)"
    ],
    "owns_state": [
     "_input_resolution_cache",
@@ -96,7 +97,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "f1e2dc36785169deb1b04c6e874fa3e3d6e86daf795d967738082e76b7c8e56a"
+   "semantics_authored_against": "b6724375f9060a8d7e36131376a47bced87f0d4f95b814f21aa5617fbe9258da"
   }
  },
  "edges_out": [
@@ -164,6 +165,12 @@
   },
   {
    "from": "melder.aether.conduit.meld.meld.Meld",
+   "to_label": "SystemDiagnostic",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.aether.conduit.meld.meld.Meld",
    "to_label": "SpellCompilerSystem",
    "relation": "creates",
    "confidence": "candidate"
@@ -187,6 +194,7 @@
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "Optional": "typing.Optional",
   "Dict": "typing.Dict",
+  "Set": "typing.Set",
   "Any": "typing.Any",
   "Callable": "typing.Callable",
   "List": "typing.List",
@@ -209,16 +217,17 @@
   "SocketKind": "melder.aether.spellbook.spell_compiler.dag.socket_kind.SocketKind",
   "IncidentManager": "melder.aether.aetheric_frame.dev_ops.incident_manager.incident_manager.IncidentManager",
   "RiskManager": "melder.aether.aetheric_frame.dev_ops.risk_manager.risk_manager.RiskManager",
+  "SystemDiagnostic": "melder.aether.spellbook.spell_compiler.system.system_diagnostic.SystemDiagnostic",
   "SystemDiagnosticSeverity": "melder.aether.spellbook.spell_compiler.system.system_diagnostic.SystemDiagnosticSeverity",
   "SpellCompilerSystem": "melder.aether.spellbook.spell_compiler.spell_compiler_system.SpellCompilerSystem",
   "Spell": "melder.aether.spellbook.spell.Spell",
   "Spellbook": "melder.aether.spellbook.spellbook.Spellbook",
   "SpellIndex": "melder.aether.spellbook.bind.spell_index.SpellIndex",
+  "SpellSocketDescriptor": "melder.aether.spellbook.spell_compiler.topology.spell_local_topology.SpellSocketDescriptor",
   "ChangeControlManager": "melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager.ChangeControlManager",
   "ConduitResolutionState": "melder.aether.aetheric_frame.dev_ops.spell_system_states.conduit_resolution_state.ConduitResolutionState",
   "SpellSystemStates": "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states.SpellSystemStates",
   "CreationContext": "melder.aether.conduit.meld.creation_context.creation_context.CreationContext",
-  "SystemDiagnostic": "melder.aether.spellbook.spell_compiler.system.system_diagnostic.SystemDiagnostic",
   "CreationGate": "melder.utilities.synchronization.creation_gate.CreationGate",
   "SpellbookConfiguration": "melder.aether.spellbook.configuration.spellbook_configuration.SpellbookConfiguration"
  },

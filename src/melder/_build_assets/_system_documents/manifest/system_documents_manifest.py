@@ -20,7 +20,7 @@ Regenerate with:
 
 MANIFEST_VERSION = "2.0.0"
 BUILT_FOR_VERSION = "0.2.8402"
-SOURCE_SHA256 = "2c859b955bdfbd1bc616bf74e6d932286a314290f56df62f599265d2c72321f6"
+SOURCE_SHA256 = "b69c491fc0a5ec3add53487579bcf7faf50b862d77b1ac32ead76aa9426ff298"
 DOCUMENT_COUNT = 4
 
 READ_ORDER = (
@@ -40,8 +40,8 @@ DOCUMENTS = {
         'addressing': 'section',
         'document_file': 'src_architecture.md',
         'payload_module': 'src_architecture_payload',
-        'line_count': 7602,
-        'content_sha256': '8d71f0a7705f15bed949da114507c4dfdebeab1c4c06f3c2baa9c8e0a7df5e0e',
+        'line_count': 7608,
+        'content_sha256': 'f3226864099d4669d99b717bab1417aae1b538e7d5c12f6ab92551246c614964',
     },
     '__components__': {
         'name': '__components__',
@@ -52,8 +52,8 @@ DOCUMENTS = {
         'addressing': 'section',
         'document_file': 'src_components.md',
         'payload_module': 'src_components_payload',
-        'line_count': 17030,
-        'content_sha256': '5edc5c92371bb0050ca121006e7b71b1493383e416b250913f919b261617ceb6',
+        'line_count': 17043,
+        'content_sha256': '89d9d14549d14e5f716c7cf120dd380ab7baf07fab5deda77e1fdc6bb651563e',
     },
     '__graph_network__': {
         'name': '__graph_network__',
@@ -64,8 +64,8 @@ DOCUMENTS = {
         'addressing': 'source_path',
         'document_file': 'src_graph.md',
         'payload_module': 'src_graph_payload',
-        'line_count': 30053,
-        'content_sha256': 'bdf73f592a50eeee178d74ebc7466d5fffdfa244a14b7094fd612c429f2b8120',
+        'line_count': 30056,
+        'content_sha256': 'b8141e422f3021ed98c58e8cb7ff3e81c74ad82a86470ac38d9c4b725e15496f',
     },
     '__graph_details__': {
         'name': '__graph_details__',
@@ -76,7 +76,7 @@ DOCUMENTS = {
         'addressing': 'source_path',
         'document_file': 'src_graph.md',
         'payload_module': 'src_graph_payload',
-        'line_count': 30053,
-        'content_sha256': 'bdf73f592a50eeee178d74ebc7466d5fffdfa244a14b7094fd612c429f2b8120',
+        'line_count': 30056,
+        'content_sha256': 'b8141e422f3021ed98c58e8cb7ff3e81c74ad82a86470ac38d9c4b725e15496f',
     },
 }

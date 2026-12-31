@@ -302,7 +302,7 @@ NODES = {
     'melder.aether.conduit.meld.creation_context.creation_context_rebuild': ('src/melder/aether/conduit/meld/creation_context/creation_context_rebuild.py', 'creation_context_rebuild', 'module', 1, False),
     'melder.aether.conduit.meld.creation_context.creation_context_rebuild.CreationContextRebuild': ('src/melder/aether/conduit/meld/creation_context/creation_context_rebuild.py', 'CreationContextRebuild', 'class', 14, False),
     'melder.aether.conduit.meld.meld': ('src/melder/aether/conduit/meld/meld.py', 'meld', 'module', 1, False),
-    'melder.aether.conduit.meld.meld.Meld': ('src/melder/aether/conduit/meld/meld.py', 'Meld', 'abstract', 55, False),
+    'melder.aether.conduit.meld.meld.Meld': ('src/melder/aether/conduit/meld/meld.py', 'Meld', 'abstract', 59, False),
     'melder.aether.conduit.meld.spellspace_meld': ('src/melder/aether/conduit/meld/spellspace_meld.py', 'spellspace_meld', 'module', 1, False),
     'melder.aether.conduit.meld.spellspace_meld.SpellSpaceMeld': ('src/melder/aether/conduit/meld/spellspace_meld.py', 'SpellSpaceMeld', 'class', 15, False),
     'melder.aether.conduit.spell_space.spell_space': ('src/melder/aether/conduit/spell_space/spell_space.py', 'spell_space', 'module', 1, False),

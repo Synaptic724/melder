@@ -2151,6 +2151,18 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: Borrower Holds Every Part Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #602 and #600 (0.2.8401).
+Protects:
+- `tests/component/melder/aether/conduit/test_conduit_component_a_borrower_holds_every_part.py`
+  a borrow and a meld need every part.
+Key Files (C1):
+- `tests/component/melder/aether/conduit/test_conduit_component_a_borrower_holds_every_part.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:

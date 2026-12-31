@@ -1166,13 +1166,13 @@ src/melder/aether/spellbook/spellbook.py:4709-4765 (the notch entry's check, its
    - src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:712-751 (`on_resolution_verdicts_retired`)
      and src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1756-1810
      (`_forget_resolution_verdicts_locked` reports the lineage)
-   - src/melder/aether/conduit/meld/meld.py:1097-1137 (P3, in `_ensure_lineage_resolvable`),
-     src/melder/aether/conduit/meld/meld.py:2022-2102 (P4, `_refresh_dependency_structure`),
-     src/melder/aether/conduit/meld/meld.py:1557-1634 (P5 in the gate) and
-     src/melder/aether/conduit/meld/meld.py:1214-1227 (P5 in the deferred lane)
-   - src/melder/aether/conduit/meld/meld.py:2104-2152 (`_run_reported_target_pass`),
-     src/melder/aether/conduit/meld/meld.py:2202-2380 (`_report_broken_spell`, `_record_broken_spell`: the pin, the
-     dependents, the post-open check) and src/melder/aether/conduit/meld/meld.py:2430-2489
+   - src/melder/aether/conduit/meld/meld.py:1103-1143 (P3, in `_ensure_lineage_resolvable`),
+     src/melder/aether/conduit/meld/meld.py:2295-2375 (P4, `_refresh_dependency_structure`),
+     src/melder/aether/conduit/meld/meld.py:1600-1692 (P5 in the gate) and
+     src/melder/aether/conduit/meld/meld.py:1223-1236 (P5 in the deferred lane)
+   - src/melder/aether/conduit/meld/meld.py:2377-2426 (`_run_reported_target_pass`),
+     src/melder/aether/conduit/meld/meld.py:2476-2654 (`_report_broken_spell`, `_record_broken_spell`: the pin, the
+     dependents, the post-open check) and src/melder/aether/conduit/meld/meld.py:2704-2763
      (`_restates_broken_dependency`, `_recorded_diagnostics`)
 
 ### Sequence: What a Change Marks, and How Far a Check Reaches
@@ -1527,7 +1527,7 @@ changes after conjure, and before conjure no consumer is marked, because conjure
    - src/melder/aether/conduit/conduit.py:7371-7400
    - src/melder/aether/conduit/conduit.py:7402-7445
    - src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/notch_transaction_strategy.py:246-276
-   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2703-2784
+   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2769-2850
    - src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1189-1434
 
 ### Sequence: Change-Control Revalidation
@@ -1711,7 +1711,7 @@ not list the command (nor, at 0.2.8338, did the capability room).
    src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:214-257 (`validate_pending`),
    src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:297-334 (`_check_pending_spell_ids`),
    src/melder/aether/conduit/conduit.py:8329-8475 (`_validate_pending`, `_pending_validation_targets`) and
-   src/melder/aether/conduit/meld/meld.py:2154-2200 (`_run_full_target_pass`)
+   src/melder/aether/conduit/meld/meld.py:2428-2474 (`_run_full_target_pass`)
 
 ### Sequence: SpellSpace Usage
 1. `conduit.enter_spellspace()` takes a pooled space, clears its released flag and pushes it on the
@@ -1917,7 +1917,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   producer may call it under a spell's window and lock and the RiskManager's announcement can never deadlock.
   EVIDENCE: src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_manager.py:24-129 (the contract and
   threading), src/melder/aether/spellbook/spellbook.py:7493-7525 (`_settle_incident_if_nothing_left_to_check`) and
-  src/melder/aether/conduit/meld/meld.py:2344-2380 (the meld's pin, dependents filter and post-open check).
+  src/melder/aether/conduit/meld/meld.py:2618-2654 (the meld's pin, dependents filter and post-open check).
 
 ### Change records: one per root transaction
 
@@ -2839,6 +2839,12 @@ each entry in `src_components.md`; this list is the set that crosses components.
 - Since 0.2.8398 (GitHub #592) a borrowed class that is compiled and whose whole build the borrower holds is judged for
   the borrower after the change that brought it has committed, so a loan that was never melded doesn't slow the
   borrower's other melds. Behavior doesn't change. Details: src_components, ConduitWard and Contracts.
+
+### A borrower holds every part it builds with
+
+- Since 0.2.8401 (GitHub #602, #600) a borrow brings the parts the borrower doesn't hold, and a meld of a borrowed class
+  is refused, naming the part, when its Book lacks one; a blocked part refuses the borrow. The structure is still
+  rechecked in the owner's Book. Details: src_components, ConduitWard and Contracts and Meld Resolution Runtime.
 
 ### Borrow all, and no blocked version over a link
 
@@ -4507,8 +4513,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   incident ...". The incident's summary names the way out: fix the cause and meld again, and after a fix that does
   not re-gate the spell (such as disposing one of two competing providers) run `validate_resolution()`. Exception
   types are unchanged, and an automatic frame's errors carry no such line.
-  EVIDENCE: src/melder/aether/conduit/meld/meld.py:2382-2428 (`_broken_spell_texts`) and
-  src/melder/aether/conduit/meld/meld.py:2202-2286 (`_report_broken_spell`).
+  EVIDENCE: src/melder/aether/conduit/meld/meld.py:2656-2702 (`_broken_spell_texts`) and
+  src/melder/aether/conduit/meld/meld.py:2476-2560 (`_report_broken_spell`).
 - An incident that cannot be recorded never replaces the producer's own error (0.2.8335, GitHub #372): the late bind,
   the notch, the meld gate and `validate_resolution()` add the note "The incident for '<Name>' (spell_id <id>) could
   not be recorded: <ErrorType>: <message>" to the error they raise, and raise it as before; a late bind or notch that
@@ -4518,7 +4524,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   "Lineage-settled listener <listener> failed for lineage <id> in Book <id> (<outcome>); the Book's validation flag is
   unaffected." - and the next listener runs.
   EVIDENCE: src/melder/aether/spellbook/spellbook.py:7527-7563 (`_report_incident_failure`),
-  src/melder/aether/conduit/meld/meld.py:2261-2276, src/melder/aether/conduit/conduit.py:8274-8278 and
+  src/melder/aether/conduit/meld/meld.py:2535-2550, src/melder/aether/conduit/conduit.py:8274-8278 and
   src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:1393-1424 (`_announce`).
 - Verdict-recording and seeding errors propagate (0.2.8335, GitHub #372): an error a verdict publisher's RiskManager
   callback raises, or a cleaned registry or conduit state that Phase 6's recorder meets, now raises out of the check
