@@ -884,6 +884,11 @@ class FakeSpellbook:
         def get_property(self, key: str) -> bool:
             raise KeyError(key)
 
+    @property
+    def spells(self) -> Dict[SpellIndex, Any]:
+        """The active spells by index, as the real Book keeps them."""
+        return self._spells
+
     def __init__(
         self,
         states_system: FakeSpellStatesSystem,
@@ -1074,6 +1079,10 @@ class FakeConduitWard:
         """
         self.cut_calls.append(peer_conduit)
 
+    def _is_cluster_spell(self, spell: Any) -> bool:
+        """Tell whether a spell is a cluster spell, by its existence."""
+        return spell.existence is Existence.unique_per_conduit_cluster
+
     def _link(self, peer: Any) -> None:
         """
         Record a link attempt to a peer conduit.
@@ -1082,6 +1091,15 @@ class FakeConduitWard:
             peer: Peer conduit to link.
         """
         self.link_calls.append(peer)
+
+    def _link_recorded(self, peer: Any) -> None:
+        """
+        Link, as the real ward does; a fake keeps no saved record.
+
+        Args:
+            peer: Peer conduit to link.
+        """
+        self._link(peer)
 
     def _add_spell_to_contract(
         self,

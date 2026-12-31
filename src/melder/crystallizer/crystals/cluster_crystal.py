@@ -76,6 +76,7 @@ class ClusterCrystal(Cleanable):
         "_leader_conduit_id",
         "_shared_spells",
         "_share_everything",
+        "_share_by",
     ]
 
     def __init__(
@@ -85,8 +86,9 @@ class ClusterCrystal(Cleanable):
             frame_name: str,
             member_conduit_ids: List[str],
             leader_conduit_id: Optional[str],
-            shared_spells: List[Dict[str, str]],
+            shared_spells: List[Dict[str, object]],
             share_everything: bool = False,
+            share_by: str = "indexes",
     ) -> None:
         """
         Initialize one cluster twin from live cluster truth.
@@ -103,9 +105,12 @@ class ClusterCrystal(Cleanable):
             leader_conduit_id:
                 Elected leader's conduit id, or None when inert.
             shared_spells:
-                Plain-dict share entries ({owner_conduit_id, index_id}).
+                Plain-dict share entries ({owner_conduit_id, index_id, spell_ids}); `spell_ids` are what the member
+                shared by hand of that index, empty for a share the cluster made by itself.
             share_everything:
                 Whether the members have everything that each other member owns (#584).
+            share_by:
+                How the cluster shares, "indexes" or "spell_ids" (#599).
 
         Returns:
             None.
@@ -116,8 +121,9 @@ class ClusterCrystal(Cleanable):
         self._frame_name: str = frame_name
         self._member_conduit_ids: List[str] = list(member_conduit_ids)
         self._leader_conduit_id: Optional[str] = leader_conduit_id
-        self._shared_spells: List[Dict[str, str]] = list(shared_spells)
+        self._shared_spells: List[Dict[str, object]] = list(shared_spells)
         self._share_everything: bool = share_everything
+        self._share_by: str = share_by
 
     def cleanup(self) -> None:
         """
@@ -142,6 +148,7 @@ class ClusterCrystal(Cleanable):
         del self._leader_conduit_id
         del self._shared_spells
         del self._share_everything
+        del self._share_by
 
     @property
     def cluster_id(self) -> str:
@@ -183,7 +190,7 @@ class ClusterCrystal(Cleanable):
 
         Returns:
             dict: twin_kind, identities, membership, leadership, copied
-            share entries and `share_everything`.
+            share entries, `share_everything` and `share_by`.
         """
         self.check_cleaned()
         return {
@@ -195,4 +202,5 @@ class ClusterCrystal(Cleanable):
             "leader_conduit_id": self._leader_conduit_id,
             "shared_spells": [dict(entry) for entry in self._shared_spells],
             "share_everything": self._share_everything,
+            "share_by": self._share_by,
         }

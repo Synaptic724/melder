@@ -1094,12 +1094,11 @@ class RestoreEngine(Cleanable):
                             "book:{0}".format(owner_book),
                             cluster_key,
                         )
-                # A sharing cluster borrows over its members' saved links, so they're replayed first (#584).
-                if cluster_payload.get("share_everything", False):
-                    members = set(map(str, cluster_payload.get("member_conduit_ids", [])))
-                    for edge, link_key in link_keys.items():
-                        if edge[0] in members and edge[1] in members:
-                            graph.add_dependency(link_key, cluster_key)
+                # A cluster lends over its members' saved links, so they're replayed first (#584, #599).
+                members = set(map(str, cluster_payload.get("member_conduit_ids", [])))
+                for edge, link_key in link_keys.items():
+                    if edge[0] in members and edge[1] in members:
+                        graph.add_dependency(link_key, cluster_key)
             for contract_id, contract_payload in self._contracts.items():
                 contract_key = "contract:{0}".format(contract_id)
                 graph.add_node(
@@ -3198,9 +3197,14 @@ class RestoreEngine(Cleanable):
                 "cluster", cluster_id, "cluster_existed_members_joined"
             )
         else:
-            cloud.create_cluster(str(cluster_name), share_everything=bool(payload.get("share_everything", False)))
+            cloud.create_cluster(
+                str(cluster_name), share_everything=bool(payload.get("share_everything", False)),
+                share_by=str(payload.get("share_by", "indexes")),
+            )
             self._report.record_built("cluster")
         share_everything = cloud.get_cluster(str(cluster_name)).share_everything
+        # What members shared by hand is recorded before they join, so that each join lends it (#599).
+        self._replay_hand_shares(cluster_id, cloud.get_cluster(str(cluster_name)), payload)
         for member_recorded_id in list(
                 payload.get("member_conduit_ids", [])
         ):
@@ -3229,16 +3233,50 @@ class RestoreEngine(Cleanable):
                 "cluster", cluster_id,
                 "leader_election_is_runtime_act_not_replayed",
             )
-        shared_entries = list(payload.get("shared_spells", []))
-        if shared_entries:
-            # Auto-share on member join re-grants the shareable spells;
-            # whether it reproduces EVERY recorded entry cannot be
-            # verified at replay time - one honest signal per cluster.
+        # A save from before 6.5 doesn't say which shares were made by hand, so only what the cluster shares by
+        # itself is sure to come back: one honest signal per cluster.
+        entries = cast(List[Dict[str, object]], payload.get("shared_spells", []))
+        unsure = [entry for entry in entries if "spell_ids" not in entry]
+        if unsure:
             self._report.add_shortfall(
                 "cluster", cluster_id,
                 "shared_entries_recorded_auto_share_governs: "
-                "{0}".format(len(shared_entries)),
+                "{0}".format(len(unsure)),
             )
+
+    def _replay_hand_shares(self, cluster_id: str, cluster: Any, payload: Dict[str, object]) -> None:
+        """
+        Record again on a rebuilt cluster what its members had shared by hand (#599).
+
+        Contract:
+            - The owner, its index and the spell ids are translated to the rebuilt ones. An entry whose owner or index
+              wasn't rebuilt is named in the report.
+            - Records only; each member's join lends it.
+
+        Args:
+            cluster_id: The recorded cluster identity, for the report.
+            cluster: The rebuilt cluster.
+            payload: The folded cluster twin payload.
+
+        Returns:
+            None.
+        """
+        for entry in cast(List[Dict[str, object]], payload.get("shared_spells", [])):
+            spell_ids = cast(List[str], entry.get("spell_ids", []))
+            if not spell_ids:
+                continue
+            recorded_owner = str(entry.get("owner_conduit_id"))
+            owner = self._live_conduits.get(recorded_owner)
+            index = None if owner is None else self._live_index_for(owner._spellbook, str(entry.get("index_id")))
+            if owner is None or index is None:
+                self._report.add_shortfall(
+                    "cluster", cluster_id, "shared_by_hand_not_rebuilt: {0}".format(entry.get("index_id")),
+                )
+                continue
+            book_id = str(self._conduits.get(recorded_owner, {}).get("spellbook_id"))
+            cluster.add_shared_spell(owner.id, index)
+            for spell_id in spell_ids:
+                cluster.add_hand_share(owner.id, self._translate_spell(book_id, str(spell_id)), index)
 
     def _replay_contracts(self) -> None:
         """
@@ -3368,6 +3406,7 @@ class RestoreEngine(Cleanable):
                 self._conduits.get(str(payload.get(granter_key)), {}).get("spellbook_id")
             )
             hand_index_ids = self._hand_index_ids(payload, details_key)
+            cluster_index_ids = self._cluster_index_ids(payload, details_key)
             for detail in list(payload.get(details_key, [])):
                 # The map holder OWNS the spell (both detail labels);
                 # the peer borrowed it. The live verb is borrower-
@@ -3390,6 +3429,9 @@ class RestoreEngine(Cleanable):
                 # switched on again (#565).
                 sources = [str(reason) for reason in detail.get("sources", [])]
                 recorded_reasons = [reason for reason in sources if not BorrowAllWay.is_mark(reason)]
+                if not sources and str(detail.get("index_id")) in cluster_index_ids:
+                    # A version that only a cluster's share brought over its index; its join lends it again (#599).
+                    continue
                 if not recorded_reasons and (not sources or str(detail.get("index_id")) in hand_index_ids):
                     recorded_reasons = [recorded_spell_id]
                 reasons = [reason for reason in map(self._live_reason, recorded_reasons) if reason is not None]
@@ -3424,7 +3466,8 @@ class RestoreEngine(Cleanable):
                     payload.get(subscriptions_key, [])
             ):
                 sources = [str(reason) for reason in subscription.get("sources", [])]
-                if sources and all(BorrowAllWay.is_mark(reason) for reason in sources):
+                if sources and all(BorrowAllWay.is_mark(reason) or reason.startswith("cluster:") for reason in sources):
+                    # A cluster's join and borrow all make theirs again.
                     continue
                 self._report.add_shortfall(
                     "contract", contract_id,
@@ -3480,7 +3523,29 @@ class RestoreEngine(Cleanable):
         return {
             str(subscription.get("index_id")) for subscription in list(subscriptions)
             if not subscription.get("sources")
-            or any(not BorrowAllWay.is_mark(str(reason)) for reason in subscription.get("sources", []))
+            or any(not BorrowAllWay.is_mark(str(reason)) and not str(reason).startswith("cluster:")
+                   for reason in subscription.get("sources", []))
+        }
+
+    @staticmethod
+    def _cluster_index_ids(payload: Dict[str, object], details_key: str) -> Set[str]:
+        """
+        The recorded ids of one side's SpellIndexes that only clusters and borrow all followed (#599).
+
+        Args:
+            payload: The folded contract twin payload.
+            details_key: "details_a" or "details_b"; its subscriptions are read.
+
+        Returns:
+            Set[str]: The recorded index ids.
+        """
+        subscriptions = payload.get("index_{0}".format(details_key), [])
+        return {
+            str(subscription.get("index_id")) for subscription in list(subscriptions)
+            if subscription.get("sources")
+            and any(str(reason).startswith("cluster:") for reason in subscription.get("sources", []))
+            and all(BorrowAllWay.is_mark(str(reason)) or str(reason).startswith("cluster:")
+                    for reason in subscription.get("sources", []))
         }
 
     def _switch_borrow_all_on(

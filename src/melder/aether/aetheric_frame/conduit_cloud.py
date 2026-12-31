@@ -12,7 +12,9 @@ from melder.utilities.helpers.ulid_factory import new_ulid
 
 # Melder imports
 from melder.aether.conduit.conduit_cluster import ConduitCluster
+from melder.aether.conduit.conduit_ward.contract.borrow_all_way import BorrowAllWay
 from melder.aether.conduit.conduit_ward.policies.policies import Policies
+from melder.utilities.helpers.general_helpers import EnumHelpers
 from melder.aether.conduit.conduit_state.conduit_state import ConduitState
 from melder.aether.aetheric_frame.dev_ops.devops_identity import DevopsIdentity
 from melder.aether.aetheric_frame.dev_ops.devops_information_registry import (
@@ -802,28 +804,35 @@ class ConduitCloud(Cleanable):
             conduit = self._named_conduits.get(name)
             return None if conduit is None else conduit._id
 
-    def create_cluster(self, cluster_name: str, *, share_everything: bool = False) -> None:
+    def create_cluster(
+            self, cluster_name: str, *, share_everything: bool = False, share_by: str = BorrowAllWay.indexes.value,
+    ) -> None:
         """
         Create one frame-local conduit cluster.
 
         Contract:
             - A default cluster shares each member's `unique_per_conduit_cluster` spells, and what they need.
             - With `share_everything`, every member has everything that each other member owns, and later spells,
-              without linking them: a join links them and borrows all by index both ways, and a leave takes it back
+              without linking them: a join links them and borrows all both ways, and a leave takes it back
               (#584). `add_and_share_spell` and `remove_and_strip_spell` are refused on it; block a spell instead.
+            - `share_by` is how it shares (#599): "indexes", the default, so that members follow their lenders'
+              versions, or "spell_ids". What a cluster shares by itself carries every change either way; a spell that a
+              member shares by hand follows its versions by index, and stays on the version shared by spell id.
 
         Args:
             cluster_name (str): New cluster name.
             share_everything (bool): Whether the members share everything they own.
+            share_by (str): "indexes" or "spell_ids".
 
         Raises:
-            ValueError: If the cluster already exists.
+            ValueError: If the cluster already exists, or `share_by` names neither way.
 
         Returns:
             None.
         """
         self.check_cleaned()
         self._assert_cluster_operations_allowed()
+        way = EnumHelpers.convert_enum_and_check(share_by, BorrowAllWay)
         with self._lock:
             if cluster_name in self._conduit_clusters:
                 raise ValueError(
@@ -837,6 +846,7 @@ class ConduitCloud(Cleanable):
                 leave_register=self._leave_register,
                 share_everything=share_everything,
                 claim_leader=self._leadership_claim,
+                share_by=way,
             )
             self._conduit_clusters[cluster_name] = cluster
             self._cluster_names_by_id[cluster.id] = cluster_name

@@ -357,6 +357,44 @@ def test_a_cluster_mark_whose_conduit_is_not_rebuilt_is_left_out(
     assert world.held() == []
 
 
+def test_a_save_whose_cluster_marks_name_spell_ids_still_leaves_cleanly(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cache_root: Path,
+) -> None:
+    """
+    Before #599 a cluster marked what it lent by itself with the spell id, and followed no index. Such a save loads,
+    the cluster's switch lends it too, and deleting the cluster takes it all back.
+    """
+    world = Lending(tmp_path, monkeypatch, "spell_id_marks")
+    world.cluster()
+    rewritten: List[str] = []
+
+    def as_saved_before(payloads: Dict[str, Any]) -> None:
+        """Write the cluster's marks and links the way a save from before did."""
+        for record in payloads["contract"].values():
+            for side in ("a", "b"):
+                for detail in record.get(f"details_{side}", []):
+                    rewritten.extend(source for source in detail.get("sources", []) if source.startswith("cluster:"))
+                    detail["sources"] = [
+                        source if not source.startswith("cluster:")
+                        else f"{source.rsplit(':', 1)[0]}:{detail['spell_id']}"
+                        for source in detail.get("sources", [])
+                    ]
+                record[f"index_details_{side}"] = [
+                    entry for entry in record.get(f"index_details_{side}", [])
+                    if not all(source.startswith("cluster:") for source in entry.get("sources", []))
+                ]
+        for record in payloads["cluster"].values():
+            record.pop("share_by", None)
+
+    world.save_and_load(cache_root=cache_root, edit=as_saved_before)
+    assert rewritten and all(source.endswith(":all") for source in rewritten)
+    assert world.held() == ["Shared"]
+
+    world.delete_cluster()
+
+    assert world.held() == []
+
+
 def test_a_loaded_cluster_mark_names_the_rebuilt_conduit_that_shares(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cache_root: Path,
 ) -> None:
@@ -367,6 +405,5 @@ def test_a_loaded_cluster_mark_names_the_rebuilt_conduit_that_shares(
 
     details = world.beta._conduit_ward._find_contract(world.alpha)._get_detail_map(world.alpha._conduit_ward)
 
-    assert [sorted(detail.sources) for detail in details.values()] == [
-        [f"cluster:workers:{world.alpha.id}:{world.shared_id}"]
-    ]
+    # What a cluster shares by itself is lent over its switch on the link, under the switch's mark (#599).
+    assert [sorted(detail.sources) for detail in details.values()] == [[f"cluster:workers:{world.alpha.id}:all"]]

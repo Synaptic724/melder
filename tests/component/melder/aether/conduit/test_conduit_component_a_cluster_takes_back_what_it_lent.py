@@ -23,9 +23,12 @@ from melder.aether.conduit.conduit_cluster import ConduitCluster
 from melder.aether.conduit.conduit_ward.conduit_ward import ConduitWard
 from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
 from melder.aether.spellbook.spellbook import Spellbook
+from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_request.transaction_request import (
+    ChangeTransactionType,
+)
 from melder.utilities.custom_exceptions.unresolved_input_error import UnresolvedInputError
 from tests._linked_roots_support import World, names_of_links, pull, spell_id_of
-from tests._threads_beside_changes_support import Threads, ends_at, reset_aether
+from tests._threads_beside_changes_support import Threads, ends_at, reset_aether, wait_until
 
 
 class Config:
@@ -581,18 +584,18 @@ def test_a_share_that_was_on_its_way_doesnt_reach_a_conduit_that_has_left(monkey
     """A refresh has looked up what to share. Before it lends it, the conduit leaves on another thread."""
     team = Team()
     cluster = team.gather()
-    root_id_of = ConduitCluster._cluster_root_id
+    transaction = Conduit.transaction
     left: List[str] = []
 
-    def leave_first(self: ConduitCluster, owner_id: str, spell_id: str) -> str:
-        """Let `member` leave, before the first spell is lent to it."""
-        if not left and owner_id == team.lead.id:
+    def leave_first(self: Conduit, kind: Any, **options: Any) -> Any:
+        """Let `member` leave, before the first change in which something is lent to it."""
+        if not left and kind is ChangeTransactionType.CLUSTER_LINK and self is team.member:
             left.append("member")
             with Threads() as threads:
                 threads.start(lambda: team.part("leave"), "the leave")
-        return root_id_of(self, owner_id, spell_id)
+        return transaction(self, kind, **options)
 
-    monkeypatch.setattr(ConduitCluster, "_cluster_root_id", leave_first)
+    monkeypatch.setattr(Conduit, "transaction", leave_first)
 
     cluster.refresh_member_shares(team.member)
 
@@ -601,37 +604,39 @@ def test_a_share_that_was_on_its_way_doesnt_reach_a_conduit_that_has_left(monkey
 
 
 def test_a_share_that_was_on_its_way_doesnt_outlive_the_cluster(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A refresh has looked up what to share. Before it lends it, the cluster takes it all back on another thread."""
+    """
+    The cluster is deleted on another thread while a refresh is under way. The end waits for the refresh (#549), then
+    takes back all of it.
+    """
     team = Team(elect=False)
     cluster = team.gather()
     registry = cluster._devops_information_registry
-    root_id_of, end = ConduitCluster._cluster_root_id, ConduitCluster._end_owned_state
-    taken_back, shared = threading.Event(), threading.Event()
+    transaction, end = Conduit.transaction, ConduitCluster._end_owned_state
+    started: List[str] = []
     members: List[Any] = []
 
-    def wait_for_the_share(self: ConduitCluster) -> None:
-        """Hold the end, once everything is taken back, until the refresh is through."""
+    def note_the_end(self: ConduitCluster) -> None:
+        """Write down who is left, once everything has been taken back."""
         members.extend([self.get_members(), registry.get_conduits_for_cluster(self.id)])
-        taken_back.set()
-        assert shared.wait(10)
         end(self)
 
     with Threads() as threads:
 
-        def end_first(self: ConduitCluster, owner_id: str, spell_id: str) -> str:
-            """Let the cluster take everything back, before the first spell is lent."""
-            if not taken_back.is_set():
+        def end_first(self: Conduit, kind: Any, **options: Any) -> Any:
+            """Start the end on another thread, before the first change in which something is lent."""
+            # The end opens windows of its own, on its own thread; only the refresh starts it.
+            refreshing = threading.current_thread() is threading.main_thread()
+            if refreshing and kind is ChangeTransactionType.CLUSTER_LINK and not started:
+                started.append("end")
                 threads.start(cluster.cleanup, "the end")
-                assert taken_back.wait(10)
-            return root_id_of(self, owner_id, spell_id)
+                wait_until(lambda: cluster._ending, "the end refuses new changes")
+            return transaction(self, kind, **options)
 
-        monkeypatch.setattr(ConduitCluster, "_cluster_root_id", end_first)
-        monkeypatch.setattr(ConduitCluster, "_end_owned_state", wait_for_the_share)
-        try:
-            cluster.refresh_member_shares(team.lead)
-        finally:
-            shared.set()
+        monkeypatch.setattr(Conduit, "transaction", end_first)
+        monkeypatch.setattr(ConduitCluster, "_end_owned_state", note_the_end)
+        cluster.refresh_member_shares(team.lead)
 
+    assert started == ["end"]
     assert members == [set(), ()]
     assert cluster.cleaned
     assert lent(team.lead, team.member) == lent(team.lead, team.third) == lent(team.member, team.lead) == []

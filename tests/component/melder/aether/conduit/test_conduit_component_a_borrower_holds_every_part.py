@@ -474,8 +474,8 @@ def test_602_a_cluster_told_to_share_without_parts_leaves_the_part_to_a_member_t
     assert isinstance(borrower.meld(NeedsPart).part, Part)
 
 
-def test_602_a_member_whose_shared_class_the_cluster_strips_still_builds_it() -> None:
-    """The cluster takes its share back and leaves the class as a plain borrow, which brings its parts."""
+def test_602_a_stripped_share_is_taken_back_whole_and_a_plain_borrow_brings_its_parts() -> None:
+    """The cluster takes all of its share back (#599); the member's own borrow of the class then brings its parts."""
     book = _book("holds-strip")
     book.bind(spell=Part, existence=Existence.many, permissions="create")
     needs_id = book.bind(spell=NeedsPart, existence=Existence.many, permissions="create")
@@ -496,6 +496,9 @@ def test_602_a_member_whose_shared_class_the_cluster_strips_still_builds_it() ->
 
     cluster.remove_and_strip_spell(lender, spell)
 
+    with pytest.raises(KeyError, match="No spell found"):
+        borrower.meld(NeedsPart)
+    borrower.add_spell_to_contract(spell_id=needs_id, conduit=lender)
     assert isinstance(borrower.meld(NeedsPart).part, Part)
 
 

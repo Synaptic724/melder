@@ -473,15 +473,15 @@ def test_a_member_that_the_cluster_cannot_lend_to_is_named_and_left_unlinked(
 ) -> None:
     """Its loan from the new owner is refused: the transfer goes through, the report names it, no new link stays."""
     team = Cluster(f"cluster-unlendable-{force_unshare}")
-    lend = ConduitWard._add_spell_to_contract
+    lend = ConduitWard._lend_version
 
-    def refusing(self: ConduitWard, **options: Any) -> bool:
-        """Refuse the loan that the new owner would make to `borrower`."""
-        if self is team.borrower._conduit_ward and options["conduit"] is team.target:
+    def refusing(self: ConduitWard, contract: Any, lender_ward: ConduitWard, *args: Any) -> None:
+        """Refuse the loan that the cluster would make to `borrower` from the new owner."""
+        if self is team.borrower._conduit_ward and lender_ward is team.target._conduit_ward:
             raise RuntimeError("refused for the test")
-        return lend(self, **options)
+        lend(self, contract, lender_ward, *args)
 
-    monkeypatch.setattr(ConduitWard, "_add_spell_to_contract", refusing)
+    monkeypatch.setattr(ConduitWard, "_lend_version", refusing)
 
     report = team.move(force_unshare)
 

@@ -30,6 +30,8 @@ from melder.aether.spellbook.spell import Spell
 from melder.aether.spellbook.bind.spell_index import SpellIndex
 from melder.aether.conduit.conduit_state.conduit_state import ConduitState
 from melder.aether.conduit.conduit_ward.contract.borrow_all_way import BorrowAllWay
+from melder.aether.conduit.conduit_ward.contract.cluster_switch import ClusterSwitch
+from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.conduit.conduit_ward.contract.contract import Detail, IndexDetail, Contract
 from melder.aether.conduit.conduit_ward.contract.detail_reason import DetailReason
 from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
@@ -983,6 +985,25 @@ class ConduitWard(Cleanable):
         )
         return False
 
+    def _link_recorded(self, peer_conduit: Conduit) -> None:
+        """
+        Internal
+
+        Link to a peer for a loan that a transfer moves or gives back, and record the link as `link()` does (#582).
+
+        Args:
+            peer_conduit: The other side. This conduit's saved record lists it.
+
+        Raises:
+            RuntimeError: As `_link` raises.
+        """
+        self._link(peer_conduit)
+        self._conduit._emit_conduit_twin()
+        contract = self._find_contract(peer_conduit)
+        if contract is not None:
+            self._emit_contract_record(contract)
+        self._conduit._publish_conduit_record_to_nexus()
+        peer_conduit._publish_conduit_record_to_nexus()
 
     def _create_new_contract(self, target_conduit: Conduit, *, for_cluster: bool = False) -> bool:
         """
@@ -2639,6 +2660,20 @@ class ConduitWard(Cleanable):
         with contract._lock:
             detail_map = contract._get_index_detail_map(owner_ward)
             index_detail = detail_map.get(index_id)
+            if keep_other_reasons and index_detail is not None:
+                shared = {reason for reason in index_detail.sources if reason.startswith("cluster:")}
+                if shared:
+                    # A cluster lends over this link too (#599): only what was asked for by hand goes.
+                    own = index_detail.sources - shared
+                    if not own:
+                        cluster_name = next(iter(shared)).rsplit(":", 2)[0].removeprefix("cluster:")
+                        raise RuntimeError(
+                            f"Cluster '{cluster_name}' shares this SpellIndex with this conduit, so it isn't unlinked "
+                            "by hand. Leave the cluster, or stop the share on the conduit that owns it."
+                        )
+                    for reason in own:
+                        index_detail.remove_source(reason)
+                    return
             contract._remove_index(owner_ward, index_id)
         if index_detail is not None:
             # Tear down every per-member spell Detail for this index (and the borrower's
@@ -2882,7 +2917,10 @@ class ConduitWard(Cleanable):
                 if new_spell is None:
                     continue
                 lent_by_all = BorrowAllWay.indexes.mark in index_detail.sources
-                granted = self._permission_for_version(new_spell, index_detail.permissions, lower_allowed=lent_by_all)
+                granted = self._permission_for_version(
+                    new_spell, index_detail.permissions,
+                    lower_allowed=lent_by_all or index_detail.lends_lower_versions,
+                )
                 if granted is None:
                     continue
                 # A version that the link didn't record, kept out when it was added, is recorded as it goes (D90).
@@ -2894,9 +2932,51 @@ class ConduitWard(Cleanable):
                         root_spell_id=BorrowAllWay.indexes.mark if lent_by_all else None,
                     )
                 receiver_book._ensure_contracted_active(new_spell, owner_conduit_id)
+        self._bring_notched_parts(index)
         # Record: subscription heads moved on these contracts.
         for record_contract in record_affected_contracts:
             self._emit_contract_record(record_contract)
+
+    def _bring_notched_parts(self, index: SpellIndex) -> None:
+        """
+        Internal
+
+        Bring the parts of the version that a notch made active to whoever a cluster lends this conduit's cluster spells
+        to with their parts (#599). A version knows what it builds with once it's notched to.
+
+        Contract:
+            - Only switches that bring parts, and none whose share of the index was stopped.
+            - A part that can't be lent is logged; the notch stands, and the member's meld names the part.
+
+        Args:
+            index: The notched SpellIndex.
+
+        Threading:
+            Lists the borrowers under this ward's lock and lends outside it, as borrow all does.
+        """
+        new_spell = self._conduit._spellbook.spells.get(index)
+        if new_spell is None or not new_spell.dependencies:
+            return
+        borrowers = []
+        with self._lock:
+            for contract in self._contracts.values():
+                with contract._lock:
+                    names = [
+                        name for name, switch in contract._get_cluster_all_map(self).items()
+                        if switch.bring_parts and index.id not in switch.stopped
+                    ]
+                if names:
+                    borrowers.append((contract, contract._get_peer(self), names))
+        for contract, borrower_ward, names in borrowers:
+            for cluster_name in names:
+                try:
+                    borrower_ward._bring_parts(contract, self, new_spell, cluster_name)
+                except (RuntimeError, ValueError, KeyError) as error:
+                    self._logger.warning(
+                        f"Cluster '{cluster_name}' couldn't bring the parts of {new_spell.spell_name!r} to "
+                        f"'{borrower_ward._conduit._name}': {error}",
+                        "_bring_notched_parts",
+                    )
 
     def _emit_index_destroy(self, index_id: str, member_ids: Iterable[str]) -> None:
         """
@@ -3102,7 +3182,9 @@ class ConduitWard(Cleanable):
                 index_detail = contract._get_index_detail_map(self).get(index_id)
                 if index_detail is None or any(map(BorrowAllWay.is_mark, index_detail.sources)):
                     continue
-                granted = self._permission_for_version(member_spell, index_detail.permissions)
+                granted = self._permission_for_version(
+                    member_spell, index_detail.permissions, lower_allowed=index_detail.lends_lower_versions,
+                )
                 if granted is not None:
                     self._contract_member_spell(contract, self, member_spell, granted, DetailReason.manual)
         return borrowers_of_all
@@ -3644,7 +3726,10 @@ class ConduitWard(Cleanable):
         if contract is None:
             return
         with contract._lock:
-            clusters = list(contract._get_cluster_all_map(conduit._conduit_ward))
+            clusters = [
+                name for name, switch in contract._get_cluster_all_map(conduit._conduit_ward).items()
+                if not switch.cluster_spells_only
+            ]
             switched = contract._get_borrow_all_map(conduit._conduit_ward)
             if not switched and not clusters:
                 return
@@ -3699,15 +3784,23 @@ class ConduitWard(Cleanable):
             contract lock, so that a stop or a link's end beside this leaves nothing behind.
         """
         self.check_cleaned()
+        # A switch on cluster spells takes only those, so the others are left out before any member is visited (#599).
+        cluster_spells = [spell for spell in spells if self._is_cluster_spell(spell)]
+        borrowers = []
         with self._lock:
-            borrowers = [
-                (contract, contract._get_peer(self))
-                for contract in self._contracts.values()
-                if contract._get_borrow_all_map(self) or contract._get_cluster_all_map(self)
-            ]
+            for contract in self._contracts.values():
+                with contract._lock:
+                    switches = list(contract._get_cluster_all_map(self).values())
+                    wide = bool(contract._get_borrow_all_map(self)) or any(
+                        not switch.cluster_spells_only for switch in switches
+                    )
+                if wide:
+                    borrowers.append((contract, contract._get_peer(self), spells))
+                elif switches and cluster_spells:
+                    borrowers.append((contract, contract._get_peer(self), cluster_spells))
         refused: List[str] = []
-        for contract, borrower_ward in borrowers:
-            for spell in spells:
+        for contract, borrower_ward, lent in borrowers:
+            for spell in lent:
                 try:
                     borrower_ward._lend_under_borrow_all(contract, self, spell)
                 except (RuntimeError, ValueError, KeyError) as error:
@@ -3719,7 +3812,7 @@ class ConduitWard(Cleanable):
                 borrower_ward._emit_contract_record(contract)
         # A lender's late bind lends with no session open, so no commit runs the borrowers' judging: run it here (#592).
         if self._conduit._spellbook._get_required_transaction_mediator().get_active_session() is None:
-            for _contract, borrower_ward in borrowers:
+            for _contract, borrower_ward, _lent in borrowers:
                 if not borrower_ward._cleaned:
                     borrower_ward._conduit._spellbook._judge_loans()
         return refused
@@ -3777,11 +3870,115 @@ class ConduitWard(Cleanable):
             if contract._cleaned:
                 return
             switched = dict(contract._get_borrow_all_map(lender_ward))
-            clusters = dict(contract._get_cluster_all_map(lender_ward))
+            clusters = list(contract._get_cluster_all_map(lender_ward))
         for way, permission in switched.items():
             self._lend_under_way(contract, lender_ward, spell, way, permission)
-        for cluster_name, permission in clusters.items():
-            self._lend_under_way(contract, lender_ward, spell, BorrowAllWay.indexes, permission, cluster_name)
+        for cluster_name in clusters:
+            self._lend_under_cluster_switch(contract, lender_ward, spell, cluster_name)
+
+    def _lend_under_cluster_switch(
+            self, contract: Contract, lender_ward: "ConduitWard", spell: Spell, cluster_name: str,
+    ) -> None:
+        """
+        Internal
+
+        Take a version that the lender has, under one cluster's switch on the link (#584, #599).
+
+        Contract:
+            - A switch on cluster spells takes only those, and none of an index whose share was stopped.
+            - With `bring_parts`, what the lent versions build with is borrowed too: by index every version of the
+              index, since a notch may make any of them the active one.
+
+        Args:
+            contract: The link to the lender.
+            lender_ward: The lender's ward.
+            spell: A version that the lender owns.
+            cluster_name: The cluster.
+
+        Raises:
+            RuntimeError: When the Book or the link refuses a loan, or a part can't be lent.
+        """
+        if self._cleaned or contract._cleaned:
+            return
+        with contract._lock:
+            if contract._cleaned:
+                return
+            switch = contract._get_cluster_all_map(lender_ward).get(cluster_name)
+            if switch is None:
+                return
+            way, narrow, parts = switch.way, switch.cluster_spells_only, switch.bring_parts
+            stopped = spell.spell_index.id in switch.stopped
+        if stopped or (narrow and not lender_ward._is_cluster_spell(spell)):
+            return
+        self._lend_under_way(contract, lender_ward, spell, way, Permissions.create, cluster_name)
+        if not parts:
+            return
+        versions = [spell]
+        if way is BorrowAllWay.indexes:
+            book = lender_ward._conduit._spellbook
+            versions = [
+                version for version in map(book._get_owned_spell, spell.spell_index.spells_in_index())
+                if version is not None
+            ]
+        for version in versions:
+            self._bring_parts(contract, lender_ward, version, cluster_name)
+
+    def _bring_parts(
+            self, contract: Contract, lender_ward: "ConduitWard", version: Spell, cluster_name: str,
+    ) -> None:
+        """
+        Internal
+
+        Borrow what a version lent by a cluster's switch builds with, tagged with the cluster's share of it (#599).
+
+        Contract:
+            - Only for a version that is on loan. A part held already keeps its permission and gains the reason.
+            - A part that can't be lent takes back what this call added; the version stays lent, and its meld names it.
+
+        Args:
+            contract: The link to the lender.
+            lender_ward: The lender's ward.
+            version: The lent version.
+            cluster_name: The cluster.
+
+        Raises:
+            RuntimeError: As `_link_spell_dependencies` raises.
+        """
+        with contract._lock:
+            held = None if contract._cleaned else contract._get_detail_map(lender_ward).get(version.spell_id)
+        if held is None or not version.dependencies:
+            return
+        root = BorrowAllWay.cluster_root(cluster_name, lender_ward._conduit._id, version.spell_id)
+        links_before = set(self._contracts)
+        added: set[tuple[str, str]] = set()
+        pulled = False
+        try:
+            self._link_spell_dependencies(
+                root_spell=version, root_spell_id=root, requested_permissions=held.permissions, added_shares=added,
+                aetheric_frame=self._conduit._aetheric_frame_name, keep_held=True,
+            )
+            pulled = True
+        finally:
+            if not pulled:
+                self._remove_root_from_contracts(root_spell_id=root, only_shares=added, links_before=links_before)
+
+    def _is_cluster_spell(self, spell: Spell) -> bool:
+        """
+        Internal
+
+        Tell whether a version of this ward's conduit is a cluster spell: bound `unique_per_conduit_cluster`, or of an
+        index whose active version is (#599).
+
+        Args:
+            spell: A version that this ward's conduit owns.
+
+        Returns:
+            bool: True for a cluster spell.
+        """
+        if spell.existence is Existence.unique_per_conduit_cluster:
+            return True
+        active = self._conduit._spellbook.spells.get(spell.spell_index)
+        return active is not None and active.existence is Existence.unique_per_conduit_cluster
 
     def _lend_under_way(
             self,
@@ -4012,6 +4209,28 @@ class ConduitWard(Cleanable):
         self._emit_contract_record(contract)
 
     #endregion Borrow all
+
+    def _end_index_members(self, contract: Contract, lender_ward: "ConduitWard", index_detail: IndexDetail) -> None:
+        """
+        Internal
+
+        Finish an index link that has lost its last reason: take back the versions that only it brought, and have the
+        borrower's Book stop tracking it (#599).
+
+        Args:
+            contract: The link; the caller has taken the detail out of its map.
+            lender_ward: The lender's ward.
+            index_detail: The detail, which is cleaned here.
+
+        Threading:
+            The caller holds the contract lock.
+        """
+        for member_id in index_detail.spell_index.spells_in_index():
+            held = contract._get_detail_map(lender_ward).get(member_id)
+            if held is not None and not held.sources:
+                self._uncontract_member_spell(contract, lender_ward, member_id)
+        contract._get_peer(lender_ward)._conduit._spellbook._remove_contracted_index(index_detail.index_id)
+        index_detail.cleanup()
 
     def _find_governing_index_link(self, contract: Contract, spell_id: str) -> Optional[IndexDetail]:
         """
@@ -4383,6 +4602,13 @@ class ConduitWard(Cleanable):
             try:
                 removed_any = False
                 with contract._lock:
+                    # A share by hand keeps an index link for its root (#599); a failed pull adds none.
+                    if only_shares is None:
+                        for ward in (contract._ward_a, contract._ward_b):
+                            for index_detail in contract._drop_index_reasons(
+                                    ward, lambda reason: reason == root_spell_id):
+                                self._end_index_members(contract, ward, index_detail)
+                                removed_any = True
                     for ward in (contract._ward_a, contract._ward_b):
                         detail_map = contract._get_detail_map(ward)
                         for spell_id, detail in list(detail_map.items()):
@@ -4519,14 +4745,14 @@ class ConduitWard(Cleanable):
                 return True
         return False
 
-    def _share_all(self, lender_conduit: Conduit, cluster_name: str) -> List[str]:
+    def _share_all(self, lender_conduit: Conduit, cluster_name: str, way: BorrowAllWay) -> List[str]:
         """
         Internal
 
-        Borrow all of a linked member by index, as the sharing cluster's own switch (#584).
+        Borrow all of a linked member, as the sharing cluster's own switch, by the way the cluster shares (#584, #599).
 
         Contract:
-            - Every index that the lender owns is lent with `create`, and later ones as borrow all does; a blocked
+            - Everything that the lender owns is lent with `create`, and later ones as borrow all does; a blocked
               version stays out, and a `read` spell comes as `read`.
             - Beside a borrow all by hand, which `stop_borrowing_all` ends and this switch doesn't.
             - A spell that can't be lent doesn't stop the others.
@@ -4534,6 +4760,7 @@ class ConduitWard(Cleanable):
         Args:
             lender_conduit (Conduit): A member that this conduit is linked to.
             cluster_name (str): The cluster.
+            way (BorrowAllWay): By SpellIndex or by spell id.
 
         Returns:
             List[str]: One line for each spell that couldn't be lent; [] when all went.
@@ -4549,20 +4776,299 @@ class ConduitWard(Cleanable):
         if contract is None:
             raise RuntimeError(f"No link to conduit '{lender_conduit._name}' to share over.")
         lender_ward = lender_conduit._conduit_ward
+        self._switch_cluster_on(contract, lender_ward, cluster_name, ClusterSwitch(way))
+        return self._lend_all_under_switch(contract, lender_ward, cluster_name, lender_ward._owned_versions(), way)
+
+    def _share_cluster_spells(
+            self, lender_conduit: Conduit, cluster_name: str, way: BorrowAllWay, bring_parts: bool,
+    ) -> List[str]:
+        """
+        Internal
+
+        Borrow a member's cluster spells, as a cluster without share-everything does by itself (#599).
+
+        Contract:
+            - The same switch as share-everything, limited to cluster spells, so later versions, later binds, blocks and
+              transfers in reach the borrower as borrow all reaches its borrower. A refresh or a join makes it again.
+            - Nothing is linked: without a link to the member, nothing happens.
+
+        Args:
+            lender_conduit (Conduit): The member.
+            cluster_name (str): The cluster.
+            way (BorrowAllWay): By SpellIndex or by spell id.
+            bring_parts (bool): Whether each lent version's parts are borrowed too.
+
+        Returns:
+            List[str]: One line for each spell that couldn't be lent; [] when all went.
+
+        Threading:
+            The caller holds the cluster's change window over both conduits.
+        """
+        self.check_cleaned()
+        contract = self._find_contract(lender_conduit)
+        if contract is None:
+            return []
+        lender_ward = lender_conduit._conduit_ward
+        switch = ClusterSwitch(way, cluster_spells_only=True, bring_parts=bring_parts)
+        self._switch_cluster_on(contract, lender_ward, cluster_name, switch)
+        spells = [spell for spell in lender_ward._owned_versions() if lender_ward._is_cluster_spell(spell)]
+        return self._lend_all_under_switch(contract, lender_ward, cluster_name, spells, way)
+
+    def _switch_cluster_on(
+            self, contract: Contract, lender_ward: "ConduitWard", cluster_name: str, switch: ClusterSwitch,
+    ) -> None:
+        """
+        Internal
+
+        Put a cluster's switch on a link, in place of the one that was there.
+
+        Args:
+            contract: The link to the lender.
+            lender_ward: The lender's ward.
+            cluster_name: The cluster.
+            switch: The new switch, which the contract owns from here.
+        """
         with self._lock:
             with contract._lock:
-                contract._get_cluster_all_map(lender_ward)[cluster_name] = Permissions.create
+                switches = contract._get_cluster_all_map(lender_ward)
+                previous = switches.get(cluster_name)
+                switches[cluster_name] = switch
+                if previous is not None:
+                    previous.cleanup()
+
+    def _lend_all_under_switch(
+            self, contract: Contract, lender_ward: "ConduitWard", cluster_name: str, spells: List[Spell],
+            way: BorrowAllWay,
+    ) -> List[str]:
+        """
+        Internal
+
+        Lend what a cluster's switch takes of the lender now, one failure at a time.
+
+        Args:
+            contract: The link to the lender.
+            lender_ward: The lender's ward.
+            cluster_name: The cluster.
+            spells: The lender's versions that the switch is about.
+            way: By SpellIndex or by spell id.
+
+        Returns:
+            List[str]: One line for each that couldn't be lent.
+        """
+        if way is BorrowAllWay.indexes:
+            spells = list({spell.spell_index.id: spell for spell in spells}.values())
         refused: List[str] = []
-        for spell in {spell.spell_index.id: spell for spell in lender_ward._owned_versions()}.values():
+        for spell in spells:
             try:
-                self._lend_index_under_all(contract, lender_ward, spell.spell_index, Permissions.create, cluster_name)
+                self._lend_under_cluster_switch(contract, lender_ward, spell, cluster_name)
             except (RuntimeError, ValueError, KeyError) as error:
                 refused.append(
-                    f"'{spell.spell_name}' of conduit '{lender_conduit._name}' to conduit "
+                    f"'{spell.spell_name}' of conduit '{lender_ward._conduit._name}' to conduit "
                     f"'{self._conduit._name}': {error}"
                 )
         self._emit_contract_record(contract)
         return refused
+
+    def _lend_shared_index(
+            self, owner_conduit: Conduit, index: SpellIndex, root_spell_id: str, *, moving: Collection[str] = (),
+    ) -> None:
+        """
+        Internal
+
+        Borrow a SpellIndex that a member shared by hand, in a cluster that shares by index (#599).
+
+        Contract:
+            - Adds the share's reason to the index link that is there, whoever made it; else makes the link. It lends
+              lower versions with their own permission, as borrow all does, and what the index gets later.
+            - Each version that may go is lent and carries the reason; one on loan already keeps its permission.
+            - Does nothing without a link to the owner, or once this conduit has ended.
+
+        Args:
+            owner_conduit: The member that shared it.
+            index: Its SpellIndex.
+            root_spell_id: The cluster's reason for this share.
+            moving: Versions that this conduit held from the old owner of a transfer, so that a blocked one comes held
+                back (#569).
+
+        Raises:
+            RuntimeError: When the Book refuses a copy.
+        """
+        self.check_cleaned()
+        contract = self._find_contract(owner_conduit)
+        if contract is None:
+            return
+        owner_ward = owner_conduit._conduit_ward
+        owner_book = owner_conduit._spellbook
+        active = owner_book.spells.get(index)
+        permission = Permissions.create if active is None else Permissions.for_lending(active.permissions)
+        with self._lock:
+            if self._cleaned:
+                return
+            with contract._lock:
+                held = contract._get_index_detail_map(owner_ward).get(index.id)
+                if held is not None:
+                    held.add_source(root_spell_id)
+                    permission = held.permissions
+                else:
+                    contract._add_index(owner_ward, IndexDetail(
+                        spell_index=index, selected_spell_id=index.selected_spell_id, permissions=permission,
+                        contract_type=ContractTypes.received, reason=DetailReason.root, sources={root_spell_id},
+                        lends_lower_versions=True,
+                    ))
+            self._conduit._spellbook._add_contracted_index(index)
+        for member_id in index.spells_in_index():
+            member = owner_book._get_owned_spell(member_id)
+            if member is None:
+                continue
+            granted = owner_ward._permission_for_version(
+                member, permission, lower_allowed=True, ignore_block=member_id in moving,
+            )
+            if granted is None:
+                continue
+            with contract._lock:
+                loan = contract._get_detail_map(owner_ward).get(member_id)
+                if loan is not None:
+                    loan.add_source(root_spell_id)
+                    continue
+            lent = False
+            try:
+                self._contract_member_spell(
+                    contract, owner_ward, member, granted, DetailReason.root, root_spell_id=root_spell_id,
+                )
+                lent = True
+            finally:
+                if not lent:
+                    with contract._lock:
+                        contract._remove(owner_ward, member_id)
+            self._conduit._transaction_identity.register_provider_conduit(owner_conduit._id)
+            self._invalidate_contract_consumers((self._conduit._spellbook._make_spell_key(
+                member.spellframe, member.spell_name, member.binding_name,
+            ),))
+        self._emit_contract_record(contract)
+
+    def _give_back_switched_index(self, owner_conduit: Conduit, cluster_name: str, index: SpellIndex) -> None:
+        """
+        Internal
+
+        Take a cluster's mark off what this conduit borrows of one index of a member; the switch stays (#599).
+
+        Args:
+            owner_conduit: The lender.
+            cluster_name: The cluster.
+            index: The SpellIndex.
+        """
+        contract = self._find_contract(owner_conduit)
+        if contract is None:
+            return
+        owner_ward = owner_conduit._conduit_ward
+        mark = BorrowAllWay.cluster_mark(cluster_name, owner_conduit._id)
+        with contract._lock:
+            for index_detail in contract._drop_index_reasons(owner_ward, lambda reason: reason == mark, index.id):
+                self._end_index_members(contract, owner_ward, index_detail)
+            lent = {(contract._id, version) for version in index.spells_in_index()}
+        self._remove_root_from_contracts(root_spell_id=mark, conduit=owner_conduit, only_shares=lent)
+
+    def _lend_switched_index(
+            self, lender_conduit: Conduit, cluster_name: str, index: SpellIndex, way: BorrowAllWay, *,
+            cluster_spells_only: bool, bring_parts: bool, moving: Collection[str] = (),
+    ) -> List[str]:
+        """
+        Internal
+
+        Lend one index of a member under a cluster's switch, making the switch when the link has none (#599).
+
+        Args:
+            lender_conduit: The lender.
+            cluster_name: The cluster.
+            index: Its SpellIndex.
+            way: By SpellIndex or by spell id, for a switch made here.
+            cluster_spells_only: Whether a switch made here takes only cluster spells.
+            bring_parts: Whether a switch made here brings parts.
+            moving: Versions that this conduit held from the old owner of a transfer, so that a blocked one comes held
+                back (#569).
+
+        Returns:
+            List[str]: One line for each version that couldn't be lent.
+        """
+        contract = self._find_contract(lender_conduit)
+        if contract is None:
+            return []
+        lender_ward = lender_conduit._conduit_ward
+        with contract._lock:
+            switch = contract._get_cluster_all_map(lender_ward).get(cluster_name)
+        if switch is None:
+            self._switch_cluster_on(contract, lender_ward, cluster_name, ClusterSwitch(
+                way, cluster_spells_only=cluster_spells_only, bring_parts=bring_parts,
+            ))
+        book = lender_conduit._spellbook
+        versions = [spell for spell in map(book._get_owned_spell, index.spells_in_index()) if spell is not None]
+        refused = self._lend_all_under_switch(contract, lender_ward, cluster_name, versions, way)
+        for version in versions:
+            if version.spell_id not in moving:
+                continue
+            with contract._lock:
+                if contract._get_detail_map(lender_ward).get(version.spell_id) is not None:
+                    continue
+            granted = lender_ward._permission_for_version(
+                version, Permissions.create, lower_allowed=True, ignore_block=True,
+            )
+            if granted is not None:
+                self._lend_version(contract, lender_ward, version, granted, way, cluster_name)
+        return refused
+
+    def _drop_cluster_switch(self, owner_conduit: Conduit, cluster_name: str) -> None:
+        """
+        Internal
+
+        Take a cluster's switch off the link to a lender, as an undo of one made for a failed move (#599).
+
+        Args:
+            owner_conduit: The lender.
+            cluster_name: The cluster.
+        """
+        contract = self._find_contract(owner_conduit)
+        if contract is None:
+            return
+        with contract._lock:
+            switch = contract._get_cluster_all_map(owner_conduit._conduit_ward).pop(cluster_name, None)
+        if switch is not None:
+            switch.cleanup()
+
+    def _stop_cluster_index(
+            self, owner_conduit: Conduit, cluster_name: str, index: SpellIndex, roots: Collection[str],
+    ) -> None:
+        """
+        Internal
+
+        Give back what one cluster lent of one SpellIndex, when its owner stops sharing it (#599).
+
+        Contract:
+            - The cluster's switch lends the index no more until it is made again.
+            - Takes the cluster's mark off the index's link and versions, and the share's reasons off every loan, the
+              parts too. What this conduit asked for itself, or another cluster lends, stays.
+            - A link that is left empty and that nobody holds ends.
+
+        Args:
+            owner_conduit: Who owns the index.
+            cluster_name: The cluster.
+            index: The SpellIndex.
+            roots: The share's reasons, one for each version.
+        """
+        self.check_cleaned()
+        contract = self._find_contract(owner_conduit)
+        if contract is not None:
+            with contract._lock:
+                switch = contract._get_cluster_all_map(owner_conduit._conduit_ward).get(cluster_name)
+                if switch is not None:
+                    switch.stopped.add(index.id)
+        self._give_back_switched_index(owner_conduit, cluster_name, index)
+        for root_spell_id in roots:
+            self._remove_root_from_contracts(root_spell_id=root_spell_id)
+        contract = self._find_contract(owner_conduit)
+        if contract is not None:
+            self._emit_contract_record(contract)
+            if self._link_ends(contract, owner_conduit):
+                self._remove_contract(owner_conduit)
 
     def _end_cluster_link(self, peer_conduit: Conduit, cluster_name: str) -> None:
         """
@@ -4722,8 +5228,16 @@ class ConduitWard(Cleanable):
                 changed = True
                 for index_detail in contract._end_cluster_all(lender, cluster_name, switched):
                     gone.add(index_detail.index_id)
-                    self._conduit._spellbook._remove_contracted_index(index_detail.index_id)
-                    index_detail.cleanup()
+                    self._end_index_members(contract, lender, index_detail)
+            # The index links of shares by hand that only this cluster keeps (#599).
+            changed = changed or any(
+                reason.startswith(mark)
+                for index_detail in contract._get_index_detail_map(lender).values()
+                for reason in index_detail.sources
+            )
+            for index_detail in contract._drop_index_reasons(lender, lambda reason: reason.startswith(mark)):
+                gone.add(index_detail.index_id)
+                self._end_index_members(contract, lender, index_detail)
             for spell_id, detail in list(lent.items()):
                 marked = {root_id for root_id in detail.sources if root_id.startswith(mark)}
                 if not marked:

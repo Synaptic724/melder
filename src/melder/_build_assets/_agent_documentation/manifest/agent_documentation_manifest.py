@@ -19,9 +19,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8408"
-SOURCE_SHA256 = "6c0ee22c86be2df289f7144e9b5e8ea6724a6a9cefb9a0f5fc5dd5c4764fcc15"
-MARKED_COUNT = 497
+BUILT_FOR_VERSION = "0.2.8409"
+SOURCE_SHA256 = "864b353dae3898de579582a4e889c3b92c656ef4f1022684b1941c89cb5df5e7"
+MARKED_COUNT = 498
 EXEMPT_COUNT = 142
 PENDING_COUNT = 23
 
@@ -136,6 +136,7 @@ AGENT_METADATA = {
     ('melder.aether.conduit.conduit_pool', 'ConduitPool'): ('internal', 'access: internal. Root-conduit-owned elastic pool scaffold for reusable lesser conduits. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.conduit.conduit_state.conduit_state', 'ConduitState'): ('internal', 'access: internal. Lifecycle classification for a conduit instance. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.conduit.conduit_ward.conduit_ward', 'ConduitWard'): ('internal', 'access: internal. Control-plane for a single Conduit: contracts, index, and policy. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
+    ('melder.aether.conduit.conduit_ward.contract.cluster_switch', 'ClusterSwitch'): ('internal', 'access: internal. How a cluster lends over one link. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.conduit.conduit_ward.contract.contract', 'Contract'): ('internal', 'access: internal. Bidirectional contract between two conduit wards. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.conduit.conduit_ward.contract.contract_types.contract_types', 'ContractTypes'): ('internal', 'access: internal. Perspective label for a `Detail` stored inside one side of a `Contract`. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.aether.conduit.conduit_ward.contract.detail_reason', 'DetailReason'): ('internal', 'access: internal. Why one `Detail` entry exists inside a contract. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
@@ -790,6 +791,7 @@ CLASS_BASES = {
     ('melder.aether.conduit.conduit_state.conduit_state', 'ConduitState'): ('StrEnum',),
     ('melder.aether.conduit.conduit_ward.conduit_ward', 'ConduitWard'): ('Cleanable',),
     ('melder.aether.conduit.conduit_ward.contract.borrow_all_way', 'BorrowAllWay'): ('StrEnum',),
+    ('melder.aether.conduit.conduit_ward.contract.cluster_switch', 'ClusterSwitch'): ('Cleanable',),
     ('melder.aether.conduit.conduit_ward.contract.contract', 'Contract'): ('Cleanable',),
     ('melder.aether.conduit.conduit_ward.contract.contract_types.contract_types', 'ContractTypes'): ('StrEnum',),
     ('melder.aether.conduit.conduit_ward.contract.detail_reason', 'DetailReason'): ('StrEnum',),

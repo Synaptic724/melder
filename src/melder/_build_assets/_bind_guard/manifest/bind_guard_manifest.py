@@ -14,9 +14,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8408"
-SOURCE_SHA256 = "6c0ee22c86be2df289f7144e9b5e8ea6724a6a9cefb9a0f5fc5dd5c4764fcc15"
-ENTRY_COUNT = 662
+BUILT_FOR_VERSION = "0.2.8409"
+SOURCE_SHA256 = "864b353dae3898de579582a4e889c3b92c656ef4f1022684b1941c89cb5df5e7"
+ENTRY_COUNT = 663
 
 ENTRIES = (
     ('melder.aether.aether', 'Aether'),
@@ -130,6 +130,7 @@ ENTRIES = (
     ('melder.aether.conduit.conduit_state.conduit_state', 'ConduitState'),
     ('melder.aether.conduit.conduit_ward.conduit_ward', 'ConduitWard'),
     ('melder.aether.conduit.conduit_ward.contract.borrow_all_way', 'BorrowAllWay'),
+    ('melder.aether.conduit.conduit_ward.contract.cluster_switch', 'ClusterSwitch'),
     ('melder.aether.conduit.conduit_ward.contract.contract', 'Contract'),
     ('melder.aether.conduit.conduit_ward.contract.contract_types.contract_types', 'ContractTypes'),
     ('melder.aether.conduit.conduit_ward.contract.detail_reason', 'DetailReason'),

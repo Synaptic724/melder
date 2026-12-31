@@ -10,8 +10,9 @@ class BorrowAllWay(StrEnum):
         - `spell_ids` borrows every version the lender owns, each by its own id, so what is held stays held.
         - `mark` is the reason that the loans made under a way carry, beside any reason of their own. It holds no
           ids, so it reads the same after a load.
-        - A cluster that shares everything borrows all by index as a switch of its own (#584): its loans carry
-          `cluster_mark`, which begins with the cluster's share mark, so that its leave finds them.
+        - A cluster switches borrow all on between its members as a switch of its own (`ClusterSwitch`, #584, #599),
+          by either way: its loans carry `cluster_mark`, which begins with the cluster's share mark, so that its leave
+          finds them. A share of one spell carries `cluster_root`, which begins with the same mark.
     """
 
     indexes = "indexes"
@@ -40,6 +41,21 @@ class BorrowAllWay(StrEnum):
             str: "cluster:<name>:<lender_id>:all".
         """
         return f"cluster:{cluster_name}:{lender_id}:all"
+
+    @staticmethod
+    def cluster_root(cluster_name: str, lender_id: str, spell_id: str) -> str:
+        """
+        The reason that a cluster's share of one spell carries, and the parts it brought (#527, #599).
+
+        Args:
+            cluster_name: The cluster.
+            lender_id: The lending conduit's id.
+            spell_id: The version that the share names.
+
+        Returns:
+            str: "cluster:<name>:<lender_id>:<spell_id>".
+        """
+        return f"cluster:{cluster_name}:{lender_id}:{spell_id}"
 
     @staticmethod
     def is_mark(reason: str) -> bool:

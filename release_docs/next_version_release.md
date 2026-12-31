@@ -1,6 +1,36 @@
-# Melder 0.2.8408
+# Melder 0.2.8409
 
 **Unreleased**
+
+## A cluster carries every change, and shares by index or by spell id
+
+A cluster now shares by SpellIndex unless you ask for spell ids, so members follow the versions of what's shared with
+them (GitHub issue #599). Until now a spell shared by hand stopped working for the members when its owner switched
+to a new version.
+
+```python
+cloud.create_cluster("team")                          # members follow every new version
+cloud.create_cluster("pinned", share_by="spell_ids")  # members keep the version they got
+```
+
+- **What a cluster shares by itself** (its members' `unique_per_conduit_cluster` spells, or everything) carries every
+  change in either setting: a new version, a later bind, a block, a transfer. Until now a later bind or version of a
+  cluster spell reached the members only after a refresh.
+- **A spell shared by hand** (`add_and_share_spell`) follows its index too, for members there and for later joiners.
+- **A class shared without its parts** reaches the members that are there, alone. Until now they got nothing (GitHub
+  issue #610).
+- **Breaking change: stopping a share takes all of it back.** `remove_and_strip_spell` used to leave each member a
+  plain borrow of the spell; a member that still needs it borrows it itself now.
+- **Save and load** keep the cluster's setting and what was shared by hand. The record is 6.5.0; a saved cluster
+  without the setting shares by index, and an older version loads the shares as it did before.
+
+## A transfer keeps a borrowed index, and saves the links it makes
+
+- **A borrowed index with no version lent** (all blocked, say) stayed with the old owner after a transfer, and the
+  borrower never got the new owner's next version. It moves now (GitHub issue #607).
+- **A link that a transfer makes is saved**, so a load has it again (GitHub issue #582).
+- **What a cluster lent moves with the spell.** A member of a cluster that shares everything could keep a
+  transferred spell after leaving, as a loan of its own.
 
 ## A conduit can be in several clusters, and your links stay
 
@@ -1503,12 +1533,12 @@ The docstrings of `Conduit.validate_resolution`, of `MeldExecutionError` and of 
 `ValidateTransactionStrategy` say what a check looks at now, and so does the guide on governed change (GitHub issue
 #531).
 
-The internal-bind guard manifest holds 658 entries (639 at 0.2.8330): the new value records `ChangeRecord`
+The internal-bind guard manifest holds 663 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts`, the frame's `RunningChecks`, the Aether's
 `StorageFolders` and its error `StorageFolderError`, the loader's `LoadCollisions`, the binding pipeline's
 `InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, the Crystallizer's
-`ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy` and `ValidateTransactionStrategy`
-joined it.
+`ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy`, `ValidateTransactionStrategy`
+and a cluster's `ClusterSwitch` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8408.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8409.

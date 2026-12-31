@@ -227,6 +227,7 @@ class _ConduitNoFrameStub:
         self._id = conduit_id
         self._spellbook = spellbook
         self._conduit_state = ConduitState.normal
+        self._conduit_ward = WardStandIn()
 
 
 class _FrameStub:
@@ -335,7 +336,7 @@ def test_refresh_shareable_roots_no_spellbook_noop(cluster: ConduitCluster) -> N
 
 
 def test_handle_join_shares_between_members() -> None:
-    """Verify handle_join shares roots in both directions for new members."""
+    """Verify handle_join has each pair of members borrow the other's cluster spells."""
     spell_a = _SpellStub("spell-a", Existence.unique_per_conduit_cluster)
     spell_b = _SpellStub("spell-b", Existence.unique_per_conduit_cluster)
     conduit_a = _ConduitStub("conduit-a", _SpellbookStub([spell_a]), aetheric_frame="frame-a")
@@ -346,28 +347,9 @@ def test_handle_join_shares_between_members() -> None:
     cluster.handle_join(conduit_a)
     cluster.handle_join(conduit_b)
 
-    assert conduit_b.contract_calls == [
-        {
-            "spell": spell_a,
-            "conduit": conduit_a,
-            "permissions": spell_a.permissions,
-            "aetheric_frame": "frame-x",
-            "reason": DetailReason.root,
-            "root_spell_id": cluster._cluster_root_id(conduit_a._id, spell_a.spell_id),
-            "link_dependencies": True,
-        }
-    ]
-    assert conduit_a.contract_calls == [
-        {
-            "spell": spell_b,
-            "conduit": conduit_b,
-            "permissions": spell_b.permissions,
-            "aetheric_frame": "frame-x",
-            "reason": DetailReason.root,
-            "root_spell_id": cluster._cluster_root_id(conduit_b._id, spell_b.spell_id),
-            "link_dependencies": True,
-        }
-    ]
+    assert conduit_b._conduit_ward.switched == [(conduit_a._id, "cluster", "indexes", True)]
+    assert conduit_a._conduit_ward.switched == [(conduit_b._id, "cluster", "indexes", True)]
+    assert conduit_a.contract_calls == conduit_b.contract_calls == []
 
 
 def test_handle_join_rejects_non_normal_conduit() -> None:
@@ -433,7 +415,7 @@ def test_add_and_share_spell_uses_cluster_default_when_no_override() -> None:
 
 
 def test_add_and_share_spell_respects_override_false() -> None:
-    """Verify add_and_share_spell does not contract when link_dependencies is False."""
+    """Verify a share with link_dependencies=False lends the class without its parts (#610)."""
     spell = _SpellStub("spell-1", Existence.unique_per_conduit_cluster)
     owner = _ConduitStub("owner-1", _SpellbookStub([spell]))
     borrower = _ConduitStub("borrower-1", _SpellbookStub([]))
@@ -449,11 +431,11 @@ def test_add_and_share_spell_respects_override_false() -> None:
 
     cluster.add_and_share_spell(owner, spell, link_dependencies=False)
 
-    assert borrower.contract_calls == []
+    assert [(call["spell"], call["link_dependencies"]) for call in borrower.contract_calls] == [(spell, False)]
 
 
-def test_remove_and_strip_spell_removes_then_readds_root() -> None:
-    """Verify remove_and_strip_spell removes roots and re-adds them with manual reason."""
+def test_remove_and_strip_spell_takes_the_share_back_and_lends_nothing() -> None:
+    """Verify remove_and_strip_spell has each peer give the share back, and lends nothing in its place."""
     spell = _SpellStub("spell-1", Existence.unique_per_conduit_cluster)
     owner = _ConduitStub("owner-1", _SpellbookStub([spell]))
     borrower = _ConduitStub("borrower-1", _SpellbookStub([]))
@@ -465,56 +447,35 @@ def test_remove_and_strip_spell_removes_then_readds_root() -> None:
 
     cluster.remove_and_strip_spell(owner, spell)
 
-    assert borrower.remove_root_calls == [
-        {
-            "root_spell_id": cluster._cluster_root_id(owner._id, spell.spell_id),
-            "conduit": owner,
-            "aetheric_frame": "frame-1",
-        }
+    assert borrower._conduit_ward.stopped == [
+        (owner._id, "cluster", (cluster._cluster_root_id(owner._id, spell.spell_id),)),
     ]
-    assert borrower.contract_calls == [
-        {
-            "spell": spell,
-            "conduit": owner,
-            "permissions": spell.permissions,
-            "aetheric_frame": "frame-1",
-            "reason": DetailReason.manual,
-            "root_spell_id": spell.spell_id,
-            "link_dependencies": None,
-        }
-    ]
+    assert borrower.contract_calls == []
+    assert cluster.get_shared_spells() == {}
 
 
-def test_remove_and_strip_spell_skips_readd_when_remove_fails() -> None:
-    """Verify remove_and_strip_spell skips re-adding when removal raises."""
+def test_remove_and_strip_spell_passes_over_a_peer_that_cannot_give_it_back() -> None:
+    """Verify one peer's failure doesn't stop the others."""
     spell = _SpellStub("spell-1", Existence.unique_per_conduit_cluster)
     owner = _ConduitStub("owner-1", _SpellbookStub([spell]))
     cluster_root_id = _make_cluster("cluster")._cluster_root_id(owner._id, spell.spell_id)
-    borrower = _ConduitStub(
-        "borrower-1",
-        _SpellbookStub([]),
-        raise_on={"remove": {cluster_root_id}},
-    )
-    frame = _FrameStub([owner, borrower])
+    bad = _ConduitStub("borrower-bad", _SpellbookStub([]))
+    bad._conduit_ward.refused.add(cluster_root_id)
+    good = _ConduitStub("borrower-ok", _SpellbookStub([]))
+    frame = _FrameStub([owner, bad, good])
     cluster = _make_cluster("cluster", frame._conduits, frame.frame_name)
-    cluster.add_member(owner._id)
-    cluster.add_member(borrower._id)
+    for conduit in (owner, bad, good):
+        cluster.add_member(conduit._id)
     cluster.add_shared_spell(owner._id, spell.spell_index)
 
     cluster.remove_and_strip_spell(owner, spell)
 
-    assert borrower.remove_root_calls == [
-        {
-            "root_spell_id": cluster_root_id,
-            "conduit": owner,
-            "aetheric_frame": "default",
-        }
-    ]
-    assert borrower.contract_calls == []
+    assert bad._conduit_ward.stopped == good._conduit_ward.stopped == [(owner._id, "cluster", (cluster_root_id,))]
+    assert bad.contract_calls == good.contract_calls == []
 
 
 def test_share_to_borrower_uses_non_deps_when_disabled() -> None:
-    """Verify share_to_borrower calls non-dependency contracts when disabled."""
+    """Verify share_to_borrower asks for the cluster spells without their parts when disabled."""
     cluster = _make_cluster(
         "cluster",
         aetheric_frame_name="frame-a",
@@ -529,17 +490,8 @@ def test_share_to_borrower_uses_non_deps_when_disabled() -> None:
 
     cluster.share_to_borrower(owner, borrower)
 
-    assert borrower.contract_calls == [
-        {
-            "spell": spell,
-            "conduit": owner,
-            "permissions": spell.permissions,
-            "aetheric_frame": "frame-a",
-            "reason": DetailReason.root,
-            "root_spell_id": cluster._cluster_root_id(owner._id, spell.spell_id),
-            "link_dependencies": False,
-        }
-    ]
+    assert borrower._conduit_ward.switched == [(owner._id, "cluster", "indexes", False)]
+    assert borrower.contract_calls == []
 
 
 @pytest.mark.parametrize("gone", ["owner-1", "borrower-1"])
@@ -557,6 +509,7 @@ def test_share_to_borrower_lends_nothing_when_one_of_them_is_no_member_any_more(
     cluster.share_to_borrower(owner, borrower)
 
     assert borrower.contract_calls == []
+    assert borrower._conduit_ward.switched == []
 
 
 def test_share_to_borrower_rejects_non_normal_owner() -> None:
@@ -578,8 +531,9 @@ def test_share_to_borrower_rejects_non_normal_owner() -> None:
 def test_share_to_borrower_continues_after_exception() -> None:
     """Verify share_to_borrower continues when a contract call raises."""
     cluster = _make_cluster("cluster", auto_link_dependencies=True)
-    spell_one = _SpellStub("spell-1", Existence.unique_per_conduit_cluster)
-    spell_two = _SpellStub("spell-2", Existence.unique_per_conduit_cluster)
+    # Not cluster spells: listed shares, which are lent one by one.
+    spell_one = _SpellStub("spell-1", Existence.unique)
+    spell_two = _SpellStub("spell-2", Existence.unique)
     owner = _ConduitStub("owner-1", _SpellbookStub([spell_one, spell_two]))
     borrower = _ConduitStub(
         "borrower-1",
@@ -845,8 +799,8 @@ def test_refresh_member_shares_shares_both_directions() -> None:
 
     cluster.refresh_member_shares(conduit_a)
 
-    assert {call["spell"].spell_id for call in conduit_b.contract_calls} == {"spell-a"}
-    assert {call["spell"].spell_id for call in conduit_a.contract_calls} == {"spell-b"}
+    assert [ask[0] for ask in conduit_b._conduit_ward.switched] == [conduit_a._id]
+    assert [ask[0] for ask in conduit_a._conduit_ward.switched] == [conduit_b._id]
 
 
 def test_refresh_member_shares_skips_missing_peer() -> None:
@@ -1054,30 +1008,7 @@ def test_add_and_share_spell_continues_after_exception_for_peer() -> None:
     assert borrower_ok.contract_calls
 
 
-def test_remove_and_strip_spell_skips_readd_when_add_contract_fails() -> None:
-    """Verify remove_and_strip_spell swallows add failures after removal."""
-    spell = _SpellStub("spell-1", Existence.unique_per_conduit_cluster)
-    owner = _ConduitStub("owner-1", _SpellbookStub([spell]))
-    borrower = _ConduitStub(
-        "borrower-1",
-        _SpellbookStub([]),
-        raise_on={"contract": {spell.spell_id}},
-    )
-    frame = _FrameStub([owner, borrower], frame_name="frame-1")
-    cluster = _make_cluster("cluster", frame._conduits, frame.frame_name)
-    cluster.add_member(owner._id)
-    cluster.add_member(borrower._id)
 
-    cluster.remove_and_strip_spell(owner, spell)
-
-    assert borrower.remove_root_calls == [
-        {
-            "root_spell_id": cluster._cluster_root_id(owner._id, spell.spell_id),
-            "conduit": owner,
-            "aetheric_frame": "frame-1",
-        }
-    ]
-    assert len(borrower.contract_calls) == 1
 
 
 def test_remove_and_strip_spell_skips_missing_peer_entries() -> None:
@@ -1122,7 +1053,7 @@ def test_share_to_borrower_skips_unresolvable_index() -> None:
 def test_share_to_borrower_uses_default_frame_when_owner_missing_attr() -> None:
     """Verify share_to_borrower defaults aetheric_frame when owner lacks metadata."""
     cluster = _make_cluster("cluster")
-    spell = _SpellStub("spell-1", Existence.unique_per_conduit_cluster)
+    spell = _SpellStub("spell-1", Existence.unique)
     owner = _ConduitNoFrameStub("owner-1", _SpellbookStub([spell]))
     borrower = _ConduitStub("borrower-1", _SpellbookStub([]))
     cluster.add_member(owner._id)
@@ -1507,13 +1438,13 @@ def test_cleanup_raises_team_store_disposal_failures_after_finishing() -> None:
     assert registry.get_clusters_for_conduit("conduit-1") == ()
 
 
-@pytest.mark.parametrize("way", ["add_and_share_spell", "remove_and_strip_spell", "share_to_borrower"])
+@pytest.mark.parametrize("way", ["add_and_share_spell", "share_to_borrower"])
 def test_the_cluster_asks_create_for_a_spell_bound_with_block(way: str) -> None:
     """
     Verify each way the cluster lends asks `create` for a blocked spell: nobody can ask for `block`, and only a
     `whitelist_all` owner, which counts it as `create`, can lend it (GitHub #422).
     """
-    spell = _SpellStub("spell-1", Existence.unique_per_conduit_cluster, permissions="block")
+    spell = _SpellStub("spell-1", Existence.unique, permissions="block")
     owner = _ConduitStub("owner-1", _SpellbookStub([spell]))
     borrower = _ConduitStub("borrower-1", _SpellbookStub([]))
     frame = _FrameStub([owner, borrower], frame_name="frame-1")
@@ -1524,8 +1455,6 @@ def test_the_cluster_asks_create_for_a_spell_bound_with_block(way: str) -> None:
 
     if way == "add_and_share_spell":
         cluster.add_and_share_spell(owner, spell, link_dependencies=True)
-    elif way == "remove_and_strip_spell":
-        cluster.remove_and_strip_spell(owner, spell)
     else:
         cluster.share_to_borrower(owner, borrower)
 

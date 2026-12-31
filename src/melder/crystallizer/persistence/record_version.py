@@ -125,7 +125,10 @@ class RecordVersion:
     # Minor 6.4 (2026-12-30, #584) adds a cluster's `share_everything` and a contract's `made_by_cluster`; a record
     # without them loads a cluster of the default kind and the link as made by hand. An older reader loads a sharing
     # cluster as a default one.
-    CURRENT: ClassVar[str] = "6.4.0"
+    # Minor 6.5 (2026-12-31, #599) adds a cluster's `share_by` and, on each shared entry, the `spell_ids` a member
+    # shared by hand; a record without them loads a cluster that shares by index. An older reader ignores both, and
+    # loads the shares as it loaded them before.
+    CURRENT: ClassVar[str] = "6.5.0"
     OLDEST_READABLE_MAJOR: ClassVar[int] = 5
     WHOLE_CHECKPOINT_MAJOR: ClassVar[int] = 6
     KEY: ClassVar[str] = "record_version"

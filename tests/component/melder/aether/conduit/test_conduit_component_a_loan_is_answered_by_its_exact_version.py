@@ -198,7 +198,10 @@ def test_meld_still_refuses_a_parked_loan() -> None:
 
 
 def test_a_cluster_member_finds_the_version_it_was_lent_after_the_owner_moved_on() -> None:
-    """A member whose cluster loan was parked by the owner's notch couldn't find it."""
+    """
+    A member whose cluster loan was parked by the owner's notch couldn't find it. The cluster carries the notch too
+    (#599), and the version it lent before stays listed.
+    """
     world = World("exact-cluster")
     owner = world.root(
         "owner",
@@ -220,4 +223,5 @@ def test_a_cluster_member_finds_the_version_it_was_lent_after_the_owner_moved_on
     owner.notch_spell(spell_index=index, spell_id=new)
 
     assert lookups(member, old) == (old, old)
-    assert inbound(member, owner) == [(old, old)]
+    assert lookups(member, new) == (new, new)
+    assert inbound(member, owner) == sorted([(old, old), (new, new)])

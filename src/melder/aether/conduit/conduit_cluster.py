@@ -1,5 +1,6 @@
 import threading
 from contextlib import contextmanager, nullcontext
+from functools import partial
 from typing import TYPE_CHECKING, Callable, ContextManager, Dict, Iterator, Set, Optional, List, ClassVar
 
 from melder.aether.spellbook.existence.existence import Existence
@@ -16,6 +17,7 @@ from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.helpers.id_builder import IDBuilder
 from melder.aether.conduit.creations.creations import Creations
 from melder.utilities.synchronization.creation_gate import CreationGate
+from melder.aether.conduit.conduit_ward.contract.borrow_all_way import BorrowAllWay
 from melder.aether.conduit.conduit_ward.contract.detail_reason import DetailReason
 from melder.aether.conduit.conduit_ward.permissions.permissions import Permissions
 from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_request.transaction_request import (
@@ -73,6 +75,15 @@ class ConduitCluster(Cleanable):
           `SpellIndex`es that owner contributes.
         - `auto_link_dependencies`: when True each shared root drags its
           dependency closure into the contract; when False only the root shares.
+        - `share_by` is how it shares: by SpellIndex, the default, or by spell id
+          (GitHub #599). It holds for the cluster's life and is saved.
+        - What the cluster shares by itself, its members' cluster spells, goes
+          over a switch on each link, as borrow all does, limited to cluster
+          spells (`ConduitWard._share_cluster_spells`). So later versions, later
+          binds, blocks and transfers in reach the members, in either setting.
+        - A spell that a member shares by hand (`add_and_share_spell`) goes, by
+          index, over an index link that follows it, and by spell id stays on the
+          version shared, which `_hand_shares` keeps for latecomers.
 
     A share that is on its way while a conduit leaves, or while the cluster ends,
     looks inside its own change whether both are still members, and lends nothing
@@ -83,8 +94,8 @@ class ConduitCluster(Cleanable):
     ==================================================================
     Its members get every spell that each other member owns, and later ones,
     without anybody linking them: a join links the newcomer with each member,
-    in a direction that both link policies allow, and switches borrow all by
-    index on both ways, as the cluster's own switch. So late binds, notches,
+    in a direction that both link policies allow, and switches borrow all on
+    both ways, by the cluster's `share_by`, as its own switch. So late binds, notches,
     transfers and blocks reach members as borrow all does, what a member
     borrows by hand stays its own, and `stop_borrowing_all` doesn't end the
     cluster's. A join that can't give something still adds the member, and
@@ -253,6 +264,8 @@ class ConduitCluster(Cleanable):
         "_state_changed",
         "_changing_threads",
         "share_everything",
+        "share_by",
+        "_hand_shares",
     ]
 
     def __init__(
@@ -265,6 +278,7 @@ class ConduitCluster(Cleanable):
             leave_register: Optional[Callable[[ConduitCluster], bool]] = None,
             share_everything: bool = False,
             claim_leader: Optional[Callable[[ConduitCluster], ContextManager[None]]] = None,
+            share_by: BorrowAllWay = BorrowAllWay.indexes,
     ) -> None:
         """
         Initialize a cluster container.
@@ -283,6 +297,8 @@ class ConduitCluster(Cleanable):
                 cluster that no cloud lists.
             share_everything:
                 Whether the members have everything that each other member owns (#584).
+            share_by:
+                How the cluster shares, by SpellIndex or by spell id (#599).
 
         Contract:
             - Builds the cluster's team store (owner and scope id = the cluster
@@ -317,6 +333,9 @@ class ConduitCluster(Cleanable):
         self.shared_spells: Dict[str, Set[SpellIndex]] = {}
         self.auto_link_dependencies: bool = auto_link_dependencies
         self.share_everything: bool = share_everything
+        self.share_by: BorrowAllWay = share_by
+        # What members shared by hand: per owner, the shared spell ids and their indexes (#599).
+        self._hand_shares: Dict[str, Dict[str, SpellIndex]] = {}
         self._devops_identity: DevopsIdentity = DevopsIdentity(
             owner_kind="conduit_cluster",
             owner_id=self._id,
@@ -324,6 +343,7 @@ class ConduitCluster(Cleanable):
             metadata={
                 "cluster_name": self._name,
                 "auto_link_dependencies": self.auto_link_dependencies,
+                "share_by": self.share_by.value,
             },
             available_transactions=(
                 "cluster_link",
@@ -572,6 +592,7 @@ class ConduitCluster(Cleanable):
                     member._conduit_ward._end_cluster_link(peer, self._name)
             with self._lock:
                 self.shared_spells.clear()
+                self._hand_shares.clear()
                 for member_id in tuple(self.members):
                     self.members.discard(member_id)
                     self._devops_identity.unregister_cluster_member(member_id)
@@ -642,6 +663,9 @@ class ConduitCluster(Cleanable):
             for shared_indexes in self.shared_spells.values():
                 shared_indexes.clear()
             self.shared_spells.clear()
+            self._hand_shares.clear()
+            del self._hand_shares
+            del self.share_by
             for conduit_id in member_ids:
                 self._devops_identity.unregister_cluster_member(conduit_id)
             self._devops_identity.cleanup()
@@ -703,10 +727,15 @@ class ConduitCluster(Cleanable):
                     member_conduit_ids=sorted(self.members),
                     leader_conduit_id=self.master_conduit_id,
                     share_everything=self.share_everything,
+                    share_by=self.share_by.value,
                     shared_spells=[
                         {
                             "owner_conduit_id": owner_id,
                             "index_id": shared_index.id,
+                            "spell_ids": sorted(
+                                spell_id for spell_id, index in self._hand_shares.get(owner_id, {}).items()
+                                if index == shared_index
+                            ),
                         }
                         for owner_id, shared_indexes in (
                             self.shared_spells.items()
@@ -783,6 +812,7 @@ class ConduitCluster(Cleanable):
         with self._lock:
             self.members.discard(conduit_id)
             self.shared_spells.pop(conduit_id, None)
+            self._hand_shares.pop(conduit_id, None)
             self._devops_identity.unregister_cluster_member(conduit_id)
             self._emit_cluster_record()
 
@@ -823,6 +853,59 @@ class ConduitCluster(Cleanable):
             if not bucket:
                 self.shared_spells.pop(owner_id, None)
             self._emit_cluster_record()
+
+    def add_hand_share(self, owner_id: str, spell_id: str, spell_index: SpellIndex) -> None:
+        """
+        Record a spell that a member shared by hand, so that latecomers get it (#599).
+
+        Args:
+            owner_id: The member that owns it.
+            spell_id: The version shared.
+            spell_index: Its SpellIndex.
+
+        Returns:
+            None.
+        """
+        self.check_cleaned()
+        with self._lock:
+            self._hand_shares.setdefault(owner_id, {})[spell_id] = spell_index
+            self._emit_cluster_record()
+
+    def remove_hand_shares(self, owner_id: str, spell_index: SpellIndex) -> List[str]:
+        """
+        Forget what a member shared by hand of one SpellIndex.
+
+        Args:
+            owner_id: The member.
+            spell_index: The index.
+
+        Returns:
+            List[str]: The spell ids that were shared of it.
+        """
+        self.check_cleaned()
+        with self._lock:
+            held = self._hand_shares.get(owner_id, {})
+            gone = [spell_id for spell_id, index in held.items() if index == spell_index]
+            for spell_id in gone:
+                del held[spell_id]
+            if not held:
+                self._hand_shares.pop(owner_id, None)
+            self._emit_cluster_record()
+            return gone
+
+    def get_hand_shares(self, owner_id: str) -> Dict[str, SpellIndex]:
+        """
+        Snapshot of what one member shared by hand.
+
+        Args:
+            owner_id: The member.
+
+        Returns:
+            Dict[str, SpellIndex]: The shared spell ids, each with its index.
+        """
+        self.check_cleaned()
+        with self._lock:
+            return dict(self._hand_shares.get(owner_id, {}))
 
     def get_shared_spells(self) -> Dict[str, Set[SpellIndex]]:
         """
@@ -996,8 +1079,8 @@ class ConduitCluster(Cleanable):
                 continue
             if ward._find_contract(peer) is None:
                 continue
-            refused += ward._share_all(peer, self._name)
-            refused += peer._conduit_ward._share_all(conduit, self._name)
+            refused += ward._share_all(peer, self._name, self.share_by)
+            refused += peer._conduit_ward._share_all(conduit, self._name, self.share_by)
         return refused
 
     def handle_leave(self, conduit: Conduit) -> None:
@@ -1092,6 +1175,7 @@ class ConduitCluster(Cleanable):
 
             with self._lock:
                 self.shared_spells.pop(leaver_id, None)
+                self._hand_shares.pop(leaver_id, None)
 
             # Drop the leaver's own team-store facade (idempotent). For a
             # non-leader leave this releases its handle to the team store; for a
@@ -1650,9 +1734,10 @@ class ConduitCluster(Cleanable):
         Explicitly add a shared root and propagate it to current peers.
 
         Contract:
-            - Records the root in `shared_spells` before propagation.
-            - Uses cluster dependency policy unless an explicit override is
-              supplied.
+            - Records the root in `shared_spells` and the version shared before propagation, so latecomers get it.
+            - By index the members follow the spell's versions; by spell id they hold the version shared (#599).
+            - Lends to the current members with or without the parts (#610). Parts go by the call's
+              `link_dependencies`, else the cluster's setting; a latecomer follows the cluster's setting.
             - Attempts propagation peer by peer and skips peers that fail
               without aborting the whole share pass.
 
@@ -1669,6 +1754,7 @@ class ConduitCluster(Cleanable):
         self._assert_normal_conduit(owner)
         owner_id = owner._id
         self.add_shared_spell(owner_id, spell.spell_index)
+        self.add_hand_share(owner_id, spell.spell_id, spell.spell_index)
         # Decide dependency behaviour (explicit override beats cluster default)
         link_deps = self.auto_link_dependencies if link_dependencies is None else bool(link_dependencies)
 
@@ -1680,34 +1766,66 @@ class ConduitCluster(Cleanable):
             peer = self._resolve_conduit_by_id(peer_id)
             if peer is None:
                 continue
-            if link_deps:
-                cluster_root_id = self._cluster_root_id(owner_id, spell.spell_id)
-                try:
-                    with peer.transaction(
-                        ChangeTransactionType.CLUSTER_LINK,
-                        conduits=[peer, owner],
-                    ):
-                        peer._add_spell_to_contract(
-                            spell=spell,
-                            conduit=owner,
-                            permissions=Permissions.for_lending(spell.permissions),
-                            aetheric_frame=self._aetheric_frame_name,
-                            reason=DetailReason.root,
-                            root_spell_id=cluster_root_id,
-                            link_dependencies=True,
-                        )
-                except Exception:
-                    continue
+            try:
+                with peer.transaction(ChangeTransactionType.CLUSTER_LINK, conduits=[peer, owner]):
+                    self._lend_hand_share(peer, owner, spell.spell_id, spell.spell_index, link_deps)
+            except (RuntimeError, ValueError, KeyError):
+                continue
+
+    def _lend_hand_share(
+            self, borrower: Conduit, owner: Conduit, spell_id: str, spell_index: SpellIndex, link_deps: bool,
+    ) -> None:
+        """
+        Internal
+
+        Lend one member what another shared by hand, the way the cluster shares (#599).
+
+        Contract:
+            - By spell id, the version shared, parked or not. By index, the active version with its parts and then the
+              index, which goes on following; a version that may not be lent is left to the index.
+            - Both carry the share's reason (`_cluster_root_id` of the version shared).
+
+        Args:
+            borrower: The member that gets it.
+            owner: The member that shared it.
+            spell_id: The version shared.
+            spell_index: Its index.
+            link_deps: Whether its parts come along.
+
+        Raises:
+            RuntimeError: When a ward refuses a loan or a part.
+        """
+        root = self._cluster_root_id(owner._id, spell_id)
+        by_id = self.share_by is BorrowAllWay.spell_ids
+        spell = (
+            owner._spellbook._get_owned_spell(spell_id) if by_id
+            else self._resolve_spell_from_index(owner, spell_index)
+        )
+        if spell is not None and owner._conduit_ward._permission_for_version(
+                spell, Permissions.for_lending(spell.permissions), lower_allowed=True,
+        ) is not None:
+            borrower._add_spell_to_contract(
+                spell=spell,
+                conduit=owner,
+                permissions=Permissions.for_lending(spell.permissions),
+                aetheric_frame=self._aetheric_frame_name,
+                reason=DetailReason.root,
+                root_spell_id=root,
+                link_dependencies=link_deps,
+            )
+        if not by_id:
+            borrower._conduit_ward._lend_shared_index(owner, spell_index, root)
 
     def remove_and_strip_spell(self, owner: "Conduit", spell: "Spell") -> None:
         """
         Explicitly remove a shared root from the cluster and strip it from peers.
 
         Contract:
-            - Removes the root from `shared_spells` before peer cleanup.
-            - Attempts to remove cluster-root contracts from each peer.
-            - Re-adds the plain root contract only when the cluster-root removal
-              succeeded and the follow-up manual root re-add also succeeds.
+            - Removes the root from `shared_spells` and its shares by hand before peer cleanup.
+            - Takes back from each peer all the cluster lent of the index (#599): the share's loans, parts and index
+              link, and what the cluster's switch lent of it, which lends it no more until a refresh or a join. What a
+              peer borrowed itself stays.
+            - Leaves no loan behind (#599). Until then each peer was given a plain borrow of the spell instead.
 
         Args:
             owner: Conduit that owns the spell.
@@ -1720,7 +1838,13 @@ class ConduitCluster(Cleanable):
         self._assert_shares_one_spell_at_a_time()
         self._assert_normal_conduit(owner)
         owner_id = owner._id
-        self.remove_shared_spell(owner_id, spell.spell_index)
+        index = spell.spell_index
+        self.remove_shared_spell(owner_id, index)
+        shared = self.remove_hand_shares(owner_id, index)
+        roots = [
+            self._cluster_root_id(owner_id, spell_id)
+            for spell_id in sorted(set(index.spells_in_index()) | set(shared))
+        ]
 
         with self._lock:
             member_ids = set(self.members)
@@ -1731,35 +1855,10 @@ class ConduitCluster(Cleanable):
             if peer is None:
                 continue
             try:
-                cluster_root_id = self._cluster_root_id(owner_id, spell.spell_id)
-                with peer.transaction(
-                    ChangeTransactionType.CLUSTER_LINK,
-                    conduits=[peer, owner],
-                ):
-                    peer._remove_root_from_contracts(
-                        root_spell_id=cluster_root_id,
-                        conduit=owner,
-                        aetheric_frame=self._aetheric_frame_name,
-                    )
-            except Exception:
+                with peer.transaction(ChangeTransactionType.CLUSTER_LINK, conduits=[peer, owner]):
+                    peer._conduit_ward._stop_cluster_index(owner, self._name, index, roots)
+            except (RuntimeError, ValueError, KeyError):
                 continue
-            else:
-                try:
-                    with peer.transaction(
-                        ChangeTransactionType.CLUSTER_LINK,
-                        conduits=[peer, owner],
-                    ):
-                        peer._add_spell_to_contract(
-                            spell=spell,
-                            conduit=owner,
-                            permissions=Permissions.for_lending(spell.permissions),
-                            aetheric_frame=self._aetheric_frame_name,
-                            reason=DetailReason.manual,
-                            root_spell_id=spell.spell_id,
-                            link_dependencies=None,
-                        )
-                except Exception:
-                    continue
 
     def _assert_shares_one_spell_at_a_time(self) -> None:
         """
@@ -1784,28 +1883,25 @@ class ConduitCluster(Cleanable):
             open_transaction: bool = True,
     ) -> None:
         """
-        Contract all shared roots from one owner into one borrower.
+        Lend one member what the cluster shares of another.
 
         Contract:
-            - Reads the owner's shared roots under the cluster lock.
-            - Resolves each root back to a live spell object before contracting.
-            - Uses the current dependency-sharing policy to decide whether
-              dependency closure is included.
-            - Looks inside the change of each share whether both are still members,
-              and stops when they aren't: one of them may have left, or the cluster
-              may have ended, while the share waited for its change (0.2.8370,
-              GitHub #527).
+            - The owner's cluster spells go over the cluster's switch on the link, which also carries their later
+              changes (`ConduitWard._share_cluster_spells`, #599); what the owner shared by hand is lent one by one,
+              and so is a listed index that is neither (`_shares_lent_one_by_one`).
+            - Parts come along when the cluster links dependencies.
+            - Looks inside its change whether both are still members, and stops when they aren't: one of them may have
+              left, or the cluster may have ended, while the share waited for its change (0.2.8370, GitHub #527).
+            - A share that fails doesn't stop the others.
 
         Args:
             owner: Conduit that owns the roots.
             borrower: Conduit that should receive the contracts.
             open_transaction:
-                When True (default) each per-pair share runs inside its own
-                `cluster_link` change-control transaction. When False the caller
-                already holds the change-control window -- a `CLUSTER_JOIN`
-                transaction sealing every involved conduit -- so each share runs
-                directly under the held locks instead of opening a nested
-                transaction that would self-conflict on those scopes.
+                When True (default) each share runs inside its own `cluster_link` change-control transaction. When
+                False the caller already holds the change-control window -- a `CLUSTER_JOIN` transaction sealing every
+                involved conduit -- so it runs directly under the held locks instead of opening a nested transaction
+                that would self-conflict on those scopes.
 
         Returns:
             None
@@ -1815,36 +1911,52 @@ class ConduitCluster(Cleanable):
         self._assert_normal_conduit(borrower)
         owner_id = owner._id
         with self._lock:
-            indices = set(self.shared_spells.get(owner_id, set()))
             link_deps = bool(self.auto_link_dependencies)
-        for idx in indices:
-            spell = self._resolve_spell_from_index(owner, idx)
-            if spell is None:
-                continue
+
+        def share(lend: Callable[[], object]) -> bool:
+            """Run one share in its window, while both are members; False when one has left."""
             try:
-                cluster_root_id = self._cluster_root_id(owner_id, spell.spell_id)
-                share_window = (
-                    borrower.transaction(
-                        ChangeTransactionType.CLUSTER_LINK,
-                        conduits=[borrower, owner],
-                    )
-                    if open_transaction
-                    else nullcontext()
+                window = (
+                    borrower.transaction(ChangeTransactionType.CLUSTER_LINK, conduits=[borrower, owner])
+                    if open_transaction else nullcontext()
                 )
-                with share_window:
+                with window:
                     if owner_id not in self.members or borrower._id not in self.members:
-                        return
-                    borrower._add_spell_to_contract(
-                        spell=spell,
-                        conduit=owner,
-                        permissions=Permissions.for_lending(spell.permissions),
-                        aetheric_frame=self._aetheric_frame_name,
-                        reason=DetailReason.root,
-                        root_spell_id=cluster_root_id,
-                        link_dependencies=link_deps,
-                    )
-            except Exception:
-                continue
+                        return False
+                    lend()
+            except (RuntimeError, ValueError, KeyError):
+                return True
+            return True
+
+        ward = borrower._conduit_ward
+        if not share(partial(ward._share_cluster_spells, owner, self._name, self.share_by, link_deps)):
+            return
+        for spell_id, spell_index in self._shares_lent_one_by_one(owner).items():
+            if not share(partial(self._lend_hand_share, borrower, owner, spell_id, spell_index, link_deps)):
+                return
+
+    def _shares_lent_one_by_one(self, owner: Conduit) -> Dict[str, SpellIndex]:
+        """
+        Internal
+
+        Return what a member shares that the cluster's switch doesn't carry, by the spell id to share.
+
+        Args:
+            owner: The member.
+
+        Returns:
+            Dict[str, SpellIndex]: The shares by hand, under the spell id each was shared with, and each listed index
+            that isn't a cluster spell and has no share by hand (listed with `add_shared_spell`), under the spell id
+            active now.
+        """
+        shares = self.get_hand_shares(owner._id)
+        with self._lock:
+            listed = set(self.shared_spells.get(owner._id, set())) - set(shares.values())
+        for index in listed:
+            spell = self._resolve_spell_from_index(owner, index)
+            if spell is not None and spell.existence is not Existence.unique_per_conduit_cluster:
+                shares[spell.spell_id] = index
+        return shares
 
     def remove_shared_from_borrower(
             self,
@@ -2022,6 +2134,7 @@ class ConduitCluster(Cleanable):
             return {
                 "name": self._name,
                 "share_everything": self.share_everything,
+                "share_by": self.share_by.value,
                 "auto_link_dependencies": self.auto_link_dependencies,
                 "members": list(self.members),
                 "shared_spells": shared_summary,

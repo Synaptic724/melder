@@ -425,7 +425,7 @@ def test_share_to_borrower_open_transaction_false_skips_inner_cluster_link() -> 
     cluster.share_to_borrower(owner, borrower, open_transaction=False)
 
     assert borrower.transaction_calls == []
-    assert len(borrower.contract_calls) == 1
+    assert len(borrower._conduit_ward.switched) == 1
 
 
 def test_share_to_borrower_open_transaction_true_opens_cluster_link() -> None:
@@ -445,7 +445,7 @@ def test_share_to_borrower_open_transaction_true_opens_cluster_link() -> None:
     cluster.share_to_borrower(owner, borrower, open_transaction=True)
 
     assert borrower.transaction_calls == [ChangeTransactionType.CLUSTER_LINK]
-    assert len(borrower.contract_calls) == 1
+    assert len(borrower._conduit_ward.switched) == 1
 
 
 def test_remove_shared_from_borrower_open_transaction_false_skips_inner_cluster_link() -> None:
@@ -606,8 +606,8 @@ def test_handle_join_fans_out_shares_in_both_directions_without_nested_transacti
 
     cluster.handle_join(joiner)
 
-    assert len(member.contract_calls) == 1
-    assert len(joiner.contract_calls) == 1
+    assert len(member._conduit_ward.switched) == 1
+    assert len(joiner._conduit_ward.switched) == 1
     assert member.transaction_calls == []
     assert joiner.transaction_calls == []
 

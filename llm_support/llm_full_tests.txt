@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 4e8bd9d94bf6ab59e910df1007e97c0dddfe6e92c1489545cb2d2e8a97a8b4ac
-FILE COUNT: 1405
+SOURCE FINGERPRINT: e878211c8cb9ed19b4c679d950538c68afb219ccb5749faf1c4f56fac10fb212
+FILE COUNT: 1408
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -1447,7 +1447,7 @@ END FILE: tests/_frame_posture_test_support.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/_linked_roots_support.py
-CONTENT SHA256: 7aa14b07bcdbc1dc785dc1c32de41150b68eeeadce7b47372b8008315129cd67
+CONTENT SHA256: 749d0dfb5fa313c416bb14671f349484751bc95a79f46423bf263a6d6350d9d8
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -1456,7 +1456,7 @@ Shared helpers for tests about roots that lend to each other, and about who clos
 A `World` makes roots in one frame. Its classes write down when they are closed, how often, and whether what they had
 taken from a lender was still open then.
 """
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Collection, Dict, List, Optional, Sequence, Set, Tuple
 
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
@@ -1506,12 +1506,82 @@ class WardStandIn:
     Contract:
         - `given_back` has the mark of each call, in its order, and `ended` each link that a leave or a cluster's end
           asked it to end, as the peer's id and the cluster's name.
+        - `switched` has each ask to borrow a member's cluster spells, `followed` each index that a share follows, and
+          `stopped` each share that the conduit was to take back; a root in `refused` makes that take-back fail.
+        - Every version may be lent.
     """
 
     def __init__(self) -> None:
         """Start with nothing given back."""
         self.given_back: List[str] = []
         self.ended: List[Tuple[str, str]] = []
+        self.switched: List[Tuple[str, str, str, bool]] = []
+        self.followed: List[Tuple[str, str]] = []
+        self.stopped: List[Tuple[str, str, Tuple[str, ...]]] = []
+        self.refused: Set[str] = set()
+
+    def _share_cluster_spells(self, lender_conduit: Any, cluster_name: str, way: Any, bring_parts: bool) -> List[str]:
+        """
+        Write down that the cluster asks this conduit to borrow a member's cluster spells.
+
+        Args:
+            lender_conduit: The member that lends.
+            cluster_name: The cluster.
+            way: By SpellIndex or by spell id.
+            bring_parts: Whether their parts come along.
+
+        Returns:
+            List[str]: Nothing was refused.
+        """
+        self.switched.append((lender_conduit._id, cluster_name, way.value, bring_parts))
+        return []
+
+    def _permission_for_version(self, spell: Any, asked: Any, **options: Any) -> Any:
+        """
+        Hand out every version for what is asked.
+
+        Args:
+            spell: The version.
+            asked: The permission asked for.
+            **options: Ignored.
+
+        Returns:
+            Any: `asked`.
+        """
+        return asked
+
+    def _lend_shared_index(
+            self, owner_conduit: Any, index: Any, root_spell_id: str, *, moving: Collection[str] = (),
+    ) -> None:
+        """
+        Write down that a share follows an index.
+
+        Args:
+            owner_conduit: The member that lends.
+            index: The index.
+            root_spell_id: The share's reason.
+            moving: Ignored.
+        """
+        self.followed.append((owner_conduit._id, root_spell_id))
+
+    def _stop_cluster_index(
+            self, owner_conduit: Any, cluster_name: str, index: Any, roots: Sequence[str],
+    ) -> None:
+        """
+        Write down that the conduit is to take back what a cluster lent it of one index.
+
+        Args:
+            owner_conduit: The member that lends.
+            cluster_name: The cluster.
+            index: The index.
+            roots: The shares' reasons.
+
+        Raises:
+            RuntimeError: When a root is in `refused`.
+        """
+        self.stopped.append((owner_conduit._id, cluster_name, tuple(roots)))
+        if self.refused.intersection(roots):
+            raise RuntimeError("simulated removal failure")
 
     def _give_back_shares(self, mark: str) -> None:
         """
@@ -8197,7 +8267,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_borrowe
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_borrower_holds_every_part.py
-CONTENT SHA256: 1c4dcf1c6683c443c40afc3ced5b9e2c4c22bdfd6b3df7f372c756d122c8bde9
+CONTENT SHA256: a8263aa49cc97cfc68564277e6c9ae28b1a6ea20570d32b39edb7a7df3f22c63
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -8676,8 +8746,8 @@ def test_602_a_cluster_told_to_share_without_parts_leaves_the_part_to_a_member_t
     assert isinstance(borrower.meld(NeedsPart).part, Part)
 
 
-def test_602_a_member_whose_shared_class_the_cluster_strips_still_builds_it() -> None:
-    """The cluster takes its share back and leaves the class as a plain borrow, which brings its parts."""
+def test_602_a_stripped_share_is_taken_back_whole_and_a_plain_borrow_brings_its_parts() -> None:
+    """The cluster takes all of its share back (#599); the member's own borrow of the class then brings its parts."""
     book = _book("holds-strip")
     book.bind(spell=Part, existence=Existence.many, permissions="create")
     needs_id = book.bind(spell=NeedsPart, existence=Existence.many, permissions="create")
@@ -8698,6 +8768,9 @@ def test_602_a_member_whose_shared_class_the_cluster_strips_still_builds_it() ->
 
     cluster.remove_and_strip_spell(lender, spell)
 
+    with pytest.raises(KeyError, match="No spell found"):
+        borrower.meld(NeedsPart)
+    borrower.add_spell_to_contract(spell_id=needs_id, conduit=lender)
     assert isinstance(borrower.meld(NeedsPart).part, Part)
 
 
@@ -11413,6 +11486,477 @@ def test_a_borrowers_class_above_the_broken_one_is_refused_until_the_owners_chec
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_check_that_fails_marks_what_stands_on_it.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_cluster_shares_by_index_or_by_id.py
+CONTENT SHA256: 48a92a5a865c743b5d1c4111fb931f315f4b91dc2c2fa95f57807bc438c8dad3
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component tests: a cluster shares by SpellIndex or by spell id (GitHub #599), and shares without parts reach the members
+that are there (GitHub #610).
+
+By index, the default, what the cluster shares follows its owner's versions. By spell id, a share by hand stays on the
+version shared. What a cluster shares by itself, its cluster spells or everything, carries every change either way, and
+what a member had before it joined is as it was after it leaves.
+"""
+from collections.abc import Iterator
+from typing import Any, List, Optional
+
+import pytest
+
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.conduit_ward.contract.borrow_all_way import BorrowAllWay
+from melder.aether.spellbook.bind.spell_index import SpellIndex
+from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
+from tests._linked_roots_support import World, pull, spell_id_of
+from tests._threads_beside_changes_support import reset_aether
+
+BOTH_WAYS = ["indexes", "spell_ids"]
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Give each test a fresh Aether."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+class Team:
+    """An owner of `Tool` with a member and a latecomer, both linked to it, and a cluster `team`."""
+
+    def __init__(
+            self,
+            frame: str,
+            share_by: Optional[str] = None,
+            *,
+            existence: str = "unique",
+            share_everything: bool = False,
+            gather: bool = True,
+    ) -> None:
+        """
+        Make the three roots and the cluster.
+
+        Args:
+            frame: The world's frame name.
+            share_by: The cluster's setting; None leaves it out.
+            existence: How long `Tool` lives.
+            share_everything: Whether the members share everything.
+            gather: Whether the owner and the member join at once.
+        """
+        self.world: World = World(frame)
+        self.existence: str = existence
+        self.owner: Conduit = self.world.root(
+            "owner", {"spell": self.world.make("Tool", version=1), "existence": existence, "permissions": "create"},
+        )
+        self.member: Conduit = self.world.root("member")
+        self.late: Conduit = self.world.root("late")
+        self.member.link(self.owner)
+        self.late.link(self.owner)
+        self.first: str = spell_id_of(self.owner, "Tool")
+        self.index: SpellIndex = self.owner.get_spell_by_spell_id(self.first).spell_index
+        self.cloud: Any = self.owner.get_conduit_cloud()
+        options = {} if share_by is None else {"share_by": share_by}
+        self.cloud.create_cluster("team", share_everything=share_everything, **options)
+        self.cluster: Any = self.cloud.get_cluster("team")
+        if gather:
+            self.gather()
+
+    def gather(self) -> None:
+        """Let the owner and the member join."""
+        self.cloud.add_conduit_to_cluster(self.owner, "team")
+        self.cloud.add_conduit_to_cluster(self.member, "team")
+
+    def join_late(self) -> None:
+        """Let the latecomer join."""
+        self.cloud.add_conduit_to_cluster(self.late, "team")
+
+    def share(self, **options: Any) -> None:
+        """Share the first version of `Tool` by hand."""
+        self.cluster.add_and_share_spell(self.owner, self.owner.get_spell_by_spell_id(self.first), **options)
+
+    def stop(self) -> None:
+        """Stop sharing `Tool`."""
+        self.cluster.remove_and_strip_spell(self.owner, self.owner.get_spell_by_spell_id(self.first))
+
+    def next_version(self, number: int = 2, *, permissions: str = "create", takes: Optional[type] = None) -> str:
+        """
+        Add a later version of `Tool` to its index.
+
+        Args:
+            number: The version's number.
+            permissions: Its permission.
+            takes: A class that the version takes by its type.
+
+        Returns:
+            str: The new spell_id.
+        """
+        made = self.world.make("Tool", version=number)
+        if takes is not None:
+            def __init__(tool: Any, part: takes) -> None:
+                """Keep the part."""
+                tool.part = part
+
+            made.__init__ = __init__
+        return self.owner.bind_inactive(
+            spell=made, spell_index=self.index, existence=self.existence, permissions=permissions,
+        )
+
+    def notch(self, spell_id: str) -> None:
+        """Make a version the active one."""
+        self.owner.notch_spell(spell_index=self.index, spell_id=spell_id)
+
+    def held(self, conduit: Conduit, lender: Optional[Conduit] = None) -> List[int]:
+        """Return the versions of `Tool` that a conduit has on loan."""
+        lender = self.owner if lender is None else lender
+        listing = conduit.get_all_spells_in_contracts(validate=False) or {}
+        return sorted(
+            entry.spell.version for _, entry in listing.get(lender.id, []) if entry.spell.__name__ == "Tool"
+        )
+
+
+def version_of(conduit: Conduit) -> int:
+    """Return the version that a conduit's meld of `Tool` builds or finds."""
+    return type(conduit.meld("Tool")).version
+
+
+def test_a_cluster_shares_by_index_unless_asked() -> None:
+    """The default is by SpellIndex; anything else than the two ways is refused."""
+    team = Team("setting")
+    assert team.cluster.share_by is BorrowAllWay.indexes
+    assert team.cluster.describe()["share_by"] == "indexes"
+    assert Team("setting-ids", "spell_ids").cluster.share_by is BorrowAllWay.spell_ids
+    with pytest.raises(ValueError):
+        team.cloud.create_cluster("other", share_by="names")
+
+
+def test_a_share_by_hand_follows_a_notch_for_members_and_latecomers() -> None:
+    """By index, the member melds the new version, so does one that joins after it, and a notch back returns."""
+    team = Team("follows")
+    team.share()
+    second = team.next_version()
+
+    team.notch(second)
+    team.join_late()
+
+    assert version_of(team.member) == 2
+    assert version_of(team.late) == 2
+    team.notch(team.first)
+    assert version_of(team.member) == 1
+    assert version_of(team.late) == 1
+
+
+def test_a_blocked_version_never_comes_over_a_share() -> None:
+    """While a blocked version is active the member has nothing, and a notch back brings the first one."""
+    team = Team("blocked")
+    team.share()
+    second = team.next_version()
+    team.owner.block_spells(spell_ids=[second])
+
+    team.notch(second)
+
+    with pytest.raises(KeyError):
+        team.member.meld("Tool")
+    team.notch(team.first)
+    assert version_of(team.member) == 1
+
+
+@pytest.mark.parametrize("way", ["stop", "leave", "delete"])
+def test_a_followed_share_is_taken_back_whole(way: str) -> None:
+    """After stopping the share, leaving or deleting, nothing of the index is lent, the followed version either."""
+    team = Team(f"back-{way}")
+    team.share()
+    team.notch(team.next_version())
+
+    if way == "stop":
+        team.stop()
+    elif way == "leave":
+        team.cloud.remove_conduit_from_cluster(team.member, "team")
+    else:
+        team.cloud.delete_cluster("team")
+
+    assert team.held(team.member) == []
+    with pytest.raises(KeyError):
+        team.member.meld("Tool")
+    team.notch(team.first)
+    assert team.held(team.member) == []
+
+
+def test_a_borrow_by_id_from_before_the_join_is_as_it_was_after_a_leave() -> None:
+    """While in, the member follows the index; after leaving it holds the one version it had borrowed by id."""
+    team = Team("before-join", gather=False)
+    pull(team.member, team.owner, "Tool")
+    team.gather()
+    team.share()
+    team.notch(team.next_version())
+    assert version_of(team.member) == 2
+
+    team.cloud.remove_conduit_from_cluster(team.member, "team")
+
+    assert team.held(team.member) == [1]
+    with pytest.raises(KeyError):
+        team.member.meld("Tool")
+    team.notch(team.first)
+    assert version_of(team.member) == 1
+
+
+def test_unlinking_a_hand_borrowed_index_keeps_what_the_cluster_shares() -> None:
+    """The member's own link goes; the cluster's share of the same index goes on following."""
+    team = Team("own-link")
+    team.share()
+    team.member.add_index_to_contract(index=team.index, conduit=team.owner)
+
+    team.member.remove_index_from_contract(index_id=team.index.id, conduit=team.owner)
+
+    team.notch(team.next_version())
+    assert version_of(team.member) == 2
+
+
+def test_by_id_a_share_by_hand_stays_on_the_version_shared() -> None:
+    """A member and a latecomer get the shared id, are refused while another is active, and get it back after."""
+    team = Team("by-id", "spell_ids")
+    team.share()
+    team.notch(team.next_version())
+    team.join_late()
+
+    assert team.held(team.member) == [1]
+    assert team.held(team.late) == [1]
+    with pytest.raises(KeyError):
+        team.member.meld("Tool")
+    with pytest.raises(KeyError):
+        team.late.meld("Tool")
+    team.notch(team.first)
+    assert version_of(team.member) == 1
+    assert version_of(team.late) == 1
+
+
+def test_by_id_stopping_a_share_takes_it_back() -> None:
+    """Nothing of the tool stays lent."""
+    team = Team("by-id-stop", "spell_ids")
+    team.share()
+
+    team.stop()
+
+    assert team.held(team.member) == []
+
+
+def cluster_spells(frame: str, share_by: str) -> Team:
+    """A team whose `Tool` is a cluster spell, shared by the cluster itself, with the owner as leader."""
+    team = Team(frame, share_by, existence="unique_per_conduit_cluster")
+    team.cluster.elect_leader(team.owner.id)
+    return team
+
+
+@pytest.mark.parametrize("share_by", BOTH_WAYS)
+def test_a_cluster_spell_follows_a_notch(share_by: str) -> None:
+    """What the cluster shares by itself carries a notch in either setting, and to a latecomer too."""
+    team = cluster_spells(f"auto-notch-{share_by}", share_by)
+    assert version_of(team.member) == 1
+
+    team.notch(team.next_version())
+    team.join_late()
+
+    assert version_of(team.member) == 2
+    assert version_of(team.late) == 2
+
+
+@pytest.mark.parametrize("share_by", BOTH_WAYS)
+def test_a_cluster_spell_bound_after_the_join_reaches_the_members(share_by: str) -> None:
+    """A later bind of a cluster spell is shared without a refresh; a spell of another kind is not."""
+    team = cluster_spells(f"auto-bind-{share_by}", share_by)
+    extra = team.world.make("Extra")
+    plain = team.world.make("Plain")
+
+    team.owner.bind(spell=extra, existence="unique_per_conduit_cluster", permissions="create")
+    team.owner.bind(spell=plain, existence="unique", permissions="create")
+
+    assert isinstance(team.member.meld("Extra"), extra)
+    with pytest.raises(KeyError):
+        team.member.meld("Plain")
+
+
+@pytest.mark.parametrize("share_by", BOTH_WAYS)
+def test_a_new_versions_part_comes_with_it(share_by: str) -> None:
+    """A new version of a cluster spell that takes something new can be built by the members."""
+    team = cluster_spells(f"auto-part-{share_by}", share_by)
+    gear = team.world.make("Gear")
+    team.owner.bind(spell=gear, existence="unique", permissions="create")
+
+    team.notch(team.next_version(takes=gear))
+
+    assert isinstance(team.member.meld("Tool").part, gear)
+
+
+@pytest.mark.parametrize("share_by", BOTH_WAYS)
+def test_leaving_takes_back_what_the_cluster_shared_by_itself(share_by: str) -> None:
+    """Nothing of a cluster spell stays, its followed version and its part either."""
+    team = cluster_spells(f"auto-leave-{share_by}", share_by)
+    gear = team.world.make("Gear")
+    team.owner.bind(spell=gear, existence="unique", permissions="create")
+    team.notch(team.next_version(takes=gear))
+
+    team.cloud.remove_conduit_from_cluster(team.member, "team")
+
+    assert team.held(team.member) == []
+    assert (team.member.get_all_spells_in_contracts(validate=False) or {}).get(team.owner.id, []) == []
+
+
+@pytest.mark.parametrize("share_by", BOTH_WAYS)
+def test_a_stripped_cluster_spell_stays_stripped_until_a_refresh(share_by: str) -> None:
+    """Stopping takes it back, and a version added after it isn't lent."""
+    team = cluster_spells(f"auto-strip-{share_by}", share_by)
+
+    team.stop()
+    team.notch(team.next_version())
+
+    assert team.held(team.member) == []
+
+
+@pytest.mark.parametrize("share_by", BOTH_WAYS)
+def test_sharing_everything_carries_every_change(share_by: str) -> None:
+    """A cluster that shares everything follows notches and takes later binds, in either setting."""
+    team = Team(f"all-{share_by}", share_by, share_everything=True)
+    team.notch(team.next_version())
+    extra = team.world.make("Extra")
+    team.owner.bind(spell=extra, existence="unique", permissions="create")
+
+    assert version_of(team.member) == 2
+    assert isinstance(team.member.meld("Extra"), extra)
+    team.cloud.remove_conduit_from_cluster(team.member, "team")
+    assert team.held(team.member) == []
+
+
+@pytest.mark.parametrize("share_by", BOTH_WAYS)
+@pytest.mark.parametrize("member_first", [True, False], ids=["heir outside", "heir inside"])
+def test_what_a_cluster_shared_leaves_with_a_kept_transfer_and_a_leave(share_by: str, member_first: bool) -> None:
+    """A transfer that keeps loans never turns the cluster's loan into the member's own."""
+    team = Team(f"all-move-{share_by}-{member_first}", share_by, share_everything=True)
+    heir = team.world.root("heir")
+    if not member_first:
+        team.cloud.add_conduit_to_cluster(heir, "team")
+
+    team.owner.transfer_spell_ownership(spell=team.index, target_conduit=heir, force_unshare=False)
+    team.cloud.remove_conduit_from_cluster(team.member, "team")
+
+    assert team.held(team.member, heir) == []
+
+
+class Machinery:
+    """An owner whose `Machine` takes a `Gear`, a member linked to it, and a cluster of the two."""
+
+    def __init__(self, frame: str, share_by: Optional[str] = None) -> None:
+        """
+        Make the roots and the cluster.
+
+        Args:
+            frame: The world's frame name.
+            share_by: The cluster's setting; None leaves it out.
+        """
+        self.world: World = World(frame)
+        gear = self.world.make("Gear")
+
+        def __init__(machine: Any, part: gear) -> None:
+            """Keep the gear."""
+            machine.part = part
+
+        machine: type = type("Machine", (), {"__module__": __name__, "__qualname__": "Machine",
+                                             "__init__": __init__, "frame": frame})
+        self.gear: type = gear
+        self.owner: Conduit = self.world.root(
+            "owner",
+            {"spell": gear, "existence": "unique", "permissions": "create"},
+            {"spell": machine, "existence": "unique", "permissions": "create"},
+        )
+        self.machine_id: str = spell_id_of(self.owner, "Machine")
+        self.member: Conduit = self.world.root("member")
+        self.member.link(self.owner)
+        cloud = self.owner.get_conduit_cloud()
+        options = {} if share_by is None else {"share_by": share_by}
+        cloud.create_cluster("team", **options)
+        self.cluster: Any = cloud.get_cluster("team")
+        cloud.add_conduit_to_cluster(self.owner, "team")
+        cloud.add_conduit_to_cluster(self.member, "team")
+
+    def share(self, **options: Any) -> None:
+        """Share the machine by hand."""
+        self.cluster.add_and_share_spell(self.owner, self.owner.get_spell_by_spell_id(self.machine_id), **options)
+
+    def names_on_loan(self) -> List[str]:
+        """Return the class names that the member has on loan from the owner."""
+        listing = self.member.get_all_spells_in_contracts(validate=False) or {}
+        return sorted(entry.spell.__name__ for _, entry in listing.get(self.owner.id, []))
+
+
+def parts_off(machinery: Machinery, way: str) -> None:
+    """Share the machine without its parts, by the call or by the cluster's setting."""
+    if way == "the call":
+        machinery.share(link_dependencies=False)
+    else:
+        machinery.cluster.set_auto_link_dependencies(False)
+        machinery.share()
+
+
+@pytest.mark.parametrize("share_by", BOTH_WAYS)
+@pytest.mark.parametrize("way", ["the call", "the cluster"])
+def test_a_share_without_parts_reaches_the_members_that_are_there(way: str, share_by: str) -> None:
+    """The member holds the class alone, its meld is refused naming the part, and it melds once it holds one."""
+    machinery = Machinery(f"parts-off-{way}-{share_by}".replace(" ", "-"), share_by)
+
+    parts_off(machinery, way)
+
+    assert machinery.names_on_loan() == ["Machine"]
+    with pytest.raises(SpellbookValidationError, match="Gear"):
+        machinery.member.meld("Machine")
+    pull(machinery.member, machinery.owner, "Gear")
+    assert isinstance(machinery.member.meld("Machine").part, machinery.gear)
+
+
+def test_stopping_a_share_without_parts_takes_the_class_back() -> None:
+    """Nothing of the machine stays."""
+    machinery = Machinery("parts-off-stop")
+    parts_off(machinery, "the call")
+
+    machinery.cluster.remove_and_strip_spell(
+        machinery.owner, machinery.owner.get_spell_by_spell_id(machinery.machine_id))
+
+    assert machinery.names_on_loan() == []
+
+
+def test_a_share_with_parts_is_as_before() -> None:
+    """With its parts the member builds the machine at once."""
+    machinery = Machinery("parts-on")
+
+    machinery.share()
+
+    assert machinery.names_on_loan() == ["Gear", "Machine"]
+    assert isinstance(machinery.member.meld("Machine").part, machinery.gear)
+
+
+@pytest.mark.parametrize("force_unshare", [False, True], ids=["keeping loans", "default"])
+def test_a_cluster_spell_bound_after_the_join_follows_a_transfer(force_unshare: bool) -> None:
+    """
+    It's lent over the cluster's switch without being listed. Moved to another member, a member linked to the old owner
+    only gets it from the new one, and it still leaves with the cluster.
+    """
+    world = World(f"late-moved-{force_unshare}")
+    owner, heir, member = world.root("owner"), world.root("heir"), world.root("member")
+    member.link(owner)
+    owner.link(heir)
+    cloud = owner.get_conduit_cloud()
+    cloud.create_cluster("team")
+    for conduit in (owner, heir, member):
+        cloud.add_conduit_to_cluster(conduit, "team")
+    late = owner.bind(spell=world.make("Late"), existence="unique_per_conduit_cluster", permissions="create")
+
+    report = owner.transfer_spell_ownership(spell=late, target_conduit=heir, force_unshare=force_unshare)
+
+    assert report["cluster_members_without_it"] == []
+    assert [spell.spell_id for _, spell in member.get_all_spells_in_contracts(validate=False)[heir.id]] == [late]
+    cloud.remove_conduit_from_cluster(member, "team")
+    assert member.find_contracted_spell(late) is None
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_cluster_shares_by_index_or_by_id.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_cluster_shares_everything.py
 CONTENT SHA256: e55a4321b16098a3b5e236d504811e1c54922949f733ccf49bf93e3df56192e1
 SOURCE ENCODING: utf-8
@@ -12039,7 +12583,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_cluster
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_cluster_takes_back_what_it_lent.py
-CONTENT SHA256: 29e047a0b6774233ea606d3f2eb7e42dffa019a921278ee691b0d6a6f5b9d413
+CONTENT SHA256: 9a0ea7d6ff575d9579f08a009e251bc73587a13eccda3c538716c326cbdfdbd9
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -12067,9 +12611,12 @@ from melder.aether.conduit.conduit_cluster import ConduitCluster
 from melder.aether.conduit.conduit_ward.conduit_ward import ConduitWard
 from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
 from melder.aether.spellbook.spellbook import Spellbook
+from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_request.transaction_request import (
+    ChangeTransactionType,
+)
 from melder.utilities.custom_exceptions.unresolved_input_error import UnresolvedInputError
 from tests._linked_roots_support import World, names_of_links, pull, spell_id_of
-from tests._threads_beside_changes_support import Threads, ends_at, reset_aether
+from tests._threads_beside_changes_support import Threads, ends_at, reset_aether, wait_until
 
 
 class Config:
@@ -12625,18 +13172,18 @@ def test_a_share_that_was_on_its_way_doesnt_reach_a_conduit_that_has_left(monkey
     """A refresh has looked up what to share. Before it lends it, the conduit leaves on another thread."""
     team = Team()
     cluster = team.gather()
-    root_id_of = ConduitCluster._cluster_root_id
+    transaction = Conduit.transaction
     left: List[str] = []
 
-    def leave_first(self: ConduitCluster, owner_id: str, spell_id: str) -> str:
-        """Let `member` leave, before the first spell is lent to it."""
-        if not left and owner_id == team.lead.id:
+    def leave_first(self: Conduit, kind: Any, **options: Any) -> Any:
+        """Let `member` leave, before the first change in which something is lent to it."""
+        if not left and kind is ChangeTransactionType.CLUSTER_LINK and self is team.member:
             left.append("member")
             with Threads() as threads:
                 threads.start(lambda: team.part("leave"), "the leave")
-        return root_id_of(self, owner_id, spell_id)
+        return transaction(self, kind, **options)
 
-    monkeypatch.setattr(ConduitCluster, "_cluster_root_id", leave_first)
+    monkeypatch.setattr(Conduit, "transaction", leave_first)
 
     cluster.refresh_member_shares(team.member)
 
@@ -12645,37 +13192,39 @@ def test_a_share_that_was_on_its_way_doesnt_reach_a_conduit_that_has_left(monkey
 
 
 def test_a_share_that_was_on_its_way_doesnt_outlive_the_cluster(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A refresh has looked up what to share. Before it lends it, the cluster takes it all back on another thread."""
+    """
+    The cluster is deleted on another thread while a refresh is under way. The end waits for the refresh (#549), then
+    takes back all of it.
+    """
     team = Team(elect=False)
     cluster = team.gather()
     registry = cluster._devops_information_registry
-    root_id_of, end = ConduitCluster._cluster_root_id, ConduitCluster._end_owned_state
-    taken_back, shared = threading.Event(), threading.Event()
+    transaction, end = Conduit.transaction, ConduitCluster._end_owned_state
+    started: List[str] = []
     members: List[Any] = []
 
-    def wait_for_the_share(self: ConduitCluster) -> None:
-        """Hold the end, once everything is taken back, until the refresh is through."""
+    def note_the_end(self: ConduitCluster) -> None:
+        """Write down who is left, once everything has been taken back."""
         members.extend([self.get_members(), registry.get_conduits_for_cluster(self.id)])
-        taken_back.set()
-        assert shared.wait(10)
         end(self)
 
     with Threads() as threads:
 
-        def end_first(self: ConduitCluster, owner_id: str, spell_id: str) -> str:
-            """Let the cluster take everything back, before the first spell is lent."""
-            if not taken_back.is_set():
+        def end_first(self: Conduit, kind: Any, **options: Any) -> Any:
+            """Start the end on another thread, before the first change in which something is lent."""
+            # The end opens windows of its own, on its own thread; only the refresh starts it.
+            refreshing = threading.current_thread() is threading.main_thread()
+            if refreshing and kind is ChangeTransactionType.CLUSTER_LINK and not started:
+                started.append("end")
                 threads.start(cluster.cleanup, "the end")
-                assert taken_back.wait(10)
-            return root_id_of(self, owner_id, spell_id)
+                wait_until(lambda: cluster._ending, "the end refuses new changes")
+            return transaction(self, kind, **options)
 
-        monkeypatch.setattr(ConduitCluster, "_cluster_root_id", end_first)
-        monkeypatch.setattr(ConduitCluster, "_end_owned_state", wait_for_the_share)
-        try:
-            cluster.refresh_member_shares(team.lead)
-        finally:
-            shared.set()
+        monkeypatch.setattr(Conduit, "transaction", end_first)
+        monkeypatch.setattr(ConduitCluster, "_end_owned_state", note_the_end)
+        cluster.refresh_member_shares(team.lead)
 
+    assert started == ["end"]
     assert members == [set(), ()]
     assert cluster.cleaned
     assert lent(team.lead, team.member) == lent(team.lead, team.third) == lent(team.member, team.lead) == []
@@ -15071,7 +15620,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_lender_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_loan_is_answered_by_its_exact_version.py
-CONTENT SHA256: 8563a75a112dbd0ca0a39b0962d90a4870f4f8a1a6aef7210a561a6deadc5d08
+CONTENT SHA256: 014e44766963e6776bc9a844ca7dd6191490842e067d9dcdca839866a9a87329
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -15274,7 +15823,10 @@ def test_meld_still_refuses_a_parked_loan() -> None:
 
 
 def test_a_cluster_member_finds_the_version_it_was_lent_after_the_owner_moved_on() -> None:
-    """A member whose cluster loan was parked by the owner's notch couldn't find it."""
+    """
+    A member whose cluster loan was parked by the owner's notch couldn't find it. The cluster carries the notch too
+    (#599), and the version it lent before stays listed.
+    """
     world = World("exact-cluster")
     owner = world.root(
         "owner",
@@ -15296,7 +15848,8 @@ def test_a_cluster_member_finds_the_version_it_was_lent_after_the_owner_moved_on
     owner.notch_spell(spell_index=index, spell_id=new)
 
     assert lookups(member, old) == (old, old)
-    assert inbound(member, owner) == [(old, old)]
+    assert lookups(member, new) == (new, new)
+    assert inbound(member, owner) == sorted([(old, old), (new, new)])
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_loan_is_answered_by_its_exact_version.py
 ================================================================================
@@ -18041,8 +18594,155 @@ def test_a_transfer_stopped_before_the_link_moves_takes_the_lent_reason_back(mon
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_transfer_keeps_what_else_was_asked_for.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_transfer_moves_an_index_link.py
+CONTENT SHA256: bbfcf7aecbafdf882e46e62295dc19c1a97bc9fb75fb51d16bd687f78e0b729c
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component tests: a transfer moves or ends an index link also when none of the index's versions is lent (GitHub #607).
+
+`smith` owns `Tool`; `w` follows its index but holds no version, since the active one is `read` and the link asked for
+`create`. The new owner's next version that may be lent reaches `w` only when the link moved with the index.
+"""
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.conduit_ward.policies.policies import Policies
+from melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership import TransferOfOwnership
+from melder.aether.spellbook.bind.spell_index import SpellIndex
+from tests._linked_roots_support import World, spell_id_of
+from tests._threads_beside_changes_support import reset_aether
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Give each test a fresh Aether."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+class Held:
+    """An owner whose `Tool` index a borrower follows with no version on loan."""
+
+    def __init__(self, frame: str, heir_policy: Policies = Policies.default) -> None:
+        """
+        Make the roots, link the borrower and leave the link without a version.
+
+        Args:
+            frame: The world's frame name.
+            heir_policy: The new owner's link policy.
+        """
+        self.world: World = World(frame)
+        self.smith: Conduit = self.world.root(
+            "smith", {"spell": self.world.make("Tool", version=1), "existence": "unique", "permissions": "create"},
+        )
+        self.heir: Conduit = self.world.root("heir")
+        self.heir.set_new_policy(heir_policy.name)
+        self.w: Conduit = self.world.root("w")
+        self.w.link(self.smith)
+        first = spell_id_of(self.smith, "Tool")
+        self.index: SpellIndex = self.smith.get_spell_by_spell_id(first).spell_index
+        self.w.add_index_to_contract(index=self.index, conduit=self.smith)
+        second = self.add(self.smith, 2, permissions="read")
+        self.smith.notch_spell(spell_index=self.index, spell_id=second)
+        self.smith.cleanup_spell(spell_id=first)
+
+    def add(self, owner: Conduit, number: int, *, permissions: str = "create") -> str:
+        """
+        Bind a version of `Tool` into the index, in the owner's Book.
+
+        Args:
+            owner: Who owns the index now.
+            number: The version's number.
+            permissions: Its permission.
+
+        Returns:
+            str: The spell_id.
+        """
+        return owner.bind_inactive(
+            spell=self.world.make("Tool", version=number), spell_index=self.index, existence="unique",
+            permissions=permissions,
+        )
+
+    def newer(self, owner: Conduit) -> None:
+        """Have the owner notch to a version that may be lent."""
+        owner.notch_spell(spell_index=self.index, spell_id=self.add(owner, 3))
+
+    def transfer(self, *, keep_loans: bool) -> None:
+        """Transfer the index from `smith` to `heir`."""
+        self.smith.transfer_spell_ownership(spell=self.index, target_conduit=self.heir,
+                                            force_unshare=not keep_loans)
+
+    def sees(self) -> int:
+        """Return the version that `w` melds."""
+        return type(self.w.meld("Tool")).version
+
+
+def test_the_link_holds_no_version() -> None:
+    """The starting point: `w` follows the index and has nothing of it."""
+    held = Held("start")
+
+    with pytest.raises(KeyError):
+        held.sees()
+
+
+def test_a_kept_transfer_moves_the_link_so_the_new_owner_reaches_the_borrower() -> None:
+    """The heir's next lendable version reaches `w`."""
+    held = Held("kept")
+
+    held.transfer(keep_loans=True)
+    held.newer(held.heir)
+
+    assert held.sees() == 3
+
+
+def test_a_transfer_that_ends_loans_ends_the_link_too() -> None:
+    """Given back to `smith`, the index reaches `w` no more."""
+    held = Held("ended")
+
+    held.transfer(keep_loans=False)
+    held.heir.transfer_spell_ownership(spell=held.index, target_conduit=held.smith)
+    held.newer(held.smith)
+
+    with pytest.raises(KeyError):
+        held.sees()
+
+
+def test_a_kept_transfer_the_new_owner_cant_serve_is_refused_and_changes_nothing() -> None:
+    """A new owner that takes no link refuses, and the link stays with `smith`."""
+    held = Held("refused", Policies.outbound_only)
+
+    with pytest.raises(RuntimeError, match="can't lend"):
+        held.transfer(keep_loans=True)
+    held.newer(held.smith)
+
+    assert held.sees() == 3
+
+
+def test_a_failed_transfer_puts_the_link_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    """After the failure the link follows `smith` again."""
+    held = Held("failed")
+
+    def fails(transfer: TransferOfOwnership, *taken: Any) -> None:
+        """Fail after the loans have moved."""
+        raise RuntimeError("stopped after the move")
+
+    monkeypatch.setattr(TransferOfOwnership, "_lend_cluster_shares", fails)
+    with pytest.raises(RuntimeError, match="stopped after the move"):
+        held.transfer(keep_loans=True)
+    held.newer(held.smith)
+
+    assert held.sees() == 3
+================================================================================
+END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_transfer_moves_an_index_link.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_transfer_moves_every_loan.py
-CONTENT SHA256: 0f65ed735ec2d55b6014816d6a52bbeb399faf75362883b9182b758f453a6f93
+CONTENT SHA256: 8aa673d8936367bde0cf1728aa38c21144666901a2101e4a2c31245405147d60
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -18520,15 +19220,15 @@ def test_a_member_that_the_cluster_cannot_lend_to_is_named_and_left_unlinked(
 ) -> None:
     """Its loan from the new owner is refused: the transfer goes through, the report names it, no new link stays."""
     team = Cluster(f"cluster-unlendable-{force_unshare}")
-    lend = ConduitWard._add_spell_to_contract
+    lend = ConduitWard._lend_version
 
-    def refusing(self: ConduitWard, **options: Any) -> bool:
-        """Refuse the loan that the new owner would make to `borrower`."""
-        if self is team.borrower._conduit_ward and options["conduit"] is team.target:
+    def refusing(self: ConduitWard, contract: Any, lender_ward: ConduitWard, *args: Any) -> None:
+        """Refuse the loan that the cluster would make to `borrower` from the new owner."""
+        if self is team.borrower._conduit_ward and lender_ward is team.target._conduit_ward:
             raise RuntimeError("refused for the test")
-        return lend(self, **options)
+        lend(self, contract, lender_ward, *args)
 
-    monkeypatch.setattr(ConduitWard, "_add_spell_to_contract", refusing)
+    monkeypatch.setattr(ConduitWard, "_lend_version", refusing)
 
     report = team.move(force_unshare)
 
@@ -23456,7 +24156,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_cleanup_s
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_cluster.py
-CONTENT SHA256: 7d24efbd1a74189ee8313e1bc0e8415add2d602c573894c957a22284c785fcef
+CONTENT SHA256: fc45f78f10b4937d14c3c83d2cf3cc109e02bc686c53123c535f15baa189323a
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -23803,11 +24503,10 @@ def test_component_cluster_refresh_shareable_roots_filters_real_spells() -> None
 def test_component_cluster_share_to_borrower_contracts_real_spell() -> None:
     """
     Purpose:
-        Validate share_to_borrower contracts a real spell object to a borrower.
+        Validate share_to_borrower has the borrower borrow the owner's cluster spells.
     Contract:
-        - Borrower receives a contract call with DetailReason.root.
-        - root_spell_id is cluster-scoped for the owner.
-        - link_dependencies reflects the cluster configuration.
+        - The borrower's ward is asked once, by the cluster's way and with its dependency setting.
+        - No spell is lent one by one.
     Returns:
         None.
     Raises:
@@ -23840,30 +24539,21 @@ def test_component_cluster_share_to_borrower_contracts_real_spell() -> None:
 
     cluster.share_to_borrower(owner, borrower)
 
-    assert borrower.contract_calls == [
-        {
-            "spell": spell,
-            "conduit": owner,
-            "permissions": spell.permissions,
-            "aetheric_frame": "frame-a",
-            "reason": DetailReason.root,
-            "root_spell_id": cluster._cluster_root_id(owner._id, spell.spell_id),
-            "link_dependencies": True,
-        }
-    ]
+    assert borrower._conduit_ward.switched == [(owner._id, "cluster-a", "indexes", True)]
+    assert borrower.contract_calls == []
 
 
 def test_component_cluster_remove_and_strip_spell_uses_real_spell() -> None:
     """
     Purpose:
-        Validate remove_and_strip_spell removes cluster roots and re-adds manually.
+        Validate remove_and_strip_spell takes the share back and lends nothing in its place.
     Contract:
-        - Borrower receives a removal for the cluster-scoped root id.
-        - Borrower receives a manual contract for the raw spell id.
+        - The borrower's ward is asked to take back what the cluster lent of the index.
+        - No loan is made in its place.
     Returns:
         None.
     Raises:
-        AssertionError: If removal or manual re-add calls are missing.
+        AssertionError: If the share isn't taken back, or a loan is left.
     """
     spellbook = _make_spellbook()
     spell_id = spellbook.bind(
@@ -23886,24 +24576,10 @@ def test_component_cluster_remove_and_strip_spell_uses_real_spell() -> None:
 
     cluster.remove_and_strip_spell(owner, spell)
 
-    assert borrower.remove_root_calls == [
-        {
-            "root_spell_id": cluster._cluster_root_id(owner._id, spell.spell_id),
-            "conduit": owner,
-            "aetheric_frame": "frame-1",
-        }
+    assert borrower._conduit_ward.stopped == [
+        (owner._id, "cluster-a", (cluster._cluster_root_id(owner._id, spell.spell_id),)),
     ]
-    assert borrower.contract_calls == [
-        {
-            "spell": spell,
-            "conduit": owner,
-            "permissions": spell.permissions,
-            "aetheric_frame": "frame-1",
-            "reason": DetailReason.manual,
-            "root_spell_id": spell.spell_id,
-            "link_dependencies": None,
-        }
-    ]
+    assert borrower.contract_calls == []
 
 
 def test_component_cluster_handle_join_shares_real_spells_between_peers() -> None:
@@ -23912,7 +24588,7 @@ def test_component_cluster_handle_join_shares_real_spells_between_peers() -> Non
         Validate handle_join shares real spells between cluster members.
     Contract:
         - Second join triggers cross-sharing in both directions.
-        - Borrowers receive contract calls with cluster-scoped root ids.
+        - Each borrows the other's cluster spells, once, by the cluster's way.
     Returns:
         None.
     Raises:
@@ -23948,32 +24624,9 @@ def test_component_cluster_handle_join_shares_real_spells_between_peers() -> Non
     cluster.handle_join(owner)
     cluster.handle_join(peer)
 
-    owner_spell = _get_spell_by_version_id(owner_book, owner_spell_id)
-    peer_spell = _get_spell_by_version_id(peer_book, peer_spell_id)
-    assert owner_spell is not None
-    assert peer_spell is not None
-    assert peer.contract_calls == [
-        {
-            "spell": owner_spell,
-            "conduit": owner,
-            "permissions": owner_spell.permissions,
-            "aetheric_frame": "frame-owner",
-            "reason": DetailReason.root,
-            "root_spell_id": cluster._cluster_root_id(owner._id, owner_spell.spell_id),
-            "link_dependencies": True,
-        }
-    ]
-    assert owner.contract_calls == [
-        {
-            "spell": peer_spell,
-            "conduit": peer,
-            "permissions": peer_spell.permissions,
-            "aetheric_frame": "frame-owner",
-            "reason": DetailReason.root,
-            "root_spell_id": cluster._cluster_root_id(peer._id, peer_spell.spell_id),
-            "link_dependencies": True,
-        }
-    ]
+    assert peer._conduit_ward.switched == [(owner._id, "cluster-a", "indexes", True)]
+    assert owner._conduit_ward.switched == [(peer._id, "cluster-a", "indexes", True)]
+    assert peer.contract_calls == owner.contract_calls == []
 
 
 def test_component_cluster_add_member_registers_registry_membership() -> None:
@@ -24079,7 +24732,7 @@ def test_component_cluster_refresh_member_shares_replays_owner_roots_to_existing
     Purpose:
         Validate refresh_member_shares replays recorded roots to peers.
     Contract:
-        - Existing peers receive contract calls for the refreshed member's roots.
+        - Existing peers borrow the refreshed member's cluster spells again.
     Returns:
         None.
     Raises:
@@ -24103,17 +24756,7 @@ def test_component_cluster_refresh_member_shares_replays_owner_roots_to_existing
 
     cluster.refresh_member_shares(owner)
 
-    assert peer.contract_calls == [
-        {
-            "spell": spell,
-            "conduit": owner,
-            "permissions": spell.permissions,
-            "aetheric_frame": "frame-owner",
-            "reason": DetailReason.root,
-            "root_spell_id": cluster._cluster_root_id(owner._id, spell.spell_id),
-            "link_dependencies": True,
-        }
-    ]
+    assert peer._conduit_ward.switched == [(owner._id, "cluster-a", "indexes", True)]
 
 
 def test_component_cluster_handle_leave_strips_roots_in_both_directions() -> None:
@@ -24196,7 +24839,7 @@ def test_component_cluster_add_and_share_spell_uses_cluster_policy_when_override
 
     cluster.add_and_share_spell(owner, spell)
 
-    assert peer.contract_calls == []
+    assert [call["link_dependencies"] for call in peer.contract_calls] == [False]
 
 
 def test_component_cluster_remove_member_drops_shared_spell_bucket() -> None:
@@ -24386,7 +25029,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_cluster.p
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_cluster_transactions.py
-CONTENT SHA256: df50015954fa73a0f60967bb1da4e16ffda55052734ca2171379d053725e1f26
+CONTENT SHA256: 8a658b4876eb44d9dbef602b61750d983992201b6f693a606abeed3e021d7fd6
 SOURCE ENCODING: utf-8
 ================================================================================
 from contextlib import contextmanager
@@ -24816,7 +25459,7 @@ def test_share_to_borrower_open_transaction_false_skips_inner_cluster_link() -> 
     cluster.share_to_borrower(owner, borrower, open_transaction=False)
 
     assert borrower.transaction_calls == []
-    assert len(borrower.contract_calls) == 1
+    assert len(borrower._conduit_ward.switched) == 1
 
 
 def test_share_to_borrower_open_transaction_true_opens_cluster_link() -> None:
@@ -24836,7 +25479,7 @@ def test_share_to_borrower_open_transaction_true_opens_cluster_link() -> None:
     cluster.share_to_borrower(owner, borrower, open_transaction=True)
 
     assert borrower.transaction_calls == [ChangeTransactionType.CLUSTER_LINK]
-    assert len(borrower.contract_calls) == 1
+    assert len(borrower._conduit_ward.switched) == 1
 
 
 def test_remove_shared_from_borrower_open_transaction_false_skips_inner_cluster_link() -> None:
@@ -24997,8 +25640,8 @@ def test_handle_join_fans_out_shares_in_both_directions_without_nested_transacti
 
     cluster.handle_join(joiner)
 
-    assert len(member.contract_calls) == 1
-    assert len(joiner.contract_calls) == 1
+    assert len(member._conduit_ward.switched) == 1
+    assert len(joiner._conduit_ward.switched) == 1
     assert member.transaction_calls == []
     assert joiner.transaction_calls == []
 
@@ -61735,7 +62378,7 @@ END FILE: tests/component/melder/aether/test_component_a_frame_ends_borrowers_fi
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/test_conduit_cloud_component.py
-CONTENT SHA256: 1c8147682975c64953ce00a6e49936e47b448a3929e70e9b6786e4a0af75c580
+CONTENT SHA256: 4b4fb59ac4b67268adc0a8a565b0e1c9581bf1d3761685acf41ba8bdb43d4346
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import Optional
@@ -61984,8 +62627,8 @@ def test_component_conduit_cloud_refresh_cluster_shares_propagates_late_cluster_
     Purpose:
         Validate refresh_cluster_shares_for_conduit propagates a late cluster spell.
     Contract:
-        - A post-join unique_per_conduit_cluster bind is not visible to the peer
-          until refresh_cluster_shares_for_conduit runs.
+        - A post-join unique_per_conduit_cluster bind reaches the peer at once (#599), and
+          refresh_cluster_shares_for_conduit keeps it.
         - The refresh leaves no live cluster-link session behind.
     Returns:
         None.
@@ -62013,7 +62656,7 @@ def test_component_conduit_cloud_refresh_cluster_shares_propagates_late_cluster_
                 binding_name="late-cluster",
             )
 
-        assert borrower.find_contracted_spell(late_spell_id) is None
+        assert borrower.find_contracted_spell(late_spell_id) is not None
 
         cloud.refresh_cluster_shares_for_conduit(owner)
 
@@ -147879,7 +148522,7 @@ END FILE: tests/integration/melder/aether/test_aether_frame_lookups.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/aether/test_aether_integration_change_control_transactions.py
-CONTENT SHA256: 639a5e71031523d23100e5dc3b538cbb9316d0ed13cb17ecaa46cfe0f1bffb74
+CONTENT SHA256: e316c71619f96188c19c4566168e1aedf3b09bd21dbdfb11d546225d89f39952
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -149281,8 +149924,8 @@ def test_change_control_refresh_cluster_shares_propagates_new_cluster_spell() ->
     Purpose:
         Validate refresh_cluster_shares_for_conduit propagates a late cluster spell.
     Contract:
-        - A post-join unique_per_conduit_cluster bind is not visible to the peer
-          until refresh_cluster_shares_for_conduit runs.
+        - A post-join unique_per_conduit_cluster bind reaches the peer at once (#599), and
+          refresh_cluster_shares_for_conduit keeps it.
         - The refresh leaves no live cluster-link session behind.
     Returns:
         None.
@@ -149313,7 +149956,7 @@ def test_change_control_refresh_cluster_shares_propagates_new_cluster_spell() ->
             binding_name="late-cluster",
         )
 
-    assert borrower.find_contracted_spell(late_spell_id) is None
+    assert borrower.find_contracted_spell(late_spell_id) is not None
 
     cloud.refresh_cluster_shares_for_conduit(owner)
 
@@ -178672,6 +179315,237 @@ def test_utility_system_reemission_records_the_regime_in_force() -> None:
 END FILE: tests/integration/melder/crystallizer/test_crystallizer_aether_twin_integration.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/integration/melder/crystallizer/test_crystallizer_cluster_sharing_and_recorded_links_integration.py
+CONTENT SHA256: 5b97a05795039282b6b8e1064e60484e8d6de878ac1efb77f0f48b78e603b95e
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Integration: a transfer records the links it makes (GitHub #582), and a saved world keeps how its cluster shares and
+goes on following (GitHub #599).
+"""
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any, List
+
+import pytest
+
+from melder.aether.aether import Aether
+from melder.aether.aether_utility_system import AetherUtilitySystem
+from melder.aether.conduit.conduit import Conduit
+from melder.aether.conduit.conduit_ward.contract.borrow_all_way import BorrowAllWay
+from melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership import TransferOfOwnership
+from melder.aether.spellbook.existence.existence import Existence
+from melder.aether.spellbook.spellbook import Spellbook
+from melder.crystallizer.crystallizer import Crystallizer
+from melder.nexus.nexus import Nexus
+from tests._linked_roots_support import spell_id_of
+from tests.integration.melder.crystallizer.test_restore_leaves_out_refused_links_integration import (
+    _dynamic_book,
+    _recorder,
+)
+from tests.integration.melder.crystallizer.test_restore_rejoins_a_sharing_cluster_integration import (
+    _loaded,
+    _reasons,
+    _saved,
+)
+
+
+class Tool:
+    """The first version of the tool."""
+
+
+class Second:
+    """A holder, so that a later version keeps the class name."""
+
+    class Tool:
+        """The second version of the tool."""
+
+
+@pytest.fixture(autouse=True)
+def reset_world_singletons() -> Iterator[None]:
+    """Give each test fresh runtime singletons, and leave fresh ones behind."""
+
+    def reset() -> None:
+        Aether._reset_singleton_for_tests()
+        AetherUtilitySystem._reset_singleton_for_tests()
+        Nexus._reset_singleton_for_tests()
+        Crystallizer._reset_singleton_for_tests()
+        aether = Aether()
+        Spellbook._aether = aether
+        Conduit._aether = aether
+
+    reset()
+    yield
+    reset()
+
+
+@pytest.fixture(autouse=True)
+def cache_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Route the crystallizer cache into a folder of its own."""
+    from melder.crystallizer.asset_management import crystallizer_cache
+
+    root = tmp_path / "__melder_cache__" / "__crystallizer_cache__"
+    monkeypatch.setattr(
+        crystallizer_cache.CrystallizerCache, "resolve_cache_root_path", staticmethod(lambda: root),
+    )
+    return root
+
+
+def _root(name: str, *things: type, existence: Existence = Existence.unique) -> Conduit:
+    """Conjure a dynamic root of the default frame with a Book of its own that binds the things."""
+    book = _dynamic_book()
+    for thing in things:
+        book.bind(spell=thing, existence=existence, permissions="create")
+    return book.conjure(dynamic=True, name=name)
+
+
+def _links_of(recorder: Crystallizer, conduit: Conduit) -> List[str]:
+    """The link targets that the record holds for a conduit."""
+    return recorder._persistence_system.active_profile.capture_whole()["conduit"][conduit._id]["link_targets"]
+
+
+def _index_of(owner: Conduit) -> Any:
+    """The owner's `Tool` index."""
+    return owner.get_spell_by_spell_id(spell_id_of(owner, "Tool")).spell_index
+
+
+def _three(way: str) -> dict:
+    """An owner, an heir and a third that borrows `Tool` from the owner, by hand or through a cluster."""
+    old, heir, third = _root("old", Tool), _root("heir"), _root("third")
+    third.link(old)
+    if way == "by hand":
+        with third.transaction("link", conduits=[old, third]):
+            third.add_spell_to_contract(spell_id=spell_id_of(old, "Tool"), conduit=old)
+    else:
+        cloud = old.get_conduit_cloud()
+        cloud.create_cluster("team")
+        for member in (old, heir, third):
+            cloud.add_conduit_to_cluster(member, "team")
+        cloud.get_cluster("team").add_and_share_spell(old, old.get_spell_by_spell_id(spell_id_of(old, "Tool")))
+    return {"old": old, "heir": heir, "third": third}
+
+
+@pytest.mark.parametrize("way", ["by hand", "through a cluster"])
+def test_the_link_a_transfer_makes_is_recorded(way: str) -> None:
+    """The third conduit's record lists the new owner, whom it linked."""
+    recorder = _recorder()
+    roots = _three(way)
+
+    roots["old"].transfer_spell_ownership(
+        spell=_index_of(roots["old"]), target_conduit=roots["heir"], force_unshare=False)
+
+    assert roots["heir"]._id in _links_of(recorder, roots["third"])
+
+
+def test_a_transfer_given_back_leaves_the_records_as_they_were(monkeypatch: pytest.MonkeyPatch) -> None:
+    """After a failure the third conduit's record lists the old owner alone."""
+    recorder = _recorder()
+    roots = _three("by hand")
+
+    def fails(transfer: TransferOfOwnership, *taken: Any) -> None:
+        """Fail after the loans have moved."""
+        raise RuntimeError("stopped after the move")
+
+    monkeypatch.setattr(TransferOfOwnership, "_lend_cluster_shares", fails)
+    with pytest.raises(RuntimeError, match="stopped after the move"):
+        roots["old"].transfer_spell_ownership(
+            spell=_index_of(roots["old"]), target_conduit=roots["heir"], force_unshare=False)
+
+    assert _links_of(recorder, roots["third"]) == [roots["old"]._id]
+
+
+def _cluster_world(share_by: str, *, cluster_spell: bool = False) -> None:
+    """A `smith` and a member `w` in a cluster; the tool shared by hand, or by the cluster itself."""
+    existence = Existence.unique_per_conduit_cluster if cluster_spell else Existence.unique
+    smith, w = _root("smith", Tool, existence=existence), _root("w")
+    w.link(smith)
+    cloud = smith.get_conduit_cloud()
+    cloud.create_cluster("team", share_by=share_by)
+    for member in (smith, w):
+        cloud.add_conduit_to_cluster(member, "team")
+    if not cluster_spell:
+        cloud.get_cluster("team").add_and_share_spell(
+            smith, smith.get_spell_by_spell_id(spell_id_of(smith, "Tool")))
+
+
+def _after_load(recorder: Crystallizer, in_parallel: bool) -> tuple:
+    """Load the world as a new process would, and give the cloud and its report."""
+    report = _loaded(_saved(recorder), in_parallel)
+    return Aether()._aetheric_frames["default"].conduit_cloud, report
+
+
+def _notch_to_second(smith: Conduit, existence: Existence = Existence.unique) -> None:
+    """Have `smith` notch to a second version of the tool."""
+    index = _index_of(smith)
+    second = smith.bind_inactive(spell=Second.Tool, spell_index=index, existence=existence, permissions="create")
+    smith.notch_spell(spell_index=index, spell_id=second)
+
+
+def _latecomer(cloud: Any) -> Conduit:
+    """Link a new root to `smith` and have it join."""
+    late = _root("late")
+    late.link(cloud.get_conduit("smith"))
+    cloud.add_conduit_to_cluster(late, "team")
+    return late
+
+
+@pytest.mark.parametrize("in_parallel", [False, True], ids=["one thread", "parallel"])
+def test_a_loaded_cluster_goes_on_following_by_index(in_parallel: bool) -> None:
+    """The member and a latecomer follow a notch made after the load."""
+    recorder = _recorder()
+    _cluster_world("indexes")
+
+    cloud, report = _after_load(recorder, in_parallel)
+    _notch_to_second(cloud.get_conduit("smith"))
+    late = _latecomer(cloud)
+
+    assert cloud.get_cluster("team").share_by is BorrowAllWay.indexes
+    assert type(cloud.get_conduit("w").meld("Tool")) is Second.Tool
+    assert type(late.meld("Tool")) is Second.Tool
+    assert not [reason for reason in _reasons(report) if "index_subscription" in reason or "shared_entries" in reason]
+
+
+def test_a_loaded_cluster_by_id_keeps_its_setting_and_its_share() -> None:
+    """A latecomer after the load gets the version that was shared, not the one active by then."""
+    recorder = _recorder()
+    _cluster_world("spell_ids")
+
+    cloud, _report = _after_load(recorder, False)
+    _notch_to_second(cloud.get_conduit("smith"))
+    late = _latecomer(cloud)
+
+    assert cloud.get_cluster("team").share_by is BorrowAllWay.spell_ids
+    with pytest.raises(KeyError):
+        late.meld("Tool")
+    listing = late.get_all_spells_in_contracts(validate=False) or {}
+    assert [entry.spell for _, entry in listing[cloud.get_conduit("smith").id]] == [Tool]
+
+
+@pytest.mark.parametrize("share_by", ["indexes", "spell_ids"])
+def test_a_loaded_cluster_still_carries_what_it_shares_by_itself(share_by: str) -> None:
+    """A cluster spell follows a notch made after the load, in either setting."""
+    recorder = _recorder()
+    _cluster_world(share_by, cluster_spell=True)
+
+    cloud, _report = _after_load(recorder, False)
+    cloud.get_cluster("team").elect_leader(cloud.get_conduit("smith").id)
+    _notch_to_second(cloud.get_conduit("smith"), Existence.unique_per_conduit_cluster)
+
+    assert type(cloud.get_conduit("w").meld("Tool")) is Second.Tool
+
+
+def test_the_record_holds_how_the_cluster_shares() -> None:
+    """The cluster's saved record names the way."""
+    recorder = _recorder()
+    _cluster_world("spell_ids")
+
+    clusters = recorder._persistence_system.active_profile.capture_whole()["cluster"]
+
+    assert [payload["share_by"] for payload in clusters.values()] == ["spell_ids"]
+================================================================================
+END FILE: tests/integration/melder/crystallizer/test_crystallizer_cluster_sharing_and_recorded_links_integration.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_crystallizer_lifecycle_integration.py
 CONTENT SHA256: 826ab938496122c5c78f8659fc0d321d3efc47dfe8cadcfc84e016a9c66698d6
 SOURCE ENCODING: utf-8
@@ -186192,7 +187066,7 @@ END FILE: tests/integration/melder/crystallizer/test_named_lesser_persistence.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_nexus_config_enum_persistence_657.py
-CONTENT SHA256: 6777de261fa48384dd4ecf656b3cf6114653983b93b894337765d25459a9c83d
+CONTENT SHA256: 76645b2418e261ebd1718d445666df5f3aa2c803889a53cd99190e1b452ccc4f
 SOURCE ENCODING: utf-8
 ================================================================================
 """Real Nexus configuration checkpoint and cached reload enum contracts."""
@@ -186280,7 +187154,7 @@ def test_nexus_enum_names_remain_plain_through_checkpoint_and_cached_reload(
     profile = str(recorder.describe_checkpoint(checkpoint_id)["profile_name"])
     cache_file = cache_root / profile / f"{checkpoint_id}.json.gz"
     cached = json.loads(gzip.decompress(cache_file.read_bytes()))
-    assert cached["record_version"] == "6.4.0"
+    assert cached["record_version"] == "6.5.0"
     saved = cached["captured_payloads"]["nexus"]["root"]["configuration_payload"]
     for key, value in expected.items():
         assert saved[key] == value
@@ -188412,7 +189286,7 @@ END FILE: tests/integration/melder/crystallizer/test_restore_keeps_replaced_clas
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/crystallizer/test_restore_keeps_who_asked_for_each_loan_integration.py
-CONTENT SHA256: f981f3580b8ce7639222b9bdf221a179174d07853b25a9bc53f73f784d894822
+CONTENT SHA256: fc919a5f1fb74db28152aba3f43423cdcd5cac2b895eace87a5bf34236d6c981
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -188774,6 +189648,44 @@ def test_a_cluster_mark_whose_conduit_is_not_rebuilt_is_left_out(
     assert world.held() == []
 
 
+def test_a_save_whose_cluster_marks_name_spell_ids_still_leaves_cleanly(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cache_root: Path,
+) -> None:
+    """
+    Before #599 a cluster marked what it lent by itself with the spell id, and followed no index. Such a save loads,
+    the cluster's switch lends it too, and deleting the cluster takes it all back.
+    """
+    world = Lending(tmp_path, monkeypatch, "spell_id_marks")
+    world.cluster()
+    rewritten: List[str] = []
+
+    def as_saved_before(payloads: Dict[str, Any]) -> None:
+        """Write the cluster's marks and links the way a save from before did."""
+        for record in payloads["contract"].values():
+            for side in ("a", "b"):
+                for detail in record.get(f"details_{side}", []):
+                    rewritten.extend(source for source in detail.get("sources", []) if source.startswith("cluster:"))
+                    detail["sources"] = [
+                        source if not source.startswith("cluster:")
+                        else f"{source.rsplit(':', 1)[0]}:{detail['spell_id']}"
+                        for source in detail.get("sources", [])
+                    ]
+                record[f"index_details_{side}"] = [
+                    entry for entry in record.get(f"index_details_{side}", [])
+                    if not all(source.startswith("cluster:") for source in entry.get("sources", []))
+                ]
+        for record in payloads["cluster"].values():
+            record.pop("share_by", None)
+
+    world.save_and_load(cache_root=cache_root, edit=as_saved_before)
+    assert rewritten and all(source.endswith(":all") for source in rewritten)
+    assert world.held() == ["Shared"]
+
+    world.delete_cluster()
+
+    assert world.held() == []
+
+
 def test_a_loaded_cluster_mark_names_the_rebuilt_conduit_that_shares(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cache_root: Path,
 ) -> None:
@@ -188784,9 +189696,8 @@ def test_a_loaded_cluster_mark_names_the_rebuilt_conduit_that_shares(
 
     details = world.beta._conduit_ward._find_contract(world.alpha)._get_detail_map(world.alpha._conduit_ward)
 
-    assert [sorted(detail.sources) for detail in details.values()] == [
-        [f"cluster:workers:{world.alpha.id}:{world.shared_id}"]
-    ]
+    # What a cluster shares by itself is lent over its switch on the link, under the switch's mark (#599).
+    assert [sorted(detail.sources) for detail in details.values()] == [[f"cluster:workers:{world.alpha.id}:all"]]
 ================================================================================
 END FILE: tests/integration/melder/crystallizer/test_restore_keeps_who_asked_for_each_loan_integration.py
 ================================================================================
@@ -250674,7 +251585,7 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/test_permission_policy_s
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership.py
-CONTENT SHA256: 65e9d95ed033bd9cd60bcc3e361d5e0a46bf5686161356bd535fd6acc817d809
+CONTENT SHA256: 77c75eb2ad01cb4e1f81f6d3c8458ced765c6630ddad3cd165a5111437368bea
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -251563,6 +252474,11 @@ class FakeSpellbook:
         def get_property(self, key: str) -> bool:
             raise KeyError(key)
 
+    @property
+    def spells(self) -> Dict[SpellIndex, Any]:
+        """The active spells by index, as the real Book keeps them."""
+        return self._spells
+
     def __init__(
         self,
         states_system: FakeSpellStatesSystem,
@@ -251753,6 +252669,10 @@ class FakeConduitWard:
         """
         self.cut_calls.append(peer_conduit)
 
+    def _is_cluster_spell(self, spell: Any) -> bool:
+        """Tell whether a spell is a cluster spell, by its existence."""
+        return spell.existence is Existence.unique_per_conduit_cluster
+
     def _link(self, peer: Any) -> None:
         """
         Record a link attempt to a peer conduit.
@@ -251761,6 +252681,15 @@ class FakeConduitWard:
             peer: Peer conduit to link.
         """
         self.link_calls.append(peer)
+
+    def _link_recorded(self, peer: Any) -> None:
+        """
+        Link, as the real ward does; a fake keeps no saved record.
+
+        Args:
+            peer: Peer conduit to link.
+        """
+        self._link(peer)
 
     def _add_spell_to_contract(
         self,
@@ -256171,7 +257100,7 @@ END FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_o
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/conduit_ward/transfer/test_transfer_of_ownership_contracts.py
-CONTENT SHA256: fb8eb903a763fca36576125b4f4b768379dbfa4d079047826c7f84c20bfd4cb6
+CONTENT SHA256: 9782dba0541c748416a7166f1415cc6b1fd00207490ec5205b7edec5428c6d49
 SOURCE ENCODING: utf-8
 ================================================================================
 from __future__ import annotations
@@ -256192,6 +257121,7 @@ from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
 from melder.aether.aetheric_frame.spell_id_registry import SpellIdRegistry
 from melder.aether.spellbook.bind.spell_index import SpellIndex
+from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spell_compiler.spell_compiler_artifact import (
     SpellCompilerArtifact,
 )
@@ -256980,6 +257910,11 @@ class FakeSpellbook:
         def get_property(self, key: str) -> bool:
             raise KeyError(key)
 
+    @property
+    def spells(self) -> Dict[SpellIndex, Any]:
+        """The active spells by index, as the real Book keeps them."""
+        return self._spells
+
     def __init__(
         self,
         states_system: FakeSpellStatesSystem,
@@ -257161,6 +258096,10 @@ class FakeConduitWard:
         """
         self.cut_calls.append(peer_conduit)
 
+    def _is_cluster_spell(self, spell: Any) -> bool:
+        """Tell whether a spell is a cluster spell, by its existence."""
+        return spell.existence is Existence.unique_per_conduit_cluster
+
     def _link(self, peer: Any) -> None:
         """
         Record a link attempt to a peer conduit.
@@ -257169,6 +258108,15 @@ class FakeConduitWard:
             peer: Peer conduit to link.
         """
         self.link_calls.append(peer)
+
+    def _link_recorded(self, peer: Any) -> None:
+        """
+        Link, as the real ward does; a fake keeps no saved record.
+
+        Args:
+            peer: Peer conduit to link.
+        """
+        self._link(peer)
 
     def _add_spell_to_contract(
         self,
@@ -275128,7 +276076,7 @@ END FILE: tests/unit/melder/aether/conduit/test_conduit_change_records.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/conduit/test_conduit_cluster.py
-CONTENT SHA256: 4bcb5aa872de3de70deb1212729e5a948f1663bed7320ba6885293d0498b17bd
+CONTENT SHA256: eb606d5140b3f011143c2cd6fb7ca115889d0f95fb18133e1209b9011f0250f9
 SOURCE ENCODING: utf-8
 ================================================================================
 """tests/aether/conduit/test_conduit_cluster.py
@@ -275360,6 +276308,7 @@ class _ConduitNoFrameStub:
         self._id = conduit_id
         self._spellbook = spellbook
         self._conduit_state = ConduitState.normal
+        self._conduit_ward = WardStandIn()
 
 
 class _FrameStub:
@@ -275468,7 +276417,7 @@ def test_refresh_shareable_roots_no_spellbook_noop(cluster: ConduitCluster) -> N
 
 
 def test_handle_join_shares_between_members() -> None:
-    """Verify handle_join shares roots in both directions for new members."""
+    """Verify handle_join has each pair of members borrow the other's cluster spells."""
     spell_a = _SpellStub("spell-a", Existence.unique_per_conduit_cluster)
     spell_b = _SpellStub("spell-b", Existence.unique_per_conduit_cluster)
     conduit_a = _ConduitStub("conduit-a", _SpellbookStub([spell_a]), aetheric_frame="frame-a")
@@ -275479,28 +276428,9 @@ def test_handle_join_shares_between_members() -> None:
     cluster.handle_join(conduit_a)
     cluster.handle_join(conduit_b)
 
-    assert conduit_b.contract_calls == [
-        {
-            "spell": spell_a,
-            "conduit": conduit_a,
-            "permissions": spell_a.permissions,
-            "aetheric_frame": "frame-x",
-            "reason": DetailReason.root,
-            "root_spell_id": cluster._cluster_root_id(conduit_a._id, spell_a.spell_id),
-            "link_dependencies": True,
-        }
-    ]
-    assert conduit_a.contract_calls == [
-        {
-            "spell": spell_b,
-            "conduit": conduit_b,
-            "permissions": spell_b.permissions,
-            "aetheric_frame": "frame-x",
-            "reason": DetailReason.root,
-            "root_spell_id": cluster._cluster_root_id(conduit_b._id, spell_b.spell_id),
-            "link_dependencies": True,
-        }
-    ]
+    assert conduit_b._conduit_ward.switched == [(conduit_a._id, "cluster", "indexes", True)]
+    assert conduit_a._conduit_ward.switched == [(conduit_b._id, "cluster", "indexes", True)]
+    assert conduit_a.contract_calls == conduit_b.contract_calls == []
 
 
 def test_handle_join_rejects_non_normal_conduit() -> None:
@@ -275566,7 +276496,7 @@ def test_add_and_share_spell_uses_cluster_default_when_no_override() -> None:
 
 
 def test_add_and_share_spell_respects_override_false() -> None:
-    """Verify add_and_share_spell does not contract when link_dependencies is False."""
+    """Verify a share with link_dependencies=False lends the class without its parts (#610)."""
     spell = _SpellStub("spell-1", Existence.unique_per_conduit_cluster)
     owner = _ConduitStub("owner-1", _SpellbookStub([spell]))
     borrower = _ConduitStub("borrower-1", _SpellbookStub([]))
@@ -275582,11 +276512,11 @@ def test_add_and_share_spell_respects_override_false() -> None:
 
     cluster.add_and_share_spell(owner, spell, link_dependencies=False)
 
-    assert borrower.contract_calls == []
+    assert [(call["spell"], call["link_dependencies"]) for call in borrower.contract_calls] == [(spell, False)]
 
 
-def test_remove_and_strip_spell_removes_then_readds_root() -> None:
-    """Verify remove_and_strip_spell removes roots and re-adds them with manual reason."""
+def test_remove_and_strip_spell_takes_the_share_back_and_lends_nothing() -> None:
+    """Verify remove_and_strip_spell has each peer give the share back, and lends nothing in its place."""
     spell = _SpellStub("spell-1", Existence.unique_per_conduit_cluster)
     owner = _ConduitStub("owner-1", _SpellbookStub([spell]))
     borrower = _ConduitStub("borrower-1", _SpellbookStub([]))
@@ -275598,56 +276528,35 @@ def test_remove_and_strip_spell_removes_then_readds_root() -> None:
 
     cluster.remove_and_strip_spell(owner, spell)
 
-    assert borrower.remove_root_calls == [
-        {
-            "root_spell_id": cluster._cluster_root_id(owner._id, spell.spell_id),
-            "conduit": owner,
-            "aetheric_frame": "frame-1",
-        }
+    assert borrower._conduit_ward.stopped == [
+        (owner._id, "cluster", (cluster._cluster_root_id(owner._id, spell.spell_id),)),
     ]
-    assert borrower.contract_calls == [
-        {
-            "spell": spell,
-            "conduit": owner,
-            "permissions": spell.permissions,
-            "aetheric_frame": "frame-1",
-            "reason": DetailReason.manual,
-            "root_spell_id": spell.spell_id,
-            "link_dependencies": None,
-        }
-    ]
+    assert borrower.contract_calls == []
+    assert cluster.get_shared_spells() == {}
 
 
-def test_remove_and_strip_spell_skips_readd_when_remove_fails() -> None:
-    """Verify remove_and_strip_spell skips re-adding when removal raises."""
+def test_remove_and_strip_spell_passes_over_a_peer_that_cannot_give_it_back() -> None:
+    """Verify one peer's failure doesn't stop the others."""
     spell = _SpellStub("spell-1", Existence.unique_per_conduit_cluster)
     owner = _ConduitStub("owner-1", _SpellbookStub([spell]))
     cluster_root_id = _make_cluster("cluster")._cluster_root_id(owner._id, spell.spell_id)
-    borrower = _ConduitStub(
-        "borrower-1",
-        _SpellbookStub([]),
-        raise_on={"remove": {cluster_root_id}},
-    )
-    frame = _FrameStub([owner, borrower])
+    bad = _ConduitStub("borrower-bad", _SpellbookStub([]))
+    bad._conduit_ward.refused.add(cluster_root_id)
+    good = _ConduitStub("borrower-ok", _SpellbookStub([]))
+    frame = _FrameStub([owner, bad, good])
     cluster = _make_cluster("cluster", frame._conduits, frame.frame_name)
-    cluster.add_member(owner._id)
-    cluster.add_member(borrower._id)
+    for conduit in (owner, bad, good):
+        cluster.add_member(conduit._id)
     cluster.add_shared_spell(owner._id, spell.spell_index)
 
     cluster.remove_and_strip_spell(owner, spell)
 
-    assert borrower.remove_root_calls == [
-        {
-            "root_spell_id": cluster_root_id,
-            "conduit": owner,
-            "aetheric_frame": "default",
-        }
-    ]
-    assert borrower.contract_calls == []
+    assert bad._conduit_ward.stopped == good._conduit_ward.stopped == [(owner._id, "cluster", (cluster_root_id,))]
+    assert bad.contract_calls == good.contract_calls == []
 
 
 def test_share_to_borrower_uses_non_deps_when_disabled() -> None:
-    """Verify share_to_borrower calls non-dependency contracts when disabled."""
+    """Verify share_to_borrower asks for the cluster spells without their parts when disabled."""
     cluster = _make_cluster(
         "cluster",
         aetheric_frame_name="frame-a",
@@ -275662,17 +276571,8 @@ def test_share_to_borrower_uses_non_deps_when_disabled() -> None:
 
     cluster.share_to_borrower(owner, borrower)
 
-    assert borrower.contract_calls == [
-        {
-            "spell": spell,
-            "conduit": owner,
-            "permissions": spell.permissions,
-            "aetheric_frame": "frame-a",
-            "reason": DetailReason.root,
-            "root_spell_id": cluster._cluster_root_id(owner._id, spell.spell_id),
-            "link_dependencies": False,
-        }
-    ]
+    assert borrower._conduit_ward.switched == [(owner._id, "cluster", "indexes", False)]
+    assert borrower.contract_calls == []
 
 
 @pytest.mark.parametrize("gone", ["owner-1", "borrower-1"])
@@ -275690,6 +276590,7 @@ def test_share_to_borrower_lends_nothing_when_one_of_them_is_no_member_any_more(
     cluster.share_to_borrower(owner, borrower)
 
     assert borrower.contract_calls == []
+    assert borrower._conduit_ward.switched == []
 
 
 def test_share_to_borrower_rejects_non_normal_owner() -> None:
@@ -275711,8 +276612,9 @@ def test_share_to_borrower_rejects_non_normal_owner() -> None:
 def test_share_to_borrower_continues_after_exception() -> None:
     """Verify share_to_borrower continues when a contract call raises."""
     cluster = _make_cluster("cluster", auto_link_dependencies=True)
-    spell_one = _SpellStub("spell-1", Existence.unique_per_conduit_cluster)
-    spell_two = _SpellStub("spell-2", Existence.unique_per_conduit_cluster)
+    # Not cluster spells: listed shares, which are lent one by one.
+    spell_one = _SpellStub("spell-1", Existence.unique)
+    spell_two = _SpellStub("spell-2", Existence.unique)
     owner = _ConduitStub("owner-1", _SpellbookStub([spell_one, spell_two]))
     borrower = _ConduitStub(
         "borrower-1",
@@ -275978,8 +276880,8 @@ def test_refresh_member_shares_shares_both_directions() -> None:
 
     cluster.refresh_member_shares(conduit_a)
 
-    assert {call["spell"].spell_id for call in conduit_b.contract_calls} == {"spell-a"}
-    assert {call["spell"].spell_id for call in conduit_a.contract_calls} == {"spell-b"}
+    assert [ask[0] for ask in conduit_b._conduit_ward.switched] == [conduit_a._id]
+    assert [ask[0] for ask in conduit_a._conduit_ward.switched] == [conduit_b._id]
 
 
 def test_refresh_member_shares_skips_missing_peer() -> None:
@@ -276187,30 +277089,7 @@ def test_add_and_share_spell_continues_after_exception_for_peer() -> None:
     assert borrower_ok.contract_calls
 
 
-def test_remove_and_strip_spell_skips_readd_when_add_contract_fails() -> None:
-    """Verify remove_and_strip_spell swallows add failures after removal."""
-    spell = _SpellStub("spell-1", Existence.unique_per_conduit_cluster)
-    owner = _ConduitStub("owner-1", _SpellbookStub([spell]))
-    borrower = _ConduitStub(
-        "borrower-1",
-        _SpellbookStub([]),
-        raise_on={"contract": {spell.spell_id}},
-    )
-    frame = _FrameStub([owner, borrower], frame_name="frame-1")
-    cluster = _make_cluster("cluster", frame._conduits, frame.frame_name)
-    cluster.add_member(owner._id)
-    cluster.add_member(borrower._id)
 
-    cluster.remove_and_strip_spell(owner, spell)
-
-    assert borrower.remove_root_calls == [
-        {
-            "root_spell_id": cluster._cluster_root_id(owner._id, spell.spell_id),
-            "conduit": owner,
-            "aetheric_frame": "frame-1",
-        }
-    ]
-    assert len(borrower.contract_calls) == 1
 
 
 def test_remove_and_strip_spell_skips_missing_peer_entries() -> None:
@@ -276255,7 +277134,7 @@ def test_share_to_borrower_skips_unresolvable_index() -> None:
 def test_share_to_borrower_uses_default_frame_when_owner_missing_attr() -> None:
     """Verify share_to_borrower defaults aetheric_frame when owner lacks metadata."""
     cluster = _make_cluster("cluster")
-    spell = _SpellStub("spell-1", Existence.unique_per_conduit_cluster)
+    spell = _SpellStub("spell-1", Existence.unique)
     owner = _ConduitNoFrameStub("owner-1", _SpellbookStub([spell]))
     borrower = _ConduitStub("borrower-1", _SpellbookStub([]))
     cluster.add_member(owner._id)
@@ -276640,13 +277519,13 @@ def test_cleanup_raises_team_store_disposal_failures_after_finishing() -> None:
     assert registry.get_clusters_for_conduit("conduit-1") == ()
 
 
-@pytest.mark.parametrize("way", ["add_and_share_spell", "remove_and_strip_spell", "share_to_borrower"])
+@pytest.mark.parametrize("way", ["add_and_share_spell", "share_to_borrower"])
 def test_the_cluster_asks_create_for_a_spell_bound_with_block(way: str) -> None:
     """
     Verify each way the cluster lends asks `create` for a blocked spell: nobody can ask for `block`, and only a
     `whitelist_all` owner, which counts it as `create`, can lend it (GitHub #422).
     """
-    spell = _SpellStub("spell-1", Existence.unique_per_conduit_cluster, permissions="block")
+    spell = _SpellStub("spell-1", Existence.unique, permissions="block")
     owner = _ConduitStub("owner-1", _SpellbookStub([spell]))
     borrower = _ConduitStub("borrower-1", _SpellbookStub([]))
     frame = _FrameStub([owner, borrower], frame_name="frame-1")
@@ -276657,8 +277536,6 @@ def test_the_cluster_asks_create_for_a_spell_bound_with_block(way: str) -> None:
 
     if way == "add_and_share_spell":
         cluster.add_and_share_spell(owner, spell, link_dependencies=True)
-    elif way == "remove_and_strip_spell":
-        cluster.remove_and_strip_spell(owner, spell)
     else:
         cluster.share_to_borrower(owner, borrower)
 
@@ -360828,7 +361705,7 @@ END FILE: tests/unit/melder/crystallizer/crystal_loader_system/test_restore_fold
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/crystal_loader_system/test_restore_plan_levels.py
-CONTENT SHA256: d3469cd79095ec20d0247a6e5a18e1258eab1db6e5d675b1665091a78fe4505d
+CONTENT SHA256: 24f29f8512c0b4300f6a0440fc55307c998ae3447fbe97b1005b2ca617a6fff7
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -360880,9 +361757,10 @@ def test_full_world_compiles_to_the_expected_dependency_levels():
     Contract:
         - Level 0: dependency-free roots (frame, nexus) in ascending id.
         - Level 1: both books (each depends on the frame).
-        - Level 2: cluster + link (each depends on the member/endpoint
-          books), ascending id.
-        - Level 3: contract (depends on its link node).
+        - Level 2: link (depends on the endpoint books).
+        - Level 3: cluster (depends on the member books and on their links,
+          over which it lends, #599) + contract (depends on its link node),
+          ascending id.
     Returns:
         None.
     Raises:
@@ -360908,8 +361786,8 @@ def test_full_world_compiles_to_the_expected_dependency_levels():
         assert levels == [
             [("frame", "default"), ("nexus", None)],
             [("book", "bookA"), ("book", "bookB")],
-            [("cluster", "clu1"), ("link", ("condA", "condB"))],
-            [("contract", "ctrX")],
+            [("link", ("condA", "condB"))],
+            [("cluster", "clu1"), ("contract", "ctrX")],
         ]
     finally:
         engine.cleanup()
@@ -365426,7 +366304,7 @@ END FILE: tests/unit/melder/crystallizer/persistence/test_persistence_twins.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/persistence/test_record_version_and_json_contract.py
-CONTENT SHA256: 36827cf721eafc73bf25a1a09ffb4307888455690665ad8f091dd829cb7db7f8
+CONTENT SHA256: 46e249761607a5d9c25b34960870ad4cfdaa1fd4ba816deddc1abc17c56c9f32
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -365492,13 +366370,14 @@ def test_record_version_stamp_and_gate():
     """
     Contract: stamp writes CURRENT (6.0.0 since a checkpoint holds the whole world, #512; 6.1.0 since an index
     records the classes it has served, #408; 6.3.0 since a contract records its pull mark, #579; 6.4.0 since a
-    cluster records its kind and a contract the cluster that made it, #584)
+    cluster records its kind and a contract the cluster that made it, #584; 6.5.0 since a cluster records how it
+    shares and what was shared by hand, #599)
     under the shared key; the read gate passes the current major at any
     minor, and major 5, and refuses a NEWER major with the upgrade
     instruction. A major below 5 is refused too (next test).
     """
     stamped = RecordVersion.stamp({"anything": 1})
-    assert stamped[RecordVersion.KEY] == RecordVersion.CURRENT == "6.4.0"
+    assert stamped[RecordVersion.KEY] == RecordVersion.CURRENT == "6.5.0"
 
     RecordVersion.check_readable(stamped, "self-stamped artifact")
     RecordVersion.check_readable(
@@ -369519,7 +370398,7 @@ END FILE: tests/unit/melder/crystallizer/test_spell_crystal_binding_hash.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/test_spell_crystal_managed_options.py
-CONTENT SHA256: d32e0b620c60a818f1dcc85299235783c28e663cde37594a43af11b26e814838
+CONTENT SHA256: 352e3f398b83b20baa0b12ca2b4d25296ba4abd3ae32427e79c75419ec785b8a
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -369701,10 +370580,11 @@ def test_record_version_is_6_0_and_refuses_the_4_x_records_that_carried_the_opti
     options are read from 5.x records on. 5.0.1 (a patch, #327) notes the custody change of 2026-11-16, 5.1.0
     (a minor, #351) adds the elastic retention settings, and 5.2.0 (a minor, #510) a checkpoint's line of saves.
     6.0.0 (#512) lets a checkpoint hold the whole world; all 5.x records stay readable. 6.1.0 (a minor, #408) adds
-    a spell index's served classes, 6.3.0 (a minor, #579) a contract's pull mark, and 6.4.0 (a minor, #584) a
-    cluster's kind and the cluster that made a link.
+    a spell index's served classes, 6.3.0 (a minor, #579) a contract's pull mark, 6.4.0 (a minor, #584) a
+    cluster's kind and the cluster that made a link, and 6.5.0 (a minor, #599) how a cluster shares and what was
+    shared by hand.
     """
-    assert RecordVersion.CURRENT == "6.4.0"
+    assert RecordVersion.CURRENT == "6.5.0"
     for older in ("4.1.0", "4.2.0", "4.3.0"):
         with pytest.raises(ValueError, match=r"older than the oldest this melder reads \(5\.0\.0\)"):
             RecordVersion.check_readable({RecordVersion.KEY: older}, "older record")
@@ -369713,7 +370593,7 @@ def test_record_version_is_6_0_and_refuses_the_4_x_records_that_carried_the_opti
     RecordVersion.check_readable({RecordVersion.KEY: "5.1.0"}, "record from before the line of saves")
     RecordVersion.check_readable({RecordVersion.KEY: "5.2.0"}, "record from before whole checkpoints")
     RecordVersion.check_readable({RecordVersion.KEY: "6.0.0"}, "current record")
-    with pytest.raises(ValueError, match="newer than this code's 6.4.0"):
+    with pytest.raises(ValueError, match="newer than this code's 6.5.0"):
         RecordVersion.check_readable({RecordVersion.KEY: "7.0.0"}, "future record")
 
 

@@ -4,7 +4,7 @@ Shared helpers for tests about roots that lend to each other, and about who clos
 A `World` makes roots in one frame. Its classes write down when they are closed, how often, and whether what they had
 taken from a lender was still open then.
 """
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Collection, Dict, List, Optional, Sequence, Set, Tuple
 
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
@@ -54,12 +54,82 @@ class WardStandIn:
     Contract:
         - `given_back` has the mark of each call, in its order, and `ended` each link that a leave or a cluster's end
           asked it to end, as the peer's id and the cluster's name.
+        - `switched` has each ask to borrow a member's cluster spells, `followed` each index that a share follows, and
+          `stopped` each share that the conduit was to take back; a root in `refused` makes that take-back fail.
+        - Every version may be lent.
     """
 
     def __init__(self) -> None:
         """Start with nothing given back."""
         self.given_back: List[str] = []
         self.ended: List[Tuple[str, str]] = []
+        self.switched: List[Tuple[str, str, str, bool]] = []
+        self.followed: List[Tuple[str, str]] = []
+        self.stopped: List[Tuple[str, str, Tuple[str, ...]]] = []
+        self.refused: Set[str] = set()
+
+    def _share_cluster_spells(self, lender_conduit: Any, cluster_name: str, way: Any, bring_parts: bool) -> List[str]:
+        """
+        Write down that the cluster asks this conduit to borrow a member's cluster spells.
+
+        Args:
+            lender_conduit: The member that lends.
+            cluster_name: The cluster.
+            way: By SpellIndex or by spell id.
+            bring_parts: Whether their parts come along.
+
+        Returns:
+            List[str]: Nothing was refused.
+        """
+        self.switched.append((lender_conduit._id, cluster_name, way.value, bring_parts))
+        return []
+
+    def _permission_for_version(self, spell: Any, asked: Any, **options: Any) -> Any:
+        """
+        Hand out every version for what is asked.
+
+        Args:
+            spell: The version.
+            asked: The permission asked for.
+            **options: Ignored.
+
+        Returns:
+            Any: `asked`.
+        """
+        return asked
+
+    def _lend_shared_index(
+            self, owner_conduit: Any, index: Any, root_spell_id: str, *, moving: Collection[str] = (),
+    ) -> None:
+        """
+        Write down that a share follows an index.
+
+        Args:
+            owner_conduit: The member that lends.
+            index: The index.
+            root_spell_id: The share's reason.
+            moving: Ignored.
+        """
+        self.followed.append((owner_conduit._id, root_spell_id))
+
+    def _stop_cluster_index(
+            self, owner_conduit: Any, cluster_name: str, index: Any, roots: Sequence[str],
+    ) -> None:
+        """
+        Write down that the conduit is to take back what a cluster lent it of one index.
+
+        Args:
+            owner_conduit: The member that lends.
+            cluster_name: The cluster.
+            index: The index.
+            roots: The shares' reasons.
+
+        Raises:
+            RuntimeError: When a root is in `refused`.
+        """
+        self.stopped.append((owner_conduit._id, cluster_name, tuple(roots)))
+        if self.refused.intersection(roots):
+            raise RuntimeError("simulated removal failure")
 
     def _give_back_shares(self, mark: str) -> None:
         """
