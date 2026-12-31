@@ -27,8 +27,9 @@
     They stay with what they built. When the object is there already, the meld is refused, because it can't be built
     again (*recovered*).
   - A check that is owed runs before anything is built (*published*). Its result doesn't depend on who melds first
-    (*proposed*). Kept for a borrowed spell since 0.2.8390 (#580). From #602 a borrowed class is judged against the
-    borrower's Book, and a refusal there mustn't change what the owner or another borrower gets (melder_architect).
+    (*proposed*). Kept for a borrowed spell since 0.2.8390 (#580). From #602 a borrowed class is also judged by the
+    parts that the borrower holds; its structure is still checked in the owner's Book. Refusing a missing part runs no
+    pass, so it changes nothing that the owner or another borrower gets (melder_0 on #602).
   - What a constructor needs and nobody provides is said before anything is built (*published*).
   - Looking builds nothing: `has_live_creation` and `describe_live_creation_status` only say what is there
     (*published*). `meld_existing_spell` gives out what is there, or raises (the owner, 2026-04-12). *Not kept

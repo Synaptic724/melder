@@ -55,6 +55,10 @@
     #422, and under `default` too, for a spell whose own permission is `create` or `read` (run, #437). An index link
     lends no version whose own permission is too small (the owner, 2026-12-30, D90). While such a version is
     active, the borrower has nothing in its place, and the error says why. *Not kept today* (canvas 2).
+  - A borrower holds every part of what it borrowed: a borrow brings them, and a `SpellContract` provider counts like
+    any other. A meld refuses a part that it doesn't hold, unless the object is there already or the parameter is
+    passed. A part held by its id stops counting when the lender notches it; a shared index follows the notch (the
+    owner, 2026-12-31, as melder_0 recorded it on #602).
   - When a conduit ends, letting go of its links takes nothing out of its store before it has been disposed
     (D11). At the end of a frame, a borrower ends before its lender, so each consumer is closed while what it
     uses is still open. In a ring of borrowers, one of them ends after what it uses (the owner, 2026-12-29,
