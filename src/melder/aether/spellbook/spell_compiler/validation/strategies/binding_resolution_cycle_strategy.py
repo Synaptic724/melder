@@ -219,38 +219,39 @@ class BindingResolutionCycleStrategy(SpellValidationStrategy):
             if not spell_instance.resolvable:
                 continue
 
-            requirements = spell_instance.requirements
-            if requirements is None:
-                continue
-            if requirements.cleaned:
-                continue
-            try:
-                parameters = requirements.parameters
-            except RuntimeError:
-                continue
+            # The pool holds borrowed spells too, whose Books free these when their own compiles end (#624).
+            with spell_instance._compiler_artifact.reading_requirements() as requirements:
+                if requirements is None:
+                    continue
+                if requirements.cleaned:
+                    continue
+                try:
+                    parameters = requirements.parameters
+                except RuntimeError:
+                    continue
 
-            spell_key = spell_instance.key
-            topology = spell_instance._spell_system_states.get_local_topology(spell_instance.spell_index)
-            adjacency: Optional[Set[Tuple[str, str]]] = None
-            for param in parameters:
-                if topology is not None and any(
-                        socket.socket_kind is SocketKind.OVERRIDE_REQUIRED
-                        or socket.socket_kind is SocketKind.UNRESOLVED_INPUT
-                        or socket.socket_kind is SocketKind.AMBIGUOUS_INPUT
-                        or (socket.socket_kind is SocketKind.NORMAL and socket.is_collection
-                            and not socket.target_spell_ids)
-                        for socket in topology.get_sockets_for_param(param.name)
-                ):
-                    continue
-                target_key = self._binding_key_for_requirement(param)
-                if target_key is None:
-                    continue
-                if adjacency is None:
-                    adjacency = binding_graph.get(spell_key)
+                spell_key = spell_instance.key
+                topology = spell_instance._spell_system_states.get_local_topology(spell_instance.spell_index)
+                adjacency: Optional[Set[Tuple[str, str]]] = None
+                for param in parameters:
+                    if topology is not None and any(
+                            socket.socket_kind is SocketKind.OVERRIDE_REQUIRED
+                            or socket.socket_kind is SocketKind.UNRESOLVED_INPUT
+                            or socket.socket_kind is SocketKind.AMBIGUOUS_INPUT
+                            or (socket.socket_kind is SocketKind.NORMAL and socket.is_collection
+                                and not socket.target_spell_ids)
+                            for socket in topology.get_sockets_for_param(param.name)
+                    ):
+                        continue
+                    target_key = self._binding_key_for_requirement(param)
+                    if target_key is None:
+                        continue
                     if adjacency is None:
-                        adjacency = set()
-                        binding_graph[spell_key] = adjacency
-                adjacency.add(target_key)
+                        adjacency = binding_graph.get(spell_key)
+                        if adjacency is None:
+                            adjacency = set()
+                            binding_graph[spell_key] = adjacency
+                    adjacency.add(target_key)
 
         return binding_graph
 

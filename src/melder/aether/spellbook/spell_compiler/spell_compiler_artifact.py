@@ -1,5 +1,6 @@
 import threading
-from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple, ClassVar
+from contextlib import contextmanager
+from typing import TYPE_CHECKING, Any, Dict, Iterator, Optional, Tuple, ClassVar
 
 from melder.utilities.general_base.cleanable import Cleanable
 if TYPE_CHECKING:
@@ -255,6 +256,30 @@ class SpellCompilerArtifact(Cleanable):
             releasing the transient structural-validation artifact set.
         """
         self.reset_phase_artifacts()
+
+    @contextmanager
+    def reading_requirements(self) -> Iterator[Optional[SpellRequirements]]:
+        """
+        Internal
+
+        Hand out the phase-1 requirements for a read that no release can free meanwhile (GitHub #624).
+
+        A compile reads the requirements of other spells, borrowed ones included, and the Book that owns such a spell
+        frees them when its own compile ends, under that Book's run lock, which a borrower's compile doesn't hold. The
+        read takes this artifact's lock instead, which the release takes too.
+
+        Contract:
+            - Yields None when the requirements are released or were never built; the reader then reads the signature.
+            - The reader takes no other lock inside the span: a release may run while its Book's lock is held.
+
+        Returns:
+            Iterator[Optional[SpellRequirements]]: The span of the read, with the requirements.
+
+        Threading:
+            Holds the artifact lock, which is reentrant, for the span. No meld that has its plan comes here.
+        """
+        with self._lock:
+            yield self._requirements
 
     def _cleanup_phase_artifacts_locked(self) -> None:
         """

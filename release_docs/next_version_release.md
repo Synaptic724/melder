@@ -1,4 +1,4 @@
-# Melder 0.2.8417
+# Melder 0.2.8418
 
 **Unreleased**
 
@@ -424,6 +424,10 @@ relied on one of the three things under "What is different now".
   after the change had ended, so a borrower could unlink the index in between: the unlink raised
   `RuntimeError: Spell version ... not found`, and the borrower kept the new version. The copies are given inside the
   change now, and the unlink waits for it (GitHub issue #623).
+- **A meld beside its lender's compile.** A meld of a class that takes something borrowed could fail with
+  `PhaseExecutionError: ... 'NoneType' object has no attribute 'parameters'`, when the lender's Book compiled the
+  borrowed class on another thread and then freed its data. A compile now reads that data under the borrowed spell's
+  own lock, and the free waits for it. A meld that has its plan is unchanged (GitHub issue #624).
 
 What is different now:
 
@@ -1605,4 +1609,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy`, `ValidateTransactionStrategy`
 a cluster's `ClusterSwitch` and the Crystallizer's `RecordedPathRule` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8417.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8418.

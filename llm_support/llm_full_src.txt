@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 98b017b3cd838346477ce74edfb00a52a73baeace70359341bd2bed76c299d40
+SOURCE FINGERPRINT: b8983d7fc5ad8ed0751273e6605321b927de6c3a65ae4db1555c527a698ed2bc
 FILE COUNT: 611
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: a10d7e86922be4e3579f32f2659cdc77dfb5519416b01b6d91bc9be53b751ea3
+CONTENT SHA256: 6c58542a3189987e899d2c1d9f6349d31cec0a35fa8b85d32d8aa542012a19f1
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8417"
+__version__ = "0.2.8418"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -104891,7 +104891,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/artifact_processor/strategi
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/artifact_processor/strategies/spell_occurrence_contract_processor_strategy.py
-CONTENT SHA256: f8593a7dd4a069f819bba04c13e7409fed9174fbf5cd2bae616d4cf218b176e6
+CONTENT SHA256: 95688d844c9afe7aa4024e987b471d46845b1491580822d0d4b9b8f30d9366bb
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -105211,13 +105211,14 @@ class SpellOccurrenceContractProcessorStrategy(SpellArtifactProcessorStrategy):
         if spell.is_existing_creation:
             return spell_maps
 
-        if spell._compiler_artifact._requirements is not None:
-            for parameter in spell._compiler_artifact._requirements.parameters:
-                if parameter.di_shape is ParameterDIShape.SPELLMAP_DEFAULT:
-                    spell_map = parameter.spellmap_default
-                    if isinstance(spell_map, SpellMap) and spell_map.override is not None:
-                        spell_maps.append((parameter.name, spell_map))
-            return spell_maps
+        with spell._compiler_artifact.reading_requirements() as requirements:
+            if requirements is not None:
+                for parameter in requirements.parameters:
+                    if parameter.di_shape is ParameterDIShape.SPELLMAP_DEFAULT:
+                        spell_map = parameter.spellmap_default
+                        if isinstance(spell_map, SpellMap) and spell_map.override is not None:
+                            spell_maps.append((parameter.name, spell_map))
+                return spell_maps
 
         signature = inspect.signature(spell.spell, annotation_format=Format.FORWARDREF)
         for param_name, parameter in signature.parameters.items():
@@ -105285,12 +105286,13 @@ class SpellOccurrenceContractProcessorStrategy(SpellArtifactProcessorStrategy):
         if spell.is_existing_creation:
             return contracts
 
-        if spell._compiler_artifact._requirements is not None:
-            for parameter in spell._compiler_artifact._requirements.parameters:
-                if parameter.di_shape is ParameterDIShape.SPELL_CONTRACT:
-                    if isinstance(parameter.default_value, SpellContract):
-                        contracts.append((parameter.name, parameter.default_value))
-            return contracts
+        with spell._compiler_artifact.reading_requirements() as requirements:
+            if requirements is not None:
+                for parameter in requirements.parameters:
+                    if parameter.di_shape is ParameterDIShape.SPELL_CONTRACT:
+                        if isinstance(parameter.default_value, SpellContract):
+                            contracts.append((parameter.name, parameter.default_value))
+                return contracts
 
         signature = inspect.signature(spell.spell, annotation_format=Format.FORWARDREF)
         for param_name, parameter in signature.parameters.items():
@@ -121711,7 +121713,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/codegen_planner/codegen_pla
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/codegen_planner/data/many_only_codegen_plan.py
-CONTENT SHA256: 132bdc6ee95c0f8eab91387487fc5ce02678c8d01f633023d5dfa6e2dc5f4b19
+CONTENT SHA256: 1662ac5643ddbdc90081a606279aa53938e055006392e324521fdde65621b28b
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Tuple
@@ -122874,41 +122876,42 @@ class ManyOnlyCodegenPlanBuilder:
 
         for step_index, step in enumerate(steps):
             step_call_targets[step_index] = step.spell.spell
-            requirements = step.spell.requirements
-            if requirements is not None:
-                params = requirements.parameters
-                param_order = [param.name for param in params]
-                di_param_names = {
-                    param_name
-                    for param_name, dependency_keys in step.dependency_resolution_order
-                    if dependency_keys
-                }
-                last_di_index = -1
-                for index, param in enumerate(params):
-                    if param.name in di_param_names:
-                        last_di_index = index
-                positional_ok = True
-                if last_di_index >= 0:
+            # A step's spell may be borrowed: its Book frees these when its own compile ends (#624).
+            with step.spell._compiler_artifact.reading_requirements() as requirements:
+                if requirements is not None:
+                    params = requirements.parameters
+                    param_order = [param.name for param in params]
+                    di_param_names = {
+                        param_name
+                        for param_name, dependency_keys in step.dependency_resolution_order
+                        if dependency_keys
+                    }
+                    last_di_index = -1
                     for index, param in enumerate(params):
-                        if index > last_di_index:
-                            break
-                        if (
-                                param.is_keyword_only
-                                or param.is_var_keyword
-                                or param.is_var_positional
-                        ):
-                            positional_ok = False
-                            break
-                        if param.name not in di_param_names:
-                            positional_ok = False
-                            break
-            else:
-                param_order = [
-                    param_name
-                    for param_name, _dependency_keys
-                    in step.dependency_resolution_order
-                ]
-                positional_ok = False
+                        if param.name in di_param_names:
+                            last_di_index = index
+                    positional_ok = True
+                    if last_di_index >= 0:
+                        for index, param in enumerate(params):
+                            if index > last_di_index:
+                                break
+                            if (
+                                    param.is_keyword_only
+                                    or param.is_var_keyword
+                                    or param.is_var_positional
+                            ):
+                                positional_ok = False
+                                break
+                            if param.name not in di_param_names:
+                                positional_ok = False
+                                break
+                else:
+                    param_order = [
+                        param_name
+                        for param_name, _dependency_keys
+                        in step.dependency_resolution_order
+                    ]
+                    positional_ok = False
 
             if step.collection_param_names:
                 # Specialized positional CALLn modes pass one bare scalar per
@@ -123136,7 +123139,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/codegen_planner/data/many_o
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/codegen_planner/data/spell_generalized_codegen_lane_plan.py
-CONTENT SHA256: e403093535dcba0512d788220d1a47b529226b796cbbd58c25a452acd54a084b
+CONTENT SHA256: 2429dfa46d2df19fcdd7e983a4a03646d50070f8b5504a0e11c0f6deb5225a6a
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, ClassVar
@@ -125286,33 +125289,34 @@ class SpellManyOnlyCodegenPlanBuilder(SpellGeneralizedCodegenPlanBuilder):
                 or step.spell.is_method_spell
                 or step.spell.is_lambda_spell
             )
-            requirements = step.spell.requirements
-            if requirements is not None:
-                params = requirements.parameters
-                param_order = [param.name for param in params]
-                di_param_names = set(dependency_keys_by_param.keys())
-                last_di_index = -1
-                for index, param in enumerate(params):
-                    if param.name in di_param_names:
-                        last_di_index = index
-                positional_ok = True
-                if last_di_index >= 0:
+            # A step's spell may be borrowed: its Book frees these when its own compile ends (#624).
+            with step.spell._compiler_artifact.reading_requirements() as requirements:
+                if requirements is not None:
+                    params = requirements.parameters
+                    param_order = [param.name for param in params]
+                    di_param_names = set(dependency_keys_by_param.keys())
+                    last_di_index = -1
                     for index, param in enumerate(params):
-                        if index > last_di_index:
-                            break
-                        if (
-                                param.is_keyword_only
-                                or param.is_var_keyword
-                                or param.is_var_positional
-                        ):
-                            positional_ok = False
-                            break
-                        if param.name not in di_param_names:
-                            positional_ok = False
-                            break
-            else:
-                param_order = list(dependency_keys_by_param.keys())
-                positional_ok = False
+                        if param.name in di_param_names:
+                            last_di_index = index
+                    positional_ok = True
+                    if last_di_index >= 0:
+                        for index, param in enumerate(params):
+                            if index > last_di_index:
+                                break
+                            if (
+                                    param.is_keyword_only
+                                    or param.is_var_keyword
+                                    or param.is_var_positional
+                            ):
+                                positional_ok = False
+                                break
+                            if param.name not in di_param_names:
+                                positional_ok = False
+                                break
+                else:
+                    param_order = list(dependency_keys_by_param.keys())
+                    positional_ok = False
 
             if step.collection_param_names:
                 # Specialized positional CALLn modes pass one bare scalar per
@@ -136298,7 +136302,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/spell_analyzer/spell_analyz
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/spell_analyzer/strategies/spell_occurrence_graph_analyzer_strategy.py
-CONTENT SHA256: 0b69ebbd06b33e74f1f7fc388eb30c13e1416c2804320f6a63fe3b9678740c3a
+CONTENT SHA256: 9e266269d4e020c00d116b02a7eca920f2903f47fc44d02dceccaec0b808066b
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -137456,13 +137460,13 @@ class SpellOccurrenceGraphAnalyzerStrategy(SpellAnalyzerStrategy):
         if spell.is_existing_creation:
             return contracts
 
-        requirements = spell._compiler_artifact._requirements
-        if requirements is not None:
-            for param in requirements.parameters:
-                if param.di_shape is ParameterDIShape.SPELL_CONTRACT:
-                    if isinstance(param.default_value, SpellContract):
-                        contracts.append((param.name, param.default_value))
-            return contracts
+        with spell._compiler_artifact.reading_requirements() as requirements:
+            if requirements is not None:
+                for param in requirements.parameters:
+                    if param.di_shape is ParameterDIShape.SPELL_CONTRACT:
+                        if isinstance(param.default_value, SpellContract):
+                            contracts.append((param.name, param.default_value))
+                return contracts
 
         signature = inspect.signature(spell.spell, annotation_format=Format.FORWARDREF)
         for param_name, parameter in signature.parameters.items():
@@ -138377,11 +138381,12 @@ END FILE: src/melder/aether/spellbook/spell_compiler/spell_compiler.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/spell_compiler_artifact.py
-CONTENT SHA256: e01e9eca0f110546b7bfe9b8d607d9a75751774973e6a0854659888fe5097a2d
+CONTENT SHA256: e13953f15b6daec8402c321ab989363f2a1ad279798729024cdb6df0e4175fed
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
-from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple, ClassVar
+from contextlib import contextmanager
+from typing import TYPE_CHECKING, Any, Dict, Iterator, Optional, Tuple, ClassVar
 
 from melder.utilities.general_base.cleanable import Cleanable
 if TYPE_CHECKING:
@@ -138637,6 +138642,30 @@ class SpellCompilerArtifact(Cleanable):
             releasing the transient structural-validation artifact set.
         """
         self.reset_phase_artifacts()
+
+    @contextmanager
+    def reading_requirements(self) -> Iterator[Optional[SpellRequirements]]:
+        """
+        Internal
+
+        Hand out the phase-1 requirements for a read that no release can free meanwhile (GitHub #624).
+
+        A compile reads the requirements of other spells, borrowed ones included, and the Book that owns such a spell
+        frees them when its own compile ends, under that Book's run lock, which a borrower's compile doesn't hold. The
+        read takes this artifact's lock instead, which the release takes too.
+
+        Contract:
+            - Yields None when the requirements are released or were never built; the reader then reads the signature.
+            - The reader takes no other lock inside the span: a release may run while its Book's lock is held.
+
+        Returns:
+            Iterator[Optional[SpellRequirements]]: The span of the read, with the requirements.
+
+        Threading:
+            Holds the artifact lock, which is reentrant, for the span. No meld that has its plan comes here.
+        """
+        with self._lock:
+            yield self._requirements
 
     def _cleanup_phase_artifacts_locked(self) -> None:
         """
@@ -154007,7 +154036,7 @@ END FILE: src/melder/aether/spellbook/spell_compiler/validation/strategies/annot
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spell_compiler/validation/strategies/binding_resolution_cycle_strategy.py
-CONTENT SHA256: 25f89fc50a0e7581d61fa14acd5ac46dc4a1ebcc268cd4f0fd9c28176a1bc8cf
+CONTENT SHA256: 626a245db7239786a00fcd8103dd5d60be58b9a753d8a57a36856fdb5cd3b65a
 SOURCE ENCODING: utf-8
 ================================================================================
 from typing import TYPE_CHECKING, Dict, Iterator, List, Optional, Set, Tuple
@@ -154231,38 +154260,39 @@ class BindingResolutionCycleStrategy(SpellValidationStrategy):
             if not spell_instance.resolvable:
                 continue
 
-            requirements = spell_instance.requirements
-            if requirements is None:
-                continue
-            if requirements.cleaned:
-                continue
-            try:
-                parameters = requirements.parameters
-            except RuntimeError:
-                continue
+            # The pool holds borrowed spells too, whose Books free these when their own compiles end (#624).
+            with spell_instance._compiler_artifact.reading_requirements() as requirements:
+                if requirements is None:
+                    continue
+                if requirements.cleaned:
+                    continue
+                try:
+                    parameters = requirements.parameters
+                except RuntimeError:
+                    continue
 
-            spell_key = spell_instance.key
-            topology = spell_instance._spell_system_states.get_local_topology(spell_instance.spell_index)
-            adjacency: Optional[Set[Tuple[str, str]]] = None
-            for param in parameters:
-                if topology is not None and any(
-                        socket.socket_kind is SocketKind.OVERRIDE_REQUIRED
-                        or socket.socket_kind is SocketKind.UNRESOLVED_INPUT
-                        or socket.socket_kind is SocketKind.AMBIGUOUS_INPUT
-                        or (socket.socket_kind is SocketKind.NORMAL and socket.is_collection
-                            and not socket.target_spell_ids)
-                        for socket in topology.get_sockets_for_param(param.name)
-                ):
-                    continue
-                target_key = self._binding_key_for_requirement(param)
-                if target_key is None:
-                    continue
-                if adjacency is None:
-                    adjacency = binding_graph.get(spell_key)
+                spell_key = spell_instance.key
+                topology = spell_instance._spell_system_states.get_local_topology(spell_instance.spell_index)
+                adjacency: Optional[Set[Tuple[str, str]]] = None
+                for param in parameters:
+                    if topology is not None and any(
+                            socket.socket_kind is SocketKind.OVERRIDE_REQUIRED
+                            or socket.socket_kind is SocketKind.UNRESOLVED_INPUT
+                            or socket.socket_kind is SocketKind.AMBIGUOUS_INPUT
+                            or (socket.socket_kind is SocketKind.NORMAL and socket.is_collection
+                                and not socket.target_spell_ids)
+                            for socket in topology.get_sockets_for_param(param.name)
+                    ):
+                        continue
+                    target_key = self._binding_key_for_requirement(param)
+                    if target_key is None:
+                        continue
                     if adjacency is None:
-                        adjacency = set()
-                        binding_graph[spell_key] = adjacency
-                adjacency.add(target_key)
+                        adjacency = binding_graph.get(spell_key)
+                        if adjacency is None:
+                            adjacency = set()
+                            binding_graph[spell_key] = adjacency
+                    adjacency.add(target_key)
 
         return binding_graph
 

@@ -12,6 +12,7 @@ import melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies
 from melder.aether.spellbook.existence.existence import Existence
 from melder.utilities.custom_exceptions.meld_execution_error import MeldExecutionError
 from melder.utilities.custom_exceptions.spell_space_scope_error import SpellSpaceScopeError
+from tests.mocks.spellbook.artifact_stand_in import ArtifactStandIn
 
 
 def test_many_only_row_hydration_resolves_root_instance_key_preferentially() -> None:
@@ -49,7 +50,7 @@ def _make_spell(spell_id: str) -> SimpleNamespace:
     Like a real Spell it carries its frame's SpellSystemStates; this registry holds
     no Phase-3 topology, so solo executors bind the raw call target.
     """
-    return SimpleNamespace(
+    spell = SimpleNamespace(
         spell_id=spell_id,
         store_key=spell_id,  # its own shelf (STORY-2026-10-25-creations_store_slots_by_binding)
         spell_index=SimpleNamespace(selected_spell_id=spell_id),
@@ -66,7 +67,10 @@ def _make_spell(spell_id: str) -> SimpleNamespace:
         has_disposal_methods=False,
         disposal_method_names=(),
         user_created_object=None,
+        requirements=None,
     )
+    spell._compiler_artifact = ArtifactStandIn(spell)
+    return spell
 
 
 def _make_recording_creations() -> SimpleNamespace:

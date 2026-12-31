@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from tests.mocks.spellbook.artifact_stand_in import ArtifactStandIn
 from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
 from melder.aether.conduit.meld.contracts.spell_map import SpellMap
 from melder.aether.spellbook.spell_compiler.spell_requirements_finder.parameter_di_shape import (
@@ -183,6 +184,7 @@ class _SpellStub:
         self.spell_name = spell_name
         self.binding_name = binding_name
         self.requirements = requirements
+        self._compiler_artifact = ArtifactStandIn(self)
         self._crafter = _CrafterStub(requirements)
         # Mirror the live Spell contract: `key` is the bind-time precomputed
         # canonical (frame_key, binding_key) tuple the strategy reads directly.

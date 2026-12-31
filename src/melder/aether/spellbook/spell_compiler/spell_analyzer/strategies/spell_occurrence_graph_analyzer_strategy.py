@@ -1153,13 +1153,13 @@ class SpellOccurrenceGraphAnalyzerStrategy(SpellAnalyzerStrategy):
         if spell.is_existing_creation:
             return contracts
 
-        requirements = spell._compiler_artifact._requirements
-        if requirements is not None:
-            for param in requirements.parameters:
-                if param.di_shape is ParameterDIShape.SPELL_CONTRACT:
-                    if isinstance(param.default_value, SpellContract):
-                        contracts.append((param.name, param.default_value))
-            return contracts
+        with spell._compiler_artifact.reading_requirements() as requirements:
+            if requirements is not None:
+                for param in requirements.parameters:
+                    if param.di_shape is ParameterDIShape.SPELL_CONTRACT:
+                        if isinstance(param.default_value, SpellContract):
+                            contracts.append((param.name, param.default_value))
+                return contracts
 
         signature = inspect.signature(spell.spell, annotation_format=Format.FORWARDREF)
         for param_name, parameter in signature.parameters.items():

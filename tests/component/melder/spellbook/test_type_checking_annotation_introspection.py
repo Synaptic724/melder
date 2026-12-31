@@ -14,6 +14,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from tests.mocks.spellbook.artifact_stand_in import ArtifactStandIn
 from melder.aether.aether import Aether
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
@@ -129,9 +130,10 @@ def test_occurrence_contract_fallbacks_read_defaults_through_type_checking_annot
 
     spell = SimpleNamespace(
         is_existing_creation=False,
-        _compiler_artifact=SimpleNamespace(_requirements=None),
+        requirements=None,
         spell=consumer,
     )
+    spell._compiler_artifact = ArtifactStandIn(spell)
 
     assert list(SpellOccurrenceGraphAnalyzerStrategy._iter_spell_contract_defaults(spell)) == [("dep", contract)]
     assert list(SpellOccurrenceContractProcessorStrategy._iter_spell_contract_defaults(spell)) == [("dep", contract)]

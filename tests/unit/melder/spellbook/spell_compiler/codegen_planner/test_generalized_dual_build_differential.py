@@ -46,6 +46,7 @@ from melder.aether.spellbook.spell_compiler.codegen_planner.data.spell_generaliz
 from melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.codegen_creation_schema_helpers import (
     CodegenCreationSchemaHelpers,
 )
+from tests.mocks.spellbook.artifact_stand_in import ArtifactStandIn
 
 
 def param(name):
@@ -58,7 +59,7 @@ def make_spell(callable_kind="class", param_names=None):
     if param_names is not None:
         requirements = SimpleNamespace(
             parameters=[param(n) for n in param_names])
-    return SimpleNamespace(
+    spell = SimpleNamespace(
         is_class_spell=callable_kind == "class",
         is_method_spell=False,
         is_lambda_spell=callable_kind == "lambda",
@@ -68,6 +69,8 @@ def make_spell(callable_kind="class", param_names=None):
         spell=object(),
         user_created_object=None,
     )
+    spell._compiler_artifact = ArtifactStandIn(spell)
+    return spell
 
 def source(deps=(), override_key=None, contract_key=None):
     return SimpleNamespace(

@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: dee850e375aba34750fb478ea85eef0ee8b5795f94017641f8ed1107724be29b
-FILE COUNT: 1419
+SOURCE FINGERPRINT: a7441046d52e1c9a6eeccb3da5ee2ce70bd8a022fbf550bbf9a143bbbb99831f
+FILE COUNT: 1421
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -112745,7 +112745,7 @@ END FILE: tests/component/melder/spellbook/test_spellbook_conjure_existing_condu
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/spellbook/test_type_checking_annotation_introspection.py
-CONTENT SHA256: 6063cc4afade5f7bdef6df82cd3b40e693878f247858ac3cd8716e4b8c5275bd
+CONTENT SHA256: 4bc266ddcef42ef4d03524c9a800d5ad590e03accb4e1943f4c5b3e4734a29a4
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -112764,6 +112764,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from tests.mocks.spellbook.artifact_stand_in import ArtifactStandIn
 from melder.aether.aether import Aether
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
@@ -112879,9 +112880,10 @@ def test_occurrence_contract_fallbacks_read_defaults_through_type_checking_annot
 
     spell = SimpleNamespace(
         is_existing_creation=False,
-        _compiler_artifact=SimpleNamespace(_requirements=None),
+        requirements=None,
         spell=consumer,
     )
+    spell._compiler_artifact = ArtifactStandIn(spell)
 
     assert list(SpellOccurrenceGraphAnalyzerStrategy._iter_spell_contract_defaults(spell)) == [("dep", contract)]
     assert list(SpellOccurrenceContractProcessorStrategy._iter_spell_contract_defaults(spell)) == [("dep", contract)]
@@ -174254,6 +174256,152 @@ def test_conduit_public_api_get_conduit_by_id_name_and_spell_id() -> None:
 END FILE: tests/integration/melder/conduit/test_conduit_integration_public_api.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/integration/melder/conduit/test_conduit_integration_release_beside_a_read.py
+CONTENT SHA256: 2684c4c7ea97663c80455662304e7bd31d89c44f86e6a942b39dacdb02a08694
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Integration: a spell's compile data freed by its Book while a borrower's compile reads it (GitHub #624).
+
+A borrower's compile reads the requirements of the spells it borrows. The Book that owns such a spell frees them when
+its own compile ends, under its own run lock, so nothing kept the two apart: the borrower read data that was freed
+under it, and its meld failed with "'NoneType' object has no attribute 'parameters'". The read holds the spell's own
+data lock now, which the release takes too.
+
+Each test counts the reads of the borrowed spell's requirements that one operation makes, then runs it again once per
+read, with the release forced in right after that read.
+"""
+import threading
+from collections.abc import Iterator
+from typing import Callable, Optional
+
+import pytest
+
+from melder.aether.spellbook.existence.existence import Existence
+from melder.aether.spellbook.spell import Spell
+from melder.aether.spellbook.spell_compiler.phases.compiler_phase_1 import CompilerPhase1
+from melder.aether.spellbook.spell_compiler.spell_compiler_artifact import SpellCompilerArtifact
+from tests._threads_beside_changes_support import Threads, reset_aether
+from tests.integration.melder.conduit.test_conduit_integration_notch_revalidation import ImplA, _lend, _Lent
+
+REQUIREMENTS = SpellCompilerArtifact._requirements
+
+
+@pytest.fixture(autouse=True)
+def fresh_aether() -> Iterator[None]:
+    """Give each test an Aether of its own, and leave a fresh one behind."""
+    reset_aether()
+    yield
+    reset_aether()
+
+
+def lent_with_requirements(frame: str, consumer_existence: Existence) -> _Lent:
+    """
+    Lend `ImplA` to a consumer, and build the requirements of the lent spell, as its Book's checks do.
+
+    Args:
+        frame: The world's frame name.
+        consumer_existence: How long the consumer lives, which picks the plan its meld builds.
+
+    Returns:
+        _Lent: The lender and the borrower, not melded yet.
+    """
+    world = _lend(frame, ImplA, consumer_existence=consumer_existence)
+    provider: Spell = world.lender.get_spell_by_spell_id(world.provider_id)
+    CompilerPhase1().run(provider, provider._compiler_artifact)
+    return world
+
+
+class ReleaseDuringRead:
+    """Watch the reads of one spell's requirements, and free them on a thread of its own right after one of them."""
+
+    def __init__(
+            self, monkeypatch: pytest.MonkeyPatch, threads: Threads, world: _Lent, read: int,
+    ) -> None:
+        """
+        Watch the lender's spell.
+
+        Args:
+            monkeypatch: Replaces the artifact's requirements attribute with one that reports reads.
+            threads: Run and end the release.
+            world: The lender and the borrower.
+            read: Which read the release goes into, counted from 1; 0 to only count.
+        """
+        self.reads: int = 0
+        self.still_waiting: Optional[bool] = None
+        watched = world.lender.get_spell_by_spell_id(world.provider_id)._compiler_artifact
+        def requirements_read(artifact: SpellCompilerArtifact) -> object:
+            """Hand out the requirements, with the release run right after the chosen read."""
+            value = REQUIREMENTS.__get__(artifact)
+            if artifact is watched and value is not None and threading.current_thread().name != "the release":
+                self.reads += 1
+                if self.reads == read:
+                    release: threading.Thread = threads.start(artifact.cleanup_phase_artifacts, "the release")
+                    release.join(0.5)
+                    self.still_waiting = release.is_alive()
+            return value
+
+        monkeypatch.setattr(
+            SpellCompilerArtifact, "_requirements",
+            property(requirements_read, REQUIREMENTS.__set__, REQUIREMENTS.__delete__),
+        )
+
+
+def run_beside_every_read(
+        monkeypatch: pytest.MonkeyPatch, name: str, consumer_existence: Existence, operation: Callable[[_Lent], None],
+) -> None:
+    """
+    Run an operation once per read it makes of the lent spell's requirements, with a release forced into that read.
+
+    Args:
+        monkeypatch: Replaces the requirements' `parameters` property.
+        name: The test's name, for the frames.
+        consumer_existence: How long the consumer lives.
+        operation: What to run and check.
+    """
+    with Threads() as threads:
+        world = lent_with_requirements(f"{name}-count", consumer_existence)
+        counted = ReleaseDuringRead(monkeypatch, threads, world, 0)
+        operation(world)
+    assert counted.reads > 0
+
+    waited = []
+    for read in range(1, counted.reads + 1):
+        reset_aether()
+        world = lent_with_requirements(f"{name}-{read}", consumer_existence)
+        with Threads() as threads:
+            release = ReleaseDuringRead(monkeypatch, threads, world, read)
+            operation(world)
+        waited.append(release.still_waiting)
+    assert True in waited, "no read held the release off"
+
+
+def meld_the_consumer(world: _Lent) -> None:
+    """Meld the borrower's consumer, which compiles it, and check what it built."""
+    assert world.meld_ping() == "A"
+
+
+def check_the_borrower(world: _Lent) -> None:
+    """Check the borrower's spells, borrowed ones included, then meld its consumer."""
+    world.borrower.validate_resolution()
+    assert world.meld_ping() == "A"
+
+
+@pytest.mark.parametrize("consumer_existence", [Existence.many, Existence.unique], ids=["many", "unique"])
+def test_a_borrowers_meld_beside_a_release_of_the_lenders_data_builds(
+        monkeypatch: pytest.MonkeyPatch, consumer_existence: Existence,
+) -> None:
+    """The meld builds, whichever of its compile's reads of the lent spell the release comes after."""
+    run_beside_every_read(monkeypatch, f"meld-{consumer_existence.name}", consumer_existence, meld_the_consumer)
+
+
+def test_a_borrowers_check_beside_a_release_of_the_lenders_data_passes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The check passes, whichever of its reads of the lent spell the release comes after."""
+    run_beside_every_read(monkeypatch, "check", Existence.many, check_the_borrower)
+================================================================================
+END FILE: tests/integration/melder/conduit/test_conduit_integration_release_beside_a_read.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/integration/melder/conduit/test_conduit_integration_release_managed_spell.py
 CONTENT SHA256: 87d5deaf6dbf204ad3277ac7518a6118514211de9f3e23165acc243b1597f373
 SOURCE ENCODING: utf-8
@@ -231048,6 +231196,47 @@ def answer_one_record_checks(surface: Any) -> Any:
     return surface
 ================================================================================
 END FILE: tests/mocks/nexus/room_doubles.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/mocks/spellbook/artifact_stand_in.py
+CONTENT SHA256: 95d2d363c3dc2289e3d11e2515cdce9161e8ac5864d8c880c2c42c1e8445f939
+SOURCE ENCODING: utf-8
+================================================================================
+"""A stand-in for a spell's compiler artifact, for tests that hand the compiler fake spells."""
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Any
+
+
+class ArtifactStandIn:
+    """
+    Hands out a fake spell's requirements as `SpellCompilerArtifact.reading_requirements` hands out a real spell's.
+
+    Contract:
+        - Reads the fake spell's `requirements` at the time of the read, as `Spell.requirements` reads the artifact.
+        - Holds no lock: nothing frees a fake's requirements.
+    """
+
+    def __init__(self, spell: Any) -> None:
+        """
+        Stand in for one fake spell's artifact.
+
+        Args:
+            spell: The fake spell, which has a `requirements` attribute.
+        """
+        self._spell = spell
+
+    @contextmanager
+    def reading_requirements(self) -> Iterator[Any]:
+        """
+        Hand out the fake spell's requirements for one read.
+
+        Returns:
+            Iterator[Any]: The span of the read, with the requirements.
+        """
+        yield self._spell.requirements
+================================================================================
+END FILE: tests/mocks/spellbook/artifact_stand_in.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/mocks/spellbook/codegen_signature_reference.py
@@ -388613,7 +388802,7 @@ END FILE: tests/unit/melder/spellbook/configuration/test_configuration_hook_defa
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_compiler/codegen_planner/test_generalized_dual_build_differential.py
-CONTENT SHA256: bf5a977f779364dc30b5b70350a189aff09b4be8912a62f7b278255bb2ba1204
+CONTENT SHA256: 2a8dde8e0c8bc03e08aa64d45eeaa7775ba3caf6aefd330dd5131fd626b05335
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -388664,6 +388853,7 @@ from melder.aether.spellbook.spell_compiler.codegen_planner.data.spell_generaliz
 from melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.codegen_creation_schema_helpers import (
     CodegenCreationSchemaHelpers,
 )
+from tests.mocks.spellbook.artifact_stand_in import ArtifactStandIn
 
 
 def param(name):
@@ -388676,7 +388866,7 @@ def make_spell(callable_kind="class", param_names=None):
     if param_names is not None:
         requirements = SimpleNamespace(
             parameters=[param(n) for n in param_names])
-    return SimpleNamespace(
+    spell = SimpleNamespace(
         is_class_spell=callable_kind == "class",
         is_method_spell=False,
         is_lambda_spell=callable_kind == "lambda",
@@ -388686,6 +388876,8 @@ def make_spell(callable_kind="class", param_names=None):
         spell=object(),
         user_created_object=None,
     )
+    spell._compiler_artifact = ArtifactStandIn(spell)
+    return spell
 
 def source(deps=(), override_key=None, contract_key=None):
     return SimpleNamespace(
@@ -399304,7 +399496,7 @@ END FILE: tests/unit/melder/spellbook/spell_compiler/support/compiler_test_suppo
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_compiler/test_codegen_creation_compilers_core.py
-CONTENT SHA256: d6dae6591eae47de11be94b3cde16a33d5f4d80d76494f21a27e3904f6b99e01
+CONTENT SHA256: 119d9404ce2fc52252c27b5f7a03b2944f3464bca1c2335442327c67fa8d34b3
 SOURCE ENCODING: utf-8
 ================================================================================
 """Unit tests for direct codegen_creation compiler entrypoints and helpers."""
@@ -399321,6 +399513,7 @@ import melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies
 from melder.aether.spellbook.existence.existence import Existence
 from melder.utilities.custom_exceptions.meld_execution_error import MeldExecutionError
 from melder.utilities.custom_exceptions.spell_space_scope_error import SpellSpaceScopeError
+from tests.mocks.spellbook.artifact_stand_in import ArtifactStandIn
 
 
 def test_many_only_row_hydration_resolves_root_instance_key_preferentially() -> None:
@@ -399358,7 +399551,7 @@ def _make_spell(spell_id: str) -> SimpleNamespace:
     Like a real Spell it carries its frame's SpellSystemStates; this registry holds
     no Phase-3 topology, so solo executors bind the raw call target.
     """
-    return SimpleNamespace(
+    spell = SimpleNamespace(
         spell_id=spell_id,
         store_key=spell_id,  # its own shelf (STORY-2026-10-25-creations_store_slots_by_binding)
         spell_index=SimpleNamespace(selected_spell_id=spell_id),
@@ -399375,7 +399568,10 @@ def _make_spell(spell_id: str) -> SimpleNamespace:
         has_disposal_methods=False,
         disposal_method_names=(),
         user_created_object=None,
+        requirements=None,
     )
+    spell._compiler_artifact = ArtifactStandIn(spell)
+    return spell
 
 
 def _make_recording_creations() -> SimpleNamespace:
@@ -406302,7 +406498,7 @@ END FILE: tests/unit/melder/spellbook/spell_compiler/test_spell_site_graph_proce
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_compiler/test_spell_strategy_migrations.py
-CONTENT SHA256: a616035a1937b511ab9015cc765cac878702ebf0b4dae5c5994168b9183f9853
+CONTENT SHA256: b079cd2a50ab4fd57b983fd1ba6e34c23ccb1d4a7b18b6ca8e13fe9a2bb9798a
 SOURCE ENCODING: utf-8
 ================================================================================
 """Unit tests porting blueprint-era intent onto the new strategy objects."""
@@ -406312,6 +406508,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import pytest
 
+from tests.mocks.spellbook.artifact_stand_in import ArtifactStandIn
 import melder.aether.spellbook.spell_compiler.codegen_planner.strategies.spell_generalized_codegen_plan_strategy as generalized_plan_strategy_module
 from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
 from melder.aether.spellbook.configuration.system_state import SystemState
@@ -406438,7 +406635,7 @@ def _make_runtime_spell(
         spell_name = spell_id
     if call_target is None:
         call_target = object()
-    return SimpleNamespace(
+    spell = SimpleNamespace(
         spell_id=spell_id,
         spell_name=spell_name,
         spell_index=SimpleNamespace(selected_spell_id=spell_id),
@@ -406451,7 +406648,10 @@ def _make_runtime_spell(
         has_disposal_methods=False,
         disposal_method_names=(),
         user_created_object=None,
+        requirements=None,
     )
+    spell._compiler_artifact = ArtifactStandIn(spell)
+    return spell
 
 
 def test_occurrence_order_processor_strategy_ports_occurrence_ordering_intent() -> None:
@@ -406630,8 +406830,9 @@ def test_occurrence_contract_processor_strategy_ports_contract_payload_intent() 
         spell_index=SimpleNamespace(selected_spell_id="consumer"),
         is_existing_creation=False,
         spell=object(),
-        _compiler_artifact=SimpleNamespace(_requirements=requirements),
+        requirements=requirements,
     )
+    consumer_spell._compiler_artifact = ArtifactStandIn(consumer_spell)
     provider_index = _SpellIndexProbe("provider")
     provider_spell = SimpleNamespace(
         spell_id="provider",
@@ -406684,8 +406885,9 @@ def test_occurrence_contract_processor_strategy_allows_missing_providers_only_in
         spell_index=SimpleNamespace(selected_spell_id="consumer"),
         is_existing_creation=False,
         spell=object(),
-        _compiler_artifact=SimpleNamespace(_requirements=requirements),
+        requirements=requirements,
     )
+    consumer_spell._compiler_artifact = ArtifactStandIn(consumer_spell)
     dynamic_spellbook = SimpleNamespace(
         _spell_id_pool={"consumer": consumer_spell},
         _lookup_contracted_spells={},
@@ -424589,7 +424791,7 @@ END FILE: tests/unit/melder/spellbook/spell_crafter/validation/strategies/test_a
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/spellbook/spell_crafter/validation/strategies/test_binding_resolution_cycle_strategy.py
-CONTENT SHA256: 46fc08f16f6db077c30cff81111deb6301c4e8385a7db6667c337bdca5e56f65
+CONTENT SHA256: 9ee8e01ae182d2c1477be5f21667d57c9292c2157352388afd1438bce32cd201
 SOURCE ENCODING: utf-8
 ================================================================================
 import sys
@@ -424598,6 +424800,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from tests.mocks.spellbook.artifact_stand_in import ArtifactStandIn
 from melder.aether.conduit.meld.contracts.spell_contract import SpellContract
 from melder.aether.conduit.meld.contracts.spell_map import SpellMap
 from melder.aether.spellbook.spell_compiler.spell_requirements_finder.parameter_di_shape import (
@@ -424777,6 +424980,7 @@ class _SpellStub:
         self.spell_name = spell_name
         self.binding_name = binding_name
         self.requirements = requirements
+        self._compiler_artifact = ArtifactStandIn(self)
         self._crafter = _CrafterStub(requirements)
         # Mirror the live Spell contract: `key` is the bind-time precomputed
         # canonical (frame_key, binding_key) tuple the strategy reads directly.
