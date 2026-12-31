@@ -82,9 +82,9 @@ link stays from then on as if you had made it (run).
 3. **With several clusters, one name isn't enough** (melder_1's trials on #583, on a copy). Leaving one cluster can
    sever a link that the other needs before it has lent over it. A link made by the first cluster stays empty for good
    when that one is left first.
-4. **A loan that goes leaves what was built over it** (run, #588). A conduit builds a class of its own that takes a borrowed
-   spell by its type. The loan goes: a give-back by hand, or a leave or a deletion of a plain cluster. The next meld
-   hands out the same object again. A `SpellContract` parameter is let go of, and so is everything in a
+4. **A loan that goes leaves what was built over it** (run, #588). A conduit builds a class of its own that takes a
+   borrowed spell by its type. The loan goes: a give-back by hand, or a leave or a deletion of a plain cluster. The
+   next meld hands out the same object again. A `SpellContract` parameter is let go of, and so is everything in a
    share-everything cluster. The guides say that such an object isn't handed out again (D48).
 
 Faults 2 and 3 go away with the rule below. Faults 1 and 4 are repairs of their own.
