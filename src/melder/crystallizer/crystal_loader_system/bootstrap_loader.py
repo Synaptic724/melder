@@ -401,10 +401,11 @@ class CrystallizerBootstrap(Cleanable):
                  "formation_reload": Optional[summary],
                  "chain_report": Optional[report],
                  "restored_checkpoint_id": Optional[str],
-                 "restore_report": Optional[report]}. The first summary names what was
-                read from the folder, and is None when it has nothing for the
-                profile. The second does the same for the remote, and is None when
-                it wasn't asked.
+                 "restore_report": Optional[report]}.
+
+                The first summary names what was read from the folder, and is None when
+                it has nothing for the profile. The second does the same for the remote,
+                and is None when it wasn't asked.
 
         Raises:
             RuntimeError:

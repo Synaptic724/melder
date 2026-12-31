@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 9d9b7a90668b2fb3f307b54a6e3a75b797f2060d61de12a2df4aa65d2fcaf425
+SOURCE FINGERPRINT: 76a3a5474c06188d90b371040d1772d739c93a2746d3b0333a33e3863da5612e
 FILE COUNT: 611
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 52932802507422d46518bfc7011d886e6580ddf74b2ffec26560a178102129f6
+CONTENT SHA256: 18e76e79fe7f46fa2ad9aecf8a23712598f21aa96f53d356135a6a727a641823
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8411"
+__version__ = "0.2.8412"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -189677,7 +189677,7 @@ END FILE: src/melder/crystallizer/crystal_analysis/strategies/import_statement_s
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/bootstrap_loader.py
-CONTENT SHA256: 0591b2589beda2943971d121f9b202932ad6f9ebd50564218144f92ab70120d0
+CONTENT SHA256: 25ea004ff854f443a487fc6ff66655ff1e0c397bdce754c776aa9658888ebabc
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -190083,10 +190083,11 @@ class CrystallizerBootstrap(Cleanable):
                  "formation_reload": Optional[summary],
                  "chain_report": Optional[report],
                  "restored_checkpoint_id": Optional[str],
-                 "restore_report": Optional[report]}. The first summary names what was
-                read from the folder, and is None when it has nothing for the
-                profile. The second does the same for the remote, and is None when
-                it wasn't asked.
+                 "restore_report": Optional[report]}.
+
+                The first summary names what was read from the folder, and is None when
+                it has nothing for the profile. The second does the same for the remote,
+                and is None when it wasn't asked.
 
         Raises:
             RuntimeError:
