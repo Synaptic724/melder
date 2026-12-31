@@ -68,11 +68,9 @@ it: the shared spells, and what they need. After that, a meld of one of them rai
 `KeyError`. A version that the conduit's own index link also covers stays, until the index
 is unlinked.
 
-An object of a conduit's own that was built with a shared one is still handed out,
-and nothing new is built from the shared spell. A class that takes it through a
-`SpellContract` raises instead, and in a cluster that shares everything, such objects
-aren't handed out again. The conduit's own objects aren't closed, but a deleted cluster
-closes its shared objects, so a kept object can hold a closed one. See
+An object of a conduit's own that was built with a shared one is still handed out, and
+nothing new is built from the shared spell. The conduit's own objects aren't closed, but a
+deleted cluster closes its shared objects, so a kept object can hold a closed one. See
 [what a borrower keeps when a loan ends](../intermediate/ownership.md#what-a-borrower-keeps-when-a-loan-ends).
 
 A leave doesn't cut a link that you made with `link()`: it stays until you call

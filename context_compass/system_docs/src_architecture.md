@@ -1201,13 +1201,14 @@ changes after conjure, and before conjure no consumer is marked, because conjure
      its key and everything downstream of those. A sever marks, in each Book that borrowed, only the consumers of what
      left with the link, and a clear does the same in the Book of the conduit that asked (0.2.8358, GitHub #405). No
      waiting, no incident.
-   - A pull, an uncontract, a clear and a sever do more than mark: they take the stored objects of the SpellContract
-     consumers they mark out of the borrowing conduit's own store, so the next meld of a `unique` consumer builds a new
-     object, or is refused when nothing provides its contract any more. A managed consumer keeps its pool, and a
-     conduit that is ending, or whose frame is, takes nothing out (0.2.8358). The disposal record goes with the object,
-     so Melder never runs its disposal methods. That is meant: what a contract change drops isn't disposed, and whoever
-     works in the world cleans it up (the owner, 2026-10-14; D48 in system_docs/design/decisions/INDEX.md). Objects
-     further downstream stay stored, and can still hold the dropped one. A lender's notch only marks.
+   - A pull does more than mark: it takes the stored objects of the SpellContract consumers it marks out of the
+     borrowing conduit's own store, so the next meld of a `unique` consumer builds a new object. Since 0.2.8406 (GitHub
+     #604) where a loan ends (uncontract, clear, sever, borrow all ending, a cluster's take-back) the consumers are only
+     marked and keep what they stored. A managed consumer keeps its pool, and a conduit that is ending, or whose frame
+     is, takes nothing out (0.2.8358). The disposal record goes with the object, so Melder never runs its disposal
+     methods. That is meant: what a contract change drops isn't disposed, and whoever works in the world cleans it up
+     (the owner, 2026-10-14; D48 in system_docs/design/decisions/INDEX.md). Objects further downstream stay stored, and
+     can still hold the dropped one. A lender's notch only marks.
    - Ownership transfer: own; downstream by the edges; waiting in the SOURCE Book, the one its commit names
      (`Conduit._build_transfer_transaction_metadata`, `TransferOwnershipTransactionStrategy`). It also sets a "dirty"
      flag on each conduit it touches (`mark_conduit_dirty`), which nothing in src/melder reads.
@@ -1339,7 +1340,7 @@ changes after conjure, and before conjure no consumer is marked, because conjure
      undo, which owes a repair and closes only when the spell leaves that Book (0.2.8355, GitHub #475). A failure to
      record the reminder, to read the pin or to run the check is one more note on the original error; until 0.2.8335 the
      reminder's failure was swallowed. EVIDENCE:
-     src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:3669-3925 (`_record_incident`,
+     src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:3671-3927 (`_record_incident`,
      `_record_revalidation_reminder`, `_incident_pin`, `_settle_if_no_open_reason`)
 4. The target receives stewardship, not a working setup (0.2.8240). The spells the transferred one depends on
    stay with the source unless `include_dependencies` moves the direct ones, so once the source tears down, a
@@ -1527,7 +1528,7 @@ changes after conjure, and before conjure no consumer is marked, because conjure
    - src/melder/aether/conduit/conduit.py:7371-7400
    - src/melder/aether/conduit/conduit.py:7402-7445
    - src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/notch_transaction_strategy.py:246-276
-   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2806-2887
+   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2818-2899
    - src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1189-1434
 
 ### Sequence: Change-Control Revalidation
@@ -2846,6 +2847,13 @@ each entry in `src_components.md`; this list is the set that crosses components.
   is refused, naming the part, when its Book lacks one, unless the object is stored already or the parameter is passed
   by name; a blocked part refuses the borrow. The structure is still rechecked in the owner's Book. Details:
   src_components, ConduitWard and Contracts and Meld Resolution Runtime.
+
+### What was built stays usable after a loan ends
+
+- Since 0.2.8406 (GitHub #604, #606) a loan that ends takes the means to make new objects, not the ones already made: a
+  conduit's stored objects are still handed out, also after a cluster that shares everything or through a
+  `SpellContract`. Unlinking an index takes only what the index alone brought. Details: src_components, ConduitWard and
+  Contracts.
 
 ### Borrow all, and no blocked version over a link
 

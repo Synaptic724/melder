@@ -93,6 +93,9 @@ about its index, which beats the conduit's policy.
 loan and keep stays usable, and nothing new is built from it. See
 [what a borrower keeps when a loan ends](ownership.md#what-a-borrower-keeps-when-a-loan-ends).
 
+Unlinking an index takes only what the index brought: a version that you also borrowed by
+hand, or that a cluster or a dependency lends, stays until that loan ends.
+
 ## Borrow all
 
 A borrower can take everything a linked conduit owns, and everything it binds later:

@@ -2199,6 +2199,21 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: Kept Objects And Unlink Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #604 and #606 (0.2.8406).
+Protects:
+- `tests/component/melder/aether/conduit/test_conduit_component_what_was_made_stays_usable.py`
+  what was stored stays after a loan ends (#604).
+- `tests/component/melder/aether/conduit/test_conduit_component_an_unlink_takes_what_the_index_brought.py`
+  an unlink's loans (#606).
+Key Files (C1):
+- `tests/component/melder/aether/conduit/test_conduit_component_what_was_made_stays_usable.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_an_unlink_takes_what_the_index_brought.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:

@@ -105,12 +105,4 @@ up the spell. After any of them:
   it at its own end. A kept object can still hold one that was closed since, such as the
   lender's once the lender ends, or a cluster's shared object once the cluster is deleted.
 
-Two cases stop handing such objects out, without closing them:
-
-- A class that takes the spell through a `SpellContract` raises after a give-back,
-  borrow all ending, a severed link, the lender's end, or leaving or deleting a
-  cluster, until the spell is lent again.
-- Leaving or deleting a cluster that shares everything drops the conduit's own objects
-  built on what the cluster lent. A spell space's objects stay while the space lasts.
-
 Finish with the [connected-subsystem walkthrough](connected-subsystems.md).

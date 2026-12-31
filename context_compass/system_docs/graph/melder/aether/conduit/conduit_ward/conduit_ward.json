@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/conduit_ward.py",
- "source_sha256": "48b0ab9836666d06865613a671168285c4d35e83b80aed77f564f44f185f8878",
+ "source_sha256": "cb79fc16dea61b5309d778bc2175c729052780ce4c80cfd29f2827fc810bd440",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.conduit_ward": {
@@ -43,7 +43,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "5f65f5afbf1706a71d19f155455787213d171f3533ec241d724f2f44313c45d8",
+   "span_sha256": "f083153c836a5689dc08dd69c0726da8880c84f1e0f6e48cf984484be2df1f4c",
    "role": "Contract and lineage graph manager for a conduit.",
    "responsibilities": [
     "manages peer contracts: links two normal root conduits of one frame in dynamic mode, with one Contract held by both wards and a link bucket in each Book",
@@ -74,7 +74,8 @@
     "records the links and loans of a pull (_record_a_pull, 0.2.8388, GitHub #579)",
     "places every borrowed copy under its lending lock, held back when blocked (_give_copy, 0.2.8389, GitHub #569)",
     "severs a link only when nothing is on it and nobody holds it (_link_ends, 0.2.8400, GitHub #598)",
-    "keeps a loan that an index link covers when another reason goes (0.2.8402, GitHub #605)"
+    "keeps a loan that an index link covers when another reason goes (0.2.8402, GitHub #605)",
+    "leaves stored objects where a loan ends, and on unlink releases only what the index brought (0.2.8406, GitHub #604, #606)"
    ],
    "owns_state": [
     "_lock",
@@ -92,7 +93,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "5f65f5afbf1706a71d19f155455787213d171f3533ec241d724f2f44313c45d8"
+   "semantics_authored_against": "f083153c836a5689dc08dd69c0726da8880c84f1e0f6e48cf984484be2df1f4c"
   }
  },
  "edges_out": [

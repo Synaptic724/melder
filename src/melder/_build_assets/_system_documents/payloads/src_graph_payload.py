@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 30058
-CONTENT_SHA256 = 'fa97cfe64cd43a09c43dceffc5caefdc5486fdcba4b2040141d98268252adf72'
+LINE_COUNT = 30059
+CONTENT_SHA256 = '9e980e7c4d61616963b6a6323b9c121cebee205a91833d754e25bbf79f170cd9'
 
 TEXT = """# src_graph
 
@@ -227,7 +227,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `ee4a98748ff1fbb2355a4100b99c8e68e7dc48058ef1b9b595be37fcdb8b64f9`
+- source_sha256: `461ded366aeef40dda514863cb776787bed652f900fde5b94ff8cf9b5cde8821`
 - nodes: 1
 
 ### Nodes
@@ -316,7 +316,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `3f569bbd8f7b793cb92fb670f47776f9377d748e1cbf04ed6cd6b16d42833243`
+- source_sha256: `47c423edf5399bb060706a0561b989f7eb97abcf28f7c3e5b6b38c71bb04b433`
 - nodes: 1
 
 ### Nodes
@@ -395,7 +395,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `bab0d2b7e36db91c4c8670b896ae77d3836a8b150f766ad5ffae73775c740b81`
+- source_sha256: `225d05ad491f350cbbaa04416b823a4edcc93ceab24d3fc4bb20ac30d304ee9f`
 - nodes: 1
 
 ### Nodes
@@ -473,7 +473,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `203aff6842920866aec8f2e76af4b8a31995397bf1dbe9249c2dcdbbc72cc951`
+- source_sha256: `abca3cae33355863d197d1a3f8b6c61107a5fc2b1be66b02178611f032811660`
 - nodes: 1
 
 ### Nodes
@@ -490,7 +490,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `a0f634f87bc78cc9fd26930ed4c4f15bb10241f09a1dab9ced4be129f7750208`
+- source_sha256: `d2a7adb754ab1743beb0a95d63ed846647f8c32247946601655b804af24407dc`
 - nodes: 1
 
 ### Nodes
@@ -507,7 +507,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `c97d73cfe7c43c352e85434a43890b7b03e338dc166a306ff0ec8a4bd9e1c008`
+- source_sha256: `b34a36995d2804f91247ee41cdc69232d776e950c61d83d243a86bc51c126e9f`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `e902bc6c073db803d0fd10974aef3d326c02385d2dc5b248b497f66ad4f0b538`
+- source_sha256: `4f8c4804c4a6922a40687fe4e9ff815085816aab0e8674648be2e19ee4302737`
 - nodes: 1
 
 ### Nodes
@@ -544,7 +544,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `0c56fe17a9c79aae75b47ccc89e773af54c7bb74e4d761bc791771df2a604599`
+- source_sha256: `89844be799c0116ce975120c2a9bb06fc1e69f11f30258268594112dfc207df9`
 - nodes: 1
 
 ### Nodes
@@ -561,7 +561,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `7a1bc9028d759d3b8853432feac4ae0254d98eff00f4f626d7213ce310fb737c`
+- source_sha256: `654758c868a2cd8d31eb500f990421eeb46d97e473b14ae649f1170f2b8cd0bc`
 - nodes: 1
 
 ### Nodes
@@ -4822,7 +4822,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit.py
 
-- source_sha256: `2cdc06ca9125b22a80f802f582ed1051e1817009d2ab1ba501ef243b84f3db62`
+- source_sha256: `b266af810ab69ea02ea01d64f518b06c5ef720641a2560abc02abeab0eec014a`
 - nodes: 2
 
 ### Nodes
@@ -4973,7 +4973,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_cluster.py
 
-- source_sha256: `7aaf44a67d768096a920c726270596d75b54438c825f6c47b98a01ab55b47ea6`
+- source_sha256: `5dc50734c3e8c5893fa14f8556a49fa483b1a46e59ecabdc397c2da86d0c23a7`
 - nodes: 2
 
 ### Nodes
@@ -5131,7 +5131,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/conduit_ward.py
 
-- source_sha256: `48b0ab9836666d06865613a671168285c4d35e83b80aed77f564f44f185f8878`
+- source_sha256: `cb79fc16dea61b5309d778bc2175c729052780ce4c80cfd29f2827fc810bd440`
 - nodes: 2
 
 ### Nodes
@@ -5183,6 +5183,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - places every borrowed copy under its lending lock, held back when blocked (_give_copy, 0.2.8389, GitHub #569)
   - severs a link only when nothing is on it and nobody holds it (_link_ends, 0.2.8400, GitHub #598)
   - keeps a loan that an index link covers when another reason goes (0.2.8402, GitHub #605)
+  - leaves stored objects where a loan ends, and on unlink releases only what the index brought (0.2.8406, GitHub #604, #606)
 - owns_state: `_lock`, `_contracts`, `_initiated_index`, `_received_index`, `_lesser_conduits`, `_parent_conduit`, `_root_conduit`, `_policy`, `_devops_identity`
 - phases: `init`, `runtime`, `cleanup`
 - public methods: `cleanup`, `cleanup_all_lesser_conduits`, `root_conduit`
@@ -5561,7 +5562,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py
 
-- source_sha256: `c72a51626a20ed4521d9c03ff381d485fe4cac34b54d31548158c95474d0fbca`
+- source_sha256: `b7be809ca796289943fe095c122732755794e9bd9efee34c7b5906d5b5567297`
 - nodes: 2
 
 ### Nodes
