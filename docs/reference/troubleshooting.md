@@ -7,6 +7,7 @@ surface, and denied operation can mean different things.
 | Symptom | Check | Next step |
 | --- | --- | --- |
 | Import warns about Python or the GIL | The interpreter selected by your shell or environment | [Install and first run](../beginner/install.md) |
+| `conjure` takes seconds | How long your longest chain of dependencies is | [Long dependency chains](../intermediate/configuration.md#long-dependency-chains-make-conjure-slower) |
 | A meld cannot find a named registration | Spellframe, binding name, and whether the target is a human name or explicit ID | [Address law](../beginner/addresses.md) |
 | A second bind or conjure is refused | Existing registration and the one-root-per-book rule | [Errors](../beginner/errors.md) |
 | One class is refused in a second world or under a second name | One object is one spell: its spell ID is its code, unique across the process, with no frame or binding name in it | [World boundaries](../advanced/worlds.md) |

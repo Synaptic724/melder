@@ -79,6 +79,23 @@ A larger timeout allows slower work to complete; it does not repair a dependency
 error. The scheduler lesson checks that constructor DI still works with one worker
 and an explicitly chosen barrier timeout.
 
+## Long dependency chains make conjure slower
+
+`conjure` builds, for every class, a plan of everything that class depends on, directly or
+through others, so its time grows with the total size of those plans. In a chain where each
+class takes the one before it, that total grows with the square of the chain's length.
+
+Measured on 0.2.8408, for a chain of `unique` classes with saved plans off:
+
+| Classes in the chain | `conjure` |
+| --- | --- |
+| 150 | 0.26 s |
+| 300 | 0.84 s |
+| 600 | 3.3 s |
+
+A restart that uses the saved plans conjured the chain of 600 in 1.05 s. Another machine
+gives other numbers; the growth stays. It shows in chains hundreds of classes long.
+
 ## Share policy intentionally
 
 The shared-policy lesson passes the **same configuration object** to two books and
