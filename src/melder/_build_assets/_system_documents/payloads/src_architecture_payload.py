@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 7640
-CONTENT_SHA256 = 'd2879751698cd7c41eb6c91a9f452ad58823194306ee2934853902c0ba907e99'
+LINE_COUNT = 7641
+CONTENT_SHA256 = '603ac010a608b8dd36d7395a6f0456099b9eb0ed39ada1b409379aa99f6d4c77'
 
 TEXT = """# Src Architecture (C4)
 
@@ -2873,10 +2873,11 @@ each entry in `src_components.md`; this list is the set that crosses components.
 
 ### A room's research stays in its worlds, and record paths in the source roots
 
-- Since 0.2.8410 a room's research commands answer only for versions that a linked world holds. Checking or loading a
-  saved record opens a recorded path only under the program's `user_source_root_paths` (or the working directory): a
-  record is data from elsewhere, and on Windows even asking whether a share's path exists contacts that host. Details:
-  src_components, the room command systems and the Crystallizer's drift checks.
+- Since 0.2.8410 a room's research commands answer only for versions that a linked world holds. Checking a saved record
+  opens a recorded path only under the program's `user_source_root_paths` (or the working directory). Loading one
+  (restore and graft) still asks whether a local recorded path exists, since a live file wins, and never contacts a
+  network share outside those roots: a record is data from elsewhere, and on Windows even asking whether a share's path
+  exists contacts that host. Details: src_components, the room command systems and the Crystallizer's drift checks.
 
 ### A cluster carries every change, by index or by spell id
 

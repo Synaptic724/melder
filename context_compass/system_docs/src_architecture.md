@@ -2854,10 +2854,11 @@ each entry in `src_components.md`; this list is the set that crosses components.
 
 ### A room's research stays in its worlds, and record paths in the source roots
 
-- Since 0.2.8410 a room's research commands answer only for versions that a linked world holds. Checking or loading a
-  saved record opens a recorded path only under the program's `user_source_root_paths` (or the working directory): a
-  record is data from elsewhere, and on Windows even asking whether a share's path exists contacts that host. Details:
-  src_components, the room command systems and the Crystallizer's drift checks.
+- Since 0.2.8410 a room's research commands answer only for versions that a linked world holds. Checking a saved record
+  opens a recorded path only under the program's `user_source_root_paths` (or the working directory). Loading one
+  (restore and graft) still asks whether a local recorded path exists, since a live file wins, and never contacts a
+  network share outside those roots: a record is data from elsewhere, and on Windows even asking whether a share's path
+  exists contacts that host. Details: src_components, the room command systems and the Crystallizer's drift checks.
 
 ### A cluster carries every change, by index or by spell id
 
