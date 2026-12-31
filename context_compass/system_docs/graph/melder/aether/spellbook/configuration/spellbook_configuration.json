@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/configuration/spellbook_configuration.py",
- "source_sha256": "74e70a927f20c490499d2fa57b24799b7a1f1f42473bd1a4fbca0c5392ad8d72",
+ "source_sha256": "83b50920aea5dc97c8c9b7d19229f6a1ffa94e82f94a16d26b00214542fe4749",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.configuration.spellbook_configuration": {
@@ -63,7 +63,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "12963784de6a84baf48d3893e2f7aefb7d64ed4a22743026e1c003d26d7a64ea",
+   "span_sha256": "7adf2f9b86ffa3ffe22490bba6eecf981441ddf561e90789b391e90ed423ea1f",
    "role": "Mutable build-time configuration surface for one spellbook/runtime context.",
    "responsibilities": [
     "stores typed runtime posture properties and idempotent keys",
@@ -89,7 +89,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "12963784de6a84baf48d3893e2f7aefb7d64ed4a22743026e1c003d26d7a64ea"
+   "semantics_authored_against": "7adf2f9b86ffa3ffe22490bba6eecf981441ddf561e90789b391e90ed423ea1f"
   }
  },
  "edges_out": [

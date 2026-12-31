@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/meld/creation_context/creation_context_rebuild.py",
- "source_sha256": "56a222f2884908594f34340007037bcee767d1c10582f9229254bc87e8ee73eb",
+ "source_sha256": "f58136775775c62e01f24efe5fec22da29ac6c9c730b3e7a632ebadcc14db252",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.meld.creation_context.creation_context_rebuild": {
@@ -38,7 +38,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "2005943274ff5df61bb79aa5428480552275be2a811dd9c641795f4f3dcc7ff5",
+   "span_sha256": "cc43c1eb20d43f09c56c3e017e69add02c70fcf3ac43a2cee49b1a3701e3931e",
    "include": true,
    "role": "Producer window that freezes and drains a spell's index gate while phases replace its plan and context, then publishes the rebuilt context before reopening.",
    "responsibilities": [
@@ -57,7 +57,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "2005943274ff5df61bb79aa5428480552275be2a811dd9c641795f4f3dcc7ff5"
+   "semantics_authored_against": "cc43c1eb20d43f09c56c3e017e69add02c70fcf3ac43a2cee49b1a3701e3931e"
   }
  },
  "edges_out": [

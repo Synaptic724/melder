@@ -2301,6 +2301,24 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: Worker Threads After Conjure Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #622 (0.2.8417).
+Protects:
+- `tests/component/melder/spellbook/test_spellbook_component_workers_end_after_conjure.py`
+  no worker threads after conjure.
+- `tests/integration/melder/crystallizer/test_load_ends_worker_threads_integration.py`
+  nor after a load.
+- `tests/unit/melder/utilities/synchronization/test_phase_scheduler_on_caller.py`
+  a run on the calling thread.
+Key Files (C1):
+- `tests/component/melder/spellbook/test_spellbook_component_workers_end_after_conjure.py`
+- `tests/integration/melder/crystallizer/test_load_ends_worker_threads_integration.py`
+- `tests/unit/melder/utilities/synchronization/test_phase_scheduler_on_caller.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:

@@ -1301,7 +1301,7 @@ NODES = {
     'melder.utilities.synchronization.phase_latch': ('src/melder/utilities/synchronization/phase_latch.py', 'phase_latch', 'module', 1, False),
     'melder.utilities.synchronization.phase_latch.PhaseLatch': ('src/melder/utilities/synchronization/phase_latch.py', 'PhaseLatch', 'class', 7, False),
     'melder.utilities.synchronization.phase_scheduler': ('src/melder/utilities/synchronization/phase_scheduler.py', 'phase_scheduler', 'module', 1, False),
-    'melder.utilities.synchronization.phase_scheduler.PhaseScheduler': ('src/melder/utilities/synchronization/phase_scheduler.py', 'PhaseScheduler', 'class', 37, False),
+    'melder.utilities.synchronization.phase_scheduler.PhaseScheduler': ('src/melder/utilities/synchronization/phase_scheduler.py', 'PhaseScheduler', 'class', 38, False),
     'melder.utilities.synchronization.running_checks': ('src/melder/utilities/synchronization/running_checks.py', 'running_checks', 'module', 1, False),
     'melder.utilities.synchronization.running_checks.RunningChecks': ('src/melder/utilities/synchronization/running_checks.py', 'RunningChecks', 'class', 9, False),
     'melder.utilities.synchronization.safeguard': ('src/melder/utilities/synchronization/safeguard.py', 'safeguard', 'module', 1, False),

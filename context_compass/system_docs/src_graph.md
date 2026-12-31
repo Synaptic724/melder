@@ -208,7 +208,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `57661ad69bbf86402d364a41a71b826027894493f3772d5f832cc7681bb3ac8c`
+- source_sha256: `a10d7e86922be4e3579f32f2659cdc77dfb5519416b01b6d91bc9be53b751ea3`
 - nodes: 1
 
 ### Nodes
@@ -297,7 +297,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `e1eb9f6ca80525c5eba63807597784ffded1c8716502674cf384af0b92396325`
+- source_sha256: `085eae0879dc398fa515b9719656856238a9564e84aaf16ee82bc95da29fd8b9`
 - nodes: 1
 
 ### Nodes
@@ -376,7 +376,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `3d3f1b8c1afa74d73fa24bd33122546de96f5a41da8ecd803377ed64e56560e2`
+- source_sha256: `f806b58f86c28b3a39c15a29d6e89f32c97a10b468ab947ff1c8419c7b201e61`
 - nodes: 1
 
 ### Nodes
@@ -454,7 +454,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `e4b3ce0269ed51ee64bba7f3087124e0c15fa91cc09e1d816426a74a7ccd759d`
+- source_sha256: `42347586f91c14ee7c8177c853c45ba5b2b6810f48a6c60f162485dc316da13d`
 - nodes: 1
 
 ### Nodes
@@ -471,7 +471,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `993161015fcf8221f653d9135da9011fa0cedc617198395c79685cb46e0030e7`
+- source_sha256: `e620cae312ae2d530a66a28b72d2cfc378eff451ad09a430aa57954b8fb41bbc`
 - nodes: 1
 
 ### Nodes
@@ -488,7 +488,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `1912846238c43b0341a866a989ed2794a43fa045c0de172e95255f22f63593d1`
+- source_sha256: `d1472e664c390d73751250267a07166a4c06d3c5a9c7d61cdad66ab08b4f4ded`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `6bd8dd2d200768eba79ccd46b91070d77f12ef8bc50f22a3eed86d7d4536b2ca`
+- source_sha256: `95d19af244e3f197db6147f060b1ba1620d67f07025df430d3381e27e731c23d`
 - nodes: 1
 
 ### Nodes
@@ -525,7 +525,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `4be83ace9de811800b85245d37400e9476cd5b99f381c5a4e9d5ea4ef548889d`
+- source_sha256: `34cce403f1bdb7ab77f37fab9a24a367cac5a1664080b19f26b4a11585d186a7`
 - nodes: 1
 
 ### Nodes
@@ -542,7 +542,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `64e7f1d0c3b4a7f6491a4c38f3a4bd8ac99ca2632c5c168dca8cebf745344935`
+- source_sha256: `068c636edd370d23b02a158f777f2c989f9fca5ba7163709e58457641ea8ae35`
 - nodes: 1
 
 ### Nodes
@@ -6320,7 +6320,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/meld/creation_context/creation_context_rebuild.py
 
-- source_sha256: `56a222f2884908594f34340007037bcee767d1c10582f9229254bc87e8ee73eb`
+- source_sha256: `f58136775775c62e01f24efe5fec22da29ac6c9c730b3e7a632ebadcc14db252`
 - nodes: 2
 
 ### Nodes
@@ -7170,7 +7170,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/configuration/spellbook_configuration.py
 
-- source_sha256: `74e70a927f20c490499d2fa57b24799b7a1f1f42473bd1a4fbca0c5392ad8d72`
+- source_sha256: `83b50920aea5dc97c8c9b7d19229f6a1ffa94e82f94a16d26b00214542fe4749`
 - nodes: 2
 
 ### Nodes
@@ -16780,7 +16780,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook.py
 
-- source_sha256: `b502a4b8a10363544f73ed37deb7d965c1b2ffc7667c4ff1ed02b241ed69c033`
+- source_sha256: `154e267cbb3744b0c77198875458509ce02d557d66a103b05ed612af8c7ac35d`
 - nodes: 2
 
 ### Nodes
@@ -16938,7 +16938,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook_creation_system.py
 
-- source_sha256: `4c19ccf9f4ffc0499df109f04c6f6904126322f5082ca1bc577c19c2c789db78`
+- source_sha256: `e95313c1826c75339e7275dca21f2fa1ee2604be9007bc51e322ad30e3791227`
 - nodes: 2
 
 ### Nodes
@@ -18785,7 +18785,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py
 
-- source_sha256: `29d4b12eaa1a62b7f01c0e099978e18d71e4a5486baa7bfc8c20c19591fed040`
+- source_sha256: `7e91789d26153b813cca059bfc4997bd01b6bdfbe30f512c9a44bc51f4430347`
 - nodes: 2
 
 ### Nodes
@@ -29816,7 +29816,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/utilities/synchronization/phase_scheduler.py
 
-- source_sha256: `182089be2e46ca3b6f6b819a3313c370878107eb152e96c1a1424802ca88482b`
+- source_sha256: `2dc1d7749ff73d845b47537cc6b96c2adb9f94c6df4ba82a9e22ecca5b648660`
 - nodes: 2
 
 ### Nodes
@@ -29837,7 +29837,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `PhaseScheduler` (class)
 
 - id: `melder.utilities.synchronization.phase_scheduler.PhaseScheduler`
-- defined at: `src/melder/utilities/synchronization/phase_scheduler.py:37`
+- defined at: `src/melder/utilities/synchronization/phase_scheduler.py:38`
 - extends: `Cleanable`
 - role: One-shot multi-phase scheduler for spellbook work.
 - responsibilities:
@@ -29846,7 +29846,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - creates UnitOfWork instances bound to its shared cancellation event
 - owns_state: `_cancel_signal`, `_cancel_event`, `_queue`, `_threads`, `_phase_factories`, `_phase_order`
 - phases: `validation`, `runtime`, `cleanup`
-- public methods: `barrier_timeout_ms`, `cancel`, `cancel_event`, `cleanup`, `clear_phases`, `create_unit_of_work`, `is_cancelled`, `register_phase`, `run_all_phases`, `worker_thread_idents`, `workers`
+- public methods: `barrier_timeout_ms`, `cancel`, `cancel_event`, `cleanup`, `clear_phases`, `create_unit_of_work`, `is_cancelled`, `register_phase`, `release_workers`, `run_all_phases`, `worker_thread_idents`, `workers`
 
 ### Edges out
 
