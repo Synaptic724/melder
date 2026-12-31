@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_graph.md'
 LINE_COUNT = 30142
-CONTENT_SHA256 = '61380abcdabdf978cfc3908799672734677e54f0d8130834095c3d9f1d631372'
+CONTENT_SHA256 = 'c55c58b0b7273707c9e0b3ee36430112921dad53d6ce925bb334d7f238fa7546'
 
 TEXT = """# src_graph
 
@@ -227,7 +227,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `c62e0eb44685aaeb079624960ecff1186c6af4f6ae1ec8e80714006062656717`
+- source_sha256: `18e76e79fe7f46fa2ad9aecf8a23712598f21aa96f53d356135a6a727a641823`
 - nodes: 1
 
 ### Nodes
@@ -316,7 +316,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `6ea10753133f7fe49880a0298ef15101738e3cfb8919638de32fd306c57059b0`
+- source_sha256: `c3a5ff9a0f5ed10c4e9362d6518ae9357b55def5517c39b60dc30ca04471c365`
 - nodes: 1
 
 ### Nodes
@@ -395,7 +395,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `827cfe6bdbf09abc9646c151da66e88db8da784b4b35e3e875b2a3db0f495f39`
+- source_sha256: `052b1a3d747a97b6fd24586c511001d7f715c8421a65c3e73c3a150a6442c90a`
 - nodes: 1
 
 ### Nodes
@@ -473,7 +473,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `1f809363b9d4a06fe101b949f59d4bb272d07b6ea1109ff55e029a3f92d382d8`
+- source_sha256: `f48ebd5fa9b8c9e37b120a4720f6477d359b7e167aad3dcd7d888c0309245c31`
 - nodes: 1
 
 ### Nodes
@@ -490,7 +490,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `e15908c985d396736e4b91bda20c64a09372ad735070dcf469064cb98f4e210e`
+- source_sha256: `f8d278ad773db3f66571cd7b491dfc94a0e5eda593634a040a6c26c04720ea0c`
 - nodes: 1
 
 ### Nodes
@@ -507,7 +507,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `669eff3b2d9c9d20000b2e912b969d8f737ff467ab34eb00ab1066e94ad495c9`
+- source_sha256: `b68ae542c3a4179c0d6907ba5a9aa10e8e8a75b9de86e9812d143f9e17831d11`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +527,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `7a7a9fa2cd496224cc41e9e42c5c1737fce4c21d46dbe41a4e67735f5ec3320a`
+- source_sha256: `1688b56165d9bfba761caf8f3f81999139b01c0f314b666126e4c3f9690ab66e`
 - nodes: 1
 
 ### Nodes
@@ -544,7 +544,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `54e1cae07e4a92a6527da7e689fe79d824a08f9933688f2e723c9ba38e0a5430`
+- source_sha256: `a54bc6f6700791e6c534b3d4799ab7fa1eea5aa3deb68fe9527bf0cba9c717a3`
 - nodes: 1
 
 ### Nodes
@@ -561,7 +561,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `e7537b7a73a9320f729bd454192709133c971b5596f604f1d362428919b9a3af`
+- source_sha256: `da6881e5e3c690022ffd4979b58a1441c71f48898b9d2cb70c8290cca4b85f9c`
 - nodes: 1
 
 ### Nodes
@@ -18749,7 +18749,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/bootstrap_loader.py
 
-- source_sha256: `0591b2589beda2943971d121f9b202932ad6f9ebd50564218144f92ab70120d0`
+- source_sha256: `25ea004ff854f443a487fc6ff66655ff1e0c397bdce754c776aa9658888ebabc`
 - nodes: 2
 
 ### Nodes
@@ -20583,7 +20583,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/mutation_research/mutation_research.py
 
-- source_sha256: `b258e67d4d452c3135636ea813da851a377639c2c8d5da327fb198dd6d549f48`
+- source_sha256: `6ec40ed1ca8ff2a238092d2a44f6a5ac6bc122ad3000388e3aa1aa5b1e1c65b3`
 - nodes: 2
 
 ### Nodes

@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 17109
-CONTENT_SHA256 = 'd8b5d193aa11c47ff752de09e5082a4b722068a01b22060b31b48ac84db33935'
+LINE_COUNT = 17110
+CONTENT_SHA256 = 'b6c31ef90f662bf2b73939eda58cc627453c73694f09f996df594c8782213150'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -3706,7 +3706,7 @@ Key Files (C1):
 EVIDENCE:
 - src/melder/mutation_research/mutation_research.py:646-788 (`activate`, `_registry_is_untouched`,
   `_hydrate_from_record`), src/melder/mutation_research/mutation_research.py:1161-1376 (`stage_ancestry`,
-  `record_world_entry`, `record_promotion`) and src/melder/mutation_research/mutation_research.py:3539-3575
+  `record_world_entry`, `record_promotion`) and src/melder/mutation_research/mutation_research.py:3560-3596
   (`_current_compositions`)
 - src/melder/mutation_research/research_set/research_set.py:1779-1906 (`record_world_entry`),
   src/melder/mutation_research/research_set/research_set.py:2224-2342 (`_join_locked`) and
@@ -11392,13 +11392,14 @@ Contract/Interface:
   (`research_preview` in codegen rooms only), which both rooms advertise through `list_supported_command_methods`,
   and `ViewSpell.describe_spell_research(...)` / `describe_spell_source(...)` are described under Subcomponent:
   MutationResearch ResearchSet Package.
-- Crystal-well reads (2026-07-11 units-and-scales ruling): `module_view(...)` (the one-call module dossier: text
-  labeled synthetic/user/live_disk, fingerprint, path, deps both ways, exports, drift), `part_view(...)` (one named
-  top-level part's text/span/carrying module), `parts_view(...)` (the class-code inventory: every top-level part per
-  module with full text) and `part_diff(...)` (unified part-text diff between versions over RECORDED material only,
-  carrying its module-grain radius; diff material drinks BOTH recorded carriers - synthetic and user-retained - and
-  never the live disk; whole-version diffs offer the grain CHOICE via three registered strategies:
-  source/structural/parts).
+- Crystal-well reads (2026-07-11 units-and-scales ruling): `module_view(...)` (the one-call module dossier: text labeled
+  synthetic/user/live_disk, fingerprint, path, deps both ways, exports, drift), `part_view(...)` (one named top-level
+  part's text/span/carrying module), `parts_view(...)` (the class-code inventory: every top-level part per module with
+  full text) and `part_diff(...)` (unified part-text diff between versions over RECORDED material only, carrying its
+  module-grain radius; diff material drinks BOTH recorded carriers - synthetic and user-retained - and never the live
+  disk; whole-version diffs offer the grain CHOICE via three registered strategies: source/structural/parts). Since
+  0.2.8411 (GitHub #586) the dossier's `export_surface` lists the module's `__all__`, else its public names; until then
+  it listed the stored record's two keys.
 - Spellbook and Conduit bind the world root at init and expose it through the borrowed, read-only
   `Spellbook.mutation_research` and `Conduit.mutation_research` properties; frames carry no mutation dimension, and
   there is no `Conduit.get_mutation_research()`.
@@ -11435,7 +11436,7 @@ Concurrency/Threading:
   - src/melder/mutation_research/research_set/research_set.py:235-241 (the constructor's last step)
   - src/melder/mutation_research/mutation_research.py:904 (emitter called under emission alone)
   - src/melder/mutation_research/mutation_research.py:1003-1004 (same order on the load path)
-  - src/melder/mutation_research/mutation_research.py:3989 (`_emission_lock` re-entered)
+  - src/melder/mutation_research/mutation_research.py:4010 (`_emission_lock` re-entered)
 Key Files (C1):
 - `src/melder/mutation_research/mutation_research.py`
 - `src/melder/mutation_research/mutation_configuration.py`
