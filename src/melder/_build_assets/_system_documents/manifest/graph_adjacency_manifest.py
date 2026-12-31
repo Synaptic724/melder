@@ -14,7 +14,7 @@ Regenerate with:
 """
 
 BUILT_FOR_VERSION = "0.2.8410"
-NODE_COUNT = 1289
+NODE_COUNT = 1291
 EDGE_COUNT = 1499
 WHY_COUNT = 1022
 RELATIONS = ('binds_into', 'borrows', 'creates', 'delegates_to', 'holds', 'implements', 'owns', 'owns_lifecycle_of', 'specializes', 'used_by', 'uses', 'validates')
@@ -791,7 +791,7 @@ NODES = {
     'melder.crystallizer.crystal_analysis.custody.user_source_custody_strategy': ('src/melder/crystallizer/crystal_analysis/custody/user_source_custody_strategy.py', 'user_source_custody_strategy', 'module', 1, False),
     'melder.crystallizer.crystal_analysis.custody.user_source_custody_strategy.UserSourceCustodyStrategy': ('src/melder/crystallizer/crystal_analysis/custody/user_source_custody_strategy.py', 'UserSourceCustodyStrategy', 'class', 22, False),
     'melder.crystallizer.crystal_analysis.impact_engine': ('src/melder/crystallizer/crystal_analysis/impact_engine.py', 'impact_engine', 'module', 1, False),
-    'melder.crystallizer.crystal_analysis.impact_engine.ImpactEngine': ('src/melder/crystallizer/crystal_analysis/impact_engine.py', 'ImpactEngine', 'class', 24, False),
+    'melder.crystallizer.crystal_analysis.impact_engine.ImpactEngine': ('src/melder/crystallizer/crystal_analysis/impact_engine.py', 'ImpactEngine', 'class', 27, False),
     'melder.crystallizer.crystal_analysis.module_answer_cache': ('src/melder/crystallizer/crystal_analysis/module_answer_cache.py', 'module_answer_cache', 'module', 1, False),
     'melder.crystallizer.crystal_analysis.module_answer_cache.ModuleAnswerCache': ('src/melder/crystallizer/crystal_analysis/module_answer_cache.py', 'ModuleAnswerCache', 'class', 108, False),
     'melder.crystallizer.crystal_analysis.module_finder': ('src/melder/crystallizer/crystal_analysis/module_finder.py', 'module_finder', 'module', 1, False),
@@ -819,11 +819,13 @@ NODES = {
     'melder.crystallizer.crystal_analysis.preflight.persistence_analyzer': ('src/melder/crystallizer/crystal_analysis/preflight/persistence_analyzer.py', 'persistence_analyzer', 'module', 1, False),
     'melder.crystallizer.crystal_analysis.preflight.persistence_analyzer.PersistenceAnalyzer': ('src/melder/crystallizer/crystal_analysis/preflight/persistence_analyzer.py', 'PersistenceAnalyzer', 'class', 41, False),
     'melder.crystallizer.crystal_analysis.preflight.source_drift_strategy': ('src/melder/crystallizer/crystal_analysis/preflight/source_drift_strategy.py', 'source_drift_strategy', 'module', 1, False),
-    'melder.crystallizer.crystal_analysis.preflight.source_drift_strategy.SourceDriftStrategy': ('src/melder/crystallizer/crystal_analysis/preflight/source_drift_strategy.py', 'SourceDriftStrategy', 'class', 13, False),
+    'melder.crystallizer.crystal_analysis.preflight.source_drift_strategy.SourceDriftStrategy': ('src/melder/crystallizer/crystal_analysis/preflight/source_drift_strategy.py', 'SourceDriftStrategy', 'class', 16, False),
     'melder.crystallizer.crystal_analysis.preflight.synthetic_source_integrity_strategy': ('src/melder/crystallizer/crystal_analysis/preflight/synthetic_source_integrity_strategy.py', 'synthetic_source_integrity_strategy', 'module', 1, False),
     'melder.crystallizer.crystal_analysis.preflight.synthetic_source_integrity_strategy.SyntheticSourceIntegrityStrategy': ('src/melder/crystallizer/crystal_analysis/preflight/synthetic_source_integrity_strategy.py', 'SyntheticSourceIntegrityStrategy', 'class', 10, False),
     'melder.crystallizer.crystal_analysis.preflight.user_source_integrity_strategy': ('src/melder/crystallizer/crystal_analysis/preflight/user_source_integrity_strategy.py', 'user_source_integrity_strategy', 'module', 1, False),
     'melder.crystallizer.crystal_analysis.preflight.user_source_integrity_strategy.UserSourceIntegrityStrategy': ('src/melder/crystallizer/crystal_analysis/preflight/user_source_integrity_strategy.py', 'UserSourceIntegrityStrategy', 'class', 10, False),
+    'melder.crystallizer.crystal_analysis.recorded_path_rule': ('src/melder/crystallizer/crystal_analysis/recorded_path_rule.py', 'recorded_path_rule', 'module', 1, False),
+    'melder.crystallizer.crystal_analysis.recorded_path_rule.RecordedPathRule': ('src/melder/crystallizer/crystal_analysis/recorded_path_rule.py', 'RecordedPathRule', 'class', 8, False),
     'melder.crystallizer.crystal_analysis.strategies.base_strategy': ('src/melder/crystallizer/crystal_analysis/strategies/base_strategy.py', 'base_strategy', 'module', 1, False),
     'melder.crystallizer.crystal_analysis.strategies.base_strategy.CrystalFactStrategy': ('src/melder/crystallizer/crystal_analysis/strategies/base_strategy.py', 'CrystalFactStrategy', 'abstract', 243, False),
     'melder.crystallizer.crystal_analysis.strategies.base_strategy.FactContext': ('src/melder/crystallizer/crystal_analysis/strategies/base_strategy.py', 'FactContext', 'class', 29, False),
@@ -1123,13 +1125,13 @@ NODES = {
     'melder.nexus.rift.codegen_system.validation.strategies.codegen_reflection_policy_strategy': ('src/melder/nexus/rift/codegen_system/validation/strategies/codegen_reflection_policy_strategy.py', 'codegen_reflection_policy_strategy', 'module', 1, False),
     'melder.nexus.rift.codegen_system.validation.strategies.codegen_reflection_policy_strategy.CodegenReflectionPolicyStrategy': ('src/melder/nexus/rift/codegen_system/validation/strategies/codegen_reflection_policy_strategy.py', 'CodegenReflectionPolicyStrategy', 'class', 16, False),
     'melder.nexus.rift.command_system.capability_command_system': ('src/melder/nexus/rift/command_system/capability_command_system.py', 'capability_command_system', 'module', 1, False),
-    'melder.nexus.rift.command_system.capability_command_system.CapabilityCommandSystem': ('src/melder/nexus/rift/command_system/capability_command_system.py', 'CapabilityCommandSystem', 'class', 6, False),
+    'melder.nexus.rift.command_system.capability_command_system.CapabilityCommandSystem': ('src/melder/nexus/rift/command_system/capability_command_system.py', 'CapabilityCommandSystem', 'class', 9, False),
     'melder.nexus.rift.command_system.codegen_command_system': ('src/melder/nexus/rift/command_system/codegen_command_system.py', 'codegen_command_system', 'module', 1, False),
-    'melder.nexus.rift.command_system.codegen_command_system.CodegenCommandSystem': ('src/melder/nexus/rift/command_system/codegen_command_system.py', 'CodegenCommandSystem', 'class', 27, False),
+    'melder.nexus.rift.command_system.codegen_command_system.CodegenCommandSystem': ('src/melder/nexus/rift/command_system/codegen_command_system.py', 'CodegenCommandSystem', 'class', 29, False),
     'melder.nexus.rift.command_system.command_catalog': ('src/melder/nexus/rift/command_system/command_catalog.py', 'command_catalog', 'module', 1, False),
     'melder.nexus.rift.command_system.command_catalog.CommandCatalog': ('src/melder/nexus/rift/command_system/command_catalog.py', 'CommandCatalog', 'class', 8, False),
     'melder.nexus.rift.command_system.command_system': ('src/melder/nexus/rift/command_system/command_system.py', 'command_system', 'module', 1, False),
-    'melder.nexus.rift.command_system.command_system.CommandSystem': ('src/melder/nexus/rift/command_system/command_system.py', 'CommandSystem', 'class', 23, False),
+    'melder.nexus.rift.command_system.command_system.CommandSystem': ('src/melder/nexus/rift/command_system/command_system.py', 'CommandSystem', 'class', 28, False),
     'melder.nexus.rift.command_system.static_command_system': ('src/melder/nexus/rift/command_system/static_command_system.py', 'static_command_system', 'module', 1, False),
     'melder.nexus.rift.command_system.static_command_system.StaticCommandSystem': ('src/melder/nexus/rift/command_system/static_command_system.py', 'StaticCommandSystem', 'class', 12, False),
     'melder.nexus.rift.frame_link.frame_link': ('src/melder/nexus/rift/frame_link/frame_link.py', 'frame_link', 'module', 1, False),

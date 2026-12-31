@@ -12,10 +12,10 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_components.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-31T14:15:48Z |
-| line_count | 17099 |
+| generated_at | 2026-12-31T14:35:13Z |
+| line_count | 17109 |
 | line_ending | lf |
-| content_sha256 | `b6f0246541dc70fb9a749999b7445d9da2e9ef772f7edc56e6eb9bf5932bef0b` |
+| content_sha256 | `d8b5d193aa11c47ff752de09e5082a4b722068a01b22060b31b48ac84db33935` |
 | sections | 194 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
@@ -33,7 +33,7 @@ which you did.
 | 55-91 | 3 | Indexing > Verifying the `path:line` citations in this document |
 | 92-115 | 2 | DO NOT ASSUME / Unknowns Gate |
 | 116-259 | 2 | Unknowns |
-| 260-9948 | 2 | C3 Components Catalog |
+| 260-9952 | 2 | C3 Components Catalog |
 | 262-341 | 3 | C3 Components Catalog > Component: Public API and Runtime Guardrails |
 | 342-426 | 3 | C3 Components Catalog > Component: Packaged Hardcopy Documents And Public Helper Exports |
 | 427-543 | 3 | C3 Components Catalog > Component: Spellbook Core (Binding and Conjure) |
@@ -70,154 +70,154 @@ which you did.
 | 2802-3047 | 3 | C3 Components Catalog > Component: AethericFrame Services |
 | 3048-3560 | 3 | C3 Components Catalog > Component: Crystallizer Root, Persistence Record, And Module-World Surfaces |
 | 3561-3703 | 3 | C3 Components Catalog > Component: MutationResearch |
-| 3704-4424 | 3 | C3 Components Catalog > Component: AR Runtime Surface (Nexus, Rift, RiftSpace) |
-| 4425-4615 | 3 | C3 Components Catalog > Component: Codegen Internal Engine |
-| 4616-4830 | 3 | C3 Components Catalog > Component: Nexus Descriptor And ACL Managers |
-| 4831-5161 | 3 | C3 Components Catalog > Component: RiftSpace Workstation And Command Surface |
-| 5162-5808 | 3 | C3 Components Catalog > Component: Conduit Runtime (Normal and Lesser) |
-| 5809-6214 | 3 | C3 Components Catalog > Component: ConduitWard and Contracts |
-| 6215-6594 | 3 | C3 Components Catalog > Component: Creations and SpellSpace |
-| 6595-6765 | 3 | C3 Components Catalog > Component: Managed Spell Pools (ManagedSpellQuantity, ReleaseManagedSpell, ManagedSpellLease) |
-| 6766-7491 | 3 | C3 Components Catalog > Component: Meld Resolution Runtime |
-| 7492-8342 | 3 | C3 Components Catalog > Component: SpellCompiler and Validation Pipeline |
-| 8343-8623 | 3 | C3 Components Catalog > Component: DevOps Control Plane |
-| 8624-8826 | 3 | C3 Components Catalog > Component: Transaction Admission Plane (Scope Acquisition) |
-| 8827-8938 | 3 | C3 Components Catalog > Component: DevOps Information Strategies |
-| 8939-9421 | 3 | C3 Components Catalog > Component: Aetheric Mediator Plane (WIRED - FRAME_CREATE, CHECKPOINT_LOAD AND FORMATION_LOAD LIVE) |
-| 9422-9567 | 3 | C3 Components Catalog > Component: Logging and Initialization Helpers |
-| 9568-9693 | 3 | C3 Components Catalog > Component: Spell Examination Profiles |
-| 9694-9767 | 3 | C3 Components Catalog > Component: PhaseScheduler and UnitOfWork Orchestration |
-| 9768-9803 | 3 | C3 Components Catalog > Component: Enum Names and Recorded Terminal Intent |
-| 9804-9900 | 3 | C3 Components Catalog > Component: String Enum Value and Persistence Compatibility |
-| 9901-9948 | 3 | C3 Components Catalog > Component: Storage Folders |
-| 9949-12501 | 2 | C2 Subcomponents Catalog |
-| 9970-9982 | 3 | C2 Subcomponents Catalog > Subcomponent: Runtime Warning Guardrails |
-| 9983-10049 | 3 | C2 Subcomponents Catalog > Subcomponent: Registration Refusal (Internal-Bind Manifest) |
-| 10050-10068 | 3 | C2 Subcomponents Catalog > Subcomponent: Packaged Hardcopy Document Modules |
-| 10069-10088 | 3 | C2 Subcomponents Catalog > Subcomponent: ProtocolCrafter Utility |
-| 10089-10119 | 3 | C2 Subcomponents Catalog > Subcomponent: Aether Root Configuration Assembly |
-| 10120-10188 | 3 | C2 Subcomponents Catalog > Subcomponent: Scan-Bind Module Scanner |
-| 10189-10205 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Configuration Initialization |
-| 10206-10226 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Conjure Pipeline |
-| 10227-10249 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Binding Pipeline |
-| 10250-10271 | 3 | C2 Subcomponents Catalog > Subcomponent: SpellIndex (Spell Index / Categorization) |
-| 10272-10420 | 3 | C2 Subcomponents Catalog > Subcomponent: SpellIndex Mutation Surface |
-| 10421-10436 | 3 | C2 Subcomponents Catalog > Subcomponent: Parameter DI Shape Classification |
-| 10437-10487 | 3 | C2 Subcomponents Catalog > Subcomponent: Requirements Extraction (Phase 1) |
-| 10488-10516 | 3 | C2 Subcomponents Catalog > Subcomponent: SpellMap Descriptor |
-| 10517-10535 | 3 | C2 Subcomponents Catalog > Subcomponent: SpellContract Descriptor |
-| 10536-10548 | 3 | C2 Subcomponents Catalog > Subcomponent: SpellbookConfiguration Freeze and Validation |
-| 10549-10561 | 3 | C2 Subcomponents Catalog > Subcomponent: PhaseScheduler Pipeline |
-| 10562-10585 | 3 | C2 Subcomponents Catalog > Subcomponent: SpellCompiler Phase Artifacts |
-| 10586-10658 | 3 | C2 Subcomponents Catalog > Subcomponent: Spell Validation Strategies |
-| 10659-10693 | 3 | C2 Subcomponents Catalog > Subcomponent: System Validation (Phase 6) |
-| 10694-10727 | 3 | C2 Subcomponents Catalog > Subcomponent: Change-Control Revalidation Wiring |
-| 10728-10758 | 3 | C2 Subcomponents Catalog > Subcomponent: Aether Frame Registry |
-| 10759-10785 | 3 | C2 Subcomponents Catalog > Subcomponent: Aether Conduit Lookups |
-| 10786-10798 | 3 | C2 Subcomponents Catalog > Subcomponent: Conduit Normal Initialization |
-| 10799-10816 | 3 | C2 Subcomponents Catalog > Subcomponent: Lesser Conduit Creation |
-| 10817-10839 | 3 | C2 Subcomponents Catalog > Subcomponent: Conduit Upgrade to Normal |
-| 10840-10855 | 3 | C2 Subcomponents Catalog > Subcomponent: Conduit Link and Sever |
-| 10856-10878 | 3 | C2 Subcomponents Catalog > Subcomponent: Conduit Hook Wiring |
-| 10879-10905 | 3 | C2 Subcomponents Catalog > Subcomponent: ConduitWard Contract Graph |
-| 10906-10920 | 3 | C2 Subcomponents Catalog > Subcomponent: ConduitWard Conversion |
-| 10921-11095 | 3 | C2 Subcomponents Catalog > Subcomponent: Ownership Transfer |
-| 11096-11188 | 3 | C2 Subcomponents Catalog > Subcomponent: ConduitCluster Auto-Sharing |
-| 11189-11221 | 3 | C2 Subcomponents Catalog > Subcomponent: ConduitCloud Registry |
-| 11222-11241 | 3 | C2 Subcomponents Catalog > Subcomponent: Crystallizer Root |
-| 11242-11277 | 3 | C2 Subcomponents Catalog > Subcomponent: SpellCrystal Manifest |
-| 11278-11301 | 3 | C2 Subcomponents Catalog > Subcomponent: SyntheticModule Runtime |
-| 11302-11421 | 3 | C2 Subcomponents Catalog > Subcomponent: MutationResearch Root (ResearchSet Registry) |
-| 11422-11614 | 3 | C2 Subcomponents Catalog > Subcomponent: MutationResearch ResearchSet Package |
-| 11615-11629 | 3 | C2 Subcomponents Catalog > Subcomponent: MutationResearch Configuration |
-| 11630-11644 | 3 | C2 Subcomponents Catalog > Subcomponent: MutationResearch Configuration Builder |
-| 11645-11661 | 3 | C2 Subcomponents Catalog > Subcomponent: Meld Execution Flow |
-| 11662-11696 | 3 | C2 Subcomponents Catalog > Subcomponent: Meld Runtime Gating |
-| 11697-11722 | 3 | C2 Subcomponents Catalog > Subcomponent: Creations Disposal Pipeline |
-| 11723-11746 | 3 | C2 Subcomponents Catalog > Subcomponent: SpellSpace Scope Gate |
-| 11747-11791 | 3 | C2 Subcomponents Catalog > Subcomponent: SpellSpace Thread State |
-| 11792-11945 | 3 | C2 Subcomponents Catalog > Subcomponent: SpellSystemStates Registry |
-| 11946-11974 | 3 | C2 Subcomponents Catalog > Subcomponent: Conduit Resolution State |
-| 11975-11989 | 3 | C2 Subcomponents Catalog > Subcomponent: ChangeControl Dirty Roots |
-| 11990-12008 | 3 | C2 Subcomponents Catalog > Subcomponent: Change-Control Revalidation |
-| 12009-12026 | 3 | C2 Subcomponents Catalog > Subcomponent: Transaction Strategy Registry |
-| 12027-12056 | 3 | C2 Subcomponents Catalog > Subcomponent: Transaction Strategy Families |
-| 12057-12069 | 3 | C2 Subcomponents Catalog > Subcomponent: SafeLogger Adapter |
-| 12070-12086 | 3 | C2 Subcomponents Catalog > Subcomponent: AetherUtilitySystem Provider Host |
-| 12087-12122 | 3 | C2 Subcomponents Catalog > Subcomponent: Nexus Frame Registry and Access Policy |
-| 12123-12146 | 3 | C2 Subcomponents Catalog > Subcomponent: NexusFrameBuilder Authored Frame Surface |
-| 12147-12162 | 3 | C2 Subcomponents Catalog > Subcomponent: Frame Descriptor Publication Manager |
-| 12163-12180 | 3 | C2 Subcomponents Catalog > Subcomponent: Frame ACL Manager |
-| 12181-12210 | 3 | C2 Subcomponents Catalog > Subcomponent: Frame ACL Builder Surface |
-| 12211-12260 | 3 | C2 Subcomponents Catalog > Subcomponent: Rift Single Space And Event Seam |
-| 12261-12282 | 3 | C2 Subcomponents Catalog > Subcomponent: RiftSpace Workstation |
-| 12283-12328 | 3 | C2 Subcomponents Catalog > Subcomponent: Rift-Backed Frame Viewer Surface |
-| 12329-12396 | 3 | C2 Subcomponents Catalog > Subcomponent: RiftSpace Command System |
-| 12397-12452 | 3 | C2 Subcomponents Catalog > Subcomponent: Rift DevOps System |
-| 12453-12484 | 3 | C2 Subcomponents Catalog > Subcomponent: CodegenSystem Internal Engine |
-| 12485-12501 | 3 | C2 Subcomponents Catalog > Subcomponent: SpellExaminer Profile Registry |
-| 12502-13531 | 2 | Method-Level Call Flows (C1) |
-| 12505-12518 | 3 | Method-Level Call Flows (C1) > Flow: Release Change to Cold Creation Cache |
-| 12519-12530 | 3 | Method-Level Call Flows (C1) > Flow: Named Lesser Discovery and Structural Replay |
-| 12531-12546 | 3 | Method-Level Call Flows (C1) > Flow: Aether Conduit Lookup by Name or Id |
-| 12547-12557 | 3 | Method-Level Call Flows (C1) > Flow: Aether Frame Lookup |
-| 12558-12584 | 3 | Method-Level Call Flows (C1) > Flow: Aether Frame Birth -> FRAME_CREATE Admission -> Locked Insert |
-| 12585-12606 | 3 | Method-Level Call Flows (C1) > Flow: Crystallizer Load Span -> Plane Claim -> LoadGate -> Replay -> Release |
-| 12607-12648 | 3 | Method-Level Call Flows (C1) > Flow: Aetheric Mediator Nested Begin -> NestedTransactionJoiner -> Claims Extended |
-| 12649-12662 | 3 | Method-Level Call Flows (C1) > Flow: Purge a Target's Retained Creations |
-| 12663-12670 | 3 | Method-Level Call Flows (C1) > Flow: Import -> Runtime Guardrails |
-| 12671-12678 | 3 | Method-Level Call Flows (C1) > Flow: Spellbook Init -> SpellbookConfiguration and Logging |
-| 12679-12689 | 3 | Method-Level Call Flows (C1) > Flow: Aether Boot -> Utility Host, Crystallizer, and Nexus |
-| 12690-12702 | 3 | Method-Level Call Flows (C1) > Flow: Nexus.create_rift -> Frame Policy -> Rift Registration |
-| 12703-12739 | 3 | Method-Level Call Flows (C1) > Flow: Nexus.remove_rift -> Gate Drain -> Mark Under Locks -> Unlocked Teardown |
-| 12740-12751 | 3 | Method-Level Call Flows (C1) > Flow: Codegen Room Init -> Attach Internal Engine |
-| 12752-12787 | 3 | Method-Level Call Flows (C1) > Flow: Frame ACL Family Revision -> Viewer Refresh |
-| 12788-12807 | 3 | Method-Level Call Flows (C1) > Flow: FrameDescriptorManager Passive Publication |
-| 12808-12826 | 3 | Method-Level Call Flows (C1) > Flow: RiftSpace Workstation Bind -> Target -> Call |
-| 12827-12847 | 3 | Method-Level Call Flows (C1) > Flow: RiftSpace Command Surface -> Runtime Operation |
-| 12848-12867 | 3 | Method-Level Call Flows (C1) > Flow: Codegen Command -> Engine Delegation -> Memory Emission |
-| 12868-12907 | 3 | Method-Level Call Flows (C1) > Flow: Bind Spell -> SpellIndex and SpellSystemStates |
-| 12908-12928 | 3 | Method-Level Call Flows (C1) > Flow: Scan Module -> Bind Each Declared Object Once |
-| 12929-12962 | 3 | Method-Level Call Flows (C1) > Flow: Conjure -> Phases -> Conduit |
-| 12963-12979 | 3 | Method-Level Call Flows (C1) > Flow: Conduit.meld -> Meld -> CreationContext -> Creations |
-| 12980-12992 | 3 | Method-Level Call Flows (C1) > Flow: Override Meld -> Key-Set Plan |
-| 12993-13011 | 3 | Method-Level Call Flows (C1) > Flow: Managed Lease -> Release |
-| 13012-13027 | 3 | Method-Level Call Flows (C1) > Flow: Conduit.has_live_creation -> Meld Probe |
-| 13028-13050 | 3 | Method-Level Call Flows (C1) > Flow: SpellMap Default Resolution (Phase 3) |
-| 13051-13063 | 3 | Method-Level Call Flows (C1) > Flow: Collection DI (list[FrameType]) |
-| 13064-13105 | 3 | Method-Level Call Flows (C1) > Flow: Unresolved Input (Phase 3 -> Meld) |
-| 13106-13152 | 3 | Method-Level Call Flows (C1) > Flow: Meld-Time Validation Gate |
-| 13153-13169 | 3 | Method-Level Call Flows (C1) > Flow: Create Lesser Conduit |
-| 13170-13182 | 3 | Method-Level Call Flows (C1) > Flow: Upgrade Lesser Conduit -> Normal |
-| 13183-13189 | 3 | Method-Level Call Flows (C1) > Flow: Link Conduits (Dynamic) |
-| 13190-13195 | 3 | Method-Level Call Flows (C1) > Flow: Sever Conduit Link (Dynamic) |
-| 13196-13206 | 3 | Method-Level Call Flows (C1) > Flow: Change-Control Revalidation |
-| 13207-13245 | 3 | Method-Level Call Flows (C1) > Flow: Transfer Spell Ownership (Dynamic) |
-| 13246-13259 | 3 | Method-Level Call Flows (C1) > Flow: Conduit.get_spell_by_spell_id -> Owner Book (Exact) |
-| 13260-13322 | 3 | Method-Level Call Flows (C1) > Flow: Conduit.notch_spell -> Target Check -> Spellbook._apply_notch |
-| 13323-13345 | 3 | Method-Level Call Flows (C1) > Flow: Conduit Index Moves by spell_id -> Spellbook Seams |
-| 13346-13386 | 3 | Method-Level Call Flows (C1) > Flow: Conduit.cleanup_spell -> Contracts Released -> Spellbook._dispose_spell |
-| 13387-13435 | 3 | Method-Level Call Flows (C1) > Flow: Incident Producer -> IncidentManager -> Lineage Settled -> Resolved |
-| 13436-13467 | 3 | Method-Level Call Flows (C1) > Flow: devops_validate_pending -> RiftDevOpsSystem -> Meld Full Checks -> Incidents Settled |
-| 13468-13486 | 3 | Method-Level Call Flows (C1) > Flow: Root Transaction End -> ChangeRecord |
-| 13487-13511 | 3 | Method-Level Call Flows (C1) > Flow: Root Conduit.cleanup -> Gates Closed and Drained -> Book Releases Index Gates |
-| 13512-13521 | 3 | Method-Level Call Flows (C1) > Flow: SpellSpace Scoped Meld |
-| 13522-13531 | 3 | Method-Level Call Flows (C1) > Flow: SpellExaminer.create_profile -> General/Detailed Profile |
-| 13532-16102 | 2 | C1 Code Map (Core) |
-| 14960-16102 | 3 | C1 Code Map (Core) > Full Package Inventory (exhaustive, retained) |
-| 16103-16551 | 2 | Promoted Patch Detail (re-absorbed 2026-08-02) |
-| 16109-16228 | 3 | Promoted Patch Detail (re-absorbed 2026-08-02) > Crystallizer Persistence & Restore (promoted from patch restore_engine_2026_07_07 + successor lanes, 2026-07-07) |
-| 16229-16331 | 3 | Promoted Patch Detail (re-absorbed 2026-08-02) > Subsystem Decomposition (promoted from patch crystallizer_decomposition_2026_07_09, 2026-07-10) |
-| 16332-16482 | 3 | Promoted Patch Detail (re-absorbed 2026-08-02) > V3 Horizon Iteration (promoted 2026-07-12 from six patch dirs: aether_lazy_frames_and_load_gate_2026_07_11, crystallizer_v3_horizon_2026_07_11, crystallizer_s2_user_source_retention_2026_07_11, crystallizer_s3_impact_engine_2026_07_11, crystallizer_external_mesh_2026_07_12, mr_restore_build_stage_2026_07_11) |
-| 16483-16551 | 3 | Promoted Patch Detail (re-absorbed 2026-08-02) > Three-Lane Tail (promoted 2026-07-11 from patch dirs public_cloud_seams_2026_07_12, source_drift_preflight_2026_07_12, spell_index_graft_2026_07_12; owner-directed finish) |
-| 16552-16734 | 2 | Diagrams |
-| 16553-16571 | 3 | Diagrams > Direct Resolution Admission |
-| 16572-16594 | 3 | Diagrams > Required-Input Compiler Flow |
-| 16595-16628 | 3 | Diagrams > Unresolved Input Flow |
-| 16629-16649 | 3 | Diagrams > Override Key-Set Plan Flow |
-| 16650-16668 | 3 | Diagrams > Mermaid: Conduit Upgrade |
-| 16669-16684 | 3 | Diagrams > Mermaid: Conjure Pipeline |
-| 16685-16702 | 3 | Diagrams > Mermaid: Meld Runtime |
-| 16703-16717 | 3 | Diagrams > Mermaid: Managed Pools |
-| 16718-16734 | 3 | Diagrams > Mermaid: Ownership Transfer |
-| 16735-17099 | 2 | Information Sources |
+| 3704-4428 | 3 | C3 Components Catalog > Component: AR Runtime Surface (Nexus, Rift, RiftSpace) |
+| 4429-4619 | 3 | C3 Components Catalog > Component: Codegen Internal Engine |
+| 4620-4834 | 3 | C3 Components Catalog > Component: Nexus Descriptor And ACL Managers |
+| 4835-5165 | 3 | C3 Components Catalog > Component: RiftSpace Workstation And Command Surface |
+| 5166-5812 | 3 | C3 Components Catalog > Component: Conduit Runtime (Normal and Lesser) |
+| 5813-6218 | 3 | C3 Components Catalog > Component: ConduitWard and Contracts |
+| 6219-6598 | 3 | C3 Components Catalog > Component: Creations and SpellSpace |
+| 6599-6769 | 3 | C3 Components Catalog > Component: Managed Spell Pools (ManagedSpellQuantity, ReleaseManagedSpell, ManagedSpellLease) |
+| 6770-7495 | 3 | C3 Components Catalog > Component: Meld Resolution Runtime |
+| 7496-8346 | 3 | C3 Components Catalog > Component: SpellCompiler and Validation Pipeline |
+| 8347-8627 | 3 | C3 Components Catalog > Component: DevOps Control Plane |
+| 8628-8830 | 3 | C3 Components Catalog > Component: Transaction Admission Plane (Scope Acquisition) |
+| 8831-8942 | 3 | C3 Components Catalog > Component: DevOps Information Strategies |
+| 8943-9425 | 3 | C3 Components Catalog > Component: Aetheric Mediator Plane (WIRED - FRAME_CREATE, CHECKPOINT_LOAD AND FORMATION_LOAD LIVE) |
+| 9426-9571 | 3 | C3 Components Catalog > Component: Logging and Initialization Helpers |
+| 9572-9697 | 3 | C3 Components Catalog > Component: Spell Examination Profiles |
+| 9698-9771 | 3 | C3 Components Catalog > Component: PhaseScheduler and UnitOfWork Orchestration |
+| 9772-9807 | 3 | C3 Components Catalog > Component: Enum Names and Recorded Terminal Intent |
+| 9808-9904 | 3 | C3 Components Catalog > Component: String Enum Value and Persistence Compatibility |
+| 9905-9952 | 3 | C3 Components Catalog > Component: Storage Folders |
+| 9953-12505 | 2 | C2 Subcomponents Catalog |
+| 9974-9986 | 3 | C2 Subcomponents Catalog > Subcomponent: Runtime Warning Guardrails |
+| 9987-10053 | 3 | C2 Subcomponents Catalog > Subcomponent: Registration Refusal (Internal-Bind Manifest) |
+| 10054-10072 | 3 | C2 Subcomponents Catalog > Subcomponent: Packaged Hardcopy Document Modules |
+| 10073-10092 | 3 | C2 Subcomponents Catalog > Subcomponent: ProtocolCrafter Utility |
+| 10093-10123 | 3 | C2 Subcomponents Catalog > Subcomponent: Aether Root Configuration Assembly |
+| 10124-10192 | 3 | C2 Subcomponents Catalog > Subcomponent: Scan-Bind Module Scanner |
+| 10193-10209 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Configuration Initialization |
+| 10210-10230 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Conjure Pipeline |
+| 10231-10253 | 3 | C2 Subcomponents Catalog > Subcomponent: Spellbook Binding Pipeline |
+| 10254-10275 | 3 | C2 Subcomponents Catalog > Subcomponent: SpellIndex (Spell Index / Categorization) |
+| 10276-10424 | 3 | C2 Subcomponents Catalog > Subcomponent: SpellIndex Mutation Surface |
+| 10425-10440 | 3 | C2 Subcomponents Catalog > Subcomponent: Parameter DI Shape Classification |
+| 10441-10491 | 3 | C2 Subcomponents Catalog > Subcomponent: Requirements Extraction (Phase 1) |
+| 10492-10520 | 3 | C2 Subcomponents Catalog > Subcomponent: SpellMap Descriptor |
+| 10521-10539 | 3 | C2 Subcomponents Catalog > Subcomponent: SpellContract Descriptor |
+| 10540-10552 | 3 | C2 Subcomponents Catalog > Subcomponent: SpellbookConfiguration Freeze and Validation |
+| 10553-10565 | 3 | C2 Subcomponents Catalog > Subcomponent: PhaseScheduler Pipeline |
+| 10566-10589 | 3 | C2 Subcomponents Catalog > Subcomponent: SpellCompiler Phase Artifacts |
+| 10590-10662 | 3 | C2 Subcomponents Catalog > Subcomponent: Spell Validation Strategies |
+| 10663-10697 | 3 | C2 Subcomponents Catalog > Subcomponent: System Validation (Phase 6) |
+| 10698-10731 | 3 | C2 Subcomponents Catalog > Subcomponent: Change-Control Revalidation Wiring |
+| 10732-10762 | 3 | C2 Subcomponents Catalog > Subcomponent: Aether Frame Registry |
+| 10763-10789 | 3 | C2 Subcomponents Catalog > Subcomponent: Aether Conduit Lookups |
+| 10790-10802 | 3 | C2 Subcomponents Catalog > Subcomponent: Conduit Normal Initialization |
+| 10803-10820 | 3 | C2 Subcomponents Catalog > Subcomponent: Lesser Conduit Creation |
+| 10821-10843 | 3 | C2 Subcomponents Catalog > Subcomponent: Conduit Upgrade to Normal |
+| 10844-10859 | 3 | C2 Subcomponents Catalog > Subcomponent: Conduit Link and Sever |
+| 10860-10882 | 3 | C2 Subcomponents Catalog > Subcomponent: Conduit Hook Wiring |
+| 10883-10909 | 3 | C2 Subcomponents Catalog > Subcomponent: ConduitWard Contract Graph |
+| 10910-10924 | 3 | C2 Subcomponents Catalog > Subcomponent: ConduitWard Conversion |
+| 10925-11099 | 3 | C2 Subcomponents Catalog > Subcomponent: Ownership Transfer |
+| 11100-11192 | 3 | C2 Subcomponents Catalog > Subcomponent: ConduitCluster Auto-Sharing |
+| 11193-11225 | 3 | C2 Subcomponents Catalog > Subcomponent: ConduitCloud Registry |
+| 11226-11245 | 3 | C2 Subcomponents Catalog > Subcomponent: Crystallizer Root |
+| 11246-11281 | 3 | C2 Subcomponents Catalog > Subcomponent: SpellCrystal Manifest |
+| 11282-11305 | 3 | C2 Subcomponents Catalog > Subcomponent: SyntheticModule Runtime |
+| 11306-11425 | 3 | C2 Subcomponents Catalog > Subcomponent: MutationResearch Root (ResearchSet Registry) |
+| 11426-11618 | 3 | C2 Subcomponents Catalog > Subcomponent: MutationResearch ResearchSet Package |
+| 11619-11633 | 3 | C2 Subcomponents Catalog > Subcomponent: MutationResearch Configuration |
+| 11634-11648 | 3 | C2 Subcomponents Catalog > Subcomponent: MutationResearch Configuration Builder |
+| 11649-11665 | 3 | C2 Subcomponents Catalog > Subcomponent: Meld Execution Flow |
+| 11666-11700 | 3 | C2 Subcomponents Catalog > Subcomponent: Meld Runtime Gating |
+| 11701-11726 | 3 | C2 Subcomponents Catalog > Subcomponent: Creations Disposal Pipeline |
+| 11727-11750 | 3 | C2 Subcomponents Catalog > Subcomponent: SpellSpace Scope Gate |
+| 11751-11795 | 3 | C2 Subcomponents Catalog > Subcomponent: SpellSpace Thread State |
+| 11796-11949 | 3 | C2 Subcomponents Catalog > Subcomponent: SpellSystemStates Registry |
+| 11950-11978 | 3 | C2 Subcomponents Catalog > Subcomponent: Conduit Resolution State |
+| 11979-11993 | 3 | C2 Subcomponents Catalog > Subcomponent: ChangeControl Dirty Roots |
+| 11994-12012 | 3 | C2 Subcomponents Catalog > Subcomponent: Change-Control Revalidation |
+| 12013-12030 | 3 | C2 Subcomponents Catalog > Subcomponent: Transaction Strategy Registry |
+| 12031-12060 | 3 | C2 Subcomponents Catalog > Subcomponent: Transaction Strategy Families |
+| 12061-12073 | 3 | C2 Subcomponents Catalog > Subcomponent: SafeLogger Adapter |
+| 12074-12090 | 3 | C2 Subcomponents Catalog > Subcomponent: AetherUtilitySystem Provider Host |
+| 12091-12126 | 3 | C2 Subcomponents Catalog > Subcomponent: Nexus Frame Registry and Access Policy |
+| 12127-12150 | 3 | C2 Subcomponents Catalog > Subcomponent: NexusFrameBuilder Authored Frame Surface |
+| 12151-12166 | 3 | C2 Subcomponents Catalog > Subcomponent: Frame Descriptor Publication Manager |
+| 12167-12184 | 3 | C2 Subcomponents Catalog > Subcomponent: Frame ACL Manager |
+| 12185-12214 | 3 | C2 Subcomponents Catalog > Subcomponent: Frame ACL Builder Surface |
+| 12215-12264 | 3 | C2 Subcomponents Catalog > Subcomponent: Rift Single Space And Event Seam |
+| 12265-12286 | 3 | C2 Subcomponents Catalog > Subcomponent: RiftSpace Workstation |
+| 12287-12332 | 3 | C2 Subcomponents Catalog > Subcomponent: Rift-Backed Frame Viewer Surface |
+| 12333-12400 | 3 | C2 Subcomponents Catalog > Subcomponent: RiftSpace Command System |
+| 12401-12456 | 3 | C2 Subcomponents Catalog > Subcomponent: Rift DevOps System |
+| 12457-12488 | 3 | C2 Subcomponents Catalog > Subcomponent: CodegenSystem Internal Engine |
+| 12489-12505 | 3 | C2 Subcomponents Catalog > Subcomponent: SpellExaminer Profile Registry |
+| 12506-13535 | 2 | Method-Level Call Flows (C1) |
+| 12509-12522 | 3 | Method-Level Call Flows (C1) > Flow: Release Change to Cold Creation Cache |
+| 12523-12534 | 3 | Method-Level Call Flows (C1) > Flow: Named Lesser Discovery and Structural Replay |
+| 12535-12550 | 3 | Method-Level Call Flows (C1) > Flow: Aether Conduit Lookup by Name or Id |
+| 12551-12561 | 3 | Method-Level Call Flows (C1) > Flow: Aether Frame Lookup |
+| 12562-12588 | 3 | Method-Level Call Flows (C1) > Flow: Aether Frame Birth -> FRAME_CREATE Admission -> Locked Insert |
+| 12589-12610 | 3 | Method-Level Call Flows (C1) > Flow: Crystallizer Load Span -> Plane Claim -> LoadGate -> Replay -> Release |
+| 12611-12652 | 3 | Method-Level Call Flows (C1) > Flow: Aetheric Mediator Nested Begin -> NestedTransactionJoiner -> Claims Extended |
+| 12653-12666 | 3 | Method-Level Call Flows (C1) > Flow: Purge a Target's Retained Creations |
+| 12667-12674 | 3 | Method-Level Call Flows (C1) > Flow: Import -> Runtime Guardrails |
+| 12675-12682 | 3 | Method-Level Call Flows (C1) > Flow: Spellbook Init -> SpellbookConfiguration and Logging |
+| 12683-12693 | 3 | Method-Level Call Flows (C1) > Flow: Aether Boot -> Utility Host, Crystallizer, and Nexus |
+| 12694-12706 | 3 | Method-Level Call Flows (C1) > Flow: Nexus.create_rift -> Frame Policy -> Rift Registration |
+| 12707-12743 | 3 | Method-Level Call Flows (C1) > Flow: Nexus.remove_rift -> Gate Drain -> Mark Under Locks -> Unlocked Teardown |
+| 12744-12755 | 3 | Method-Level Call Flows (C1) > Flow: Codegen Room Init -> Attach Internal Engine |
+| 12756-12791 | 3 | Method-Level Call Flows (C1) > Flow: Frame ACL Family Revision -> Viewer Refresh |
+| 12792-12811 | 3 | Method-Level Call Flows (C1) > Flow: FrameDescriptorManager Passive Publication |
+| 12812-12830 | 3 | Method-Level Call Flows (C1) > Flow: RiftSpace Workstation Bind -> Target -> Call |
+| 12831-12851 | 3 | Method-Level Call Flows (C1) > Flow: RiftSpace Command Surface -> Runtime Operation |
+| 12852-12871 | 3 | Method-Level Call Flows (C1) > Flow: Codegen Command -> Engine Delegation -> Memory Emission |
+| 12872-12911 | 3 | Method-Level Call Flows (C1) > Flow: Bind Spell -> SpellIndex and SpellSystemStates |
+| 12912-12932 | 3 | Method-Level Call Flows (C1) > Flow: Scan Module -> Bind Each Declared Object Once |
+| 12933-12966 | 3 | Method-Level Call Flows (C1) > Flow: Conjure -> Phases -> Conduit |
+| 12967-12983 | 3 | Method-Level Call Flows (C1) > Flow: Conduit.meld -> Meld -> CreationContext -> Creations |
+| 12984-12996 | 3 | Method-Level Call Flows (C1) > Flow: Override Meld -> Key-Set Plan |
+| 12997-13015 | 3 | Method-Level Call Flows (C1) > Flow: Managed Lease -> Release |
+| 13016-13031 | 3 | Method-Level Call Flows (C1) > Flow: Conduit.has_live_creation -> Meld Probe |
+| 13032-13054 | 3 | Method-Level Call Flows (C1) > Flow: SpellMap Default Resolution (Phase 3) |
+| 13055-13067 | 3 | Method-Level Call Flows (C1) > Flow: Collection DI (list[FrameType]) |
+| 13068-13109 | 3 | Method-Level Call Flows (C1) > Flow: Unresolved Input (Phase 3 -> Meld) |
+| 13110-13156 | 3 | Method-Level Call Flows (C1) > Flow: Meld-Time Validation Gate |
+| 13157-13173 | 3 | Method-Level Call Flows (C1) > Flow: Create Lesser Conduit |
+| 13174-13186 | 3 | Method-Level Call Flows (C1) > Flow: Upgrade Lesser Conduit -> Normal |
+| 13187-13193 | 3 | Method-Level Call Flows (C1) > Flow: Link Conduits (Dynamic) |
+| 13194-13199 | 3 | Method-Level Call Flows (C1) > Flow: Sever Conduit Link (Dynamic) |
+| 13200-13210 | 3 | Method-Level Call Flows (C1) > Flow: Change-Control Revalidation |
+| 13211-13249 | 3 | Method-Level Call Flows (C1) > Flow: Transfer Spell Ownership (Dynamic) |
+| 13250-13263 | 3 | Method-Level Call Flows (C1) > Flow: Conduit.get_spell_by_spell_id -> Owner Book (Exact) |
+| 13264-13326 | 3 | Method-Level Call Flows (C1) > Flow: Conduit.notch_spell -> Target Check -> Spellbook._apply_notch |
+| 13327-13349 | 3 | Method-Level Call Flows (C1) > Flow: Conduit Index Moves by spell_id -> Spellbook Seams |
+| 13350-13390 | 3 | Method-Level Call Flows (C1) > Flow: Conduit.cleanup_spell -> Contracts Released -> Spellbook._dispose_spell |
+| 13391-13439 | 3 | Method-Level Call Flows (C1) > Flow: Incident Producer -> IncidentManager -> Lineage Settled -> Resolved |
+| 13440-13471 | 3 | Method-Level Call Flows (C1) > Flow: devops_validate_pending -> RiftDevOpsSystem -> Meld Full Checks -> Incidents Settled |
+| 13472-13490 | 3 | Method-Level Call Flows (C1) > Flow: Root Transaction End -> ChangeRecord |
+| 13491-13515 | 3 | Method-Level Call Flows (C1) > Flow: Root Conduit.cleanup -> Gates Closed and Drained -> Book Releases Index Gates |
+| 13516-13525 | 3 | Method-Level Call Flows (C1) > Flow: SpellSpace Scoped Meld |
+| 13526-13535 | 3 | Method-Level Call Flows (C1) > Flow: SpellExaminer.create_profile -> General/Detailed Profile |
+| 13536-16106 | 2 | C1 Code Map (Core) |
+| 14964-16106 | 3 | C1 Code Map (Core) > Full Package Inventory (exhaustive, retained) |
+| 16107-16561 | 2 | Promoted Patch Detail (re-absorbed 2026-08-02) |
+| 16113-16232 | 3 | Promoted Patch Detail (re-absorbed 2026-08-02) > Crystallizer Persistence & Restore (promoted from patch restore_engine_2026_07_07 + successor lanes, 2026-07-07) |
+| 16233-16335 | 3 | Promoted Patch Detail (re-absorbed 2026-08-02) > Subsystem Decomposition (promoted from patch crystallizer_decomposition_2026_07_09, 2026-07-10) |
+| 16336-16486 | 3 | Promoted Patch Detail (re-absorbed 2026-08-02) > V3 Horizon Iteration (promoted 2026-07-12 from six patch dirs: aether_lazy_frames_and_load_gate_2026_07_11, crystallizer_v3_horizon_2026_07_11, crystallizer_s2_user_source_retention_2026_07_11, crystallizer_s3_impact_engine_2026_07_11, crystallizer_external_mesh_2026_07_12, mr_restore_build_stage_2026_07_11) |
+| 16487-16561 | 3 | Promoted Patch Detail (re-absorbed 2026-08-02) > Three-Lane Tail (promoted 2026-07-11 from patch dirs public_cloud_seams_2026_07_12, source_drift_preflight_2026_07_12, spell_index_graft_2026_07_12; owner-directed finish) |
+| 16562-16744 | 2 | Diagrams |
+| 16563-16581 | 3 | Diagrams > Direct Resolution Admission |
+| 16582-16604 | 3 | Diagrams > Required-Input Compiler Flow |
+| 16605-16638 | 3 | Diagrams > Unresolved Input Flow |
+| 16639-16659 | 3 | Diagrams > Override Key-Set Plan Flow |
+| 16660-16678 | 3 | Diagrams > Mermaid: Conduit Upgrade |
+| 16679-16694 | 3 | Diagrams > Mermaid: Conjure Pipeline |
+| 16695-16712 | 3 | Diagrams > Mermaid: Meld Runtime |
+| 16713-16727 | 3 | Diagrams > Mermaid: Managed Pools |
+| 16728-16744 | 3 | Diagrams > Mermaid: Ownership Transfer |
+| 16745-17109 | 2 | Information Sources |

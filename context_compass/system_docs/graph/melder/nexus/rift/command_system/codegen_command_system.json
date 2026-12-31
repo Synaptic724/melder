@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/rift/command_system/codegen_command_system.py",
- "source_sha256": "aaec2d55a2a78e6f675fce0bb2d87d52b9002348852e2edef1f79a484e411930",
+ "source_sha256": "7645a53968f9a3689664b7802d72bc0ce8294574cf3317f3d1e4a109691ae823",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.rift.command_system.codegen_command_system": {
@@ -19,7 +19,7 @@
    "label": "CodegenCommandSystem",
    "kind": "class",
    "file": "src/melder/nexus/rift/command_system/codegen_command_system.py",
-   "lineno": 27,
+   "lineno": 29,
    "bases": [
     "CommandSystem"
    ],
@@ -79,11 +79,11 @@
     "validate_codegen"
    ],
    "shape": {
-    "method_count": 59,
+    "method_count": 61,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "8662b65c24ffd68bdc209ffa9f5a18ebb31c62dfe2b64d8ef89b1cd08f0ec107",
+   "span_sha256": "4a829726fb629f7de94210f6c6822401f13ec07e4c0334cdb5f3fc5f16a9dcdf",
    "role": "Codegen-room command facade over the internal engine.",
    "responsibilities": [
     "preserves the selected runtime-helper subset for codegen rooms",
@@ -103,7 +103,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "8662b65c24ffd68bdc209ffa9f5a18ebb31c62dfe2b64d8ef89b1cd08f0ec107"
+   "semantics_authored_against": "4a829726fb629f7de94210f6c6822401f13ec07e4c0334cdb5f3fc5f16a9dcdf"
   }
  },
  "edges_out": [
@@ -144,13 +144,19 @@
  "imports": {
   "hashlib": "hashlib",
   "importlib": "importlib",
+  "re": "re",
   "sys": "sys",
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
+  "Any": "typing.Any",
   "Dict": "typing.Dict",
+  "Iterable": "typing.Iterable",
   "List": "typing.List",
   "Optional": "typing.Optional",
+  "Set": "typing.Set",
   "Tuple": "typing.Tuple",
+  "cast": "typing.cast",
   "CommandSystem": "melder.nexus.rift.command_system.command_system.CommandSystem",
+  "MutationResearch": "melder.mutation_research.mutation_research.MutationResearch",
   "CodegenSystem": "melder.nexus.rift.codegen_system.codegen_system.CodegenSystem",
   "CodegenTransactionContext": "melder.nexus.rift.codegen_system.codegen_transaction_context.CodegenTransactionContext",
   "CodegenExecutionResult": "melder.nexus.rift.codegen_system.execution.codegen_execution_result.CodegenExecutionResult",

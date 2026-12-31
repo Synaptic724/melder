@@ -2262,6 +2262,21 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: Room Research Reach And Recorded Path Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover 0.2.8410.
+Protects (the counts are the tests that the runner collects):
+- `tests/component/melder/aether/test_rift_component_room_research_linked_worlds.py`
+  (95): research only in linked worlds.
+- `tests/unit/melder/crystallizer/crystal_analysis/test_recorded_path_rule.py`
+  (33): which recorded paths are opened.
+Key Files (C1):
+- `tests/component/melder/aether/test_rift_component_room_research_linked_worlds.py`
+- `tests/unit/melder/crystallizer/crystal_analysis/test_recorded_path_rule.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:

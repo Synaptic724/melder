@@ -583,10 +583,10 @@ External interfaces are Python APIs:
   `end_transaction("bind")` does, so it can raise SpellbookValidationError for a broken late bind. The frame's change
   records (`ChangeRecord`, Sequence: Change Records) have no public reader yet.
   EVIDENCE:
-  - src/melder/nexus/rift/command_system/command_system.py:1289-1419 (`devops_list_incidents`,
-    `devops_validate_pending`) and src/melder/nexus/rift/command_system/command_system.py:153-157 (the DevOps name
-    group; two groups at 0.2.8338); src/melder/nexus/rift/command_system/capability_command_system.py:1674-1697 and
-    src/melder/nexus/rift/command_system/codegen_command_system.py:2192-2218 (each room's list)
+  - src/melder/nexus/rift/command_system/command_system.py:1298-1428 (`devops_list_incidents`,
+    `devops_validate_pending`) and src/melder/nexus/rift/command_system/command_system.py:162-166 (the DevOps name
+    group; two groups at 0.2.8338); src/melder/nexus/rift/command_system/capability_command_system.py:1726-1749 and
+    src/melder/nexus/rift/command_system/codegen_command_system.py:2335-2361 (each room's list)
   - src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:174-334 (`list_incidents`,
     `validate_pending` and their argument checks)
   - src/melder/aether/conduit/conduit.py:8375-8422 (`_list_incidents`) and
@@ -1630,7 +1630,7 @@ records none, and conjure opens none in either mode: it still raises for a broke
    - src/melder/aether/spellbook/spellbook.py:7452-7661 (the Spellbook's producers' protocol),
      src/melder/aether/conduit/conduit.py:7713-7797 and :8265-8373 (P7) and
      src/melder/aether/conduit/conduit.py:8375-8422 (`_list_incidents`)
-   - src/melder/nexus/rift/command_system/command_system.py:1289-1349 (`devops_list_incidents`),
+   - src/melder/nexus/rift/command_system/command_system.py:1298-1358 (`devops_list_incidents`),
      src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:174-212 (`RiftDevOpsSystem.list_incidents`)
      and src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:260-294 (`_incident_status_of`)
    - `tests/component/melder/aether/conduit/test_conduit_component_validate_pending.py`
@@ -1712,7 +1712,7 @@ not list the command (nor, at 0.2.8338, did the capability room).
    propagates at once, after its ticket is released, leaving the rest pending. The call returns the passed spell
    ids, runs no transaction and writes no change record. The batch error's first line is "devops_validate_pending:
    <n> of <m> pending spells failed their full check; ..." (Failure Modes and Error Paths).
-   EVIDENCE: src/melder/nexus/rift/command_system/command_system.py:1351-1419 (`devops_validate_pending`),
+   EVIDENCE: src/melder/nexus/rift/command_system/command_system.py:1360-1428 (`devops_validate_pending`),
    src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:214-257 (`validate_pending`),
    src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:297-334 (`_check_pending_spell_ids`),
    src/melder/aether/conduit/conduit.py:8424-8571 (`_validate_pending`, `_pending_validation_targets`) and
@@ -2813,11 +2813,11 @@ each entry in `src_components.md`; this list is the set that crosses components.
   "suppressed"]]` is an enum, `spell_ids: Optional[List[str]]` an array of strings, and `conduit_id` the one required
   property.
   EVIDENCE:
-  - `src/melder/nexus/rift/command_system/command_system.py:153-157` (the name group), `:209-238` (`cleanup`),
-    `:264-315` (`attach_devops_system`, `_require_devops_system`), `:1289-1419` (`devops_list_incidents`,
+  - `src/melder/nexus/rift/command_system/command_system.py:162-166` (the name group), `:218-247` (`cleanup`),
+    `:273-324` (`attach_devops_system`, `_require_devops_system`), `:1298-1428` (`devops_list_incidents`,
     `devops_validate_pending`)
-  - `src/melder/nexus/rift/command_system/capability_command_system.py:1674-1697`,
-    `src/melder/nexus/rift/command_system/codegen_command_system.py:2192-2218` and
+  - `src/melder/nexus/rift/command_system/capability_command_system.py:1726-1749`,
+    `src/melder/nexus/rift/command_system/codegen_command_system.py:2335-2361` and
     `src/melder/nexus/rift/command_system/static_command_system.py:771-791` (the three lists)
   - `src/melder/nexus/rift/rift_space/capability_rift_space.py:129-133`, `:135-154` and
     `src/melder/nexus/rift/rift_space/codegen_rift_space.py:129-133`, `:171-188` (built, attached, cleaned)
@@ -2851,6 +2851,13 @@ each entry in `src_components.md`; this list is the set that crosses components.
   is refused, naming the part, when its Book lacks one, unless the object is stored already or the parameter is passed
   by name; a blocked part refuses the borrow. The structure is still rechecked in the owner's Book. Details:
   src_components, ConduitWard and Contracts and Meld Resolution Runtime.
+
+### A room's research stays in its worlds, and record paths in the source roots
+
+- Since 0.2.8410 a room's research commands answer only for versions that a linked world holds. Checking or loading a
+  saved record opens a recorded path only under the program's `user_source_root_paths` (or the working directory): a
+  record is data from elsewhere, and on Windows even asking whether a share's path exists contacts that host. Details:
+  src_components, the room command systems and the Crystallizer's drift checks.
 
 ### A cluster carries every change, by index or by spell id
 
@@ -4446,7 +4453,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   - `src/melder/nexus/rift/rift.py:79-126` (the class Threading), `:1453-1479` (`_entered_door`)
   - `src/melder/nexus/nexus.py:319-487` (`cleanup`, `_drain_rift_gates_before_cleanup`), `:1372-1591`
     (`remove_rift`, `_drain_rift_gate_for_removal`)
-  - `src/melder/nexus/rift/command_system/command_system.py:1644-1778` (`_entered_command_action`,
+  - `src/melder/nexus/rift/command_system/command_system.py:1653-1787` (`_entered_command_action`,
     `_begin_command_action`, `_finish_command_action`)
   - `src/melder/nexus/rift/frame_viewer/frame_viewer.py:6671-6718` (`_entered_view_action`)
   - `src/melder/nexus/rift/rift_space/workstation.py:763-793` (`_entered_door`)
@@ -4601,8 +4608,8 @@ each entry in `src_components.md`; this list is the set that crosses components.
   "Command access to conduit '<id>' is disabled in frame '<frame>'.", a frame closed to commands ValueError "Command
   access is disabled for frame '<frame>'.", and an id not live in the frame ValueError "Conduit id '<id>' was not found
   in frame '<frame>'."; a cleaned DevOps system raises RuntimeError "RiftDevOpsSystem has already been cleaned. ".
-  EVIDENCE: src/melder/nexus/rift/command_system/command_system.py:296-371 (`_require_devops_system`,
-  `_get_conduit_by_id_locked`), src/melder/nexus/rift/command_system/command_system.py:1925-1977 (the frame and
+  EVIDENCE: src/melder/nexus/rift/command_system/command_system.py:305-380 (`_require_devops_system`,
+  `_get_conduit_by_id_locked`), src/melder/nexus/rift/command_system/command_system.py:1934-1986 (the frame and
   conduit ACL checks) and `tests/unit/melder/aether/test_command_system_devops_commands.py`.
 - A Book that binds an object another Book of its uniqueness scope already holds - in the same frame, or in any frame
   under process-wide unique spell ids - is refused at that bind, conjured or not (0.2.8327): `bind` and

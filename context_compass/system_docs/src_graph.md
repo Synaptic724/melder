@@ -208,7 +208,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `1ba39464ff283d5582f17e43ee22260da88c8d91bd294b9032a56f93eb97bfe1`
+- source_sha256: `c62e0eb44685aaeb079624960ecff1186c6af4f6ae1ec8e80714006062656717`
 - nodes: 1
 
 ### Nodes
@@ -297,7 +297,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `d4a21e85b6e7d69b86290653735cce8c2a5506f958b2bc12e30f3adc98642f4b`
+- source_sha256: `6ea10753133f7fe49880a0298ef15101738e3cfb8919638de32fd306c57059b0`
 - nodes: 1
 
 ### Nodes
@@ -376,7 +376,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `58cbdfd4f6ebf7b5f69a24ac996421e7e28232fe52afe18808b037a29a1fe7ab`
+- source_sha256: `827cfe6bdbf09abc9646c151da66e88db8da784b4b35e3e875b2a3db0f495f39`
 - nodes: 1
 
 ### Nodes
@@ -454,7 +454,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `3c766a38a4c529ea454ea2242a9db47f621e2a61b578f88a111b8008e123f181`
+- source_sha256: `1f809363b9d4a06fe101b949f59d4bb272d07b6ea1109ff55e029a3f92d382d8`
 - nodes: 1
 
 ### Nodes
@@ -471,7 +471,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `4eef236c480b69b9e82e8b351937b2b9263ea8560b4ee62e3c9e2c4fac0a2a65`
+- source_sha256: `e15908c985d396736e4b91bda20c64a09372ad735070dcf469064cb98f4e210e`
 - nodes: 1
 
 ### Nodes
@@ -488,7 +488,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `5cb445a330a1e1ac0dafba5f5d8ec4aa32a5fc66aededd194139aa62971ee25f`
+- source_sha256: `669eff3b2d9c9d20000b2e912b969d8f737ff467ab34eb00ab1066e94ad495c9`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `14b8919d8eca4b71f7f7122b453b6e3791fb8c6eccb1f888f5614661c851a784`
+- source_sha256: `7a7a9fa2cd496224cc41e9e42c5c1737fce4c21d46dbe41a4e67735f5ec3320a`
 - nodes: 1
 
 ### Nodes
@@ -525,7 +525,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `e18c1973a3bdffe5fd601244432bd7a9a30f6eec19d3954dd6508b5e1cc002fb`
+- source_sha256: `54e1cae07e4a92a6527da7e689fe79d824a08f9933688f2e723c9ba38e0a5430`
 - nodes: 1
 
 ### Nodes
@@ -542,7 +542,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `f7c7d8f7d45da7a3a458d2699dfd1498730f8ae3a5591a5d48f0e523491117b2`
+- source_sha256: `e7537b7a73a9320f729bd454192709133c971b5596f604f1d362428919b9a3af`
 - nodes: 1
 
 ### Nodes
@@ -17815,7 +17815,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_analysis/impact_engine.py
 
-- source_sha256: `220021911255c3c0594ec52635429c7f20e58c9278f5097b90a156c925e0509d`
+- source_sha256: `29f9558afeb8beb9de9ad3abf0f877d715cc0501d43fbb2f1a1c841e1759bdb9`
 - nodes: 2
 
 ### Nodes
@@ -17829,7 +17829,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `ImpactEngine` (class)
 
 - id: `melder.crystallizer.crystal_analysis.impact_engine.ImpactEngine`
-- defined at: `src/melder/crystallizer/crystal_analysis/impact_engine.py:24`
+- defined at: `src/melder/crystallizer/crystal_analysis/impact_engine.py:27`
 - extends: `Cleanable`
 - role: Read-only blast-radius view over custody manifests (reverse import closure + source drift); affected spells are custody keys ('<id>@<frame>' under per-frame spell ids).
 - responsibilities:
@@ -18360,7 +18360,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_analysis/preflight/source_drift_strategy.py
 
-- source_sha256: `39f95053b7f31b2b31e8b7d48d3a0d674770faa152e4d079e89285b1b647df64`
+- source_sha256: `212fb45fb9e4b24f4956370d037bb26d32d772d0c45bf881c91d2a5e715ae396`
 - nodes: 2
 
 ### Nodes
@@ -18374,7 +18374,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `SourceDriftStrategy` (class)
 
 - id: `melder.crystallizer.crystal_analysis.preflight.source_drift_strategy.SourceDriftStrategy`
-- defined at: `src/melder/crystallizer/crystal_analysis/preflight/source_drift_strategy.py:13`
+- defined at: `src/melder/crystallizer/crystal_analysis/preflight/source_drift_strategy.py:16`
 - extends: `PersistenceAnalysisStrategy`
 - role: Preflight owning ALL disk-vs-seal comparison: every bind-time fingerprint against the live file at load.
 - responsibilities:
@@ -18468,6 +18468,44 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 | `melder.crystallizer.crystal_analysis.preflight.user_source_integrity_strategy.UserSourceIntegrityStrategy` | specializes | `melder.crystallizer.crystal_analysis.preflight.persistence_analysis_strategy.PersistenceAnalysisStrategy` | - | - | derived |
 
 <!-- END FILE: src/melder/crystallizer/crystal_analysis/preflight/user_source_integrity_strategy.py -->
+
+<!-- BEGIN FILE: src/melder/crystallizer/crystal_analysis/recorded_path_rule.py -->
+
+## src/melder/crystallizer/crystal_analysis/recorded_path_rule.py
+
+- source_sha256: `3ae5af7b8080206ae5d3d71a5c8a8e5378605a6a8385e47395bb52004822cb3f`
+- nodes: 2
+
+### Nodes
+
+#### `recorded_path_rule` (module)
+
+- id: `melder.crystallizer.crystal_analysis.recorded_path_rule`
+- defined at: `src/melder/crystallizer/crystal_analysis/recorded_path_rule.py:1`
+- role: Module holding RecordedPathRule (0.2.8410).
+- responsibilities:
+  - defines RecordedPathRule
+- phases: `init`
+
+#### `RecordedPathRule` (class)
+
+- id: `melder.crystallizer.crystal_analysis.recorded_path_rule.RecordedPathRule`
+- defined at: `src/melder/crystallizer/crystal_analysis/recorded_path_rule.py:8`
+- role: Which paths that a record names Melder may open: those under the program's user source roots.
+- responsibilities:
+  - judges a path by its text alone, so a refused path is never opened
+  - allows a network spelling only when a root is that share
+- owns_state: `the folded roots`
+- phases: `runtime`
+- public methods: `allows`, `is_network`, `of_this_process`
+
+### Edge candidates (1, unconfirmed)
+
+Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
+
+- `melder.crystallizer.crystal_analysis.recorded_path_rule.RecordedPathRule` creates `Aether`
+
+<!-- END FILE: src/melder/crystallizer/crystal_analysis/recorded_path_rule.py -->
 
 <!-- BEGIN FILE: src/melder/crystallizer/crystal_analysis/strategies/base_strategy.py -->
 
@@ -19120,7 +19158,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py
 
-- source_sha256: `e97de4390170ff5ec0a2c111dcc79537086f1e10d2f8b7981e73c95b21227cfe`
+- source_sha256: `b96542383ba0ddf9a95109ffd30d5b45858388226ed318491a122fd61dec0c70`
 - nodes: 1
 
 ### Nodes
@@ -25884,7 +25922,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/command_system/capability_command_system.py
 
-- source_sha256: `347f7810aa46c1d9c5671220709172ba47ae18c76f162c8d0deb627555ecd991`
+- source_sha256: `43388cb2d15dbbae47d43c59a17199097ed5439e436641991aae99c93f74b89a`
 - nodes: 2
 
 ### Nodes
@@ -25898,7 +25936,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `CapabilityCommandSystem` (class)
 
 - id: `melder.nexus.rift.command_system.capability_command_system.CapabilityCommandSystem`
-- defined at: `src/melder/nexus/rift/command_system/capability_command_system.py:6`
+- defined at: `src/melder/nexus/rift/command_system/capability_command_system.py:9`
 - extends: `CommandSystem`
 - role: Capability-room specialization of the shared command surface.
 - responsibilities:
@@ -25934,7 +25972,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/command_system/codegen_command_system.py
 
-- source_sha256: `aaec2d55a2a78e6f675fce0bb2d87d52b9002348852e2edef1f79a484e411930`
+- source_sha256: `7645a53968f9a3689664b7802d72bc0ce8294574cf3317f3d1e4a109691ae823`
 - nodes: 2
 
 ### Nodes
@@ -25948,7 +25986,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `CodegenCommandSystem` (class)
 
 - id: `melder.nexus.rift.command_system.codegen_command_system.CodegenCommandSystem`
-- defined at: `src/melder/nexus/rift/command_system/codegen_command_system.py:27`
+- defined at: `src/melder/nexus/rift/command_system/codegen_command_system.py:29`
 - extends: `CommandSystem`
 - role: Codegen-room command facade over the internal engine.
 - responsibilities:
@@ -26038,7 +26076,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/command_system/command_system.py
 
-- source_sha256: `5b942edac336f904bf5676d598e8a82d1f6063eaa8328242bb21d632777ad18a`
+- source_sha256: `5769df5100614faf16d2bf18805bd92315e031cf3c37aa066a89510e99851496`
 - nodes: 2
 
 ### Nodes
@@ -26052,7 +26090,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `CommandSystem` (class)
 
 - id: `melder.nexus.rift.command_system.command_system.CommandSystem`
-- defined at: `src/melder/nexus/rift/command_system/command_system.py:23`
+- defined at: `src/melder/nexus/rift/command_system/command_system.py:28`
 - extends: `Cleanable`
 - role: Room-local mediated command layer.
 - responsibilities:
@@ -26072,6 +26110,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - answers tool_definitions: one {name, description, input_schema} per listed command, outside any command action
   - serves devops_list_incidents and devops_validate_pending through the room's attached RiftDevOpsSystem (attach_devops_system, which refuses None; _require_devops_system raises RuntimeError in a room with none), resolving the conduit through _get_conduit_by_id_locked before the DevOps system or the conduit is asked; devops_validate_pending runs the checks after releasing the command lock, its RiftGate ticket held (GitHub #380, 0.2.8338)
   - keeps the DevOps name group the capability and codegen room lists compose, _DEVOPS_COMMAND_METHOD_NAMES (both commands, since 0.2.8339 in both rooms; at 0.2.8338 a second group, _DEVOPS_READ_COMMAND_METHOD_NAMES, gave the capability room the read alone), and drops its DevOps-system reference at cleanup without cleaning it
+  - answers research only for versions a linked world holds (_research_reach, 0.2.8410)
 - owns_state: `_id`, `_space`, `_workstation`
 - phases: `runtime`, `cleanup`
 - public methods: `attach_devops_system`, `cleanup`, `command_system_id`, `describe_command`, `describe_commands`, `describe_spells_in_conduit`, `devops_list_incidents`, `devops_validate_pending`, `execute_target_method`, `find_spell_id`, `find_spell_key`, `get_active_spellspace` (+14 more)

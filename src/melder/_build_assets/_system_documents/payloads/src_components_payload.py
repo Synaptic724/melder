@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 17099
-CONTENT_SHA256 = 'b6f0246541dc70fb9a749999b7445d9da2e9ef772f7edc56e6eb9bf5932bef0b'
+LINE_COUNT = 17109
+CONTENT_SHA256 = 'd8b5d193aa11c47ff752de09e5082a4b722068a01b22060b31b48ac84db33935'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -216,7 +216,7 @@ Each item must include:
     (`test_attach_through_create_frame_link_holds_a_removal_started_inside_it_until_it_finished`); the window stays
     for the untagged `_create_frame_link` and for a teardown that does not wait. Evidence:
     `src/melder/nexus/rift/rift.py:677-832`, `:419-449`; `src/melder/nexus/nexus.py:1497-1519`, `:3835-3893`,
-    `:3910-3950` (the ref counts); `src/melder/nexus/rift/command_system/command_system.py:1253-1269`.
+    `:3910-3950` (the ref counts); `src/melder/nexus/rift/command_system/command_system.py:1262-1278`.
   - R5's early window: a removal before Nexus builds a refresh's sets meets `refresh_runtime_projections`' unlocked
     reads of `_nexus` and `_id` - AttributeError once the cleanup ran, or ValueError "Rift with id '<id>' was not
     found." from `Nexus._get_required_rift` once only the registry phase ran - the same class as R2. The refresh is
@@ -259,15 +259,15 @@ Each item must include:
     probed). Evidence:
     `src/melder/nexus/rift/codegen_system/codegen_system.py:313-369`;
     `src/melder/nexus/rift/codegen_system/execution/codegen_executor.py:82-152`;
-    `src/melder/nexus/rift/command_system/codegen_command_system.py:822-1031`;
-    `src/melder/nexus/rift/command_system/capability_command_system.py:1026-1089`.
+    `src/melder/nexus/rift/command_system/codegen_command_system.py:826-1035`;
+    `src/melder/nexus/rift/command_system/capability_command_system.py:1031-1094`.
   - UNKNOWN, read from the code and not probed: `Nexus.cleanup` calls each registered Rift's `cleanup()` under the
     Nexus lock, and that teardown cleans the room, taking the command lock, which an attaching agent holds while
     `Rift.create_frame_link` reserves under the Nexus lock (`Nexus._reserve_target_frame`) - C3's shape with the
     Nexus lock in the Rift lock's place. The cleanup first drains every gate with no Nexus lock held (0.2.8301), and
     an attach holds a ticket through the `create_frame_link` door, so the attach finishes before the teardown; the
     shape needs an attach still inside past the drain deadline. Evidence: `src/melder/nexus/nexus.py:319-487`,
-    `:3835-3865`; `src/melder/nexus/rift/command_system/command_system.py:1253-1269`.
+    `:3835-3865`; `src/melder/nexus/rift/command_system/command_system.py:1262-1278`.
   Why it matters: a reader holding a frame link or a Rift sees an undocumented AttributeError (or a misleading
   ValueError, or empty metadata) instead of the cleaned RuntimeError, and a room's agents still take turns on the
   engine and the locked commands. Where to investigate: the evidence above, with a test per item that overtakes the
@@ -4358,6 +4358,10 @@ Key Files (C1):
     preview/synthesis/group-organization - they take or produce code or
     organize the record); static rooms carry none. Both rooms ADVERTISE
     their research family in `list_supported_command_methods`.
+    - Since 0.2.8410 the research commands of a capability or codegen room answer only for versions that a world the
+      room is linked to holds, active or parked (`_research_reach`): naming any other version raises `ValueError`, lists
+      leave it out, and the lane, group, ancestry, preview and synthesis commands take only such versions. A cleaned-up
+      version can't be read.
   - The base `CommandSystem` carries the two DevOps commands (0.2.8338, GitHub #380): `CapabilityCommandSystem`
     and `CodegenCommandSystem` list both, `devops_list_incidents` then `devops_validate_pending`, each right before
     the two help commands (`CapabilityCommandSystem` listed `devops_list_incidents` alone at 0.2.8338; both since
@@ -4506,7 +4510,7 @@ Concurrency/Threading:
   script does; whether the engine should keep serializing a room's scripts is a question for the owner (Unknowns).
   EVIDENCE: `src/melder/nexus/rift/codegen_system/codegen_system.py:313-369`,
   `src/melder/nexus/rift/codegen_system/execution/codegen_executor.py:82-152` and
-  `src/melder/nexus/rift/command_system/codegen_command_system.py:684-820` (it read 671-748 before 0.2.8301;
+  `src/melder/nexus/rift/command_system/codegen_command_system.py:688-824` (it read 671-748 before 0.2.8301;
   remapped 2026-11-22 at 0.2.8315 from 298-345, 79-127 and 678-762).
 - The kept run sources (0.2.8315) are written under the engine lock after validation accepts and before the
   namespace is built, and `CodegenExecutor.execute` reads them within the same request; no lock is added.
@@ -4976,16 +4980,16 @@ Concurrency/Threading:
   again 2026-12-17 at 0.2.8338 from 57-73, 492-531, 1059-1176 and 1437-1571 and at 0.2.8339 from 64-80, 572-611,
   1139-1256 and 1647-1781):
   - `src/melder/nexus/rift/rift_space/workstation.py:78-98`, `:287-793` (the doors and `_entered_door`)
-  - `src/melder/nexus/rift/command_system/command_system.py:63-79`, `:567-606`, `:1134-1251`, `:1644-1778`
-  - `src/melder/nexus/rift/command_system/codegen_command_system.py:602-1031` (`validate_codegen`,
+  - `src/melder/nexus/rift/command_system/command_system.py:72-88`, `:576-615`, `:1143-1260`, `:1653-1787`
+  - `src/melder/nexus/rift/command_system/codegen_command_system.py:606-1035` (`validate_codegen`,
     `execute_codegen`, `materialize_codegen`)
-  - `src/melder/nexus/rift/command_system/capability_command_system.py:1026-1089`
+  - `src/melder/nexus/rift/command_system/capability_command_system.py:1031-1094`
 - The command line (0.2.8314): `run_command` takes no lock and no `RiftGate` ticket of its own - the dispatched
   command's own admission is the only one, so a by-name call costs the command what a direct call does.
   `describe_commands` and `describe_command` enter one command action, as `list_supported_command_methods()` does;
   `tool_definitions` reads with no command action, so no ticket, hook or memory record. The three codegen commands
   resolve an omitted `frame_name` under the command lock.
-  EVIDENCE: `src/melder/nexus/rift/command_system/command_system.py:1446-1642` (`run_command`, `describe_commands`,
+  EVIDENCE: `src/melder/nexus/rift/command_system/command_system.py:1455-1651` (`run_command`, `describe_commands`,
   `describe_command`, `tool_definitions`)
 - The DevOps commands (0.2.8338, GitHub #380): `devops_list_incidents` requires the room's DevOps system, resolves
   the frame and the conduit and reads, all under the command lock; `devops_validate_pending` takes the same three
@@ -4993,7 +4997,7 @@ Concurrency/Threading:
   another command of the room runs meanwhile and a removal of the Rift waits for the batch. Each check holds one
   ticket of the conduit's creation gate; the commands add no lock, and the DevOps system's own `RLock` guards only
   its cleanup.
-  EVIDENCE: `src/melder/nexus/rift/command_system/command_system.py:1289-1419` (`devops_list_incidents`,
+  EVIDENCE: `src/melder/nexus/rift/command_system/command_system.py:1298-1428` (`devops_list_incidents`,
   `devops_validate_pending`) and `tests/unit/melder/aether/test_command_system_devops_commands.py`
   (`test_devops_validate_pending_runs_the_check_with_the_command_lock_released`).
 - `get_spell_by_spell_id` (`get_spell_by_id` until 0.2.8253) resolves the spell in the owner's Book through
@@ -5013,7 +5017,7 @@ Invariants/Guarantees:
   post-hooks, and a removal waits for it - except the calling thread's own removal of its Rift, after which the
   call returns normally, and a teardown that does not wait for it.
   EVIDENCE: `src/melder/nexus/rift/rift_space/workstation.py:763-793`;
-  `src/melder/nexus/rift/command_system/command_system.py:1644-1778` (remapped 2026-12-17 at 0.2.8339 from
+  `src/melder/nexus/rift/command_system/command_system.py:1653-1787` (remapped 2026-12-17 at 0.2.8339 from
   1647-1781 and at 0.2.8338 from 1437-1571, and 2026-11-22 at 0.2.8315 from 1209-1343);
   `tests/component/melder/aether/test_rift_component_gate_drains_before_teardown.py`.
 - `CommandSystem` gates runtime access before bind and leaves already-bound
@@ -5048,8 +5052,8 @@ Invariants/Guarantees:
   refusal leaves both untouched. The results are detached: `IncidentRecord` values and spell-id tuples, as the
   conduit's private methods return them. A room lists only the DevOps commands its kind serves, and `run_command`,
   `describe_commands()` and `tool_definitions()` follow that list.
-  EVIDENCE: `src/melder/nexus/rift/command_system/command_system.py:1289-1419` (`devops_list_incidents`,
-  `devops_validate_pending`), `src/melder/nexus/rift/command_system/command_system.py:296-315`
+  EVIDENCE: `src/melder/nexus/rift/command_system/command_system.py:1298-1428` (`devops_list_incidents`,
+  `devops_validate_pending`), `src/melder/nexus/rift/command_system/command_system.py:305-324`
   (`_require_devops_system`) and `tests/unit/melder/aether/test_command_system_devops_commands.py`.
 - A spell lookup by spell_id or by source id answers exactly the spell named (0.2.8253; owner, 2026-10-17: a
   spell_id and a SpellIndex are separate things): the base room returns the owner Book's `find_spell_by_spell_id`
@@ -12399,8 +12403,8 @@ Concurrency/Threading:
   before its action-hook scope and releases the ticket after its memory record and post-hooks, so a removal or an
   ACL refresh waiting on the room never tears down or swaps under a command's exit; a nested command passes by
   re-entry, and the memory record is skipped on a command system cleaned during the call.
-  EVIDENCE: `src/melder/nexus/rift/command_system/command_system.py:1134-1251`, `:1644-1778` and
-  `src/melder/nexus/rift/command_system/codegen_command_system.py:602-1031` (remapped 2026-11-09 at 0.2.8301; they
+  EVIDENCE: `src/melder/nexus/rift/command_system/command_system.py:1143-1260`, `:1653-1787` and
+  `src/melder/nexus/rift/command_system/codegen_command_system.py:606-1035` (remapped 2026-11-09 at 0.2.8301; they
   read command_system.py 1029-1146 and codegen_command_system.py 671-944; remapped again 2026-11-22 at 0.2.8315 from
   1034-1151, 1209-1343 and 602-965, and command_system.py 2026-12-17 at 0.2.8338 from 1059-1176 and 1437-1571 and at
   0.2.8339 from 1139-1256 and 1647-1781).
@@ -13449,7 +13453,7 @@ src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:1156-1263,
 src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:1380-1424,
 src/melder/aether/spellbook/spellbook.py:7307-7661, src/melder/aether/conduit/meld/meld.py:2565-2772,
 src/melder/aether/conduit/conduit.py:8265-8422,
-src/melder/nexus/rift/command_system/command_system.py:1289-1349 (`devops_list_incidents`) and
+src/melder/nexus/rift/command_system/command_system.py:1298-1358 (`devops_list_incidents`) and
 src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:174-212 (`list_incidents`).
 
 ### Flow: devops_validate_pending -> RiftDevOpsSystem -> Meld Full Checks -> Incidents Settled
@@ -13480,7 +13484,7 @@ and a capability and codegen room command since 0.2.8339 (GitHub #380, the owner
    <m> ...")` (the preface began "validate_pending:" until 0.2.8338) with `add_note(str(own_error))` per failure,
    raised; else `tuple(passed)`, which the command returns unchanged. The verdicts each passing pass published
    settle the lineage (the Incident flow, steps 6-7).
-EVIDENCE: src/melder/nexus/rift/command_system/command_system.py:1351-1419 (`devops_validate_pending`),
+EVIDENCE: src/melder/nexus/rift/command_system/command_system.py:1360-1428 (`devops_validate_pending`),
 src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:214-257 (`validate_pending`),
 src/melder/aether/conduit/conduit.py:8424-8571 and src/melder/aether/conduit/meld/meld.py:2393-2561.
 
@@ -16510,6 +16514,12 @@ payloads are byte-compatible supersets (the "admission" key is additive).
   remains crystallizer-side. LAW: cross-package cloud access is public-verb-only.
 
 #### Source drift at load-time preflight (the last default row)
+- Recorded paths (0.2.8410): a drift check (the preflight, `analyze_impact`, the rooms' drift reads) opens a recorded
+  file only under the program's `user_source_root_paths`, or the working directory when none is set
+  (`crystal_analysis/recorded_path_rule.py:RecordedPathRule`, which judges the text alone); any other path, a network
+  share included, is reported and not opened, and the drift view counts it as `not_checked`. Restore and graft don't
+  contact a network share outside those roots and don't run the saved copy of a module recorded there; the report says
+  so.
 - preflight/source_drift_strategy.py - SourceDriftStrategy ("source_drift"): EVERY bind-time
   physical_module_fingerprints entry with a recorded module_to_path re-hashes against disk at load,
   RETENTION-AGNOSTIC (a retention-OFF world is checked too). Absent file = honest warning (import may still resolve

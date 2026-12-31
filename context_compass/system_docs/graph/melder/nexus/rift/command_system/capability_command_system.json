@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/rift/command_system/capability_command_system.py",
- "source_sha256": "347f7810aa46c1d9c5671220709172ba47ae18c76f162c8d0deb627555ecd991",
+ "source_sha256": "43388cb2d15dbbae47d43c59a17199097ed5439e436641991aae99c93f74b89a",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.rift.command_system.capability_command_system": {
@@ -19,7 +19,7 @@
    "label": "CapabilityCommandSystem",
    "kind": "class",
    "file": "src/melder/nexus/rift/command_system/capability_command_system.py",
-   "lineno": 6,
+   "lineno": 9,
    "bases": [
     "CommandSystem"
    ],
@@ -82,7 +82,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "072e6668025e65e82c35e237596192f947b20413d5e64583487de6b66df6f85c",
+   "span_sha256": "b2a249e68aeda2028b4968a80255ab9627ae903bbfc249726dcafdca30460a0a",
    "role": "Capability-room specialization of the shared command surface.",
    "responsibilities": [
     "adds CapabilityRiftSpace's runtime commands to the shared surface: conduit discovery, lesser creation, cluster and link changes, link and contract reads, meld and meld_existing_spell, each inside the shared action scope (RiftGate ticket, action hooks)",
@@ -95,7 +95,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "072e6668025e65e82c35e237596192f947b20413d5e64583487de6b66df6f85c"
+   "semantics_authored_against": "b2a249e68aeda2028b4968a80255ab9627ae903bbfc249726dcafdca30460a0a"
   }
  },
  "edges_out": [
@@ -116,10 +116,12 @@
  ],
  "published_aliases": [],
  "imports": {
+  "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "Optional": "typing.Optional",
   "Tuple": "typing.Tuple",
   "Union": "typing.Union",
-  "CommandSystem": "melder.nexus.rift.command_system.command_system.CommandSystem"
+  "CommandSystem": "melder.nexus.rift.command_system.command_system.CommandSystem",
+  "MutationResearch": "melder.mutation_research.mutation_research.MutationResearch"
  },
  "collapse_candidate": {
   "module": "melder.nexus.rift.command_system.capability_command_system",
