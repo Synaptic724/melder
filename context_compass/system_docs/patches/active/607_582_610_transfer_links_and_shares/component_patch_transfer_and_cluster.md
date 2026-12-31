@@ -4,8 +4,8 @@
 # Component patch: TransferOfOwnership and ConduitCluster (#607, #582, #610)
 
 - **From:** commit 164841dbc (Melder 0.2.8408). Not built.
-- **Built from:** section 2 of #607, #582 and #610, approved by the owner on 2026-12-31, built as one change (#599 not
-  in it).
+- **Built from:** section 2 of #607, #582 and #610, approved by the owner on 2026-12-31, built as one change with
+  #599 (below).
 
 ## Behavior (`src_components.md`: "Ownership Transfer", "ConduitWard and Contracts", "ConduitCluster Auto-Sharing")
 - `transfer_of_ownership.py`: index-link holders are enumerated as borrowers; the three places that make a link record
