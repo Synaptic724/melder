@@ -843,3 +843,23 @@ def test_602_a_deferred_compile_builds_with_a_part_passed_by_name() -> None:
     mine = Part()
 
     assert borrower.meld(NeedsPart, override={"part": mine}).part is mine
+
+
+def test_602_a_borrowed_class_that_owes_its_own_plan_builds_with_what_is_passed() -> None:
+    """A class the lender compiled only inside another plan compiles at the borrower's meld, with the part passed."""
+    book = _book("holds-own-plan")
+    book.bind(spell=Leaf, existence=Existence.many, permissions="create")
+    middle_id = book.bind(spell=Middle, existence=Existence.many, permissions="create")
+    top_id = book.bind(spell=Top, existence=Existence.many, permissions="create")
+    lender = book.conjure(dynamic=True, name="holds-own-plan-lender")
+    borrower = Spellbook(aetheric_frame="holds-own-plan").conjure(dynamic=True, name="holds-own-plan-borrower")
+    lender.link(borrower)
+    borrower.add_spell_to_contract(spell_id=middle_id, conduit=lender, link_dependencies=False)
+    book.find_spell_by_spell_id(top_id).invalidate_spell()
+    book.find_spell_by_spell_id(middle_id).invalidate_spell()
+    lender.meld(Top)
+    mine = Leaf()
+
+    assert borrower.meld(Middle, override={"leaf": mine}).leaf is mine
+    with pytest.raises(SpellbookValidationError, match="not visible"):
+        borrower.meld(Middle)
