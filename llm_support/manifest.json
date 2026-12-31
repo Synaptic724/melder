@@ -2,13 +2,13 @@
   "corpora": {
     "other": {
       "bundle": {
-        "bytes": 4168185,
-        "lines": 89337,
+        "bytes": 4169508,
+        "lines": 89358,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "7ab6fd4a4ffbafafd59930e5867fdefa0dd7ce78fde576f30bfcb1fb1ab9e0dd"
+        "sha256": "577b73019f4a19ff361724195cb8f26ea7ee6fa2445ba881b8fdc022148a8d3d"
       },
-      "content_bytes": 3916637,
-      "content_lines": 85723,
+      "content_bytes": 3917960,
+      "content_lines": 85744,
       "file_count": 451,
       "files": {
         ".gitattributes": {
@@ -2244,9 +2244,9 @@
           "source_encoding": "utf-8"
         },
         "docs/expert/restore.md": {
-          "content_bytes": 8664,
-          "content_lines": 150,
-          "content_sha256": "93c35440e074ff0f7bc4a9b24d24499c839acc1f2d5aa7b23bedbdb7d09acf80",
+          "content_bytes": 9987,
+          "content_lines": 171,
+          "content_sha256": "6b2b6df36038769a49ca311d3741d87064b72f2e83a8797adbdf9e98d42558c7",
           "source_encoding": "utf-8"
         },
         "docs/expert/self-documents.md": {
@@ -2722,9 +2722,9 @@
         "bytes": 76064,
         "lines": 473,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "48965ef91e5351776325ccdc250f6f11fb1e562af3bde5903a8552716cb8bad1"
+        "sha256": "226dc89ccceaeaa0248f53926ef478672108247b882fd5782b17ffb9393f051b"
       },
-      "source_fingerprint": "0f5c6c8f177ce7050ebe0d0b563200bfad32079f122f23edf7cf7678161d94e6"
+      "source_fingerprint": "00d470c5701ed1530e5472ea2f497bd7bbc9922744a4fbe2d94680977dc558f2"
     },
     "src": {
       "bundle": {
