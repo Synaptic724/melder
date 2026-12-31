@@ -3594,13 +3594,14 @@ Purpose:
 - validate real Nexus projection, viewer matrices, passive ingest, ACL chain,
   and AR integration behavior
 Protects:
-- exclusive cluster admission (0.2.8265): eight adds of one conduit produce one success and seven
-  exclusivity ValueErrors, with member sets, DevOps lookup and shared-root ownership agreeing. The
-  natural schedule remains; two forced schedules cover the same cluster and two competing clusters.
-  `_MembershipAdmissionGate` counts distinct threads at admission/write boundaries, holding the first
-  member write until all eight arrive. Real registration and sharing remain active; setup pre-resolves
-  discovery so unrelated lookup locking cannot release the gate. Before the fix all eight adds succeed,
-  and the two-cluster case retains two memberships. The coordinator is restored before teardown.
+- exclusive cluster admission (0.2.8265): eight adds of one conduit produce one success and seven exclusivity
+  ValueErrors (since 0.2.8400 the two-cluster case has a leader in each cluster, and the refusals are "already in
+  cluster" or the leader rule), with member sets, DevOps lookup and shared-root ownership agreeing. The natural schedule
+  remains; two forced schedules cover the same cluster and two competing clusters. `_MembershipAdmissionGate` counts
+  distinct threads at admission/write boundaries, holding the first member write until all eight arrive. Real
+  registration and sharing remain active; setup pre-resolves discovery so unrelated lookup locking cannot release the
+  gate. Before the fix all eight adds succeed, and the two-cluster case retains two memberships. The coordinator is
+  restored before teardown.
 - Rift frame viewers after passive publication; the extended viewer method matrix
   through both Nexus and Rift; the ACL chain provisioned on publish, advanced and
   rolled back after conjure, and removed on frame detach; Aether's conduit lookups over real

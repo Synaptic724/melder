@@ -516,10 +516,11 @@ The most important recent integration addition is the dedicated
   EVIDENCE: `tests/unit/melder/test_cleaned_enum_contracts_656.py`,
   `tests/unit/melder/utilities/helpers/test_general_helpers.py` and
   `tests/integration/melder/crystallizer/test_cleaned_record_names_656.py`.
-- Cluster admission regressions coordinate real threads at the admission/write boundaries (0.2.8265),
-  forcing competing empty reads on the old code while retaining real membership and share operations.
-  They require one success and seven exclusivity refusals across same-cluster and two-cluster races;
-  callback observers separately prove Cloud reads remain available during recording and sharing.
+- Cluster admission regressions coordinate real threads at the admission/write boundaries (0.2.8265), forcing competing
+  empty reads on the old code while retaining real membership and share operations. They require one success and seven
+  exclusivity refusals across same-cluster and two-cluster races (since 0.2.8400 the two-cluster race has a leader in
+  each cluster, and a refusal is "already in cluster" or the leader rule); callback observers separately prove Cloud
+  reads remain available during recording and sharing.
   EVIDENCE: `tests/integration/melder/aether/test_aether_integration_cluster_transactions_concurrency.py`
   and `tests/unit/melder/aether/test_conduit_cloud.py`.
 - The suite is source-tree first: tests run against `src/` from the local

@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_components.md'
 LINE_COUNT = 17030
-CONTENT_SHA256 = 'b9db8ad595626631fa50684546d35bb347fc59b2a6de48ba358d1611f3e3c39c'
+CONTENT_SHA256 = '5edc5c92371bb0050ca121006e7b71b1493383e416b250913f919b261617ceb6'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -5905,8 +5905,8 @@ of it is on it. Wherever something comes off a link (a give-back by hand, a rele
 all ending, an index unlinked, a version cleaned up), `ConduitWard._link_ends` severs it only when nothing is on it,
 index links included, the program didn't make it, and no other cluster holds it. `sever_link()` and the end of a root
 sever it whoever holds it; what a failed pull or transfer made is removed. A transfer of an index alone on its link ends
-the old link, and a link a transfer makes takes the marks of the one it replaces, or its cluster's (`_mark_new_link`).
-The saved record didn't change.
+the old link only when nobody holds it (a link made with `link()` stays), and a link a transfer makes takes the marks of
+the one it replaces, or its cluster's (`_mark_new_link`). The saved record didn't change.
 
 Borrow all (0.2.8385, GitHub #565): a borrower borrows all from a conduit it is linked to, with
 `Conduit.borrow_all_indexes` (for general use) or `borrow_all_spell_ids`, and `stop_borrowing_all` ends it; a lender
@@ -11079,9 +11079,9 @@ Contract/Interface:
 - `release_member` is every leave's ordered exit (0.2.8236): unelect first when the conduit leads, then `handle_leave`
   gives back by the mark over all links (`remove_shared_from_borrower`, which no longer reads the share record or takes
   `aetheric_frame`, 0.2.8370), then `remove_member`, and a link between the leaver and another member that the leave has
-  emptied ends (0.2.8372); `drop_member` unbinds a leader, removes the member and unbinds its facade, without unsharing,
-  for a root torn down with its frame or whose exit failed. Root teardown calls it through
-  `Conduit._leave_cluster_for_teardown`.
+  emptied ends (0.2.8372; since 0.2.8400 only when nothing is on it and nobody holds it); `drop_member` unbinds a
+  leader, removes the member and unbinds its facade, without unsharing, for a root torn down with its frame or whose
+  exit failed. Root teardown calls it through `Conduit._leave_cluster_for_teardown`.
 - The team store (0.2.8237): `_team_store`, a `Creations` the cluster owns (owner and scope id the cluster id), holds
   the `unique_per_conduit_cluster` instances. `bind_elected_leader` binds each member root's `ClusterCreations`
   facade to it with the leader's id (the purge authority) and `bind_member` binds a root that joins while a leader is
@@ -13767,7 +13767,7 @@ description of the file; what changed in a file is recorded in git and the relea
   end_line: 1244
   loc: 1244
   verified_at: 2026-12-30T19:15:29Z
-  note: pending-id reservations make cluster admission exclusive; recording and sharing hold no Cloud lock.
+  note: pending reservations admit a conduit once to each cluster (several since 0.2.8400); recording and sharing hold no Cloud lock.
 - path: `src/melder/aether/conduit/conduit_cluster.py`
   start_line: 1
   end_line: 1971

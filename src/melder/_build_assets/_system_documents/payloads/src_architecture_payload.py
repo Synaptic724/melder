@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 7601
-CONTENT_SHA256 = 'aa69bd53c3a7b6c033ca04deca7e43ebbdfbf764b84fb7fccddb43db4b5f97b0'
+LINE_COUNT = 7602
+CONTENT_SHA256 = '8d71f0a7705f15bed949da114507c4dfdebeab1c4c06f3c2baa9c8e0a7df5e0e'
 
 TEXT = """# Src Architecture (C4)
 
@@ -2983,8 +2983,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
   admissions under its own lock, reserves the conduit id, then registers it outside that lock. The reservation is
   released in finally after registration; recording callbacks and the join's sharing transaction run without the Cloud
   lock. Since 0.2.8400 (GitHub #598) a conduit can be admitted to several clusters; competing calls for one cluster
-  still admit one. At most one of a conduit's clusters has a leader: joins and elections check and mark that under the
-  Cloud lock (`ConduitCloud._leadership_claim`). A failure before registration leaves admission available for retry.
+  still admit one. At most one of a conduit's clusters has a leader: a join checks and marks that in
+  `ConduitCloud._add_conduit_to_cluster`, an election in `_leadership_claim`, both under the Cloud lock. A failure
+  before registration leaves admission available for retry.
   EVIDENCE: `src/melder/aether/aetheric_frame/conduit_cloud.py:ConduitCloud.add_conduit_to_cluster`.
 
 ### Binding signatures: parked version moves keep other spells'

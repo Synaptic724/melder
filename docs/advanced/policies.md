@@ -30,9 +30,10 @@ or is in a cluster. A policy change does not silently tear down existing
 relationships. `whitelist_all` only opens more, so it can be set at any time.
 
 Read the current relationships, end the contracts deliberately if that is the intended
-application operation, leave the cluster, sever the links with `sever_link()` (a link that
-you made stays also after you have given everything back), then apply the policy. Use the
-existing [severing guide](../intermediate/ownership.md) for the relationship's lifecycle.
+application operation, leave its clusters, sever the links with `sever_link()` (a link
+that you made stays also after you have given everything back), then apply the policy. Use
+the existing [severing guide](../intermediate/ownership.md) for the relationship's
+lifecycle.
 
 ## Frames that refuse contract changes
 
