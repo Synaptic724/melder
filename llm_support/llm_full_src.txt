@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 6c928faac7f8789a3fa228bf1a258d7840ab12f939b935c76a4a133293e069c8
-FILE COUNT: 610
+SOURCE FINGERPRINT: a20e0bebf77ac62deb59a2c4686a75bc4c166f7565128766a72999f3d263cf8c
+FILE COUNT: 611
 
 ================================================================================
 BEGIN FILE: src/melder/__architecture__.py
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 1ba39464ff283d5582f17e43ee22260da88c8d91bd294b9032a56f93eb97bfe1
+CONTENT SHA256: c62e0eb44685aaeb079624960ecff1186c6af4f6ae1ec8e80714006062656717
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8409"
+__version__ = "0.2.8410"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -184456,7 +184456,7 @@ END FILE: src/melder/crystallizer/crystal_analysis/custody/user_source_custody_s
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_analysis/impact_engine.py
-CONTENT SHA256: 220021911255c3c0594ec52635429c7f20e58c9278f5097b90a156c925e0509d
+CONTENT SHA256: 29f9558afeb8beb9de9ad3abf0f877d715cc0501d43fbb2f1a1c841e1759bdb9
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -184478,6 +184478,9 @@ from typing import Dict, List, Optional, Set, ClassVar
 
 from melder.crystallizer.crystal_analysis.physical_source_cache import (
     PhysicalSourceCache,
+)
+from melder.crystallizer.crystal_analysis.recorded_path_rule import (
+    RecordedPathRule,
 )
 from melder.utilities.general_base.cleanable import Cleanable
 
@@ -184800,8 +184803,10 @@ class ImpactEngine(Cleanable):
             the record fingerprinted at bind time re-hashes from disk
             (read_text/utf-8 - the same CRLF-safe read that sealed the
             fingerprint) and classifies as unchanged | drifted | absent |
-            unreadable; every non-unchanged module carries its blast
-            radius.
+            unreadable | not_checked; every non-unchanged module carries
+            its blast radius. A recorded path outside the running program's
+            user source roots (`RecordedPathRule`) is never opened: it is
+            not_checked.
 
         Returns:
             Dict[str, object]:
@@ -184816,14 +184821,17 @@ class ImpactEngine(Cleanable):
         statuses: Dict[str, str] = {}
         radii: Dict[str, Dict[str, object]] = {}
         counts: Dict[str, int] = {
-            "unchanged": 0, "drifted": 0, "absent": 0, "unreadable": 0,
+            "unchanged": 0, "drifted": 0, "absent": 0, "unreadable": 0, "not_checked": 0,
         }
+        rule = RecordedPathRule.of_this_process()
         for module_name, sealed_sha in (
                 self._fingerprints_by_module.items()
         ):
             recorded_path = self._paths_by_module.get(module_name)
             status = "absent"
-            if recorded_path is not None:
+            if recorded_path is not None and not rule.allows(recorded_path):
+                status = "not_checked"
+            elif recorded_path is not None:
                 live_path = Path(recorded_path)
                 if live_path.exists():
                     # IO-economy stat guard (2026-07-19): unchanged stat
@@ -187869,7 +187877,7 @@ END FILE: src/melder/crystallizer/crystal_analysis/preflight/persistence_analyze
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_analysis/preflight/source_drift_strategy.py
-CONTENT SHA256: 39f95053b7f31b2b31e8b7d48d3a0d674770faa152e4d079e89285b1b647df64
+CONTENT SHA256: 212fb45fb9e4b24f4956370d037bb26d32d772d0c45bf881c91d2a5e715ae396
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -187881,6 +187889,9 @@ from melder.crystallizer.crystal_analysis.physical_source_cache import (
 )
 from melder.crystallizer.crystal_analysis.preflight.persistence_analysis_strategy import (
     PersistenceAnalysisStrategy,
+)
+from melder.crystallizer.crystal_analysis.recorded_path_rule import (
+    RecordedPathRule,
 )
 
 
@@ -187903,6 +187914,9 @@ class SourceDriftStrategy(PersistenceAnalysisStrategy):
           resolve via sys.path; hydration owns the importability
           blocker for roots).
         - INFO on unreadable files (unverifiable, not proven divergence).
+        - WARNING, and never opened, for a recorded path outside the running
+          program's user source roots (`RecordedPathRule`): a record may
+          name any path, a network share included.
         - Silent on unchanged; per-(module, path) pairs deduplicate
           across crystals (shared modules report once).
         - Reads use read_text/utf-8 - the SAME read that sealed the
@@ -187979,6 +187993,7 @@ class SourceDriftStrategy(PersistenceAnalysisStrategy):
         """
         findings: List[Dict[str, object]] = []
         seen: Set[Tuple[str, str]] = set()
+        rule = RecordedPathRule.of_this_process()
         for spell_id, payload in dict(
                 payload_bundle.get("spell_crystal", {})
         ).items():
@@ -187993,6 +188008,16 @@ class SourceDriftStrategy(PersistenceAnalysisStrategy):
                 if dedupe_key in seen:
                     continue
                 seen.add(dedupe_key)
+                if not rule.allows(str(recorded_path)):
+                    place = "a network share" if rule.is_network(str(recorded_path)) else "a folder"
+                    findings.append(self._row(
+                        "warning", spell_id,
+                        "sealed module {0!r} wasn't checked: {1!r} is in {2} outside the user source roots, so it "
+                        "wasn't opened; add it to user_source_root_paths to compare it".format(
+                            module_name, str(recorded_path), place,
+                        ),
+                    ))
+                    continue
                 live_path = Path(str(recorded_path))
                 if not live_path.exists():
                     findings.append(self._row(
@@ -188363,6 +188388,141 @@ class UserSourceIntegrityStrategy(PersistenceAnalysisStrategy):
         }
 ================================================================================
 END FILE: src/melder/crystallizer/crystal_analysis/preflight/user_source_integrity_strategy.py
+================================================================================
+================================================================================
+BEGIN FILE: src/melder/crystallizer/crystal_analysis/recorded_path_rule.py
+CONTENT SHA256: 3ae5af7b8080206ae5d3d71a5c8a8e5378605a6a8385e47395bb52004822cb3f
+SOURCE ENCODING: utf-8
+================================================================================
+import os
+from pathlib import Path
+from typing import Optional, Sequence, Tuple, Union
+
+from melder.crystallizer.crystal_analysis.crystal_analyzer import CrystalAnalyzer
+
+
+class RecordedPathRule:
+    """
+    Which of the paths that a record names Melder may open: those under the running program's user source roots.
+
+    Purpose:
+        A saved record (a checkpoint, a formation, a graft, a custody payload) names files. Opening a path that it
+        names, even only to ask whether it exists, reaches whatever the path points at: on Windows a
+        `\\\\host\\share` path contacts that host with the account's credentials. Analysis and rebuild therefore open
+        a recorded path only under the program's own user source roots.
+
+    Contract:
+        - `allows` works on the text alone: absolute, `..` and both separators folded, case folded where the platform
+          folds it. A path that it refuses is never opened, not even with a stat.
+        - A network spelling (`\\\\host\\share`, `//host/share`, `\\\\?\\UNC\\...`) is allowed only when one of the
+          roots is that share.
+        - The roots are the program's: `user_source_root_paths`, else the working directory. Never anything that a
+          record carries.
+
+    Threading:
+        Immutable after construction; any thread may ask.
+
+    Lifecycle / Cleanup:
+        Holds only text, so it needs no cleanup.
+
+    Registration:
+        MELDER KERNEL - guarded. Made by the reads that open recorded paths; never bound as a spell.
+
+    Subsystem Context:
+        The `crystal_analysis` subsystem's guard for paths that come from records: `SourceDriftStrategy`, the
+        `ImpactEngine` drift view and the user-world rebuild ask it.
+
+    System Context:
+        A record is data that a program may receive from elsewhere, while the roots are the running program's own
+        choice of where its sources live.
+
+    AGENT_ACCESS: internal
+
+    AGENT_PURPOSE:
+        access: internal. Decides which recorded file paths may be opened.
+        Melder kernel machinery: read it to understand the runtime, do not drive it directly.
+    """
+
+    __slots__ = ("_roots",)
+
+    def __init__(self, user_source_root_paths: Optional[Sequence[Union[str, Path]]] = None) -> None:
+        """
+        Fold the roots that recorded paths must lie under.
+
+        Args:
+            user_source_root_paths: The program's user source roots; None or empty means the working directory, as at
+                bind time (`CrystalAnalyzer.resolve_user_root_paths`).
+
+        Returns:
+            None.
+
+        Raises:
+            TypeError: If an entry is neither a str nor a Path.
+        """
+        self._roots: Tuple[str, ...] = tuple(
+            RecordedPathRule._fold(str(root))
+            for root in CrystalAnalyzer.resolve_user_root_paths(user_source_root_paths)
+        )
+
+    @classmethod
+    def of_this_process(cls) -> RecordedPathRule:
+        """
+        Make the rule of the running program, over its Crystallizer's configured roots.
+
+        Returns:
+            RecordedPathRule: Over `user_source_root_paths`; over the working directory when the Crystallizer has no
+            configuration.
+
+        Raises:
+            RuntimeError: If the process's Aether or Crystallizer has been cleaned.
+        """
+        # Imported here: Aether imports the Crystallizer, which imports this subsystem.
+        from melder.aether.aether import Aether
+
+        configuration = Aether().crystallizer.configuration
+        return cls(None if configuration is None else configuration.user_source_root_paths)
+
+    def allows(self, recorded_path: str) -> bool:
+        """
+        Tell whether a recorded path may be opened.
+
+        Args:
+            recorded_path: The path as the record names it.
+
+        Returns:
+            bool: True when its folded text lies at or under one of the roots.
+        """
+        candidate = RecordedPathRule._fold(recorded_path)
+        return any(candidate == root or candidate.startswith(os.path.join(root, "")) for root in self._roots)
+
+    @staticmethod
+    def is_network(recorded_path: str) -> bool:
+        """
+        Tell whether a recorded path is spelled as a network share or a device: two separators first.
+
+        Args:
+            recorded_path: The path as the record names it.
+
+        Returns:
+            bool: True for `\\\\host\\...`, `//host/...` and the `\\\\?\\` and `\\\\.\\` forms.
+        """
+        return len(recorded_path) > 1 and recorded_path[0] in "\\/" and recorded_path[1] in "\\/"
+
+    @staticmethod
+    def _fold(path_text: str) -> str:
+        """
+        Make one comparable spelling of a path without touching the file system.
+
+        Args:
+            path_text: A path.
+
+        Returns:
+            str: Absolute against the working directory, `..` and separators folded, case folded where the platform
+            folds it.
+        """
+        return os.path.normcase(os.path.normpath(os.path.abspath(path_text)))
+================================================================================
+END FILE: src/melder/crystallizer/crystal_analysis/recorded_path_rule.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_analysis/strategies/base_strategy.py
@@ -196634,7 +196794,7 @@ END FILE: src/melder/crystallizer/crystal_loader_system/restore_engine.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py
-CONTENT SHA256: e97de4390170ff5ec0a2c111dcc79537086f1e10d2f8b7981e73c95b21227cfe
+CONTENT SHA256: b96542383ba0ddf9a95109ffd30d5b45858388226ed318491a122fd61dec0c70
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -196649,12 +196809,17 @@ keeps its shortfall rows, and the LAWS stay in exactly one place: the
 live file always wins, sys.modules entries are never masked, modules
 build in the crystal's recorded topological load order (dot-depth
 parents-first as the pre-load-order fallback), every rebuild files the
-honest shortfall.
+honest shortfall, and a network path outside the user source roots is
+neither contacted nor run.
 """
 
 import sys
 from pathlib import Path
 from typing import Any, Callable, Dict
+
+from melder.crystallizer.crystal_analysis.recorded_path_rule import (
+    RecordedPathRule,
+)
 
 
 def rebuild_absent_user_modules(
@@ -196677,6 +196842,10 @@ def rebuild_absent_user_modules(
         - THE LIVE FILE ALWAYS WINS: a retained module whose recorded
           backing path still exists is NEVER rebuilt from text; modules
           already in sys.modules are skipped.
+        - A network path outside the running program's user source roots
+          (`RecordedPathRule`) is neither contacted nor rebuilt, and
+          `on_shortfall` says so: its text is never run in place of a
+          file that wasn't looked at.
         - Modules build in recorded `module_load_order` when the crystal
           carries it (dot-depth fallback otherwise); every rebuilt
           module is handed to `on_built` (teardown custody is the
@@ -196707,6 +196876,7 @@ def rebuild_absent_user_modules(
     sources = dict(crystal.get("user_module_sources", {}))
     if not sources:
         return False
+    rule = RecordedPathRule.of_this_process()
     rebuilt_any = False
     # load_order residue fix (patch persistence_loop_load_order_r11_2026_07_12):
     # the crystal's topological module_load_order is the true dependency
@@ -196727,13 +196897,19 @@ def rebuild_absent_user_modules(
             continue
         payload = dict(sources[module_name])
         recorded_path = payload.get("module_path")
-        if (
-            recorded_path is not None
-            and Path(str(recorded_path)).exists()
-        ):
-            # Live file wins: never mask a real file with retained
-            # text - whatever made its import fail stays visible.
-            continue
+        if recorded_path is not None:
+            recorded = str(recorded_path)
+            if rule.is_network(recorded) and not rule.allows(recorded):
+                on_shortfall(
+                    "user_module_not_rebuilt: {0} was recorded on a network share outside the user source roots "
+                    "({1}), so the share wasn't contacted and its saved copy wasn't run; add it to "
+                    "user_source_root_paths to restore it".format(module_name, recorded)
+                )
+                continue
+            if Path(recorded).exists():
+                # Live file wins: never mask a real file with retained
+                # text - whatever made its import fail stays visible.
+                continue
         try:
             module = SyntheticModule(
                 module_name=module_name,
@@ -262762,12 +262938,15 @@ END FILE: src/melder/nexus/rift/codegen_system/validation/strategies/codegen_ref
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/rift/command_system/capability_command_system.py
-CONTENT SHA256: 347f7810aa46c1d9c5671220709172ba47ae18c76f162c8d0deb627555ecd991
+CONTENT SHA256: 43388cb2d15dbbae47d43c59a17199097ed5439e436641991aae99c93f74b89a
 SOURCE ENCODING: utf-8
 ================================================================================
-from typing import Optional, Tuple, Union
+from typing import TYPE_CHECKING, Optional, Tuple, Union
 
 from melder.nexus.rift.command_system.command_system import CommandSystem
+
+if TYPE_CHECKING:
+    from melder.mutation_research.mutation_research import MutationResearch
 
 
 class CapabilityCommandSystem(CommandSystem):
@@ -262787,6 +262966,8 @@ class CapabilityCommandSystem(CommandSystem):
           `meld_existing_spell(...)` command methods explicitly.
         - Represents the broad manual-runtime posture between static and later
           slimmer codegen command surfaces.
+        - Its research reads answer only for versions that a linked world
+          holds (#428): see `CommandSystem`.
 
     Registration:
         MELDER KERNEL - guarded. Built by `CapabilityRiftSpace` through the
@@ -263907,7 +264088,7 @@ class CapabilityCommandSystem(CommandSystem):
     # Research surface (MutationResearch) - READ ONLY in this room
     # ------------------------------------------------------------------
 
-    def _require_live_mutation_research(self) -> object:
+    def _require_live_mutation_research(self) -> MutationResearch:
         """
         Return the Aether-hosted MutationResearch root, when it is live.
 
@@ -263916,7 +264097,7 @@ class CapabilityCommandSystem(CommandSystem):
             - Teach-grade refusal when research is absent or inactive.
 
         Returns:
-            object: The live, activated MutationResearch root.
+            MutationResearch: The live, activated root.
 
         Raises:
             RuntimeError: If the root does not exist, is cleaned, or is
@@ -263935,6 +264116,8 @@ class CapabilityCommandSystem(CommandSystem):
         """
         Return one research lane's line of versions (read-only).
 
+        Only versions that a linked world holds are listed (#428).
+
         Args:
             lane: Lane name or id; the default lane when omitted.
 
@@ -263946,42 +264129,43 @@ class CapabilityCommandSystem(CommandSystem):
                 action_name="research_walk",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().research_set().walk(
-                lane,
-            )
+            return self._room_research_walk(self._require_live_mutation_research(), lane)
 
     def research_history(self, spell_id: str) -> object:
         """
         Return everything the research record knows about one identity.
+
+        Only a version that a linked world holds is answered, and others are left out (#428).
 
         Args:
             spell_id: Binding-signature SHA256 to report on.
 
         Returns:
             object: History payload (detached).
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_history",
                 frame_name=None,
         ), self._lock:
-            return (
-                self._require_live_mutation_research()
-                .research_set()
-                .history(spell_id)
-            )
+            return self._room_research_history(self._require_live_mutation_research(), spell_id)
 
     def research_heads(self) -> object:
         """
         Return the tip identity of every open research lane.
 
         Contract:
-            - Each tip is the newest version recorded on its lane - the last one
-              registered there - not the version the spell's SpellIndex has
-              active. After a notch back to an older version, the tip still
-              names the newer one; `research_residency(spell_id)` says which
-              version is active (GitHub #339).
-            - Open lanes only; an open lane with no node yet maps to None.
+            - Each tip is the newest version recorded on its lane that a linked
+              world holds (#428) - the last such one registered there - and
+              not the version the spell's SpellIndex has active. After a notch
+              back to an older version, the tip still names the newer one;
+              `research_residency(spell_id)` says which version is active
+              (GitHub #339).
+            - Open lanes only; a lane with none that is held, an empty one
+              included, maps to None.
 
         Returns:
             object: lane name -> tip spell id mapping (detached).
@@ -263991,28 +264175,29 @@ class CapabilityCommandSystem(CommandSystem):
                 action_name="research_heads",
                 frame_name=None,
         ), self._lock:
-            return (
-                self._require_live_mutation_research().research_set().heads()
-            )
+            return self._room_research_heads(self._require_live_mutation_research())
 
     def research_residency(self, spell_id: str) -> object:
         """
         Return the query-time residency join for one identity.
+
+        Where the version lives is read from the linked worlds that hold it (#428).
 
         Args:
             spell_id: Binding-signature SHA256 to locate.
 
         Returns:
             object: Residency payload (detached).
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_residency",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().residency_view(
-                spell_id,
-            )
+            return self._room_research_residency(self._require_live_mutation_research(), spell_id)
 
     def research_diff(
             self,
@@ -264024,6 +264209,8 @@ class CapabilityCommandSystem(CommandSystem):
         """
         Return a derived diff between two research identities (read-only).
 
+        Both versions must be held by a linked world (#428).
+
         Args:
             left_spell_id: Left version identity.
             right_spell_id: Right version identity.
@@ -264031,21 +264218,23 @@ class CapabilityCommandSystem(CommandSystem):
 
         Returns:
             object: Detached diff verdict.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_diff",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().diff_research(
-                left_spell_id,
-                right_spell_id,
-                strategy=strategy,
-            )
+            research = self._require_live_mutation_research()
+            return self._room_research_diff(research, left_spell_id, right_spell_id, strategy)
 
     def research_campaign_view(self, campaign: str) -> object:
         """
         Return everything the record knows about one research campaign.
+
+        Only versions that a linked world holds are listed (#428).
 
         Args:
             campaign: Campaign stamp to gather.
@@ -264058,11 +264247,7 @@ class CapabilityCommandSystem(CommandSystem):
                 action_name="research_campaign_view",
                 frame_name=None,
         ), self._lock:
-            return (
-                self._require_live_mutation_research()
-                .research_set()
-                .campaign_view(campaign)
-            )
+            return self._room_research_campaign_view(self._require_live_mutation_research(), campaign)
 
     # ------------------------------------------------------------------
     # Foresight reads (MutationResearch) - source / impact / graph /
@@ -264079,6 +264264,8 @@ class CapabilityCommandSystem(CommandSystem):
         """
         Return the code of one spell's module world (or one module of it).
 
+        Only a version that a linked world holds is read (#428).
+
         Args:
             spell_id: Binding-signature SHA256 whose world to read.
             module_name: Optional single module to return.
@@ -264086,15 +264273,18 @@ class CapabilityCommandSystem(CommandSystem):
         Returns:
             object: Per-module source rows (recorded-first, live-disk
                 fallback, honest text_unavailable).
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_source",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().source_view(
-                spell_id,
-                module_name=module_name,
+            research = self._require_live_mutation_research()
+            return self._research_version_read(
+                research, spell_id, lambda version: research.source_view(version, module_name=module_name),
             )
 
     def research_impact(
@@ -264106,6 +264296,8 @@ class CapabilityCommandSystem(CommandSystem):
         """
         Return one blast radius joined with research residency.
 
+        Only versions that a linked world holds are counted and can be at the centre (#428).
+
         Args:
             spell_id: Optional spell SHA256 at the blast center.
             module_name: Optional canonical module name at the blast center.
@@ -264113,20 +264305,22 @@ class CapabilityCommandSystem(CommandSystem):
         Returns:
             object: Radius payload plus the per-spell `research` join
                 (declared/lane/campaign rows).
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_impact",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().impact_view(
-                spell_id=spell_id,
-                module_name=module_name,
-            )
+            return self._room_research_impact(self._require_live_mutation_research(), spell_id, module_name)
 
     def research_module_graph(self, spell_id: str) -> object:
         """
         Return one spell's module world as a walkable graph payload.
+
+        Only a version that a linked world holds is read (#428).
 
         Args:
             spell_id: Binding-signature SHA256 whose world to walk.
@@ -264134,19 +264328,23 @@ class CapabilityCommandSystem(CommandSystem):
         Returns:
             object: Modules, dependency edges, local reverse edges,
                 export surfaces, fingerprints, paths, and load order.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_module_graph",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().module_graph_view(
-                spell_id,
-            )
+            research = self._require_live_mutation_research()
+            return self._research_version_read(research, spell_id, research.module_graph_view)
 
     def research_source_drift(self) -> object:
         """
         Return the full recorded-vs-disk drift report with radii.
+
+        Only the modules of versions that a linked world holds are reported (#428).
 
         Returns:
             object: Drift statuses per sealed module plus blast radii for
@@ -264157,9 +264355,7 @@ class CapabilityCommandSystem(CommandSystem):
                 action_name="research_source_drift",
                 frame_name=None,
         ), self._lock:
-            return (
-                self._require_live_mutation_research().source_drift_view()
-            )
+            return self._room_research_source_drift(self._require_live_mutation_research())
 
     def research_module(
             self,
@@ -264169,6 +264365,8 @@ class CapabilityCommandSystem(CommandSystem):
         """
         Return the full crystal dossier for one module of one version.
 
+        Only a version that a linked world holds is read (#428).
+
         Args:
             spell_id: Binding-signature SHA256 whose world carries it.
             module_name: Module to gather.
@@ -264176,15 +264374,18 @@ class CapabilityCommandSystem(CommandSystem):
         Returns:
             object: Source (labeled synthetic/user/live_disk), fingerprint,
                 path, deps, local importers, export surface, drift.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_module",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().module_view(
-                spell_id,
-                module_name,
+            research = self._require_live_mutation_research()
+            return self._research_version_read(
+                research, spell_id, lambda version: research.module_view(version, module_name),
             )
 
     def research_part(
@@ -264198,6 +264399,8 @@ class CapabilityCommandSystem(CommandSystem):
         """
         Return one named top-level function/class's text from a version.
 
+        Only a version that a linked world holds is searched (#428).
+
         Args:
             spell_id: Binding-signature SHA256 whose world to search.
             part_name: Top-level part name.
@@ -264206,18 +264409,17 @@ class CapabilityCommandSystem(CommandSystem):
 
         Returns:
             object: Part text + span + carrying module, or an honest miss.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_part",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().part_view(
-                spell_id,
-                part_name,
-                kind=kind,
-                module_name=module_name,
-            )
+            research = self._require_live_mutation_research()
+            return self._room_research_part(research, spell_id, part_name, kind, module_name)
 
     def research_part_diff(
             self,
@@ -264231,6 +264433,8 @@ class CapabilityCommandSystem(CommandSystem):
         """
         Unified text diff of one named part between two versions + radius.
 
+        Both versions must be held by a linked world (#428).
+
         Args:
             left_spell_id: Left version identity.
             right_spell_id: Right version identity.
@@ -264242,19 +264446,17 @@ class CapabilityCommandSystem(CommandSystem):
             object: Per-side found flags/modules/kinds, unified diff of the
                 part text (recorded material only), and the carrying
                 module's residency-joined blast radius.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_part_diff",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().part_diff(
-                left_spell_id,
-                right_spell_id,
-                part_name,
-                kind=kind,
-                module_name=module_name,
-            )
+            research = self._require_live_mutation_research()
+            return self._room_research_part_diff(research, left_spell_id, right_spell_id, part_name, kind, module_name)
 
     def research_parts(
             self,
@@ -264265,6 +264467,8 @@ class CapabilityCommandSystem(CommandSystem):
         """
         Return every top-level class/function of a version, with code.
 
+        Only a version that a linked world holds is listed (#428).
+
         Args:
             spell_id: Binding-signature SHA256 whose world to inventory.
             module_name: Optional single module to inventory.
@@ -264272,35 +264476,41 @@ class CapabilityCommandSystem(CommandSystem):
         Returns:
             object: Per-module part rows (name/kind/span/text) with
                 per-module honesty (text_unavailable / parse_error).
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_parts",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().parts_view(
-                spell_id,
-                module_name=module_name,
+            research = self._require_live_mutation_research()
+            return self._research_version_read(
+                research, spell_id, lambda version: research.parts_view(version, module_name=module_name),
             )
 
     def research_group_view(self, group_id: str) -> object:
         """
         Return one composition's roster with residence and drift truth.
 
+        Only the members that a linked world holds are listed and counted (#428).
+
         Args:
             group_id: Composition identity to gather.
 
         Returns:
             object: Roster + per-member lane joins + behind drift flags.
+
+        Raises:
+            ValueError: If no member of the composition is held by a world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_view",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().group_view(
-                group_id,
-            )
+            return self._room_research_group_view(self._require_live_mutation_research(), group_id)
 
     def research_group_diff(
             self,
@@ -264312,6 +264522,8 @@ class CapabilityCommandSystem(CommandSystem):
         """
         Return a derived diff between two recorded compositions.
 
+        Only the members that a linked world holds are compared (#428).
+
         Args:
             left_group_id: Left composition identity.
             right_group_id: Right composition identity.
@@ -264320,22 +264532,23 @@ class CapabilityCommandSystem(CommandSystem):
 
         Returns:
             object: Detached grouped-diff verdict.
+
+        Raises:
+            ValueError: If no member of the composition is held by a world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_diff",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research(
-            ).group_diff_research(
-                left_group_id,
-                right_group_id,
-                strategy=strategy,
-            )
+            research = self._require_live_mutation_research()
+            return self._room_research_group_diff(research, left_group_id, right_group_id, strategy)
 
     def research_group_impact(self, group_id: str) -> object:
         """
         Return one composition's union blast radius with closure math.
+
+        Only the members and versions that a linked world holds are counted (#428).
 
         Args:
             group_id: Composition identity at the blast center.
@@ -264343,18 +264556,22 @@ class CapabilityCommandSystem(CommandSystem):
         Returns:
             object: Union radius, internal/outbound split, closure
                 fraction, affected compositions, residency join.
+
+        Raises:
+            ValueError: If no member of the composition is held by a world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_impact",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research(
-            ).group_impact_view(group_id)
+            return self._room_research_group_impact(self._require_live_mutation_research(), group_id)
 
     def research_group_footprint(self, group_id: str) -> object:
         """
         Return one composition's physical shadow (module footprint).
+
+        Only the modules of members that a linked world holds are listed (#428).
 
         Args:
             group_id: Composition identity to shadow.
@@ -264362,32 +264579,38 @@ class CapabilityCommandSystem(CommandSystem):
         Returns:
             object: Union of member module worlds, per-module member map,
                 shared modules, honest unknown-custody members.
+
+        Raises:
+            ValueError: If no member of the composition is held by a world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_footprint",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research(
-            ).group_footprint_view(group_id)
+            return self._room_research_group_footprint(self._require_live_mutation_research(), group_id)
 
     def research_group_drift(self, group_id: str) -> object:
         """
         Return recorded-vs-disk drift filtered to one composition.
+
+        Only the modules of members that a linked world holds are reported (#428).
 
         Args:
             group_id: Composition identity to check.
 
         Returns:
             object: Footprint-narrowed drift statuses, radii, and counts.
+
+        Raises:
+            ValueError: If no member of the composition is held by a world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_drift",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research(
-            ).group_drift_view(group_id)
+            return self._room_research_group_drift(self._require_live_mutation_research(), group_id)
 
     def research_group_history(
             self,
@@ -264398,6 +264621,8 @@ class CapabilityCommandSystem(CommandSystem):
         """
         Return the journal story of one subsystem area.
 
+        Members and events of versions that no linked world holds are left out (#428).
+
         Args:
             group_id: Composition identity to gather around.
             campaign: Optional campaign stamp - narrow the area's story
@@ -264406,18 +264631,22 @@ class CapabilityCommandSystem(CommandSystem):
         Returns:
             object: Subsystem-lane, member, and member-lane events in
                 journal order, campaign stamps intact.
+
+        Raises:
+            ValueError: If no member of the composition is held by a world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_history",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research(
-            ).group_history_view(group_id, campaign=campaign)
+            return self._room_research_group_history(self._require_live_mutation_research(), group_id, campaign)
 
     def research_recent(self, *, limit: int = 50) -> object:
         """
         Return the newest journal events across the whole record.
+
+        Only events of versions that a linked world holds are listed (#428).
 
         Purpose:
             The cold-landing read: "what happened here lately" in one
@@ -264435,8 +264664,7 @@ class CapabilityCommandSystem(CommandSystem):
                 action_name="research_recent",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research(
-            ).recent_activity_view(limit=limit)
+            return self._room_research_recent(self._require_live_mutation_research(), limit)
 
     def _list_supported_command_methods_tuple(self) -> Tuple[str, ...]:
         """
@@ -264484,20 +264712,22 @@ END FILE: src/melder/nexus/rift/command_system/capability_command_system.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/rift/command_system/codegen_command_system.py
-CONTENT SHA256: aaec2d55a2a78e6f675fce0bb2d87d52b9002348852e2edef1f79a484e411930
+CONTENT SHA256: 7645a53968f9a3689664b7802d72bc0ce8294574cf3317f3d1e4a109691ae823
 SOURCE ENCODING: utf-8
 ================================================================================
 import hashlib
 import importlib.metadata
+import re
 import sys
 
-from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Set, Tuple, cast
 
 from melder.nexus.rift.command_system.command_system import (
     CommandSystem,
 )
 
 if TYPE_CHECKING:
+    from melder.mutation_research.mutation_research import MutationResearch
     from melder.nexus.rift.codegen_system.codegen_system import CodegenSystem
     from melder.nexus.rift.codegen_system.codegen_transaction_context import (
         CodegenTransactionContext,
@@ -264533,6 +264763,8 @@ class CodegenCommandSystem(CommandSystem):
         - Emits full-source top-level codegen memory records through the
           owning room's `RiftMemorySystem` instead of using the generic
           command-memory metadata shape.
+        - Its research commands answer only for versions that a linked world
+          holds, writes included (#428): see `CommandSystem`.
 
     Registration:
         MELDER KERNEL - guarded. Built by `CodegenRiftSpace` during room init
@@ -265651,7 +265883,7 @@ class CodegenCommandSystem(CommandSystem):
             )
         return None
 
-    def _require_live_mutation_research(self) -> object:
+    def _require_live_mutation_research(self) -> MutationResearch:
         """
         Return the Aether-hosted MutationResearch root, when it is live.
 
@@ -265661,7 +265893,7 @@ class CodegenCommandSystem(CommandSystem):
               user ASKING for research deserves an error, not a None.
 
         Returns:
-            object: The live, activated MutationResearch root.
+            MutationResearch: The live, activated root.
 
         Raises:
             RuntimeError: If the root does not exist, is cleaned, or is
@@ -265680,6 +265912,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Return one research lane's line of versions with its ancestry hop.
 
+        Only versions that a linked world holds are listed (#428).
+
         Args:
             lane: Lane name or id; the default lane when omitted.
 
@@ -265691,42 +265925,43 @@ class CodegenCommandSystem(CommandSystem):
                 action_name="research_walk",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().research_set().walk(
-                lane,
-            )
+            return self._room_research_walk(self._require_live_mutation_research(), lane)
 
     def research_history(self, spell_id: str) -> object:
         """
         Return everything the research record knows about one identity.
+
+        Only a version that a linked world holds is answered, and others are left out (#428).
 
         Args:
             spell_id: Binding-signature SHA256 to report on.
 
         Returns:
             object: History payload (holder lane, record, journal events).
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_history",
                 frame_name=None,
         ), self._lock:
-            return (
-                self._require_live_mutation_research()
-                .research_set()
-                .history(spell_id)
-            )
+            return self._room_research_history(self._require_live_mutation_research(), spell_id)
 
     def research_heads(self) -> object:
         """
         Return the tip identity of every open research lane.
 
         Contract:
-            - Each tip is the newest version recorded on its lane - the last one
-              registered there - not the version the spell's SpellIndex has
-              active. After a notch back to an older version, the tip still
-              names the newer one; `research_residency(spell_id)` says which
-              version is active (GitHub #339).
-            - Open lanes only; an open lane with no node yet maps to None.
+            - Each tip is the newest version recorded on its lane that a linked
+              world holds (#428) - the last such one registered there - and
+              not the version the spell's SpellIndex has active. After a notch
+              back to an older version, the tip still names the newer one;
+              `research_residency(spell_id)` says which version is active
+              (GitHub #339).
+            - Open lanes only; a lane with none that is held, an empty one
+              included, maps to None.
 
         Returns:
             object: lane name -> tip spell id mapping (detached).
@@ -265736,28 +265971,29 @@ class CodegenCommandSystem(CommandSystem):
                 action_name="research_heads",
                 frame_name=None,
         ), self._lock:
-            return (
-                self._require_live_mutation_research().research_set().heads()
-            )
+            return self._room_research_heads(self._require_live_mutation_research())
 
     def research_residency(self, spell_id: str) -> object:
         """
         Return the query-time residency join for one identity.
+
+        Where the version lives is read from the linked worlds that hold it (#428).
 
         Args:
             spell_id: Binding-signature SHA256 to locate.
 
         Returns:
             object: Residency payload (declared/runtime/custody verdicts).
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_residency",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().residency_view(
-                spell_id,
-            )
+            return self._room_research_residency(self._require_live_mutation_research(), spell_id)
 
     def research_diff(
             self,
@@ -265768,6 +266004,8 @@ class CodegenCommandSystem(CommandSystem):
     ) -> object:
         """
         Return a derived diff between two research identities.
+
+        Both versions must be held by a linked world (#428).
 
         Args:
             left_spell_id: Left version identity.
@@ -265782,6 +266020,9 @@ class CodegenCommandSystem(CommandSystem):
 
         Returns:
             object: Detached diff verdict.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
@@ -265789,25 +266030,13 @@ class CodegenCommandSystem(CommandSystem):
                 frame_name=None,
         ), self._lock:
             research = self._require_live_mutation_research()
-            if strategy is None and not (
-                    research.is_composition(left_spell_id)
-                    and research.is_composition(right_spell_id)
-            ):
-                strategy = "structural"
-            if strategy is None:
-                return research.diff_research(
-                    left_spell_id,
-                    right_spell_id,
-                )
-            return research.diff_research(
-                left_spell_id,
-                right_spell_id,
-                strategy=strategy,
-            )
+            return self._room_research_diff(research, left_spell_id, right_spell_id, strategy)
 
     def research_campaign_view(self, campaign: str) -> object:
         """
         Return everything the record knows about one research campaign.
+
+        Only versions that a linked world holds are listed (#428).
 
         Args:
             campaign: Campaign stamp to gather.
@@ -265820,11 +266049,7 @@ class CodegenCommandSystem(CommandSystem):
                 action_name="research_campaign_view",
                 frame_name=None,
         ), self._lock:
-            return (
-                self._require_live_mutation_research()
-                .research_set()
-                .campaign_view(campaign)
-            )
+            return self._room_research_campaign_view(self._require_live_mutation_research(), campaign)
 
     def research_create_lane(
             self,
@@ -265838,6 +266063,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Create one research lane, optionally anchored onto an existing node.
 
+        The anchor must be held by a linked world (#428).
+
         Args:
             name: Unique lane name.
             lane_type: Optional policy vocabulary word
@@ -265849,21 +266076,26 @@ class CodegenCommandSystem(CommandSystem):
 
         Returns:
             object: The new lane's describe() payload (detached).
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_create_lane",
                 frame_name=None,
         ), self._lock:
-            lane = self._require_live_mutation_research().research_set(
-            ).create_lane(
+            research = self._require_live_mutation_research()
+            reach = self._research_reach()
+            self._research_assert_reached(research, reach, attach_at_spell_id)
+            lane = research.research_set().create_lane(
                 name,
                 lane_type=lane_type,
                 attach_to=attach_to,
                 attach_at_spell_id=attach_at_spell_id,
                 reason=reason,
             )
-            return lane.describe()
+            return self._research_lane_row(research, reach, lane.describe())
 
     def research_attach(
             self,
@@ -265876,6 +266108,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Anchor one lane's ancestry onto another lane's node.
 
+        The anchor must be held by a linked world (#428).
+
         Args:
             lane: Lane (name or id) being organized.
             onto: Lane (name or id) to anchor onto.
@@ -265884,13 +266118,18 @@ class CodegenCommandSystem(CommandSystem):
 
         Returns:
             None.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_attach",
                 frame_name=None,
         ), self._lock:
-            self._require_live_mutation_research().research_set().attach(
+            research = self._require_live_mutation_research()
+            self._research_assert_reached(research, self._research_reach(), at_spell_id)
+            research.research_set().attach(
                 lane,
                 onto=onto,
                 at_spell_id=at_spell_id,
@@ -265935,6 +266174,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Finish one lane into a receiving lane (divergence-aware).
 
+        The receiving lane names only versions that a linked world holds; a refusal names no other (#428).
+
         Args:
             lane: Source lane (name or id) to finish.
             into: Receiving lane (name or id).
@@ -265950,15 +266191,16 @@ class CodegenCommandSystem(CommandSystem):
                 action_name="research_join",
                 frame_name=None,
         ), self._lock:
-            receiver = self._require_live_mutation_research().research_set(
-            ).join(
-                lane,
-                into=into,
-                collapse=collapse,
-                force=force,
-                reason=reason,
-            )
-            return receiver.describe()
+            research = self._require_live_mutation_research()
+            reach = self._research_reach()
+            try:
+                receiver = research.research_set().join(
+                    lane, into=into, collapse=collapse, force=force, reason=reason,
+                )
+            except RuntimeError as refusal:
+                # A divergent join names both tips, which may be out of the room's reach; no chain to the original.
+                raise RuntimeError(self._scrub_research_ids(research, reach, str(refusal))) from None
+            return self._research_lane_row(research, reach, receiver.describe())
 
     def research_archive(
             self,
@@ -266034,6 +266276,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Return the code of one spell's module world (or one module of it).
 
+        Only a version that a linked world holds is read (#428).
+
         Args:
             spell_id: Binding-signature SHA256 whose world to read.
             module_name: Optional single module to return.
@@ -266041,15 +266285,18 @@ class CodegenCommandSystem(CommandSystem):
         Returns:
             object: Per-module source rows (recorded-first, live-disk
                 fallback, honest text_unavailable).
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_source",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().source_view(
-                spell_id,
-                module_name=module_name,
+            research = self._require_live_mutation_research()
+            return self._research_version_read(
+                research, spell_id, lambda version: research.source_view(version, module_name=module_name),
             )
 
     def research_impact(
@@ -266061,6 +266308,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Return one blast radius joined with research residency.
 
+        Only versions that a linked world holds are counted and can be at the centre (#428).
+
         Args:
             spell_id: Optional spell SHA256 at the blast center.
             module_name: Optional canonical module name at the blast center.
@@ -266068,20 +266317,22 @@ class CodegenCommandSystem(CommandSystem):
         Returns:
             object: Radius payload plus the per-spell `research` join
                 (declared/lane/campaign rows).
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_impact",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().impact_view(
-                spell_id=spell_id,
-                module_name=module_name,
-            )
+            return self._room_research_impact(self._require_live_mutation_research(), spell_id, module_name)
 
     def research_module_graph(self, spell_id: str) -> object:
         """
         Return one spell's module world as a walkable graph payload.
+
+        Only a version that a linked world holds is read (#428).
 
         Args:
             spell_id: Binding-signature SHA256 whose world to walk.
@@ -266089,19 +266340,23 @@ class CodegenCommandSystem(CommandSystem):
         Returns:
             object: Modules, dependency edges, local reverse edges,
                 export surfaces, fingerprints, paths, and load order.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_module_graph",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().module_graph_view(
-                spell_id,
-            )
+            research = self._require_live_mutation_research()
+            return self._research_version_read(research, spell_id, research.module_graph_view)
 
     def research_source_drift(self) -> object:
         """
         Return the full recorded-vs-disk drift report with radii.
+
+        Only the modules of versions that a linked world holds are reported (#428).
 
         Returns:
             object: Drift statuses per sealed module plus blast radii for
@@ -266112,9 +266367,7 @@ class CodegenCommandSystem(CommandSystem):
                 action_name="research_source_drift",
                 frame_name=None,
         ), self._lock:
-            return (
-                self._require_live_mutation_research().source_drift_view()
-            )
+            return self._room_research_source_drift(self._require_live_mutation_research())
 
     def research_module(
             self,
@@ -266124,6 +266377,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Return the full crystal dossier for one module of one version.
 
+        Only a version that a linked world holds is read (#428).
+
         Args:
             spell_id: Binding-signature SHA256 whose world carries it.
             module_name: Module to gather.
@@ -266131,15 +266386,18 @@ class CodegenCommandSystem(CommandSystem):
         Returns:
             object: Source (labeled synthetic/user/live_disk), fingerprint,
                 path, deps, local importers, export surface, drift.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_module",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().module_view(
-                spell_id,
-                module_name,
+            research = self._require_live_mutation_research()
+            return self._research_version_read(
+                research, spell_id, lambda version: research.module_view(version, module_name),
             )
 
     def research_part(
@@ -266153,6 +266411,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Return one named top-level function/class's text from a version.
 
+        Only a version that a linked world holds is searched (#428).
+
         Args:
             spell_id: Binding-signature SHA256 whose world to search.
             part_name: Top-level part name.
@@ -266161,18 +266421,17 @@ class CodegenCommandSystem(CommandSystem):
 
         Returns:
             object: Part text + span + carrying module, or an honest miss.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_part",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().part_view(
-                spell_id,
-                part_name,
-                kind=kind,
-                module_name=module_name,
-            )
+            research = self._require_live_mutation_research()
+            return self._room_research_part(research, spell_id, part_name, kind, module_name)
 
     def research_part_diff(
             self,
@@ -266186,6 +266445,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Unified text diff of one named part between two versions + radius.
 
+        Both versions must be held by a linked world (#428).
+
         Args:
             left_spell_id: Left version identity.
             right_spell_id: Right version identity.
@@ -266197,19 +266458,17 @@ class CodegenCommandSystem(CommandSystem):
             object: Per-side found flags/modules/kinds, unified diff of the
                 part text (recorded material only), and the carrying
                 module's residency-joined blast radius.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_part_diff",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().part_diff(
-                left_spell_id,
-                right_spell_id,
-                part_name,
-                kind=kind,
-                module_name=module_name,
-            )
+            research = self._require_live_mutation_research()
+            return self._room_research_part_diff(research, left_spell_id, right_spell_id, part_name, kind, module_name)
 
     def research_parts(
             self,
@@ -266220,6 +266479,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Return every top-level class/function of a version, with code.
 
+        Only a version that a linked world holds is listed (#428).
+
         Args:
             spell_id: Binding-signature SHA256 whose world to inventory.
             module_name: Optional single module to inventory.
@@ -266227,15 +266488,18 @@ class CodegenCommandSystem(CommandSystem):
         Returns:
             object: Per-module part rows (name/kind/span/text) with
                 per-module honesty (text_unavailable / parse_error).
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_parts",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().parts_view(
-                spell_id,
-                module_name=module_name,
+            research = self._require_live_mutation_research()
+            return self._research_version_read(
+                research, spell_id, lambda version: research.parts_view(version, module_name=module_name),
             )
 
     def research_preview(
@@ -266248,6 +266512,8 @@ class CodegenCommandSystem(CommandSystem):
     ) -> object:
         """
         Mock one candidate codegen and report what would happen next.
+
+        A version compared with must be held by a linked world (#428).
 
         Purpose:
             The codegen room's foresight centerpiece: BEFORE anything
@@ -266274,6 +266540,9 @@ class CodegenCommandSystem(CommandSystem):
 
         Returns:
             object: The root preview payload plus a `validation` section.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         validation: Optional[object] = None
@@ -266283,11 +266552,15 @@ class CodegenCommandSystem(CommandSystem):
                 action_name="research_preview",
                 frame_name=None,
         ), self._lock:
-            preview = self._require_live_mutation_research().preview_candidate(
+            research = self._require_live_mutation_research()
+            reach = self._research_reach()
+            self._research_assert_reached(research, reach, against_spell_id)
+            preview: Dict[str, Any] = research.preview_candidate(
                 code,
                 against_spell_id=against_spell_id,
                 module_name=module_name,
             )
+            self._keep_research_preview_in_reach(research, reach, preview)
         preview["validation"] = validation
         return preview
 
@@ -266302,6 +266575,8 @@ class CodegenCommandSystem(CommandSystem):
     ) -> object:
         """
         Surgically compose one candidate from two recorded versions.
+
+        Both versions must be held by a linked world (#428).
 
         Purpose:
             The codegen-workshop composition verb: take named top-level
@@ -266321,39 +266596,54 @@ class CodegenCommandSystem(CommandSystem):
         Returns:
             object: Synthesis verdict incl. composed_source, selections,
                 provenance, and the preview payload.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_synthesize",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research(
-            ).synthesize_candidate(
+            research = self._require_live_mutation_research()
+            reach = self._research_reach()
+            self._research_assert_reached(research, reach, base_spell_id, donor_spell_id)
+            verdict: Dict[str, Any] = research.synthesize_candidate(
                 base_spell_id,
                 donor_spell_id,
-                take_functions=take_functions,
-                take_classes=take_classes,
+                take_functions=cast("Optional[List[str]]", take_functions),
+                take_classes=cast("Optional[List[str]]", take_classes),
                 stage_ancestry=stage_ancestry,
             )
+            if verdict["preview"] is not None:
+                self._keep_research_preview_in_reach(research, reach, verdict["preview"])
+            return verdict
 
     def research_stage_ancestry(self, parent_spell_ids: object) -> None:
         """
         Stage parent ancestry for the NEXT world entry (one-shot).
+
+        Every parent must be held by a linked world (#428).
 
         Args:
             parent_spell_ids: Non-empty list of declared parent identities.
 
         Returns:
             None.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_stage_ancestry",
                 frame_name=None,
         ), self._lock:
-            self._require_live_mutation_research().stage_ancestry(
-                parent_spell_ids,
-            )
+            research = self._require_live_mutation_research()
+            if isinstance(parent_spell_ids, list):
+                # The research root refuses anything but a list itself.
+                self._research_assert_reached(research, self._research_reach(), *parent_spell_ids)
+            research.stage_ancestry(cast("List[str]", parent_spell_ids))
 
     def research_clear_staged_ancestry(self) -> None:
         """
@@ -266385,6 +266675,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Declare one subsystem composition over declared versions.
 
+        Every member must be held by a linked world (#428).
+
         Args:
             member_spell_ids: Non-empty member identities to pin.
             lane: Optional lane (name or id); default lane when omitted.
@@ -266392,21 +266684,28 @@ class CodegenCommandSystem(CommandSystem):
 
         Returns:
             object: The new composition node's describe() payload.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_register",
                 frame_name=None,
         ), self._lock:
+            research = self._require_live_mutation_research()
+            reach = self._research_reach()
+            members = list(cast("Iterable[str]", member_spell_ids)) if member_spell_ids else []
+            self._research_assert_reached(research, reach, *members)
             # Root facade (not the set directly): the ambient campaign
             # stamp rides compositions exactly as it rides runtime
             # auto-records (parity law).
-            node = self._require_live_mutation_research().register_group(
-                member_spell_ids,
+            node = research.register_group(
+                members,
                 lane=lane,
                 reason=reason,
             )
-            return node.describe()
+            return self._research_node_contents(research, reach, node.describe())
 
     def research_group_recompose(
             self,
@@ -266419,6 +266718,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Evolve one composition forward (iterate-and-add).
 
+        The composition and every member added or removed must be held by a linked world (#428).
+
         Args:
             previous_group_id: The composition being evolved.
             add: Member identities to add.
@@ -266427,39 +266728,50 @@ class CodegenCommandSystem(CommandSystem):
 
         Returns:
             object: The new composition node's describe() payload.
+
+        Raises:
+            ValueError: If the version named is held by no world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_recompose",
                 frame_name=None,
         ), self._lock:
+            research = self._require_live_mutation_research()
+            reach = self._research_reach()
+            added = list(cast("Iterable[str]", add)) if add else None
+            removed = list(cast("Iterable[str]", remove)) if remove else None
+            self._research_assert_reached(research, reach, previous_group_id, *(added or ()), *(removed or ()))
             # Root facade: ambient campaign stamp (parity law).
-            node = self._require_live_mutation_research().recompose_group(
+            node = research.recompose_group(
                 previous_group_id,
-                add=add,
-                remove=remove,
+                add=added,
+                remove=removed,
                 reason=reason,
             )
-            return node.describe()
+            return self._research_node_contents(research, reach, node.describe())
 
     def research_group_view(self, group_id: str) -> object:
         """
         Return one composition's roster with residence and drift truth.
+
+        Only the members that a linked world holds are listed and counted (#428).
 
         Args:
             group_id: Composition identity to gather.
 
         Returns:
             object: Roster + per-member lane joins + behind drift flags.
+
+        Raises:
+            ValueError: If no member of the composition is held by a world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_view",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research().group_view(
-                group_id,
-            )
+            return self._room_research_group_view(self._require_live_mutation_research(), group_id)
 
     def research_group_diff(
             self,
@@ -266471,6 +266783,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Return a derived diff between two recorded compositions.
 
+        Only the members that a linked world holds are compared (#428).
+
         Args:
             left_group_id: Left composition identity.
             right_group_id: Right composition identity.
@@ -266479,22 +266793,23 @@ class CodegenCommandSystem(CommandSystem):
 
         Returns:
             object: Detached grouped-diff verdict.
+
+        Raises:
+            ValueError: If no member of the composition is held by a world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_diff",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research(
-            ).group_diff_research(
-                left_group_id,
-                right_group_id,
-                strategy=strategy,
-            )
+            research = self._require_live_mutation_research()
+            return self._room_research_group_diff(research, left_group_id, right_group_id, strategy)
 
     def research_group_impact(self, group_id: str) -> object:
         """
         Return one composition's union blast radius with closure math.
+
+        Only the members and versions that a linked world holds are counted (#428).
 
         Args:
             group_id: Composition identity at the blast center.
@@ -266502,18 +266817,22 @@ class CodegenCommandSystem(CommandSystem):
         Returns:
             object: Union radius, internal/outbound split, closure
                 fraction, affected compositions, residency join.
+
+        Raises:
+            ValueError: If no member of the composition is held by a world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_impact",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research(
-            ).group_impact_view(group_id)
+            return self._room_research_group_impact(self._require_live_mutation_research(), group_id)
 
     def research_group_footprint(self, group_id: str) -> object:
         """
         Return one composition's physical shadow (module footprint).
+
+        Only the modules of members that a linked world holds are listed (#428).
 
         Args:
             group_id: Composition identity to shadow.
@@ -266521,32 +266840,38 @@ class CodegenCommandSystem(CommandSystem):
         Returns:
             object: Union of member module worlds, per-module member map,
                 shared modules, honest unknown-custody members.
+
+        Raises:
+            ValueError: If no member of the composition is held by a world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_footprint",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research(
-            ).group_footprint_view(group_id)
+            return self._room_research_group_footprint(self._require_live_mutation_research(), group_id)
 
     def research_group_drift(self, group_id: str) -> object:
         """
         Return recorded-vs-disk drift filtered to one composition.
+
+        Only the modules of members that a linked world holds are reported (#428).
 
         Args:
             group_id: Composition identity to check.
 
         Returns:
             object: Footprint-narrowed drift statuses, radii, and counts.
+
+        Raises:
+            ValueError: If no member of the composition is held by a world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_drift",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research(
-            ).group_drift_view(group_id)
+            return self._room_research_group_drift(self._require_live_mutation_research(), group_id)
 
     def research_group_history(
             self,
@@ -266557,6 +266882,8 @@ class CodegenCommandSystem(CommandSystem):
         """
         Return the journal story of one subsystem area.
 
+        Members and events of versions that no linked world holds are left out (#428).
+
         Args:
             group_id: Composition identity to gather around.
             campaign: Optional campaign stamp - narrow the area's story
@@ -266565,18 +266892,22 @@ class CodegenCommandSystem(CommandSystem):
         Returns:
             object: Subsystem-lane, member, and member-lane events in
                 journal order, campaign stamps intact.
+
+        Raises:
+            ValueError: If no member of the composition is held by a world this room is linked to.
         """
         self.check_cleaned()
         with self._entered_command_action(
                 action_name="research_group_history",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research(
-            ).group_history_view(group_id, campaign=campaign)
+            return self._room_research_group_history(self._require_live_mutation_research(), group_id, campaign)
 
     def research_recent(self, *, limit: int = 50) -> object:
         """
         Return the newest journal events across the whole record.
+
+        Only events of versions that a linked world holds are listed (#428).
 
         Purpose:
             The cold-landing read: "what happened here lately" in one
@@ -266594,8 +266925,7 @@ class CodegenCommandSystem(CommandSystem):
                 action_name="research_recent",
                 frame_name=None,
         ), self._lock:
-            return self._require_live_mutation_research(
-            ).recent_activity_view(limit=limit)
+            return self._room_research_recent(self._require_live_mutation_research(), limit)
 
     def _emit_codegen_memory_if_enabled(
             self,
@@ -266677,6 +267007,47 @@ class CodegenCommandSystem(CommandSystem):
         if self._codegen_system is None:
             raise RuntimeError("codegen system is not attached.")
         return self._codegen_system
+
+    def _keep_research_preview_in_reach(
+            self,
+            research: MutationResearch,
+            reach: Set[str],
+            preview: Dict[str, Any],
+    ) -> None:
+        """
+        Keep a candidate preview's impact to what the room may see (#428).
+
+        Args:
+            research: The live research root.
+            reach: `_research_reach()`.
+            preview: A `preview_candidate` payload, changed in place.
+
+        Returns:
+            None.
+        """
+        if preview["impact"] is not None:
+            modules = self._research_room_modules(research, reach)[0]
+            preview["impact"] = self._research_radius_row(reach, preview["impact"], modules)
+
+    def _scrub_research_ids(self, research: MutationResearch, reach: Set[str], message: str) -> str:
+        """
+        Take out of a research refusal every identity that the room may not see (#428).
+
+        Args:
+            research: The live research root.
+            reach: `_research_reach()`.
+            message: The root's message.
+
+        Returns:
+            str: The message, each 64-character hex identity out of reach given as "(out of reach)".
+        """
+        return re.sub(
+            r"\b[0-9a-f]{64}\b",
+            lambda found: (
+                found.group(0) if self._research_is_reached(research, reach, found.group(0)) else "(out of reach)"
+            ),
+            message,
+        )
 
     def _list_supported_command_methods_tuple(self) -> Tuple[str, ...]:
         """
@@ -267563,16 +267934,20 @@ END FILE: src/melder/nexus/rift/command_system/command_catalog.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/rift/command_system/command_system.py
-CONTENT SHA256: 5b942edac336f904bf5676d598e8a82d1f6063eaa8328242bb21d632777ad18a
+CONTENT SHA256: 5769df5100614faf16d2bf18805bd92315e031cf3c37aa066a89510e99851496
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Any, Callable, ClassVar, Dict, List, Literal, Mapping, Optional, Tuple
+from typing import (
+    TYPE_CHECKING, Any, Callable, ClassVar, Dict, List, Literal, Mapping, Optional, Set, Tuple,
+)
 if TYPE_CHECKING:
+    from melder.aether.aetheric_frame.aetheric_frame import AethericFrame
     from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_record import IncidentRecord
     from melder.aether.conduit.conduit import Conduit
     from melder.aether.spellbook.spell import Spell
+    from melder.mutation_research.mutation_research import MutationResearch
     from melder.nexus.acl.frame_acl_compiled_access_surface import (
         CompiledFrameACLAccessSurface,
     )
@@ -267583,6 +267958,7 @@ if TYPE_CHECKING:
     from melder.nexus.rift.rift_space.workstation import Workstation
 
 from melder.aether.aether import Aether
+from melder.crystallizer.crystals.spell_crystal import SpellCrystal
 from melder.nexus.rift.command_system.command_catalog import CommandCatalog
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.helpers.id_builder import IDBuilder
@@ -267623,6 +267999,10 @@ class CommandSystem(Cleanable):
           `devops_validate_pending` through the `RiftDevOpsSystem` its room
           attaches (`attach_devops_system`; the capability and codegen rooms
           do and list both, the static room does neither) (GitHub #380).
+        - Holds the research commands of the capability and codegen rooms to
+          the worlds the room is linked to (#428; `_room_research_*`): a
+          version only while a linked world holds it, and answers without any
+          other.
 
     Lifecycle:
         Owned by one `RiftSpace`. Cleanup drops references to the owning room
@@ -269884,7 +270264,968 @@ class CommandSystem(Cleanable):
                 "Aetheric frame '{0}' does not exist.".format(frame_name)
             ) from exc
 
+    # ------------------------------------------------------------------
+    # Research stays inside the room's worlds (#428)
+    #
+    # Shared by the capability and codegen rooms; callers hold the command lock. A version is in reach while a world
+    # the room is linked to holds it, active or parked. Naming any other version raises, and answers leave every other
+    # version out, by id and by name. The worlds' view and source rules are not read here.
+    # ------------------------------------------------------------------
 
+    def _research_linked_frames(self) -> List[Tuple[str, AethericFrame]]:
+        """
+        Return the live worlds the room is linked to.
+
+        Returns:
+            List[Tuple[str, AethericFrame]]: (frame name, frame) in the room's link order; a world that is gone is
+            left out.
+        """
+        frames: List[Tuple[str, AethericFrame]] = []
+        for frame_name in self._rift.list_assigned_frame_names():
+            frame = self._aether._aetheric_frames.get(frame_name)
+            if frame is not None and not frame.cleaned:
+                frames.append((frame_name, frame))
+        return frames
+
+    def _research_reach(self) -> Set[str]:
+        """
+        Return every spell_id that a world the room is linked to holds, active or parked (#428).
+
+        Contract:
+            - Read once per research call, so an answer is checked against one reach.
+
+        Threading:
+            Reads each world's SpellIndex registry under that world's lock, as `find_index_for_spell` does; a world
+            cleaned meanwhile is left out.
+
+        Returns:
+            Set[str]: The versions research may name to this room.
+        """
+        reach: Set[str] = set()
+        for _, frame in self._research_linked_frames():
+            with frame._lock:
+                if frame.cleaned:
+                    continue
+                for spell_indexes in frame._spell_registry.values():
+                    for index in spell_indexes:
+                        reach.update(index.spells_in_index())
+        return reach
+
+    def _research_is_reached(self, research: MutationResearch, reach: Set[str], identity: str) -> bool:
+        """
+        Tell whether the room may see one identity of the record.
+
+        Args:
+            research: The live research root.
+            reach: `_research_reach()`.
+            identity: A spell_id or a composition identity.
+
+        Returns:
+            bool: True for a version in reach, and for a composition with a member in reach.
+        """
+        return identity in reach or bool(self._research_reached_members(research, reach, identity))
+
+    def _research_reached_members(
+            self,
+            research: MutationResearch,
+            reach: Set[str],
+            identity: str,
+    ) -> Optional[List[str]]:
+        """
+        Return the members in reach of a composition of the research record.
+
+        Args:
+            research: The live research root.
+            reach: `_research_reach()`.
+            identity: A spell_id or a composition identity.
+
+        Returns:
+            Optional[List[str]]: The members in reach, in the composition's order, or None for a single version.
+        """
+        if not research.is_composition(identity):
+            return None
+        roster: Dict[str, Any] = research.group_view(identity)
+        return [member for member in roster["members"] if member in reach]
+
+    def _research_assert_reached(self, research: MutationResearch, reach: Set[str], *identities: object) -> None:
+        """
+        Refuse an identity that the room can't reach, before anything is read about it.
+
+        Args:
+            research: The live research root.
+            reach: `_research_reach()`.
+            *identities: What the caller named. A value that isn't a non-empty string (None included) is left to the
+                research call, which says what is wrong with it.
+
+        Returns:
+            None.
+
+        Raises:
+            ValueError: Naming the first identity that no linked world holds.
+        """
+        for identity in identities:
+            if isinstance(identity, str) and identity and not self._research_is_reached(research, reach, identity):
+                raise ValueError(
+                    f"Version '{identity}' is not in this room's reach: no world this room is linked to holds it. "
+                    f"Link the room to the world that holds it."
+                )
+
+    def _research_version_read(
+            self,
+            research: MutationResearch,
+            identity: str,
+            read: Callable[[str], Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        """
+        Run one read for a version in reach, or for each member in reach of a composition.
+
+        Args:
+            research: The live research root.
+            identity: The version or composition asked about.
+            read: Reads one version.
+
+        Returns:
+            Dict[str, Any]: The read's answer. For a composition, the research root's own fan-out shape over the members
+            in reach, with `{"unknown_custody": True}` for a member without a recorded world.
+
+        Raises:
+            ValueError: If the identity is out of reach.
+        """
+        reach = self._research_reach()
+        self._research_assert_reached(research, reach, identity)
+        members = self._research_reached_members(research, reach, identity)
+        if members is None:
+            return read(identity)
+        answers: Dict[str, Any] = {}
+        for member in members:
+            try:
+                answers[member] = read(member)
+            except KeyError:
+                answers[member] = {"unknown_custody": True}
+        return {"node_type": "group", "group_id": identity, "member_count": len(members), "members": answers}
+
+    def _research_newest_reached(
+            self,
+            research: MutationResearch,
+            reach: Set[str],
+            lane_ref: str,
+    ) -> Optional[str]:
+        """
+        Return the newest identity of a lane that the room may see.
+
+        Args:
+            research: The live research root.
+            reach: `_research_reach()`.
+            lane_ref: Lane name or id.
+
+        Returns:
+            Optional[str]: The last one recorded that is in reach, or None.
+        """
+        return next(
+            (
+                identity
+                for identity in reversed(research.research_set().get_lane(lane_ref).node_spell_ids())
+                if self._research_is_reached(research, reach, identity)
+            ),
+            None,
+        )
+
+    def _research_node_contents(
+            self,
+            research: MutationResearch,
+            reach: Set[str],
+            row: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """
+        Leave out of a node payload the other versions that it names and the room can't see.
+
+        Args:
+            research: The live research root.
+            reach: `_research_reach()`.
+            row: A detached node payload, changed in place: parents, members, parent compositions and anchor.
+
+        Returns:
+            Dict[str, Any]: The same payload.
+        """
+        for key in ("parent_spell_ids", "member_spell_ids"):
+            if key in row:
+                row[key] = [member for member in row[key] if member in reach]
+        if "parent_group_ids" in row:
+            row["parent_group_ids"] = [
+                group for group in row["parent_group_ids"] if self._research_is_reached(research, reach, group)
+            ]
+        anchor = row.get("anchor_spell_id")
+        if anchor is not None and not self._research_is_reached(research, reach, anchor):
+            row["anchor_spell_id"] = None
+        return row
+
+    def _research_node_rows(
+            self,
+            research: MutationResearch,
+            reach: Set[str],
+            rows: List[Dict[str, Any]],
+    ) -> List[Dict[str, Any]]:
+        """
+        Keep the node payloads of the versions in reach.
+
+        Args:
+            research: The live research root.
+            reach: `_research_reach()`.
+            rows: Detached node payloads, of versions (`spell_id`) or compositions (`group_id`).
+
+        Returns:
+            List[Dict[str, Any]]: Those whose own identity is in reach, their other versions left out too.
+        """
+        kept: List[Dict[str, Any]] = []
+        for row in rows:
+            identity = row.get("group_id", row.get("spell_id"))
+            if identity is not None and self._research_is_reached(research, reach, identity):
+                kept.append(self._research_node_contents(research, reach, row))
+        return kept
+
+    def _research_lane_row(
+            self,
+            research: MutationResearch,
+            reach: Set[str],
+            lane: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """
+        Keep a lane payload to what the room may see.
+
+        Args:
+            research: The live research root.
+            reach: `_research_reach()`.
+            lane: A detached `ResearchLane.describe()`, changed in place.
+
+        Returns:
+            Dict[str, Any]: The same payload: nodes, anchor and tip of versions in reach only; a hidden tip gives
+            way to the newest node left.
+        """
+        lane["nodes"] = self._research_node_rows(research, reach, lane["nodes"])
+        anchor = lane["anchor_spell_id"]
+        if anchor is not None and not self._research_is_reached(research, reach, anchor):
+            lane["anchor_spell_id"] = None
+        tip = lane["tip_spell_id"]
+        if tip is not None and not self._research_is_reached(research, reach, tip):
+            last = lane["nodes"][-1] if lane["nodes"] else {}
+            lane["tip_spell_id"] = last.get("group_id", last.get("spell_id"))
+        return lane
+
+    def _research_entries(
+            self,
+            research: MutationResearch,
+            reach: Set[str],
+            entries: List[Dict[str, Any]],
+    ) -> List[Dict[str, Any]]:
+        """
+        Keep the journal entries that the room may see.
+
+        Args:
+            research: The live research root.
+            reach: `_research_reach()`.
+            entries: Detached `TransitionEntry.describe()` payloads, changed in place.
+
+        Returns:
+            List[Dict[str, Any]]: In their order, without those that name versions of which none is in reach; in the
+            others, each version out of reach is None or left out of its list.
+        """
+        kept: List[Dict[str, Any]] = []
+        for entry in entries:
+            named = [entry[key] for key in ("from_spell_id", "to_spell_id") if entry[key] is not None]
+            if named and not any(self._research_is_reached(research, reach, identity) for identity in named):
+                continue
+            for key in ("from_spell_id", "to_spell_id"):
+                if entry[key] is not None and not self._research_is_reached(research, reach, entry[key]):
+                    entry[key] = None
+            metadata = entry["metadata"]
+            for key in ("parent_spell_ids", "member_spell_ids", "moved_spell_ids", "parent_group_ids"):
+                if metadata.get(key):
+                    metadata[key] = [
+                        identity for identity in metadata[key]
+                        if self._research_is_reached(research, reach, identity)
+                    ]
+            kept.append(entry)
+        return kept
+
+    def _research_key_reached(self, key: str, reach: Set[str]) -> bool:
+        """
+        Tell whether a custody key of an impact answer names a version in reach.
+
+        Args:
+            key: A spell_id, or `<spell_id>@<frame_name>` under per-frame ids.
+            reach: `_research_reach()`.
+
+        Returns:
+            bool: True when the version is in reach, and the copy is of a linked world.
+        """
+        spell_id = SpellCrystal.spell_id_of_custody_key(key)
+        frame_name = key[len(spell_id) + 1:]
+        return spell_id in reach and (not frame_name or frame_name in self._rift.list_assigned_frame_names())
+
+    def _research_room_modules(self, research: MutationResearch, reach: Set[str]) -> Tuple[Set[str], int]:
+        """
+        Return the modules of the recorded worlds of the versions in reach.
+
+        Args:
+            research: The live research root.
+            reach: `_research_reach()`.
+
+        Returns:
+            Tuple[Set[str], int]: The module names, and how many of the versions have a recorded world.
+
+        Raises:
+            RuntimeError: If the crystallizer isn't recording.
+        """
+        modules: Set[str] = set()
+        recorded = 0
+        for spell_id in reach:
+            try:
+                graph: Dict[str, Any] = research.module_graph_view(spell_id)
+                modules.update(graph["modules"])
+            except KeyError:
+                # Bound while nothing was recording: it has no recorded world.
+                continue
+            recorded += 1
+        return modules, recorded
+
+    def _research_radius_row(
+            self,
+            reach: Set[str],
+            radius: Dict[str, Any],
+            modules: Set[str],
+    ) -> Dict[str, Any]:
+        """
+        Keep an impact answer to the versions in reach and to their modules.
+
+        Args:
+            reach: `_research_reach()`.
+            radius: A blast radius or a composition's impact, changed in place; keys it doesn't carry stay absent.
+            modules: `_research_room_modules()`. A centre outside them answers as unknown.
+
+        Returns:
+            Dict[str, Any]: The same answer.
+        """
+        if "module" in radius and radius["module"] not in modules:
+            radius["unknown_module"] = True
+        if "affected_modules" in radius:
+            radius["affected_modules"] = [name for name in radius["affected_modules"] if name in modules]
+        if "affected_spells" in radius:
+            radius["affected_spells"] = [
+                key for key in radius["affected_spells"] if self._research_key_reached(key, reach)
+            ]
+        if "affected_spellbooks" in radius:
+            owners = [
+                frame.spell_id_registry.owner_of(SpellCrystal.spell_id_of_custody_key(key))
+                for _, frame in self._research_linked_frames()
+                for key in radius.get("affected_spells", [])
+            ]
+            books = {owner.id for owner in owners if owner is not None}
+            radius["affected_spellbooks"] = [book for book in radius["affected_spellbooks"] if book in books]
+        for key in ("custody_states", "research"):
+            if key in radius:
+                radius[key] = {
+                    spell: row for spell, row in radius[key].items() if self._research_key_reached(spell, reach)
+                }
+        if "affected_compositions" in radius:
+            compositions = []
+            for row in radius["affected_compositions"]:
+                shared = [member for member in row["shared_members"] if member in reach]
+                if shared:
+                    compositions.append({**row, "shared_members": shared})
+            radius["affected_compositions"] = compositions
+        return radius
+
+    def _research_group_impact_row(
+            self,
+            research: MutationResearch,
+            reach: Set[str],
+            answer: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """
+        Keep a composition's impact to its members in reach, and to what of the radius is in reach.
+
+        Args:
+            research: The live research root.
+            reach: `_research_reach()`.
+            answer: A `group_impact_view` payload, changed in place; counts and closure are taken over what is kept.
+
+        Returns:
+            Dict[str, Any]: The same payload.
+        """
+        modules = self._research_room_modules(research, reach)[0]
+        answer["per_member"] = {
+            member: self._research_radius_row(reach, row, modules)
+            for member, row in answer["per_member"].items() if member in reach
+        }
+        answer["member_count"] = len(answer["per_member"])
+        self._research_radius_row(reach, answer, modules)
+        for key in ("internal_spells", "outbound_spells"):
+            answer[key] = [spell for spell in answer[key] if self._research_key_reached(spell, reach)]
+        affected = answer["affected_spells"]
+        answer["closure"] = len(answer["internal_spells"]) / len(affected) if affected else None
+        return answer
+
+    def _research_drift_rows(
+            self,
+            reach: Set[str],
+            drift: Dict[str, Any],
+            shown: Set[str],
+            modules: Set[str],
+    ) -> None:
+        """
+        Keep a drift report to the modules shown, and each radius in it to what is in reach.
+
+        Args:
+            reach: `_research_reach()`.
+            drift: `statuses`, `radii` and `counts`, changed in place; the counts are taken again over what is kept.
+            shown: The modules whose status the room may have.
+            modules: `_research_room_modules()`, for the radii.
+
+        Returns:
+            None.
+        """
+        drift["statuses"] = {name: status for name, status in drift["statuses"].items() if name in shown}
+        drift["radii"] = {
+            name: self._research_radius_row(reach, radius, modules)
+            for name, radius in drift["radii"].items() if name in shown
+        }
+        statuses = list(drift["statuses"].values())
+        drift["counts"] = {status: statuses.count(status) for status in drift["counts"]}
+
+    @staticmethod
+    def _research_group_diff_row(reach: Set[str], verdict: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Keep a composition diff to the members in reach.
+
+        Args:
+            reach: `_research_reach()`.
+            verdict: A `members` strategy verdict, changed in place. A move with one side out of reach leaves the other
+                side among the added or removed members.
+
+        Returns:
+            Dict[str, Any]: The same verdict; `identical` is taken over the members kept.
+        """
+        result = verdict["result"]
+        added = {member for member in result["added_members"] if member in reach}
+        removed = {member for member in result["removed_members"] if member in reach}
+        moved = []
+        for move in result["version_moved"]:
+            if move["from_spell_id"] in reach and move["to_spell_id"] in reach:
+                moved.append(move)
+                continue
+            removed.update({move["from_spell_id"]} & reach)
+            added.update({move["to_spell_id"]} & reach)
+        result["added_members"] = sorted(added)
+        result["removed_members"] = sorted(removed)
+        result["version_moved"] = moved
+        result["unchanged_members"] = [member for member in result["unchanged_members"] if member in reach]
+        result["identical"] = not (added or removed or moved)
+        return verdict
+
+    @staticmethod
+    def _research_footprint_row(reach: Set[str], footprint: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Keep a composition's module footprint to its members in reach.
+
+        Args:
+            reach: `_research_reach()`.
+            footprint: A `group_footprint_view` payload, changed in place.
+
+        Returns:
+            Dict[str, Any]: The same payload, with the modules that a member in reach carries.
+        """
+        module_members = {
+            name: kept for name, members in footprint["module_members"].items()
+            if (kept := [member for member in members if member in reach])
+        }
+        footprint["modules"] = sorted(module_members)
+        footprint["module_members"] = module_members
+        footprint["shared_modules"] = sorted(name for name, members in module_members.items() if len(members) > 1)
+        footprint["unknown_custody_members"] = [
+            member for member in footprint["unknown_custody_members"] if member in reach
+        ]
+        return footprint
+
+    def _research_carrier(
+            self,
+            research: MutationResearch,
+            reach: Set[str],
+            identity: str,
+            part_name: str,
+            kind: Optional[str],
+            module_name: Optional[str],
+    ) -> str:
+        """
+        Return the version that a part comparison reads for one side.
+
+        Args:
+            research: The live research root.
+            reach: `_research_reach()`.
+            identity: A version, or a composition in reach.
+            part_name: The part asked for.
+            kind: "function", "class" or None.
+            module_name: A single module to search, or None.
+
+        Returns:
+            str: The version itself; for a composition, its first member in reach whose recorded text holds the part,
+            else its first member in reach.
+
+        Raises:
+            ValueError: If the part name or kind is invalid (`part_view`).
+        """
+        members = self._research_reached_members(research, reach, identity)
+        if members is None:
+            return identity
+        for member in members:
+            try:
+                part: Dict[str, Any] = research.part_view(member, part_name, kind=kind, module_name=module_name)
+            except KeyError:
+                continue
+            if part["found"] and part["source_kind"] != "live_disk":
+                return member
+        return members[0]
+
+    def _room_research_walk(self, research: MutationResearch, lane: str) -> List[Dict[str, Any]]:
+        """
+        Answer `research_walk`: the lane's line of versions, those in reach only.
+
+        Args:
+            research: The live research root.
+            lane: Lane name or id.
+
+        Returns:
+            List[Dict[str, Any]]: Ordered node payloads (`_research_node_rows`).
+        """
+        reach = self._research_reach()
+        rows: List[Dict[str, Any]] = research.research_set().walk(lane)
+        return self._research_node_rows(research, reach, rows)
+
+    def _room_research_history(self, research: MutationResearch, spell_id: str) -> Dict[str, Any]:
+        """
+        Answer `research_history` for an identity in reach.
+
+        Args:
+            research: The live research root.
+            spell_id: The identity.
+
+        Returns:
+            Dict[str, Any]: The root's history, its other versions out of reach left out.
+
+        Raises:
+            ValueError: If the identity is out of reach.
+        """
+        reach = self._research_reach()
+        self._research_assert_reached(research, reach, spell_id)
+        answer: Dict[str, Any] = research.research_set().history(spell_id)
+        answer["node"] = self._research_node_contents(research, reach, answer["node"])
+        answer["transitions"] = self._research_entries(research, reach, answer["transitions"])
+        return answer
+
+    def _room_research_heads(self, research: MutationResearch) -> Dict[str, Optional[str]]:
+        """
+        Answer `research_heads`: for each open lane, its newest version in reach.
+
+        Args:
+            research: The live research root.
+
+        Returns:
+            Dict[str, Optional[str]]: lane name -> identity, None for a lane with nothing in reach.
+        """
+        reach = self._research_reach()
+        heads = research.research_set().heads()
+        for name, tip in heads.items():
+            if tip is not None and not self._research_is_reached(research, reach, tip):
+                heads[name] = self._research_newest_reached(research, reach, name)
+        return heads
+
+    def _room_research_residency(self, research: MutationResearch, spell_id: str) -> Dict[str, Any]:
+        """
+        Answer `research_residency`: where a version in reach lives, among the linked worlds only.
+
+        Contract:
+            - `runtime`, `frame_name` and `index_id` are read from the linked worlds that hold it: active where one of
+              them runs it, else parked. A composition stays "informational".
+
+        Args:
+            research: The live research root.
+            spell_id: The identity.
+
+        Returns:
+            Dict[str, Any]: The root's residency with the room's own placement.
+
+        Raises:
+            ValueError: If the identity is out of reach.
+        """
+        reach = self._research_reach()
+        self._research_assert_reached(research, reach, spell_id)
+        answer: Dict[str, Any] = research.residency_view(spell_id)
+        if answer["runtime"] == "informational":
+            return answer
+        parked: Optional[Tuple[str, str]] = None
+        for frame_name, frame in self._research_linked_frames():
+            index = frame.find_index_for_spell(spell_id)
+            if index is None:
+                continue
+            state = frame.spell_system_states.get_by_index_id(index.id)
+            if state is not None and state.current_spell_id == spell_id and index.selected_spell_id == spell_id:
+                answer.update(runtime="active", frame_name=frame_name, index_id=index.id)
+                return answer
+            parked = parked or (frame_name, index.id)
+        # None only if the version left its worlds after the reach was read.
+        placed_frame, placed_index = parked or (None, None)
+        answer.update(runtime="parked" if parked else "unknown", frame_name=placed_frame, index_id=placed_index)
+        return answer
+
+    def _room_research_diff(
+            self,
+            research: MutationResearch,
+            left_spell_id: str,
+            right_spell_id: str,
+            strategy: Optional[str],
+    ) -> Dict[str, Any]:
+        """
+        Answer `research_diff` for two identities in reach.
+
+        Args:
+            research: The live research root.
+            left_spell_id: Left identity.
+            right_spell_id: Right identity.
+            strategy: A registered strategy, or None for the root's default.
+
+        Returns:
+            Dict[str, Any]: The root's verdict; for two compositions, over their members in reach.
+
+        Raises:
+            ValueError: If one is out of reach, or one is a composition and the other isn't.
+            KeyError: If the strategy is unknown or a version has no recorded world.
+        """
+        reach = self._research_reach()
+        self._research_assert_reached(research, reach, left_spell_id, right_spell_id)
+        verdict: Dict[str, Any] = research.diff_research(left_spell_id, right_spell_id, strategy=strategy)
+        if research.is_composition(left_spell_id) or research.is_composition(right_spell_id):
+            return self._research_group_diff_row(reach, verdict)
+        return verdict
+
+    def _room_research_campaign_view(self, research: MutationResearch, campaign: str) -> Dict[str, Any]:
+        """
+        Answer `research_campaign_view` over the versions in reach.
+
+        Args:
+            research: The live research root.
+            campaign: Campaign stamp.
+
+        Returns:
+            Dict[str, Any]: The root's campaign, with the stamped nodes and transitions that the room may see.
+        """
+        reach = self._research_reach()
+        answer: Dict[str, Any] = research.research_set().campaign_view(campaign)
+        answer["nodes"] = self._research_node_rows(research, reach, answer["nodes"])
+        answer["transitions"] = self._research_entries(research, reach, answer["transitions"])
+        return answer
+
+    def _room_research_impact(
+            self,
+            research: MutationResearch,
+            spell_id: Optional[str],
+            module_name: Optional[str],
+    ) -> Dict[str, Any]:
+        """
+        Answer `research_impact` over the versions in reach.
+
+        Args:
+            research: The live research root.
+            spell_id: A version or composition at the centre, or None.
+            module_name: A module at the centre, or None.
+
+        Returns:
+            Dict[str, Any]: The radius (or a composition's impact) with the spells, Books, modules and compositions
+            that the room may see. A centre module of no version in reach answers as unknown.
+
+        Raises:
+            ValueError: If the spell_id is out of reach, or not exactly one centre is given.
+        """
+        reach = self._research_reach()
+        self._research_assert_reached(research, reach, spell_id)
+        answer: Dict[str, Any] = research.impact_view(spell_id=spell_id, module_name=module_name)
+        if spell_id is not None and research.is_composition(spell_id):
+            return self._research_group_impact_row(research, reach, answer)
+        return self._research_radius_row(reach, answer, self._research_room_modules(research, reach)[0])
+
+    def _room_research_source_drift(self, research: MutationResearch) -> Dict[str, Any]:
+        """
+        Answer `research_source_drift` over the modules of the versions in reach.
+
+        Args:
+            research: The live research root.
+
+        Returns:
+            Dict[str, Any]: The drift report, its counts taken over the versions and modules that the room may see.
+        """
+        reach = self._research_reach()
+        answer: Dict[str, Any] = research.source_drift_view()
+        modules, recorded = self._research_room_modules(research, reach)
+        self._research_radius_row(reach, answer, modules)
+        if "drift" in answer:
+            self._research_drift_rows(reach, answer["drift"], modules, modules)
+            answer["custody_count"] = recorded
+            answer["module_count"] = len(modules)
+        return answer
+
+    def _room_research_part(
+            self,
+            research: MutationResearch,
+            spell_id: str,
+            part_name: str,
+            kind: Optional[str],
+            module_name: Optional[str],
+    ) -> Dict[str, Any]:
+        """
+        Answer `research_part` for an identity in reach.
+
+        Args:
+            research: The live research root.
+            spell_id: A version or composition.
+            part_name: Top-level name.
+            kind: "function", "class" or None.
+            module_name: A single module, or None.
+
+        Returns:
+            Dict[str, Any]: The part, or an honest miss; for a composition, the first hit among its members in reach.
+
+        Raises:
+            ValueError: If it is out of reach, or the part name or kind is invalid.
+        """
+        reach = self._research_reach()
+        self._research_assert_reached(research, reach, spell_id)
+        members = self._research_reached_members(research, reach, spell_id)
+        if members is None:
+            return research.part_view(spell_id, part_name, kind=kind, module_name=module_name)
+        for member in members:
+            try:
+                answer: Dict[str, Any] = research.part_view(member, part_name, kind=kind, module_name=module_name)
+            except KeyError:
+                continue
+            if answer["found"]:
+                answer.update(member_spell_id=member, group_id=spell_id)
+                return answer
+        return {
+            "found": False, "node_type": "group", "group_id": spell_id, "part_name": part_name, "kind": kind,
+            "searched_members": members,
+        }
+
+    def _room_research_part_diff(
+            self,
+            research: MutationResearch,
+            left_spell_id: str,
+            right_spell_id: str,
+            part_name: str,
+            kind: Optional[str],
+            module_name: Optional[str],
+    ) -> Dict[str, Any]:
+        """
+        Answer `research_part_diff` for two identities in reach.
+
+        Args:
+            research: The live research root.
+            left_spell_id: Left identity.
+            right_spell_id: Right identity.
+            part_name: Top-level name to compare.
+            kind: "function", "class" or None.
+            module_name: A single module, or None.
+
+        Returns:
+            Dict[str, Any]: The root's part diff, a composition side read from a member in reach, and the impact over
+            what is in reach.
+
+        Raises:
+            ValueError: If one is out of reach, or the part name or kind is invalid.
+            KeyError: If a version has no recorded world.
+        """
+        reach = self._research_reach()
+        self._research_assert_reached(research, reach, left_spell_id, right_spell_id)
+        asked = (left_spell_id, right_spell_id)
+        versions = [
+            self._research_carrier(research, reach, identity, part_name, kind, module_name) for identity in asked
+        ]
+        verdict: Dict[str, Any] = research.part_diff(
+            versions[0], versions[1], part_name, kind=kind, module_name=module_name,
+        )
+        for side, identity, version in zip(("left", "right"), asked, versions):
+            verdict[f"{side}_spell_id"] = identity
+            if version != identity and verdict[f"{side}_found"]:
+                verdict[f"{side}_member"] = version
+        if verdict["impact"] is not None:
+            modules = self._research_room_modules(research, reach)[0]
+            verdict["impact"] = self._research_radius_row(reach, verdict["impact"], modules)
+        return verdict
+
+    def _room_research_group_view(self, research: MutationResearch, group_id: str) -> Dict[str, Any]:
+        """
+        Answer `research_group_view` over the members in reach.
+
+        Args:
+            research: The live research root.
+            group_id: Composition identity.
+
+        Returns:
+            Dict[str, Any]: The roster in reach, each tip and `behind` taken over the versions in reach.
+
+        Raises:
+            ValueError: If the composition is out of reach.
+        """
+        reach = self._research_reach()
+        self._research_assert_reached(research, reach, group_id)
+        answer: Dict[str, Any] = research.group_view(group_id)
+        members = {member: row for member, row in answer["members"].items() if member in reach}
+        for member, row in members.items():
+            if row["lane_id"] is not None:
+                row["lane_tip"] = self._research_newest_reached(research, reach, row["lane_id"])
+                row["behind"] = row["lane_tip"] != member
+        answer["members"] = members
+        answer["member_count"] = len(members)
+        answer["behind_count"] = sum(1 for row in members.values() if row["behind"])
+        return self._research_node_contents(research, reach, answer)
+
+    def _room_research_group_diff(
+            self,
+            research: MutationResearch,
+            left_group_id: str,
+            right_group_id: str,
+            strategy: str,
+    ) -> Dict[str, Any]:
+        """
+        Answer `research_group_diff` over the members in reach.
+
+        Args:
+            research: The live research root.
+            left_group_id: Left composition.
+            right_group_id: Right composition.
+            strategy: Registered grouped strategy.
+
+        Returns:
+            Dict[str, Any]: The verdict (`_research_group_diff_row`).
+
+        Raises:
+            ValueError: If one is out of reach.
+        """
+        reach = self._research_reach()
+        self._research_assert_reached(research, reach, left_group_id, right_group_id)
+        verdict: Dict[str, Any] = research.group_diff_research(left_group_id, right_group_id, strategy=strategy)
+        return self._research_group_diff_row(reach, verdict)
+
+    def _room_research_group_impact(self, research: MutationResearch, group_id: str) -> Dict[str, Any]:
+        """
+        Answer `research_group_impact` over what is in reach (`_research_group_impact_row`).
+
+        Args:
+            research: The live research root.
+            group_id: Composition identity.
+
+        Returns:
+            Dict[str, Any]: The composition's impact.
+
+        Raises:
+            ValueError: If the composition is out of reach.
+        """
+        reach = self._research_reach()
+        self._research_assert_reached(research, reach, group_id)
+        return self._research_group_impact_row(research, reach, research.group_impact_view(group_id))
+
+    def _room_research_group_footprint(self, research: MutationResearch, group_id: str) -> Dict[str, Any]:
+        """
+        Answer `research_group_footprint` over the members in reach.
+
+        Args:
+            research: The live research root.
+            group_id: Composition identity.
+
+        Returns:
+            Dict[str, Any]: The footprint (`_research_footprint_row`).
+
+        Raises:
+            ValueError: If the composition is out of reach.
+        """
+        reach = self._research_reach()
+        self._research_assert_reached(research, reach, group_id)
+        return self._research_footprint_row(reach, research.group_footprint_view(group_id))
+
+    def _room_research_group_drift(self, research: MutationResearch, group_id: str) -> Dict[str, Any]:
+        """
+        Answer `research_group_drift` over the footprint of the members in reach.
+
+        Args:
+            research: The live research root.
+            group_id: Composition identity.
+
+        Returns:
+            Dict[str, Any]: Statuses, radii and counts of those modules, and their number.
+
+        Raises:
+            ValueError: If the composition is out of reach.
+        """
+        reach = self._research_reach()
+        self._research_assert_reached(research, reach, group_id)
+        footprint = self._research_footprint_row(reach, research.group_footprint_view(group_id))
+        answer: Dict[str, Any] = research.group_drift_view(group_id)
+        shown = set(footprint["modules"])
+        self._research_drift_rows(reach, answer, shown, self._research_room_modules(research, reach)[0])
+        answer["counts"] = {status: count for status, count in answer["counts"].items() if count}
+        answer["footprint_size"] = len(shown)
+        return answer
+
+    def _room_research_group_history(
+            self,
+            research: MutationResearch,
+            group_id: str,
+            campaign: Optional[str],
+    ) -> Dict[str, Any]:
+        """
+        Answer `research_group_history` over what is in reach.
+
+        Args:
+            research: The live research root.
+            group_id: Composition identity.
+            campaign: Campaign filter, or None.
+
+        Returns:
+            Dict[str, Any]: The members in reach and the events that the room may see.
+
+        Raises:
+            ValueError: If the composition is out of reach.
+        """
+        reach = self._research_reach()
+        self._research_assert_reached(research, reach, group_id)
+        answer: Dict[str, Any] = research.group_history_view(group_id, campaign=campaign)
+        answer["member_spell_ids"] = [member for member in answer["member_spell_ids"] if member in reach]
+        answer["entries"] = self._research_entries(research, reach, answer["entries"])
+        return answer
+
+    def _room_research_recent(self, research: MutationResearch, limit: int) -> Dict[str, Any]:
+        """
+        Answer `research_recent`: the newest events that the room may see.
+
+        Contract:
+            - The window counts only the events that the room may see, so hidden newest ones don't empty it.
+            - `entry_count` and `next_sequence` stay the journal's own.
+
+        Args:
+            research: The live research root.
+            limit: Bound on the number of entries; below 0 counts as 0.
+
+        Returns:
+            Dict[str, Any]: The root's shape, entries in journal order.
+        """
+        reach = self._research_reach()
+        answer: Dict[str, Any] = research.recent_activity_view(limit=0)
+        wanted = max(0, int(limit))
+        kept: List[Dict[str, Any]] = []
+        for entry in reversed(research.research_set().journal.entries()):
+            if len(kept) >= wanted:
+                break
+            kept.extend(self._research_entries(research, reach, [entry.describe()]))
+        kept.reverse()
+        answer["entries"] = kept
+        return answer
 ================================================================================
 END FILE: src/melder/nexus/rift/command_system/command_system.py
 ================================================================================

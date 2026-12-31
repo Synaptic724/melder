@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 7f45e0f10280634f71a6c77887fd48657acaa1fda3a62fd33034194d9d5db24c
-FILE COUNT: 447
+SOURCE FINGERPRINT: 4fe2779de08f6352e25004e3ab0c10d8cb7dc4d738a89be1808dc45ecdb05689
+FILE COUNT: 448
 
 ================================================================================
 BEGIN FILE: .gitattributes
@@ -70,7 +70,7 @@ END FILE: .gitattributes
 ================================================================================
 ================================================================================
 BEGIN FILE: .github/BRANCH_WORKFLOW.md
-CONTENT SHA256: da743c636dac6abf3b0d014179995a4c49cfd41f4aa9dd7aa316d76cc0980f82
+CONTENT SHA256: fbde041420d69b757dd33ddde56c110788128b7fb0d3f72edde2329153f8157e
 SOURCE ENCODING: utf-8
 ================================================================================
 # Branch CI and release workflow
@@ -80,6 +80,9 @@ Contributions enter `dev` through a pull request. Promotion proceeds through
 
 Agents: `.github/ci_cd/` explains every workflow, script, ruleset and Python manifest, how they fit together
 and how to extend them. Read it before changing CI.
+
+`central_features` is the working branch: work is committed and pushed to it directly, feature branches and
+worktrees merge into it, it can't be deleted, and a push to it starts no CI. It reaches `dev` by pull request.
 
 ## Required checks
 
@@ -1730,7 +1733,7 @@ END FILE: .github/ci_cd/python_versions.md
 ================================================================================
 ================================================================================
 BEGIN FILE: .github/ci_cd/scripts.md
-CONTENT SHA256: fd379a9bf316d227124ca3d40ee1ecc0eb4959f290004b92214241fef5444c7c
+CONTENT SHA256: 546f6764578fcf4556f040d271e9ec6e92bfc00d97308bc49ddc0625fd849fd6
 SOURCE ENCODING: utf-8
 ================================================================================
 # Scripts and other `.github` files
@@ -1892,6 +1895,8 @@ agree, and a small bind, conjure and meld scenario must work with the GIL off.
   up-to-date branch, while the promotion branches accept merge commits only. Committing them changes nothing on
   GitHub: they take effect when the owner applies them with `gh api` (BRANCH_WORKFLOW.md, "Activating GitHub
   enforcement").
+  `central_features.json` protects `central_features`, the working branch, against deletion only. It takes
+  direct pushes, and no push to it starts a workflow (owner, 2026-12-31).
 - `FUNDING.yml`: GitHub's sponsor button; not part of CI.
 ================================================================================
 END FILE: .github/ci_cd/scripts.md
@@ -3257,6 +3262,24 @@ dependencies = [
 build_from_source = ["PyYAML"]
 ================================================================================
 END FILE: .github/python/tests/3.15.1.toml
+================================================================================
+================================================================================
+BEGIN FILE: .github/rulesets/central_features.json
+CONTENT SHA256: 29a8caf8e9dec89d9203545b6e5b695b0e4c8f7ad0d1a8dcf164703319c70e96
+SOURCE ENCODING: utf-8
+================================================================================
+{
+  "name": "Melder central_features working branch",
+  "target": "branch",
+  "enforcement": "active",
+  "bypass_actors": [],
+  "conditions": {"ref_name": {"include": ["refs/heads/central_features"], "exclude": []}},
+  "rules": [
+    {"type": "deletion"}
+  ]
+}
+================================================================================
+END FILE: .github/rulesets/central_features.json
 ================================================================================
 ================================================================================
 BEGIN FILE: .github/rulesets/dev.json
@@ -86151,12 +86174,31 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 40d93b8829a622c50de0e2f3e0fb21f13fe792914fa1c3b1c204bf749d023827
+CONTENT SHA256: 4704f1e4ddf8cdb3693aec59f62cdaf3f191c8761194231adf19136f641c6551
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8409
+# Melder 0.2.8410
 
 **Unreleased**
+
+## A room's research stays in its worlds, and record checks in your source folders
+
+The research commands of a capability or codegen room answer only for versions that a world the room is linked to
+holds, active or parked. Naming any other version raises `ValueError`, lists leave it out, and the codegen room's
+lane, group, ancestry, preview and synthesis commands take only such versions.
+
+- **Breaking change:** a room can't read a version that no linked world holds, one that was cleaned up included. Link
+  the room to the world that holds a version to read it.
+
+Checking or loading a saved record no longer opens whatever paths the record names:
+
+- **Drift checks** (`analyze_formation`, `analyze_checkpoint`, a load's preflight, `analyze_impact` and the rooms'
+  drift reads) open a file only under the program's `user_source_root_paths`, or the working directory when none is
+  set. Any other path, a network share included, is reported and not opened; the drift view counts it as
+  `not_checked`.
+- **Breaking change:** restore and graft don't contact a network share outside those roots, and don't run the saved
+  copy of a module recorded there; the report says so. If your project lives on a share, add it to
+  `user_source_root_paths`.
 
 ## A cluster carries every change, and shares by index or by spell id
 
@@ -87689,15 +87731,15 @@ The docstrings of `Conduit.validate_resolution`, of `MeldExecutionError` and of 
 `ValidateTransactionStrategy` say what a check looks at now, and so does the guide on governed change (GitHub issue
 #531).
 
-The internal-bind guard manifest holds 663 entries (639 at 0.2.8330): the new value records `ChangeRecord`
+The internal-bind guard manifest holds 664 entries (639 at 0.2.8330): the new value records `ChangeRecord`
 and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem`, the plane's
 `NestedTransactionJoiner`, the compiler's `ResolutionRunArtifacts`, the frame's `RunningChecks`, the Aether's
 `StorageFolders` and its error `StorageFolderError`, the loader's `LoadCollisions`, the binding pipeline's
 `InstalledPackages` with its value `InstalledPackage`, its `CodeWalk` and `CircleShape`, the Crystallizer's
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy`, `ValidateTransactionStrategy`
-and a cluster's `ClusterSwitch` joined it.
+a cluster's `ClusterSwitch` and the Crystallizer's `RecordedPathRule` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8409.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8410.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

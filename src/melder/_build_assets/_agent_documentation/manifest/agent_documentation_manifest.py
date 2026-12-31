@@ -19,9 +19,9 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8409"
-SOURCE_SHA256 = "864b353dae3898de579582a4e889c3b92c656ef4f1022684b1941c89cb5df5e7"
-MARKED_COUNT = 498
+BUILT_FOR_VERSION = "0.2.8410"
+SOURCE_SHA256 = "87a9142f662aabd06558cb778848e8d1138d65a3b321418099bf5c45e210595c"
+MARKED_COUNT = 499
 EXEMPT_COUNT = 142
 PENDING_COUNT = 23
 
@@ -288,6 +288,7 @@ AGENT_METADATA = {
     ('melder.crystallizer.crystal_analysis.preflight.source_drift_strategy', 'SourceDriftStrategy'): ('internal', 'access: internal. Compare every bind-time fingerprint against the live disk at load. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.crystallizer.crystal_analysis.preflight.synthetic_source_integrity_strategy', 'SyntheticSourceIntegrityStrategy'): ('internal', 'access: internal. Verify recorded synthetic module sources against their SHA256. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.crystallizer.crystal_analysis.preflight.user_source_integrity_strategy', 'UserSourceIntegrityStrategy'): ('internal', 'access: internal. Verify retained user-module sources and detect on-disk drift (S2). Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
+    ('melder.crystallizer.crystal_analysis.recorded_path_rule', 'RecordedPathRule'): ('internal', 'access: internal. Decides which recorded file paths may be opened. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.crystallizer.crystal_analysis.strategies.base_strategy', 'CrystalFactStrategy'): ('internal', 'access: internal. Contract for one fact-extraction pass over analyzed modules. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.crystallizer.crystal_analysis.strategies.base_strategy', 'FactContext'): ('internal', 'access: internal. Mutable per-module accumulator shared by one AST dispatch pass. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),
     ('melder.crystallizer.crystal_analysis.strategies.dependency_view_strategy', 'DependencyViewStrategy'): ('internal', 'access: internal. Derive the topological unfold order over walked modules. Melder kernel machinery: read it to understand the runtime, do not drive it directly.'),

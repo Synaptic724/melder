@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: e878211c8cb9ed19b4c679d950538c68afb219ccb5749faf1c4f56fac10fb212
-FILE COUNT: 1408
+SOURCE FINGERPRINT: 0194fc7fce5b0d2b3bab2768ceb1419dbf80179e98597545d1320e117d113fef
+FILE COUNT: 1410
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -69507,6 +69507,591 @@ def test_an_acl_refresh_waits_for_an_in_flight_viewer_read_before_swapping_its_p
     assert refresher.raised is None, "The ACL refresh {0}.".format(refresher.describe_outcome())
 ================================================================================
 END FILE: tests/component/melder/aether/test_rift_component_gate_drains_before_teardown.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/component/melder/aether/test_rift_component_room_research_linked_worlds.py
+CONTENT SHA256: d3db6a6218d0b3eed580e33d6b545f6475184e7259af645f47fefa44b743c9aa
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Component: a room's research commands stay inside the worlds it is linked to (#428).
+
+Two dynamic worlds hold classes from modules of their own: the room is linked to `open` only, while `other` holds the
+rest. The crystallizer records the sources and MutationResearch records every version at bind, as in a live process.
+Rooms then ask the research commands about both worlds, as an agent would.
+"""
+import importlib
+import sys
+from collections.abc import Iterator
+from pathlib import Path
+from types import ModuleType
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Tuple
+
+import pytest
+
+import melder as md
+from melder.aether.aether import Aether
+from melder.aether.conduit.conduit import Conduit
+from melder.crystallizer.asset_management.crystallizer_cache import CrystallizerCache
+from melder.crystallizer.configuration.crystallizer_configuration import CrystallizerConfiguration
+from melder.crystallizer.crystallizer import Crystallizer
+from melder.mutation_research.mutation_research import MutationResearch
+from tests._codegen_system_support import reset_runtime_singletons
+from tests._linked_roots_support import spell_id_of
+from tests._rooms_support import Rooms
+
+ROOM_KINDS: Tuple[str, str] = ("capability", "codegen")
+UNKNOWN: str = "not in this room's reach"
+
+
+class Sources:
+    """
+    The scratch modules of the two worlds, and of a later `Store`.
+
+    Contract:
+        - Each secret text stands in one module only, so an answer without it has none of that module's code.
+    """
+
+    OPEN: ClassVar[str] = '''class Store:
+    """The open world's class."""
+
+    def sell(self) -> str:
+        return "store-code"
+
+
+class Till:
+    """Another class of the open world."""
+
+    def ring(self) -> str:
+        return "till-code"
+'''
+    OTHER: ClassVar[str] = '''class Vault:
+    """A class of the world the room isn't linked to."""
+
+    def open(self) -> str:
+        return "vault-secret"
+
+
+class Stash:
+    """Another one."""
+
+    def hide(self) -> str:
+        return "stash-secret"
+'''
+    NEXT: ClassVar[str] = '''class Store:
+    """A later version of the open world's Store."""
+
+    def sell(self) -> str:
+        return "store-code-next"
+'''
+    NAMES: ClassVar[Tuple[str, str, str]] = ("reach_open", "reach_other", "reach_next")
+
+
+class Worlds(Rooms):
+    """
+    `Rooms` whose two worlds hold the scratch classes: `open` with Store and Till, `other` with Vault and Stash.
+    """
+
+    def __init__(self, shelves: Dict[str, Tuple[type, ...]]) -> None:
+        """
+        Make one world per entry and switch Nexus on for all of them.
+
+        Args:
+            shelves: World name to the classes its root binds.
+        """
+        self._shelves: Dict[str, Tuple[type, ...]] = shelves
+        super().__init__(*shelves, most_frames=len(shelves))
+
+    def _make_root(self, frame: str, disposal: Optional[Callable[[object], None]]) -> Conduit:
+        """
+        Conjure the dynamic root of one world with its classes.
+
+        Args:
+            frame: The world's name.
+            disposal: Not used by these worlds.
+
+        Returns:
+            Conduit: The root, named `<frame>-root`.
+        """
+        book = md.Spellbook(
+            aetheric_frame=frame, configuration=md.SpellbookConfiguration(frame).with_defaults().finalize(),
+        )
+        book.configure_aether_frame(
+            system_state="dynamic", disposal=None, disposal_method_names=None, rift_enabled=True, ai_native=True,
+        )
+        for target in self._shelves[frame]:
+            book.bind(spell=target, existence="unique", permissions="create")
+        return book.conjure(name=f"{frame}-root")
+
+
+class Setting:
+    """
+    The two worlds, their recorded versions, and the live research root.
+
+    Contract:
+        - `store`, `till` are versions of `open`; `vault`, `stash` of `other`.
+    """
+
+    def __init__(self, open_module: ModuleType, other_module: ModuleType) -> None:
+        """
+        Build the worlds and read their spell ids.
+
+        Args:
+            open_module: The imported `reach_open`.
+            other_module: The imported `reach_other`.
+        """
+        self.rooms: Worlds = Worlds({
+            "open": (open_module.Store, open_module.Till),
+            "other": (other_module.Vault, other_module.Stash),
+        })
+        self.research: MutationResearch = Aether().mutation_research
+        self.store: str = spell_id_of(self.rooms.roots["open"], "Store")
+        self.till: str = spell_id_of(self.rooms.roots["open"], "Till")
+        self.vault: str = spell_id_of(self.rooms.roots["other"], "Vault")
+        self.stash: str = spell_id_of(self.rooms.roots["other"], "Stash")
+
+    def commands(self, kind: str, *frames: str) -> Any:
+        """
+        Open a room of one kind on some worlds and return its command system.
+
+        Args:
+            kind: "capability" or "codegen".
+            *frames: The linked worlds; `open` when none is given.
+
+        Returns:
+            Any: The room's command system.
+        """
+        return self.rooms.open(f"{kind}-reader", *(frames or ("open",)), kind=kind).space.command_system
+
+    def group(self, *members: str) -> str:
+        """
+        Register a composition of recorded versions, through the research root.
+
+        Args:
+            *members: The versions.
+
+        Returns:
+            str: The composition's identity.
+        """
+        return self.research.register_group(list(members)).group_id
+
+
+@pytest.fixture(autouse=True)
+def fresh_runtime(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[None]:
+    """Give each test an Aether, a Nexus and a crystallizer cache of its own."""
+    monkeypatch.setattr(
+        CrystallizerCache, "resolve_cache_root_path", staticmethod(lambda: tmp_path / "__crystallizer_cache__"),
+    )
+    reset_runtime_singletons()
+    yield
+    reset_runtime_singletons()
+
+
+@pytest.fixture()
+def modules(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Tuple[ModuleType, ModuleType, ModuleType]]:
+    """
+    Write the scratch modules, record what is bound from now on, and import them.
+
+    Args:
+        tmp_path: The test's own directory.
+        monkeypatch: Puts the sources on `sys.path` for the test only.
+
+    Yields:
+        Tuple[ModuleType, ModuleType, ModuleType]: `reach_open`, `reach_other`, `reach_next`.
+    """
+    root = tmp_path / "reach_src"
+    root.mkdir()
+    for name, text in zip(Sources.NAMES, (Sources.OPEN, Sources.OTHER, Sources.NEXT)):
+        (root / f"{name}.py").write_text(text, encoding="utf-8")
+        sys.modules.pop(name, None)
+    monkeypatch.syspath_prepend(str(root))
+    configuration = CrystallizerConfiguration().with_defaults()
+    configuration.with_user_source_root_paths((root,))
+    configuration.with_retain_user_sources(True)
+    configuration.activate()
+    Crystallizer().activate(configuration)
+    research = Aether().mutation_research
+    research.configure(research.create_configuration().with_defaults().activate())
+    research.activate(hydrate_from_record=False)
+    importlib.invalidate_caches()
+    yield tuple(importlib.import_module(name) for name in Sources.NAMES)
+    for name in Sources.NAMES:
+        sys.modules.pop(name, None)
+
+
+@pytest.fixture()
+def setting(modules: Tuple[ModuleType, ModuleType, ModuleType]) -> Setting:
+    """The two worlds with their recorded versions."""
+    return Setting(modules[0], modules[1])
+
+
+READS: Dict[str, Callable[[Any, str, str], Any]] = {
+    "history": lambda commands, version, module: commands.research_history(version),
+    "residency": lambda commands, version, module: commands.research_residency(version),
+    "source": lambda commands, version, module: commands.research_source(version),
+    "module_graph": lambda commands, version, module: commands.research_module_graph(version),
+    "module": lambda commands, version, module: commands.research_module(version, module),
+    "part": lambda commands, version, module: commands.research_part(version, "Vault" if module == "reach_other"
+                                                                      else "Store"),
+    "parts": lambda commands, version, module: commands.research_parts(version),
+    "impact": lambda commands, version, module: commands.research_impact(spell_id=version),
+}
+
+
+@pytest.mark.parametrize("kind", ROOM_KINDS)
+@pytest.mark.parametrize("read", sorted(READS))
+def test_a_read_of_another_worlds_version_is_refused(setting: Setting, kind: str, read: str) -> None:
+    """Naming a version of a world the room isn't linked to raises, and gives nothing of it."""
+    commands = setting.commands(kind)
+    with pytest.raises(ValueError, match=UNKNOWN):
+        READS[read](commands, setting.vault, "reach_other")
+
+
+@pytest.mark.parametrize("kind", ROOM_KINDS)
+@pytest.mark.parametrize("read", sorted(READS))
+def test_a_read_of_a_linked_version_answers(setting: Setting, kind: str, read: str) -> None:
+    """The same read of a version the linked world holds answers as before."""
+    answer = READS[read](setting.commands(kind), setting.store, "reach_open")
+    assert answer
+    assert "vault-secret" not in repr(answer)
+
+
+@pytest.mark.parametrize("kind", ROOM_KINDS)
+def test_the_source_of_a_linked_version_is_given(setting: Setting, kind: str) -> None:
+    """The linked world's code is still read."""
+    answer = setting.commands(kind).research_source(setting.store)
+    assert "store-code" in answer["modules"]["reach_open"]["source"]
+
+
+@pytest.mark.parametrize("kind", ROOM_KINDS)
+@pytest.mark.parametrize("swapped", (False, True))
+def test_a_diff_with_a_side_of_another_world_is_refused(setting: Setting, kind: str, swapped: bool) -> None:
+    """A diff and a part diff need both sides held, whichever side the other world's version is on."""
+    commands = setting.commands(kind)
+    sides = (setting.vault, setting.store) if swapped else (setting.store, setting.vault)
+    with pytest.raises(ValueError, match=UNKNOWN):
+        commands.research_diff(*sides)
+    with pytest.raises(ValueError, match=UNKNOWN):
+        commands.research_part_diff(*sides, "Store")
+
+
+@pytest.mark.parametrize("kind", ROOM_KINDS)
+def test_two_linked_versions_still_diff(setting: Setting, kind: str) -> None:
+    """Versions of the linked world diff as before."""
+    commands = setting.commands(kind)
+    assert commands.research_diff(setting.store, setting.till)
+    verdict = commands.research_part_diff(setting.store, setting.till, "Store")
+    assert verdict["left_found"] is True
+    assert "vault-secret" not in repr(verdict)
+
+
+@pytest.mark.parametrize("kind", ROOM_KINDS)
+def test_no_list_names_a_version_of_another_world(setting: Setting, kind: str) -> None:
+    """Walk, heads, history, campaigns and the recent events name only versions the linked world holds."""
+    setting.research.set_active_campaign("apollo")
+    setting.research.stage_ancestry([setting.vault])
+    setting.rooms.roots["open"].bind(spell=type("Late", (), {}), existence="unique", permissions="create")
+    setting.research.clear_active_campaign()
+    commands = setting.commands(kind)
+    answers = [
+        commands.research_walk(), commands.research_heads(), commands.research_history(setting.store),
+        commands.research_campaign_view("apollo"), commands.research_recent(limit=100),
+    ]
+    text = repr(answers)
+    assert setting.vault not in text
+    assert setting.stash not in text
+    assert setting.store in [row["spell_id"] for row in answers[0]]
+    assert setting.till in [row["spell_id"] for row in answers[0]]
+
+
+@pytest.mark.parametrize("kind", ROOM_KINDS)
+def test_recent_counts_only_the_events_it_may_show(setting: Setting, kind: str) -> None:
+    """The newest events of other worlds don't use up the window."""
+    newest = setting.commands(kind).research_recent(limit=1)["entries"]
+    assert [entry["to_spell_id"] for entry in newest] == [setting.till]
+
+
+@pytest.mark.parametrize("kind", ROOM_KINDS)
+def test_source_drift_reports_only_the_linked_worlds_modules(setting: Setting, kind: str) -> None:
+    """The drift report names the modules of held versions only."""
+    answer = setting.commands(kind).research_source_drift()
+    assert "reach_open" in answer["drift"]["statuses"]
+    assert "reach_other" not in repr(answer)
+    assert setting.vault not in repr(answer)
+
+
+@pytest.mark.parametrize("kind", ROOM_KINDS)
+def test_impact_at_another_worlds_module_answers_as_unknown(setting: Setting, kind: str) -> None:
+    """A module that only other worlds bind from answers like a module nobody knows."""
+    answer = setting.commands(kind).research_impact(module_name="reach_other")
+    assert answer.get("unknown_module") is True
+    assert setting.vault not in repr(answer)
+    assert answer.get("affected_spells", []) == []
+
+
+@pytest.mark.parametrize("kind", ROOM_KINDS)
+def test_a_composition_is_read_through_its_linked_members(setting: Setting, kind: str) -> None:
+    """A composition across both worlds shows and reads only the member the room's world holds."""
+    group = setting.group(setting.store, setting.vault)
+    commands = setting.commands(kind)
+    answers = {
+        "view": commands.research_group_view(group),
+        "impact": commands.research_group_impact(group),
+        "footprint": commands.research_group_footprint(group),
+        "history": commands.research_group_history(group),
+        "drift": commands.research_group_drift(group),
+        "source": commands.research_source(group),
+        "parts": commands.research_parts(group),
+        "graph": commands.research_module_graph(group),
+    }
+    text = repr(answers)
+    assert setting.vault not in text
+    assert "vault-secret" not in text
+    assert "reach_other" not in text
+    assert list(answers["view"]["members"]) == [setting.store]
+    assert list(answers["source"]["members"]) == [setting.store]
+    assert answers["history"]["member_spell_ids"] == [setting.store]
+
+
+@pytest.mark.parametrize("kind", ROOM_KINDS)
+def test_a_part_of_a_composition_is_searched_in_linked_members_only(setting: Setting, kind: str) -> None:
+    """A part that only the other world's member has is not found."""
+    group = setting.group(setting.store, setting.vault)
+    answer = setting.commands(kind).research_part(group, "Vault")
+    assert answer["found"] is False
+    assert answer["searched_members"] == [setting.store]
+
+
+@pytest.mark.parametrize("kind", ROOM_KINDS)
+def test_two_compositions_diff_over_their_linked_members(setting: Setting, kind: str) -> None:
+    """The composition diff leaves out the other world's members."""
+    left = setting.group(setting.store, setting.vault)
+    right = setting.group(setting.till, setting.stash)
+    verdict = setting.commands(kind).research_group_diff(left, right)
+    text = repr(verdict["result"])
+    assert setting.vault not in text
+    assert setting.stash not in text
+    assert setting.store in text and setting.till in text
+
+
+@pytest.mark.parametrize("kind", ROOM_KINDS)
+@pytest.mark.parametrize("read", ("group_view", "group_impact", "group_footprint", "group_drift", "group_history"))
+def test_a_composition_of_another_world_is_refused(setting: Setting, kind: str, read: str) -> None:
+    """A composition with no member the room's world holds is out of reach."""
+    group = setting.group(setting.vault, setting.stash)
+    commands = setting.commands(kind)
+    with pytest.raises(ValueError, match=UNKNOWN):
+        getattr(commands, f"research_{read}")(group)
+
+
+CODEGEN_WRITES: Dict[str, Callable[[Any, Setting], Any]] = {
+    "create_lane": lambda commands, s: commands.research_create_lane("side", attach_to="default",
+                                                                     attach_at_spell_id=s.vault),
+    "attach": lambda commands, s: commands.research_attach("side", onto="default", at_spell_id=s.vault),
+    "stage_ancestry": lambda commands, s: commands.research_stage_ancestry([s.store, s.vault]),
+    "group_register": lambda commands, s: commands.research_group_register([s.store, s.vault]),
+    "group_recompose": lambda commands, s: commands.research_group_recompose(s.group(s.store), add=[s.vault]),
+    "preview": lambda commands, s: commands.research_preview("class Vault:\n    pass\n", against_spell_id=s.vault),
+    "synthesize_donor": lambda commands, s: commands.research_synthesize(s.store, s.vault, take_classes=["Vault"]),
+    "synthesize_base": lambda commands, s: commands.research_synthesize(s.vault, s.store, take_classes=["Store"]),
+}
+
+
+@pytest.mark.parametrize("write", sorted(CODEGEN_WRITES))
+def test_a_codegen_write_naming_another_worlds_version_is_refused(setting: Setting, write: str) -> None:
+    """The codegen room's research writes take versions of its own worlds only."""
+    commands = setting.commands("codegen")
+    commands.research_create_lane("side")
+    with pytest.raises(ValueError, match=UNKNOWN):
+        CODEGEN_WRITES[write](commands, setting)
+    assert setting.research.staged_ancestry is None
+
+
+def test_codegen_writes_with_linked_versions_answer_without_the_others(setting: Setting) -> None:
+    """A new lane, a new composition and a synthesis of held versions name nothing of the other world."""
+    commands = setting.commands("codegen")
+    lane = commands.research_create_lane("side", attach_to="default", attach_at_spell_id=setting.till)
+    node = commands.research_group_register([setting.store, setting.till])
+    verdict = commands.research_synthesize(setting.store, setting.till, take_classes=["Till"])
+    preview = commands.research_preview("class Till:\n    pass\n", against_spell_id=setting.till)
+    text = repr((lane, node, verdict, preview))
+    assert setting.vault not in text
+    assert "vault-secret" not in text
+    assert lane["anchor_spell_id"] == setting.till
+
+
+def test_a_join_answer_and_its_refusal_name_no_other_version(setting: Setting) -> None:
+    """A divergent join is refused without the other world's tip; a forced one returns a lane without it."""
+    commands = setting.commands("codegen")
+    commands.research_create_lane("side", attach_to="default", attach_at_spell_id=setting.store)
+    with pytest.raises(RuntimeError) as refused:
+        commands.research_join("side", into="default")
+    assert setting.vault not in str(refused.value)
+    assert setting.stash not in str(refused.value)
+    assert refused.value.__cause__ is None
+    receiver = commands.research_join("side", into="default", force=True)
+    assert setting.vault not in repr(receiver)
+
+
+@pytest.mark.parametrize("kind", ROOM_KINDS)
+def test_a_room_linked_to_both_worlds_reads_both(setting: Setting, kind: str) -> None:
+    """Linking the other world is what brings its versions into reach."""
+    commands = setting.commands(kind, "open", "other")
+    assert "vault-secret" in repr(commands.research_source(setting.vault))
+    assert setting.vault in [row["spell_id"] for row in commands.research_walk()]
+
+
+@pytest.mark.parametrize("kind", ROOM_KINDS)
+def test_a_parked_version_of_a_linked_world_is_read(
+        setting: Setting,
+        modules: Tuple[ModuleType, ModuleType, ModuleType],
+        kind: str,
+) -> None:
+    """A version parked in a linked world's index is held, so it is read and lives there."""
+    root = setting.rooms.roots["open"]
+    index = root._spellbook.find_spell_by_spell_id(setting.store).spell_index
+    parked = root.bind_inactive(
+        spell=modules[2].Store, spell_index=index, existence="unique", permissions="create",
+    )
+    commands = setting.commands(kind)
+    assert "store-code-next" in repr(commands.research_source(parked))
+    assert commands.research_residency(parked)["runtime"] == "parked"
+    assert commands.research_residency(setting.store)["runtime"] == "active"
+
+
+@pytest.mark.parametrize("kind", ROOM_KINDS)
+def test_a_version_no_world_holds_any_more_is_refused(setting: Setting, kind: str) -> None:
+    """A version cleaned up everywhere is in nobody's reach."""
+    setting.rooms.roots["open"].cleanup_spell(spell_id=setting.till)
+    commands = setting.commands(kind)
+    with pytest.raises(ValueError, match=UNKNOWN):
+        commands.research_history(setting.till)
+    assert setting.till not in [row["spell_id"] for row in commands.research_walk()]
+
+
+def _without_recorded_world(monkeypatch: pytest.MonkeyPatch, verb: str, version: str) -> None:
+    """
+    Make one research read find no recorded world for one version, as for a bind made while nothing recorded.
+
+    Args:
+        monkeypatch: Replaces the verb for the test only.
+        verb: The research root's read.
+        version: The version that has no recorded world.
+
+    Returns:
+        None.
+    """
+    real = getattr(MutationResearch, verb)
+
+    def read(research: MutationResearch, spell_id: str, *args: Any, **kwargs: Any) -> Any:
+        """Raise for the one version, else read as usual."""
+        if spell_id == version:
+            raise KeyError(spell_id)
+        return real(research, spell_id, *args, **kwargs)
+
+    monkeypatch.setattr(MutationResearch, verb, read)
+
+
+@pytest.mark.parametrize("kind", ROOM_KINDS)
+def test_a_lane_whose_newest_is_elsewhere_answers_its_newest_held_one(setting: Setting, kind: str) -> None:
+    """The default lane's tip is the other world's last class, so the room is given its own newest."""
+    assert setting.commands(kind).research_heads()["default"] == setting.till
+
+
+@pytest.mark.parametrize("kind", ROOM_KINDS)
+def test_residency_is_read_from_whichever_linked_world_holds_it(setting: Setting, kind: str) -> None:
+    """With both worlds linked, the other world's version lives in the other world."""
+    answer = setting.commands(kind, "open", "other").research_residency(setting.vault)
+    assert (answer["runtime"], answer["frame_name"]) == ("active", "other")
+
+
+@pytest.mark.parametrize("kind", ROOM_KINDS)
+def test_a_part_of_a_composition_is_found_in_a_held_member(setting: Setting, kind: str) -> None:
+    """Part reads and part diffs of a composition go through the members the room's world holds."""
+    group = setting.group(setting.store, setting.vault)
+    commands = setting.commands(kind)
+    hit = commands.research_part(group, "Store")
+    assert (hit["found"], hit["member_spell_id"]) == (True, setting.store)
+    verdict = commands.research_part_diff(group, setting.till, "Store")
+    assert (verdict["left_member"], verdict["left_found"]) == (setting.store, True)
+    assert commands.research_part_diff(group, setting.till, "Nowhere")["left_found"] is False
+
+
+@pytest.mark.parametrize("kind", ROOM_KINDS)
+def test_the_impact_of_a_composition_counts_held_members(setting: Setting, kind: str) -> None:
+    """Impact centred on a composition counts only its held members."""
+    group = setting.group(setting.store, setting.vault)
+    answer = setting.commands(kind).research_impact(spell_id=group)
+    assert list(answer["per_member"]) == [setting.store]
+    assert setting.vault not in repr(answer)
+
+
+@pytest.mark.parametrize("kind", ROOM_KINDS)
+def test_a_member_without_a_recorded_world_answers_so(
+        setting: Setting,
+        monkeypatch: pytest.MonkeyPatch,
+        kind: str,
+) -> None:
+    """A held member with no recorded world is named as unknown, and other reads go on."""
+    group = setting.group(setting.store, setting.till)
+    commands = setting.commands(kind)
+    _without_recorded_world(monkeypatch, "source_view", setting.till)
+    assert commands.research_source(group)["members"][setting.till] == {"unknown_custody": True}
+    first, second = list(commands.research_group_view(group)["members"])
+    _without_recorded_world(monkeypatch, "part_view", first)
+    assert commands.research_part(group, "Store")["member_spell_id"] == second
+    assert commands.research_part_diff(group, setting.store, "Store")["left_member"] == second
+    _without_recorded_world(monkeypatch, "module_graph_view", setting.till)
+    assert "reach_open" in commands.research_source_drift()["drift"]["statuses"]
+
+
+@pytest.mark.parametrize("kind", ROOM_KINDS)
+def test_a_version_removed_after_a_notch_is_left_out_of_its_history(
+        setting: Setting,
+        modules: Tuple[ModuleType, ModuleType, ModuleType],
+        kind: str,
+) -> None:
+    """A removed version vanishes from the later version's events, and a composition diff counts it as gone."""
+    root = setting.rooms.roots["open"]
+    index = root._spellbook.find_spell_by_spell_id(setting.store).spell_index
+    setting.research.stage_ancestry([setting.store])
+    later = root.bind_inactive(spell=modules[2].Store, spell_index=index, existence="unique", permissions="create")
+    left, right = setting.group(setting.store, setting.till), setting.group(later, setting.till)
+    commands = setting.commands(kind)
+    moved = commands.research_group_diff(left, right)["result"]["version_moved"]
+    assert [(move["from_spell_id"], move["to_spell_id"]) for move in moved] == [(setting.store, later)]
+    root.notch_spell(spell_index=index, spell_id=later)
+    root.cleanup_spell(spell_id=setting.store)
+    history = commands.research_history(later)
+    assert setting.store not in repr(history)
+    result = commands.research_group_diff(left, right)["result"]
+    assert (result["added_members"], result["version_moved"]) == ([later], [])
+
+
+@pytest.mark.parametrize("kind", ROOM_KINDS)
+def test_an_anchor_no_linked_world_holds_is_left_blank(setting: Setting, kind: str) -> None:
+    """A lane anchored at an identity nobody holds gives no anchor."""
+    research_set = setting.research.research_set()
+    research_set.create_lane("side")
+    research_set.record_world_entry("sha-held-by-nobody", lane="side")
+    research_set.attach("default", onto="side", at_spell_id="sha-held-by-nobody")
+    steps = setting.commands(kind).research_walk()
+    assert [step["anchor_spell_id"] for step in steps] == [None] * len(steps)
+
+
+def test_a_codegen_attach_at_a_held_version_is_made(setting: Setting) -> None:
+    """Attaching at a version of the room's own world works, and a lane answer leaves an unheld anchor blank."""
+    commands = setting.commands("codegen")
+    commands.research_create_lane("side")
+    commands.research_attach("side", onto="default", at_spell_id=setting.store)
+    research_set = setting.research.research_set()
+    research_set.create_lane("parked")
+    research_set.record_world_entry("sha-held-by-nobody", lane="parked")
+    research_set.attach("default", onto="parked", at_spell_id="sha-held-by-nobody")
+    commands.research_create_lane("extra")
+    assert commands.research_join("extra", into="default", force=True)["anchor_spell_id"] is None
+================================================================================
+END FILE: tests/component/melder/aether/test_rift_component_room_research_linked_worlds.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/test_rift_component_rules_reach_every_room.py
@@ -198850,11 +199435,14 @@ END FILE: tests/integration/melder/mutation_research/test_research_lane_runtime_
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/integration/melder/mutation_research/test_research_room_commands_integration.py
-CONTENT SHA256: f5eca8e95c45541db12ef0befce6c5c4c745c61aa00c295647470dd7ed73f417
+CONTENT SHA256: d802f307571e2a1c2d726676015954bb6a409016d27d35498733043ba645e585
 SOURCE ENCODING: utf-8
 ================================================================================
+from typing import List, Optional
+
 import pytest
 
+from melder.aether.conduit.conduit import Conduit
 from melder.nexus.rift.command_system.capability_command_system import (
     CapabilityCommandSystem,
 )
@@ -198863,6 +199451,7 @@ from tests._codegen_system_support import (
     create_enabled_nexus,
     reset_runtime_singletons,
 )
+from tests._threads_beside_changes_support import make_class
 
 
 @pytest.fixture(autouse=True)
@@ -198903,6 +199492,20 @@ def _activate_research(conduit) -> object:
     return root
 
 
+def _bind_version(conduit: Conduit, name: str) -> str:
+    """
+    Bind a class of its own in the room's world, which research records as a version the room can reach (#428).
+
+    Args:
+        conduit: Rooted conduit of the room's linked frame.
+        name: The class's name, one per version.
+
+    Returns:
+        str: The version's spell_id.
+    """
+    return conduit.bind(spell=make_class(name), existence="unique")
+
+
 def test_research_commands_refuse_before_activation() -> None:
     """
     Validate the teach-grade refusal: a user ASKING for research in a room
@@ -198926,32 +199529,32 @@ def test_codegen_room_full_research_loop() -> None:
 
     commands.research_set_campaign("apollo")
     assert root.active_campaign == "apollo"
-    root.record_world_entry("sha-room-a")
-    root.record_world_entry("sha-room-b")
+    room_a = _bind_version(conduit, "RoomA")
+    room_b = _bind_version(conduit, "RoomB")
 
     walk = commands.research_walk()
     assert [step["spell_id"] for step in walk] == [
-        "sha-room-a", "sha-room-b",
+        room_a, room_b,
     ]
-    assert commands.research_heads()["default"] == "sha-room-b"
+    assert commands.research_heads()["default"] == room_b
 
     lane_payload = commands.research_create_lane(
         "exp-room",
         attach_to="default",
-        attach_at_spell_id="sha-room-b",
+        attach_at_spell_id=room_b,
     )
     assert lane_payload["name"] == "exp-room"
-    assert lane_payload["anchor_spell_id"] == "sha-room-b"
+    assert lane_payload["anchor_spell_id"] == room_b
 
-    history = commands.research_history("sha-room-a")
+    history = commands.research_history(room_a)
     assert history["lane_name"] == "default"
 
-    residency = commands.research_residency("sha-room-a")
+    residency = commands.research_residency(room_a)
     assert residency["declared"] is True
 
     campaign = commands.research_campaign_view("apollo")
     assert {n["spell_id"] for n in campaign["nodes"]} == {
-        "sha-room-a", "sha-room-b",
+        room_a, room_b,
     }
 
     receiver = commands.research_join("exp-room", into="default")
@@ -199041,6 +199644,9 @@ class _FakeCrystallizer:
     activated = True
 
     def __init__(self) -> None:
+        """
+        Build the recorded world every identity answers with, and the spell the blast radius names.
+        """
         self.payload = {
             "root_module_name": "pkg.root",
             "module_targets": ["pkg.root", "pkg.helper"],
@@ -199058,6 +199664,7 @@ class _FakeCrystallizer:
             "module_load_order": ["pkg.helper", "pkg.root"],
         }
         self.source_overrides = {}
+        self.affected_spells: List[str] = ["sha-room-a"]
 
     def get_spell_crystal(self, spell_id: str) -> _FakeCrystal:
         override = self.source_overrides.get(spell_id)
@@ -199069,10 +199676,20 @@ class _FakeCrystallizer:
         }
         return _FakeCrystal(payload)
 
-    def analyze_impact(self, module_name=None, spell_id=None) -> dict:
+    def analyze_impact(self, module_name: Optional[str] = None, spell_id: Optional[str] = None) -> dict:
+        """
+        Answer every impact question with one blast radius over `affected_spells`.
+
+        Args:
+            module_name: Ignored.
+            spell_id: Ignored.
+
+        Returns:
+            dict: The radius of `pkg.root`.
+        """
         return {
             "root_module": "pkg.root",
-            "affected_spells": ["sha-room-a"],
+            "affected_spells": list(self.affected_spells),
             "affected_modules": ["pkg.root"],
         }
 
@@ -199104,34 +199721,36 @@ def test_codegen_room_foresight_loop() -> None:
 
     root = _activate_research(conduit)
     real_crystallizer = root._crystallizer
-    root._crystallizer = _FakeCrystallizer()
+    fake = _FakeCrystallizer()
+    root._crystallizer = fake
     try:
-        root.record_world_entry("sha-room-a")
+        room_a = _bind_version(conduit, "RoomA")
+        fake.affected_spells = [room_a]
 
         source = commands.research_source(
-            "sha-room-a", module_name="pkg.root",
+            room_a, module_name="pkg.root",
         )
         assert source["modules"]["pkg.root"]["origin"] == "recorded"
 
-        impact = commands.research_impact(spell_id="sha-room-a")
-        assert impact["research"]["sha-room-a"]["declared"] is True
-        assert impact["research"]["sha-room-a"]["lane_name"] == "default"
-        assert impact["research"]["sha-room-a"]["lane_type"] == "development"
+        impact = commands.research_impact(spell_id=room_a)
+        assert impact["research"][room_a]["declared"] is True
+        assert impact["research"][room_a]["lane_name"] == "default"
+        assert impact["research"][room_a]["lane_type"] == "development"
 
-        graph = commands.research_module_graph("sha-room-a")
+        graph = commands.research_module_graph(room_a)
         assert graph["local_importers"]["pkg.helper"] == ["pkg.root"]
 
-        dossier = commands.research_module("sha-room-a", "pkg.root")
+        dossier = commands.research_module(room_a, "pkg.root")
         assert dossier["source_kind"] == "synthetic"
         assert dossier["local_importers"] == []
         assert dossier["fingerprint"] == "sealed-print"
 
-        part = commands.research_part("sha-room-a", "cast")
+        part = commands.research_part(room_a, "cast")
         assert part["found"] is True
         assert part["kind"] == "function"
         assert part["module_name"] == "pkg.root"
 
-        inventory = commands.research_parts("sha-room-a")
+        inventory = commands.research_parts(room_a)
         root_parts = inventory["modules"]["pkg.root"]["parts"]
         assert [row["name"] for row in root_parts] == ["cast"]
         assert "def cast():" in root_parts[0]["text"]
@@ -199141,14 +199760,14 @@ def test_codegen_room_foresight_loop() -> None:
 
         preview = commands.research_preview(
             "def cast():\n    return 2\n",
-            against_spell_id="sha-room-a",
+            against_spell_id=room_a,
         )
         assert preview["module_name"] == "pkg.root"
         assert (
             "pkg.root"
             in preview["diff"]["source"]["result"]["changed_modules"]
         )
-        assert preview["impact"]["research"]["sha-room-a"]["declared"] is True
+        assert preview["impact"]["research"][room_a]["declared"] is True
         assert preview["validation"] is None
 
         # Composed lane (the test-debt slice): frame_name routes the
@@ -199180,13 +199799,6 @@ def test_codegen_room_synthesis_loop() -> None:
     root = _activate_research(conduit)
     real_crystallizer = root._crystallizer
     fake = _FakeCrystallizer()
-    fake.source_overrides["sha-donor"] = (
-        "def cast():\n"
-        "    return 99\n"
-        "\n"
-        "def fresh():\n"
-        "    return 'donor'\n"
-    )
     root._crystallizer = fake
     try:
         lane_payload = commands.research_create_lane(
@@ -199194,41 +199806,48 @@ def test_codegen_room_synthesis_loop() -> None:
         )
         assert lane_payload["lane_type"] == "experiment"
 
-        root.record_world_entry("sha-base")
-        root.record_world_entry("sha-donor")
+        base = _bind_version(conduit, "SynthBase")
+        donor = _bind_version(conduit, "SynthDonor")
+        fake.source_overrides[donor] = (
+            "def cast():\n"
+            "    return 99\n"
+            "\n"
+            "def fresh():\n"
+            "    return 'donor'\n"
+        )
 
         verdict = commands.research_synthesize(
-            "sha-base",
-            "sha-donor",
+            base,
+            donor,
             take_functions=["cast", "fresh"],
             stage_ancestry=True,
         )
-        assert verdict["parents"] == ["sha-base", "sha-donor"]
+        assert verdict["parents"] == [base, donor]
         assert "return 99" in verdict["composed_source"]
         assert verdict["preview"]["module_name"] == "pkg.root"
         assert verdict["ancestry_staged"] is True
 
         # The composed candidate "binds": the auto-record seam mints the
         # multi-parent node from the staged ancestry, one-shot.
-        assert root.record_world_entry("sha-composed") is True
-        residency = commands.research_residency("sha-composed")
+        composed = _bind_version(conduit, "SynthComposed")
+        residency = commands.research_residency(composed)
         assert residency["declared"] is True
-        history = commands.research_history("sha-composed")
+        history = commands.research_history(composed)
         assert history["node"]["parent_spell_ids"] == [
-            "sha-base", "sha-donor",
+            base, donor,
         ]
         assert root.staged_ancestry is None
 
         # Restage/clear loop through the room commands.
-        commands.research_stage_ancestry(["sha-base"])
-        assert root.staged_ancestry == ["sha-base"]
+        commands.research_stage_ancestry([base])
+        assert root.staged_ancestry == [base]
         commands.research_clear_staged_ancestry()
         assert root.staged_ancestry is None
 
         # Part-grain comparison (owner ruling: class diffs + their radius):
         # base cast() vs donor cast() through recorded material only.
         part_verdict = commands.research_part_diff(
-            "sha-base", "sha-donor", "cast",
+            base, donor, "cast",
         )
         assert part_verdict["left_found"] is True
         assert part_verdict["right_found"] is True
@@ -199241,7 +199860,7 @@ def test_codegen_room_synthesis_loop() -> None:
         # Grain choice on the whole-version diff (owner ruling): the agent
         # picks class grain via strategy="parts" and sees every part's code.
         parts_verdict = commands.research_diff(
-            "sha-base", "sha-donor", strategy="parts",
+            base, donor, strategy="parts",
         )
         donor_report = parts_verdict["result"]["module_reports"]["pkg.root"]
         assert {row["name"] for row in donor_report["added_parts"]} == {
@@ -199267,35 +199886,37 @@ def test_codegen_room_composition_loop() -> None:
     commands = space.command_system
     root = _activate_research(conduit)
     real_crystallizer = root._crystallizer
-    root._crystallizer = _FakeCrystallizer()
+    fake = _FakeCrystallizer()
+    root._crystallizer = fake
     try:
-        root.record_world_entry("sha-room-a")
-        root.record_world_entry("sha-room-b")
+        room_a = _bind_version(conduit, "RoomA")
+        room_b = _bind_version(conduit, "RoomB")
+        fake.affected_spells = [room_a]
         commands.research_create_lane("subsystem", lane_type="production")
 
         first = commands.research_group_register(
-            ["sha-room-a"], lane="subsystem",
+            [room_a], lane="subsystem",
         )
         assert first["node_type"] == "group"
 
         second = commands.research_group_recompose(
-            first["group_id"], add=["sha-room-b"],
+            first["group_id"], add=[room_b],
         )
-        assert second["member_spell_ids"] == ["sha-room-a", "sha-room-b"]
+        assert second["member_spell_ids"] == sorted([room_a, room_b])
         assert second["parent_group_ids"] == [first["group_id"]]
 
         view = commands.research_group_view(second["group_id"])
         assert view["member_count"] == 2
-        # Both members share the default lane whose tip is sha-room-b, so
-        # the pinned sha-room-a honestly reports behind.
+        # Both members share the default lane whose tip is room_b, so
+        # the pinned room_a honestly reports behind.
         assert view["behind_count"] == 1
-        assert view["members"]["sha-room-a"]["behind"] is True
-        assert view["members"]["sha-room-b"]["behind"] is False
+        assert view["members"][room_a]["behind"] is True
+        assert view["members"][room_b]["behind"] is False
 
         verdict = commands.research_group_diff(
             first["group_id"], second["group_id"],
         )
-        assert verdict["result"]["added_members"] == ["sha-room-b"]
+        assert verdict["result"]["added_members"] == [room_b]
         assert verdict["result"]["ancestry_related"] is True
 
         impact = commands.research_group_impact(second["group_id"])
@@ -199319,7 +199940,7 @@ def test_codegen_room_composition_loop() -> None:
         assert "group_registered" in acts
         assert "group_recomposed" in acts
 
-        member_row = commands.research_residency("sha-room-a")
+        member_row = commands.research_residency(room_a)
         assert [
             entry["group_id"]
             for entry in member_row["pinned_by_compositions"]
@@ -199337,12 +199958,12 @@ def test_codegen_room_composition_loop() -> None:
         fanned = commands.research_source(second["group_id"])
         assert fanned["node_type"] == "group"
         assert set(fanned["members"].keys()) == {
-            "sha-room-a", "sha-room-b",
+            room_a, room_b,
         }
         poly_verdict = commands.research_diff(
             first["group_id"], second["group_id"],
         )
-        assert poly_verdict["result"]["added_members"] == ["sha-room-b"]
+        assert poly_verdict["result"]["added_members"] == [room_b]
     finally:
         root._crystallizer = real_crystallizer
 ================================================================================
@@ -357535,7 +358156,7 @@ END FILE: tests/unit/melder/crystallizer/crystal_analysis/test_hydration_strateg
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/crystal_analysis/test_impact_engine.py
-CONTENT SHA256: ba9e42eb0f4b5efa1704ffe4d52c7c4d2a3f02a3c0473881e16dd6e8a0eabae9
+CONTENT SHA256: d8da142cefbaee891dbf3b14291f180cc237101e48cb8e88eb1be99e76b6df75
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -357546,7 +358167,27 @@ custody-state flagging, and fingerprint drift over real temp files.
 import hashlib
 from pathlib import Path
 
+import pytest
+
 from melder.crystallizer.crystal_analysis.impact_engine import ImpactEngine
+from melder.crystallizer.crystal_analysis.recorded_path_rule import (
+    RecordedPathRule,
+)
+
+
+@pytest.fixture(autouse=True)
+def program_roots(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """
+    The running program keeps its sources in the test's directory, so drift reads the scratch files.
+
+    Args:
+        monkeypatch: Stands in for the program's configured roots.
+        tmp_path: The test's own directory.
+
+    Returns:
+        None.
+    """
+    monkeypatch.setattr(RecordedPathRule, "of_this_process", classmethod(lambda cls: cls((tmp_path,))))
 
 
 def _sha(text: str) -> str:
@@ -359711,8 +360352,352 @@ def test_concurrent_readers_and_guards_stay_consistent(tmp_path):
 END FILE: tests/unit/melder/crystallizer/crystal_analysis/test_physical_source_cache.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/unit/melder/crystallizer/crystal_analysis/test_recorded_path_rule.py
+CONTENT SHA256: 472d7e5121707de9e0cfc1861acbc097289629e8449c661f4c22f1e9dd19c873
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Unit: which recorded paths Melder opens - only those under the running program's user source roots.
+
+The rule is checked by text alone, then each reader of recorded paths (the drift preflight, the impact drift view and
+the user-module rebuild) is run with every file-system look recorded, so that a refused path is shown untouched.
+"""
+import hashlib
+import sys
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any, Dict, List
+
+import pytest
+
+from melder.crystallizer.configuration.crystallizer_configuration import CrystallizerConfiguration
+from melder.crystallizer.crystal_analysis.impact_engine import ImpactEngine
+from melder.crystallizer.crystal_analysis.physical_source_cache import PhysicalSourceCache
+from melder.crystallizer.crystal_analysis.preflight.persistence_analyzer import PersistenceAnalyzer
+from melder.crystallizer.crystal_analysis.preflight.source_drift_strategy import SourceDriftStrategy
+from melder.crystallizer.crystal_analysis.recorded_path_rule import RecordedPathRule
+from melder.crystallizer.crystal_loader_system.user_world_rebuild import rebuild_absent_user_modules
+from melder.crystallizer.crystallizer import Crystallizer
+from tests._codegen_system_support import reset_runtime_singletons
+
+SHARE_SPELLINGS: List[str] = [
+    "//some-host/share/a.py",
+    "//some-host/share",
+    "//some-host/share/../share/a.py",
+    "\\\\some-host\\share\\a.py",
+    "\\\\?\\UNC\\some-host\\share\\a.py",
+    "\\\\.\\pipe\\name",
+    "\\/some-host/share/a.py",
+]
+windows_only = pytest.mark.skipif(sys.platform != "win32", reason="backslash spellings are Windows paths")
+
+
+def _portable(spelling: str) -> bool:
+    """Whether a share spelling names a share on every platform (forward slashes) or only on Windows."""
+    return spelling.startswith("//") or sys.platform == "win32"
+
+
+@pytest.fixture(autouse=True)
+def clear_physical_source_cache() -> Iterator[None]:
+    """Keep the shared stat cache out of the recorded looks."""
+    PhysicalSourceCache._clear_for_tests()
+    yield
+    PhysicalSourceCache._clear_for_tests()
+
+
+@pytest.fixture()
+def roots(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """
+    Give the running program one source root: `<tmp>/project`.
+
+    Returns:
+        Path: The root, created.
+    """
+    project = tmp_path / "project"
+    project.mkdir()
+    monkeypatch.setattr(RecordedPathRule, "of_this_process", classmethod(lambda cls: cls((project,))))
+    return project
+
+
+@pytest.fixture()
+def looked(monkeypatch: pytest.MonkeyPatch) -> List[str]:
+    """
+    Record every existence check, stat and read that reaches the file system through `Path`, and keep share paths
+    from touching the network.
+
+    Returns:
+        List[str]: The paths looked at, as text.
+    """
+    seen: List[str] = []
+    real_exists, real_stat, real_read = Path.exists, Path.stat, Path.read_text
+
+    def exists(self: Path, *args: Any, **kwargs: Any) -> bool:
+        seen.append(str(self))
+        if RecordedPathRule.is_network(str(self)):
+            return False
+        return real_exists(self, *args, **kwargs)
+
+    def stat(self: Path, *args: Any, **kwargs: Any) -> Any:
+        seen.append(str(self))
+        if RecordedPathRule.is_network(str(self)):
+            raise FileNotFoundError(str(self))
+        return real_stat(self, *args, **kwargs)
+
+    def read_text(self: Path, *args: Any, **kwargs: Any) -> str:
+        seen.append(str(self))
+        if RecordedPathRule.is_network(str(self)):
+            raise FileNotFoundError(str(self))
+        return real_read(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "exists", exists)
+    monkeypatch.setattr(Path, "stat", stat)
+    monkeypatch.setattr(Path, "read_text", read_text)
+    return seen
+
+
+def _sha(text: str) -> str:
+    """The bind-time fingerprint of a source text."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _record(path: str, sealed: str = "VALUE = 1\n") -> Dict[str, object]:
+    """A custody payload that names one module at one path."""
+    return {"module_targets": ["mod"], "module_to_path": {"mod": path},
+            "physical_module_fingerprints": {"mod": _sha(sealed)}}
+
+
+class TestTheRule:
+    """The text-only rule."""
+
+    def test_a_file_under_a_root_is_allowed(self, tmp_path: Path) -> None:
+        """A file below the root, and the root itself."""
+        rule = RecordedPathRule((tmp_path,))
+        assert rule.allows(str(tmp_path / "a" / "b.py"))
+        assert rule.allows(str(tmp_path))
+
+    def test_a_sibling_that_shares_the_roots_spelling_is_refused(self, tmp_path: Path) -> None:
+        """`<root>2` is not below `<root>`."""
+        rule = RecordedPathRule((tmp_path / "project",))
+        assert not rule.allows(str(tmp_path / "project2" / "a.py"))
+        assert not rule.allows(str(tmp_path / "a.py"))
+
+    def test_dots_that_climb_out_of_a_root_are_refused(self, tmp_path: Path) -> None:
+        """`..` is folded before the path is compared."""
+        rule = RecordedPathRule((tmp_path / "project",))
+        assert not rule.allows(str(tmp_path / "project" / ".." / "secret.py"))
+        assert rule.allows(str(tmp_path / "project" / "x" / ".." / "a.py"))
+
+    def test_a_relative_path_is_taken_from_the_working_directory(
+            self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Relative text is compared as the path it would open."""
+        monkeypatch.chdir(tmp_path)
+        rule = RecordedPathRule((tmp_path / "project",))
+        assert rule.allows("project/a.py")
+        assert not rule.allows("../project/a.py")
+
+    def test_no_configured_root_means_the_working_directory(
+            self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The same fallback as at bind time."""
+        monkeypatch.chdir(tmp_path)
+        rule = RecordedPathRule(None)
+        assert rule.allows(str(tmp_path / "a.py"))
+        assert not rule.allows(str(tmp_path.parent / "a.py"))
+
+    @pytest.mark.parametrize("spelling", [s for s in SHARE_SPELLINGS if _portable(s)])
+    def test_a_share_outside_the_roots_is_refused(self, tmp_path: Path, spelling: str) -> None:
+        """Every spelling of a share or a device is refused when no root is that share."""
+        assert not RecordedPathRule((tmp_path,)).allows(spelling)
+        assert RecordedPathRule.is_network(spelling)
+
+    def test_a_root_on_a_share_allows_that_share_only(self) -> None:
+        """A project that lives on a share keeps working, and no other host is allowed."""
+        rule = RecordedPathRule(("//some-host/share/project",))
+        assert rule.allows("//some-host/share/project/pkg/a.py")
+        assert not rule.allows("//other-host/share/project/a.py")
+        assert not rule.allows("//some-host/share/other/a.py")
+
+    @windows_only
+    def test_case_and_slashes_do_not_matter_on_windows(self, tmp_path: Path) -> None:
+        """Windows paths are compared as Windows folds them."""
+        rule = RecordedPathRule((tmp_path,))
+        assert rule.allows(str(tmp_path / "A.PY").upper().replace("\\", "/"))
+
+    def test_a_root_that_is_not_a_path_is_rejected(self) -> None:
+        """Roots are str or Path, as at bind time."""
+        with pytest.raises(TypeError, match="str or Path"):
+            RecordedPathRule((12,))
+
+    @pytest.mark.parametrize("text", ["a.py", "/a/b.py", "C:\\a.py", "", "/", "\\"])
+    def test_local_spellings_are_not_network(self, text: str) -> None:
+        """One separator, a drive or a plain name is a local path."""
+        assert not RecordedPathRule.is_network(text)
+
+    def test_the_running_programs_roots_are_used(self, tmp_path: Path) -> None:
+        """`of_this_process` reads the Crystallizer's configured roots."""
+        reset_runtime_singletons()
+        try:
+            configuration = CrystallizerConfiguration().with_defaults()
+            configuration.with_user_source_root_paths((tmp_path / "src",))
+            configuration.activate()
+            Crystallizer().activate(configuration)
+            rule = RecordedPathRule.of_this_process()
+            assert rule.allows(str(tmp_path / "src" / "a.py"))
+            assert not rule.allows(str(tmp_path / "other" / "a.py"))
+        finally:
+            reset_runtime_singletons()
+
+
+class TestTheDriftPreflight:
+    """`SourceDriftStrategy`, which every analysis and every load runs."""
+
+    def test_a_share_path_is_reported_and_never_looked_at(self, roots: Path, looked: List[str]) -> None:
+        """The report names the share and the setting; nothing touched it."""
+        findings = SourceDriftStrategy().analyze({"spell_crystal": {"s": _record("//some-host/share/a.py")}})
+        [row] = findings
+        assert row["severity"] == "warning"
+        assert "network share" in row["detail"]
+        assert "user_source_root_paths" in row["detail"]
+        assert not [path for path in looked if RecordedPathRule.is_network(path)]
+
+    def test_a_file_outside_the_roots_is_reported_and_never_read(
+            self, roots: Path, tmp_path: Path, looked: List[str],
+    ) -> None:
+        """A local file elsewhere is not opened either."""
+        outside = tmp_path / "elsewhere.py"
+        outside.write_text("VALUE = 1\n", encoding="utf-8")
+        [row] = SourceDriftStrategy().analyze({"spell_crystal": {"s": _record(str(outside))}})
+        assert "is in a folder outside the user source roots" in row["detail"]
+        assert str(outside) not in looked
+
+    def test_a_file_under_the_roots_is_checked_as_before(self, roots: Path) -> None:
+        """Unchanged is silent, edited warns, absent warns."""
+        steady, edited = roots / "steady.py", roots / "edited.py"
+        steady.write_text("VALUE = 1\n", encoding="utf-8")
+        edited.write_text("VALUE = 2\n", encoding="utf-8")
+        bundle = {"spell_crystal": {"a": _record(str(steady)), "b": _record(str(edited))}}
+        bundle["spell_crystal"]["b"]["module_to_path"] = {"mod": str(edited)}
+        details = [row["detail"] for row in SourceDriftStrategy().analyze(bundle)]
+        assert any("user_source_drifted_since_seal" in detail for detail in details)
+        assert not any("outside the user source roots" in detail for detail in details)
+
+    def test_the_whole_analysis_leaves_a_share_untouched(self, roots: Path, looked: List[str]) -> None:
+        """The default analyzer, as `analyze_formation` and `analyze_checkpoint` run it."""
+        analyzer = PersistenceAnalyzer()
+        try:
+            report = analyzer.analyze({"spell_crystal": {"s": _record("//some-host/share/a.py")}})
+        finally:
+            analyzer.cleanup()
+        assert any("network share" in row["detail"] for row in report["findings"])
+        assert not [path for path in looked if RecordedPathRule.is_network(path)]
+
+
+class TestTheImpactDriftView:
+    """`ImpactEngine.describe_source_drift`, behind `analyze_impact` and the rooms' drift reads."""
+
+    @pytest.mark.parametrize("path", ["//some-host/share/a.py", "elsewhere"])
+    def test_a_refused_path_is_not_checked_and_never_looked_at(
+            self, roots: Path, tmp_path: Path, looked: List[str], path: str,
+    ) -> None:
+        """The status says so, and the count names it."""
+        named = path if path.startswith("//") else str(tmp_path / "elsewhere.py")
+        engine = ImpactEngine({"s": _record(named)})
+        try:
+            drift = engine.describe_source_drift()
+        finally:
+            engine.cleanup()
+        assert drift["statuses"] == {"mod": "not_checked"}
+        assert drift["counts"]["not_checked"] == 1
+        assert "mod" in drift["radii"]
+        assert named not in looked
+        assert not [seen for seen in looked if RecordedPathRule.is_network(seen)]
+
+    def test_a_file_under_the_roots_is_unchanged_or_drifted(self, roots: Path) -> None:
+        """Inside the roots the view reads as before."""
+        steady = roots / "mod.py"
+        steady.write_text("VALUE = 1\n", encoding="utf-8")
+        engine = ImpactEngine({"s": _record(str(steady))})
+        try:
+            drift = engine.describe_source_drift()
+        finally:
+            engine.cleanup()
+        assert drift["statuses"] == {"mod": "unchanged"}
+        assert drift["counts"]["not_checked"] == 0
+
+
+def _retained(path: str) -> Dict[str, object]:
+    """A custody payload that retains one module's text, recorded at one path."""
+    text = "MARKER = 'rebuilt from the record'\n"
+    return {"user_module_sources": {"zz_recorded_only": {
+        "module_path": path, "source_text": text, "source_sha256": _sha(text), "is_package": False,
+    }}}
+
+
+@pytest.fixture()
+def no_leftover_module() -> Iterator[None]:
+    """Take the rebuilt scratch module out again."""
+    sys.modules.pop("zz_recorded_only", None)
+    yield
+    sys.modules.pop("zz_recorded_only", None)
+
+
+class TestTheRebuild:
+    """`rebuild_absent_user_modules`, which restore and graft share."""
+
+    def _rebuild(self, path: str) -> tuple:
+        """Run the rebuild and return (result, built, shortfalls)."""
+        built: List[object] = []
+        shortfalls: List[str] = []
+        result = rebuild_absent_user_modules("sha", _retained(path), built.append, shortfalls.append)
+        for module in built:
+            module.cleanup()
+        return result, built, shortfalls
+
+    def test_a_share_outside_the_roots_is_neither_contacted_nor_run(
+            self, roots: Path, looked: List[str], no_leftover_module: None,
+    ) -> None:
+        """The saved copy is not run, and the report says why and what to set."""
+        result, built, shortfalls = self._rebuild("//some-host/share/zz_recorded_only.py")
+        assert result is False and built == []
+        assert "zz_recorded_only" not in sys.modules
+        [reason] = shortfalls
+        assert reason.startswith("user_module_not_rebuilt")
+        assert "//some-host/share/zz_recorded_only.py" in reason
+        assert "user_source_root_paths" in reason
+        assert not [path for path in looked if RecordedPathRule.is_network(path)]
+
+    def test_a_missing_local_file_is_rebuilt_as_before(
+            self, roots: Path, tmp_path: Path, no_leftover_module: None,
+    ) -> None:
+        """A local path outside the roots with no file rebuilds from the record, as on a new machine."""
+        result, built, shortfalls = self._rebuild(str(tmp_path / "gone" / "zz_recorded_only.py"))
+        assert result is True and len(built) == 1
+        assert shortfalls == ["user_module_rebuilt_synthetic_from_retained_source: zz_recorded_only"]
+
+    def test_a_live_local_file_still_wins(self, roots: Path, tmp_path: Path, no_leftover_module: None) -> None:
+        """A file that exists is never masked, inside the roots or not."""
+        live = tmp_path / "zz_recorded_only.py"
+        live.write_text("MARKER = 'live'\n", encoding="utf-8")
+        result, built, shortfalls = self._rebuild(str(live))
+        assert result is False and built == [] and shortfalls == []
+
+    def test_a_share_that_is_a_root_is_looked_at(
+            self, monkeypatch: pytest.MonkeyPatch, looked: List[str], no_leftover_module: None,
+    ) -> None:
+        """A project that lives on a configured share is asked for its file, and rebuilt when it has gone."""
+        monkeypatch.setattr(
+            RecordedPathRule, "of_this_process", classmethod(lambda cls: cls(("//some-host/share",))),
+        )
+        result, built, _shortfalls = self._rebuild("//some-host/share/zz_recorded_only.py")
+        assert result is True and len(built) == 1
+        assert [path for path in looked if RecordedPathRule.is_network(path)]
+================================================================================
+END FILE: tests/unit/melder/crystallizer/crystal_analysis/test_recorded_path_rule.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/crystal_analysis/test_source_drift_stat_guard.py
-CONTENT SHA256: 05aa7d78c34033662fa37ba8a28a098e7b4d3c52cbec4cd004383bff20afe69d
+CONTENT SHA256: d64108f25635f10686f3e386465bb7a0b204d4bed0c5fea96148e3045d31dbf4
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -359733,6 +360718,24 @@ from melder.crystallizer.crystal_analysis.physical_source_cache import (
 from melder.crystallizer.crystal_analysis.preflight.source_drift_strategy import (
     SourceDriftStrategy,
 )
+from melder.crystallizer.crystal_analysis.recorded_path_rule import (
+    RecordedPathRule,
+)
+
+
+@pytest.fixture(autouse=True)
+def program_roots(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """
+    The running program keeps its sources in the test's directory, so drift reads the scratch files.
+
+    Args:
+        monkeypatch: Stands in for the program's configured roots.
+        tmp_path: The test's own directory.
+
+    Returns:
+        None.
+    """
+    monkeypatch.setattr(RecordedPathRule, "of_this_process", classmethod(lambda cls: cls((tmp_path,))))
 
 
 @pytest.fixture(autouse=True)
@@ -359842,7 +360845,7 @@ END FILE: tests/unit/melder/crystallizer/crystal_analysis/test_source_drift_stat
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/crystallizer/crystal_analysis/test_user_source_retention.py
-CONTENT SHA256: d4fc2f4f1f7c359c25ff9abcfcf87f2f3d9e03750dbb9b53679b954e41315f15
+CONTENT SHA256: fafb46882217b35240271958f89e988b393dd8b3e88405d0393e54132671facd
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -359856,6 +360859,8 @@ integration round-trip (seal -> delete tree -> restore).
 
 import hashlib
 from pathlib import Path
+
+import pytest
 
 from melder.crystallizer.configuration.crystallizer_configuration import (
     CrystallizerConfiguration,
@@ -359875,6 +360880,24 @@ from melder.crystallizer.crystal_analysis.preflight.persistence_analyzer import 
 from melder.crystallizer.crystal_analysis.preflight.user_source_integrity_strategy import (
     UserSourceIntegrityStrategy,
 )
+from melder.crystallizer.crystal_analysis.recorded_path_rule import (
+    RecordedPathRule,
+)
+
+
+@pytest.fixture()
+def program_roots(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """
+    The running program keeps its sources in the test's directory, so drift reads the scratch files.
+
+    Args:
+        monkeypatch: Stands in for the program's configured roots.
+        tmp_path: The test's own directory.
+
+    Returns:
+        None.
+    """
+    monkeypatch.setattr(RecordedPathRule, "of_this_process", classmethod(lambda cls: cls((tmp_path,))))
 
 
 def _sha(text: str) -> str:
@@ -360020,7 +361043,7 @@ def test_integrity_strategy_blocks_tamper_and_warns_on_drift(tmp_path):
     assert "userland.tampered" in str(findings[0]["detail"])
 
 
-def test_source_drift_strategy_covers_every_fingerprint(tmp_path):
+def test_source_drift_strategy_covers_every_fingerprint(tmp_path, program_roots):
     """
     Contract (source_drift_preflight 2026-07-12): EVERY bind-time
     fingerprint checks against disk regardless of retention - unchanged
