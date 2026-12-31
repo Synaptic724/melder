@@ -31,3 +31,6 @@ saved record and the load. From section 2 of #599, approved by the owner on 2026
   way it borrows. A later joiner of a loaded world gets the shares. Meld isn't touched.
 - Checks: both ways for members and later joiners, a notch and back, blocks, stop, leave and delete, a loaded world, the
   parts off, a warm meld timed.
+- What a cluster shares by itself (its cluster spells, or everything) follows notches and takes in later versions,
+  binds and transfers: by index through the index, by spell id by lending the new ids too. Only a share of one spell by
+  its id stays on that version.
