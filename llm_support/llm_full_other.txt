@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: c318606f9b9561cfe2295ab32571cf89c4e596abbab2022da759b284ee57bb98
+SOURCE FINGERPRINT: 84a5cccb773b1ad7d88fe2f46b7e71e1cba36a9e7864c186b00cf00819f64711
 FILE COUNT: 451
 
 ================================================================================
@@ -34885,7 +34885,7 @@ END FILE: agents.md
 ================================================================================
 ================================================================================
 BEGIN FILE: agents/MELDER_AGENT_OPERATIONS.md
-CONTENT SHA256: d963f7b9a1752eb80586b8da4b1558d479805162a19d71f3a0124d1732e95a79
+CONTENT SHA256: f248e4f3af5650eda4913bc088c714d1c875dfe92334aa693589ca8b70dcdeaf
 SOURCE ENCODING: utf-8
 ================================================================================
 # Melder — Agent Operating Cheat Sheet
@@ -35439,6 +35439,8 @@ if checkpoint_id not in recorder.list_cached_checkpoint_ids():
 ```
 
 **A successful local flush does not prove remote receipt.** Default remote handling is lenient; use your persistence handler's independent acknowledgment/verification. Local cache is FIFO-bounded; another flush may evict older data. Each checkpoint holds the **whole recorded world**, so one ID is enough for a load (0.2.8356). Only those that an older Melder has saved also need the ones before them: reload the whole profile for these. Profiles partition recording windows; changing the active profile does not copy previous content, and checkpoint ID listing is a process-wide ledger read. [RESTORE], [CACHE], [PERSIST]
+
+**Load with the Python version that saved it.** Moving a saved world to another Python version, such as 3.14 to 3.15, isn't supported for now: spell IDs include the version, and a saved research history keeps the old ones. Melder doesn't refuse such a load.
 
 **A load never builds over something that is there** (0.2.8359). It refuses with a `RuntimeError` before it builds anything, names each thing in the way, and says how to clear it: a live frame of a saved name (also an empty one), a taken conduit or cluster name, a class that is already bound, a module with other code, or an active Nexus or MutationResearch that the checkpoint also holds. So a checkpoint with a Nexus cannot be loaded from inside a room, because the room needs its Nexus active; a saved piece (`restore_formation`) can. A load that fails halfway takes back everything it has built. [RESTORE]
 
@@ -72395,7 +72397,7 @@ END FILE: codecov.yml
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/advanced/checkpoints.md
-CONTENT SHA256: c27d89fc6277816210c929f79a8a717a932dc648f00b8430bb658e8d1c0b11c6
+CONTENT SHA256: 63260cb6de1262c4dfad9b9925f1ede4fa0f70aa01761edc7ba43913130613f8
 SOURCE ENCODING: utf-8
 ================================================================================
 # Create, seal, and read a checkpoint
@@ -72409,6 +72411,9 @@ checkpoint receives a different ID.
 
 Only a dynamic world is recorded. Your program builds an automatic one anew at every
 start, so a checkpoint doesn't hold it, and a load says "complete" and builds nothing.
+
+A saved world is for the Python version that saved it; moving it to another one
+[isn't supported for now](../expert/restore.md#a-saved-world-belongs-to-its-python-version).
 
 ## Know which operation completed
 
@@ -74726,7 +74731,7 @@ END FILE: docs/expert/research.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/expert/restore.md
-CONTENT SHA256: 654f19f5ffa7342e68fc45c8830cc4d3d3d349ac51d7b01ea5fcbfa52ddd13cc
+CONTENT SHA256: 93c35440e074ff0f7bc4a9b24d24499c839acc1f2d5aa7b23bedbdb7d09acf80
 SOURCE ENCODING: utf-8
 ================================================================================
 # Restore and cold boot
@@ -74756,6 +74761,13 @@ A load needs one checkpoint, because each one holds the whole recorded world. On
 those that an older Melder has saved, up to 0.2.8355, hold what had changed, and load
 together with the ones before them. For these, reload the whole profile with
 `reload_profile_from_cache(...)`, or let `CrystallizerBootstrap` do it.
+
+## A saved world belongs to its Python version
+
+Load a saved world with the Python version that saved it, such as 3.14. Moving one to another version, such as from
+3.14 to 3.15, isn't supported for now. A spell ID includes the Python version, so every ID changes, and a saved
+research history would still name the old ones. Melder doesn't refuse such a load, so don't count on what it builds.
+An upgrader for saved worlds may come later.
 
 ## A load never builds over something that is there
 
