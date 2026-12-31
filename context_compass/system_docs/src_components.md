@@ -2919,7 +2919,7 @@ Concurrency/Threading:
   those into agreement - argument order is deliberately irrelevant, and treating
   the inconsistency as a bug is how someone talks themselves into replacing
   `SafeGuard` with hand-ordered acquisition.
-  Other live pairs: `src/melder/aether/conduit/conduit_ward/conduit_ward.py:1001` (two peer wards), `:1193`
+  Other live pairs: `src/melder/aether/conduit/conduit_ward/conduit_ward.py:1023` (two peer wards), `:1215`
   (self + target ward), `src/melder/aether/aetheric_frame/aetheric_frame_configuration.py:1969` (two frame
   configurations), and the conduit-pair sites in `transfer_of_ownership.py`.
   CONSTRAINTS THAT COME WITH IT: a `SafeGuard` is SINGLE-USE (`__exit__` cleans
@@ -2934,7 +2934,7 @@ Concurrency/Threading:
   EVIDENCE:
   - src/melder/utilities/synchronization/safeguard.py:8-80
   - src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:1567, 2176
-  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:1001, 1193 (remeasured 2026-12-06 at 0.2.8322)
+  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:1023, 1215 (remeasured 2026-12-06 at 0.2.8322)
 - Teardown holds the frame lock throughout: `cleanup` takes it, sets `_cleaned` and runs
   `_cleanup_data_structures`, which cleans each conduit (`permanent_cleanup`, reaching its ward), a borrower before
   its lender (`_roots_borrowers_first`, 0.2.8358, GitHub #403, read from each ward's `_get_borrowing_conduits`; in a
@@ -5181,10 +5181,10 @@ returns and passes its request id to `Spellbook._notch_spell` as `change_id`, an
 the transaction metadata as its str value, the `why` of the notch's change record. `cleanup_spell` writes its own change
 record (`op-` id, type `cleanup_spell`, `committed` or `failed`) once its target resolved, through the frame
 ChangeControlManager's `record_change` read before the disposal.
-EVIDENCE: src/melder/aether/conduit/conduit.py:8276-8323 (`_list_incidents`),
-src/melder/aether/conduit/conduit.py:8325-8471 (`_validate_pending`, `_pending_validation_targets`),
+EVIDENCE: src/melder/aether/conduit/conduit.py:8280-8327 (`_list_incidents`),
+src/melder/aether/conduit/conduit.py:8329-8475 (`_validate_pending`, `_pending_validation_targets`),
 src/melder/aether/conduit/conduit.py:182-187 (the class's agent note naming the room commands),
-src/melder/aether/conduit/conduit.py:7703-7787 (`validate_resolution`'s P7,
+src/melder/aether/conduit/conduit.py:7707-7791 (`validate_resolution`'s P7,
 `_record_broken_spells`), src/melder/aether/conduit/conduit.py:3961-3978 (the untyped end),
 src/melder/aether/conduit/conduit.py:6545, 6577, 6635 (the notch's metadata, session and change id) and
 src/melder/aether/conduit/conduit.py:7077-7273 (`cleanup_spell`'s record, `_record_cleanup_change`).
@@ -5953,7 +5953,7 @@ Outputs:
 - Contracted spell visibility, resolved per conduit rather than globally.
   EVIDENCE:
   - src/melder/aether/conduit/conduit_ward/policies/policies.py:4-22
-  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:324-328 (remeasured 2026-12-06 at 0.2.8322)
+  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:346-350 (remeasured 2026-12-06 at 0.2.8322)
 
 Owned State:
 - `_contracts`, `_initiated_index`, `_received_index`.
@@ -5983,7 +5983,7 @@ Lifecycle/Cleanup:
   prevent this ward from completing teardown, or one dead peer would strand
   every ward that ever contracted with it.
   EVIDENCE:
-  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:267-353 (remeasured 2026-12-06 at 0.2.8322)
+  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:289-375 (remeasured 2026-12-06 at 0.2.8322)
 - Lesser children are torn down with `permanent_cleanup()` (`_clean_up_lesser_conduits_links`): every
   child is attempted, a child's disposal ExceptionGroup is collected, and `cleanup()` raises them as one
   group ("Lesser conduits torn down with disposal failures.") after its own teardown, logger last
@@ -6051,18 +6051,18 @@ Invariants/Guarantees:
 - Peer links require dynamic mode and normal conduits.
 - LINKS ARE SAME-FRAME ONLY. `_link` refuses when
   `self._conduit._aetheric_frame_name != target_conduit._aetheric_frame_name`.
-  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:905-918 (remeasured 2026-12-06 at 0.2.8322).
+  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:927-940 (remeasured 2026-12-06 at 0.2.8322).
 - `_link` IS IDEMPOTENT: when a contract with the target already exists it
   returns True without creating a second one.
 - `_convert_to_normal_conduit` requires ALL of: the conduit is `lesser`, the
   environment is DYNAMIC, a parent link exists, and it has NO lesser children.
   On success it repoints `_root_conduit` to itself and resets `_policy` to
   `Policies.default`.
-  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:690-748 (remeasured 2026-12-06 at 0.2.8322).
+  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:712-770 (remeasured 2026-12-06 at 0.2.8322).
 - `_get_spell_contract_keys` reads only parameter defaults and reads the signature in
   `Format.FORWARDREF`, like `Meld`, so an annotation naming a `TYPE_CHECKING`-only type cannot raise
   there (2026-09-26).
-  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:3825-3880 (remeasured 2026-12-06 at 0.2.8322).
+  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:3847-3902 (remeasured 2026-12-06 at 0.2.8322).
 
 Failure Modes:
 - RuntimeError for invalid policy or state transitions.
@@ -6096,7 +6096,7 @@ Failure Modes:
   convert to normal conduit. Unknown error". The preceding log line
   ("missing parent link or children present") distinguishes them; the raised
   message does not.
-  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:741-748 (remeasured 2026-12-06 at 0.2.8322).
+  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:763-770 (remeasured 2026-12-06 at 0.2.8322).
 
 Concurrency detail:
 - Ordered two-ward locking covers creation, `_sever_link` and, since 0.2.8357, the end of a root: there
@@ -6104,9 +6104,9 @@ Concurrency detail:
   goes round again when a link arrives meanwhile (GitHub #415). `_sever_link`
   takes `SafeGuard(self._lock, target_conduit._conduit_ward._lock)` before it
   looks for the contract.
-  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:1176-1201
-  (`_sever_link` at :1176, `SafeGuard` acquired at :1193, contract lookup at
-  :1193 - the guard is taken BEFORE the lookup, which is the ordering claim;
+  EVIDENCE: src/melder/aether/conduit/conduit_ward/conduit_ward.py:1198-1223
+  (`_sever_link` at :1198, `SafeGuard` acquired at :1215, contract lookup at
+  :1215 - the guard is taken BEFORE the lookup, which is the ordering claim;
   remeasured 2026-12-29 at 0.2.8355).
 
 Observability:
@@ -6119,8 +6119,8 @@ Observability:
   is no way to tell "severed everything" from "stopped partway and swallowed
   the error", because both leave the caller with no exception.
   EVIDENCE:
-  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:330-332 (remeasured 2026-12-06 at 0.2.8322)
-  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:735-736 (remeasured 2026-12-06 at 0.2.8322)
+  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:352-354 (remeasured 2026-12-06 at 0.2.8322)
+  - src/melder/aether/conduit/conduit_ward/conduit_ward.py:757-758 (remeasured 2026-12-06 at 0.2.8322)
 - The transfer helper logs one line, at ERROR, only when a failed transfer's rollback was incomplete (0.2.8332, C11
   of GitHub #209): through the source conduit's SafeLogger, which it borrows, with method name `execute` and the
   text of the note it adds to the error; a failure to log becomes a second note on that error.
@@ -6172,8 +6172,9 @@ borrowed copy commits and releases its claims (on a lender's late bind, which ha
 the borrower judges its borrowed classes that owe a check, for its root conduit (`Conduit._judge_loans`), class by class
 as a loan's first meld would, against the lender's Book. Only a compiled class whose whole build the borrower holds is
 judged (`Meld._ready_to_judge`); any other is left to its first meld, and a check of the borrower reports it as before.
-It raises nothing; a refused loan shows at its meld and in the incidents, which read as a meld's. So an unused loan no
-longer makes every meld of the borrower take the checking path; a borrow costs about 1.4 ms a class.
+It raises nothing for a class that fails to be judged (a fault nothing explains, or the mediator timing out, still
+raises from the call that lent); a refused loan shows at its meld and in the incidents, which read as a meld's. So an
+unused loan no longer makes every meld of the borrower take the checking path; a borrow costs about 1.4 ms a class.
 
 ### Component: Creations and SpellSpace
 Purpose:
@@ -13346,7 +13347,7 @@ src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:520-635,
 src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:1156-1263,
 src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:1380-1424,
 src/melder/aether/spellbook/spellbook.py:7293-7563, src/melder/aether/conduit/meld/meld.py:2202-2380,
-src/melder/aether/conduit/conduit.py:8187-8323,
+src/melder/aether/conduit/conduit.py:8191-8327,
 src/melder/nexus/rift/command_system/command_system.py:1289-1349 (`devops_list_incidents`) and
 src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:174-212 (`list_incidents`).
 
@@ -13380,7 +13381,7 @@ and a capability and codegen room command since 0.2.8339 (GitHub #380, the owner
    settle the lineage (the Incident flow, steps 6-7).
 EVIDENCE: src/melder/nexus/rift/command_system/command_system.py:1351-1417 (`devops_validate_pending`),
 src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:214-257 (`validate_pending`),
-src/melder/aether/conduit/conduit.py:8325-8471 and src/melder/aether/conduit/meld/meld.py:2104-2200.
+src/melder/aether/conduit/conduit.py:8329-8475 and src/melder/aether/conduit/meld/meld.py:2104-2200.
 
 ### Flow: Root Transaction End -> ChangeRecord
 0.2.8335 (GitHub #372).

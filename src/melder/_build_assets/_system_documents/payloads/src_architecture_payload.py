@@ -15,7 +15,7 @@ Regenerate with:
 
 DOCUMENT_FILE = 'src_architecture.md'
 LINE_COUNT = 7593
-CONTENT_SHA256 = 'e3f0e87662dd5c107b38f80c89588689ae0187b334d91e01819cb5ac8f1c94aa'
+CONTENT_SHA256 = 'edd3be0b6c3e24c2b6156112e5a4d1ae83cc71f1ff5523448d13af135f4ff5c0'
 
 TEXT = """# Src Architecture (C4)
 
@@ -608,8 +608,8 @@ External interfaces are Python APIs:
     src/melder/nexus/rift/command_system/codegen_command_system.py:2192-2218 (each room's list)
   - src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:174-334 (`list_incidents`,
     `validate_pending` and their argument checks)
-  - src/melder/aether/conduit/conduit.py:8276-8323 (`_list_incidents`) and
-    src/melder/aether/conduit/conduit.py:8325-8471 (`_validate_pending`, `_pending_validation_targets`)
+  - src/melder/aether/conduit/conduit.py:8280-8327 (`_list_incidents`) and
+    src/melder/aether/conduit/conduit.py:8329-8475 (`_validate_pending`, `_pending_validation_targets`)
   - src/melder/aether/conduit/conduit.py:3961-3978 and src/melder/aether/spellbook/spellbook.py:6661-6684 (the
     untyped end's routing)
 - `Spellbook.find_spell_by_spell_id(spell_id)` and `Conduit.get_spell_by_spell_id(spell_id,
@@ -1267,8 +1267,8 @@ changes after conjure, and before conjure no consumer is marked, because conjure
      (`_default_dirty_marker`, the mark of every commit)
    - src/melder/aether/spellbook/spellbook.py:6247-6446 (`_dispose_spell`) and
      src/melder/aether/conduit/conduit_ward/transfer/transfer_of_ownership.py:1218-1261 (`_gate_transfer_impacts`)
-   - src/melder/aether/conduit/conduit.py:7703-7787 (`validate_resolution`) and
-     src/melder/aether/conduit/conduit.py:8325-8471 (`_validate_pending`, `_pending_validation_targets`)
+   - src/melder/aether/conduit/conduit.py:7707-7791 (`validate_resolution`) and
+     src/melder/aether/conduit/conduit.py:8329-8475 (`_validate_pending`, `_pending_validation_targets`)
 
 ### Sequence: Create Lesser Conduit
 1. Parent Conduit fires pre-create hook.
@@ -1546,7 +1546,7 @@ changes after conjure, and before conjure no consumer is marked, because conjure
    - src/melder/aether/conduit/conduit.py:7371-7400
    - src/melder/aether/conduit/conduit.py:7402-7445
    - src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/notch_transaction_strategy.py:246-276
-   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2590-2671
+   - src/melder/aether/conduit/conduit_ward/conduit_ward.py:2612-2693
    - src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1189-1434
 
 ### Sequence: Change-Control Revalidation
@@ -1642,8 +1642,8 @@ records none, and conjure opens none in either mode: it still raises for a broke
      src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py:1244-1353
      (`dependents_of`, `_walk_dependents_locked`)
    - src/melder/aether/spellbook/spellbook.py:7354-7563 (the Spellbook's producers' protocol),
-     src/melder/aether/conduit/conduit.py:7703-7787 and :8187-8274 (P7) and
-     src/melder/aether/conduit/conduit.py:8276-8323 (`_list_incidents`)
+     src/melder/aether/conduit/conduit.py:7707-7791 and :8191-8278 (P7) and
+     src/melder/aether/conduit/conduit.py:8280-8327 (`_list_incidents`)
    - src/melder/nexus/rift/command_system/command_system.py:1289-1349 (`devops_list_incidents`),
      src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:174-212 (`RiftDevOpsSystem.list_incidents`)
      and src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:260-294 (`_incident_status_of`)
@@ -1729,7 +1729,7 @@ not list the command (nor, at 0.2.8338, did the capability room).
    EVIDENCE: src/melder/nexus/rift/command_system/command_system.py:1351-1417 (`devops_validate_pending`),
    src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:214-257 (`validate_pending`),
    src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:297-334 (`_check_pending_spell_ids`),
-   src/melder/aether/conduit/conduit.py:8325-8471 (`_validate_pending`, `_pending_validation_targets`) and
+   src/melder/aether/conduit/conduit.py:8329-8475 (`_validate_pending`, `_pending_validation_targets`) and
    src/melder/aether/conduit/meld/meld.py:2154-2200 (`_run_full_target_pass`)
 
 ### Sequence: SpellSpace Usage
@@ -4528,7 +4528,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   "Lineage-settled listener <listener> failed for lineage <id> in Book <id> (<outcome>); the Book's validation flag is
   unaffected." - and the next listener runs.
   EVIDENCE: src/melder/aether/spellbook/spellbook.py:7527-7563 (`_report_incident_failure`),
-  src/melder/aether/conduit/meld/meld.py:2261-2276, src/melder/aether/conduit/conduit.py:8270-8274 and
+  src/melder/aether/conduit/meld/meld.py:2261-2276, src/melder/aether/conduit/conduit.py:8274-8278 and
   src/melder/aether/aetheric_frame/dev_ops/risk_manager/risk_manager.py:1393-1424 (`_announce`).
 - Verdict-recording and seeding errors propagate (0.2.8335, GitHub #372): an error a verdict publisher's RiskManager
   callback raises, or a cleaned registry or conduit state that Phase 6's recorder meets, now raises out of the check
@@ -4568,7 +4568,7 @@ each entry in `src_components.md`; this list is the set that crosses components.
   `devops_list_incidents(status=...)` refuses a str other than the four values (ValueError naming them and the value)
   and another type (TypeError naming it). Until 0.2.8338 the same refusals came from the Conduit methods, worded
   `validate_pending(spell_ids=...)` and `list_incidents(status=...)`.
-  EVIDENCE: src/melder/aether/conduit/conduit.py:8386-8424 (the batch and its error) and
+  EVIDENCE: src/melder/aether/conduit/conduit.py:8390-8428 (the batch and its error) and
   src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py:260-334 (`_incident_status_of`,
   `_check_pending_spell_ids`).
 - A DevOps command its room does not serve, or a conduit outside the room's reach, is refused before the DevOps system
