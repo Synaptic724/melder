@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_architecture.md'
-LINE_COUNT = 7608
-CONTENT_SHA256 = 'f3226864099d4669d99b717bab1417aae1b538e7d5c12f6ab92551246c614964'
+LINE_COUNT = 7609
+CONTENT_SHA256 = '8b1aa7ce566d6fc9e26ae7a93b338e084b75579e860571505c1cb6ef8bc9fd55'
 
 TEXT = """# Src Architecture (C4)
 
@@ -2862,8 +2862,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
 ### A borrower holds every part it builds with
 
 - Since 0.2.8401 (GitHub #602, #600) a borrow brings the parts the borrower doesn't hold, and a meld of a borrowed class
-  is refused, naming the part, when its Book lacks one; a blocked part refuses the borrow. The structure is still
-  rechecked in the owner's Book. Details: src_components, ConduitWard and Contracts and Meld Resolution Runtime.
+  is refused, naming the part, when its Book lacks one, unless the object is stored already or the parameter is passed
+  by name; a blocked part refuses the borrow. The structure is still rechecked in the owner's Book. Details:
+  src_components, ConduitWard and Contracts and Meld Resolution Runtime.
 
 ### Borrow all, and no blocked version over a link
 

@@ -62,10 +62,11 @@ another cluster with a leader.
 
 ## Leave a cluster, or delete it
 
-`remove_conduit_from_cluster` takes one conduit out, and `delete_cluster` ends the
-cluster for all of them. Either way, whoever goes gives back everything that the
-cluster has lent it: the shared spells, and what they need. After that, a meld of one
-of them raises `KeyError`.
+`remove_conduit_from_cluster` takes one conduit out, and `delete_cluster` ends the cluster
+for all of them. Either way, whoever goes gives back everything that the cluster has lent
+it: the shared spells, and what they need. After that, a meld of one of them raises
+`KeyError`. A version that the conduit's own index link also covers stays, until the index
+is unlinked.
 
 An object of a conduit's own that was built with a shared one is still handed out,
 and nothing new is built from the shared spell. A class that takes it through a

@@ -2843,8 +2843,9 @@ each entry in `src_components.md`; this list is the set that crosses components.
 ### A borrower holds every part it builds with
 
 - Since 0.2.8401 (GitHub #602, #600) a borrow brings the parts the borrower doesn't hold, and a meld of a borrowed class
-  is refused, naming the part, when its Book lacks one; a blocked part refuses the borrow. The structure is still
-  rechecked in the owner's Book. Details: src_components, ConduitWard and Contracts and Meld Resolution Runtime.
+  is refused, naming the part, when its Book lacks one, unless the object is stored already or the parameter is passed
+  by name; a blocked part refuses the borrow. The structure is still rechecked in the owner's Book. Details:
+  src_components, ConduitWard and Contracts and Meld Resolution Runtime.
 
 ### Borrow all, and no blocked version over a link
 

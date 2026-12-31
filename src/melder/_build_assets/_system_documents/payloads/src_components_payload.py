@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_components.md'
-LINE_COUNT = 17050
-CONTENT_SHA256 = '98a3012d9a515d64fa3210e480ed5d4131fae9cacb3923c20f915c4f8d976134'
+LINE_COUNT = 17051
+CONTENT_SHA256 = 'd43c45bec6894cd3cc9d9ff5c84f332716a26e612a9b6e15de5e5a6b4615e96b'
 
 TEXT = """# Src Components (C3/C2/C1)
 
@@ -7482,10 +7482,11 @@ meld does.
 
 Parts of a borrowed class (0.2.8401, #602): its structure is still rechecked in the owner's Book, and the borrower's
 Book decides which parts are held (`Meld._unheld_parts`): a part, at any depth, that the borrower doesn't hold refuses
-the meld and names it, so a borrower no longer builds with the lender's part (#580). A `SpellContract` provider counts
-as a part, and the rule is applied after every target pass in the borrower's conduit. A stored object is handed out
-without its parts; `many` and managed quantities never count as stored. A check of a borrowed class that lacks a part
-refuses it without running a pass, so the owner's plan stays.
+the meld and names it, unless the object is stored already or the parameter is passed by name
+(`Meld._allowed_without_parts`), so a borrower no longer builds with the lender's part (#580). A `SpellContract`
+provider counts as a part, and the rule is applied after every target pass in the borrower's conduit. A stored object is
+handed out without its parts; `many` and managed quantities never count as stored. A check of a borrowed class that
+lacks a part refuses it without running a pass, so the owner's plan stays.
 
 ### Component: SpellCompiler and Validation Pipeline
 Purpose:

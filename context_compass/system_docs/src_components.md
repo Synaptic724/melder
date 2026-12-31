@@ -7463,10 +7463,11 @@ meld does.
 
 Parts of a borrowed class (0.2.8401, #602): its structure is still rechecked in the owner's Book, and the borrower's
 Book decides which parts are held (`Meld._unheld_parts`): a part, at any depth, that the borrower doesn't hold refuses
-the meld and names it, so a borrower no longer builds with the lender's part (#580). A `SpellContract` provider counts
-as a part, and the rule is applied after every target pass in the borrower's conduit. A stored object is handed out
-without its parts; `many` and managed quantities never count as stored. A check of a borrowed class that lacks a part
-refuses it without running a pass, so the owner's plan stays.
+the meld and names it, unless the object is stored already or the parameter is passed by name
+(`Meld._allowed_without_parts`), so a borrower no longer builds with the lender's part (#580). A `SpellContract`
+provider counts as a part, and the rule is applied after every target pass in the borrower's conduit. A stored object is
+handed out without its parts; `many` and managed quantities never count as stored. A check of a borrowed class that
+lacks a part refuses it without running a pass, so the owner's plan stays.
 
 ### Component: SpellCompiler and Validation Pipeline
 Purpose:
