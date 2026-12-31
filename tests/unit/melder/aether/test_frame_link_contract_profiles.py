@@ -179,9 +179,9 @@ class _CleanupBeforeAcquireLock:
         self._lock.release()
 
 
-def test_frame_link_contract_defaults_to_frame_name_selection() -> None:
+def test_frame_link_contract_selects_the_default_set_in_every_family() -> None:
     """
-    Verify one per-frame contract defaults every ACL family to `frame_name`.
+    Verify one per-frame contract reads "default" in every ACL family, and not a set with the frame's name.
 
     Returns:
         None.
@@ -193,11 +193,11 @@ def test_frame_link_contract_defaults_to_frame_name_selection() -> None:
 
     assert contract.frame_name == "ops"
     assert contract.get_selected_contract_names() == {
-        "view": "ops",
-        "command": "ops",
-        "codegen": "ops",
+        "view": "default",
+        "command": "default",
+        "codegen": "default",
     }
-    assert contract.get_selected_contract_name() == "ops"
+    assert contract.get_selected_contract_name() == "default"
 
 
 def test_frame_link_contract_properties_and_snapshot_views_are_detached() -> None:
@@ -223,9 +223,9 @@ def test_frame_link_contract_properties_and_snapshot_views_are_detached() -> Non
     assert contract.frame_name == "ops"
     assert contract.metadata == {"mode": "safe"}
     assert contract.get_selected_contract_names() == {
-        "view": "ops",
-        "command": "ops",
-        "codegen": "ops",
+        "view": "default",
+        "command": "default",
+        "codegen": "default",
     }
 
 
@@ -260,15 +260,15 @@ def test_frame_link_contract_describe_and_clone_include_selection() -> None:
 
     assert description["frame_name"] == "ops"
     assert description["selected_contract_names"] == {
-        "view": "ops",
-        "command": "ops",
-        "codegen": "ops",
+        "view": "default",
+        "command": "default",
+        "codegen": "default",
     }
     assert clone.frame_name == "ops"
     assert clone.get_selected_contract_names() == {
-        "view": "ops",
-        "command": "ops",
-        "codegen": "ops",
+        "view": "default",
+        "command": "default",
+        "codegen": "default",
     }
 
 

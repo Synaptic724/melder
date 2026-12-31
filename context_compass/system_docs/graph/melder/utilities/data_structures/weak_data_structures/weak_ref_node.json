@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/data_structures/weak_data_structures/weak_ref_node.py",
- "source_sha256": "f2c9ff454e5a2598567f168b490541c5587d6fe26414b239c97f670ed3060f18",
+ "source_sha256": "c996b9f48117c20ab3d8799ac4ac32137b02ed06f22679018c70f5ad0b4e73b3",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.data_structures.weak_data_structures.weak_ref_node": {
@@ -55,20 +55,22 @@
     "try_get"
    ],
    "shape": {
-    "method_count": 19,
+    "method_count": 20,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "8ad11188efe7c51650b70014c09b062376cb036c87ed9a7be3ed9672b811da1a",
+   "span_sha256": "623165b5670298db2f1a5ae4c1b23f9c37ecf23b40be5e485703969e22dd2a33",
    "role": "Weak-reference node wrapper.",
    "responsibilities": [
-    "wraps one weak reference plus bookkeeping state for weak containers"
+    "wraps one weak reference plus bookkeeping state for weak containers",
+    "runs every callback on both firing paths - the container's on_collect, then each added callback - and then raises their errors together as one ExceptionGroup: to the caller of fire_callbacks(), or through sys.unraisablehook on the GC path, where no caller exists (0.2.8345; until then each error was swallowed)",
+    "records a GC-path firing in has_fired; an explicit fire_callbacks() leaves it False, so a callback can tell a collection from a removal"
    ],
    "phases": [
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "8ad11188efe7c51650b70014c09b062376cb036c87ed9a7be3ed9672b811da1a"
+   "semantics_authored_against": "623165b5670298db2f1a5ae4c1b23f9c37ecf23b40be5e485703969e22dd2a33"
   }
  },
  "edges_out": [
@@ -80,6 +82,12 @@
   }
  ],
  "edge_candidates": [
+  {
+   "from": "melder.utilities.data_structures.weak_data_structures.weak_ref_node.WeakRefNode",
+   "to_label": "ExceptionGroup",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
   {
    "from": "melder.utilities.data_structures.weak_data_structures.weak_ref_node.WeakRefNode",
    "to_label": "DeadReferenceError",

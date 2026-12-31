@@ -37,13 +37,16 @@ Three hashes, four outcomes:
 | same | changed | replace - the package moved, you did not |
 | same | same | skip - already current |
 | changed | same | **keep yours** - you moved, the package did not |
-| changed | changed | **conflict** - reported, not touched |
+| changed | changed | **conform** - the package's version replaces yours |
 
 One hash tells you a file changed. It cannot tell you WHO changed it, and that
-is the only question that decides whether overwriting is safe. Conflicts are
-never merged automatically; a merge is a guess and a wrong guess destroys work
-silently. Resolve by hand, or pass `--force-conflicts` to take the package
-version and lose the local edit knowingly.
+is the only question that decides what to do with it.
+
+**In the last row, your edit is gone after `--apply`.** The package owns these files,
+so its version wins, and `--check` names every one of them. To keep an edit, move it
+into `user_defined/` first. `--preserve-local` leaves these files as they are instead,
+and they come up again whenever the package changes them. Nothing is merged: a merge
+is a guess, and a wrong guess destroys work silently.
 
 ## What is never touched
 
@@ -54,15 +57,18 @@ version and lose the local edit knowingly.
 | `artifacts/` | your findings |
 | `context_management/` | your context board |
 | `special_instructions/` | your project rules |
+| `config/roles/` | what each role specializes in, chosen in your project |
 | `agent_onboarding/user_defined/` | your role overlays |
 
 An upgrade that rewrites someone's architecture map is not an upgrade.
 
-Two lanes get partial handling:
+Three things get partial handling:
 
 - **the boards** carry a package-owned block between `<!-- BEGIN MANAGED: ... -->`
   and `<!-- END MANAGED: ... -->`. Only that block is swapped; your routing rows
   below it survive.
+- **`SKILLS.MD`** is replaced, except the rows under **Your project's roles**. The
+  row of a role you added to the package's table instead is moved there.
 - **`config/context_compass_config.yaml`** is merged key by key. New top-level
   keys arrive with package defaults and their comments; a value you already set
   is never overwritten; keys dropped upstream are reported, not deleted.
@@ -70,10 +76,11 @@ Two lanes get partial handling:
 ## First upgrade of an older install
 
 An install predating the manifest has no shipped hashes, so a local edit and an
-upstream change are indistinguishable. The tool does not guess: it reports
-**every** differing file as a conflict, still skips identical files, and still
-adds new ones. Review, then `--force-conflicts` if you want the package version.
-Either way it writes the manifest, so this happens exactly once.
+upstream change are indistinguishable. So **every** package file that differs is
+replaced by the new version, and named. Identical files are skipped, and new ones are
+added. Read that list under `--check`, and save what you want to keep, before you
+apply. `--preserve-local` leaves the differing files alone. Either way it writes the
+manifest, so this happens exactly once.
 
 ## If Python is not available
 
@@ -91,7 +98,7 @@ What a port must do:
 2. **Skip by class.** `RESET` and `INSTANCE` are never touched. `CONFIG` is
    merged, never replaced. `LIVE` gets only its `MANAGED` block swapped.
 3. **For every `PACKAGE` file**, hash the install's copy and apply the table
-   above. Report conflicts; do not resolve them.
+   above. Name every file of the last row before anything is replaced. Do not merge.
 4. **Copy new files** the install does not have.
 5. **Report files dropped upstream** that are still present locally. Do not
    delete them - the package no longer ships it, which is not the same as the
@@ -116,8 +123,8 @@ Then implement the table. It is a dozen lines of branching, not a project.
 
 **Verify the port before trusting it** by constructing the four cases
 deliberately: a file only the package changed, a file only you changed, a file
-both changed, and an identical file. If your port does not keep the second and
-refuse the third, it is not finished.
+both changed, and an identical file. If your port does not keep the second, and name
+the third before it replaces it, it is not finished.
 
 ## Anti-patterns
 
@@ -125,7 +132,7 @@ refuse the third, it is not finished.
 - Comparing current against new only, with no shipped hash. That is the
   single-hash trap: it cannot see the difference between your edit and an
   upstream change, so it either clobbers you or never updates.
-- Auto-resolving conflicts by taking the newer file.
+- Replacing a file that both sides changed without naming it first.
 - Upgrading `--new` by accident. It is the source, not the target.
 - Forgetting the release step: a package published without running
   `tools/package_manifest.py` has no manifest, and nothing can upgrade from it.

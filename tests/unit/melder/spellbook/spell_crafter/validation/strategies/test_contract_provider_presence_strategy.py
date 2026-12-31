@@ -437,11 +437,11 @@ def test_contract_provider_presence_missing_spell_contract_warns() -> None:
     assert issues[0].code == "SPELL_CONTRACT_MISSING_PROVIDER"
 
 
-def test_contract_provider_presence_missing_provider_names_the_contract_and_the_remedy() -> None:
+def test_contract_provider_presence_missing_provider_names_the_contract_and_both_ways_out() -> None:
     """
     Purpose:
-        A lost provider is reported with the contract it belongs to and how to restore it (D1-B): this warning
-        is the reason the validation report gives for a consumer the missing provider gates.
+        A missing provider is reported with the contract it belongs to, how to fill it (D1-B) and that an override
+        fills it as well (0.2.8367, GitHub #532).
     """
     contract = SpellContract(spellframe="service", binding_name="primary")
     context, issues = _make_context(
@@ -460,7 +460,8 @@ def test_contract_provider_presence_missing_provider_names_the_contract_and_the_
             "Spell 'spell-name' parameter 'service' has no provider for its SpellContract "
             "(frame_key='service', binding_key='primary'): no active spell with that frame and binding name is "
             "contracted to this Spellbook. Contract one from a linked conduit (add_index_to_contract, or "
-            "add_spell_to_contract for one version) and meld again."
+            "add_spell_to_contract for one version), or supply the value in the meld's override. A meld that needs "
+            "it without either raises UnresolvedInputError."
         )
         assert issues[0].details == {"parameter_name": "service", "contract_key": ("service", "primary")}
     finally:

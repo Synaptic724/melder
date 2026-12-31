@@ -103,6 +103,9 @@ class FakeSpellbook:
         self.fail_detach_for: Optional[str] = None
         self.fail_destroy_for: Optional[str] = None
         self.destroyed_peers: List[str] = []
+        self._id = "book"
+        # No spell in these Books takes anything through a SpellContract.
+        self._spell_system_states = SimpleNamespace(mark_contract_dependents_dirty=lambda **scope: set())
 
     def _create_link_contract(self, conduit_id: str) -> None:
         """Create the four-bucket structure for one peer in lockstep."""
@@ -121,6 +124,15 @@ class FakeSpellbook:
             self._contracted_spell_ids.pop(conduit_id, None)
             self._contracted_spells_by_id.pop(conduit_id, None)
             self._inactive_contracted_spells.pop(conduit_id, None)
+
+    def _keys_borrowed_from(self, conduit_id: str) -> Set[Tuple[str, str]]:
+        """Return one address for each borrowed spell, active or parked, as the real Book does."""
+        with self._lock:
+            borrowed = [
+                *self._contracted_spells.get(conduit_id, {}).values(),
+                *self._inactive_contracted_spells.get(conduit_id, {}).values(),
+            ]
+            return {(spell.spell_id, "__default__") for spell in borrowed}
 
     def seed_contracted_spell(self, spell: FakeSpell, conduit_id: str) -> None:
         """Seed one borrowed spell under a peer bucket plus the id pool."""
@@ -226,6 +238,7 @@ class FakeConduit:
         self.__debugger_mode__ = False
         self.__dynamic_environment__ = dynamic
         self._aetheric_frame_name = "default"
+        self._aetheric_frame = SimpleNamespace(_cleaned=False)
         self._configuration = None
         self._logger = FakeLogger()
         self._spellbook = FakeSpellbook()

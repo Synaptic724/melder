@@ -173,6 +173,25 @@ def test_existing_conjure_retains_target_and_store_with_an_empty_new_book(
     assert existing_case.root.meld(spell_id=existing_case.old_id) is not existing_case.retained
 
 
+def test_existing_conjure_from_inside_a_meld_of_the_target_is_refused_at_once(
+    existing_case: ExistingConjureCase,
+) -> None:
+    """It would wait for that meld for 30 seconds and then fail (GitHub #473). After the meld, it works."""
+    target = existing_case.prepare_target()
+    gate = target._creation_gate
+    gate.admit_ticket()
+    entered_gate = gate  # the note that a door makes once it was let in
+    try:
+        with pytest.raises(RuntimeError, match="can't be made from inside a meld"):
+            existing_case.book._conjure_existing_conduit(target, name="adopted")
+    finally:
+        entered_gate.unregister_ticket()
+        del entered_gate
+
+    assert gate.enabled and not gate.has_active_tickets()
+    assert existing_case.book._conjure_existing_conduit(target, name="adopted") is target
+
+
 def test_existing_conjure_runs_new_definitions_under_the_supplied_id(
     existing_case: ExistingConjureCase,
 ) -> None:

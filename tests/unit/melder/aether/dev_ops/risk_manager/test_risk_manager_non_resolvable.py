@@ -31,9 +31,10 @@ class _SpellDouble:
     """
 
     def __init__(self, spell_index: SpellIndex, states: SpellSystemStates) -> None:
-        """Bind the index and the registry the state is read from."""
+        """Bind the index, the version id it selects now (the Spell's `spell_id`) and the registry."""
         self._cleaned: bool = False
         self.spell_index: SpellIndex = spell_index
+        self.spell_id: str = spell_index.selected_spell_id
         self._states: SpellSystemStates = states
 
     @property
@@ -48,11 +49,12 @@ class _BookDouble:
 
     Purpose:
         Record each `_set_spellbook_validation_required` call so a test can assert the flag and how often it was
-        written.
+        written. `id` is unique per double, as `Spellbook.id` is per Book: RiskManager files each bucket under it.
     """
 
     def __init__(self) -> None:
-        """Start with no spells and no recorded writes."""
+        """Start with a unique Book id, no spells and no recorded writes."""
+        self.id: str = f"book-{id(self):x}"
         self._spells: Dict[SpellIndex, _SpellDouble] = {}
         self._contracted_spells: Dict[str, Dict[SpellIndex, _SpellDouble]] = {}
         self.flag_writes: List[bool] = []

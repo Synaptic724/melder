@@ -66,7 +66,8 @@ class _SpellSpaceMeldDelegateStub:
     """Minimal owned meld stub that records `SpellSpace.meld(...)` delegation."""
 
     def __init__(self, *, meld_result: Any = None) -> None:
-        """Initialize the stub with an optional meld result."""
+        """Initialize the stub with an optional meld result, for an automatic world."""
+        self._dynamic_environment = False
         self._meld_result = meld_result
         self._meld_calls: list[dict[str, Any]] = []
 

@@ -43,6 +43,7 @@ Shared baseline skills
 - `agent_onboarding/default/general/skills/career_selection.md`
 - `agent_onboarding/default/general/skills/mrp_policy.md`
 - `agent_onboarding/default/general/skills/configuration_standards.md`
+- `agent_onboarding/default/general/skills/settle_it_in_the_config.md`
 - `agent_onboarding/default/general/skills/context_gold.md`
 - `agent_onboarding/default/general/skills/security_and_secrets.md`
 - `agent_onboarding/default/general/skills/repo_topology.md`
@@ -95,15 +96,11 @@ mode, mailbox messages are events on agent issues, described in
 `github/issues_backend.md`.
 - `agent_onboarding/default/general/skills/mailbox_protocol.md`
 
-Codex MCP communication baseline
-Read this path only when `agent_communication.backend` resolves to
-`codex_mcp`.
-- `agent_onboarding/default/general/skills/codex_mcp.md`
-
-Claude internal communication baseline
-Read this path only when `agent_communication.backend` resolves to
-`claude_internal_communication`: teams of Claude agents only.
-- `agent_onboarding/default/general/skills/claude_internal_communication.md`
+Custom communication baseline
+Read this path only when `agent_communication.backend` resolves to `custom`: a
+communication layer of the project's own. It requires a page in
+`special_instructions/` that describes it.
+- `agent_onboarding/default/general/skills/custom_communication.md`
 
 Every shared-state instruction stays baseline in every transport.
 
@@ -145,6 +142,10 @@ system documents, which has no trigger; the states are defined in
   - Covers: the registry of artifacts linked to tickets and their dispositions.
   - Trigger: with local boards, the active ticket lists artifacts, or you create,
     link, retain or clean up an artifact.
+- `agent_onboarding/default/general/skills/stop_or_take_it_back.md`
+  - Covers: stopping safely, and undoing only what the user means.
+  - Trigger: the user says "stop", "wait", "undo that", "revert it" or "put it back
+    how it was". Read it before you do anything else.
 - `agent_onboarding/default/general/skills/context_management.md`
   - Covers: reusable context packs and how tickets reference them.
   - Trigger: a ticket sets `CONTEXT_MANAGEMENT_REQUIRED: true`, or the user asks
@@ -169,12 +170,13 @@ system documents, which has no trigger; the states are defined in
   - Read the selected full template and canonical `templates/ticket_contract.json`.
     Do not apply this design to historical records or change an agent's role.
 - `agent_onboarding/default/general/skills/github/issues_setup.md`
-  - Covers: labels, the header issue, creating an agent issue, and moving a
-    project from local boards to `github_issues`.
-  - Trigger: in `github_issues` mode, the repository has no `cc-header` issue, a
-    `cc-` label is missing, the header's version is older than this install's,
-    you have no agent issue at check-in, or the owner asks to move off local
-    boards.
+  - Covers: labels, the header issue, the Attention Board and the Plan Board, the
+    agent issue that `mailbox` messages need, and moving a project from local
+    boards to `github_issues`.
+  - Trigger: in `github_issues` mode, the repository has no `cc-header` issue or
+    lacks one of its two `cc-board` issues, a `cc-` label is missing, the header's
+    version is older than this install's, you use the `mailbox` transport and have
+    no agent issue, or the owner asks to move off local boards.
 - `agent_onboarding/default/general/skills/github/migration.md`
   - Covers: moving existing file tickets into either Issue mode, and plugin-mode
     tickets to `github_issues`.

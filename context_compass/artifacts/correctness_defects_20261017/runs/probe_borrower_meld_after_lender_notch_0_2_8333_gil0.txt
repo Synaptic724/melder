@@ -1,0 +1,12 @@
+by_id: the borrower melds version 1 before the notch: version 1
+by_id: after the notch, validation_required - lender Book True, borrower Book True
+by_id: the borrower builds version 2
+by_class: the borrower melds version 1 before the notch: version 1
+by_class: after the notch, validation_required - lender Book True, borrower Book True
+by_class: the borrower builds version 2
+by_name: the borrower melds version 1 before the notch: version 1
+by_name: after the notch, validation_required - lender Book True, borrower Book True
+by_name: the borrower builds version 2
+lender_first: the borrower melds version 1 before the notch: version 1
+lender_first: after the notch, validation_required - lender Book True, borrower Book True
+lender_first: the borrower builds version 2

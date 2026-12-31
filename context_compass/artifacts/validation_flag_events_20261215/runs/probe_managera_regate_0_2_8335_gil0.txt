@@ -1,0 +1,6 @@
+before first meld: gated
+after first meld: invalid
+after LateManagerA bind: gated
+after ManagerB bind: gated
+after make_report bind: gated
+after CommandCenter bind: gated

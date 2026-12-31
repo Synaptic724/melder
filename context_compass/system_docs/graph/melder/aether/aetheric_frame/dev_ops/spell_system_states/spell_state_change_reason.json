@@ -36,7 +36,7 @@
     "labels the latest event that changed a lineage state or validity posture"
    ],
    "owns_state": [
-    "new_lineage",
+    "new_index",
     "register_or_rebind",
     "structure_changed",
     "dependencies_changed",
@@ -46,6 +46,7 @@
     "contract_violation",
     "mutation_promoted",
     "mutation_rolled_back",
+    "selected_different_spell",
     "mutation_contract_set",
     "mutation_contract_cleared",
     "mutation_failed",
@@ -59,6 +60,7 @@
     "config_supplied",
     "anchored_component",
     "transfer_in_progress",
+    "cleaned_up_spell",
     "explicit_mark",
     "other"
    ],
@@ -66,7 +68,7 @@
     "validation",
     "runtime"
    ],
-   "semantics_authored_against": "c4e34f6102d03b6bac38a9ad9ffbb7a35fbe9aebbbc7c0b4622a4aa23f964927"
+   "semantics_authored_against": "8ca89b08064dd384239b8062701048a289532fbe9b484752d0e04768ccfb51fc"
   }
  },
  "edges_out": [],

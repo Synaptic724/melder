@@ -65,6 +65,8 @@ def test_integration_aether_logging_configuration_reaches_aether_spellbook_and_c
         - `Aether.enable_logging()` uses the same automatic path.
         - Spellbook and its conjured Conduit resolve their loggers through the
           configured resolver when no explicit logger is supplied.
+        - So does the frame's RiskManager (0.2.8335), created with the frame
+          before the Spellbook resolves its own logger.
 
     Returns:
         None.
@@ -108,7 +110,7 @@ def test_integration_aether_logging_configuration_reaches_aether_spellbook_and_c
         assert conduit._logger._logger is logging.getLogger(
             "integration-auto-conduit"
         )
-        assert seen_registrant_types == ["Aether", "Spellbook", "Conduit"]
+        assert seen_registrant_types == ["Aether", "RiskManager", "Spellbook", "Conduit"]
     finally:
         conduit.cleanup()
         spellbook.cleanup()

@@ -1,5 +1,6 @@
 import threading
-from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple, ClassVar
+from contextlib import contextmanager
+from typing import TYPE_CHECKING, Any, Dict, Iterator, Optional, Tuple, ClassVar
 
 from melder.utilities.general_base.cleanable import Cleanable
 if TYPE_CHECKING:
@@ -58,6 +59,10 @@ class SpellCompilerArtifact(Cleanable):
         - Holds only spell-scoped compiler/build state.
         - Owns cleanup of attached artifact objects when they expose a cleanup
           method.
+        - Its phase-5 system index and blueprint map are those of the spell's own
+          target-local pass, or None. What a whole-Book run builds for the Book
+          belongs to that run (`ResolutionRunArtifacts`, 0.2.8346), so a spell's
+          cleanup ends nothing another spell uses.
         - Does not own `Spell`, `Spellbook`, validators, or frame-level
           services.
         - Starts empty and additive; existing `SpellCrafter` behavior remains
@@ -251,6 +256,31 @@ class SpellCompilerArtifact(Cleanable):
             releasing the transient structural-validation artifact set.
         """
         self.reset_phase_artifacts()
+
+    @contextmanager
+    def reading_requirements(self) -> Iterator[Optional[SpellRequirements]]:
+        """
+        Internal
+
+        Hand out the phase-1 requirements for a read that no release can free meanwhile (GitHub #624).
+
+        A compile reads the requirements of other spells, borrowed ones included, and the Book that owns such a spell
+        frees them when its own compile ends. That release runs after the compile has let its run lock go, and a
+        borrower's compile holds its own Book's run lock anyway, so the read takes this artifact's lock, which the
+        release takes too.
+
+        Contract:
+            - Yields None when the requirements are released or were never built; the reader then reads the signature.
+            - The reader takes no other lock inside the span: a release may run while its Book's lock is held.
+
+        Returns:
+            Iterator[Optional[SpellRequirements]]: The span of the read, with the requirements.
+
+        Threading:
+            Holds the artifact lock, which is reentrant, for the span. No meld that has its plan comes here.
+        """
+        with self._lock:
+            yield self._requirements
 
     def _cleanup_phase_artifacts_locked(self) -> None:
         """

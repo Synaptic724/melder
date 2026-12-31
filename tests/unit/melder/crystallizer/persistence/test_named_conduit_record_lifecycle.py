@@ -10,6 +10,7 @@ from melder.crystallizer.crystal_loader_system.restore_engine import RestoreEngi
 from melder.crystallizer.persistence.persistence_crystal import PersistenceCrystal
 from melder.crystallizer.persistence.persistence_profile import PersistenceProfile
 from melder.crystallizer.persistence.record_version import RecordVersion
+from tests._older_checkpoints_support import as_an_older_version_wrote_them
 
 
 def _configuration() -> dict[str, object]:
@@ -42,13 +43,11 @@ def profile() -> Iterator[PersistenceProfile]:
         record.cleanup()
 
 
-def _seal(profile: PersistenceProfile, mark: int, number: int) -> PersistenceCrystal:
+def _seal(profile: PersistenceProfile, number: int) -> PersistenceCrystal:
     """Construct an immutable checkpoint from the real profile capture contract."""
-    payloads, journal, bounds = profile.capture_segment_since(mark)
     return PersistenceCrystal(
         checkpoint_id=f"checkpoint-{number}", profile_name="default", checkpoint_number=number,
-        description=None, journal_segment=journal, captured_payloads=payloads, sequence_range=bounds,
-        created_at="2026-09-23T00:00:00Z",
+        description=None, captured_payloads=profile.capture_whole(), created_at="2026-09-23T00:00:00Z",
     )
 
 
@@ -61,26 +60,29 @@ def test_conduit_removal_keeps_shared_book_and_root(profile: PersistenceProfile)
     assert child.cleaned
     assert profile.describe()["spellbook_count"] == 1
     assert profile.describe()["conduit_count"] == 1
-    payloads, _journal, _bounds = profile.capture_segment_since(0)
-    assert payloads["conduit_removed"]["child"] == {"conduit_id": "child", "removed": True}
-    assert set(payloads["conduit"]) == {"root"}
+    world = profile.capture_whole()
+    assert set(world) == {"spellbook", "conduit"}
+    assert set(world["conduit"]) == {"root"}
 
 
-@pytest.mark.parametrize("split_windows", [False, True])
+@pytest.mark.parametrize("older_parts", [False, True], ids=["whole", "older-parts"])
 @pytest.mark.parametrize("remove_final", [False, True])
 def test_same_id_emit_remove_emit_folds_to_final_scope(
-    profile: PersistenceProfile, split_windows: bool, remove_final: bool,
+    profile: PersistenceProfile, older_parts: bool, remove_final: bool,
 ) -> None:
-    """Pooled reuse must restore only the final retained scope, within or across checkpoint windows."""
+    """Pooled reuse must restore only the final retained scope, from the last whole checkpoint alone, and from both
+    parts of an older version."""
     profile.record(_child("A"))
-    earlier = _seal(profile, 0, 1)
-    mark = earlier.sequence_range[1] if split_windows else 0
+    earlier = _seal(profile, 1)
     profile.remove_conduit_crystal("child")
     profile.record(_child("B"))
     if remove_final:
         profile.remove_conduit_crystal("child")
-    latest = _seal(profile, mark, 2)
-    checkpoints = [earlier, latest] if split_windows else [latest]
+    latest = _seal(profile, 2)
+    checkpoints = [latest]
+    if older_parts:
+        saved = as_an_older_version_wrote_them([earlier.to_cached_item(), latest.to_cached_item()])
+        checkpoints = [PersistenceCrystal.from_cached_item(item) for item in saved]
     engine = RestoreEngine(
         "default", [checkpoint.id for checkpoint in checkpoints],
         [checkpoint.replay_data() for checkpoint in checkpoints],
@@ -118,7 +120,7 @@ def test_conduit_twin_recursively_detaches_ancestry() -> None:
 def test_checkpoint_exports_cannot_mutate_sealed_ancestry(profile: PersistenceProfile, cached_form: bool) -> None:
     """The externally visible checkpoint shape must be detached at every nested value boundary."""
     profile.record(_child())
-    checkpoint = _seal(profile, 0, 1)
+    checkpoint = _seal(profile, 1)
     try:
         exported = checkpoint.to_cached_item() if cached_form else checkpoint.replay_data()
         payload_key = "captured_payloads" if cached_form else "payloads"
@@ -131,7 +133,7 @@ def test_checkpoint_exports_cannot_mutate_sealed_ancestry(profile: PersistencePr
 def test_imported_cached_item_cannot_mutate_rehydrated_ancestry(profile: PersistenceProfile) -> None:
     """Rehydration owns nested values even when an adapter retains and mutates its source dictionary."""
     profile.record(_child())
-    checkpoint = _seal(profile, 0, 1)
+    checkpoint = _seal(profile, 1)
     exported = checkpoint.to_cached_item()
     restored = PersistenceCrystal.from_cached_item(exported)
     try:
@@ -147,7 +149,7 @@ def test_root_only_reader_refuses_new_hierarchy_record(
 ) -> None:
     """Major-2 readers must not silently interpret a named child as an additional Book root."""
     profile.record(_child())
-    checkpoint = _seal(profile, 0, 1)
+    checkpoint = _seal(profile, 1)
     try:
         exported = checkpoint.to_cached_item()
         monkeypatch.setattr(RecordVersion, "CURRENT", "2.0.0")

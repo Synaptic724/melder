@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/frame_descriptor/frame_descriptor_payload.py",
- "source_sha256": "7763282ca4673f7c092b1ee6feb601a18e9e700f8b748c68f87b9fd601f308f7",
+ "source_sha256": "33f222e5595f12d687aadf89f4d63eff23c88ccfb10046d9b81f9508fc215c28",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.frame_descriptor.frame_descriptor_payload": {
@@ -38,7 +38,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "5ff8330a5095b574e97254877d73dabc12982fd489e32626de8a67e991a7e1bc",
+   "span_sha256": "a4fad36441b4ab9b025e6779085713d25094f3a316039d3c275e14c9044e03ea",
    "role": "Descriptor-safe published frame payload.",
    "responsibilities": [
     "stores published frame posture and topology summary values"
@@ -54,7 +54,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "5ff8330a5095b574e97254877d73dabc12982fd489e32626de8a67e991a7e1bc"
+   "semantics_authored_against": "a4fad36441b4ab9b025e6779085713d25094f3a316039d3c275e14c9044e03ea"
   }
  },
  "edges_out": [

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/synchronization/phase_scheduler.py",
- "source_sha256": "182089be2e46ca3b6f6b819a3313c370878107eb152e96c1a1424802ca88482b",
+ "source_sha256": "2dc1d7749ff73d845b47537cc6b96c2adb9f94c6df4ba82a9e22ecca5b648660",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.synchronization.phase_scheduler": {
@@ -46,7 +46,7 @@
    "label": "PhaseScheduler",
    "kind": "class",
    "file": "src/melder/utilities/synchronization/phase_scheduler.py",
-   "lineno": 37,
+   "lineno": 38,
    "bases": [
     "Cleanable"
    ],
@@ -60,16 +60,17 @@
     "create_unit_of_work",
     "is_cancelled",
     "register_phase",
+    "release_workers",
     "run_all_phases",
     "worker_thread_idents",
     "workers"
    ],
    "shape": {
-    "method_count": 17,
+    "method_count": 20,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "3b48e980eadf7281a9fedb86805c47060ca2cfc280d35700bd1bd89df64314de",
+   "span_sha256": "afff395341ce4adaac10dc997d51fb9ad5cd590bb30ff7c50046da5dcff6d8e9",
    "role": "One-shot multi-phase scheduler for spellbook work.",
    "responsibilities": [
     "owns the shared cancellation signal, queue, worker threads, and phase registry",
@@ -89,7 +90,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "3b48e980eadf7281a9fedb86805c47060ca2cfc280d35700bd1bd89df64314de"
+   "semantics_authored_against": "afff395341ce4adaac10dc997d51fb9ad5cd590bb30ff7c50046da5dcff6d8e9"
   }
  },
  "edges_out": [
@@ -177,6 +178,7 @@
  "published_aliases": [],
  "imports": {
   "threading": "threading",
+  "time": "time",
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "Any": "typing.Any",
   "Callable": "typing.Callable",

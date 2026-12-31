@@ -1,5 +1,6 @@
 import threading
-from typing import TYPE_CHECKING, Dict, List, Optional, Set, Tuple, ClassVar
+from contextlib import contextmanager
+from typing import TYPE_CHECKING, Dict, Iterator, List, Optional, Set, Tuple, ClassVar
 
 if TYPE_CHECKING:
     from melder.aether.aetheric_frame.aetheric_frame import AethericFrame
@@ -11,6 +12,9 @@ from melder.utilities.helpers.ulid_factory import new_ulid
 
 # Melder imports
 from melder.aether.conduit.conduit_cluster import ConduitCluster
+from melder.aether.conduit.conduit_ward.contract.borrow_all_way import BorrowAllWay
+from melder.aether.conduit.conduit_ward.policies.policies import Policies
+from melder.utilities.helpers.general_helpers import EnumHelpers
 from melder.aether.conduit.conduit_state.conduit_state import ConduitState
 from melder.aether.aetheric_frame.dev_ops.devops_identity import DevopsIdentity
 from melder.aether.aetheric_frame.dev_ops.devops_information_registry import (
@@ -42,7 +46,7 @@ class ConduitCloud(Cleanable):
     Owned State:
         The cluster registry (by name, plus each cluster's name by its id for the
         O(1) membership lookup), named directory, temporary promotion-name claims
-        and pending conduit ids reserved for cluster admission.
+        and the clusters that each conduit is joining, reserved for admission.
         Directory values are borrowed live conduits, not owned lifecycle objects.
 
     Threading:
@@ -156,7 +160,8 @@ class ConduitCloud(Cleanable):
         self._reserved_conduit_names: Dict[str, str] = {}
         self._conduit_clusters: Dict[str, ConduitCluster] = {}
         self._cluster_names_by_id: Dict[str, str] = {}
-        self._pending_cluster_admissions: Set[str] = set()
+        # Joins under way, by conduit id: the clusters that each one is joining (GitHub #598).
+        self._pending_cluster_admissions: Dict[str, Set[str]] = {}
         self._id: str = new_ulid()
         self._devops_information_registry: DevopsInformationRegistry = (
             devops_information_registry
@@ -214,7 +219,8 @@ class ConduitCloud(Cleanable):
                 # Its team-store disposal failures are raised once the cloud is
                 # cleaned (0.2.8237).
                 try:
-                    cluster.cleanup()
+                    # The roots have left their clusters in their own teardown, and the register goes below.
+                    cluster._end_owned_state()
                 except ExceptionGroup as cluster_failures:
                     disposal_failures.append(cluster_failures)
                 except Exception:
@@ -798,21 +804,35 @@ class ConduitCloud(Cleanable):
             conduit = self._named_conduits.get(name)
             return None if conduit is None else conduit._id
 
-    def create_cluster(self, cluster_name: str) -> None:
+    def create_cluster(
+            self, cluster_name: str, *, share_everything: bool = False, share_by: str = BorrowAllWay.indexes.value,
+    ) -> None:
         """
         Create one frame-local conduit cluster.
 
+        Contract:
+            - A default cluster shares each member's `unique_per_conduit_cluster` spells, and what they need.
+            - With `share_everything`, every member has everything that each other member owns, and later spells,
+              without linking them: a join links them and borrows all both ways, and a leave takes it back
+              (#584). `add_and_share_spell` and `remove_and_strip_spell` are refused on it; block a spell instead.
+            - `share_by` is how it shares (#599): "indexes", the default, so that members follow their lenders'
+              versions, or "spell_ids". What a cluster shares by itself carries every change either way; a spell that a
+              member shares by hand follows its versions by index, and stays on the version shared by spell id.
+
         Args:
             cluster_name (str): New cluster name.
+            share_everything (bool): Whether the members share everything they own.
+            share_by (str): "indexes" or "spell_ids".
 
         Raises:
-            ValueError: If the cluster already exists.
+            ValueError: If the cluster already exists, or `share_by` names neither way.
 
         Returns:
             None.
         """
         self.check_cleaned()
         self._assert_cluster_operations_allowed()
+        way = EnumHelpers.convert_enum_and_check(share_by, BorrowAllWay)
         with self._lock:
             if cluster_name in self._conduit_clusters:
                 raise ValueError(
@@ -823,6 +843,10 @@ class ConduitCloud(Cleanable):
                 self._conduits,
                 self._name,
                 self._devops_information_registry,
+                leave_register=self._leave_register,
+                share_everything=share_everything,
+                claim_leader=self._leadership_claim,
+                share_by=way,
             )
             self._conduit_clusters[cluster_name] = cluster
             self._cluster_names_by_id[cluster.id] = cluster_name
@@ -832,11 +856,23 @@ class ConduitCloud(Cleanable):
         Delete one frame-local conduit cluster.
 
         Contract:
-            - Removes the cluster from this cloud, unelects it when a leader is
-              elected (draining every member lineage), then cleans it: the
-              cluster's `unique_per_conduit_cluster` instances are disposed with
+            - Ends the cluster through its own `cleanup()`, which unelects it when
+              a leader is elected (draining every member lineage), takes it off
+              this cloud, and then cleans it: the cluster's
+              `unique_per_conduit_cluster` instances are disposed with
               it (0.2.8237; before, deleting a cluster disposed nothing and the
               instances died later with the leader conduit).
+            - Takes back everything that the cluster has lent its members, also what
+              its shared spells need. What they have lent each other by themselves
+              stays (0.2.8370, GitHub #527). So does each link made with `link()`;
+              one between members that only a pull or a cluster made is severed once
+              nothing is on it and no other cluster has both of them (GitHub #598).
+            - What members built from what it lent them is handed out or not as on a leave
+              (`remove_conduit_from_cluster`).
+            - A refused or failed unelection leaves the cluster as it was, still
+              listed here, so the deletion can be repeated (0.2.8367, GitHub #494).
+            - Returns at once while another thread is ending the same cluster, and
+              leaves it to that one.
             - The deletion finishes before any disposal failure is raised.
 
         Args:
@@ -844,6 +880,10 @@ class ConduitCloud(Cleanable):
 
         Raises:
             ValueError: If the cluster does not exist.
+            RuntimeError: If the frame's posture refuses clusters, or the leader
+                can't be unelected, such as from inside a meld of a member, or it's
+                asked from inside a change of this cluster (GitHub #549); the
+                cluster goes on.
             ExceptionGroup: One or more of the cluster's instances failed a
                 disposal method ("Conduit cluster cleaned with disposal
                 failures."); the cluster is already deleted.
@@ -853,22 +893,125 @@ class ConduitCloud(Cleanable):
         """
         self.check_cleaned()
         self._assert_cluster_operations_allowed()
+        self._get_cluster(cluster_name).cleanup()
+
+    def _leave_register(self, cluster: ConduitCluster) -> bool:
+        """
+        Internal
+
+        Take one cluster off this cloud, so that its name is free again.
+
+        Purpose:
+            Each cluster borrows this from its cloud and calls it at its own end
+            (0.2.8367, GitHub #494).
+
+        Contract:
+            - A cluster asks once, because only one thread ends it.
+
+        Args:
+            cluster (ConduitCluster): The cluster that ends.
+
+        Returns:
+            bool: True when this call took it off; False when this cloud has ended
+            meanwhile, and its register with it.
+
+        Threading:
+            Takes the Cloud lock briefly. The caller holds no cluster lock.
+        """
+        if self._cleaned:
+            return False
         with self._lock:
-            cluster = self._conduit_clusters.pop(cluster_name, None)
-            if cluster is not None:
-                del self._cluster_names_by_id[cluster.id]
-        if cluster is None:
-            raise ValueError(
-                "Cluster with name {0} does not exist.".format(cluster_name)
-            )
-        # Unelect first if a leader is still elected: deleting an active cluster
-        # must not leave member facades bound to a team store the cleanup below
-        # disposes. Members are still live here (delete is not frame teardown), so
-        # the drained unelect is safe, and it quiesces cluster melds before the
-        # cleanup disposes the cluster's instances.
-        if cluster.master_conduit_id is not None:
-            cluster.unelect_leader()
-        cluster.cleanup()
+            if self._cleaned:
+                return False
+            del self._conduit_clusters[self._cluster_names_by_id.pop(cluster.id)]
+            return True
+
+    @contextmanager
+    def _outside_clusters(self, conduit_id: str) -> Iterator[None]:
+        """
+        Internal
+        Keep a conduit that is in no cluster out of every cluster while the caller changes what forbids it.
+
+        Contract:
+            - Refuses a conduit that is in a cluster, or being admitted to one.
+            - Holds the Cloud lock while the caller runs, so no join of this conduit can start meanwhile.
+              Keep the block to the one write that needs it.
+
+        Args:
+            conduit_id (str): The conduit.
+
+        Threading:
+            Takes the Cloud lock for the whole block. The caller may hold the conduit's ward lock; nothing
+            that holds the Cloud lock takes a ward lock.
+
+        Raises:
+            RuntimeError: If the conduit is in a cluster.
+
+        Returns:
+            Iterator[None]: The context in which the caller writes.
+        """
+        with self._lock:
+            if conduit_id in self._pending_cluster_admissions or self.get_clusters_for_conduit(conduit_id):
+                raise RuntimeError(
+                    f"Conduit {conduit_id} is in a cluster, and a block_all conduit takes part in none. Remove "
+                    f"it from the cluster first."
+                )
+            yield
+
+    @contextmanager
+    def _leadership_claim(self, cluster: ConduitCluster) -> Iterator[None]:
+        """
+        Internal
+
+        Count a cluster as one with a leader while its election runs, or refuse the election (GitHub #598).
+
+        Purpose:
+            A conduit is in at most one cluster that has a leader. Each cluster borrows this from its cloud and
+            holds it around the binding of its leader.
+
+        Contract:
+            - Refuses when a member of the cluster, or a conduit that is joining it, is in another cluster that has
+              or is electing a leader, or is joining one. Nothing changes then.
+            - The check and the mark are made under the Cloud lock, which every join takes for its own check, so a
+              join and an election can't both pass. The mark is taken back when the block ends; the cluster then has
+              its leader, or none.
+
+        Args:
+            cluster (ConduitCluster): The cluster that is electing.
+
+        Threading:
+            Takes the Cloud lock for the check and for the take-back, not while the election runs.
+
+        Raises:
+            RuntimeError: If a member is in another cluster with a leader.
+
+        Returns:
+            Iterator[None]: The context in which the caller binds its leader.
+        """
+        with self._lock:
+            joiners = {
+                conduit_id for conduit_id, names in self._pending_cluster_admissions.items() if cluster.name in names
+            }
+            for member_id in sorted(cluster.get_members() | joiners):
+                others = set(self.get_clusters_for_conduit(member_id))
+                others |= self._pending_cluster_admissions.get(member_id, set())
+                for other in sorted(others - {cluster.name}):
+                    # A name can be gone already: a join that was refused as its cluster ended, not yet taken back.
+                    led = self._conduit_clusters.get(other)
+                    if led is not None and led._leads():
+                        member = self._conduits.get(member_id)
+                        raise RuntimeError(
+                            f"Cannot elect a cluster leader for '{cluster.name}': member "
+                            f"'{member_id if member is None else member.name}' is in '{other}', which has a leader, "
+                            "and a conduit can be in only one cluster that has one. Take it out of one of the two "
+                            "first."
+                        )
+            cluster._elections_under_way += 1
+        try:
+            yield
+        finally:
+            with self._lock:
+                cluster._elections_under_way -= 1
 
     def add_conduit_to_cluster(self, conduit: Conduit, cluster_name: str) -> None:
         """
@@ -879,62 +1022,113 @@ class ConduitCloud(Cleanable):
             cluster_name (str): Target cluster.
 
         Contract:
-            - MEMBERSHIP IS EXCLUSIVE: a conduit may belong to AT MOST ONE cluster, and
-              joining a second raises `ValueError`. That exclusivity is load bearing -
-              it keeps `unique_per_conduit_cluster` resolution unambiguous, because
-              one conduit maps to exactly one team store.
-            - To move a conduit between clusters you must REMOVE IT FIRST; there is
-              no reassignment path.
-            - Re-adding to the same cluster also raises `ValueError`. Concurrent
-              adds of one conduit admit exactly one caller, even when their
-              target clusters differ.
+            - A conduit can be in several clusters, and in at most one of them that has a leader (GitHub #598). A join
+              into a cluster that has or is electing a leader raises `ValueError` for a conduit that is in another
+              such cluster, and names it; a `unique_per_conduit_cluster` spell so always has one team store per
+              conduit. The other clusters work as overlays.
+            - Adding a conduit to a cluster that it is in already, or is joining, raises `ValueError`.
             - Refused by frame posture when cluster operations are disabled, and
               refused for any conduit that is not NORMAL - lesser and pooled conduits
               cannot join.
+            - A `block_all` conduit joins only a cluster that shares everything: it
+              lends what it whitelists and gets what the others give (#584).
+            - A join of a sharing cluster that can't give something still adds the
+              member, and raises at its end, naming who didn't get what.
+            - The conduit becomes a member once its join's change is admitted
+              (GitHub #591, #611). A join that isn't admitted raises and leaves the
+              cluster as it was.
 
         Threading:
-            Reserves the conduit id under `self._lock` after checking pending
-            admissions and published membership. Registration, including record
-            emission, runs outside that lock; its finally releases the reservation
-            after the membership index is published or registration raises.
-            `handle_join` also runs outside the Cloud lock, so recording callbacks
-            and transaction waits do not block unrelated Cloud access.
+            Reserves the conduit id for the cluster under `self._lock` after checking
+            pending admissions, published membership and the leader rule. `handle_join`
+            runs outside that lock, so recording callbacks and transaction waits do not
+            block unrelated Cloud access. It registers the member inside its change; the
+            finally releases the reservation once it has, or once it raises.
 
         Lifecycle / Cleanup:
             Guarded by `check_cleaned()`.
 
         Raises:
             RuntimeError: If the cloud has been cleaned, frame posture refuses
-                clusters, or the conduit is not normal.
-            ValueError: If the cluster does not exist or the conduit is already
-                in a cluster, including the target cluster.
+                clusters, or the conduit is not normal, or the cluster is being
+                deleted (GitHub #549), or the join's change isn't admitted, or the
+                conduit is cleaned up while it waits (#611), with nothing changed; or,
+                with the member added, when a sharing cluster couldn't give it
+                something (#584).
+            ValueError: If the cluster does not exist, the conduit is already in it, or
+                the join would give the conduit two clusters with leaders.
 
         Returns:
             None.
+        """
+        refused = self._add_conduit_to_cluster(conduit, cluster_name, link_members=True)
+        if refused:
+            raise RuntimeError(
+                f"Conduit '{conduit.name}' joined cluster '{cluster_name}', but not everything was shared: "
+                + "; ".join(refused) + "."
+            )
+
+    def _add_conduit_to_cluster(self, conduit: Conduit, cluster_name: str, *, link_members: bool) -> List[str]:
+        """
+        Internal
+
+        Join one conduit to one cluster, as `add_conduit_to_cluster` promises, and say what a sharing cluster
+        couldn't give.
+
+        Args:
+            conduit (Conduit): Conduit to add.
+            cluster_name (str): Target cluster.
+            link_members (bool): Whether a sharing cluster links the joiner with the members. A load passes False,
+                since it has replayed the saved links and makes no other (#584).
+
+        Returns:
+            List[str]: One line for each thing that wasn't shared; [] when all was, and for a default cluster.
+
+        Raises:
+            RuntimeError, ValueError: As `add_conduit_to_cluster` raises before anything changes.
         """
         self.check_cleaned()
         self._assert_cluster_operations_allowed()
         with self._lock:
             cluster = self._get_cluster(cluster_name)
             self._assert_normal_conduit(conduit)
-            # Exclusive membership: reserve before releasing the Cloud lock so
-            # competing adds cannot both observe an unclaimed conduit. The
-            # reservation covers add_member's publication and recording callback.
-            if (
-                    conduit.id in self._pending_cluster_admissions
-                    or self.get_clusters_for_conduit(conduit.id)
-            ):
-                raise ValueError(
-                    f"Conduit {conduit.id} is already in a cluster; cluster "
-                    f"membership is exclusive (one per conduit)."
+            # A `block_all` conduit takes part in no contract, so it joins no default cluster (#422). Read under the
+            # Cloud lock, which `set_new_policy("block_all")` holds while it looks for a membership. A cluster that
+            # shares everything takes it (#584).
+            if conduit.policy is Policies.block_all and not cluster.share_everything:
+                raise RuntimeError(
+                    f"Conduit {conduit.id} has policy block_all, which takes part in no contract, so it joins "
+                    f"no cluster. Set another policy first."
                 )
-            self._pending_cluster_admissions.add(conduit.id)
+            # Joins under way count as memberships, so two joins, or a join and an election, can't both pass a check
+            # that the other hasn't reached yet (GitHub #598). The mark stands until `handle_join` has made the
+            # member, inside its change (GitHub #611), or has raised.
+            joined = set(self.get_clusters_for_conduit(conduit.id))
+            joined |= self._pending_cluster_admissions.get(conduit.id, set())
+            if cluster_name in joined:
+                raise ValueError(f"Conduit {conduit.id} is already in cluster '{cluster_name}'.")
+            if cluster._leads():
+                for other in sorted(joined):
+                    # A name can be gone already: a join that was refused as its cluster ended, not yet taken back.
+                    led = self._conduit_clusters.get(other)
+                    if led is not None and led._leads():
+                        raise ValueError(
+                            f"Conduit '{conduit.name}' can't join cluster '{cluster_name}', which has a leader: it is "
+                            f"in '{other}', which has one too, and a conduit can be in only one cluster that has one. "
+                            f"Leave '{other}' first."
+                        )
+            self._pending_cluster_admissions.setdefault(conduit.id, set()).add(cluster_name)
         try:
-            cluster.add_member(conduit.id)
+            # One counted change: a deletion waits for the whole join, and a later one is refused (GitHub #549).
+            with cluster._change("join the cluster"):
+                return cluster.handle_join(conduit, link_members=link_members)
         finally:
             with self._lock:
-                self._pending_cluster_admissions.discard(conduit.id)
-        cluster.handle_join(conduit)
+                joining = self._pending_cluster_admissions.get(conduit.id)
+                if joining is not None:
+                    joining.discard(cluster_name)
+                    if not joining:
+                        del self._pending_cluster_admissions[conduit.id]
 
     def remove_conduit_from_cluster(
             self,
@@ -950,13 +1144,20 @@ class ConduitCloud(Cleanable):
 
         Contract:
             - Runs the cluster's ordered exit (`ConduitCluster.release_member`): the
-              leave first - unelecting first when the conduit leads, then unsharing
-              the leaver's roots from every peer and every peer's roots from the
-              leaver while the leaver's share record is still present - and the
-              membership record after. Shares held for the member are released as
-              part of this call rather than lazily. Until 0.2.8236 the membership
-              went first, which popped the share record the unshare reads, so the
-              leaver's roots stayed contracted to every remaining member.
+              leave first - unelecting first when the conduit leads, then taking
+              back everything that the cluster has lent the leaver, and everything
+              that the leaver's spells have brought its peers - and the membership
+              record after. Shares held for the member are released as part of this
+              call rather than lazily. Until 0.2.8236 the membership went first, so
+              the leaver's roots stayed contracted to every remaining member.
+            - What a member built from what the cluster lent it and keeps stays usable, and nothing new is built
+              from it. A class that takes it through a `SpellContract` raises until it's lent again. A cluster that
+              shares everything also drops the member's own objects built on what it lent, without closing them.
+              See `ConduitWard`, "What a borrower keeps when a loan ends".
+            - Severs the link between the leaver and another member only when nothing is
+              left on it, the program didn't make it with `link()`, and no other cluster
+              has both of them (GitHub #598). A link made with `link()` stays until
+              `sever_link()`, so a conduit that comes back is served over it again.
             - Refused by frame posture when cluster operations are disabled, and
               refused for non-NORMAL conduits. Note this is the DIRECT-API path: the
               transaction layer does not posture-gate cluster LEAVE, so the two
@@ -970,7 +1171,8 @@ class ConduitCloud(Cleanable):
             Guarded by `check_cleaned()`.
 
         Raises:
-            RuntimeError: If the cloud has been cleaned.
+            RuntimeError: If the cloud has been cleaned, or the cluster is being deleted (GitHub #549), with nothing
+                changed.
 
         Returns:
             None.
@@ -989,9 +1191,8 @@ class ConduitCloud(Cleanable):
             conduit_id (str): Conduit identifier to query.
 
         Contract:
-            - Returns a LIST, but because membership is EXCLUSIVE it holds AT MOST ONE
-              name. A length above one means a corrupted invariant, not a supported
-              case.
+            - A conduit can be in several clusters, at most one of them with a leader
+              (GitHub #598); the names come in no particular order.
             - An empty list means the conduit is in no cluster - not an error.
             - O(1) by key (0.2.8236): reads the frame's DevOps conduit->cluster
               index, which every join and leave maintains, and names the clusters
@@ -1033,9 +1234,8 @@ class ConduitCloud(Cleanable):
             conduit (Conduit): Target conduit.
 
         Contract:
-            - Re-synchronizes the conduit's shares in whatever cluster it belongs to.
-              Because membership is exclusive this touches at most one cluster, and
-              it is a NO-OP for a conduit in none.
+            - Re-synchronizes the conduit's shares in every cluster it belongs to, and is
+              a NO-OP for a conduit in none.
             - Refused by frame posture when cluster operations are disabled, and
               refused for non-NORMAL conduits.
             - Resolves membership and then refreshes WITHOUT holding the cloud lock
@@ -1049,7 +1249,7 @@ class ConduitCloud(Cleanable):
             Guarded by `check_cleaned()`.
 
         Raises:
-            RuntimeError: If the cloud has been cleaned.
+            RuntimeError: If the cloud has been cleaned, or a cluster of the conduit is being deleted (GitHub #549).
 
         Returns:
             None.

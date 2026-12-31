@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/contract/contract.py",
- "source_sha256": "e55b418dd3a410a4988462bc1270932ca132977ac5d6c13da1aa75f3a385dd94",
+ "source_sha256": "fb7fdb80090a2345784b74c559c90a9a0d343cbd0a92288d915b818dfb95b9e3",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.contract.contract": {
@@ -26,7 +26,7 @@
    "label": "Contract",
    "kind": "class",
    "file": "src/melder/aether/conduit/conduit_ward/contract/contract.py",
-   "lineno": 19,
+   "lineno": 21,
    "bases": [
     "Cleanable"
    ],
@@ -35,28 +35,35 @@
     "cleanup"
    ],
    "shape": {
-    "method_count": 17,
+    "method_count": 24,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "d2160b3a4f376e6be1fcc1c546e8d393e63970100b29b78ebc7b05bd8b940969",
+   "span_sha256": "24a7f991fb2e31b084ee9c11c319a02ef7a9783bf99849ff4f6e3af51d52ce5b",
    "role": "Bidirectional contract between two conduit wards.",
    "responsibilities": [
-    "stores symmetric spell detail maps for both wards",
+    "stores, per ward, one spell Detail map and one IndexDetail map (_details_a/_b, _index_details_a/_b)",
     "tracks the two participating ward endpoints",
-    "owns the detail entries recorded for that contract"
+    "owns the detail entries recorded for that contract",
+    "a second entry for one spell_id or index_id at another permission raises; at the same permission its root sources are merged",
+    "_clear_contract drops the spell Details of both sides and leaves the IndexDetails",
+    "remembers whether only a pull with its dependencies asked for the link (_made_by_a_pull, 0.2.8370)"
    ],
    "owns_state": [
+    "_lock",
+    "_id",
     "_ward_a",
     "_ward_b",
     "_details_a",
-    "_details_b"
+    "_details_b",
+    "_index_details_a",
+    "_index_details_b"
    ],
    "phases": [
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "34f4a2f8bee4a1c8c71cdc877a669e5c75637a8036e4e73502ada868c57544e5"
+   "semantics_authored_against": "24a7f991fb2e31b084ee9c11c319a02ef7a9783bf99849ff4f6e3af51d52ce5b"
   }
  },
  "edges_out": [
@@ -97,10 +104,15 @@
  "imports": {
   "Optional": "typing.Optional",
   "Any": "typing.Any",
+  "Callable": "typing.Callable",
   "Dict": "typing.Dict",
   "ClassVar": "typing.ClassVar",
+  "Collection": "typing.Collection",
+  "List": "typing.List",
   "RLock": "threading.RLock",
   "TracebackType": "types.TracebackType",
+  "BorrowAllWay": "melder.aether.conduit.conduit_ward.contract.borrow_all_way.BorrowAllWay",
+  "ClusterSwitch": "melder.aether.conduit.conduit_ward.contract.cluster_switch.ClusterSwitch",
   "Detail": "melder.aether.conduit.conduit_ward.contract.details.Detail",
   "IndexDetail": "melder.aether.conduit.conduit_ward.contract.details.IndexDetail",
   "DetailReason": "melder.aether.conduit.conduit_ward.contract.detail_reason.DetailReason",
@@ -122,7 +134,7 @@
    "from": "melder.aether.conduit.conduit_ward.contract.contract.Contract",
    "to": "melder.aether.conduit.conduit_ward.contract.contract_types.contract_types.ContractTypes",
    "relation": "uses",
-   "why": "Contract uses ContractTypes when granting or reconstructing detail entries from each ward perspective.",
+   "why": "Contract names ContractTypes only in _grant, which has no caller in src/melder; ConduitWard builds the Details its maps hold.",
    "cardinality": "many_to_one",
    "phase": [
     "runtime"
@@ -133,7 +145,7 @@
    "from": "melder.aether.conduit.conduit_ward.contract.contract.Contract",
    "to": "melder.aether.conduit.conduit_ward.contract.detail_reason.DetailReason",
    "relation": "uses",
-   "why": "Contract uses DetailReason when recording why a detail exists inside the peer relationship.",
+   "why": "Contract names DetailReason only in _grant, which has no caller in src/melder; ConduitWard sets the reason on the Details its maps hold.",
    "cardinality": "many_to_one",
    "phase": [
     "runtime"
@@ -156,7 +168,7 @@
    "from": "melder.aether.conduit.conduit_ward.contract.contract.Contract",
    "to": "melder.aether.conduit.conduit_ward.permissions.permissions.Permissions",
    "relation": "uses",
-   "why": "Contract uses Permissions to record granted capability levels for contracted spell details.",
+   "why": "Contract compares a new entry's Permissions with the stored one and refuses a different level.",
    "cardinality": "many_to_one",
    "phase": [
     "runtime"

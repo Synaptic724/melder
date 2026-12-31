@@ -49,8 +49,11 @@
    "owns_state": [
     "_spell_id",
     "_param_name",
+    "_position",
     "_di_shape",
+    "_is_optional",
     "_target_annotation",
+    "_is_collection",
     "_spellmap_default",
     "_contract_key"
    ],
@@ -59,7 +62,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "d961a98db5feb6704e5f5181fb5007ba17d650374413682a729f725ab00616f8"
+   "semantics_authored_against": "90f3203b41eb7657b4f99e598c9c3a3fe357a0884d52f08ed091796a27ca3ffe"
   }
  },
  "edges_out": [

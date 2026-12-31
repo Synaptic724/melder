@@ -54,6 +54,11 @@ class SpellSpace(Cleanable):
           clears it on acquisition, and a released space refuses `meld` and
           `purge` with SpellSpaceScopeError. After permanent cleanup it stays
           True as a documented tombstone.
+        - When its conduit ends for good while another thread is in the space,
+          the conduit disposes its objects and marks it ended
+          (`end_with_conduit`, 0.2.8357, GitHub #474). A later use raises
+          SpellSpaceScopeError. The thread that is in it takes the space apart
+          when it leaves, so nothing goes away under its hands.
         - Every exit finishes its pool return (or destroy) when a disposal
           method fails - the store is emptied before any method runs - and then
           raises the disposal ExceptionGroup.
@@ -353,6 +358,42 @@ class SpellSpace(Cleanable):
         self._permanent_cleanup_requested = True
         self.cleanup()
 
+    def end_with_conduit(self) -> None:
+        """
+        Internal
+
+        End this space for its conduit, while another thread may be inside its block.
+
+        Purpose:
+            A conduit that ends for good ends its spaces, also those that other threads have opened with `with`. Until
+            0.2.8356 it didn't know them: their objects were closed only when that thread left the block, long after the
+            conduit, and a meld in between failed with an internal AttributeError (GitHub #474).
+
+        Contract:
+            - Disposes the space's objects now, and refuses every later `meld` and `purge` (`_refuse_released`).
+            - Takes no field away. The other thread finds the space whole when it leaves the block, and then finishes
+              the cleanup (`_leave_after_early_release`). An object that a meld was just building is disposed there.
+            - Does nothing for a space that has been released or cleaned meanwhile.
+
+        Raises:
+            ExceptionGroup: Disposal failures, after every object of the space had its turn.
+
+        Returns:
+            None.
+
+        Threading:
+            Called by the thread that ends the conduit. Under the space's lock, so the other thread can't take the space
+            apart before its objects are disposed. Each object is disposed once: the store hands them out under its own
+            lock.
+        """
+        with self._lock:
+            if self._cleaned or self._released:
+                return
+            # In this order: the other thread reads `_released` first, and then why.
+            self._permanent_cleanup_requested = True
+            self._released = True
+            self._creations.clear_all()
+
     def recycle_from_managed_context(self) -> None:
         """
         Recycle one managed pooled spellspace through the fast common lane.
@@ -469,6 +510,7 @@ class SpellSpace(Cleanable):
               spellspace stack when it is there (destroyed inside its own
               managed block), before the thread-state reference is deleted, so
               later scopes on that thread keep a consistent stack.
+            - The pool forgets this space (`SpellSpacePool.forget`, 0.2.8357).
         """
         self._released = True
         try:
@@ -478,6 +520,7 @@ class SpellSpace(Cleanable):
             if self._registry_tracked or self in self._spellspace_registry:
                 self._spellspace_registry.discard(self)
             self._spellspace_stack_state.discard_expected(self)
+            self._spellspace_pool.forget(self)
             self._cleaned = True
             del self._registry_tracked
             del self._spellspace_registry
@@ -502,6 +545,12 @@ class SpellSpace(Cleanable):
               stack when it is still there (an explicit cleanup inside the
               block); its conduit's pool return has already drained the stack
               otherwise. Nothing is disposed again and nothing is pooled twice.
+            - A space that its conduit has ended (`end_with_conduit`) is taken
+              apart here, by the thread that was in it (0.2.8357, GitHub #474).
+
+        Raises:
+            ExceptionGroup: Disposal failures of objects that were still being
+                built when the conduit ended.
 
         Returns:
             None.
@@ -509,6 +558,8 @@ class SpellSpace(Cleanable):
         if self._cleaned:
             return
         self._spellspace_stack_state.discard_expected(self)
+        if self._permanent_cleanup_requested:
+            self.cleanup()
 
     def _refuse_released(self) -> NoReturn:
         """
@@ -518,14 +569,23 @@ class SpellSpace(Cleanable):
 
         Contract:
             - A destroyed space raises the standard cleaned RuntimeError.
+            - A space whose conduit has ended raises SpellSpaceScopeError saying so
+              (0.2.8357, GitHub #474).
             - A space released to its pool raises SpellSpaceScopeError naming the
               space and how to get a live one.
 
         Raises:
             RuntimeError: If this space was permanently cleaned.
-            SpellSpaceScopeError: If this space was released to its pool.
+            SpellSpaceScopeError: If its conduit has ended, or it was released to
+                its pool.
         """
         self.check_cleaned()
+        if self._permanent_cleanup_requested:
+            raise SpellSpaceScopeError(
+                f"SpellSpace {self._id} has ended, because the conduit that it belongs to was cleaned up. Its objects "
+                "are closed, and it cannot meld or purge. Clean a conduit up after the threads that work in its "
+                "spaces have left them, or open the space on a conduit that lives as long as the work."
+            )
         raise SpellSpaceScopeError(
             f"SpellSpace {self._id} was released to its pool and cannot meld or purge. "
             "Use a space only inside its `with conduit.enter_spellspace()` block, or before "
@@ -614,8 +674,16 @@ class SpellSpace(Cleanable):
               a hit and the door agree. An unhashable `spell`, an instance or a
               callable as `spell` are misses and continue in the door.
             - Propagates runtime failures from the meld pipeline unchanged.
+            - In a dynamic world, the meld holds a ticket at the gate of the root
+              conduit from the lookup to its end, as a meld through a conduit
+              does: a notch waits for it, and it waits while a notch holds the
+              gates closed. Until 0.2.8356 it held none, and a notch at the same
+              moment made it fail (GitHub #481). It costs about 0.1 microseconds
+              a warm meld. An automatic world has nothing to wait for, and pays
+              nothing.
             - A space released to its pool raises SpellSpaceScopeError before any
-              lookup; a permanently cleaned one raises RuntimeError.
+              lookup, and so does one whose conduit has ended (0.2.8357); a
+              permanently cleaned one raises RuntimeError.
             - By index id (2026-11-28, TASK-2026-11-28-meld_by_spell_index_id,
               GitHub #346): `spell_index_id=` names a SpellIndex the owner
               conduit's Spellbook owns with an active version, or borrows through
@@ -645,8 +713,10 @@ class SpellSpace(Cleanable):
                 has active; takes no other selector.
 
         Raises:
-            SpellSpaceScopeError: If the space was released to its pool.
-            RuntimeError: If the space was permanently cleaned.
+            SpellSpaceScopeError: If the space was released to its pool, or its
+                conduit has ended.
+            RuntimeError: If the space was permanently cleaned, or the root
+                conduit of a dynamic world is ending ("CreationGate is closed.").
             ValueError: If `spell_index_id` is given with another selector.
             TypeError: If `spell_index_id` is not a string.
             KeyError: If no spell resolves - the text names the version's SpellIndex when a spell_id is a parked
@@ -721,9 +791,22 @@ class SpellSpace(Cleanable):
                         spellbook._emit_cache_file_if_required()
                     return instance
             if spell is None and type(spell_id) is str:
-                if override is None:
-                    return meld_door.meld(spell_id)
-                return meld_door.meld(spell_id, spell_override=override)
+                if not meld_door._dynamic_environment:
+                    if override is None:
+                        return meld_door.meld(spell_id)
+                    return meld_door.meld(spell_id, spell_override=override)
+                # The same ticket as at the end of this method. It stands here a second time because the way down there
+                # costs this call, the most usual one, another 33 ns (measured, 0.2.8357).
+                creation_gate = meld_door._spellbook._conduit._creation_gate
+                creation_gate.admit_ticket()
+                # The note that `CreationGate.calling_thread_is_inside` looks for: this thread holds a ticket now.
+                entered_gate = creation_gate
+                try:
+                    if override is None:
+                        return meld_door.meld(spell_id)
+                    return meld_door.meld(spell_id, spell_override=override)
+                finally:
+                    creation_gate.unregister_ticket()
         if spell is not None and spell_id is not None:
             raise ValueError("meld accepts either `spell` or `spell_id`, not both.")
 
@@ -735,13 +818,31 @@ class SpellSpace(Cleanable):
             internal_spell = None
             internal_spell_name = spell
 
-        return self._meld.meld(
-            internal_spell,
-            spell_name=internal_spell_name,
-            spellframe=spellframe,
-            binding_name=binding_name,
-            spell_override=override,
-        )
+        if not self._meld._dynamic_environment:
+            return self._meld.meld(
+                internal_spell,
+                spell_name=internal_spell_name,
+                spellframe=spellframe,
+                binding_name=binding_name,
+                spell_override=override,
+            )
+        # A dynamic world can change while it runs. The ticket tells a notch that this meld is there, from the lookup to
+        # the end, as in `Conduit.meld` (0.2.8357, GitHub #481). A notch closes the gates of the whole lineage, so the
+        # root's gate does for every space in it.
+        creation_gate = self._meld._spellbook._conduit._creation_gate
+        creation_gate.admit_ticket()
+        # The note that `CreationGate.calling_thread_is_inside` looks for: this thread holds a ticket now.
+        entered_gate = creation_gate
+        try:
+            return self._meld.meld(
+                internal_spell,
+                spell_name=internal_spell_name,
+                spellframe=spellframe,
+                binding_name=binding_name,
+                spell_override=override,
+            )
+        finally:
+            creation_gate.unregister_ticket()
 
     def _meld_by_spell_index_id(
             self,
@@ -788,11 +889,23 @@ class SpellSpace(Cleanable):
 
         Threading:
             The Spellbook's read takes no lock; the id meld follows the space's own door, as `meld(spell_id=...)`.
+            Dynamic: one ticket at the root conduit's gate from before the read until the meld returns, so no notch can
+            move the index between the two (0.2.8357, GitHub #481).
         """
         meld_door = self._meld
         meld_door._check_spell_index_id_call("meld", spell_index_id, spell, spell_id, spellframe, binding_name)
-        selected_spell_id = meld_door._spellbook._selected_spell_id_for_index_id(spell_index_id)
-        return self.meld(spell_id=selected_spell_id, override=override)
+        if not meld_door._dynamic_environment:
+            selected_spell_id = meld_door._spellbook._selected_spell_id_for_index_id(spell_index_id)
+            return self.meld(spell_id=selected_spell_id, override=override)
+        creation_gate = meld_door._spellbook._conduit._creation_gate
+        creation_gate.admit_ticket()
+        # The note that `CreationGate.calling_thread_is_inside` looks for: this thread holds a ticket now.
+        entered_gate = creation_gate
+        try:
+            selected_spell_id = meld_door._spellbook._selected_spell_id_for_index_id(spell_index_id)
+            return self.meld(spell_id=selected_spell_id, override=override)
+        finally:
+            creation_gate.unregister_ticket()
 
     def purge(
             self,

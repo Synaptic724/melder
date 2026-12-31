@@ -52,8 +52,9 @@ A declared dependency the manifest leaves unpinned is refused.
 ### `run_runtime_tests.py`
 
 The test driver. It refuses to run unless the process is Python 3.14 or newer, free-threaded, with the GIL off,
-checks that again after pytest, and runs `tests/unit`, `tests/component` and `tests/integration` in one pytest
-process (`tests/experimentation/` is never part of CI). Its exit code is pytest's.
+checks that again after pytest, and runs `tests/unit`, `tests/component`, `tests/integration` and the lessons
+(`UX_and_AIX_experiences/pytest_examples`, GitHub #505) in one pytest process (`tests/experimentation/` is never
+part of CI). Its exit code is pytest's.
 
 ### `ci_qualification.py`
 
@@ -156,4 +157,6 @@ agree, and a small bind, conjure and meld scenario must work with the GIL off.
   up-to-date branch, while the promotion branches accept merge commits only. Committing them changes nothing on
   GitHub: they take effect when the owner applies them with `gh api` (BRANCH_WORKFLOW.md, "Activating GitHub
   enforcement").
+  `central_features.json` protects `central_features`, the working branch, against deletion only. It takes
+  direct pushes, and no push to it starts a workflow (owner, 2026-12-31).
 - `FUNDING.yml`: GitHub's sponsor button; not part of CI.

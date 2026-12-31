@@ -1,0 +1,10 @@
+{
+  "name": "Melder central_features working branch",
+  "target": "branch",
+  "enforcement": "active",
+  "bypass_actors": [],
+  "conditions": {"ref_name": {"include": ["refs/heads/central_features"], "exclude": []}},
+  "rules": [
+    {"type": "deletion"}
+  ]
+}

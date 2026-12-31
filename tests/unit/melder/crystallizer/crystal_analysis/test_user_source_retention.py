@@ -10,6 +10,8 @@ integration round-trip (seal -> delete tree -> restore).
 import hashlib
 from pathlib import Path
 
+import pytest
+
 from melder.crystallizer.configuration.crystallizer_configuration import (
     CrystallizerConfiguration,
 )
@@ -28,6 +30,24 @@ from melder.crystallizer.crystal_analysis.preflight.persistence_analyzer import 
 from melder.crystallizer.crystal_analysis.preflight.user_source_integrity_strategy import (
     UserSourceIntegrityStrategy,
 )
+from melder.crystallizer.crystal_analysis.recorded_path_rule import (
+    RecordedPathRule,
+)
+
+
+@pytest.fixture()
+def program_roots(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """
+    The running program keeps its sources in the test's directory, so drift reads the scratch files.
+
+    Args:
+        monkeypatch: Stands in for the program's configured roots.
+        tmp_path: The test's own directory.
+
+    Returns:
+        None.
+    """
+    monkeypatch.setattr(RecordedPathRule, "of_this_process", classmethod(lambda cls: cls((tmp_path,))))
 
 
 def _sha(text: str) -> str:
@@ -173,7 +193,7 @@ def test_integrity_strategy_blocks_tamper_and_warns_on_drift(tmp_path):
     assert "userland.tampered" in str(findings[0]["detail"])
 
 
-def test_source_drift_strategy_covers_every_fingerprint(tmp_path):
+def test_source_drift_strategy_covers_every_fingerprint(tmp_path, program_roots):
     """
     Contract (source_drift_preflight 2026-07-12): EVERY bind-time
     fingerprint checks against disk regardless of retention - unchanged

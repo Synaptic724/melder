@@ -12,10 +12,15 @@
    "lineno": 1,
    "include": true,
    "role": "The repair family - the only one whose claim set is SUPPLIED rather than derived.",
+   "responsibilities": [
+    "claims 'world' INTENT plus each usable string in metadata['repair_scopes'] EXCLUSIVE, or 'world' EXCLUSIVE when there is none",
+    "nothing in src begins AGENT_REPAIR"
+   ],
    "phases": [
     "init",
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   },
   "melder.aether.aetheric_mediator.strategies.agent_repair_transaction_strategy.AgentRepairTransactionStrategy": {
    "id": "melder.aether.aetheric_mediator.strategies.agent_repair_transaction_strategy.AgentRepairTransactionStrategy",

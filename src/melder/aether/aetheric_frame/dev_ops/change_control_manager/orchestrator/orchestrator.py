@@ -400,6 +400,10 @@ class ChangeControlOrchestrator(Cleanable):
             - Successful admission has already acquired the claims; the
               request is then registered as in-flight and staged before
               returning.
+            - All or nothing (GitHub #564): when anything fails once the claims
+              are being taken, such as a raising audit logger or an interrupt,
+              the claims, the in-flight entry and the staged record go, and the
+              error goes on unchanged.
         Args:
             request:
                 Transaction request to admit.
@@ -414,25 +418,40 @@ class ChangeControlOrchestrator(Cleanable):
                 Admission decision with blocking evidence on rejection.
         Raises:
             RuntimeError: If the orchestrator has been cleaned.
+            BaseException: Whatever else fails once the claims are being taken,
+                unchanged, after they are given back.
         Threading:
             Acquires the admission lock for the entire decision path.
         """
 
         with self._lock:
             scope_claims = embargo_manager.collect_scope_claims(request)
-            decision = embargo_manager.try_acquire(
-                owner_request_id=request.request_id,
-                claims=scope_claims,
-                reason_tag=(
-                    request.request_type.wire_value
-                    if isinstance(request.request_type, ChangeTransactionType)
-                    else (
-                        request.request_type.value
-                        if hasattr(request.request_type, "value")
-                        else str(request.request_type)
+            try:
+                decision = embargo_manager.try_acquire(
+                    owner_request_id=request.request_id,
+                    claims=scope_claims,
+                    reason_tag=(
+                        request.request_type.wire_value
+                        if isinstance(request.request_type, ChangeTransactionType)
+                        else (
+                            request.request_type.value
+                            if hasattr(request.request_type, "value")
+                            else str(request.request_type)
+                        )
+                    ),
+                )
+                if decision.acquired:
+                    transaction_manager.add_in_flight(request)
+                    self._stage_request(
+                        request,
+                        tuple(scope_key for scope_key, _ in scope_claims),
                     )
-                ),
-            )
+            except BaseException:
+                # All or nothing (GitHub #564): the claims are taken by now, or partly, so a failure gives them back.
+                transaction_manager.remove_in_flight(request.request_id)
+                self._staged.pop(request.request_id, None)
+                embargo_manager.release_implicit_embargoes(request)
+                raise
             if not decision.acquired:
                 blocking_scope_keys = tuple(
                     sorted({scope_key for scope_key, _, _ in decision.blocking})
@@ -447,11 +466,6 @@ class ChangeControlOrchestrator(Cleanable):
                     embargoes=blocking_scope_keys,
                 )
 
-            transaction_manager.add_in_flight(request)
-            self._stage_request(
-                request,
-                tuple(scope_key for scope_key, _ in scope_claims),
-            )
             return ChangeControlAdmissionResult(admitted=True)
 
     def commit_request(

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/transfer_ownership_transaction_strategy.py",
- "source_sha256": "f1c6643f0b5b9928d2af2b514535e860242c47ba5210f6ed602a8e03ebbd5db9",
+ "source_sha256": "be549066befbde56524a2f6393e1937f5abdbb1e737c983e3e5d1ad48bd39f7c",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.transfer_ownership_transaction_strategy": {
@@ -34,7 +34,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "9fba655fc0a3a36ce7c0d2d5cc34ddf172fa5d5eb8c41f2888726a22f0095514",
+   "span_sha256": "7ca2bf00497993104557932d824191349f97fb1838acfe9639fe2392ddbf5fd2",
    "role": "Transaction strategy for conduit ownership-transfer requests.",
    "responsibilities": [
     "resolves source and target conduits plus the transferred spell from live registry state",
@@ -44,7 +44,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "9fba655fc0a3a36ce7c0d2d5cc34ddf172fa5d5eb8c41f2888726a22f0095514"
+   "semantics_authored_against": "7ca2bf00497993104557932d824191349f97fb1838acfe9639fe2392ddbf5fd2"
   }
  },
  "edges_out": [

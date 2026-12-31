@@ -7,6 +7,7 @@ Runs only on 3.14t (melder package root import chain).
 """
 import importlib
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,7 @@ from melder.crystallizer.crystal_analysis.crystal_analyzer import (
     CrystalAnalyzer,
 )
 from melder.crystallizer.crystal_analysis.module_answer_cache import ModuleAnswerCache
+from melder.crystallizer.synthetic_module import SyntheticModule
 
 
 def _build_package(tmp_path, package_name):
@@ -717,3 +719,44 @@ def test_descent_on_walks_the_site_package_interior(
     prints = dict(result.physical_module_fingerprints)
     assert "fakedist" not in prints and "fakedist.interior" not in prints
     result.cleanup()
+
+
+def test_a_module_that_calls_something_else_its_file_is_found_by_its_name(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A program can write what it likes into `__file__`. That doesn't end the bind of a class (GitHub #537)."""
+    ModuleAnswerCache._clear_for_tests()
+    file = tmp_path / "t7byname.py"
+    file.write_text("raise AssertionError('it ran')", encoding="utf-8")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    module = types.ModuleType("t7byname")
+    module.__dict__["__file__"] = 42
+
+    assert CrystalAnalyzer.resolve_module_path("t7byname", module) == file.resolve()
+
+
+def test_a_file_that_cannot_be_resolved_does_not_end_the_bind_of_a_class(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The working folder can be deleted while the program runs. Then nobody can say where a relative path leads."""
+    ModuleAnswerCache._clear_for_tests()
+    (tmp_path / "t7gone.py").write_text("", encoding="utf-8")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    module = types.ModuleType("t7gone")
+    module.__file__ = "t7gone.py"
+    generated = SyntheticModule(
+        module_name="t7generated", spell_crystal_id="made up", source_text="X = 1", source_sha256="made up",
+        binding_signature="made up", physical_file_path="copies/t7generated.py",
+    )
+
+    def gone(path: Path, strict: bool = False) -> Path:
+        """Fail as the system does without a working folder."""
+        raise OSError("the working folder is gone")
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(Path, "resolve", gone)
+
+    assert CrystalAnalyzer.resolve_module_path("t7gone", module) is None
+    assert CrystalAnalyzer.resolve_module_path("t7generated", generated) == Path("copies/t7generated.py")
+    generated.cleanup()
+    ModuleAnswerCache._clear_for_tests()

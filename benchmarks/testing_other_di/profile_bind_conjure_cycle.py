@@ -46,9 +46,8 @@ Contract:
       line up with the competitive suite's melder setup figure.
     - Each cycle starts from a fresh Aether singleton; frame + conduit names
       are constant, so warm cycles classify as cache full-hits.
-    - The bench cache lives under `src/melder/__melder_cache__/` (the runtime
-      requires package-root-relative fragments) in its own subfolder and is
-      removed at exit unless BENCH_CYCLE_KEEP_CACHE=1.
+    - The bench cache lives in a folder of its own inside Melder's cache folder
+      and is removed at exit unless BENCH_CYCLE_KEEP_CACHE=1.
     - Writes the cProfile report to `bind_conjure_cycle_profile.txt` next to
       this script.
 """
@@ -210,23 +209,13 @@ class CycleTimings:
         return self.bind_ns + self.conjure_ns + self.first_meld_ns
 
 
-def _package_root() -> Path:
-    """
-    Return the melder package root that cache fragments resolve against.
-    """
-    from melder.aether.aetheric_frame.aetheric_frame_configuration import (
-        AethericFrameConfiguration,
-    )
-    import inspect
-
-    return Path(inspect.getfile(AethericFrameConfiguration)).resolve().parents[2]
-
-
 def _bench_cache_dir() -> Path:
     """
     Return the absolute bench cache directory.
     """
-    return _package_root() / CACHE_FRAGMENT
+    from melder.aether.aether import Aether
+
+    return Aether().storage_folders.cache_folder / CACHE_FRAGMENT
 
 
 def _wipe_bench_cache() -> None:

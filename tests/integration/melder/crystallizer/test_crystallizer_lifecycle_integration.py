@@ -179,7 +179,8 @@ def test_notch_promotion_moves_custody_both_directions():
     Contract:
         notch_spell parks the old active (custody -> inactive location)
         and promotes the staged member (custody -> active location);
-        both crystals survive the move uncleaned.
+        both crystals survive the move uncleaned, and a checkpoint says of
+        each where it is.
     Returns:
         None.
     Raises:
@@ -205,8 +206,10 @@ def test_notch_promotion_moves_custody_both_directions():
     assert crystallizer.get_spell_crystal(staged_id).id == staged_id
     assert crystallizer.get_spell_crystal(spell_id).id == spell_id
     checkpoint_id = crystallizer.create_checkpoint()
-    described = crystallizer.describe_checkpoint(checkpoint_id)
-    assert described["captured_counts"].get("spell_activity", 0) >= 2
+    held = crystallizer.checkpoint_replay_data(checkpoint_id)["payloads"]["spell_crystal"]
+    assert {key: payload["custody_location"] for key, payload in held.items()} == {
+        staged_id: "active", spell_id: "inactive",
+    }
 
 
 def test_nexus_enable_disable_flip_the_recorded_state():

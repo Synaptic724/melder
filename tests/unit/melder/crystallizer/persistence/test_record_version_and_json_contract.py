@@ -59,23 +59,39 @@ def test_record_version_parses_and_defaults():
 
 def test_record_version_stamp_and_gate():
     """
-    Contract: stamp writes CURRENT (5.1.0 since the elastic retention settings of #351)
+    Contract: stamp writes CURRENT (6.0.0 since a checkpoint holds the whole world, #512; 6.1.0 since an index
+    records the classes it has served, #408; 6.3.0 since a contract records its pull mark, #579; 6.4.0 since a
+    cluster records its kind and a contract the cluster that made it, #584; 6.5.0 since a cluster records how it
+    shares and what was shared by hand, #599; 6.6.0 since a save carries a manifest and no token value, #625)
     under the shared key; the read gate passes the current major at any
-    minor and refuses a NEWER major with the upgrade instruction. An older
-    major is refused too (next test).
+    minor, and major 5, and refuses a NEWER major with the upgrade
+    instruction. A major below 5 is refused too (next test).
     """
     stamped = RecordVersion.stamp({"anything": 1})
-    assert stamped[RecordVersion.KEY] == RecordVersion.CURRENT == "5.1.0"
+    assert stamped[RecordVersion.KEY] == RecordVersion.CURRENT == "6.6.0"
 
     RecordVersion.check_readable(stamped, "self-stamped artifact")
     RecordVersion.check_readable(
-        {"record_version": "5.7.0"}, "newer-minor artifact"
+        {"record_version": "6.7.0"}, "newer-minor artifact"
+    )
+    RecordVersion.check_readable(
+        {"record_version": "5.0.0"}, "artifact of the major before"
     )
 
     current_major = RecordVersion.parse(RecordVersion.CURRENT)[0]
     future = {"record_version": "{0}.0.0".format(current_major + 1)}
     with pytest.raises(ValueError, match="upgrade melder"):
         RecordVersion.check_readable(future, "future artifact")
+
+
+def test_the_version_says_whether_a_checkpoint_holds_the_whole_world() -> None:
+    """
+    Contract: whole from major 6 on, also in a later major that this code
+    can't read, and a part before that (0.2.8356, GitHub #512).
+    """
+    for version, whole in (("5.0.0", False), ("5.2.0", False), ("6.0.0", True), ("6.3.0", True), ("7.0.0", True)):
+        assert RecordVersion.holds_whole_world({RecordVersion.KEY: version}) is whole
+    assert RecordVersion.holds_whole_world({}) is False
 
 
 @pytest.mark.parametrize(
@@ -112,11 +128,9 @@ def _checkpoint_crystal():
         profile_name="default",
         checkpoint_number=1,
         description="version-stamp proof",
-        journal_segment=[(1, "frame", "default")],
         captured_payloads={
             "frame": {"default": {"system_state": "dynamic"}},
         },
-        sequence_range=(1, 1),
         created_at="2026-07-12T00:00:00Z",
     )
 

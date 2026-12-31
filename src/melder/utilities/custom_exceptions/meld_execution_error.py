@@ -64,6 +64,8 @@ class MeldExecutionError(RuntimeError):
         - `node_id`: DAG node where the failure occurred, when attributable.
         - `param_name`: constructor parameter involved, when attributable.
         - `inner`: the underlying exception.
+        - `late_bind_open`: True when the meld reached a class that another thread is still late-binding; melding
+          again once that bind finishes succeeds. `validate_resolution()` passes such a class over.
 
     Registration:
         Exported on the public root surface; import, raise, and catch freely.
@@ -96,6 +98,7 @@ class MeldExecutionError(RuntimeError):
         "node_id",
         "param_name",
         "inner",
+        "late_bind_open",
         "_message",
     )
 
@@ -108,6 +111,7 @@ class MeldExecutionError(RuntimeError):
             node_id: Optional[str] = None,
             param_name: Optional[str] = None,
             inner: Optional[BaseException] = None,
+            late_bind_open: bool = False,
     ) -> None:
         """
         Construct a new `MeldExecutionError`.
@@ -125,6 +129,8 @@ class MeldExecutionError(RuntimeError):
                 Optional parameter name associated with the failure.
             inner:
                 Optional underlying exception that triggered this error.
+            late_bind_open:
+                True for the refusal of a class another thread is still late-binding.
 
         Contract:
             - Preserves all supplied diagnostic fields on the instance for
@@ -141,6 +147,7 @@ class MeldExecutionError(RuntimeError):
         self.node_id: Optional[str] = node_id
         self.param_name: Optional[str] = param_name
         self.inner: Optional[BaseException] = inner
+        self.late_bind_open: bool = late_bind_open
         self._message: str = message
 
     def __str__(self) -> str:

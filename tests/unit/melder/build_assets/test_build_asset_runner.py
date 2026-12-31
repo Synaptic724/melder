@@ -125,16 +125,6 @@ def _shipped_asset_names() -> List[str]:
     return sorted(p.parent.name for p in _load_runner().discover_builders())
 
 
-# Assets whose loader hydrates through a `.meldercache` cache. NOT every asset has one,
-# and the omission is a design decision rather than an oversight:
-# `_system_documents` deliberately has no cache because a cache amortises
-# COMPUTATION and there is none - its payload is already a string - and because
-# a cache read at import would defeat the laziness that keeps four
-# package-scope documents off the boot path.
-#
-# Listed explicitly rather than discovered so that REMOVING a cache from an
-# asset that should have one fails here instead of quietly reducing coverage.
-_CACHED_ASSETS = ("bind_guard", "agent_documentation")
 
 
 @pytest.fixture
@@ -633,35 +623,6 @@ def test_shipped_assets_follow_the_directory_convention(asset_name):
     assert manifest.name == f"{bare}_manifest.py", (
         f"{asset_name}: manifest named {manifest.name!r}, breaking the convention"
     )
-
-
-@pytest.mark.parametrize("asset_name", _CACHED_ASSETS)
-def test_shipped_assets_cache_under_melder_cache(asset_name):
-    """
-    Purpose:
-        The `.meldercache` is a CACHE and must land in the shared cache root, not
-        beside the source it was derived from. A committed marshal bundle is
-        interpreter-specific - `marshal` carries no cross-version guarantee -
-        and this repo runs 3.10 while targeting 3.14t, so the previous layout
-        would have handed one interpreter's bundle to another.
-    Contract:
-        The cache path is `__melder_cache__/__<asset>__/<asset>.meldercache`, matching
-        the `<root>/<scope>/<name>.meldercache` shape `CachingSystem` uses, and it is
-        NOT inside `_build_assets`.
-    """
-    # Loaded BY PATH, like everything else in this file: `import melder` would
-    # boot `Aether()` and would also defeat
-    # `test_running_the_runner_never_imports_melder` for any test ordered after
-    # this one.
-    asset_cache = _load_module_by_path(
-        "_rt_asset_cache",
-        _REPO_ROOT / "src" / "melder" / "utilities" / "caching_system" / "asset_cache.py",
-    )
-    path = pathlib.Path(asset_cache.cache_path_for(asset_name))
-    assert path.name == f"{asset_name}.meldercache"
-    assert path.parent.name == f"__{asset_name}__"
-    assert path.parent.parent.name == "__melder_cache__"
-    assert "_build_assets" not in path.parts
 
 
 @pytest.mark.parametrize("asset_name", _shipped_asset_names())

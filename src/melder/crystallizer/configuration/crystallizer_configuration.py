@@ -387,10 +387,11 @@ class CrystallizerConfiguration(Cleanable):
         Contract:
             - Defaulted-optional (schema default False): when the key is
               absent, the walk records site-package modules as
-              provenance-carrying LEAVES - distribution name/version and
-              file identity still capture, but their source is never read
-              and their dependencies never enqueue. Bind latency stays
-              proportional to the USER world, not the installed one.
+              provenance-carrying LEAVES - the package, its version and
+              the place of the file are recorded, but their source is
+              never read and their dependencies never enqueue. Bind
+              latency stays proportional to the USER world, not the
+              installed one.
             - True restores the pre-lane interior walk wholesale (module
               inventories of third-party packages re-enter the record).
             - Site packages make no fingerprint claims either way (S1
@@ -460,9 +461,12 @@ class CrystallizerConfiguration(Cleanable):
         Contract:
             - Default 100: when a new `PersistenceCrystal` would exceed
               the cap, the oldest ledger entry by exact insertion order drops
-              and cleans first. Local cache retention follows recorded
-              checkpoint numbers, avoiding ambiguous same-millisecond ULID
-              tails. External retention is a separate opt-in operation.
+              and cleans first. Local cache retention goes by the date in the
+              checkpoint's id, so of two from one millisecond either goes first
+              (0.2.8353, GitHub #508). External retention is a separate opt-in
+              operation.
+            - Each checkpoint holds the whole world, so the others still load when
+              one goes (0.2.8356, GitHub #512).
             - Must be a positive int when set explicitly.
 
         Returns:

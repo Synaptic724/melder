@@ -158,34 +158,37 @@ def test_create_checkpoint_seals_and_describes_metadata():
     assert summary["profile_name"] == "default"
     assert summary["checkpoint_number"] == 1
     assert summary["description"] == "first"
-    assert summary["journal_entry_count"] == 1
-    assert summary["sequence_range"] == [1, 1]
+    assert summary["whole"] is True
+    assert summary["captured_counts"] == {"aether": 1}
+    # There is no journal window any more, and no line of saves (0.2.8356, GitHub #512).
+    assert not {"journal_entry_count", "sequence_range", "line_id"} & set(summary)
 
 
-def test_create_checkpoint_windows_are_incremental_per_profile():
+def test_each_checkpoint_holds_the_whole_record_of_its_profile() -> None:
     """
     Purpose:
-        Verify incremental sealing and per-profile numbering.
+        Verify whole sealing and per-profile numbering.
     Contract:
-        The second checkpoint captures only entries after the first; an
-        empty window still seals honestly; checkpoint_number increments
-        per profile.
+        The second checkpoint also holds what the first one had; when
+        nothing has changed, the next one holds the same again;
+        checkpoint_number increments per profile.
     Returns:
         None.
     Raises:
-        AssertionError: If windows overlap or numbering drifts.
+        AssertionError: If a checkpoint leaves something out, or numbering
+            drifts.
     """
     system = PersistenceSystem()
     system.record(AetherCrystal())
     first = system.create_checkpoint()
     system.record(SpellbookCrystal(spellbook_id="book-1", frame_name="f"))
     second = system.create_checkpoint()
-    empty = system.create_checkpoint()
-    assert system.describe_checkpoint(first)["journal_entry_count"] == 1
-    assert system.describe_checkpoint(second)["journal_entry_count"] == 1
+    unchanged = system.create_checkpoint()
+    assert system.describe_checkpoint(first)["captured_counts"] == {"aether": 1}
+    assert system.describe_checkpoint(second)["captured_counts"] == {"aether": 1, "spellbook": 1}
     assert system.describe_checkpoint(second)["checkpoint_number"] == 2
-    assert system.describe_checkpoint(empty)["journal_entry_count"] == 0
-    assert system.describe_checkpoint(empty)["checkpoint_number"] == 3
+    assert system.checkpoint_replay_data(unchanged) == system.checkpoint_replay_data(second)
+    assert system.describe_checkpoint(unchanged)["checkpoint_number"] == 3
 
 
 def test_checkpoint_ids_list_in_creation_order():

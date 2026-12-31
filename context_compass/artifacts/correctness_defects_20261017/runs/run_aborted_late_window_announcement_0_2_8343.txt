@@ -1,0 +1,49 @@
+melder 0.2.8343  Python 3.14.7
+[committed window]
+  before the late bind:
+    Speaker: raises UnresolvedInputError: [MELD] Execution failed for spell 'Speaker' (7fde4f77327b006e544a460b73ac1461657661f897f8c7f0141886f
+    Choir:   builds with []
+    incidents: none
+  late bind of English in its own window: committed
+  English still bound: True
+  after the late bind:
+    Speaker: builds with English
+    Choir:   builds with ['English']
+    incidents: validation_required/resolved 'English' (spell_id 677a47a3c52107a430b423e6676496133f62651ff4bf99c6491383fe22ec
+  validate_resolution(): returned
+  after validate_resolution():
+    Speaker: builds with English
+    Choir:   builds with ['English']
+    incidents: validation_required/resolved 'English' (spell_id 677a47a3c52107a430b423e6676496133f62651ff4bf99c6491383fe22ec
+[window aborted by its body]
+  before the late bind:
+    Speaker: raises UnresolvedInputError: [MELD] Execution failed for spell 'Speaker' (7fde4f77327b006e544a460b73ac1461657661f897f8c7f0141886f
+    Choir:   builds with []
+    incidents: none
+  late bind of English, then the window aborted on: the window's body raises
+  English still bound: True
+  after the late bind:
+    Speaker: raises UnresolvedInputError: [MELD] Execution failed for spell 'Speaker' (7fde4f77327b006e544a460b73ac1461657661f897f8c7f0141886f
+    Choir:   builds with []
+    incidents: none
+  validate_resolution(): returned
+  after validate_resolution():
+    Speaker: builds with English
+    Choir:   builds with ['English']
+    incidents: none
+[window aborted by a refused second bind]
+  before the late bind:
+    Speaker: raises UnresolvedInputError: [MELD] Execution failed for spell 'Speaker' (7fde4f77327b006e544a460b73ac1461657661f897f8c7f0141886f
+    Choir:   builds with []
+    incidents: none
+  late bind of English, then the window aborted on: Binding signature already active in this frame: frame_key='greeter', binding_name='greeter' is held 
+  English still bound: True
+  after the late bind:
+    Speaker: raises UnresolvedInputError: [MELD] Execution failed for spell 'Speaker' (7fde4f77327b006e544a460b73ac1461657661f897f8c7f0141886f
+    Choir:   builds with []
+    incidents: none
+  validate_resolution(): returned
+  after validate_resolution():
+    Speaker: builds with English
+    Choir:   builds with ['English']
+    incidents: none

@@ -378,9 +378,9 @@ def test_rift_target_frame_populates_room_owned_viewer_metadata_from_assigned_fr
     assert viewer_metadata["assigned_frame_names"] == ("ops",)
     assert viewer_metadata["selected_contract_names_by_frame_name"] == {
         "ops": {
-            "view": "ops",
-            "command": "ops",
-            "codegen": "ops",
+            "view": "default",
+            "command": "default",
+            "codegen": "default",
         }
     }
 

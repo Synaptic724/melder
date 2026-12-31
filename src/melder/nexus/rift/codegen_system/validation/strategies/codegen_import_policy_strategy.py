@@ -189,10 +189,9 @@ class CodegenImportPolicyStrategy(Cleanable):
         denied_module_roots = set(namespace_configuration.denied_import_module_roots)
         if module_root in denied_module_roots:
             return True
-        allowed_module_roots = set(namespace_configuration.allowed_import_module_roots)
-        if len(allowed_module_roots) == 0:
-            return False
-        return module_root not in allowed_module_roots
+        allowed_module_roots = namespace_configuration.allowed_import_module_roots
+        # None is no allow list; an empty list allows nothing.
+        return allowed_module_roots is not None and module_root not in allowed_module_roots
 
     @staticmethod
     def _reject(

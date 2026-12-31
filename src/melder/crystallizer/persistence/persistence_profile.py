@@ -1,7 +1,8 @@
 
 
 import threading
-from typing import Dict, List, Optional, Tuple
+from copy import deepcopy
+from typing import Dict, Iterator, List, Mapping, Optional, Tuple, Union
 
 from melder.crystallizer.crystals.aether_crystal import AetherCrystal
 from melder.crystallizer.crystals.aetheric_frame_crystal import AethericFrameCrystal
@@ -24,6 +25,24 @@ from melder.crystallizer.crystals.nexus_crystal import NexusCrystal
 from melder.crystallizer.crystals.spell_crystal import SpellCrystal
 from melder.crystallizer.crystals.spellbook_crystal import SpellbookCrystal
 from melder.utilities.general_base.cleanable import Cleanable
+
+# Every kind of twin that a profile records.
+RecordedTwin = Union[
+    AetherCrystal,
+    CrystallizerCrystal,
+    NexusCrystal,
+    MutationResearchCrystal,
+    AethericFrameCrystal,
+    SpellbookCrystal,
+    ConduitCrystal,
+    SpellIndexCrystal,
+    SpellCrystal,
+    ContractCrystal,
+    ClusterCrystal,
+]
+# What the last capture made of one unit: the twin that it read, the custody location that a spell had (None for the
+# other kinds), and the payload.
+CapturedUnit = Tuple[RecordedTwin, Optional[str], Dict[str, object]]
 
 
 class PersistenceProfile(Cleanable):
@@ -56,8 +75,16 @@ class PersistenceProfile(Cleanable):
           under process-wide ids, "<spell_id>@<frame>" under per-frame ids,
           so one spell id bound in several frames keeps one crystal per frame
           (0.2.8214).
-        - Emission sequence: every record is journaled with a monotonically
-          increasing sequence number; replay order derives from it.
+        - Emission sequence: a counter that goes up with every record and
+          removal. Nothing else is kept of them. Until 0.2.8355 a journal named
+          each one, and grew for as long as the program ran (GitHub #512).
+        - Whole captures (0.2.8356, GitHub #512): `capture_whole()` returns
+          everything that is recorded now, and nothing that was removed. The
+          payload of a unit is made once and handed out again until the unit is
+          recorded anew, so checkpoints share it. Payloads are plain values with
+          nothing to end, and nobody may change one.
+        - `checkpoint_count` numbers the checkpoints from 1, for each profile
+          object, so in every process anew, and again after `clear()`.
         - L3 rule (documented for the restore engine): spell crystals replay
           as binds before their spellbook's conduit twin; link edges last.
 
@@ -69,8 +96,9 @@ class PersistenceProfile(Cleanable):
     Lifecycle / Cleanup:
         Owned by exactly one `PersistenceSystem`; checkpoint crystals are
         detached snapshots and never own profiles. Cleanup releases every live
-        twin held by this profile, clears journal/state surfaces, and deletes
-        the profile lock last.
+        twin held by this profile, lets go of the captured payloads, which stay
+        whole for the checkpoints that share them, clears the state surfaces, and
+        deletes the profile lock last.
 
     Registration:
         MELDER KERNEL - guarded (internal manifest). Owned by
@@ -81,12 +109,12 @@ class PersistenceProfile(Cleanable):
         The per-profile content of THE RECORD: one recorded world's flat, level-mapped
         twin store, owned by `PersistenceSystem`. The ACTIVE profile is the live mirror
         (emissions land here, starting as "default"); named profiles are saved worlds
-        (bootstraps / kits). It journals every replace-on-emit record with a monotonic
-        sequence, and `PersistenceCrystal` seals its journal segments into the ledger.
+        (bootstraps / kits). `PersistenceCrystal` seals what it holds at one moment into the
+        ledger.
 
     System Context:
         Crystallizer layer of the boot order (position 2, after
-        Aether|AetherUtilitySystem). Replace-on-emit plus monotonic journaling is what
+        Aether|AetherUtilitySystem). Replace-on-emit into insertion-ordered maps is what
         makes a recorded world replayable in order; twins carry parent-reference edges in
         flat maps (never nested objects), mirroring the AethericFrame ownership hierarchy
         so the loader can rebuild the world top-down on restore.
@@ -103,8 +131,8 @@ class PersistenceProfile(Cleanable):
         "_profile_name",
         "_lock",
         "_emission_sequence",
-        "_emission_log",
-        "_last_checkpoint_sequence",
+        "_checkpoint_count",
+        "_captured_units",
         "_aether_crystal",
         "_crystallizer_crystal",
         "_nexus_crystal",
@@ -126,9 +154,10 @@ class PersistenceProfile(Cleanable):
         Initialize one empty profile store.
 
         Contract:
-            Starts with sequence and checkpoint marks at zero, empty level
-            maps, and no singleton state observations. Construction creates no
-            twin and performs no disk or remote operation.
+            Starts with the emission and checkpoint counters at zero, no captured
+            payload, empty level maps, and no singleton state observations.
+            Construction creates no twin and performs no disk or remote
+            operation.
 
         Args:
             profile_name:
@@ -150,8 +179,9 @@ class PersistenceProfile(Cleanable):
         self._profile_name: str = profile_name
         self._lock: threading.RLock = threading.RLock()
         self._emission_sequence: int = 0
-        self._emission_log: List[Tuple[int, str, str]] = []
-        self._last_checkpoint_sequence: int = 0
+        self._checkpoint_count: int = 0
+        # What the last capture made, by kind and key. The twins are held only to tell whether a unit was recorded anew.
+        self._captured_units: Dict[Tuple[str, str], CapturedUnit] = {}
         self._aether_crystal: Optional[AetherCrystal] = None
         self._crystallizer_crystal: Optional[CrystallizerCrystal] = None
         self._nexus_crystal: Optional[NexusCrystal] = None
@@ -178,8 +208,8 @@ class PersistenceProfile(Cleanable):
 
         Contract:
             - Idempotent and terminal; cleans every currently held twin.
-            - Singleton slots, level maps, state switches, emission journal,
-              and checkpoint mark are then deleted; the lock is deleted last.
+            - Singleton slots, level maps, state switches, counters and captured
+              payloads are then deleted; the lock is deleted last.
             - Sealed `PersistenceCrystal` snapshots are not owned here and
               survive profile cleanup in the system ledger.
 
@@ -204,8 +234,8 @@ class PersistenceProfile(Cleanable):
             self._cleanup_all_twins()
         del self._profile_name
         del self._emission_sequence
-        del self._emission_log
-        del self._last_checkpoint_sequence
+        del self._checkpoint_count
+        del self._captured_units
         del self._aether_crystal
         del self._crystallizer_crystal
         del self._nexus_crystal
@@ -245,7 +275,8 @@ class PersistenceProfile(Cleanable):
 
         Contract:
             - Replace-on-emit; the displaced twin (if any) is cleaned.
-            - Journals (sequence, kind, key) for replay ordering.
+            - Counts the emission. The replay order is that of the level maps, in
+              which a twin that replaces another keeps its place.
             - Unknown twin types are a caller bug: raises TypeError with the
               received type named.
 
@@ -270,7 +301,6 @@ class PersistenceProfile(Cleanable):
                 if previous_aether is not None and not previous_aether.cleaned:
                     previous_aether.cleanup()
                 self._aether_crystal = twin
-                self._journal("aether", "root")
             elif isinstance(twin, CrystallizerCrystal):
                 # The recorder's own policy twin (self-emitted at
                 # crystallizer activation); root-singleton semantics.
@@ -281,52 +311,28 @@ class PersistenceProfile(Cleanable):
                 ):
                     previous_crystallizer.cleanup()
                 self._crystallizer_crystal = twin
-                self._journal("crystallizer", "root")
             elif isinstance(twin, NexusCrystal):
                 previous_nexus = self._nexus_crystal
                 if previous_nexus is not None and not previous_nexus.cleaned:
                     previous_nexus.cleanup()
                 self._nexus_crystal = twin
-                self._journal("nexus", "root")
             elif isinstance(twin, MutationResearchCrystal):
                 previous_mr = self._mutation_research_crystal
                 if previous_mr is not None and not previous_mr.cleaned:
                     previous_mr.cleanup()
                 self._mutation_research_crystal = twin
-                self._journal("mutation_research", "root")
             elif isinstance(twin, AethericFrameCrystal):
-                self._replace_mapped(
-                    self._frame_crystals_by_name, twin.frame_name, twin, "frame"
-                )
+                self._replace_mapped(self._frame_crystals_by_name, twin.frame_name, twin)
             elif isinstance(twin, SpellbookCrystal):
-                self._replace_mapped(
-                    self._spellbook_crystals_by_id, twin.spellbook_id, twin, "spellbook"
-                )
+                self._replace_mapped(self._spellbook_crystals_by_id, twin.spellbook_id, twin)
             elif isinstance(twin, ConduitCrystal):
-                self._replace_mapped(
-                    self._conduit_crystals_by_id, twin.conduit_id, twin, "conduit"
-                )
+                self._replace_mapped(self._conduit_crystals_by_id, twin.conduit_id, twin)
             elif isinstance(twin, SpellIndexCrystal):
-                self._replace_mapped(
-                    self._spell_index_crystals_by_index_id,
-                    twin.index_id,
-                    twin,
-                    "spell_index",
-                )
+                self._replace_mapped(self._spell_index_crystals_by_index_id, twin.index_id, twin)
             elif isinstance(twin, ContractCrystal):
-                self._replace_mapped(
-                    self._contract_crystals_by_contract_id,
-                    twin.contract_id,
-                    twin,
-                    "contract",
-                )
+                self._replace_mapped(self._contract_crystals_by_contract_id, twin.contract_id, twin)
             elif isinstance(twin, ClusterCrystal):
-                self._replace_mapped(
-                    self._cluster_crystals_by_cluster_id,
-                    twin.cluster_id,
-                    twin,
-                    "cluster",
-                )
+                self._replace_mapped(self._cluster_crystals_by_cluster_id, twin.cluster_id, twin)
             elif isinstance(twin, SpellCrystal):
                 self._record_spell_crystal_locked(twin, active=True)
             else:
@@ -337,6 +343,7 @@ class PersistenceProfile(Cleanable):
                         type(twin).__name__
                     )
                 )
+            self._count_emission()
 
     def record_spell_crystal(self, crystal: SpellCrystal, active: bool) -> None:
         """
@@ -368,6 +375,7 @@ class PersistenceProfile(Cleanable):
         self.check_cleaned()
         with self._lock:
             self._record_spell_crystal_locked(crystal, active=active)
+            self._count_emission()
 
     def record_spell_activity(self, custody_key: str, active: bool) -> None:
         """
@@ -381,8 +389,9 @@ class PersistenceProfile(Cleanable):
             - Addresses one custody key, so under per-frame ids only the named
               frame's copy moves (0.2.8214).
             - Tolerates missing custody (activity for a spell the record
-              never held): the activity is journaled either way so
-              checkpoints capture the transition truthfully.
+              never held): the flip is counted, and nothing moves.
+            - A spell that moves goes to the end of its new location. A
+              checkpoint says of every spell in which of the two it is.
 
         Args:
             custody_key:
@@ -407,7 +416,7 @@ class PersistenceProfile(Cleanable):
                 crystal = self._spell_crystals_by_spell_id.pop(custody_key, None)
                 if crystal is not None:
                     self._inactive_spell_crystals_by_spell_id[custody_key] = crystal
-            self._journal("spell_activity", custody_key)
+            self._count_emission()
 
     def remove_spell_crystal(self, custody_key: str) -> None:
         """
@@ -422,7 +431,7 @@ class PersistenceProfile(Cleanable):
         Contract:
             - Addresses one custody key, so under per-frame ids only the named
               frame's copy leaves (0.2.8214).
-            - Tolerates missing custody; journals "spell_removed" either way.
+            - Tolerates missing custody; counts the removal either way.
 
         Args:
             custody_key:
@@ -444,14 +453,14 @@ class PersistenceProfile(Cleanable):
                 crystal = location.pop(custody_key, None)
                 if crystal is not None and not crystal.cleaned:
                     crystal.cleanup()
-            self._journal("spell_removed", custody_key)
+            self._count_emission()
 
     def remove_conduit_crystal(self, conduit_id: str) -> None:
         """Retire one conduit record without evicting its shared Book or siblings.
 
         Contract:
-            Missing/already removed records are tolerated. Each call journals a
-            conduit_removed tombstone; sealed history stays immutable. Supporting
+            Missing/already removed records are tolerated, and each call is counted.
+            Sealed history stays immutable. Supporting
             ancestry is carried inside the removed twin and needs no separate sweep.
         Args:
             conduit_id: Record-local identity of the retired scope.
@@ -460,14 +469,14 @@ class PersistenceProfile(Cleanable):
         Raises:
             RuntimeError: The profile is cleaned.
         Threading:
-            Removal, displaced-twin cleanup and journaling share the profile lock.
+            Removal, displaced-twin cleanup and counting share the profile lock.
         """
         self.check_cleaned()
         with self._lock:
             twin = self._conduit_crystals_by_id.pop(conduit_id, None)
             if twin is not None and not twin.cleaned:
                 twin.cleanup()
-            self._journal("conduit_removed", conduit_id)
+            self._count_emission()
 
     def remove_spellbook_subtree(self, spellbook_id: str) -> None:
         """
@@ -485,9 +494,8 @@ class PersistenceProfile(Cleanable):
             - Sweep is by parent-edge match: ConduitCrystal.spellbook_id and
               SpellCrystal.spellbook_id equal to `spellbook_id`, across BOTH
               custody locations.
-            - Tolerates a book that never recorded (journals either way).
-            - Journals ONE "spellbook_removed" entry; checkpoint replay
-              applies the same match as a subtree tombstone.
+            - Tolerates a book that never recorded.
+            - Counts as one emission, however much leaves with the book.
 
         Args:
             spellbook_id:
@@ -517,10 +525,10 @@ class PersistenceProfile(Cleanable):
             gated cascade.
 
         Contract:
-            - Tolerates a frame that never recorded (journals either way).
+            - Tolerates a frame that never recorded.
             - Remaining books sweep through the same subtree eviction as
-              direct book death, journaling per book, then ONE
-              "frame_removed" entry seals the frame itself.
+              direct book death, which counts each book, and then the frame
+              itself counts once.
 
         Args:
             frame_name:
@@ -558,7 +566,7 @@ class PersistenceProfile(Cleanable):
                 crystal = self._cluster_crystals_by_cluster_id.pop(cluster_id)
                 if not crystal.cleaned:
                     crystal.cleanup()
-            self._journal("frame_removed", frame_name)
+            self._count_emission()
 
     def record_nexus_state(self, state: RecordedUnitState) -> None:
         """
@@ -582,7 +590,7 @@ class PersistenceProfile(Cleanable):
         self.check_cleaned()
         with self._lock:
             self._nexus_state = state
-            self._journal("nexus_state", state.name)
+            self._count_emission()
 
     def record_mutation_research_state(self, state: RecordedUnitState) -> None:
         """
@@ -602,15 +610,14 @@ class PersistenceProfile(Cleanable):
         self.check_cleaned()
         with self._lock:
             self._mutation_research_state = state
-            self._journal("mutation_research_state", state.name)
+            self._count_emission()
 
     def remove_spell_index_crystal(self, index_id: str) -> None:
         """
         Evict one destroyed index's membership twin from the record.
 
         Contract:
-            - Tolerates an index that never recorded (journals either way);
-              journals ONE "spell_index_removed" entry.
+            - Tolerates an index that never recorded; counts either way.
 
         Args:
             index_id:
@@ -628,15 +635,14 @@ class PersistenceProfile(Cleanable):
             twin = self._spell_index_crystals_by_index_id.pop(index_id, None)
             if twin is not None and not twin.cleaned:
                 twin.cleanup()
-            self._journal("spell_index_removed", index_id)
+            self._count_emission()
 
     def remove_contract_crystal(self, contract_id: str) -> None:
         """
         Evict one severed contract's relationship twin from the record.
 
         Contract:
-            - Tolerates a contract that never recorded (journals either
-              way); journals ONE "contract_removed" entry.
+            - Tolerates a contract that never recorded; counts either way.
 
         Args:
             contract_id:
@@ -654,15 +660,14 @@ class PersistenceProfile(Cleanable):
             twin = self._contract_crystals_by_contract_id.pop(contract_id, None)
             if twin is not None and not twin.cleaned:
                 twin.cleanup()
-            self._journal("contract_removed", contract_id)
+            self._count_emission()
 
     def remove_cluster_crystal(self, cluster_id: str) -> None:
         """
         Evict one deleted cluster's twin from the record.
 
         Contract:
-            - Tolerates a cluster that never recorded (journals either
-              way); journals ONE "cluster_removed" entry.
+            - Tolerates a cluster that never recorded; counts either way.
 
         Args:
             cluster_id:
@@ -680,7 +685,7 @@ class PersistenceProfile(Cleanable):
             twin = self._cluster_crystals_by_cluster_id.pop(cluster_id, None)
             if twin is not None and not twin.cleaned:
                 twin.cleanup()
-            self._journal("cluster_removed", cluster_id)
+            self._count_emission()
 
     def _remove_spellbook_subtree_locked(self, spellbook_id: str) -> None:
         """
@@ -690,8 +695,8 @@ class PersistenceProfile(Cleanable):
 
         Contract:
             - Caller holds `self._lock`.
-            - Journals the "spellbook_removed" entry itself so frame-level
-              sweeps produce the same replay events as direct book death.
+            - Counts the removal itself, so a frame-level sweep counts as much
+              as direct book death.
 
         Args:
             spellbook_id:
@@ -752,16 +757,16 @@ class PersistenceProfile(Cleanable):
                 crystal = location.pop(spell_id)
                 if not crystal.cleaned:
                     crystal.cleanup()
-        self._journal("spellbook_removed", spellbook_id)
+        self._count_emission()
 
     def _record_spell_crystal_locked(self, crystal: SpellCrystal, active: bool) -> None:
         """
         Record one crystal under the held lock (shared by record paths).
 
         Contract:
-            - Caller holds `self._lock`.
+            - Caller holds `self._lock`, and counts the emission.
             - Displaces + cleans any prior crystal under the same custody key
-              from both locations, and journals that key.
+              from both locations. The new one goes to the end of its location.
 
         Args:
             crystal:
@@ -785,7 +790,6 @@ class PersistenceProfile(Cleanable):
             else self._inactive_spell_crystals_by_spell_id
         )
         target[crystal.custody_key] = crystal
-        self._journal("spell_crystal", crystal.custody_key)
 
     def get_spell_crystal(
             self,
@@ -924,8 +928,8 @@ class PersistenceProfile(Cleanable):
 
         Returns:
             Dict[str, object]:
-                {record_version, "graft_kind": "spell_index", index_id,
-                 "index_payload", "members": {spell_id: {"payload",
+                {record_version, manifest, "graft_kind": "spell_index",
+                 index_id, "index_payload", "members": {spell_id: {"payload",
                  "custody_state"}}, "members_without_custody": [ids]}.
 
         Raises:
@@ -935,6 +939,7 @@ class PersistenceProfile(Cleanable):
         from melder.crystallizer.persistence.record_version import (
             RecordVersion,
         )
+        from melder.crystallizer.persistence.save_manifest import SaveManifest
 
         self.check_cleaned()
         with self._lock:
@@ -961,13 +966,13 @@ class PersistenceProfile(Cleanable):
                     "payload": crystal.describe(),
                     "custody_state": custody_state,
                 }
-            return RecordVersion.stamp({
+            return SaveManifest.stamp(RecordVersion.stamp({
                 "graft_kind": "spell_index",
                 "index_id": str(index_id),
                 "index_payload": index_payload,
                 "members": members,
                 "members_without_custody": missing,
-            })
+            }))
 
     def _find_book_custody_locked(
             self,
@@ -1098,7 +1103,9 @@ class PersistenceProfile(Cleanable):
         Contract:
             - The profile object itself stays live (reusable); only content
               resets. This is the profile-scoped form of `clear_bootstrap`.
-            - Emission journal and sequence reset with the content.
+            - The counters reset with the content, so the next checkpoint is
+              number 1 again. Checkpoints that were sealed before keep their
+              payloads.
 
         Returns:
             None.
@@ -1111,8 +1118,8 @@ class PersistenceProfile(Cleanable):
         with self._lock:
             self._cleanup_all_twins()
             self._emission_sequence = 0
-            self._emission_log = []
-            self._last_checkpoint_sequence = 0
+            self._checkpoint_count = 0
+            self._captured_units = {}
             # State switches are recorded content too: a cleared profile
             # must not report a previous world's singleton lifecycle.
             self._nexus_state = None
@@ -1120,14 +1127,18 @@ class PersistenceProfile(Cleanable):
 
 
     @property
-    def last_checkpoint_sequence(self) -> int:
+    def checkpoint_count(self) -> int:
         """
-        Return the emission sequence consumed by the most recent checkpoint.
+        Return how many checkpoints were sealed from this profile.
+
+        Contract:
+            - Counts since this object began, or since the last `clear()`. What has
+              left the memory or the folder meanwhile counts, too. So the next
+              checkpoint's number never repeats one.
 
         Returns:
             int:
-                Highest journal sequence already captured (0 = never
-                checkpointed since creation/clear).
+                0 before the first checkpoint, and after `clear()`.
 
         Raises:
             RuntimeError:
@@ -1135,45 +1146,14 @@ class PersistenceProfile(Cleanable):
         """
         self.check_cleaned()
         with self._lock:
-            return self._last_checkpoint_sequence
+            return self._checkpoint_count
 
-    def capture_segment_since(
-            self,
-            sequence_mark: int,
-    ) -> Tuple[Dict[str, Dict[str, Dict[str, object]]], List[Tuple[int, str, str]], Tuple[int, int]]:
+    def count_checkpoint(self) -> None:
         """
-        Capture the incremental segment journaled after one sequence mark.
-
-        Purpose:
-            The checkpoint mechanic: collect every identity journaled after
-            `sequence_mark` and detach the CURRENT twin state of each into
-            plain-value payloads. Full objects, never diffs - at the twin
-            level each entry is the complete final state; incrementality is
-            at the world level (only identities that changed appear).
-
-        Contract:
-            - Payloads are fully detached (twin.describe() output); the
-              returned data is immune to later replace-on-emit cleanup.
-            - Identities journaled but since replaced capture their CURRENT
-              twin (the final state within the segment window).
-            - Does NOT advance the checkpoint mark; callers seal first, then
-              `mark_checkpoint(...)` on success.
-
-        Args:
-            sequence_mark:
-                Capture everything journaled with sequence > this value.
+        Count one more checkpoint, once it's sealed.
 
         Returns:
-            Tuple[
-                Dict[str, Dict[str, Dict[str, object]]],
-                List[Tuple[int, str, str]],
-                Tuple[int, int],
-            ]:
-                (payloads by kind -> key -> payload,
-                 journal entries in the segment,
-                 (first_sequence, last_sequence) of the capture window where
-                 first_sequence = sequence_mark + 1 and last_sequence = the
-                 profile's current emission sequence).
+            None.
 
         Raises:
             RuntimeError:
@@ -1181,107 +1161,104 @@ class PersistenceProfile(Cleanable):
         """
         self.check_cleaned()
         with self._lock:
-            segment_entries: List[Tuple[int, str, str]] = [
-                entry for entry in self._emission_log if entry[0] > sequence_mark
-            ]
-            payloads: Dict[str, Dict[str, Dict[str, object]]] = {}
-            for _sequence, kind, key in segment_entries:
-                if kind == "conduit_removed":
-                    payloads.setdefault(kind, {})[key] = {
-                        "conduit_id": key,
-                        "removed": True,
-                    }
-                    continue
-                if kind == "frame_removed":
-                    payloads.setdefault(kind, {})[key] = {
-                        "frame_name": key,
-                        "removed": True,
-                    }
-                    continue
-                if kind in ("nexus_state", "mutation_research_state"):
-                    # The journal key carries the flipped state; twin stays.
-                    payloads.setdefault(kind, {})[key] = {
-                        "state": key,
-                        "twin_present": (
-                            self._nexus_crystal is not None
-                            if kind == "nexus_state"
-                            else self._mutation_research_crystal is not None
-                        ),
-                    }
-                    continue
-                if kind == "cluster_removed":
-                    payloads.setdefault(kind, {})[key] = {
-                        "cluster_id": key,
-                        "removed": True,
-                    }
-                    continue
-                if kind == "contract_removed":
-                    payloads.setdefault(kind, {})[key] = {
-                        "contract_id": key,
-                        "removed": True,
-                    }
-                    continue
-                if kind == "spell_index_removed":
-                    payloads.setdefault(kind, {})[key] = {
-                        "index_id": key,
-                        "removed": True,
-                    }
-                    continue
-                if kind == "spellbook_removed":
-                    # Subtree tombstone: replay applies the same
-                    # spellbook_id parent-edge match this eviction used.
-                    payloads.setdefault(kind, {})[key] = {
-                        "spellbook_id": key,
-                        "removed": True,
-                    }
-                    continue
-                if kind == "spell_removed":
-                    # The key is the custody key; the crystal is gone, so the
-                    # spell id is read from the key (0.2.8214).
-                    payloads.setdefault(kind, {})[key] = {
-                        "spell_id": SpellCrystal.spell_id_of_custody_key(key),
-                        "custody_key": key,
-                        "removed": True,
-                    }
-                    continue
-                if kind == "spell_activity":
-                    # Activity transitions have no twin object; capture the
-                    # CURRENT truth: which location holds custody now.
-                    payloads.setdefault(kind, {})[key] = {
-                        "spell_id": SpellCrystal.spell_id_of_custody_key(key),
-                        "custody_key": key,
-                        "active": key in self._spell_crystals_by_spell_id,
-                        "custody_present": (
-                            key in self._spell_crystals_by_spell_id
-                            or key in self._inactive_spell_crystals_by_spell_id
-                        ),
-                    }
-                    continue
-                if kind == "spell_crystal":
-                    # Capture-gap fix (restore_engine_2026_07_07): custody
-                    # that never flips emits no spell_activity entry, so the
-                    # window must carry WHICH location holds it now or the
-                    # restore engine cannot tell staged members from actives.
-                    crystal = self._resolve_twin(kind, key)
-                    if crystal is None or crystal.cleaned:
-                        continue
-                    custody_payload = crystal.describe()
-                    custody_payload["custody_location"] = (
-                        "active"
-                        if key in self._spell_crystals_by_spell_id
-                        else "inactive"
-                    )
-                    payloads.setdefault(kind, {})[key] = custody_payload
-                    continue
-                twin = self._resolve_twin(kind, key)
-                if twin is None or twin.cleaned:
-                    continue
-                payloads.setdefault(kind, {})[key] = twin.describe()
-            return (
-                payloads,
-                segment_entries,
-                (sequence_mark + 1, self._emission_sequence),
-            )
+            self._checkpoint_count += 1
+
+    def capture_whole(self) -> Dict[str, Dict[str, Dict[str, object]]]:
+        """
+        Capture everything that this profile holds now, as payloads by kind and key.
+
+        Purpose:
+            The checkpoint mechanic (0.2.8356, GitHub #512). A checkpoint that
+            holds the whole world can be loaded alone, so nothing that happens to
+            another one can harm it.
+
+        Contract:
+            - Every recorded unit with its complete state, and nothing that was
+              removed. A spell's payload says in `custody_location` whether it's
+              "active" or "inactive", and a state switch stands under its state's
+              name.
+            - A payload is made once, as a copy that shares nothing with the twin.
+              Until the unit is recorded anew, or a spell changes its location,
+              every capture hands out the same object. The maps around the payloads
+              are new each time.
+            - The caller changes no payload: earlier checkpoints hold it, too.
+            - Within a kind, the units come in the order of the record, which is
+              the order in which a load builds them.
+
+        Returns:
+            Dict[str, Dict[str, Dict[str, object]]]:
+                Kind -> key -> payload. A kind without a unit is missing.
+
+        Raises:
+            RuntimeError:
+                If the profile has been cleaned.
+
+        Threading:
+            Holds the profile lock, so an emission waits until the capture is
+            done. That takes about 1 ms for 1,000 spells of which few have
+            changed.
+        """
+        self.check_cleaned()
+        with self._lock:
+            captured: Dict[Tuple[str, str], CapturedUnit] = {}
+            world: Dict[str, Dict[str, Dict[str, object]]] = {}
+            for kind, key, twin, location in self._recorded_units():
+                known = self._captured_units.get((kind, key))
+                if known is None or known[0] is not twin or known[1] != location:
+                    payload = deepcopy(twin.describe())
+                    if location is not None:
+                        payload["custody_location"] = location
+                    known = (twin, location, payload)
+                captured[(kind, key)] = known
+                world.setdefault(kind, {})[key] = known[2]
+            # The payloads of units that are gone go with the old map.
+            self._captured_units = captured
+            for kind, state, root in (
+                    ("nexus_state", self._nexus_state, self._nexus_crystal),
+                    ("mutation_research_state", self._mutation_research_state, self._mutation_research_crystal),
+            ):
+                if state is not None:
+                    # The key carries the state; the twin stays when its unit is switched off or ended.
+                    world[kind] = {state.name: {"state": state.name, "twin_present": root is not None}}
+            return world
+
+    def _recorded_units(self) -> Iterator[Tuple[str, str, RecordedTwin, Optional[str]]]:
+        """
+        Step over every unit that is recorded now.
+
+        Contract:
+            - Caller holds `self._lock` until the last one, because this reads the
+              live maps.
+            - The singletons come first, under the key "root", then the level maps
+              from the frames to the clusters, each in its own order.
+
+        Yields:
+            Tuple[str, str, RecordedTwin, Optional[str]]:
+                Kind, key and twin, and for a spell its custody location, "active"
+                or "inactive".
+        """
+        roots: List[Tuple[str, Optional[RecordedTwin]]] = [
+            ("aether", self._aether_crystal),
+            ("crystallizer", self._crystallizer_crystal),
+            ("nexus", self._nexus_crystal),
+            ("mutation_research", self._mutation_research_crystal),
+        ]
+        for kind, root in roots:
+            if root is not None:
+                yield kind, "root", root, None
+        levels: List[Tuple[str, Optional[str], Mapping[str, RecordedTwin]]] = [
+            ("frame", None, self._frame_crystals_by_name),
+            ("spellbook", None, self._spellbook_crystals_by_id),
+            ("conduit", None, self._conduit_crystals_by_id),
+            ("spell_index", None, self._spell_index_crystals_by_index_id),
+            ("spell_crystal", "active", self._spell_crystals_by_spell_id),
+            ("spell_crystal", "inactive", self._inactive_spell_crystals_by_spell_id),
+            ("contract", None, self._contract_crystals_by_contract_id),
+            ("cluster", None, self._cluster_crystals_by_cluster_id),
+        ]
+        for kind, location, units in levels:
+            for key, twin in units.items():
+                yield kind, key, twin, location
 
     def capture_formation_slice(
             self,
@@ -1296,9 +1273,8 @@ class PersistenceProfile(Cleanable):
             (the conduit subtree, its required named/root ancestry, shared Book
             custody/indexes and touching contracts) or a frame
             formation (the frame posture + every book subtree on it +
-            its clusters). The slice is CURRENT-STATE payloads only - no
-            journal window - and restores through a manufactured
-            single-window chain.
+            its clusters). The slice is CURRENT-STATE payloads only and
+            restores through a manufactured single-window chain.
 
         Contract:
             - Exactly one scope argument must be supplied.
@@ -1471,92 +1447,19 @@ class PersistenceProfile(Cleanable):
                         selected.add(ancestor_id)
         return [conduit_id for conduit_id in self._conduit_crystals_by_id if conduit_id in selected]
 
-    def mark_checkpoint(self, sequence: int) -> None:
-        """
-        Advance the checkpoint mark after a successful seal.
-
-        Args:
-            sequence:
-                Highest journal sequence the sealed checkpoint captured.
-
-        Returns:
-            None.
-
-        Raises:
-            RuntimeError:
-                If the profile has been cleaned.
-            ValueError:
-                If `sequence` would move the mark backward.
-        """
-        self.check_cleaned()
-        with self._lock:
-            if sequence < self._last_checkpoint_sequence:
-                raise ValueError(
-                    "mark_checkpoint cannot move backward: current mark is "
-                    "{0}, received {1}.".format(
-                        self._last_checkpoint_sequence, sequence
-                    )
-                )
-            self._last_checkpoint_sequence = sequence
-
-    def _resolve_twin(self, kind: str, key: str):
-        """
-        Resolve one journaled identity to its current twin, if still held.
-
-        Contract:
-            - Caller holds `self._lock`.
-
-        Args:
-            kind:
-                Journal kind label.
-            key:
-                Identity key within the kind.
-
-        Returns:
-            The current twin for the identity, or None when the identity no
-            longer resolves (for example after clear()).
-        """
-        if kind == "aether":
-            return self._aether_crystal
-        if kind == "crystallizer":
-            return self._crystallizer_crystal
-        if kind == "nexus":
-            return self._nexus_crystal
-        if kind == "mutation_research":
-            return self._mutation_research_crystal
-        if kind == "frame":
-            return self._frame_crystals_by_name.get(key)
-        if kind == "spellbook":
-            return self._spellbook_crystals_by_id.get(key)
-        if kind == "conduit":
-            return self._conduit_crystals_by_id.get(key)
-        if kind == "spell_index":
-            return self._spell_index_crystals_by_index_id.get(key)
-        if kind == "contract":
-            return self._contract_crystals_by_contract_id.get(key)
-        if kind == "cluster":
-            return self._cluster_crystals_by_cluster_id.get(key)
-        if kind == "spell_crystal":
-            crystal = self._spell_crystals_by_spell_id.get(key)
-            if crystal is None:
-                crystal = self._inactive_spell_crystals_by_spell_id.get(key)
-            return crystal
-        return None
-
     def _replace_mapped(
             self,
             target_map: Dict[str, Cleanable],
             key: str,
             twin: Cleanable,
-            kind: str,
     ) -> None:
         """
         Replace one keyed twin in a level map under the held lock.
 
         Contract:
-            - Caller holds `self._lock`.
-            - The displaced twin (if any) is cleaned before replacement.
-            - Journals the emission.
+            - Caller holds `self._lock`, and counts the emission.
+            - The displaced twin (if any) is cleaned before replacement. The new
+              one takes its place in the map's order.
 
         Args:
             target_map:
@@ -1565,8 +1468,6 @@ class PersistenceProfile(Cleanable):
                 Identity key within the level.
             twin:
                 Replacement twin.
-            kind:
-                Journal kind label.
 
         Returns:
             None.
@@ -1575,23 +1476,18 @@ class PersistenceProfile(Cleanable):
         if previous is not None and not previous.cleaned:
             previous.cleanup()
         target_map[key] = twin
-        self._journal(kind, key)
 
-    def _journal(self, kind: str, key: str) -> None:
+    def _count_emission(self) -> None:
         """
-        Append one emission-journal entry under the held lock.
+        Count one emission or removal.
 
-        Args:
-            kind:
-                Twin kind label.
-            key:
-                Identity key recorded.
+        Contract:
+            - Caller holds `self._lock`.
 
         Returns:
             None.
         """
         self._emission_sequence += 1
-        self._emission_log.append((self._emission_sequence, kind, key))
 
     def _cleanup_all_twins(self) -> None:
         """

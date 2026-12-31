@@ -752,14 +752,7 @@ def test_multithreading_uncontract_isolated_to_one_borrower_then_restore() -> No
         assert service_id not in inbound_a
         assert service_id in inbound_b
 
-        with pytest.raises(RuntimeError, match="No contract found"):
-            with borrower_a.transaction("link", conduits=[borrower_a, owner]):
-                borrower_a.add_spell_to_contract_with_dependencies(
-                    spell_id=service_id,
-                    conduit=owner,
-                    permissions="create",
-                )
-        assert owner.link(borrower_a) is True
+        # The link made with link() stays after the release (GitHub #598), so A borrows again without linking.
         with borrower_a.transaction("link", conduits=[borrower_a, owner]):
             assert borrower_a.add_spell_to_contract_with_dependencies(
                 spell_id=service_id,

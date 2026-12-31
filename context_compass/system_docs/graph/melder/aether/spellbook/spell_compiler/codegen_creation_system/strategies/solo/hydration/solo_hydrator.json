@@ -12,13 +12,14 @@
    "lineno": 1,
    "role": "Single executor hydrator for the solo codegen-creation family.",
    "responsibilities": [
-    "hydrates both final solo runtime doors from one manifest plus the root spell",
+    "hydrates the three final solo runtime doors (no overrides, instance, overrides) from one manifest plus the root spell",
     "publishes cold lazy doors that hydrate once at first meld and swap hot doors into the published CreationContext",
     "wraps root-only no-overrides and overrides executors in the shared route-keyed CreationContext doors"
    ],
    "phases": [
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   },
   "melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.hydration.solo_hydrator.SoloHydratedExecutors": {
    "id": "melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.hydration.solo_hydrator.SoloHydratedExecutors",
@@ -92,13 +93,13 @@
   {
    "from": "melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.hydration.solo_hydrator",
    "to": "melder.aether.conduit.meld.creation_context.creation_context.CreationContext",
-   "relation": "creates",
-   "why": "solo_hydrator publishes CreationContext runtime doors from solo manifest truth.",
-   "cardinality": "one_to_many",
+   "relation": "uses",
+   "why": "The cold doors replace the three executors on the spell's published CreationContext with the hydrated ones.",
+   "cardinality": "one_to_one",
    "phase": [
     "runtime"
    ],
-   "strength": "hard"
+   "strength": "borrowed"
   },
   {
    "from": "melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.solo.hydration.solo_hydrator",

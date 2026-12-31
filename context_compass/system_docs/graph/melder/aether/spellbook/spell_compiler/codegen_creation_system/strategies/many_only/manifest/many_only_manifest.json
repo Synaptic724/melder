@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/codegen_creation_system/strategies/many_only/manifest/many_only_manifest.py",
- "source_sha256": "3797ccce67626ef849fa807dd4002fd128f1655e287ea83aa7bae3592933b07c",
+ "source_sha256": "65da7b72fa6bc4a90111cfc623239ee332a40de66155ad6e81f85d9c0c370e03",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.many_only.manifest.many_only_manifest": {

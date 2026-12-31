@@ -189,7 +189,7 @@ def test_cleanup_clears_state(ward):
 
 def test_cleanup_noops_when_marked_cleaned_inside_lock(ward) -> None:
     """
-    Verify cleanup re-checks cleaned state after entering the lock.
+    Verify cleanup re-checks cleaned state after entering the lock. The links have ended before that.
     """
     class LockThatMarksCleaned:
         """Context manager that flips the ward to cleaned once the lock is entered."""
@@ -206,14 +206,88 @@ def test_cleanup_noops_when_marked_cleaned_inside_lock(ward) -> None:
 
     ward._lock = LockThatMarksCleaned(ward)
 
-    with patch.object(ConduitWard, "_clean_up_links") as mock_links, patch.object(
+    with patch.object(ConduitWard, "_clean_up_links", return_value=set()) as mock_links, patch.object(
         ConduitWard,
         "_clean_up_lesser_conduits_links",
     ) as mock_lesser:
         ward.cleanup()
 
-    mock_links.assert_not_called()
+    mock_links.assert_called_once()
     mock_lesser.assert_not_called()
+
+def test_cleanup_severs_a_link_that_arrives_while_it_severs_the_others(ward) -> None:
+    """
+    Verify the end of a ward goes round once more for a link that wasn't there at its first look (GitHub #415).
+    """
+    first, _ = _make_conduit_with_ward("conduit-first")
+    late, late_ward = _make_conduit_with_ward("conduit-late")
+    for conduit in (ward._conduit, first, late):
+        conduit._spellbook = MagicMock()
+    ward._create_new_contract(first)
+    remove = ConduitWard._remove_contract
+    removed: list[str] = []
+
+    def _remove_and_link(self: ConduitWard, target_conduit: Any) -> bool:
+        """Sever the link, and let another one arrive after the first."""
+        result = remove(self, target_conduit)
+        removed.append(target_conduit._id)
+        if len(removed) == 1:
+            self._create_new_contract(late)
+        return result
+
+    with patch.object(ConduitWard, "_remove_contract", _remove_and_link):
+        ward.cleanup()
+
+    assert removed == ["conduit-first", "conduit-late"]
+    assert ward.cleaned
+    assert late_ward._contracts == {}
+
+
+def test_cleanup_ends_although_a_link_cannot_be_severed(ward) -> None:
+    """
+    Verify a link that fails is tried once, and doesn't keep the ward's end going round for good.
+    """
+    target, _ = _make_conduit_with_ward("conduit-a")
+    ward._conduit._spellbook = MagicMock()
+    target._spellbook = MagicMock()
+    ward._create_new_contract(target)
+
+    with patch.object(ConduitWard, "_remove_contract", side_effect=RuntimeError("boom")) as mock_remove:
+        ward.cleanup()
+
+    mock_remove.assert_called_once()
+    assert ward.cleaned
+
+
+def test_a_link_is_severed_under_the_locks_of_both_wards(ward) -> None:
+    """
+    Verify nobody can walk either side's contracts while the end of a ward takes a link out (GitHub #415).
+    """
+    target, target_ward = _make_conduit_with_ward("conduit-a")
+    ward._create_new_contract(target)
+    free: list[bool] = []
+
+    def _look(self: ConduitWard, target_conduit: Any) -> bool:
+        """Ask on another thread whether the two locks are free."""
+
+        def _try(lock: Any) -> None:
+            """Try one lock, and give it back."""
+            taken = lock.acquire(blocking=False)
+            if taken:
+                lock.release()
+            free.append(taken)
+
+        for lock in (self._lock, target_conduit._conduit_ward._lock):
+            thread = threading.Thread(target=_try, args=(lock,))
+            thread.start()
+            thread.join(10)
+        return True
+
+    with patch.object(ConduitWard, "_remove_contract", _look):
+        ward._sever_all_linked_conduits()
+
+    assert free == [False, False]
+
 
 def test_cleanup_all_lesser_conduits_logs_child_cleanup_error(ward) -> None:
     """
@@ -1256,14 +1330,15 @@ def test_set_new_policy_accepts_str(ward):
 
     assert ward._policy == Policies.inbound_only
 
-def test_set_policy_whitelist_all_with_contracts_fails(ward):
+def test_set_policy_whitelist_all_with_contracts_is_accepted(ward):
     """
-    Verify whitelist_all cannot be set while contracts exist.
+    Verify whitelist_all can be set while contracts exist: it only opens more (GitHub #422).
     """
     ward._contracts["c1"] = MagicMock()
 
-    with pytest.raises(RuntimeError, match="Cannot set policy to 'block_all' or 'whitelist_all'"):
-        ward._set_new_policy(Policies.whitelist_all)
+    ward._set_new_policy(Policies.whitelist_all)
+
+    assert ward._policy == Policies.whitelist_all
 
 # ----------------------------------------------------------------------
 # 13. Link Queries and Contract Removal
@@ -1575,9 +1650,9 @@ def test_check_spell_eligible_rejects_block_permissions_without_whitelist(ward):
     with pytest.raises(RuntimeError, match="block permissions"):
         ward._check_spell_if_eligible(spell, ward._conduit, Permissions.block)
 
-def test_check_spell_eligible_allows_block_permissions_with_whitelist(ward):
+def test_check_spell_eligible_allows_a_blocked_spell_with_whitelist(ward):
     """
-    Verify block-permission spells are allowed when policy is whitelist_all.
+    Verify a spell bound with block is lent by a whitelist_all conduit, for create or read (GitHub #422).
     """
     ward._policy = Policies.whitelist_all
     spell = MagicMock(spec=Spell)
@@ -1585,7 +1660,8 @@ def test_check_spell_eligible_allows_block_permissions_with_whitelist(ward):
     spell.permissions = Permissions.block
     spell.spell_name = "BlockedSpell"
 
-    ward._check_spell_if_eligible(spell, ward._conduit, Permissions.block)
+    ward._check_spell_if_eligible(spell, ward._conduit, Permissions.create)
+    ward._check_spell_if_eligible(spell, ward._conduit, Permissions.read)
 
 def test_check_spell_eligible_rejects_read_permission_mismatch(ward):
     """
@@ -2116,8 +2192,9 @@ def test_validate_contracts_and_define_returns_false_when_missing_spells(ward):
     )
     contract._add(ward, detail)
 
-    target_conduit._spellbook._find_contracted_spell = MagicMock(return_value=None)
-    ward._conduit._spellbook._find_contracted_spell = MagicMock(return_value=spell)
+    target_conduit._spellbook._find_contracted_spell_by_id = MagicMock(return_value=None)
+    target_conduit._spellbook._is_held_back = MagicMock(return_value=False)
+    ward._conduit._spellbook._find_contracted_spell_by_id = MagicMock(return_value=spell)
 
     results = ward._validate_contracts_and_define()
 
@@ -2476,19 +2553,19 @@ def test_invalidate_contract_consumers_filters_by_contract_key(ward):
 
     ward._conduit._spellbook = spellbook
     ward._conduit._creations = creations
+    ward._conduit._cleaned = False
+    ward._conduit._aetheric_frame._cleaned = False
 
-    ward._invalidate_contract_consumers(contract_a.canonical_key)
+    ward._invalidate_contract_consumers((contract_a.canonical_key,))
 
-    assert creations.extract_spell_creations.call_count == 1
-    assert creations.extract_spell_creations.call_args[0] == ("spell-a",)
+    creations.let_go_of_spell_creations.assert_called_once_with("spell-a")
 
-def test_invalidate_contract_consumers_invalidates_all_and_swallows_errors(ward):
+def test_invalidate_contract_consumers_lets_go_of_the_consumers_of_every_named_key(ward):
     """
-    Verify _invalidate_contract_consumers invalidates all consumers and swallows errors.
+    Verify _invalidate_contract_consumers reaches the consumers of each key that it's given.
 
     Contract:
-        - All spells declaring SpellContract defaults are invalidated.
-        - Errors during invalidation are suppressed.
+        - All spells declaring a SpellContract for one of the keys are let go of.
     """
     contract_a = SpellContract(spellframe="FrameA", binding_name="primary")
     contract_b = SpellContract(spellframe="FrameB", binding_name="secondary")
@@ -2578,108 +2655,83 @@ def test_invalidate_contract_consumers_invalidates_all_and_swallows_errors(ward)
     states.register_local_topology(index_b, topology_b)
 
     creations = MagicMock()
-    creations.extract_spell_creations = MagicMock(side_effect=[RuntimeError("boom"), None])
 
     ward._conduit._spellbook = spellbook
     ward._conduit._creations = creations
+    ward._conduit._cleaned = False
+    ward._conduit._aetheric_frame._cleaned = False
 
-    ward._invalidate_contract_consumers()
+    ward._invalidate_contract_consumers({contract_a.canonical_key, contract_b.canonical_key})
 
-    assert creations.extract_spell_creations.call_count == 2
-    called_spell_ids = {
-        call_args[0][0]
-        for call_args in creations.extract_spell_creations.call_args_list
-    }
+    called_spell_ids = {call_args[0][0] for call_args in creations.let_go_of_spell_creations.call_args_list}
     assert called_spell_ids == {"spell-a", "spell-b"}
 
-def test_invalidate_contract_consumers_noops_when_conduit_missing(ward) -> None:
+def _ward_with_one_consumer(ward: ConduitWard) -> MagicMock:
     """
-    Verify _invalidate_contract_consumers returns immediately when the ward has no conduit.
+    Give a ward a live conduit whose Book has one consumer, `spell-a`.
+
+    Args:
+        ward: The ward to prepare.
+
+    Returns:
+        MagicMock: The conduit.
     """
-    ward._conduit = None
-
-    ward._invalidate_contract_consumers()
-
-    assert ward._conduit is None
-
-def test_invalidate_contract_consumers_noops_when_spellbook_or_creations_missing(ward) -> None:
-    """
-    Verify _invalidate_contract_consumers returns when required owned collaborators are missing.
-    """
-    conduit = MagicMock()
-    conduit._spellbook = None
-    conduit._creations = MagicMock()
-    ward._conduit = conduit
-
-    ward._invalidate_contract_consumers()
-
-    conduit._creations.extract_spell_creations.assert_not_called()
-
-    conduit._spellbook = MagicMock()
-    conduit._creations = None
-    ward._invalidate_contract_consumers()
-
-def test_invalidate_contract_consumers_swallows_state_and_attribute_errors(ward) -> None:
-    """
-    Verify _invalidate_contract_consumers swallows mark-dirty errors and AttributeError from creations.
-    """
-    spellbook = MagicMock()
-    spellbook._id = "book-1"
-    spellbook._spell_system_states = MagicMock()
-    spellbook._spell_system_states.mark_contract_dependents_dirty.side_effect = RuntimeError("state boom")
-
-    conduit = MagicMock()
-    conduit._spellbook = spellbook
-    conduit._creations = MagicMock()
-    ward._conduit = conduit
-
-    ward._invalidate_contract_consumers()
-
-    spellbook._spell_system_states.mark_contract_dependents_dirty.assert_called_once()
-
     state = MagicMock()
     state.current_spell_id = "spell-a"
-    spellbook._spell_system_states = MagicMock()
-    spellbook._spell_system_states.mark_contract_dependents_dirty.return_value = {"lineage-a"}
-    spellbook._spell_system_states.get_by_index_id.return_value = state
-    conduit._creations = object()
-
-    ward._invalidate_contract_consumers()
-
-def test_invalidate_contract_consumers_noops_when_state_system_missing(ward) -> None:
-    """
-    Verify _invalidate_contract_consumers returns when the spellbook has no spell-system states.
-    """
-    spellbook = MagicMock()
-    spellbook._spell_system_states = None
     conduit = MagicMock()
-    conduit._spellbook = spellbook
-    conduit._creations = MagicMock()
+    conduit._cleaned = False
+    conduit._aetheric_frame._cleaned = False
+    conduit._spellbook._id = "book-1"
+    conduit._spellbook._spell_system_states.mark_contract_dependents_dirty.return_value = {"lineage-a"}
+    conduit._spellbook._spell_system_states.get_by_index_id.return_value = state
     ward._conduit = conduit
+    return conduit
 
-    ward._invalidate_contract_consumers()
 
-    conduit._creations.extract_spell_creations.assert_not_called()
+@pytest.mark.parametrize("ending", ["conduit", "frame"])
+def test_invalidate_contract_consumers_lets_go_of_nothing_while_the_conduit_or_its_frame_ends(
+        ward: ConduitWard, ending: str,
+) -> None:
+    """
+    Verify an ending conduit keeps its objects, so that its store can dispose them (GitHub #403).
+    """
+    conduit = _ward_with_one_consumer(ward)
+    if ending == "conduit":
+        conduit._cleaned = True
+    else:
+        conduit._aetheric_frame._cleaned = True
 
-def test_invalidate_contract_consumers_skips_missing_state_entries(ward) -> None:
+    ward._invalidate_contract_consumers((("store", "__default__"),))
+
+    conduit._creations.let_go_of_spell_creations.assert_not_called()
+    conduit._spellbook._spell_system_states.mark_contract_dependents_dirty.assert_not_called()
+
+
+@pytest.mark.parametrize("failing", ["mark", "store"])
+def test_invalidate_contract_consumers_logs_a_failure_and_doesnt_raise(ward: ConduitWard, failing: str) -> None:
+    """
+    Verify a failure is logged: the contract has changed already, so the caller has to go on.
+    """
+    conduit = _ward_with_one_consumer(ward)
+    ward._logger = MagicMock()
+    if failing == "mark":
+        conduit._spellbook._spell_system_states.mark_contract_dependents_dirty.side_effect = RuntimeError("boom")
+    else:
+        conduit._creations.let_go_of_spell_creations.side_effect = RuntimeError("boom")
+
+    ward._invalidate_contract_consumers((("store", "__default__"),))
+
+    ward._logger.error.assert_called_once()
+    assert "boom" in ward._logger.error.call_args[0][0]
+
+
+def test_invalidate_contract_consumers_skips_missing_state_entries(ward: ConduitWard) -> None:
     """
     Verify _invalidate_contract_consumers skips lineage ids whose state entries cannot be resolved.
     """
-    spellbook = MagicMock()
-    spellbook._id = "book-1"
-    spellbook._spell_system_states = MagicMock()
-    spellbook._spell_system_states.mark_contract_dependents_dirty.return_value = {"lineage-a"}
-    spellbook._spell_system_states.get_by_index_id.return_value = None
+    conduit = _ward_with_one_consumer(ward)
+    conduit._spellbook._spell_system_states.get_by_index_id.return_value = None
 
-    creations = MagicMock()
-    conduit = MagicMock()
-    conduit._spellbook = spellbook
-    conduit._creations = creations
-    ward._conduit = conduit
+    ward._invalidate_contract_consumers((("store", "__default__"),))
 
-    ward._invalidate_contract_consumers()
-
-    creations.extract_spell_creations.assert_not_called()
-
-
-
+    conduit._creations.let_go_of_spell_creations.assert_not_called()

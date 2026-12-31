@@ -78,6 +78,8 @@ class FrameDescriptor(Cleanable):
         "_spell_records_by_key",
         "_spell_keys_by_conduit_id",
         "_spell_keys_by_spellbook_id",
+        "_spell_keys_by_spell_id",
+        "_spell_keys_by_spell_index_id",
     ]
 
     def __init__(self, frame_name: str) -> None:
@@ -112,6 +114,9 @@ class FrameDescriptor(Cleanable):
         self._spell_records_by_key: Dict[Tuple[str, str], SpellRecord] = {}
         self._spell_keys_by_conduit_id: Dict[str, Set[Tuple[str, str]]] = {}
         self._spell_keys_by_spellbook_id: Dict[str, Set[Tuple[str, str]]] = {}
+        # One spell's record is found without reading the others (GitHub #594).
+        self._spell_keys_by_spell_id: Dict[str, Set[Tuple[str, str]]] = {}
+        self._spell_keys_by_spell_index_id: Dict[str, Set[Tuple[str, str]]] = {}
 
     def cleanup(self) -> None:
         """
@@ -149,6 +154,8 @@ class FrameDescriptor(Cleanable):
             self._spell_records_by_key.clear()
             self._spell_keys_by_conduit_id.clear()
             self._spell_keys_by_spellbook_id.clear()
+            self._spell_keys_by_spell_id.clear()
+            self._spell_keys_by_spell_index_id.clear()
             del self._frame_handle
             del self._frame_configuration
             del self._frame_overview
@@ -156,6 +163,8 @@ class FrameDescriptor(Cleanable):
             del self._spell_records_by_key
             del self._spell_keys_by_conduit_id
             del self._spell_keys_by_spellbook_id
+            del self._spell_keys_by_spell_id
+            del self._spell_keys_by_spell_index_id
             del self._frame_name
         del self._lock
 
@@ -408,6 +417,66 @@ class FrameDescriptor(Cleanable):
             self._spell_records_by_key.clear()
             self._spell_keys_by_conduit_id.clear()
             self._spell_keys_by_spellbook_id.clear()
+            self._spell_keys_by_spell_id.clear()
+            self._spell_keys_by_spell_index_id.clear()
+
+    def find_conduit_record(self, conduit_id: str) -> Optional[ConduitRecord]:
+        """
+        Return the published record of one conduit, without copying the map.
+
+        Args:
+            conduit_id: The conduit id.
+
+        Returns:
+            Optional[ConduitRecord]: The record, or None when the conduit isn't published.
+        """
+        self.check_cleaned()
+        with self._lock:
+            return self._conduit_records_by_id.get(conduit_id)
+
+    def find_spell_record(self, record_key: Tuple[str, str]) -> Optional[SpellRecord]:
+        """
+        Return the published record of one spell, without copying the map.
+
+        Args:
+            record_key: The `(spellbook_id, spell_id)` key.
+
+        Returns:
+            Optional[SpellRecord]: The record, or None when it isn't published.
+        """
+        self.check_cleaned()
+        with self._lock:
+            return self._spell_records_by_key.get(record_key)
+
+    def spell_records_with_spell_id(self, spell_id: str) -> Tuple[SpellRecord, ...]:
+        """
+        Return the published records of one spell id, from every book, without reading the others.
+
+        Args:
+            spell_id: The spell id.
+
+        Returns:
+            Tuple[SpellRecord, ...]: The records; empty when none is published.
+        """
+        self.check_cleaned()
+        with self._lock:
+            keys = self._spell_keys_by_spell_id.get(spell_id, ())
+            return tuple(self._spell_records_by_key[key] for key in keys)
+
+    def spell_records_with_index_id(self, spell_index_id: str) -> Tuple[SpellRecord, ...]:
+        """
+        Return the published records of one spell index, without reading the others.
+
+        Args:
+            spell_index_id: The stable spell index id.
+
+        Returns:
+            Tuple[SpellRecord, ...]: The records; empty when none is published.
+        """
+        self.check_cleaned()
+        with self._lock:
+            keys = self._spell_keys_by_spell_index_id.get(spell_index_id, ())
+            return tuple(self._spell_records_by_key[key] for key in keys)
 
     def upsert_conduit_record(self, conduit_record: ConduitRecord) -> None:
         """
@@ -496,6 +565,8 @@ class FrameDescriptor(Cleanable):
             self._ensure_spellbook_spell_index(spell_record.origin_spellbook_id).add(
                 record_key
             )
+            self._spell_keys_by_spell_id.setdefault(spell_record.spell_id, set()).add(record_key)
+            self._spell_keys_by_spell_index_id.setdefault(spell_record.spell_index_id, set()).add(record_key)
             if spell_record.owner_conduit_id:
                 self._ensure_conduit_spell_index(spell_record.owner_conduit_id).add(
                     record_key
@@ -598,14 +669,23 @@ class FrameDescriptor(Cleanable):
             spell_record:
                 Spell record whose index memberships should be removed.
         Contract:
-            - Removes the spell key from both spellbook-level and conduit-level
-              secondary indexes when present.
+            - Removes the spell key from the spellbook, conduit, spell id and
+              spell index secondary indexes when present.
             - Deletes empty secondary-index buckets after the key is removed so
               the descriptor does not retain dead index shells.
             - Does not clean the spell record; caller-owned removal paths decide
               record lifecycle separately.
         """
         record_key = spell_record.record_key
+        for index, index_key in (
+                (self._spell_keys_by_spell_id, spell_record.spell_id),
+                (self._spell_keys_by_spell_index_id, spell_record.spell_index_id),
+        ):
+            keys = index.get(index_key)
+            if keys is not None:
+                keys.discard(record_key)
+                if not keys:
+                    index.pop(index_key, None)
         spellbook_spell_keys = self._spell_keys_by_spellbook_id.get(
             spell_record.origin_spellbook_id
         )

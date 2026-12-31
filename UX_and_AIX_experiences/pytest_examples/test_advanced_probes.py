@@ -57,27 +57,30 @@ class TenantBPayload(Payload):
     """probe-tenant-b's own Payload - a new class, so its own spell_id."""
 
 
-def test_probe_frames_isolate_instances_but_not_identity():
-    """Lesson 02 contract, REWRITTEN 2026-08-03 and again at 0.2.8257.
-    This row used to pin the README claim that "two frames bind the SAME
-    class with zero collision". EPIC-2026-08-02 S2 retired that, and
-    0.2.8257 finished it: a spell_id is the SHA256 of the class's CODE,
-    with neither the frame nor anything from the bind call in it, so the
-    same class in two frames is one spell_id under any binding_name and
-    the second conjure is refused (the second bind, once the first book
-    is conjured). Until 0.2.8257 a binding_name per frame told them apart.
+def test_probe_frames_isolate_instances_but_not_identity() -> None:
+    """Lesson 02 contract: a frame walls off instances, and not identity.
 
-    What survived is the half that was always the real point - one class
-    PER FRAME, even at one address, and `unique` is one instance per
-    frame and the wall holds. Both halves are asserted here so neither
-    can drift alone."""
+    A spell_id is the SHA256 of the class's CODE, with neither the frame
+    nor anything from the bind call in it, so the same class in two
+    frames is one spell_id under any binding_name. One Book owns it: the
+    second Book is refused at its BIND, even before the first one is
+    conjured, and the first Book works on as if nothing had happened.
+
+    The other half was always the real point - one class PER FRAME, even
+    at one address, and `unique` is one instance per frame and the wall
+    holds. Both halves are asserted here so neither can drift alone.
+
+    History: this row first pinned the README claim that "two frames bind
+    the SAME class with zero collision", which EPIC-2026-08-02 S2 retired.
+    Until 0.2.8257 a binding_name per frame told them apart, and until
+    0.2.8327 the refusal came at the second conjure."""
     same_a = Spellbook(aetheric_frame="probe-same-a")
     same_b = Spellbook(aetheric_frame="probe-same-b")
     same_a.bind(spell=Payload, existence="unique", binding_name="tenant-a")
-    same_b.bind(spell=Payload, existence="unique", binding_name="tenant-b")
-    same_a.conjure()
-    with pytest.raises(RuntimeError, match="Conjure refused"):
-        same_b.conjure()
+    with pytest.raises(md.SpellIdCollisionError):
+        same_b.bind(spell=Payload, existence="unique", binding_name="tenant-b")
+    kept = same_a.conjure().meld("Payload", binding_name="tenant-a")
+    assert type(kept) is Payload
 
     book_a = Spellbook(aetheric_frame="probe-tenant-a")
     book_b = Spellbook(aetheric_frame="probe-tenant-b")
@@ -1078,18 +1081,20 @@ def test_probe_policy_accepts_both_the_enum_and_the_string():
     print("both forms pinned: enum and string are equally accepted")
 
 
-def test_probe_policies_value_is_an_int_not_the_mode_name():
-    """Lesson 16 FINDING: Policies uses auto(), so `.value` is an INT.
-    Anyone reaching for `.value` to build the string argument gets a
-    number. `.name` is the string form."""
-    assert {p.name for p in md.Policies} == {
-        "default", "whitelist_all", "block_all",
-        "inbound_only", "outbound_only",
-    }
-    for policy in md.Policies:
-        assert isinstance(policy.value, int)
-    assert md.Policies.block_all.name == "block_all"
-    print("auto() pinned: .value is int, .name is the mode string")
+def test_probe_policies_value_is_the_mode_name() -> None:
+    """Lesson 16, finding 3: `.value`, `.name` and the literal are one text.
+
+    Policies is a StrEnum since release 0.2.8300. Before that it was built
+    on auto(), `.value` was a number, and this row pinned the number. The
+    old numbers 1-5 are still read as the modes they stood for, so a value
+    that somebody kept does not change its meaning."""
+    modes = ("default", "whitelist_all", "block_all",
+             "inbound_only", "outbound_only")
+    assert {policy.name for policy in md.Policies} == set(modes)
+    for number, mode in enumerate(modes, start=1):
+        assert md.Policies[mode].value == mode
+        assert md.Policies(number) is md.Policies[mode]
+    print("StrEnum pinned: .value is the mode name, 1-5 are still read")
 
 
 def test_probe_lesser_conduits_cannot_hold_a_policy():
@@ -1104,18 +1109,18 @@ def test_probe_lesser_conduits_cannot_hold_a_policy():
 
 def test_probe_no_retroactive_lockdown_while_contracts_exist():
     """Lesson 16 refusal #3, and the one worth the lesson. Setting
-    block_all or whitelist_all WHILE CONTRACTS EXIST raises.
+    block_all WHILE CONTRACTS EXIST raises.
 
     Melder will not silently sever what you already granted, and it will
     not quietly leave the grants standing under a policy that says they
     should not exist. It refuses and makes you tear them down yourself -
     the never-substitute rule (08/13/14/17) applied to authority.
 
-    The directional modes stay available, because they do not invalidate
-    grants that already happened."""
+    whitelist_all and the directional modes stay available, because they do
+    not invalidate grants that already happened."""
     _, root = _dynamic_root("probe-ward-lock", "probe-lock-root")
 
-    # no contracts yet: the restrictive modes are fine
+    # no contracts yet: block_all is fine
     root.set_new_policy("block_all")
     root.set_new_policy("default")
 
@@ -1123,11 +1128,11 @@ def test_probe_no_retroactive_lockdown_while_contracts_exist():
         name="probe-lock-peer")
     assert root.link(peer) is True
 
-    for restrictive in ("block_all", "whitelist_all"):
-        with pytest.raises(RuntimeError, match="contracts"):
-            root.set_new_policy(restrictive)
+    with pytest.raises(RuntimeError, match="contracts"):
+        root.set_new_policy("block_all")
 
     # non-invalidating modes still allowed
+    root.set_new_policy("whitelist_all")
     root.set_new_policy("outbound_only")
     print("no-retroactive-lockdown pinned: refuses, never partially applies")
 

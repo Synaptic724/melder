@@ -108,9 +108,9 @@ class InjectedProviderWorld:
         """
         book = Spellbook(aetheric_frame=frame, configuration=SpellbookConfiguration(frame).with_defaults())
         book.configure_aether_frame(system_state="dynamic", disposal=None, disposal_method_names=None,
-                                    system_caching_enabled=caching)
+                                    system_caching_enabled=caching, system_cache_root_path=frame)
         if caching:
-            self._track_cache_folder(frame, clear_cache)
+            self._track_cache_folder(Aether().storage_folders.cache_folder / frame, clear_cache)
         if resident:
             book.bind(spell=ResidentService, existence="many")
         if bind_pair and bind_before_conjure:
@@ -120,12 +120,8 @@ class InjectedProviderWorld:
             self.bind_pair(root, service_existence)
         return root
 
-    def _track_cache_folder(self, frame: str, clear: bool) -> None:
-        """Resolve the frame's conjure cache folder, empty it when asked, and remember it for teardown."""
-        frame_configuration = Aether().get_frame(frame).frame_configuration
-        if frame_configuration is None:
-            raise RuntimeError(f"Frame {frame!r} has no posture to resolve its conjure cache folder from.")
-        folder = frame_configuration.resolve_conjure_cache_root_path() / frame
+    def _track_cache_folder(self, folder: Path, clear: bool) -> None:
+        """Empty the frame's own folder for build plans when asked, and remember it for teardown."""
         if clear:
             shutil.rmtree(folder, ignore_errors=True)
         self.cache_folders.append(folder)

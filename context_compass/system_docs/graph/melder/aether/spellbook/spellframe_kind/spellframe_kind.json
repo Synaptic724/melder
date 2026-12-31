@@ -38,11 +38,11 @@
    },
    "span_sha256": "d5ea5e19c9a5fa5b1cb7dbd391ed8c202f6dc34fa0c512a2bbd2960fc044fe56",
    "include": true,
-   "role": "The kind of spellframe a Spell was bound under: none (no frame), category (a string label), contract (a typing.Protocol the spell was checked against).",
+   "role": "The kind of spellframe a Spell was bound under: none (no frame), category (a string label), contract (a typing.Protocol, structurally checked for class and existing-object spells).",
    "responsibilities": [
     "names the three frame kinds Bind._classify_spellframe assigns; value == name so crystals carry the name",
-    "read by CompilerPhase3 to decide what an annotation may match: a category never provides, a contract's implementers do",
-    "recorded by SpellCrystal (spellframe_kind) and re-hydrated by RestoreEngine and GraftRunner"
+    "carried as Spell.spellframe_kind; Phase 3 does not read it, and matches a contract's implementers through Spell.implemented_protocols",
+    "recorded by SpellCrystal; RestoreEngine and GraftRunner read it to re-import a contract frame's Protocol"
    ],
    "owns_state": [],
    "phases": [
@@ -50,7 +50,7 @@
     "validation",
     "runtime"
    ],
-   "semantics_authored_against": "e8b362e0fe923235de394c8072f53e6017f0e6ae1ce877f6ac2aaf32f907921a"
+   "semantics_authored_against": "d5ea5e19c9a5fa5b1cb7dbd391ed8c202f6dc34fa0c512a2bbd2960fc044fe56"
   }
  },
  "edges_out": [],

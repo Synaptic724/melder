@@ -12,12 +12,12 @@
    "lineno": 1,
    "role": "Validator strategy module for precision codegen-profile configuration.",
    "responsibilities": [
-    "provides one validator-side profile strategy or helper surface"
+    "validate_profile_configuration() is FrameACLValidator's 'precision' codegen strategy: raises ValueError when the configuration's spell override ruleset allows local_create; the profile argument is ignored"
    ],
    "phases": [
-    "validation",
-    "runtime"
-   ]
+    "validation"
+   ],
+   "semantics_authored_against": ""
   }
  },
  "edges_out": [],
@@ -31,9 +31,9 @@
  "edges_authored": [
   {
    "from": "melder.nexus.acl.validator.profiles.codegen.precision_strategy",
-   "to": "melder.nexus.acl.configurations.profiles.codegen.frame_acl_codegen_profile.FrameACLCodegenProfile",
+   "to": "melder.nexus.acl.configurations.frame_acl_codegen_configuration.FrameACLCodegenConfiguration",
    "relation": "validates",
-   "why": "The precision codegen validator strategy validates precision codegen profile configuration.",
+   "why": "Checks the spell override ruleset of a codegen configuration whose profile names the 'precision' strategy.",
    "cardinality": "many_to_one",
    "phase": [
     "validation"

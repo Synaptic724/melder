@@ -183,7 +183,7 @@ class RequiredHolesStrategy(SpellValidationStrategy):
         Contract:
             - A parameter whose default is a SpellMap (2026-11-16, GitHub #329: a
               SpellMap that matches nothing waits as an unresolved input) is named
-              by that SpellMap as written (`UnresolvedInputError._spellmap_address_name`)
+              by that SpellMap as written (`UnresolvedInputError._address_name`)
               and the text asks for a spell at that address; `details["expected_type"]`
               is that rendering.
             - Any other parameter keeps the typed text: the expected type from its
@@ -205,7 +205,7 @@ class RequiredHolesStrategy(SpellValidationStrategy):
         """
         spell_map = self._spell_map_for(requirements, socket.param_name)
         if spell_map is not None:
-            expected_type = UnresolvedInputError._spellmap_address_name(spell_map)
+            expected_type = UnresolvedInputError._address_name(spell_map)
             message = (
                 f"Parameter {socket.param_name!r} on spell {spell.spell_name!r} asks for the spell its default "
                 f"{expected_type} names, but nothing is bound there. Supply it through a meld override (key "

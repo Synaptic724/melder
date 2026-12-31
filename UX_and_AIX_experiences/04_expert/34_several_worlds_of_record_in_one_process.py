@@ -11,8 +11,8 @@ GOAL: KEEP TWO SEPARATE WORLDS OF RECORD IN ONE PROCESS. Every lesson so
       throwaway you clear between experiments.
 
       BUT A PROFILE IS NOT A PRIVATE LEDGER, AND THIS IS THE THING TO GET
-      RIGHT. `create_checkpoint` snapshots ONE profile's window and
-      advances THAT profile's journal mark - the content is partitioned.
+      RIGHT. `create_checkpoint` snapshots the whole record of ONE
+      profile, and nothing of the others - the content is partitioned.
       `list_checkpoint_ids()` returns "all checkpoint ids in exact ledger
       creation order" for the PROCESS. Switching profiles does not give
       you a filtered view and does not hide anyone else's seals.
@@ -143,8 +143,8 @@ def main() -> None:
     print("  creation order` - one ledger for the process. Switching")
     print("  profiles does not hand you a private one.")
     print("  What the profile partitions is the CONTENT: create_checkpoint")
-    print("  snapshots ONE profile's twin window and advances THAT")
-    print("  profile's journal mark. Same shelf, different boxes.")
+    print("  snapshots the whole record of ONE profile, and nothing of")
+    print("  the others. Same shelf, different boxes.")
 
     # SWITCHING MOVES A POINTER AND NOTHING ELSE - including not moving
     # the ledger, which is why both ids are still listed below.

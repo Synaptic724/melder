@@ -891,12 +891,18 @@ def test_rejected_world_entry_restores_staged_ancestry() -> None:
     lineage - the corrected retry minted the candidate parentless.
     Corrected behavior: any pre-commit failure re-arms the stamp; the first
     SUCCESSFUL declaration consumes it.
+
+    Staging refuses a parent that isn't resident (0.2.8367, GitHub #402), so
+    the parent goes after it was staged: an older network is restored.
     """
     aether = _mock_aether(recording=True)
     root = MutationResearch(aether=aether)
     parent = "a" * 64
     candidate = "b" * 64
-    root.stage_ancestry([parent])  # parent not resident yet
+    before = root.research_set().snapshot_network()
+    root.record_world_entry(parent)
+    root.stage_ancestry([parent])
+    root.research_set().restore_network(before)
 
     with pytest.raises(ValueError, match="not resident"):
         root.record_world_entry(candidate)

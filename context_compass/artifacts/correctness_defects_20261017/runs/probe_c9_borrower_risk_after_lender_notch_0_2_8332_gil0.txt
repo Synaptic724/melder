@@ -1,0 +1,16 @@
+as_is: the borrower melds version 1: version 1
+as_is: before the notch - lender: tracks ['lineage'] | verdict for version 2: unknown | Book flag False
+as_is: before the notch - borrower: tracks ['lineage'] | verdict for version 2: unknown | Book flag False
+as_is: after the notch - the index's structural validity: valid
+as_is: after the notch - lender: tracks ['lineage', 'resolution'] | verdict for version 2: gated | Book flag True
+as_is: after the notch - borrower: tracks ['lineage'] | verdict for version 2: unknown | Book flag False
+as_is: the borrower's meld of version 2 raised RuntimeError: Cannot build CreationContext before spell_codegen_creation exists. Run analyzer -> processor -> planner -> codegen creation first.
+register_copy: the borrower melds version 1: version 1
+register_copy: before the notch - lender: tracks ['lineage'] | verdict for version 2: unknown | Book flag False
+register_copy: before the notch - borrower: tracks ['lineage'] | verdict for version 2: unknown | Book flag False
+register_copy: after the notch - the index's structural validity: valid
+register_copy: after the notch - lender: tracks ['lineage', 'resolution'] | verdict for version 2: gated | Book flag True
+register_copy: after the notch - borrower: tracks ['lineage'] | verdict for version 2: unknown | Book flag False
+register_copy: after registering the borrower's copy - borrower: tracks ['lineage', 'resolution'] | verdict for version 2: unknown | Book flag True
+register_copy: the borrower's meld of version 2 builds version 2
+register_copy: after it - borrower: tracks ['lineage'] | verdict for version 2: valid | Book flag False

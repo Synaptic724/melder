@@ -227,7 +227,8 @@ def cache_frame(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[str], _Fa
         configuration = Aether()._ensure_frame(frame_name).frame_configuration
         assert configuration is not None
         configuration.with_system_caching_enabled(True)
-        folder = (configuration.resolve_conjure_cache_root_path() / frame_name).resolve()
+        configuration.with_system_cache_root_path(frame_name)
+        folder = (Aether().storage_folders.cache_folder / frame_name).resolve()
         if folder.exists():
             shutil.rmtree(folder)
         folders.append(folder)

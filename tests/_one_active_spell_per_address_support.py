@@ -340,7 +340,9 @@ def address_shape(label: str) -> AddressShape:
             "S-protocol-homonym", ("greeter", "__default__"),
             {"first": (AlphaGreeter, Greeter), "second": (BetaGreeter, _TwinScope.Greeter),
              "third": (GammaGreeter, Greeter)},
-            {"spellframe": Greeter}, None,
+            # By the name: the two Protocols share the address, and a lookup by one Protocol object takes only what
+            # is bound under that one (GitHub #408).
+            {"spellframe": "Greeter"}, None,
         ),
         "N-scope": AddressShape(
             "N-scope", ("report", "__default__"),

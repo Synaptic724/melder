@@ -23,8 +23,8 @@ class FrameLinkContract(Cleanable):
     Contract:
         - Owns exactly one frame name.
         - Owns exactly one selected contract-name set for `view`, `command`,
-          and `codegen`, and that same-name selection always matches the
-          attached frame name.
+          and `codegen`: `default` in all three, until a Rift can choose its set
+          (D45, GitHub #427).
         - Does not own aggregate frame membership or default-frame selection.
         - Cleanup is idempotent and clears the owned per-frame contract state.
 
@@ -58,9 +58,10 @@ class FrameLinkContract(Cleanable):
     System Context:
         The storage layer allows the three families to hold DIVERGENT named
         contracts - same-name selection is convenience there, not law. The Rift
-        frame-link path deliberately does not use that freedom: it pins a fixed
-        same-name selection resolving view, command, and codegen to the attached
-        `frame_name`, materializing from `default` when absent.
+        frame-link path deliberately does not use that freedom: it pins one name
+        for view, command, and codegen, the frame's `default`. Until 0.2.8367 that
+        name was the attached `frame_name`, for a copy that the first attach made,
+        so a later change of `default` reached no room (GitHub #423).
         That restriction is what keeps attachment predictable. Allowing a Rift
         to mix families - view from one contract, command from another - would
         make its effective permissions a cross-product no operator could reason
@@ -110,14 +111,14 @@ class FrameLinkContract(Cleanable):
         super().__init__()
         if not rift_id:
             raise ValueError("rift_id cannot be empty.")
-        if not frame_name:
+        if not isinstance(frame_name, str) or not frame_name:
             raise ValueError("frame_name cannot be empty.")
         self._id: str = IDBuilder.create_id()
         self._lock: threading.RLock = threading.RLock()
         self._rift_id: str = rift_id
         self._frame_name: str = frame_name
         self._selected_contract_names: Dict[str, str] = (
-            self._build_selected_contract_names(frame_name)
+            self._build_selected_contract_names()
         )
         self._metadata: Dict[str, object] = dict(metadata) if metadata else {}
 
@@ -212,7 +213,7 @@ class FrameLinkContract(Cleanable):
         Return the selected view ACL contract name for this frame.
 
         Contract:
-            This same-name selection always matches the attached `frame_name`.
+            All three families share one name, `default` (see the class).
 
         Threading:
             Checks `_cleaned` before and again under `_lock`, as
@@ -281,22 +282,20 @@ class FrameLinkContract(Cleanable):
             )
 
     @staticmethod
-    def _build_selected_contract_names(frame_name: str) -> Dict[str, str]:
+    def _build_selected_contract_names() -> Dict[str, str]:
         """
-        Build the fixed same-name ACL contract selection for one frame.
+        Build the ACL contract selection that every room starts with.
 
-        Args:
-            frame_name:
-                Attached frame name whose same-name ACL contract should be used
-                across all three families.
+        Contract:
+            - Names the frame's set `default` in all three families: that is what
+              a Rift reads that names none (D45). A set of another name counts for
+              no room until a Rift can choose it (GitHub #427).
 
         Returns:
-            Dict[str, str]: Fixed family selection map for the frame.
+            Dict[str, str]: A new selection map, keyed by family.
         """
-        if not isinstance(frame_name, str) or not frame_name:
-            raise ValueError("frame_name must be a non-empty string.")
         return {
-            "view": frame_name,
-            "command": frame_name,
-            "codegen": frame_name,
+            "view": "default",
+            "command": "default",
+            "codegen": "default",
         }

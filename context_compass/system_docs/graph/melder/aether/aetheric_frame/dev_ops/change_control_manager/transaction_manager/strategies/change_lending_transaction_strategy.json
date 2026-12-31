@@ -1,0 +1,83 @@
+{
+ "schema_version": 1,
+ "source": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/change_lending_transaction_strategy.py",
+ "source_sha256": "1553843e01dc983d1d462113330c1c57e80d7abbc056176f7090a65c3dc702f2",
+ "generator": "tools/system_documents/python/extract_graph.py",
+ "nodes": {
+  "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.change_lending_transaction_strategy": {
+   "id": "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.change_lending_transaction_strategy",
+   "label": "change_lending_transaction_strategy",
+   "kind": "module",
+   "file": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/change_lending_transaction_strategy.py",
+   "lineno": 1,
+   "role": "Module holding ChangeLendingTransactionStrategy (0.2.8389, GitHub #569).",
+   "responsibilities": [
+    "defines ChangeLendingTransactionStrategy"
+   ],
+   "owns_state": [],
+   "phases": [
+    "init"
+   ],
+   "semantics_authored_against": ""
+  },
+  "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.change_lending_transaction_strategy.ChangeLendingTransactionStrategy": {
+   "id": "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.change_lending_transaction_strategy.ChangeLendingTransactionStrategy",
+   "label": "ChangeLendingTransactionStrategy",
+   "kind": "class",
+   "file": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/strategies/change_lending_transaction_strategy.py",
+   "lineno": 22,
+   "bases": [
+    "TransactionStrategy"
+   ],
+   "markers": [],
+   "public_methods": [
+    "build_start_plan",
+    "on_end",
+    "on_start"
+   ],
+   "shape": {
+    "method_count": 3,
+    "has_bases": true,
+    "trivial": false
+   },
+   "span_sha256": "6e188bac60488fb14c146678bf065030b8c9b1520005e0eda0f10133a1257168",
+   "role": "Resolver of one CHANGE_LENDING request: a lender blocks or whitelists what it lends.",
+   "responsibilities": [
+    "seals the lender and every linked conduit EXCLUSIVE and claims the spellbook INTENT",
+    "never reaches into the runtime"
+   ],
+   "owns_state": [],
+   "phases": [
+    "admission"
+   ],
+   "semantics_authored_against": "6e188bac60488fb14c146678bf065030b8c9b1520005e0eda0f10133a1257168"
+  }
+ },
+ "edges_out": [
+  {
+   "from": "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.change_lending_transaction_strategy.ChangeLendingTransactionStrategy",
+   "to_label": "TransactionStrategy",
+   "relation": "specializes",
+   "to": "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.transaction_strategy.TransactionStrategy"
+  }
+ ],
+ "edge_candidates": [],
+ "published_aliases": [],
+ "imports": {
+  "TYPE_CHECKING": "typing.TYPE_CHECKING",
+  "Dict": "typing.Dict",
+  "List": "typing.List",
+  "Set": "typing.Set",
+  "Tuple": "typing.Tuple",
+  "DevopsInformationRegistry": "melder.aether.aetheric_frame.dev_ops.devops_information_registry.DevopsInformationRegistry",
+  "TransactionStrategy": "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.transaction_strategy.TransactionStrategy",
+  "DevopsIdentity": "melder.aether.aetheric_frame.dev_ops.devops_identity.DevopsIdentity",
+  "ClaimMode": "melder.aether.aetheric_frame.dev_ops.change_control_manager.embargo_manager.embargo_manager.ClaimMode",
+  "ChangeControlTransactionManager": "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_manager.ChangeControlTransactionManager"
+ },
+ "collapse_candidate": {
+  "module": "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.change_lending_transaction_strategy",
+  "class": "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.change_lending_transaction_strategy.ChangeLendingTransactionStrategy",
+  "label": "ChangeLendingTransactionStrategy"
+ }
+}

@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, Any, ClassVar, Optional
+from typing import TYPE_CHECKING, Any, ClassVar, List, Optional, Set
 
 from melder.aether.conduit.spell_space.spell_space import SpellSpace
 from melder.utilities.general_base.abstract_elastic_pool import AbstractElasticPool
@@ -25,10 +25,16 @@ class SpellSpacePool(AbstractElasticPool[SpellSpace]):
         - Pool ownership is conduit-local in this slice.
         - Reused spellspaces stay attached to the configured conduit runtime.
         - Destruction uses the spellspace permanent cleanup lane.
+        - Remembers every space that it has made until that space is destroyed,
+          so that the conduit can end those that other threads still hold
+          (`spaces_in_use`, 0.2.8357, GitHub #474). A space is written down when
+          it's made, and not at each use, so entering and leaving one costs
+          nothing more.
 
     Threading:
         Concurrency is inherited from `AbstractElasticPool`; this subclass adds
-        no locking of its own.
+        no locking of its own. The set of spaces is only changed by single
+        `add`, `discard` and `clear` calls, and read through a copy.
 
     Lifecycle / Cleanup:
         Owned by one conduit and torn down with it. Recycling a spellspace is
@@ -70,6 +76,7 @@ class SpellSpacePool(AbstractElasticPool[SpellSpace]):
         "_owner_conduit_id",
         "_spellspace_registry",
         "_spellspace_stack_state",
+        "_made",
     ]
 
     def __init__(
@@ -115,6 +122,24 @@ class SpellSpacePool(AbstractElasticPool[SpellSpace]):
         self._spellspace_stack_state: SpellSpaceThreadState = (
             spellspace_stack_state
         )
+        # Every space that this pool has made and that isn't destroyed yet: idle ones and those in use.
+        self._made: Set[SpellSpace] = set()
+
+    def cleanup(self) -> None:
+        """
+        Destroy the idle spaces, and forget the others.
+
+        Contract:
+            - Idempotent, as the base pool's cleanup is.
+            - A space that a thread still holds takes itself apart when that
+              thread leaves it, and then asks the pool to forget it; so the empty
+              set stays as a documented post-cleanup field.
+
+        Returns:
+            None.
+        """
+        super().cleanup()
+        self._made.clear()
 
     def create_object(self, *args: Any, **kwargs: Any) -> SpellSpace:
         """
@@ -122,7 +147,8 @@ class SpellSpacePool(AbstractElasticPool[SpellSpace]):
 
         Contract:
             Pool factory hook: constructs a fresh `SpellSpace` wired to this
-            pool's owner conduit id, meld, creations, registry, and stack state.
+            pool's owner conduit id, meld, creations, registry, and stack state,
+            and remembers it until it is destroyed.
             Positional/keyword args are accepted for the pool-factory signature
             but not used.
 
@@ -135,7 +161,7 @@ class SpellSpacePool(AbstractElasticPool[SpellSpace]):
         Returns:
             SpellSpace: A newly constructed spellspace bound to this pool.
         """
-        return SpellSpace(
+        space = SpellSpace(
             owner_conduit_id=self._owner_conduit_id,
             conduit_meld=self._conduit_meld,
             owner_conduit_creations=self._owner_conduit_creations,
@@ -143,6 +169,36 @@ class SpellSpacePool(AbstractElasticPool[SpellSpace]):
             spellspace_pool=self,
             spellspace_stack_state=self._spellspace_stack_state,
         )
+        self._made.add(space)
+        return space
+
+    def spaces_in_use(self) -> List[SpellSpace]:
+        """
+        Return the spaces that somebody holds right now, whichever thread it is.
+
+        Purpose:
+            For the end of the conduit, which ends them too (GitHub #474).
+
+        Contract:
+            - Every space that this pool has made, is not idle, and is not destroyed.
+            - A copy: a space can be released or taken while the caller goes through it.
+
+        Returns:
+            List[SpellSpace]: Those spaces, in no particular order.
+        """
+        return [space for space in self._made.copy() if not space._released]
+
+    def forget(self, space: SpellSpace) -> None:
+        """
+        Forget a space that is being destroyed.
+
+        Args:
+            space: The space; one that the pool doesn't know is fine.
+
+        Returns:
+            None.
+        """
+        self._made.discard(space)
 
     def prepare_object(
             self,

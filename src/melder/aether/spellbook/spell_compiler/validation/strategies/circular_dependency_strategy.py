@@ -1,4 +1,4 @@
-from typing import Dict, List, Optional
+from typing import Dict, Iterator, List, Optional, Set, Tuple
 
 from typing import TYPE_CHECKING
 
@@ -10,6 +10,7 @@ from melder.aether.spellbook.spell_compiler.validation.strategies.spell_validati
 from melder.utilities.helpers.general_helpers import SpellInputUtils
 if TYPE_CHECKING:
     from melder.aether.spellbook.spell_compiler.validation.spell_validation_context import SpellValidationContext
+    from melder.utilities.synchronization.cancellation_event_signal import CancellationEvent
 
 
 class CircularDependencyStrategy(SpellValidationStrategy):
@@ -119,47 +120,9 @@ class CircularDependencyStrategy(SpellValidationStrategy):
         if root_id is None:
             root_id = context.spell.spell_id
 
-        visited: set[str] = set()
-        stack: set[str] = set()
-        cycle_path: List[str] = []
-        # Path nodes before the cycle starts: empty when the spell is in the
-        # cycle, otherwise the spell followed by any intermediates.
-        route: List[str] = []
-
-        def dfs(node_id: str, path: List[str]) -> None:
-            if node_id in stack:
-                # Found a cycle; extract the cycle segment from the path.
-                try:
-                    start_idx = path.index(node_id)
-                except ValueError:
-                    # Should not happen, but be defensive.
-                    start_idx = 0
-                cycle_path.extend(path[start_idx:])
-                route.extend(path[:start_idx])
-                return
-
-            if node_id in visited:
-                return
-
-            visited.add(node_id)
-            stack.add(node_id)
-
-            for dep_id in adjacency.get(node_id, []):
-                if cancel_event is not None and cancel_event.is_set:
-                    cancel_event.throw_if_set()
-
-                if dep_id not in adjacency:
-                    # Dangling dependency – another strategy will handle it.
-                    continue
-                path.append(dep_id)
-                dfs(dep_id, path)
-                path.pop()
-                if cycle_path:
-                    return
-
-            stack.remove(node_id)
-
-        dfs(root_id, [root_id])
+        # `route`: the path nodes before the cycle starts - empty when the spell is in the cycle, otherwise the
+        # spell followed by any intermediates.
+        cycle_path, route = self._find_cycle(root_id, adjacency, cancel_event)
 
         if cycle_path:
             # `cycle_path` already closes the loop ("A -> B -> A"): the node that
@@ -188,6 +151,65 @@ class CircularDependencyStrategy(SpellValidationStrategy):
                     details={"cycle": list(cycle_path)},
                 )
             )
+
+    @staticmethod
+    def _find_cycle(
+        root_id: str,
+        adjacency: Dict[str, List[str]],
+        cancel_event: Optional[CancellationEvent],
+    ) -> Tuple[List[str], List[str]]:
+        """
+        Find the first cycle that a depth-first walk from `root_id` meets.
+
+        Purpose:
+            Walk the dependency graph with a stack of its own, so a chain of any length is walked without
+            recursion (GitHub #574).
+
+        Contract:
+            - Visits dependencies depth first, in their order, each id once; the first edge back onto the current
+              path closes the cycle that is reported.
+            - Ids absent from `adjacency` (dangling) are skipped for `DanglingDependenciesStrategy`.
+            - Reads only; neither argument is changed.
+
+        Args:
+            root_id: The spell_id the walk starts at.
+            adjacency: spell_id to the spell_ids of its dependencies.
+            cancel_event: Checked before each edge, or None.
+
+        Returns:
+            Tuple[List[str], List[str]]: The cycle, closed ("A", "B", "A"), and the path from the root to where
+            it starts (empty when the root is in it). Both are empty when no cycle is reachable.
+
+        Raises:
+            OperationCancelledError: When `cancel_event` is set during the walk.
+        """
+        visited: Set[str] = {root_id}
+        path: List[str] = [root_id]
+        # `on_path` holds exactly the ids of `path`.
+        on_path: Set[str] = {root_id}
+        pending: List[Iterator[str]] = [iter(adjacency.get(root_id, []))]
+        while pending:
+            for dep_id in pending[-1]:
+                if cancel_event is not None and cancel_event.is_set:
+                    cancel_event.throw_if_set()
+
+                if dep_id not in adjacency:
+                    # Dangling dependency – another strategy will handle it.
+                    continue
+                if dep_id in on_path:
+                    # Found a cycle; extract the cycle segment from the path.
+                    start = path.index(dep_id)
+                    return path[start:] + [dep_id], path[:start]
+                if dep_id not in visited:
+                    visited.add(dep_id)
+                    on_path.add(dep_id)
+                    path.append(dep_id)
+                    pending.append(iter(adjacency.get(dep_id, [])))
+                    break
+            else:
+                pending.pop()
+                on_path.discard(path.pop())
+        return [], []
 
     @staticmethod
     def _cycle_message(

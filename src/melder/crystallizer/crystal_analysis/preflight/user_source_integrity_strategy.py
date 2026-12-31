@@ -13,15 +13,17 @@ class UserSourceIntegrityStrategy(PersistenceAnalysisStrategy):
 
     Purpose:
         Opt-in physical custody retains user source TEXT inside the
-        record; a corrupted/altered payload must never rebuild - the
-        same law as the synthetic integrity pass. This pass owns the
+        record; a damaged payload must never rebuild - the same law as the
+        synthetic integrity pass. The comparison catches damage, and a
+        change that left the fingerprint alone; an edit that changes both
+        passes, since a saved record is code, to be trusted like code. This pass owns the
         record's SELF-CONSISTENCY half only; disk-vs-seal comparison
         moved to SourceDriftStrategy (source_drift_preflight
         2026-07-12), which covers EVERY fingerprinted module regardless
         of retention.
 
     Contract:
-        - TAMPER (retained text vs its own recorded sha): "blocker" -
+        - MISMATCH (retained text vs its own recorded sha): "blocker" -
           executing unverified source is worse than not booting.
         - Scope: modules carried in user_module_sources (retention-on
           payloads); retention-off worlds have no rows here.

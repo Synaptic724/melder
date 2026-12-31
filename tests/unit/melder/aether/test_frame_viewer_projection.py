@@ -1480,15 +1480,16 @@ def test_view_frame_guardrails_and_missing_record_paths_work() -> None:
     view_frame = viewer.get_view_frame(frame_name="ops")
     descriptor = viewer._get_required_frame_descriptor("ops")
     descriptor._conduit_records_by_id.pop("ops-conduit")
-    with pytest.raises(ValueError, match="Missing ConduitRecord for compiled conduit id 'ops-conduit'."):
-        view_frame.list_targets(source_kind="conduit")
+    # A record that has gone is left out of the listing (GitHub #594).
+    assert "ops-conduit" not in {link.source_id for link in view_frame.list_targets(source_kind="conduit")}
 
     viewer = _build_viewer(("ops",))
     view_frame = viewer.get_view_frame(frame_name="ops")
     descriptor = viewer._get_required_frame_descriptor("ops")
     descriptor._spell_records_by_key.pop(("ops-spellbook", "ops-spell"))
-    with pytest.raises(ValueError, match="Missing SpellRecord for compiled spell key"):
-        view_frame.list_targets(source_kind="spell")
+    assert "ops-spellbook:ops-spell" not in {
+        link.source_id for link in view_frame.list_targets(source_kind="spell")
+    }
 
     assert ViewFrame._normalize_value(("a", Permissions.create)) == ("a", "create")
     assert ViewFrame._find_spell_record_key_by_source_id("ops-spellbook:ops-spell") == (

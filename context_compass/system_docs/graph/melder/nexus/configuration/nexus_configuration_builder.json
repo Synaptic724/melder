@@ -9,7 +9,15 @@
    "label": "nexus_configuration_builder",
    "kind": "module",
    "file": "src/melder/nexus/configuration/nexus_configuration_builder.py",
-   "lineno": 1
+   "lineno": 1,
+   "role": "Module defining NexusConfigurationBuilder, the one-shot builder for NexusConfiguration.",
+   "responsibilities": [
+    "NexusConfigurationBuilder is returned by Nexus.create_configuration_builder and exported by the melder package"
+   ],
+   "phases": [
+    "init"
+   ],
+   "semantics_authored_against": ""
   },
   "melder.nexus.configuration.nexus_configuration_builder.NexusConfigurationBuilder": {
    "id": "melder.nexus.configuration.nexus_configuration_builder.NexusConfigurationBuilder",
@@ -35,7 +43,25 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "1b516d700d03e22d2a567955ec0731f808a8ca5cae09301d783772d8ff26e43a"
+   "span_sha256": "1b516d700d03e22d2a567955ec0731f808a8ca5cae09301d783772d8ff26e43a",
+   "role": "One-shot builder that owns one NexusConfiguration until it hands it to the caller.",
+   "responsibilities": [
+    "starts from an empty NexusConfiguration; without with_defaults() the finalize() and activate() exits fail validation",
+    "mirrors only with_defaults and with_rift_creation_enabled; every other setting is made on the configuration that build() returns",
+    "build() hands off the still-mutable configuration, finalize() a frozen one, activate() a frozen and activated one; each consumes the builder",
+    "cleanup() cleans the configuration only while the builder still owns it",
+    "does not activate Nexus: the caller passes the configuration to Nexus.configure or Nexus.activate"
+   ],
+   "owns_state": [
+    "_id",
+    "_configuration"
+   ],
+   "phases": [
+    "init",
+    "runtime",
+    "cleanup"
+   ],
+   "semantics_authored_against": "1b516d700d03e22d2a567955ec0731f808a8ca5cae09301d783772d8ff26e43a"
   }
  },
  "edges_out": [
@@ -78,5 +104,19 @@
   "module": "melder.nexus.configuration.nexus_configuration_builder",
   "class": "melder.nexus.configuration.nexus_configuration_builder.NexusConfigurationBuilder",
   "label": "NexusConfigurationBuilder"
- }
+ },
+ "edges_authored": [
+  {
+   "from": "melder.nexus.configuration.nexus_configuration_builder.NexusConfigurationBuilder",
+   "to": "melder.nexus.configuration.nexus_configuration.NexusConfiguration",
+   "relation": "owns_lifecycle_of",
+   "cardinality": "one_to_one",
+   "phase": [
+    "init",
+    "runtime",
+    "cleanup"
+   ],
+   "why": "The builder constructs the configuration, cleans it if it was never handed off and gives it up at build(), finalize() or activate()."
+  }
+ ]
 }

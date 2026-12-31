@@ -661,6 +661,26 @@ class SpellBinder(Cleanable):
             self._permissions = permissions
         return self
 
+    def with_blocked_index(self) -> SpellBinder:
+        """
+        Block the pending registration's SpellIndex from lending as it is bound (#569).
+
+        Contract:
+            - Passes `block_index=True` to `Spellbook.bind(...)`: no link gets any version of the index until
+              `unblock_spell_index`.
+
+        Raises:
+            RuntimeError: If the binder has been cleaned or its Spellbook weak reference is dead.
+
+        Returns:
+            SpellBinder: This binder, for fluent chaining.
+        """
+        self.check_cleaned()
+        with self._lock:
+            self._require_spellbook()
+            self._kwargs["block_index"] = True
+        return self
+
     def under_spellframe(self, spellframe: Any) -> SpellBinder:
         """
         Stage a spellframe for the pending registration.

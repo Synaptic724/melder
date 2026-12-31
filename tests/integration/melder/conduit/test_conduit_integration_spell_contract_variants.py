@@ -8,6 +8,7 @@ from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spellbook import Spellbook
 from melder.utilities.custom_exceptions.meld_execution_error import MeldExecutionError
 from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
+from melder.utilities.custom_exceptions.unresolved_input_error import UnresolvedInputError
 from tests.mocks.spellbook.contract_classes import ContractConfigPrimary
 from tests.mocks.spellbook.contract_classes import ContractConsumerConfigPrimary
 from tests.mocks.spellbook.contract_classes import ContractConsumerDual
@@ -161,7 +162,7 @@ def test_spell_contract_string_frame_missing_provider_raises() -> None:
     conduit = spellbook.conjure(dynamic=True, name="local")
     try:
         assert conduit.validate_contracts_and_define() == {}
-        with pytest.raises(SpellbookValidationError, match="Spellbook validation failed"):
+        with pytest.raises(UnresolvedInputError, match="is left open by its SpellContract"):
             conduit.meld(spell_id=consumer_id)
     finally:
         conduit.cleanup()
@@ -426,7 +427,7 @@ def test_spell_contract_missing_provider_raises() -> None:
 
     conduit = spellbook.conjure(dynamic=True, name="root")
     try:
-        with pytest.raises(SpellbookValidationError, match="Spellbook validation failed"):
+        with pytest.raises(UnresolvedInputError, match="is left open by its SpellContract"):
             conduit.meld(spell_id=consumer_id)
     finally:
         conduit.cleanup()
@@ -515,6 +516,7 @@ def test_spell_contract_missing_dependency_does_not_gate_provider_state() -> Non
                 spell_id=service_id,
                 conduit=owner,
                 permissions="create",
+                link_dependencies=False,
             )
         assert borrower.validate_contracts_and_define()
 
@@ -656,9 +658,13 @@ def test_spell_contract_contract_removed_raises_without_provider() -> None:
 
         with borrower.transaction("link", conduits=[borrower, owner]):
             assert borrower.remove_spell_from_contract(spell_id=service_id, conduit=owner) is True
-        assert borrower.validate_contracts_and_define() == {}
+        # The link made with link() stays, empty, and still validates (GitHub #598).
+        assert list(borrower.validate_contracts_and_define().values()) == [True]
 
-        with pytest.raises(SpellbookValidationError, match="Spellbook validation failed"):
+        # What was built stays handed out (GitHub #604); a new one needs a provider.
+        assert borrower.meld(spell_id=consumer_id) is instance
+        borrower.purge(spell_id=consumer_id)
+        with pytest.raises(UnresolvedInputError, match="is left open by its SpellContract"):
             borrower.meld(spell_id=consumer_id)
     finally:
         borrower.cleanup()
@@ -810,9 +816,12 @@ def test_spell_contract_transfer_ownership_force_unshare_blocks_contract() -> No
         spells_by_conduit = borrower.get_spells_in_contract_by_conduit(owner.id)
         assert _inbound_spell_ids(spells_by_conduit) == []
 
+        # What was built stays handed out (GitHub #604); a new one finds no contract.
+        assert borrower.meld(spell_id=consumer_id) is instance
+        borrower.purge(spell_id=consumer_id)
         with pytest.raises(
-                SpellbookValidationError,
-                match="Spellbook validation failed",
+                UnresolvedInputError,
+                match="is left open by its SpellContract",
         ):
             borrower.meld(spell_id=consumer_id)
     finally:

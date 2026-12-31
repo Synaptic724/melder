@@ -379,6 +379,65 @@ class ResearchSet(Cleanable):
             "group" if isinstance(node, GroupedResearchNode) else "spell"
         )
 
+    def _refuse_unknown_parents(self, parent_spell_ids: List[str]) -> None:
+        """
+        Raise unless every parent is a spell version declared in this set.
+
+        Purpose:
+            Lets the root refuse a bad parent at the call that stages it
+            (0.2.8367, GitHub #402). Until then the parent was found out by the next
+            world entry, which was somebody else's bind.
+
+        Args:
+            parent_spell_ids:
+                The parents to look for.
+
+        Raises:
+            ValueError:
+                If one is unknown to this set, or names a composition.
+
+        Threading:
+            Takes the set's lock.
+        """
+        self.check_cleaned()
+        with self._lock:
+            self._refuse_unknown_parents_locked(parent_spell_ids)
+
+    def _refuse_unknown_parents_locked(self, parent_spell_ids: List[str]) -> None:
+        """
+        Raise unless every parent is a declared spell version (caller holds the lock).
+
+        Contract:
+            - The one rule for ancestry, for staging, `register_spell` and
+              `record_world_entry` alike.
+
+        Args:
+            parent_spell_ids:
+                The parents to look for.
+
+        Raises:
+            ValueError:
+                If one is unknown to this set, or names a composition (group)
+                identity instead of a spell version.
+        """
+        for parent_sha in parent_spell_ids:
+            parent_kind = self._resident_node_kind_locked(parent_sha)
+            if parent_kind is None:
+                raise ValueError(
+                    f"Parent identity '{parent_sha}' is not resident in "
+                    f"research set '{self._name}'; ancestry must "
+                    f"reference formally declared versions. Declare it "
+                    f"first, with record_world_entry(spell_id)."
+                )
+            if parent_kind != "spell":
+                raise ValueError(
+                    f"Parent identity '{parent_sha}' is a composition "
+                    f"(group) identity; spell ancestry must reference "
+                    f"declared spell versions only. Compositions are "
+                    f"informational and carry no source or custody "
+                    f"state to inherit."
+                )
+
     @staticmethod
     def _validate_campaign(campaign: Optional[str]) -> None:
         """
@@ -1298,22 +1357,7 @@ class ResearchSet(Cleanable):
                 lane if lane is not None else ResearchSet.DEFAULT_LANE_NAME,
             )
             parents = list(parent_spell_ids) if parent_spell_ids else []
-            for parent_sha in parents:
-                parent_kind = self._resident_node_kind_locked(parent_sha)
-                if parent_kind is None:
-                    raise ValueError(
-                        f"Parent identity '{parent_sha}' is not resident in "
-                        f"research set '{self._name}'; ancestry must "
-                        f"reference formally declared versions."
-                    )
-                if parent_kind != "spell":
-                    raise ValueError(
-                        f"Parent identity '{parent_sha}' is a composition "
-                        f"(group) identity; spell ancestry must reference "
-                        f"declared spell versions only. Compositions are "
-                        f"informational and carry no source or custody "
-                        f"state to inherit."
-                    )
+            self._refuse_unknown_parents_locked(parents)
             node = ResearchNode(
                 spell_id,
                 module_source_sha256=module_source_sha256,
@@ -1829,22 +1873,7 @@ class ResearchSet(Cleanable):
                 lane if lane is not None else ResearchSet.DEFAULT_LANE_NAME,
             )
             parents = list(parent_spell_ids) if parent_spell_ids else []
-            for parent_sha in parents:
-                parent_kind = self._resident_node_kind_locked(parent_sha)
-                if parent_kind is None:
-                    raise ValueError(
-                        f"Parent identity '{parent_sha}' is not resident in "
-                        f"research set '{self._name}'; ancestry must "
-                        f"reference formally declared versions."
-                    )
-                if parent_kind != "spell":
-                    raise ValueError(
-                        f"Parent identity '{parent_sha}' is a composition "
-                        f"(group) identity; spell ancestry must reference "
-                        f"declared spell versions only. Compositions are "
-                        f"informational and carry no source or custody "
-                        f"state to inherit."
-                    )
+            self._refuse_unknown_parents_locked(parents)
             node = ResearchNode(
                 spell_id,
                 module_source_sha256=module_source_sha256,
@@ -2122,6 +2151,9 @@ class ResearchSet(Cleanable):
             - `collapse=False` (default) folds the source's full line into
               the receiver; `collapse=True` moves only the tip, leaving the
               rest readable in the joined (terminal) source container.
+            - The default lane never joins another one: every world entry goes
+              into it, so once it was joined, each new bind failed, in every
+              Spellbook (0.2.8367, GitHub #402). `archive` refuses it as well.
             - Residence transfers with the moved records; the source is
               marked joined and accepts no further work.
             - FIRST mints the snapshot appends left pending, if any (#331), so
@@ -2149,8 +2181,8 @@ class ResearchSet(Cleanable):
 
         Raises:
             RuntimeError:
-                On self-join, non-open lanes, or unforced divergence (the
-                error names both tips).
+                On self-join, the default lane as the source, non-open lanes,
+                or unforced divergence (the error names both tips).
         """
         self.check_cleaned()
         self._validate_campaign(campaign)
@@ -2161,6 +2193,12 @@ class ResearchSet(Cleanable):
             if source.lane_id == target.lane_id:
                 raise RuntimeError(
                     f"Lane '{source.name}' cannot join into itself."
+                )
+            if source.name == ResearchSet.DEFAULT_LANE_NAME:
+                raise RuntimeError(
+                    "The default lane is the guaranteed world-entry record "
+                    f"and never joins another one. Join '{target.name}' into "
+                    "it instead."
                 )
             # Receiver custody (BUG-037): hold the receiver's own reentrant
             # lane lock across the ENTIRE commit (open-check through journal

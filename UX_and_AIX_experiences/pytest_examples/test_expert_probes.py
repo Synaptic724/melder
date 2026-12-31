@@ -307,7 +307,8 @@ def test_probe_residency_miss_is_none_not_an_exception():
 def test_probe_campaign_and_ancestry_are_explicit_at_both_ends():
     """Lesson 03 claim: campaigns and staged ancestry are set AND cleared
     explicitly. A half-built lineage stays visible as staged-but-
-    unrecorded rather than being silently attached to the next entry."""
+    unrecorded rather than being silently attached to the next entry.
+    A parent that nobody has recorded is refused, and nothing is staged."""
     research = _active_research()
     assert research.active_campaign is None
     research.set_active_campaign("probe-campaign")
@@ -315,6 +316,11 @@ def test_probe_campaign_and_ancestry_are_explicit_at_both_ends():
     research.clear_active_campaign()
     assert research.active_campaign is None
 
+    assert research.staged_ancestry is None
+    for parent in ("parent-a", "parent-b"):
+        research.record_world_entry(parent)
+    with pytest.raises(ValueError, match="nobody-recorded-me"):
+        research.stage_ancestry(["parent-a", "nobody-recorded-me"])
     assert research.staged_ancestry is None
     research.stage_ancestry(["parent-a", "parent-b"])
     assert research.staged_ancestry == ["parent-a", "parent-b"]
@@ -685,21 +691,24 @@ def test_probe_codegen_verbs_exist_only_on_the_codegen_room():
     print("codegen verbs pinned: present on one room kind only")
 
 
-def test_probe_codegen_requires_both_code_and_a_named_frame():
-    """Lesson 07 claim: neither `code` nor `frame_name` defaults.
-    Generated code has to land in a NAMED world - a codegen call that
-    guessed its target frame would be the worst possible bug, and the
-    signature is what prevents it."""
-    import inspect
+def test_probe_codegen_needs_code_and_never_guesses_a_frame() -> None:
+    """Lessons 12 and 13: `code` is required, and a target frame is never
+    guessed.
+
+    Since 0.2.8314 (GitHub #339) `frame_name` may be left out in a room
+    with exactly one attached frame; lesson 12 shows that. This room has
+    none, so the same call refuses with ValueError before anything is
+    validated or run. A codegen call that guessed its target frame would
+    be the worst possible bug. Until then the signature itself required
+    `frame_name`, and this row pinned that."""
     nexus = _enabled_nexus()
     commands = _room(nexus, "codegen", "probe-cg-sig").command_system
-    for verb in ("validate_codegen", "execute_codegen"):
-        parameters = inspect.signature(getattr(commands, verb)).parameters
-        assert parameters["code"].default is inspect.Parameter.empty, verb
-        assert parameters["frame_name"].default is inspect.Parameter.empty, verb
+    for verb in (commands.validate_codegen, commands.execute_codegen):
         with pytest.raises(TypeError):
-            getattr(commands, verb)()
-    print("codegen signatures pinned: code and frame_name both required")
+            verb()
+        with pytest.raises(ValueError, match="no default runtime frame"):
+            verb("result = 1\n")
+    print("codegen target pinned: code required, a frame never guessed")
 
 
 def test_probe_research_access_is_graduated_across_the_three_rooms():

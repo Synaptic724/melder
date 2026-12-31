@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_set.py",
- "source_sha256": "807a551300fe7b766353d14e8456edd170351b6d0a3a8d65001fab5ead55c5c1",
+ "source_sha256": "3675d51c941fd8c98fabb86e36084282ddddd6b96338e33717f479980e32424c",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.data_structures.weak_data_structures.weak_concurrent_set": {
@@ -26,7 +26,7 @@
    "label": "WeakConcurrentSet",
    "kind": "class",
    "file": "src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_set.py",
-   "lineno": 25,
+   "lineno": 26,
    "bases": [
     "Cleanable"
    ],
@@ -70,16 +70,19 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "bd2546b1823b5b4bfe8b2c499866411b212262f56c141572f4a6287dd893769e",
+   "span_sha256": "b142bac0ab7b5b48baa36b780157924b3965c53ad24f479bd6a9bde287a3f76b",
    "role": "Concurrent weak-reference set.",
    "responsibilities": [
-    "stores weakly referenced items in a set-like concurrent container"
+    "stores weakly referenced items in a set-like concurrent container",
+    "takes a node out of the set before firing it on every removal path - remove, discard, pop, clear, batch_update - so with auto_prune its own collect callback finds nothing to remove and no walk runs over a changing set (0.2.8345; until then clear() and batch_update() raised 'Set changed size during iteration')",
+    "finishes every method that fires nodes - its removals, every node it took out cleaned, its teardown done - before it raises the callbacks' failures as an ExceptionGroup (0.2.8345); a rebuild error after such a failure is raised in the same group",
+    "releases its lock in the collect callback through the one reference it read, so a collection racing cleanup leaves no lock held, and pop() cleans the node of a collected member it takes out (0.2.8345)"
    ],
    "phases": [
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "bd2546b1823b5b4bfe8b2c499866411b212262f56c141572f4a6287dd893769e"
+   "semantics_authored_against": "b142bac0ab7b5b48baa36b780157924b3965c53ad24f479bd6a9bde287a3f76b"
   }
  },
  "edges_out": [
@@ -120,6 +123,12 @@
    "to_label": "TypeError",
    "relation": "creates",
    "confidence": "candidate"
+  },
+  {
+   "from": "melder.utilities.data_structures.weak_data_structures.weak_concurrent_set.WeakConcurrentSet",
+   "to_label": "ExceptionGroup",
+   "relation": "creates",
+   "confidence": "candidate"
   }
  ],
  "published_aliases": [],
@@ -132,6 +141,7 @@
   "Generic": "typing.Generic",
   "Iterable": "typing.Iterable",
   "Iterator": "typing.Iterator",
+  "List": "typing.List",
   "Optional": "typing.Optional",
   "Set": "typing.Set",
   "TypeVar": "typing.TypeVar",

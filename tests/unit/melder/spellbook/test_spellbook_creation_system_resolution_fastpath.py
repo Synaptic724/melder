@@ -1,3 +1,4 @@
+import threading
 import types
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
@@ -896,6 +897,7 @@ def test_run_post_conjure_structural_phases_handles_empty_and_failure_cleanup(
     assert spellbook.check_cleaned_calls == 1
 
     failing_spell = types.SimpleNamespace(
+        _lock=threading.RLock(),
         run_structural_phases=lambda cancel_event=None: (_ for _ in ()).throw(
             RuntimeError("boom")
         ),
@@ -956,6 +958,7 @@ def test_run_post_conjure_structural_phases_logs_broken_spell_cleanup_fallbacks(
     )
 
     healthy_spell = types.SimpleNamespace(
+        _lock=threading.RLock(),
         run_structural_phases=lambda cancel_event=None: None,
     )
 
@@ -970,16 +973,11 @@ def test_run_post_conjure_structural_phases_logs_broken_spell_cleanup_fallbacks(
     assert len(spellbook._logger.error_calls) >= 2
 
 
-def test_collect_target_resolution_scope_uses_index_and_root_blueprint_fallbacks() -> None:
+def test_collect_target_resolution_scope_is_what_the_targets_own_blueprint_reaches() -> None:
+    """The scope is the target plus its blueprint's nodes, and the target is its only root."""
     target_spell = types.SimpleNamespace(
         _compiler_artifact=types.SimpleNamespace(
-            _spell_system_index_phase5=types.SimpleNamespace(
-                nodes={
-                    "spell-1": object(),
-                    "extra": object(),
-                },
-            ),
-            _entire_dag_blueprint_phase5=None,
+            _root_blueprint_phase5=types.SimpleNamespace(ordered_node_ids=["extra", "spell-1"]),
         ),
     )
 
@@ -994,17 +992,10 @@ def test_collect_target_resolution_scope_uses_index_and_root_blueprint_fallbacks
     assert scoped_root_ids == ("spell-1",)
 
 
-def test_collect_target_resolution_scope_uses_root_blueprint_keys_when_present() -> None:
+def test_collect_target_resolution_scope_without_a_blueprint_is_the_target_alone() -> None:
+    """An existing object has no blueprint, so its scope is itself."""
     target_spell = types.SimpleNamespace(
-        _compiler_artifact=types.SimpleNamespace(
-            _spell_system_index_phase5=types.SimpleNamespace(
-                nodes={"spell-1": object()},
-            ),
-            _entire_dag_blueprint_phase5={
-                "root-a": object(),
-                "root-b": object(),
-            },
-        ),
+        _compiler_artifact=types.SimpleNamespace(_root_blueprint_phase5=None),
     )
 
     scoped_spell_ids, scoped_root_ids = (
@@ -1015,7 +1006,7 @@ def test_collect_target_resolution_scope_uses_root_blueprint_keys_when_present()
     )
 
     assert scoped_spell_ids == {"spell-1"}
-    assert tuple(scoped_root_ids) == ("root-a", "root-b")
+    assert scoped_root_ids == ("spell-1",)
 
 
 def test_register_target_single_phase_builds_local_scope_unit() -> None:
@@ -1274,6 +1265,7 @@ def test_run_target_foundational_and_plan_resolution_phase_wrappers_register_exp
         monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     recorded_scheduler_runs = []
+    on_caller_runs = []
 
     def _fake_run_scheduler_with_phases(
             *,
@@ -1281,7 +1273,9 @@ def test_run_target_foundational_and_plan_resolution_phase_wrappers_register_exp
             phase_scheduler_cls: Any,
             context_name: str,
             register_phases: Callable[[Any], None],
+            on_caller: bool = False,
     ) -> Dict[str, Sequence[Any]]:
+        on_caller_runs.append(on_caller)
         scheduler = _SchedulerProbe()
         scheduler.cancel_event = "cancel"
         scheduler.create_unit_of_work = lambda **kwargs: kwargs
@@ -1323,6 +1317,8 @@ def test_run_target_foundational_and_plan_resolution_phase_wrappers_register_exp
         phase_scheduler_cls=object,
     )
 
+    # A target pass runs on the calling thread, not on the worker pool (GitHub #622).
+    assert on_caller_runs == [True, True]
     assert list(foundational.keys()) == [
         "root_blueprints_local",
         "system_validation_local",
@@ -1580,6 +1576,13 @@ def test_run_deferred_resolution_phases_for_target_spell_success_and_non_visibil
         )
 
 
+def _live_spell(spell_id: str) -> types.SimpleNamespace:
+    """Build a spell that can have a saved plan, with what the world stamp reads of it."""
+    return types.SimpleNamespace(
+        spell_id=spell_id, is_existing_creation=False, resolvable=True, binding_hash="b" * 64, profile=None,
+    )
+
+
 def test_build_conjure_cache_state_reports_disabled_path() -> None:
     """
     Verify disabled Spellbook cache posture returns the disabled cache path.
@@ -1589,7 +1592,7 @@ def test_build_conjure_cache_state_reports_disabled_path() -> None:
     """
     spellbook = types.SimpleNamespace(
         _spell_id_pool={
-            "spell-a": types.SimpleNamespace(is_existing_creation=False, resolvable=True, binding_hash="b" * 64),
+            "spell-a": _live_spell("spell-a"),
         },
         _system_caching_enabled_in_aether=lambda: False,
     )
@@ -1623,8 +1626,8 @@ def test_build_conjure_cache_state_reports_full_hit_path() -> None:
     )
     spellbook = types.SimpleNamespace(
         _spell_id_pool={
-            "spell-a": types.SimpleNamespace(is_existing_creation=False, resolvable=True, binding_hash="b" * 64),
-            "spell-b": types.SimpleNamespace(is_existing_creation=False, resolvable=True, binding_hash="b" * 64),
+            "spell-a": _live_spell("spell-a"),
+            "spell-b": _live_spell("spell-b"),
         },
         _system_caching_enabled_in_aether=lambda: True,
         _get_or_create_caching_system=lambda conduit_name=None: caching_system,
@@ -1665,8 +1668,8 @@ def test_build_conjure_cache_state_reports_mixed_path() -> None:
     )
     spellbook = types.SimpleNamespace(
         _spell_id_pool={
-            "spell-a": types.SimpleNamespace(is_existing_creation=False, resolvable=True, binding_hash="b" * 64),
-            "spell-b": types.SimpleNamespace(is_existing_creation=False, resolvable=True, binding_hash="b" * 64),
+            "spell-a": _live_spell("spell-a"),
+            "spell-b": _live_spell("spell-b"),
         },
         _system_caching_enabled_in_aether=lambda: True,
         _get_or_create_caching_system=lambda conduit_name=None: caching_system,
@@ -1704,8 +1707,8 @@ def test_build_conjure_cache_state_treats_stale_surplus_cache_as_full_hit() -> N
     )
     spellbook = types.SimpleNamespace(
         _spell_id_pool={
-            "spell-a": types.SimpleNamespace(is_existing_creation=False, resolvable=True, binding_hash="b" * 64),
-            "spell-b": types.SimpleNamespace(is_existing_creation=False, resolvable=True, binding_hash="b" * 64),
+            "spell-a": _live_spell("spell-a"),
+            "spell-b": _live_spell("spell-b"),
         },
         _system_caching_enabled_in_aether=lambda: True,
         _get_or_create_caching_system=lambda conduit_name=None: caching_system,

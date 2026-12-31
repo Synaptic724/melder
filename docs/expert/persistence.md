@@ -5,6 +5,9 @@ Prerequisites: [checkpoint entry points](../advanced/checkpoints.md) and
 information and source custody. A checkpoint is not a serialization of your live
 application objects or their arbitrary mutable state.
 
+Only a dynamic world is recorded. Your program builds an automatic one anew at every
+start, so a checkpoint doesn't hold it, and a load says "complete" and builds nothing.
+
 ## Setup order is part of the example
 
 For the recorded dynamic-world examples, activate custody and research first,
@@ -16,7 +19,7 @@ Activating a recorder afterward does not imply it observed earlier bindings.
 
 | Name | Partitions or identifies |
 | --- | --- |
-| Persistence profile | The content window receiving recorded emissions |
+| Persistence profile | The content window receiving recorded emissions, and the folder that its checkpoints are saved in |
 | Checkpoint ID | A particular checkpoint in ledger creation order |
 | Research set | An independent body of declared version history and residency |
 | Aetheric frame | A live runtime world |

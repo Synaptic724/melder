@@ -8,11 +8,12 @@ GOAL: ONE CODEGEN ROOM, SEVERAL WORLDS. Expert 11 attached a rift to a
 
       THIS IS WHERE `frame_name` STOPS BEING A NUISANCE
 
-      In 12 it looked like ceremony - one room, one frame, why type it.
-      Here the room can reach three worlds that hold DIFFERENT bindings,
-      and `execute_codegen(code, frame_name=...)` is the only thing
-      deciding which one the code lands in. A default would not be a
-      convenience, it would be a coin flip with side effects.
+      In 12 you could leave it out - one room, one frame, nothing to
+      choose. Here the room can reach several worlds that hold DIFFERENT
+      bindings, and `execute_codegen(code, frame_name=...)` is the only
+      thing deciding which one the code lands in. A default would not be
+      a convenience, it would be a coin flip with side effects. So this
+      room has none: without `frame_name` the call raises ValueError.
 
       ATTACHMENT IS PER FRAME AND EACH ONE IS ITS OWN DECISION
         rift.create_frame_link("billing")
@@ -58,9 +59,10 @@ SURFACE EXERCISED: several postured frames, the Nexus target-frame policy
                    links, validate_codegen / execute_codegen once PER
                    FRAME through the one room, and the accessible-frames
                    enumeration
-VERIFY: went RED 2026-08-03 and was fixed the same day; awaiting
-        re-run. See the header note for what the failure taught. The
-        SURFACE line was corrected 2026-08-05; executable code unchanged.
+VERIFY: RUN GREEN 2026-12-28 in the lesson harness at 0.2.8353, with the
+        refusal without frame_name added (GitHub #505). It went RED
+        2026-08-03 and was fixed the same day; see the header note for
+        what the failure taught. The SURFACE line was corrected 2026-08-05.
 """
 import melder as md
 
@@ -178,7 +180,15 @@ def main() -> None:
     print()
     print("executed into 'billing' ->", type(outcome).__name__)
     print("  the same call with frame_name='catalog' lands somewhere else")
-    print("  entirely - which is why there is no default")
+    print("  entirely - which is why this room has no default")
+
+    # LEAVE IT OUT AND THE ROOM REFUSES. With one attached world (expert 12)
+    # the code could only land there. With two, melder does not pick for you.
+    try:
+        commands.execute_codegen("result = 1\n")
+        raise AssertionError("two attached worlds must not have a default")
+    except ValueError as error:
+        print("without frame_name ->", error)
 
     # THE WALL HOLDS. Each frame still owns its own bindings; one observer
     # seeing both worlds did not merge them. Note we meld through the

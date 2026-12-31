@@ -1,8 +1,11 @@
+import inspect
 import threading
+import weakref
 from types import TracebackType
-from typing import TYPE_CHECKING, Any, Optional, Dict, Tuple, ClassVar
+from typing import TYPE_CHECKING, Any, Optional, Dict, Tuple, ClassVar, List, Union
 
 # Melder Imports
+from melder.aether.conduit.conduit_ward.permissions.lending_rule import LendingRule
 from melder.aether.spellbook.spellframe_kind.spellframe_kind import SpellframeKind
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.helpers.general_helpers import SpellInputUtils
@@ -48,6 +51,13 @@ class SpellIndex(Cleanable):
           (`bind_inactive`) or moved into it (`add_to_spell_index`). So an
           index's address never moves, a notch only changes which version
           serves it, and a renamed class or a new binding name is a new spell.
+        - THE INDEX REMEMBERS THE CLASSES IT HAS SERVED (GitHub #408, D53):
+          every version that joins adds its class and the Protocol it is bound
+          under (`remember_classes_of`), and nothing is forgotten while the
+          index lives. A class annotation, and a lookup by class, take a spell
+          of this index only for one of those classes, so another class of the
+          same name never arrives in its place, while a new version keeps the
+          consumers of the old ones.
 
     Threading:
         The selected-spell pointer is updated under lock, so a repoint is safe
@@ -94,6 +104,8 @@ class SpellIndex(Cleanable):
         "_spells_in_index",    # Set of all member spell ids in this index.
         "_binding_signature",  # (kind, frame_key, binding_key) of the first version's binding, or None.
         "_binding_text",       # That binding as a sentence for refusals, or None.
+        "_served_classes",     # Identity to name of each class its versions answer for (`remember_classes_of`).
+        "_lending_rule",       # What the owner says about lending this index: None, blocked or whitelisted (#569).
     )
 
     def __init__(
@@ -151,6 +163,11 @@ class SpellIndex(Cleanable):
         # the index is bound the same way (`check_admits`). Write-once.
         self._binding_signature: Optional[Tuple[str, str, str]] = binding_signature
         self._binding_text: Optional[str] = binding_text
+        # What the versions of this index answer for, each identity with the class's lowercased name: owned here,
+        # grown by `remember_classes_of`, never shrunk.
+        self._served_classes: Dict[Union[Tuple[str, str], weakref.ReferenceType[type]], str] = {}
+        # What the owner says about lending every version of this index; a version's own rule beats it (#569, D94).
+        self._lending_rule: Optional[LendingRule] = None
 
     @classmethod
     def for_binding(
@@ -312,7 +329,11 @@ class SpellIndex(Cleanable):
             self._cleaned = True
             self._spells_in_index.clear()
             del self._spells_in_index
+            self._served_classes.clear()
+            del self._served_classes
             del self._selected_spell_id
+            # Kept as None rather than deleted: the lending gate may read it of an index that has just ended.
+            self._lending_rule = None
 
     # ------------------------------------------------------------
     # Core API
@@ -566,6 +587,182 @@ class SpellIndex(Cleanable):
             if self._cleaned:
                 return False
             return self._selected_spell_id == spell_id
+
+    def remember_classes_of(self, bound: object, protocols: Tuple[type, ...]) -> None:
+        """
+        Remember the classes that a version of this index answers for.
+
+        Purpose:
+            A class annotation takes the class that it names, or another version from the same index (GitHub #408,
+            D53). The index keeps that memory, so it still answers for a class after the version that had it was
+            cleaned up.
+
+        Contract:
+            - Remembers the bound class, or a supplied object's class, and the Protocol the version is bound under.
+              A function or a lambda answers for no class that an annotation names.
+            - Run wherever a version joins an index: Bind, `add_to_spell_index` (which `bind_inactive` goes
+              through) and `remove_from_spell_index`.
+            - Set semantics; nothing is forgotten while the index lives.
+
+        Args:
+            bound (object): What the joining version binds: a class, a supplied object or a function.
+            protocols (Tuple[type, ...]): The Protocols it is bound under (`Spell.implemented_protocols`).
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: If the object has been cleaned.
+
+        Threading:
+            Updates under `self._lock`.
+        """
+        if inspect.isclass(bound):
+            classes: List[type] = [bound]
+        elif inspect.isroutine(bound):
+            classes = []
+        else:
+            classes = [type(bound)]
+        classes.extend(protocols)
+        self.check_cleaned()
+        with self._lock:
+            self._served_classes.update(
+                (self._class_identity(served), SpellInputUtils.normalize_frame_key(served.__name__))
+                for served in classes
+            )
+
+    @staticmethod
+    def _class_identity(served: type) -> Union[Tuple[str, str], weakref.ReferenceType[type]]:
+        """
+        Return what a class is remembered by.
+
+        Contract:
+            - `(module, qualified name)`, so an edited class bound again is still that class.
+            - A class made inside a function ("<locals>" in its qualified name) is the class itself, held weakly:
+              two made by one function share both.
+
+        Args:
+            served (type): The class.
+
+        Returns:
+            Union[Tuple[str, str], weakref.ReferenceType[type]]: The identity.
+        """
+        if "<locals>" in served.__qualname__:
+            return weakref.ref(served)
+        return served.__module__, served.__qualname__
+
+    def _has_served_unless_cleaned(self, asked: type) -> bool:
+        """
+        Internal
+
+        Return whether a version of this index is, or is bound under, `asked`, answering False once cleaned.
+
+        Contract:
+            - Reads what `remember_classes_of` keeps, so a version that was cleaned up still counts.
+            - For walks over indexes the caller neither owns nor locks, as `_has_spell_unless_cleaned`.
+
+        Args:
+            asked (type): The class an annotation names or a lookup passes.
+
+        Returns:
+            bool: True when this index has served `asked`.
+
+        Threading:
+            Reads under `self._lock`.
+        """
+        identity = self._class_identity(asked)
+        with self._lock:
+            if self._cleaned:
+                return False
+            return identity in self._served_classes
+
+    def _namesakes_unless_cleaned(self, name: str) -> Tuple[str, ...]:
+        """
+        Internal
+
+        Return the served classes called `name`, capital letters aside, as "module.qualname"; empty once cleaned.
+
+        Purpose:
+            Tells a stranger of the same name apart from a differently named class that a string frame spells like
+            the one asked for, which a lookup by class still reaches, and names the stranger in an error.
+
+        Args:
+            name (str): A class name.
+
+        Returns:
+            Tuple[str, ...]: The matching classes in order; empty when none, or once cleaned.
+
+        Threading:
+            Reads under `self._lock`.
+        """
+        wanted = SpellInputUtils.normalize_frame_key(name)
+        found: List[str] = []
+        with self._lock:
+            if self._cleaned:
+                return ()
+            for identity, served_name in self._served_classes.items():
+                if served_name != wanted:
+                    continue
+                if isinstance(identity, tuple):
+                    module, qualified = identity
+                else:
+                    served = identity()
+                    if served is None:
+                        continue
+                    module, qualified = served.__module__, served.__qualname__
+                found.append(f"{module}.{qualified}")
+        return tuple(sorted(found))
+
+    def _served_classes_for_record(self) -> List[List[str]]:
+        """
+        Internal
+
+        Return the classes this index has served that a loaded world can name, for its record (GitHub #408).
+
+        Contract:
+            - One `[module, qualified name, lowercased name]` row per class remembered by name, sorted.
+            - A class made inside a function has no row: a loaded world can't find it again.
+
+        Returns:
+            List[List[str]]: The rows; empty once cleaned.
+
+        Threading:
+            Reads under `self._lock`.
+        """
+        with self._lock:
+            if self._cleaned:
+                return []
+            return sorted(
+                [identity[0], identity[1], name]
+                for identity, name in self._served_classes.items() if isinstance(identity, tuple)
+            )
+
+    def _remember_recorded_classes(self, rows: List[List[str]]) -> None:
+        """
+        Internal
+
+        Remember the classes a record holds for this index, the ones a removed version had among them (GitHub #408).
+
+        Contract:
+            - Takes the rows of `_served_classes_for_record`; a record that predates them gives none.
+            - Set semantics, as `remember_classes_of`.
+
+        Args:
+            rows (List[List[str]]): `[module, qualified name, lowercased name]` rows.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: If the object has been cleaned.
+
+        Threading:
+            Updates under `self._lock`.
+        """
+        self.check_cleaned()
+        with self._lock:
+            for module, qualified, name in rows:
+                self._served_classes[(module, qualified)] = name
 
     def is_empty(self) -> bool:
         """

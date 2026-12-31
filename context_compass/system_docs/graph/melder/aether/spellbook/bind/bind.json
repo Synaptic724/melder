@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/bind/bind.py",
- "source_sha256": "608777d73d4f746db3400b889fa438aae3162460132d9614d4d64c06a5fc5d12",
+ "source_sha256": "7cdacba286031ed4dc5972230480033c6c5bb25da1ba422809b21fba996f862f",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.bind.bind": {
@@ -19,7 +19,7 @@
    "label": "Bind",
    "kind": "class",
    "file": "src/melder/aether/spellbook/bind/bind.py",
-   "lineno": 129,
+   "lineno": 130,
    "bases": [
     "Cleanable"
    ],
@@ -31,16 +31,17 @@
     "cleanup",
     "clear_hooks",
     "execute_post_hooks",
+    "forget_code_memory",
     "get_hook_names",
     "spell_id_for",
     "spell_id_inspector"
    ],
    "shape": {
-    "method_count": 28,
+    "method_count": 29,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "e9a4170cfdfd239e28333f782bdabae6cd6363e45ba9e906dbaaeafdaa3135f1",
+   "span_sha256": "8da2ee2c3243cec4a1a864ab16baacf40aa0e75108d991f6739f0c9ecd4a77c5",
    "role": "Spell registration gateway for one Spellbook.",
    "responsibilities": [
     "examines binding targets into canonical binding profiles",
@@ -49,18 +50,19 @@
     "admits Protocol definitions only with resolvable=False without relaxing other binding rules",
     "resolves ordered disposal once at bind; book names own overlaps and priority selects front or back placement",
     "matches requested inherited disposal through first-definition MRO namespaces without invoking descriptors or expanding the shallow profile",
-    "checks direct public Protocol members on classes and actual supplied objects before Spell creation",
+    "checks the public members of a Protocol and its parents (0.2.8363, GitHub #461) on classes and actual supplied objects before Spell creation",
     "creates canonical Spell records for Spellbook registration",
     "captures immutable configuration seeds once and owns subsequent Book-local registration hook changes",
     "retains one callback tuple per bind and dispatches original-reference pre checks, actual-Spell activation and captured post notifications",
     "runs application callbacks outside the construction lock and preserves phase, callback identity and cause on failure",
     "retires unpublished failed Spell and index allocations locally without disposing supplied application objects",
     "classifies the spellframe before the structural check (_classify_spellframe): None -> SpellframeKind.none, str -> category, a typing.Protocol -> contract with the Protocol recorded; any other class or object is refused with a TypeError naming the two valid forms (0.2.8222, Breaking)",
-    "validates binding policy and spellframe semantics, running the direct-public-member Protocol check only for a contract frame",
+    "validates binding policy and spellframe semantics, running the public-member Protocol check only for a contract frame",
     "hands the Spell its spellframe_kind and implemented_protocols; the spell_id does not read the kind, a binding-manifest field",
     "validates and normalizes a managed binding's nine options once (_normalize_managed_options: classes only, the mode defaulting to elastic, the limit, the queue-only timeout, callable reset names and - since 0.2.8322 (#351), through _normalize_elastic_retention after the limit - the elastic pool's five retention settings: elastic only, ints within their ranges (the baseline 0 to the limit, the stretch >= 0, the decay percent 0 to 100), the settle time finite and >= 0 and the decay interval finite and > 0, both stored as floats, a bool refused; every refusal before a Spell or index exists) and hands the normalized values to the Spell as its settings, binding-manifest fields (0.2.8242, 0.2.8258); the spell_id never reads them (0.2.8254, and since 0.2.8257 nothing from the bind call does)",
     "mints every SpellIndex with SpellIndex.for_binding from the new spell's spellframe, name and binding name, so the index keeps that binding and admits only versions bound the same way (2026-10-25)",
-    "gives a target's spell_id from its own memoized SpellCodeDigest under its lock (spell_id_for) - the id spell_id_inspector and _bind_logic give - so Spellbook.ensure_bound's check leaves the code digests in the memo for the bind that may follow (#358, 0.2.8325)"
+    "gives a target's spell_id from its own memoized SpellCodeDigest under its lock (spell_id_for) - the id spell_id_inspector and _bind_logic give - so Spellbook.ensure_bound's check leaves the code digests in the memo for the bind that may follow (#358, 0.2.8325)",
+    "clears the code memory of its digest (forget_code_memory, 0.2.8374, GitHub #409)"
    ],
    "owns_state": [
     "_spellbook",
@@ -73,7 +75,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "e9a4170cfdfd239e28333f782bdabae6cd6363e45ba9e906dbaaeafdaa3135f1"
+   "semantics_authored_against": "8da2ee2c3243cec4a1a864ab16baacf40aa0e75108d991f6739f0c9ecd4a77c5"
   }
  },
  "edges_out": [
@@ -111,13 +113,13 @@
   },
   {
    "from": "melder.aether.spellbook.bind.bind.Bind",
-   "to_label": "Spell",
+   "to_label": "ValueError",
    "relation": "creates",
    "confidence": "candidate"
   },
   {
    "from": "melder.aether.spellbook.bind.bind.Bind",
-   "to_label": "ValueError",
+   "to_label": "Spell",
    "relation": "creates",
    "confidence": "candidate"
   },
@@ -162,6 +164,7 @@
   "CallableBindingProfile": "melder.aether.spellbook.spell_compiler.spell_examiner.profiles.binding_profile.CallableBindingProfile",
   "InstanceBindingProfile": "melder.aether.spellbook.spell_compiler.spell_examiner.profiles.binding_profile.InstanceBindingProfile",
   "OtherBindingProfile": "melder.aether.spellbook.spell_compiler.spell_examiner.profiles.binding_profile.OtherBindingProfile",
+  "InstalledPackages": "melder.aether.spellbook.bind.installed_packages.InstalledPackages",
   "SpellCodeDigest": "melder.aether.spellbook.bind.spell_code_digest.SpellCodeDigest",
   "Spellbook": "melder.aether.spellbook.spellbook.Spellbook",
   "SpellBindingProfile": "melder.aether.spellbook.spell_compiler.spell_examiner.profiles.binding_profile.SpellBindingProfile"

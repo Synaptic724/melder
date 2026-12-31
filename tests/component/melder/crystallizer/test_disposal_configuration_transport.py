@@ -1,6 +1,7 @@
 """Disposal configuration survives real twin/profile/checkpoint serialization and sealed reload."""
 
 import json
+from copy import deepcopy
 from typing import ClassVar, Optional
 
 import pytest
@@ -71,7 +72,8 @@ def test_disposal_configuration_survives_checkpoint_reload(
             origin_dynamic=True,
         )
         assert recorder.emission_count == 1
-        payloads, journal, sequence_range = recorder.profile.capture_segment_since(0)
+        # A copy, because the profile hands out the same payload again.
+        payloads = deepcopy(recorder.profile.capture_whole())
         emitted = payloads["spellbook"]["recorded-book"]["configuration_payload"]
         assert emitted["disposal_method_names"] == ["shutdown", "flush", "close"]
         assert emitted["enforce_priority_disposal_methods"] is (priority is True)
@@ -83,9 +85,7 @@ def test_disposal_configuration_survives_checkpoint_reload(
             profile_name="disposal-transport",
             checkpoint_number=1,
             description="ordered disposal configuration",
-            journal_segment=journal,
             captured_payloads=payloads,
-            sequence_range=sequence_range,
         )
         cached_item = json.loads(json.dumps(checkpoint.to_cached_item(), sort_keys=True))
         checkpoint.cleanup()

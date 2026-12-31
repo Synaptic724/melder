@@ -114,6 +114,7 @@ def test_bind_forwards_to_spellbook_for_normal_conduit(
         binding_name="main",
         profile="general",
         resolvable=True,
+        block_index=False,
         managed_spell_mode=None,
         managed_spell_limit=None,
         managed_spell_timeout_seconds=None,

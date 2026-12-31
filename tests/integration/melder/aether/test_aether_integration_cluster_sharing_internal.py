@@ -69,9 +69,9 @@ def _make_configuration(
 def test_aether_share_new_spell_to_clusters_registers_shared_spell() -> None:
     """
     Purpose:
-        Validate _share_new_spell_to_clusters registers new shareables.
+        Validate that a cluster spell bound after the join is registered at once (GitHub #619).
     Contract:
-        - Shareable spell is added to the cluster shared registry.
+        - Shareable spell is added to the cluster shared registry when it is bound, and a refresh keeps it.
     Returns:
         None.
     Raises:
@@ -106,7 +106,7 @@ def test_aether_share_new_spell_to_clusters_registers_shared_spell() -> None:
             spell for idx, spell in spellbook._spells.items() if idx.selected_spell_id == shareable_id
         )
         cluster = cloud._get_cluster("cluster-a")
-        assert shareable_spell.spell_index not in cluster.get_shared_spells().get(conduit.id, set())
+        assert shareable_spell.spell_index in cluster.get_shared_spells().get(conduit.id, set())
 
         cloud.refresh_cluster_shares_for_conduit(conduit)
 
@@ -166,12 +166,13 @@ def test_aether_share_new_spell_to_clusters_ignores_non_shareable() -> None:
         spellbook.cleanup()
 
 
-def test_aether_refresh_cluster_shares_for_conduit_picks_up_new_shareables() -> None:
+def test_aether_refresh_cluster_shares_for_conduit_lists_a_shareable_again() -> None:
     """
     Purpose:
-        Validate refresh_cluster_shares adds newly bound shareables.
+        Validate refresh_cluster_shares lists a shareable that is off the list.
     Contract:
-        - New shareable spell indexes appear in the shared registry after refresh.
+        - Shareables bound after the join are listed at once (GitHub #619).
+        - One taken off the list appears in the shared registry again after a refresh.
     Returns:
         None.
     Raises:
@@ -214,7 +215,8 @@ def test_aether_refresh_cluster_shares_for_conduit_picks_up_new_shareables() -> 
             idx for idx in spellbook._spells.keys() if idx.selected_spell_id == logger_id
         )
         cluster = cloud._get_cluster("cluster-a")
-        assert cluster.get_shared_spells().get(conduit.id, set()) == set()
+        assert cluster.get_shared_spells().get(conduit.id, set()) == {config_index, logger_index}
+        cluster.remove_shared_spell(conduit.id, logger_index)
 
         cloud.refresh_cluster_shares_for_conduit(conduit)
 

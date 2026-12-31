@@ -1,0 +1,66 @@
+python 3.14.7 | GIL enabled: False
+AMBIGUOUS / today
+    conjure: SpellbookValidationError: Spellbook validation failed. Broken spells: TimedGreeter. | names ['TimedGreeter']
+AMBIGUOUS / keep
+    structural run found broken: ['TimedGreeter']
+      Phase-4 errors of TimedGreeter: None
+    plan group (8-11) ran for: SKIPPED
+    diagnostic: ERROR broken_spell_in_dag spell=TimedGreeter root=UsesTimed
+    diagnostic: ERROR root_not_viable spell=None root=UsesTimed
+    _enforce_conduit_resolution_valid would raise: SpellbookValidationError naming ['TimedGreeter']
+    verdicts (structural, conduit): Engine=(valid,invalid) Car=(valid,invalid) UtcClock=(valid,invalid) LocalClock=(valid,invalid) TimedGreeter=(invalid,invalid) UsesTimed=(valid,invalid)
+    Book validation flag: True
+    meld Engine: built Engine
+    meld Car: SpellbookValidationError: Spellbook validation failed. Broken spells: Car. | names ['Car']
+    meld UtcClock: SpellbookValidationError: Spellbook validation failed. Broken spells: UtcClock. | names ['UtcClock']
+    meld LocalClock: SpellbookValidationError: Spellbook validation failed. Broken spells: LocalClock. | names ['LocalClock']
+    meld TimedGreeter: SpellbookValidationError: Spellbook validation failed. Broken spells: TimedGreeter. | names ['TimedGreeter']
+    meld UsesTimed: SpellbookValidationError: Spellbook validation failed. Broken spells: UsesTimed. | names ['UsesTimed']
+AMBIGUOUS / leave
+    structural run found broken: ['TimedGreeter']
+      Phase-4 errors of TimedGreeter: None
+    left out of Phases 5-11: ['TimedGreeter', 'UsesTimed']
+    plan group (8-11) ran for: ['Car', 'Engine', 'LocalClock', 'UtcClock']
+    _enforce_conduit_resolution_valid would raise: nothing
+    verdicts (structural, conduit): Engine=(valid,valid) Car=(valid,valid) UtcClock=(valid,valid) LocalClock=(valid,valid) TimedGreeter=(invalid,unknown) UsesTimed=(valid,unknown)
+    Book validation flag: True
+    meld Engine: built Engine
+    meld Car: built Car
+    meld UtcClock: built UtcClock
+    meld LocalClock: built LocalClock
+    meld TimedGreeter: SpellbookValidationError: Spellbook validation failed. Broken spells: TimedGreeter. | names ['TimedGreeter']
+    meld UsesTimed: SpellbookValidationError: Spellbook validation failed. The dependency graph has errors. | names ['UsesTimed']
+    after cleanup_spell(LocalClock):
+    verdicts (structural, conduit): Engine=(valid,valid) Car=(valid,valid) UtcClock=(valid,valid) TimedGreeter=(invalid,invalid) UsesTimed=(valid,invalid)
+    Book validation flag: True
+    meld TimedGreeter: SpellbookValidationError: Spellbook validation failed. Broken spells: TimedGreeter. | names ['TimedGreeter']
+    meld UsesTimed: SpellbookValidationError: Spellbook validation failed. Broken spells: UsesTimed. | names ['UsesTimed']
+    verdicts (structural, conduit): Engine=(valid,valid) Car=(valid,valid) UtcClock=(valid,valid) TimedGreeter=(invalid,invalid) UsesTimed=(valid,invalid)
+    Book validation flag: True
+    validate_resolution(): returned
+    verdicts (structural, conduit): Engine=(valid,valid) Car=(valid,valid) UtcClock=(valid,valid) TimedGreeter=(valid,valid) UsesTimed=(valid,valid)
+    Book validation flag: False
+    meld TimedGreeter: built TimedGreeter
+    meld UsesTimed: built UsesTimed
+SELF / today
+    conjure: SpellbookValidationError: Spellbook validation failed. Broken spells: SelfMade, UsesSelf. | names ['SelfMade', 'UsesSelf']
+SELF / keep
+    conjure raised past the patches: PhaseExecutionError: Phase 'root_blueprints' encountered 1 error(s). Resolution pipeline aborted. Errors: ValueError: DagNode cannot depend on itself.
+    structural run found broken: ['SelfMade', 'UsesSelf']
+      Phase-4 errors of SelfMade: ['BINDING_RESOLUTION_CYCLE', 'CIRCULAR_DEPENDENCY', 'SELF_DEPENDENCY']
+      Phase-4 errors of UsesSelf: ['BINDING_RESOLUTION_CYCLE', 'CIRCULAR_DEPENDENCY']
+    plan group (8-11) ran for: SKIPPED
+    _enforce_conduit_resolution_valid would raise: nothing
+SELF / leave
+    structural run found broken: ['SelfMade', 'UsesSelf']
+      Phase-4 errors of SelfMade: None
+      Phase-4 errors of UsesSelf: None
+    left out of Phases 5-11: ['SelfMade', 'UsesSelf']
+    plan group (8-11) ran for: ['Car', 'Engine']
+    _enforce_conduit_resolution_valid would raise: nothing
+    verdicts (structural, conduit): Engine=(valid,valid) Car=(valid,valid) SelfMade=(invalid,unknown) UsesSelf=(invalid,unknown)
+    Book validation flag: True
+    meld Engine: built Engine
+    meld Car: built Car
+    meld SelfMade: SpellbookValidationError: Spellbook validation failed. Broken spells: SelfMade. | names ['SelfMade']
+    meld UsesSelf: SpellbookValidationError: Spellbook validation failed. Broken spells: UsesSelf. | names ['UsesSelf']

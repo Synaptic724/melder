@@ -12,11 +12,12 @@
    "lineno": 1,
    "role": "Factory module for reusable hybrid command ACL profile.",
    "responsibilities": [
-    "constructs one reusable ACL profile variant"
+    "HybridCommandProfileStrategy.build() returns a new FrameACLCommandProfile 'hybrid' (validation strategy 'generic'): enables frame, conduit and spell; members may be read and invoked, not written; dunder access denied"
    ],
    "phases": [
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   },
   "melder.nexus.acl.configurations.profiles.command.hybrid_profile.HybridCommandProfileStrategy": {
    "id": "melder.nexus.acl.configurations.profiles.command.hybrid_profile.HybridCommandProfileStrategy",

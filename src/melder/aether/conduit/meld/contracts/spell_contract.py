@@ -91,7 +91,11 @@ class SpellContract(Cleanable):
         mode promises one self-contained graph - a hole there can never be
         filled and the world is simply wrong. In DYNAMIC mode a missing
         provider is only a WARNING, because being unsatisfied is the expected
-        intermediate state: the provider conduit may not be linked yet.
+        intermediate state: the provider conduit may not be linked yet. A meld
+        that needs the value meanwhile raises `UnresolvedInputError` before
+        anything is built, unless its `override` supplies the value. The
+        SpellContract itself never takes the value's place (0.2.8367, GitHub
+        #532).
         The same asymmetry explains why linking is not merely a registry write.
         Satisfying a contract changes what the consumer graph resolves to, so
         `SpellSystemStates` marks contract dependents dirty and the consumer

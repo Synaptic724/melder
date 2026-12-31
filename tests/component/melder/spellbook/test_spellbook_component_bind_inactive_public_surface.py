@@ -23,7 +23,7 @@ so the two share the index's address and only the active one is served there.
 Validation: Not run.
 """
 
-from typing import Any
+from typing import Any, List
 
 import pytest
 
@@ -244,3 +244,60 @@ def test_component_a_parked_id_blocks_a_duplicate_bind() -> None:
     assert "collision" in str(excinfo.value).lower(), (
         f"a PARKED spell_id failed to reserve its id; got: {excinfo.value}"
     )
+
+
+@pytest.mark.parametrize("through", ["spellbook", "conduit"])
+@pytest.mark.parametrize("target", [None, 5, 3.5, True, "text", b"bytes"])
+def test_component_bind_inactive_refuses_what_bind_refuses(through: str, target: Any) -> None:
+    """
+    Purpose:
+        A version is a spell, so it takes the targets that `bind` takes (GitHub #472). Until then a number
+        or a text was staged, and None ended in an AttributeError.
+    Contract:
+        - The error is of the type that `bind` raises for the same target, and names the verb.
+        - Nothing is registered, and no hook has run.
+    Args:
+        through: The surface that is called.
+        target: What is staged.
+    Returns:
+        None.
+    """
+    spellbook, conduit, spell_index = _host("parked-target")
+    ran: List[str] = []
+    spellbook.add_bind_hooks(pre=[lambda reference: ran.append("pre")])
+    ids_before = set(spellbook._spell_ids)
+
+    with pytest.raises((TypeError, ValueError)) as by_bind:
+        spellbook.bind(spell=target, existence="unique")
+    surface = spellbook if through == "spellbook" else conduit
+    with pytest.raises(type(by_bind.value), match="bind_inactive"):
+        surface.bind_inactive(spell=target, spell_index=spell_index, spellframe="parked", existence="unique")
+
+    assert ran == []
+    assert spellbook._inactive_spells == {}
+    assert spellbook._spell_ids == ids_before
+
+
+def test_component_bind_inactive_refuses_an_automatic_world_before_any_hook_runs() -> None:
+    """
+    Purpose:
+        A call that isn't allowed is refused before anything has happened (GitHub #472). Until then the
+        user's pre and activation hooks ran first, and only then came the refusal.
+    Returns:
+        None.
+    """
+    spellbook = _dynamic_book("parked-automatic")
+    spellbook.bind(spell=ParkedHostService, spellframe="parked", existence="unique")
+    spell_index = next(iter(spellbook.spells.keys()))
+    ran: List[str] = []
+    spellbook.add_bind_hooks(
+        pre=[lambda reference: ran.append("pre")], activation=[lambda spell: ran.append("activation")],
+    )
+
+    with pytest.raises(RuntimeError, match="requires a dynamic Spellbook posture"):
+        spellbook.bind_inactive(
+            spell=ParkedCandidateService, spell_index=spell_index, spellframe="parked", existence="unique",
+        )
+
+    assert ran == []
+    assert spellbook._inactive_spells == {}

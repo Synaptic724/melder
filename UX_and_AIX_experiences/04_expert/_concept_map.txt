@@ -98,7 +98,7 @@ VERIFICATION STATUS (two harness runs, both 2026-08-03)
   did NOT read is the same.
 
 HOUSE RULE - STRINGS, NOT ENUMS (inherited from advanced; see that map
-  for the `.value` footgun that makes it a rule rather than a style)
+  for how `.value` came to be the same text as the literal)
 
 AUTHORED (01-15, sequential, no gaps)
 
@@ -201,9 +201,10 @@ ARC B COMPLETE (lessons 07-09)
      AUTHORITY BOUNDARY: checked once, there, and never again)
 
   12 the_codegen_loop_end_to_end (A REFUSAL IS A RETURN VALUE, NOT AN
-     EXCEPTION - validate_codegen hands back a CodegenValidationResult,
-     and execute on rejected code returns a VALIDATION-FAILED
-     CodegenExecutionResult without reaching compile or exec. ValueError
+     EXCEPTION - validate_codegen hands back a dict with `accepted` and
+     `reason`, and execute on rejected code returns `accepted: False`
+     without reaching compile or exec. frame_name may be left out here,
+     because the room has ONE attached frame (GitHub #339). ValueError
      is reserved for MALFORMED REQUESTS (empty code, empty frame name):
      bad input raises, bad code reports. execute VALIDATES FIRST anyway,
      so the separate verb buys the answer early and never a way around
@@ -219,9 +220,9 @@ ARC B COMPLETE (lessons 07-09)
      booting one behind your back)
 
   13 one_workshop_many_worlds (one codegen room, THREE postured frames,
-     two attached - where frame_name stops looking like ceremony. A
-     default would not be a convenience, it would be a coin flip with
-     side effects. Attachment is PER FRAME and there is no
+     two attached - where frame_name has to be given. A default would
+     not be a convenience, it would be a coin flip with side effects, so
+     a call without it is refused. Attachment is PER FRAME and there is no
      attach-to-everything verb, because there is no honest way to ask for
      that. THE TWO BUDGET KNOBS ARE NOT REDUNDANT: the boolean permits
      the plural case at all, the count bounds it. Both default closed.
@@ -607,6 +608,12 @@ ARC F COMPLETE (lessons 20-21) - the agent's bench, and many agents on
      flush_checkpoint -> reload_cached_checkpoint -> load_checkpoint.
      The first four move a RECORD around; `load_checkpoint` unfolds it
      into the live runtime.
+     A LOAD NEVER BUILDS OVER SOMETHING THAT IS THERE. A live frame of
+     a saved name, a class that is bound already, an active Nexus or
+     MutationResearch that the checkpoint holds, too: it refuses before
+     it builds anything, and names EACH of them and how to clear it. A
+     new process has nothing in the way. In the same process, end the
+     root AND its frame first - a frame outlives its last root.
      A RESTORE IS NOT A RESURRECTION. The RestoreReport carries status,
      built counts, SHORTFALL ENTRIES, and an IDENTITY TRANSLATION MAP -
      old id -> new id. Rebuilt objects get NEW identities, so the world
@@ -619,7 +626,8 @@ ARC F COMPLETE (lessons 20-21) - the agent's bench, and many agents on
      identical to a world that never had those things (expert 18's law
      at the boot grain).
      CHECKPOINTS ACCUMULATE and list_checkpoint_ids() returns them in
-     exact ledger creation order - there is no "the" checkpoint.
+     exact ledger creation order - there is no "the" checkpoint. EACH
+     HOLDS THE WHOLE RECORDED WORLD, so any of them loads alone.
      And md.CrystallizerBootstrap is the operator's one-call form of the
      same sequence, with one knob, `with_preflight_gate`, that is an
      ACCEPTED NO-OP and says so in its own docstring instead of quietly
@@ -990,7 +998,11 @@ SOURCE FIXES MADE ALONGSIDE THIS TIER (2026-08-03)
      this lesson deliberately does not reach for it.
      `gc.collect()` is doing real work here, not ceremony: melder cleans
      deterministically, so a collect is how the old world is PROVEN gone
-     rather than asserted gone.)
+     rather than asserted gone.
+     ONE RELOADED CHECKPOINT IS ENOUGH, because each holds the whole
+     recorded world. The round trip completes as a script, too: Vault
+     lives in the started file then, and the load knows that file by its
+     name.)
 
   28 the_record_crosses_as_a_json_string (NO FILE, NO DATABASE, NO
      DRIVER - a Python string. Two lanes merge (one clean join, one
@@ -1079,6 +1091,10 @@ OWNER 3.14t RUN 2026-08-04 - 26/27/28 RED, ALL AUTHOR ERROR
   only the id you name. A world sealed across SEVERAL checkpoints and
   partially reloaded folds an INCOMPLETE chain. Cross-teardown restores
   want flush_checkpoint() with no argument (whole ledger).
+  (NO LONGER TRUE SINCE 0.2.8356: each checkpoint holds the whole
+  recorded world and loads alone. As a script, the lesson still met a
+  refusal until 0.2.8362: `Vault` lives in the started file, and Python
+  calls that `__main__`. Now it completes the round trip both ways.)
   27 no longer claims a completed round trip. It teaches what the run
   PROVED - ledger vs cache, the public teardown, cache survival, ledger
   recovery - then teaches the admission refusal as the all-or-nothing

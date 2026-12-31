@@ -7,16 +7,16 @@ through `assert_allowed(...)` and there is NO runtime rebuild lane, so
 whatever is committed here IS the enforced policy.
 
 Consumed by `_build_assets/_bind_guard/bind_guard.py`, which hydrates it
-into a frozenset and caches that under __melder_cache__/__bind_guard__/.
+into a frozenset and caches that in Melder's cache folder, outside the package.
 
 Regenerate with:
     python src/melder/_build_assets/_build_asset_runner.py
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8330"
-SOURCE_SHA256 = "3f1c45a42b1571c1721d0898416bdb2429caec963c70d9e1fd24b263b1c90855"
-ENTRY_COUNT = 639
+BUILT_FOR_VERSION = "0.2.8430"
+SOURCE_SHA256 = "69d27dbc6db6cc9f59a3f10158e814707fffdc48dc62792b2be2bc20d44b6337"
+ENTRY_COUNT = 665
 
 ENTRIES = (
     ('melder.aether.aether', 'Aether'),
@@ -27,6 +27,7 @@ ENTRIES = (
     ('melder.aether.aetheric_frame.aetheric_frame_configuration', 'AethericFrameConfiguration'),
     ('melder.aether.aetheric_frame.conduit_cloud', 'ConduitCloud'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.change_control_manager', 'ChangeControlManager'),
+    ('melder.aether.aetheric_frame.dev_ops.change_control_manager.change_record.change_record', 'ChangeRecord'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.conflict_manager.conflict_manager', 'ChangeControlConflictManager'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.embargo_manager.embargo_manager', 'AcquisitionDecision'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.embargo_manager.embargo_manager', 'ChangeControlEmbargoManager'),
@@ -37,6 +38,7 @@ ENTRIES = (
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.add_spell_or_index_to_contract_transaction_strategy', 'AddSpellOrIndexToContractTransactionStrategy'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.add_to_index_transaction_strategy', 'AddToIndexTransactionStrategy'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.bind_transaction_strategy', 'BindTransactionStrategy'),
+    ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.change_lending_transaction_strategy', 'ChangeLendingTransactionStrategy'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.cluster_join_transaction_strategy', 'ClusterJoinTransactionStrategy'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.cluster_leave_transaction_strategy', 'ClusterLeaveTransactionStrategy'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.cluster_link_transaction_strategy', 'ClusterLinkTransactionStrategy'),
@@ -51,6 +53,7 @@ ENTRIES = (
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.transfer_ownership_transaction_strategy', 'TransferOwnershipTransactionStrategy'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.unelect_conduit_cluster_leader_transaction_strategy', 'UnelectConduitClusterLeaderTransactionStrategy'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.unlink_transaction_strategy', 'UnlinkTransactionStrategy'),
+    ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.validate_transaction_strategy', 'ValidateTransactionStrategy'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_manager', 'ChangeControlTransactionManager'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_mediator', 'TransactionMediator'),
     ('melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_session', 'TransactionSession'),
@@ -66,6 +69,7 @@ ENTRIES = (
     ('melder.aether.aetheric_frame.dev_ops.devops_information_strategy_builder', 'DevopsInformationStrategyBuilder'),
     ('melder.aether.aetheric_frame.dev_ops.incident_manager.incident', 'Incident'),
     ('melder.aether.aetheric_frame.dev_ops.incident_manager.incident_manager', 'IncidentManager'),
+    ('melder.aether.aetheric_frame.dev_ops.incident_manager.incident_record', 'IncidentRecord'),
     ('melder.aether.aetheric_frame.dev_ops.incident_manager.incident_severity', 'IncidentSeverity'),
     ('melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status', 'IncidentStatus'),
     ('melder.aether.aetheric_frame.dev_ops.information_strategies.cluster_fanout_strategy', 'ClusterFanoutStrategy'),
@@ -96,6 +100,7 @@ ENTRIES = (
     ('melder.aether.aetheric_mediator.information_registry', 'FactRecord'),
     ('melder.aether.aetheric_mediator.information_registry', 'InformationRegistry'),
     ('melder.aether.aetheric_mediator.mediator', 'Mediator'),
+    ('melder.aether.aetheric_mediator.nested_transaction_joiner', 'NestedTransactionJoiner'),
     ('melder.aether.aetheric_mediator.participation', 'ParticipationConditions'),
     ('melder.aether.aetheric_mediator.participation', 'ParticipationState'),
     ('melder.aether.aetheric_mediator.scope_keys', 'ScopeKey'),
@@ -124,11 +129,14 @@ ENTRIES = (
     ('melder.aether.conduit.conduit_pool', 'ConduitPool'),
     ('melder.aether.conduit.conduit_state.conduit_state', 'ConduitState'),
     ('melder.aether.conduit.conduit_ward.conduit_ward', 'ConduitWard'),
+    ('melder.aether.conduit.conduit_ward.contract.borrow_all_way', 'BorrowAllWay'),
+    ('melder.aether.conduit.conduit_ward.contract.cluster_switch', 'ClusterSwitch'),
     ('melder.aether.conduit.conduit_ward.contract.contract', 'Contract'),
     ('melder.aether.conduit.conduit_ward.contract.contract_types.contract_types', 'ContractTypes'),
     ('melder.aether.conduit.conduit_ward.contract.detail_reason', 'DetailReason'),
     ('melder.aether.conduit.conduit_ward.contract.details', 'Detail'),
     ('melder.aether.conduit.conduit_ward.contract.details', 'IndexDetail'),
+    ('melder.aether.conduit.conduit_ward.permissions.lending_rule', 'LendingRule'),
     ('melder.aether.conduit.conduit_ward.permissions.permissions', 'Permissions'),
     ('melder.aether.conduit.conduit_ward.policies.policies', 'Policies'),
     ('melder.aether.conduit.conduit_ward.transfer.transfer_of_ownership', 'TransferOfOwnership'),
@@ -154,10 +162,15 @@ ENTRIES = (
     ('melder.aether.conduit.spell_space.spell_space_thread_state', '_SpellSpaceLocal'),
     ('melder.aether.spellbook.bind.bind', 'Bind'),
     ('melder.aether.spellbook.bind.binding_manifest', 'BindingManifest'),
+    ('melder.aether.spellbook.bind.code_walk', 'CircleShape'),
+    ('melder.aether.spellbook.bind.code_walk', 'CodeWalk'),
+    ('melder.aether.spellbook.bind.installed_packages', 'InstalledPackage'),
+    ('melder.aether.spellbook.bind.installed_packages', 'InstalledPackages'),
     ('melder.aether.spellbook.bind.scan', 'Scan'),
     ('melder.aether.spellbook.bind.scan', 'ScanBindMetadata'),
     ('melder.aether.spellbook.bind.spell_code_digest', 'SpellCodeDigest'),
     ('melder.aether.spellbook.bind.spell_index', 'SpellIndex'),
+    ('melder.aether.spellbook.bind_window', 'BindWindow'),
     ('melder.aether.spellbook.configuration.spellbook_configuration', 'SpellbookConfiguration'),
     ('melder.aether.spellbook.configuration.system_state', 'SystemState'),
     ('melder.aether.spellbook.existence.existence', 'Existence'),
@@ -321,6 +334,7 @@ ENTRIES = (
     ('melder.aether.spellbook.spell_compiler.structural_snapshot.structural_snapshot', 'StructuralSnapshot'),
     ('melder.aether.spellbook.spell_compiler.symbolic_graph.spell_symbolic_dependency', 'SpellSymbolicDependency'),
     ('melder.aether.spellbook.spell_compiler.symbolic_graph.spell_symbolic_graph', 'SpellSymbolicGraph'),
+    ('melder.aether.spellbook.spell_compiler.system.resolution_run_artifacts', 'ResolutionRunArtifacts'),
     ('melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder', 'SpellSystemAdjacencyBuilder'),
     ('melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_snapshot', 'SpellSystemAdjacencySnapshot'),
     ('melder.aether.spellbook.spell_compiler.system.spell_system_index', 'SpellSystemIndex'),
@@ -399,6 +413,7 @@ ENTRIES = (
     ('melder.crystallizer.crystal_analysis.custody.user_source_custody_strategy', 'UserSourceCustodyStrategy'),
     ('melder.crystallizer.crystal_analysis.impact_engine', 'ImpactEngine'),
     ('melder.crystallizer.crystal_analysis.module_answer_cache', 'ModuleAnswerCache'),
+    ('melder.crystallizer.crystal_analysis.module_finder', 'ModuleFinder'),
     ('melder.crystallizer.crystal_analysis.physical_source_cache', 'PhysicalSourceCache'),
     ('melder.crystallizer.crystal_analysis.preflight.cluster_membership_strategy', 'ClusterMembershipStrategy'),
     ('melder.crystallizer.crystal_analysis.preflight.conduit_hierarchy_strategy', 'ConduitHierarchyStrategy'),
@@ -413,6 +428,7 @@ ENTRIES = (
     ('melder.crystallizer.crystal_analysis.preflight.source_drift_strategy', 'SourceDriftStrategy'),
     ('melder.crystallizer.crystal_analysis.preflight.synthetic_source_integrity_strategy', 'SyntheticSourceIntegrityStrategy'),
     ('melder.crystallizer.crystal_analysis.preflight.user_source_integrity_strategy', 'UserSourceIntegrityStrategy'),
+    ('melder.crystallizer.crystal_analysis.recorded_path_rule', 'RecordedPathRule'),
     ('melder.crystallizer.crystal_analysis.strategies.base_strategy', 'CrystalFactStrategy'),
     ('melder.crystallizer.crystal_analysis.strategies.base_strategy', 'FactContext'),
     ('melder.crystallizer.crystal_analysis.strategies.dependency_view_strategy', 'DependencyViewStrategy'),
@@ -423,6 +439,7 @@ ENTRIES = (
     ('melder.crystallizer.crystal_loader_system.crystal_loader_system', 'CrystalLoaderSystem'),
     ('melder.crystallizer.crystal_loader_system.graft_runner', 'GraftRunner'),
     ('melder.crystallizer.crystal_loader_system.load_admission', 'LoadAdmission'),
+    ('melder.crystallizer.crystal_loader_system.load_collisions', 'LoadCollisions'),
     ('melder.crystallizer.crystal_loader_system.load_plan', 'LoadPlan'),
     ('melder.crystallizer.crystal_loader_system.restore_engine', 'RestoreEngine'),
     ('melder.crystallizer.crystal_loader_system.restore_engine', 'RestoreReport'),
@@ -443,6 +460,7 @@ ENTRIES = (
     ('melder.crystallizer.persistence.persistence_profile', 'PersistenceProfile'),
     ('melder.crystallizer.persistence.persistence_system', 'PersistenceSystem'),
     ('melder.crystallizer.persistence.record_version', 'RecordVersion'),
+    ('melder.crystallizer.persistence.save_manifest', 'SaveManifest'),
     ('melder.crystallizer.synthetic_module', 'SyntheticModule'),
     ('melder.crystallizer.synthetic_module', '_SyntheticModuleImportLoader'),
     ('melder.crystallizer.synthetic_module', '_SyntheticModuleMetaPathFinder'),
@@ -506,6 +524,10 @@ ENTRIES = (
     ('melder.nexus.acl.frame_acl_configuration', 'FrameACLConfiguration'),
     ('melder.nexus.acl.frame_acl_configuration_chain', 'FrameACLConfigurationChain'),
     ('melder.nexus.acl.frame_acl_container', 'FrameACLContainer'),
+    ('melder.nexus.acl.frame_acl_published_access', 'FrameACLAccessLists'),
+    ('melder.nexus.acl.frame_acl_published_access', 'FrameACLPublishedAccess'),
+    ('melder.nexus.acl.frame_acl_published_access', 'FrameACLRecordAnswer'),
+    ('melder.nexus.acl.frame_acl_published_access', 'FrameACLRuleView'),
     ('melder.nexus.acl.validator.compatibility.frame_acl_set_compatibility_report', 'FrameACLSetCompatibilityReport'),
     ('melder.nexus.acl.validator.compatibility.frame_acl_set_compatibility_validator', 'FrameACLSetCompatibilityValidator'),
     ('melder.nexus.acl.validator.frame_acl_validator', 'FrameACLValidator'),
@@ -582,6 +604,7 @@ ENTRIES = (
     ('melder.nexus.rift.rift_gate_controller.rift_gate_controller', 'RiftGateController'),
     ('melder.nexus.rift.rift_space.capability_rift_space', 'CapabilityRiftSpace'),
     ('melder.nexus.rift.rift_space.codegen_rift_space', 'CodegenRiftSpace'),
+    ('melder.nexus.rift.rift_space.devops_system.rift_devops_system', 'RiftDevOpsSystem'),
     ('melder.nexus.rift.rift_space.event_system.rift_event', 'RiftEvent'),
     ('melder.nexus.rift.rift_space.event_system.rift_event_system', 'RiftEventSystem'),
     ('melder.nexus.rift.rift_space.memory_system.rift_memory', 'RiftMemory'),
@@ -618,6 +641,7 @@ ENTRIES = (
     ('melder.utilities.custom_exceptions.spell_id_collision_error', 'SpellIdCollisionError'),
     ('melder.utilities.custom_exceptions.spell_space_scope_error', 'SpellSpaceScopeError'),
     ('melder.utilities.custom_exceptions.spellbook_validation_error', 'SpellbookValidationError'),
+    ('melder.utilities.custom_exceptions.storage_folder_error', 'StorageFolderError'),
     ('melder.utilities.custom_exceptions.unresolved_input_error', 'UnresolvedInputError'),
     ('melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict', 'WeakConcurrentDict'),
     ('melder.utilities.data_structures.weak_data_structures.weak_concurrent_dict', '_WeakDictItemsView'),
@@ -645,6 +669,7 @@ ENTRIES = (
     ('melder.utilities.interfaces.ichannellogger', 'IChannelLogger'),
     ('melder.utilities.interfaces.icleanable', 'ICleanable'),
     ('melder.utilities.logger.safe_logger', 'SafeLogger'),
+    ('melder.utilities.storage.storage_folders', 'StorageFolders'),
     ('melder.utilities.synchronization.cancellation_event_signal', 'CancellationEvent'),
     ('melder.utilities.synchronization.cancellation_event_signal', 'CancellationEventSignal'),
     ('melder.utilities.synchronization.counter_switch', 'CounterSwitch'),
@@ -654,6 +679,7 @@ ENTRIES = (
     ('melder.utilities.synchronization.load_gate', 'LoadGate'),
     ('melder.utilities.synchronization.phase_latch', 'PhaseLatch'),
     ('melder.utilities.synchronization.phase_scheduler', 'PhaseScheduler'),
+    ('melder.utilities.synchronization.running_checks', 'RunningChecks'),
     ('melder.utilities.synchronization.safeguard', 'SafeGuard'),
     ('melder.utilities.synchronization.sync_weak_ref', 'SyncWeakRef'),
     ('melder.utilities.synchronization.ticket_flag', 'TicketFlag'),

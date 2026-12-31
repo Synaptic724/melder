@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/persistence/persistence_crystal.py",
- "source_sha256": "476c533dcdf516d70ddf6a3dfccf79be2d0f09990ad88e3f864d862b8d09e3da",
+ "source_sha256": "aa55a9d6bb06b626610fb4efb0fbc1a53782d61e75cad6257fd1fb277faf99df",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.persistence.persistence_crystal": {
@@ -13,7 +13,7 @@
    "include": true,
    "role": "One sealed checkpoint - the snapshot artifact of a profile's segment.",
    "responsibilities": [
-    "capture everything journaled since the previous mark",
+    "hold one profile's whole record at one moment (a part of an older version: what had changed)",
     "detach to and from a cached item losslessly"
    ],
    "phases": [
@@ -39,32 +39,38 @@
     "description",
     "from_cached_item",
     "id",
+    "line_id",
     "profile_name",
     "replay_data",
     "sequence_range",
-    "to_cached_item"
+    "to_cached_item",
+    "to_item_for_writing",
+    "whole"
    ],
    "shape": {
-    "method_count": 11,
+    "method_count": 15,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "271c63be43c2eaa0858e346aa3438eaa5ad8567f2d22a3c095d95d7da587889c",
-   "role": "One sealed checkpoint: journal window + captured payloads; the durable unit.",
+   "span_sha256": "f7b6b13dbb2ad75260ca83a7c046d3606c369bbccb725f3531151e7a13710753",
+   "role": "One sealed checkpoint: the whole recorded world of one profile at one moment; the durable unit.",
    "responsibilities": [
     "replay_data() feeds the restore engine",
     "to_cached_item()/from_cached_item() is the JSON codec for cache/DB transport",
-    "deeply detaches nested captured values at sealed checkpoint input and export boundaries"
+    "deeply detaches nested captured values at sealed checkpoint input and export boundaries",
+    "has its number within its run, from 1; only a part of an older version carries a line of saves (line_id, None up to 0.2.8353; 0.2.8354, GitHub #510)",
+    "holds payloads that checkpoints of one run share while unchanged, lets go of them at cleanup, and hands copies out; to_item_for_writing alone gives the shared ones; whole says a load needs no other checkpoint, and a part of 0.2.8355 or older keeps its journal window and record version (0.2.8356, GitHub #512)"
    ],
    "owns_state": [
-    "journal_segment",
-    "captured_payloads",
-    "sequence_range"
+    "_journal_segment",
+    "_captured_payloads",
+    "_sequence_range",
+    "_record_version"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "4678f6e7a44f17bd8667633eb886cb7058f8a486f10df9994af085008a18beed"
+   "semantics_authored_against": "f7b6b13dbb2ad75260ca83a7c046d3606c369bbccb725f3531151e7a13710753"
   }
  },
  "edges_out": [
@@ -79,6 +85,12 @@
   {
    "from": "melder.crystallizer.persistence.persistence_crystal.PersistenceCrystal",
    "to_label": "ValueError",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.crystallizer.persistence.persistence_crystal.PersistenceCrystal",
+   "to_label": "RuntimeError",
    "relation": "creates",
    "confidence": "candidate"
   }

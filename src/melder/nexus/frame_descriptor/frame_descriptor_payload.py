@@ -136,11 +136,12 @@ class FrameDescriptorPayload(Cleanable):
 
     def cleanup(self) -> None:
         """
-        Idempotently clear the payload.
+        Idempotently mark the payload cleaned.
 
         Contract:
             - Safe to call more than once.
-            - Clears all stored descriptor-facing posture fields.
+            - Keeps the published values readable, for a read that started before its record was cleared
+              (GitHub #594); only the lock is let go.
             - Leaves future callers to fail through `check_cleaned()`.
             - Runs grouped teardown under the payload-owned instance lock.
 
@@ -153,15 +154,4 @@ class FrameDescriptorPayload(Cleanable):
             if self._cleaned:
                 return
             self._cleaned = True
-            del self.payload_version
-            del self.system_state
-            del self.ai_native_enabled
-            del self.rift_enabled
-            del self.root_conduit_count
-            del self.root_conduit_ids
-            del self.named_root_conduits
-            del self.conduit_cloud_entry_count
-            del self.conduit_cloud_names
-            del self.cluster_count
-            del self.cluster_names
             del self._lock

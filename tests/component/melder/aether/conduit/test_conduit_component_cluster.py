@@ -25,6 +25,7 @@ from melder.aether.spellbook.configuration.spellbook_configuration import (
 from tests._frame_posture_test_support import (
     apply_dynamic_defaults_for_spellbook_configuration,
 )
+from tests._linked_roots_support import WardStandIn
 from tests.mocks.spellbook.core_classes import BasicConfig
 from tests.mocks.spellbook.core_classes import BasicService
 
@@ -110,13 +111,18 @@ class _ContractingConduitStub:
         self._conduit_state = ConduitState.normal
         self.contract_calls: list[dict[str, object]] = []
         self.remove_root_calls: list[dict[str, object]] = []
+        self._conduit_ward = WardStandIn()
         self._cluster_creations = ClusterCreations()
+
+    def check_cleaned(self) -> None:
+        """A stub is never cleaned up, so there is nothing to refuse."""
+        return None
 
     def _get_required_transaction_mediator(self) -> _NoOpClusterMediator:
         """Return a no-op transaction mediator for cluster membership flows."""
         return _NoOpClusterMediator()
 
-    def add_spell_to_contract(
+    def _add_spell_to_contract(
         self,
         *,
         spell: object,
@@ -155,7 +161,7 @@ class _ContractingConduitStub:
             }
         )
 
-    def remove_root_from_contracts(
+    def _remove_root_from_contracts(
         self,
         *,
         root_spell_id: str,
@@ -336,11 +342,10 @@ def test_component_cluster_refresh_shareable_roots_filters_real_spells() -> None
 def test_component_cluster_share_to_borrower_contracts_real_spell() -> None:
     """
     Purpose:
-        Validate share_to_borrower contracts a real spell object to a borrower.
+        Validate share_to_borrower has the borrower borrow the owner's cluster spells.
     Contract:
-        - Borrower receives a contract call with DetailReason.root.
-        - root_spell_id is cluster-scoped for the owner.
-        - link_dependencies reflects the cluster configuration.
+        - The borrower's ward is asked once, by the cluster's way and with its dependency setting.
+        - No spell is lent one by one.
     Returns:
         None.
     Raises:
@@ -367,34 +372,27 @@ def test_component_cluster_share_to_borrower_contracts_real_spell() -> None:
     )
     spell = _get_spell_by_version_id(spellbook, spell_id)
     assert spell is not None
+    cluster.add_member(owner._id)
+    cluster.add_member(borrower._id)
     cluster.add_shared_spell(owner._id, spell.spell_index)
 
     cluster.share_to_borrower(owner, borrower)
 
-    assert borrower.contract_calls == [
-        {
-            "spell": spell,
-            "conduit": owner,
-            "permissions": spell.permissions,
-            "aetheric_frame": "frame-a",
-            "reason": DetailReason.root,
-            "root_spell_id": cluster._cluster_root_id(owner._id, spell.spell_id),
-            "link_dependencies": True,
-        }
-    ]
+    assert borrower._conduit_ward.switched == [(owner._id, "cluster-a", "indexes", True)]
+    assert borrower.contract_calls == []
 
 
 def test_component_cluster_remove_and_strip_spell_uses_real_spell() -> None:
     """
     Purpose:
-        Validate remove_and_strip_spell removes cluster roots and re-adds manually.
+        Validate remove_and_strip_spell takes the share back and lends nothing in its place.
     Contract:
-        - Borrower receives a removal for the cluster-scoped root id.
-        - Borrower receives a manual contract for the raw spell id.
+        - The borrower's ward is asked to take back what the cluster lent of the index.
+        - No loan is made in its place.
     Returns:
         None.
     Raises:
-        AssertionError: If removal or manual re-add calls are missing.
+        AssertionError: If the share isn't taken back, or a loan is left.
     """
     spellbook = _make_spellbook()
     spell_id = spellbook.bind(
@@ -417,24 +415,10 @@ def test_component_cluster_remove_and_strip_spell_uses_real_spell() -> None:
 
     cluster.remove_and_strip_spell(owner, spell)
 
-    assert borrower.remove_root_calls == [
-        {
-            "root_spell_id": cluster._cluster_root_id(owner._id, spell.spell_id),
-            "conduit": owner,
-            "aetheric_frame": "frame-1",
-        }
+    assert borrower._conduit_ward.stopped == [
+        (owner._id, "cluster-a", (cluster._cluster_root_id(owner._id, spell.spell_id),)),
     ]
-    assert borrower.contract_calls == [
-        {
-            "spell": spell,
-            "conduit": owner,
-            "permissions": spell.permissions,
-            "aetheric_frame": "frame-1",
-            "reason": DetailReason.manual,
-            "root_spell_id": spell.spell_id,
-            "link_dependencies": False,
-        }
-    ]
+    assert borrower.contract_calls == []
 
 
 def test_component_cluster_handle_join_shares_real_spells_between_peers() -> None:
@@ -443,7 +427,7 @@ def test_component_cluster_handle_join_shares_real_spells_between_peers() -> Non
         Validate handle_join shares real spells between cluster members.
     Contract:
         - Second join triggers cross-sharing in both directions.
-        - Borrowers receive contract calls with cluster-scoped root ids.
+        - Each borrows the other's cluster spells, once, by the cluster's way.
     Returns:
         None.
     Raises:
@@ -479,32 +463,9 @@ def test_component_cluster_handle_join_shares_real_spells_between_peers() -> Non
     cluster.handle_join(owner)
     cluster.handle_join(peer)
 
-    owner_spell = _get_spell_by_version_id(owner_book, owner_spell_id)
-    peer_spell = _get_spell_by_version_id(peer_book, peer_spell_id)
-    assert owner_spell is not None
-    assert peer_spell is not None
-    assert peer.contract_calls == [
-        {
-            "spell": owner_spell,
-            "conduit": owner,
-            "permissions": owner_spell.permissions,
-            "aetheric_frame": "frame-owner",
-            "reason": DetailReason.root,
-            "root_spell_id": cluster._cluster_root_id(owner._id, owner_spell.spell_id),
-            "link_dependencies": True,
-        }
-    ]
-    assert owner.contract_calls == [
-        {
-            "spell": peer_spell,
-            "conduit": peer,
-            "permissions": peer_spell.permissions,
-            "aetheric_frame": "frame-owner",
-            "reason": DetailReason.root,
-            "root_spell_id": cluster._cluster_root_id(peer._id, peer_spell.spell_id),
-            "link_dependencies": True,
-        }
-    ]
+    assert peer._conduit_ward.switched == [(owner._id, "cluster-a", "indexes", True)]
+    assert owner._conduit_ward.switched == [(peer._id, "cluster-a", "indexes", True)]
+    assert peer.contract_calls == owner.contract_calls == []
 
 
 def test_component_cluster_add_member_registers_registry_membership() -> None:
@@ -610,7 +571,7 @@ def test_component_cluster_refresh_member_shares_replays_owner_roots_to_existing
     Purpose:
         Validate refresh_member_shares replays recorded roots to peers.
     Contract:
-        - Existing peers receive contract calls for the refreshed member's roots.
+        - Existing peers borrow the refreshed member's cluster spells again.
     Returns:
         None.
     Raises:
@@ -634,26 +595,17 @@ def test_component_cluster_refresh_member_shares_replays_owner_roots_to_existing
 
     cluster.refresh_member_shares(owner)
 
-    assert peer.contract_calls == [
-        {
-            "spell": spell,
-            "conduit": owner,
-            "permissions": spell.permissions,
-            "aetheric_frame": "frame-owner",
-            "reason": DetailReason.root,
-            "root_spell_id": cluster._cluster_root_id(owner._id, spell.spell_id),
-            "link_dependencies": True,
-        }
-    ]
+    assert peer._conduit_ward.switched == [(owner._id, "cluster-a", "indexes", True)]
 
 
 def test_component_cluster_handle_leave_strips_roots_in_both_directions() -> None:
     """
     Purpose:
-        Validate handle_leave removes shared roots in both ownership directions.
+        Validate handle_leave takes back what was lent in both ownership directions.
     Contract:
-        - Remaining peers remove roots owned by the leaver.
-        - The leaver removes roots owned by remaining peers.
+        - Remaining peers give back what the leaver's spells have brought them.
+        - The leaver gives back everything that the cluster has lent it.
+        - Only the link between the two may end with that.
     Returns:
         None.
     Raises:
@@ -686,20 +638,11 @@ def test_component_cluster_handle_leave_strips_roots_in_both_directions() -> Non
 
     cluster.handle_leave(owner)
 
-    assert peer.remove_root_calls == [
-        {
-            "root_spell_id": cluster._cluster_root_id(owner._id, owner_spell.spell_id),
-            "conduit": owner,
-            "aetheric_frame": "frame-owner",
-        }
-    ]
-    assert owner.remove_root_calls == [
-        {
-            "root_spell_id": cluster._cluster_root_id(peer._id, peer_spell.spell_id),
-            "conduit": peer,
-            "aetheric_frame": "frame-owner",
-        }
-    ]
+    assert peer._conduit_ward.given_back == [cluster._mark(owner._id)]
+    assert owner._conduit_ward.given_back == [cluster._mark()]
+    # The leaver asks to end its link to each peer; the ward ends it only when nobody holds it (#598).
+    assert owner._conduit_ward.ended == [(peer._id, cluster.name)]
+    assert peer._conduit_ward.ended == []
 
 
 def test_component_cluster_add_and_share_spell_uses_cluster_policy_when_override_missing() -> None:
@@ -735,7 +678,7 @@ def test_component_cluster_add_and_share_spell_uses_cluster_policy_when_override
 
     cluster.add_and_share_spell(owner, spell)
 
-    assert peer.contract_calls == []
+    assert [call["link_dependencies"] for call in peer.contract_calls] == [False]
 
 
 def test_component_cluster_remove_member_drops_shared_spell_bucket() -> None:

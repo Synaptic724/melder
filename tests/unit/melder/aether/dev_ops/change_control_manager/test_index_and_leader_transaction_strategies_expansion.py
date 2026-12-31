@@ -1,4 +1,4 @@
-from typing import List, Tuple
+from typing import Iterable, List, Tuple, Type
 
 import pytest
 
@@ -10,6 +10,12 @@ from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_man
 )
 from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.remove_from_index_transaction_strategy import (
     RemoveFromIndexTransactionStrategy,
+)
+from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.transaction_strategy import (
+    TransactionStrategy,
+)
+from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.transfer_ownership_transaction_strategy import (
+    TransferOwnershipTransactionStrategy,
 )
 from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.strategies.elect_conduit_cluster_leader_transaction_strategy import (
     ElectConduitClusterLeaderTransactionStrategy,
@@ -79,9 +85,9 @@ class _RecordingGateOps:
         """Record a terminal drain-to-zero request for one root lineage."""
         self.closed.append(root_id)
 
-    def quiesce_conduit_lineage(self, root_id: str) -> None:
-        """Record a park-mode freeze+drain request for one root lineage."""
-        self.quiesced.append(root_id)
+    def quiesce_conduit_lineages(self, root_ids: Iterable[str]) -> None:
+        """Record a park-mode freeze+drain request for the root lineages of one change."""
+        self.quiesced.extend(root_ids)
 
     def enable_conduit_lineage(self, root_id: str) -> None:
         """Record a reopen request for one root lineage."""
@@ -226,7 +232,7 @@ def test_notch_on_start_quiesces_every_planned_lineage_park_mode() -> None:
         Verify the notch freeze quiesces (park-mode, never terminal) every
         plan-derived lineage through the DevOps gate facade.
     Contract:
-        - on_start calls quiesce_conduit_lineage once per planned root id.
+        - on_start hands every planned root id to quiesce_conduit_lineages.
         - The terminal drain verb is never used by the notch freeze.
     Returns:
         None.
@@ -249,6 +255,32 @@ def test_notch_on_start_quiesces_every_planned_lineage_park_mode() -> None:
     assert gate_ops.quiesced == ["conduit-1", "conduit-2"]
     assert gate_ops.closed == []
     assert gate_ops.enabled == []
+
+
+@pytest.mark.parametrize("strategy", [
+    AddToIndexTransactionStrategy, RemoveFromIndexTransactionStrategy, TransferOwnershipTransactionStrategy,
+])
+def test_the_other_moves_freeze_and_reopen_every_planned_lineage(strategy: Type[TransactionStrategy]) -> None:
+    """
+    Purpose:
+        Verify that a move which is handed the gate facade freezes all its lineages in one call, as a notch does, and
+        opens each of them again.
+    Contract:
+        - on_start hands every planned root id to quiesce_conduit_lineages, and on_end opens the same ones.
+    Returns:
+        None.
+    Raises:
+        AssertionError: If a lineage is left out, or stays closed.
+    """
+    _, registry = _manager_and_registry()
+    identity = _spellbook_identity("spellbook-1", "notch")
+    gate_ops = _RecordingGateOps()
+    metadata = {"conduit_lineage_gate_ops": gate_ops, "quiesce_root_conduit_ids": ("conduit-1", "conduit-2")}
+
+    strategy.on_start(devops_information_registry=registry, identity=identity, metadata=metadata)
+    assert gate_ops.quiesced == ["conduit-1", "conduit-2"]
+    strategy.on_end(devops_information_registry=registry, identity=identity, metadata=metadata)
+    assert gate_ops.enabled == ["conduit-1", "conduit-2"]
 
 
 def test_notch_on_end_reopens_every_planned_lineage() -> None:

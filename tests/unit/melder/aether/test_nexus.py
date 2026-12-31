@@ -681,7 +681,7 @@ def test_nexus_cold_start_requires_aether_and_does_not_publish_singleton() -> No
     Aether._reset_singleton_for_tests()
     AetherUtilitySystem._reset_singleton_for_tests()
 
-    with pytest.raises(ValueError, match="Nexus must be initialized with an Aether instance."):
+    with pytest.raises(ValueError, match="There is no live Nexus"):
         Nexus()
 
     assert Nexus._instance is None
@@ -693,6 +693,24 @@ def test_nexus_cold_start_requires_aether_and_does_not_publish_singleton() -> No
     assert aether._nexus is nexus
     assert Nexus._instance is nexus
     assert Nexus._initialized is True
+
+
+def test_a_spellbook_after_nexus_cleanup_did_not_say_what_had_happened() -> None:
+    """
+    Whoever ends Nexus on its own breaks the program, and the next Spellbook says so (0.2.8353, GitHub #504).
+
+    The error named only an Aether that was missing, although there was one. Now it names the call that did it, and
+    the two that help.
+    """
+    Aether().nexus.cleanup()
+
+    with pytest.raises(ValueError) as raised:
+        Spellbook(aetheric_frame="ops")
+
+    message = str(raised.value)
+    assert "nexus.cleanup()" in message
+    assert "nexus.deactivate()" in message
+    assert "Aether().cleanup()" in message
 
 
 def test_nexus_uses_registered_channel_logger_provider() -> None:
@@ -2045,9 +2063,10 @@ def test_all_room_viewers_expose_frame_navigation_name_queries() -> None:
 def test_codegen_command_system_lists_selected_runtime_helpers_only() -> None:
     """
     Verify codegen command discovery exposes the selected helper set, the
-    codegen execution seams, and the FULL research command family
+    codegen execution seams, the FULL research command family
     (discoverability law 2026-07-11: an agent asking the room "what can you
-    do" must learn the research surface exists).
+    do" must learn the research surface exists) and the two DevOps commands
+    (GitHub #380), ahead of the help commands.
 
     Returns:
         None.
@@ -2115,6 +2134,8 @@ def test_codegen_command_system_lists_selected_runtime_helpers_only() -> None:
         "research_group_footprint",
         "research_group_drift",
         "research_group_history",
+        "devops_list_incidents",
+        "devops_validate_pending",
         "describe_commands",
         "describe_command",
     )
@@ -3931,9 +3952,8 @@ def test_static_room_wraps_viewer_and_filters_non_live_spells(
         )
     )
     monkeypatch.setattr(
-        StaticFrameViewer,
-        "_aether",
-        SimpleNamespace(
+        "melder.nexus.rift.frame_viewer.static_frame_viewer.Aether",
+        lambda: SimpleNamespace(
             get_conduit_by_id=lambda conduit_id, frame_name: owner_conduit,
         ),
     )
@@ -4047,9 +4067,8 @@ def test_static_room_viewer_filters_non_live_spell_targets(
         )
     )
     monkeypatch.setattr(
-        StaticFrameViewer,
-        "_aether",
-        SimpleNamespace(
+        "melder.nexus.rift.frame_viewer.static_frame_viewer.Aether",
+        lambda: SimpleNamespace(
             get_conduit_by_id=lambda conduit_id, frame_name: owner_conduit,
         ),
     )
@@ -4157,9 +4176,8 @@ def test_static_room_viewer_hides_many_and_spellspace_spells(
         has_live_creation=lambda *, spell_name=None, spell=None, spellframe=None, binding_name=None: True
     )
     monkeypatch.setattr(
-        StaticFrameViewer,
-        "_aether",
-        SimpleNamespace(
+        "melder.nexus.rift.frame_viewer.static_frame_viewer.Aether",
+        lambda: SimpleNamespace(
             get_conduit_by_id=lambda conduit_id, frame_name: owner_conduit,
         ),
     )
@@ -5623,10 +5641,10 @@ def test_nexus_can_register_and_list_named_frame_acl_configurations() -> None:
     ]
 
 
-def test_rift_create_frame_link_uses_frame_named_acl_contract_for_viewer_projection(
+def test_rift_create_frame_link_reads_default_beside_a_named_acl_contract(
 ) -> None:
     """
-    Verify frame-link creation selects the frame-named ACL contract.
+    Verify a frame link reads the frame's "default" contract, also while another named one is registered.
 
     Returns:
         None.
@@ -5656,7 +5674,7 @@ def test_rift_create_frame_link_uses_frame_named_acl_contract_for_viewer_project
     nexus.register_named_frame_acl_configuration(
         "ops",
         named_configuration,
-        contract_name="ops",
+        contract_name="partners",
     )
 
     rift = nexus.create_rift(rift_name="ops_rift")
@@ -5664,15 +5682,15 @@ def test_rift_create_frame_link_uses_frame_named_acl_contract_for_viewer_project
 
     viewer = rift.get_frame_viewer()
 
-    assert rift.get_frame_link_contract("ops").get_selected_contract_name() == "ops"
+    assert rift.get_frame_link_contract("ops").get_selected_contract_name() == "default"
     assert viewer._get_required_frame_acl_configuration("ops").to_json_dict() == (
-        named_configuration.to_json_dict()
+        nexus.get_current_frame_acl_configuration("ops").to_json_dict()
     )
     assert rift._build_frame_viewer_metadata()["contract_names_by_frame_name"] == {
         "ops": {
-            "view": "ops",
-            "command": "ops",
-            "codegen": "ops",
+            "view": "default",
+            "command": "default",
+            "codegen": "default",
         }
     }
 
@@ -5787,6 +5805,97 @@ def test_direct_rift_access_can_be_token_gated() -> None:
         nexus.get_rift(rift.id)
 
     assert nexus.get_rift(rift.id, access_token="secret") is rift
+
+
+@pytest.mark.parametrize("given", [None, "", "a-guess"])
+def test_a_required_creation_token_that_was_never_set_refuses_everyone(given: Optional[str]) -> None:
+    """
+    Verify that requiring a creation token without setting one closes creation, whatever the caller passes.
+
+    Args:
+        given:
+            The token the caller passes, or None for no token.
+
+    Returns:
+        None.
+    """
+    nexus = Nexus()
+    configuration = nexus.create_configuration()
+    configuration.with_rift_creation_enabled(True)
+    configuration.with_creation_token_required(True)
+    nexus.activate(configuration)
+
+    with pytest.raises(ValueError, match="requires a token, but none is set"):
+        nexus.create_rift(creation_token=given)
+
+    assert nexus.list_rift_ids() == []
+
+
+@pytest.mark.parametrize("given", [None, "", "a-guess"])
+def test_a_required_access_token_that_was_never_set_refuses_everyone(given: Optional[str]) -> None:
+    """
+    Verify that requiring an access token without setting one closes direct retrieval, by id and by name.
+
+    Args:
+        given:
+            The token the caller passes, or None for no token.
+
+    Returns:
+        None.
+    """
+    nexus = Nexus()
+    configuration = nexus.create_configuration()
+    configuration.with_rift_creation_enabled(True)
+    configuration.with_direct_rift_access(True)
+    configuration.with_rift_access_token_required(True)
+    nexus.activate(configuration)
+    rift = nexus.create_rift(rift_name="alpha")
+
+    with pytest.raises(ValueError, match="requires a token, but none is set"):
+        nexus.get_rift(rift.id, access_token=given)
+    with pytest.raises(ValueError, match="requires a token, but none is set"):
+        nexus.get_rift_by_name("alpha", access_token=given)
+
+
+def test_a_set_creation_token_admits_only_itself() -> None:
+    """
+    Verify a set creation token keeps working as before: nothing and a wrong value are refused, the value passes.
+
+    Returns:
+        None.
+    """
+    nexus = Nexus()
+    configuration = nexus.create_configuration()
+    configuration.with_rift_creation_enabled(True)
+    configuration.with_creation_token_required(True)
+    configuration.with_creation_token("make-it")
+    nexus.activate(configuration)
+
+    for wrong in (None, "", "a-guess"):
+        with pytest.raises(ValueError, match="Valid creation token is required"):
+            nexus.create_rift(creation_token=wrong)
+
+    assert nexus.create_rift(creation_token="make-it") is not None
+
+
+def test_an_empty_token_that_was_set_counts_as_set() -> None:
+    """
+    Verify an empty string that was set is a token like any other: it passes, and no token doesn't.
+
+    Returns:
+        None.
+    """
+    nexus = Nexus()
+    configuration = nexus.create_configuration()
+    configuration.with_rift_creation_enabled(True)
+    configuration.with_creation_token_required(True)
+    configuration.with_creation_token("")
+    nexus.activate(configuration)
+
+    with pytest.raises(ValueError, match="Valid creation token is required"):
+        nexus.create_rift()
+
+    assert nexus.create_rift(creation_token="") is not None
 
 
 def test_target_frame_allow_and_deny_lists_are_enforced() -> None:

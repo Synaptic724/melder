@@ -296,8 +296,9 @@ def test_bind_hooks_never_reach_into_spellbook_runtime() -> None:
         Verify the bind strategy hooks are DevOps-only and never call the live
         Spellbook's bind-state methods (the Spellbook owns that, not the strategy).
     Contract:
-        - on_start and on_end leave _prepare_bind_transaction_state /
-          _clear_bind_transaction_state uncalled.
+        - on_start and on_end call no method of the Spellbook object: its bind
+          window state (the window's record since 0.2.8335, created by its
+          begin_transaction and finished by its end_transaction) is its own.
     Returns:
         None.
     Raises:
@@ -326,8 +327,7 @@ def test_bind_hooks_never_reach_into_spellbook_runtime() -> None:
         metadata={},
     )
 
-    spellbook._prepare_bind_transaction_state.assert_not_called()
-    spellbook._clear_bind_transaction_state.assert_not_called()
+    assert spellbook.mock_calls == []
 
 
 # ---------------------------------------------------------------------------

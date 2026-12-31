@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/asset_management/external_persistence_manager.py",
- "source_sha256": "f8728a8c58f356386402f632b80405a4ed0afc76fee7cde49105d4294b984bb2",
+ "source_sha256": "127ac8948217a5aa422a90ab7dfe0941738052bca033fde5400e8eee18d4388b",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.asset_management.external_persistence_manager": {
@@ -36,9 +36,11 @@
     "delete_unit",
     "describe",
     "download_checkpoint",
+    "download_listed_checkpoint",
     "download_profile",
     "fetch_unit",
     "has_store_handler",
+    "list_checkpoint_ids",
     "list_units",
     "store_enabled",
     "store_failure_count",
@@ -49,15 +51,15 @@
     "upload_failure_count"
    ],
    "shape": {
-    "method_count": 15,
+    "method_count": 17,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "87c9e09863c247a49f1b3cd158ab3c0d04246979057bb4547123e99fc84ee577",
+   "span_sha256": "c22c1cb11766710dc319e0e91256631b02bc7614782a87e6df03f4237da0b809",
    "role": "Crystallizer-owned remote transport (the DB opt-in) built on USER callables.",
    "responsibilities": [
     "uploads flushed cached items (lenient default posture with failure diagnostics; strict optional)",
-    "downloads single checkpoints and whole profiles (loud refusals on missing handlers/inconsistent remotes)",
+    "lists a profile's checkpoints and downloads one of them or all (loud refusals on missing handlers/inconsistent remotes)",
     "records as presence flags only (callables never enter the record)"
    ],
    "owns_state": [
@@ -67,7 +69,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "87c9e09863c247a49f1b3cd158ab3c0d04246979057bb4547123e99fc84ee577"
+   "semantics_authored_against": "c22c1cb11766710dc319e0e91256631b02bc7614782a87e6df03f4237da0b809"
   }
  },
  "edges_out": [

@@ -1,10 +1,12 @@
 import threading
 import time
-from collections.abc import Sequence
+import uuid
+from collections.abc import Mapping, Sequence
 from contextlib import contextmanager
 from types import ModuleType, TracebackType
 from typing import (
     TYPE_CHECKING,
+    FrozenSet,
     Optional,
     Union,
     Any,
@@ -23,6 +25,8 @@ from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_req
     ChangeTransactionType,
 )
 from melder.aether.conduit.conduit_ward.policies.policies import Policies
+from melder.aether.conduit.conduit_ward.contract.borrow_all_way import BorrowAllWay
+from melder.aether.conduit.conduit_ward.permissions.lending_rule import LendingRule
 from melder.aether.conduit.conduit_ward.contract.detail_reason import DetailReason
 from melder.aether.spellbook.configuration.system_state import SystemState
 from melder.aether.spellbook.existence.existence import Existence
@@ -49,14 +53,30 @@ from melder.aether.aetheric_frame.dev_ops.devops_identity import (
 from melder.aether.spellbook.bind.scan import Scan
 from melder.aether.spellbook.configuration.spellbook_configuration import SpellbookConfiguration
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason import SpellStateChangeReason
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
+# Incidents and change records (patch incidents_and_change_records_2026_12_15, 0.2.8335): the agent lookup, the
+# batch check, `validate_resolution()`'s incidents and `cleanup_spell`'s own change record.
+from melder.aether.aetheric_frame.dev_ops.change_control_manager.change_record.change_record import ChangeRecord
+from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_manager import IncidentManager
+from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status import IncidentStatus
+from melder.aether.aetheric_frame.dev_ops.risk_manager.risk_manager import RiskManager
+from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
+from melder.utilities.custom_exceptions.meld_execution_error import MeldExecutionError
+from melder.utilities.custom_exceptions.phase_execution_error import PhaseExecutionError
+from melder.utilities.synchronization.creation_gate import CreationGate
 if TYPE_CHECKING:
     from melder.nexus.nexus import Nexus
+    from melder.utilities.synchronization.running_checks import RunningChecks
+    from melder.aether.spellbook.spell_compiler.system.system_diagnostic import SystemDiagnostic
     from melder.aether.aetheric_frame.aetheric_frame import AethericFrame
     from melder.aether.aetheric_frame.conduit_cloud import ConduitCloud
     from melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_mediator import (
         TransactionMediator,
     )
     from melder.aether.spellbook.spell import Spell
+    from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_states import (
+        SpellSystemStates,
+    )
     from melder.aether.spellbook.bind.spell_index import SpellIndex
     from melder.aether.spellbook.existence.managed_spell_mode import ManagedSpellMode
     from melder.aether.spellbook.spellbook import Spellbook
@@ -64,8 +84,8 @@ if TYPE_CHECKING:
         DevopsInformationRegistry,
     )
     from melder.aether.aetheric_frame.dev_ops.spell_system_states.conduit_resolution_state import ConduitResolutionState
+    from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_record import IncidentRecord
     from melder.utilities.logger.safe_logger import SafeLogger
-    from melder.utilities.synchronization.creation_gate import CreationGate
     from melder.utilities.synchronization.creation_gate_controller import CreationGateController
     from melder.crystallizer.crystallizer import Crystallizer
     from melder.mutation_research.mutation_research import MutationResearch
@@ -163,6 +183,8 @@ class Conduit(Cleanable):
         access: public. The runtime scope you hold after conjure. Call meld(...) to resolve
         instances, create_lesser_conduit(...) for child scopes, enter_spellspace() for request
         scope, and link(...)/sever_link(...)/transfer_spell_ownership(...) in dynamic mode only.
+        What melder found broken or still owed in a dynamic Book is read and checked in Nexus
+        rooms (devops_list_incidents and devops_validate_pending in capability and codegen rooms), not here.
     """
     __slots__ = Cleanable.__slots__ + [
        "_id",
@@ -197,6 +219,10 @@ class Conduit(Cleanable):
         "_mutation_research",
     ]
     _DEFAULT_ROOT_CONDUIT_NAME: ClassVar[str] = "default"
+    # The longest a root's teardown waits for the melds already inside its gates (the owner's decision of
+    # 2026-12-12; C10 of GitHub #209, 0.2.8331). A meld normally leaves in microseconds; one still inside after this
+    # is logged and the teardown goes on.
+    _TEARDOWN_DRAIN_SECONDS: ClassVar[float] = 1.0
     def __init__(
             self,
             spellbook: Spellbook,
@@ -583,6 +609,16 @@ class Conduit(Cleanable):
               nothing, so a second cleanup never pools the shell twice.
             - Permanent teardown fires `on_conduit_cleanup_start` and
               `on_conduit_cleanup_complete`. Soft return preserves the shell.
+            - A root's permanent teardown refuses new melds at every gate it owns
+              and waits up to one second for the melds already inside before it
+              tears anything down; a meld still inside after that fails loudly
+              when it leaves (0.2.8331, C10 of GitHub #209). A check that is still
+              running in the frame, such as that of a borrower's bind, gets what is
+              left of that second (0.2.8357, GitHub #415).
+            - Permanent teardown ends this conduit's spell spaces, those that other
+              threads hold included: their objects are closed, and a later use of
+              such a space raises SpellSpaceScopeError (0.2.8357, GitHub #474). A
+              lesser that only returns to its pool leaves them to their threads.
             - Dispatches to the lesser- or normal-conduit cleanup path based on the
               current conduit state.
             - Tears down logger state last, after the rest of the runtime surface has
@@ -981,14 +1017,17 @@ class Conduit(Cleanable):
 
         Contract:
             - Finds the root's clusters through the frame's DevOps conduit->cluster
-              index: one keyed read, and membership is exclusive, so at most one
-              cluster. A root in no cluster pays only that read.
+              index: one keyed read, and each of them is left in turn. A root in no
+              cluster pays only that read.
             - While the frame is live, runs the cluster's ordered exit
               (`ConduitCluster.release_member`: unelect first when this root leads,
               unshare both directions, then drop the membership) inside its
               transactions. It runs before any other teardown step, while this
               root is registered, its creation gate is live (the unelect drains
               member lineages through it) and its cluster facade is not cleaned.
+            - While another thread deletes the cluster, this waits for that deletion instead, at most the frame's
+              claim limit (`max_transaction_wait_time_in_seconds`): the deletion takes back what this root holds, so
+              nothing is left to do and nothing is logged (GitHub #549).
             - During frame teardown the frame is marked cleaned before its roots
               are torn down, so no transaction can start; the root then runs
               `ConduitCluster.drop_member`, the same effects without transactions.
@@ -1014,7 +1053,10 @@ class Conduit(Cleanable):
         for cluster in clusters:
             if not frame._cleaned:
                 try:
-                    cluster.release_member(self)
+                    # While the cluster is being deleted, this waits for the deletion, which gives everything back.
+                    cluster._release_ending_root(
+                        self, frame.frame_configuration.max_transaction_wait_time_in_seconds,
+                    )
                     continue
                 except Exception:
                     self._logger.error(
@@ -1031,6 +1073,105 @@ class Conduit(Cleanable):
                     exc_info=True,
                 )
 
+    def _close_gates_for_teardown(self) -> float:
+        """
+        Internal
+
+        Close every creation gate this root owns and give the melds already inside them up to one second to finish
+        (C10 of GitHub #209; the owner's decisions of 2026-12-12; 0.2.8331).
+
+        Contract:
+            - The first teardown step after the root leaves its cluster and its Nexus record, before anything is
+              cleaned. The gates closed are this root's own, its lessers' (the conduit lineage) and those of the
+              indexes its own Book holds (`Spellbook._own_spell_index_ids`) - never a lender's index gate, which a
+              borrower's melds share with the lender.
+            - The close is terminal (`CreationGateController.close_for_teardown`): from then on a meld arriving
+              through a lesser, or through another Book that borrows one of these indexes, raises RuntimeError
+              ("CreationGate is closed."); a meld arriving through this root is already refused by its cleaned flag.
+            - It waits at most `_TEARDOWN_DRAIN_SECONDS` (one second) for the melds already inside. A meld that
+              outstays it is logged at WARNING with the gates it still holds, and the teardown goes on; that meld
+              fails loudly when it leaves, as a meld racing a teardown always has.
+            - A teardown started from inside a meld of this root waits the whole second on its own ticket - the close
+              counts tickets and doesn't ask whose they are - and then goes on.
+            - Best effort, like every teardown step: an error is logged at ERROR and the teardown continues. A Book
+              an out-of-order teardown already cleaned has no index gates left to close.
+
+        Returns:
+            float: The seconds that this took, nearly all of them spent on the melds inside. The teardown takes them off
+            the time that it gives to running checks later (`_let_running_checks_end`), so both share one second.
+
+        Threading:
+            Runs under this conduit's lock (`cleanup`). It takes the Book lock to read the index ids, the order step
+            5 already takes; the wait holds no Melder lock but this one, which no meld takes.
+        """
+        index_ids: tuple[str, ...] = ()
+        started = time.monotonic()
+        try:
+            if self._spellbook is not None and not self._spellbook.cleaned:
+                index_ids = self._spellbook._own_spell_index_ids()
+            held = self._creation_gate_controller.close_for_teardown(
+                self._id,
+                index_ids,
+                timeout=Conduit._TEARDOWN_DRAIN_SECONDS,
+            )
+        except Exception:
+            self._logger.error(
+                "Error closing the creation gates for teardown", "_close_gates_for_teardown", exc_info=True
+            )
+            return time.monotonic() - started
+        if held:
+            self._logger.warning(
+                f"Root teardown went ahead after {Conduit._TEARDOWN_DRAIN_SECONDS} s with melds still inside: {held}",
+                "_close_gates_for_teardown",
+            )
+        return time.monotonic() - started
+
+    def _let_running_checks_end(self, seconds: float) -> None:
+        """
+        Internal
+
+        Let the checks that are running in this frame end, before this root's Book takes its spells apart.
+
+        Purpose:
+            A check goes over a copy of a Book's spells, and the copy holds the live ones, those that a lender has lent
+            included. When the lender's root ended in the middle of it, the check met a spell without its fields, and a
+            borrower's bind failed that had nothing to do with it (0.2.8357, GitHub #415). `cleanup_spell` waits in the
+            same way (GitHub #391).
+
+        Contract:
+            - Runs after this root's links have ended, so no other Book can copy its spells any more, and before its own
+              Book is cleaned.
+            - Waits only for the checks that began before the call, and never for one of its own thread
+              (`RunningChecks.wait_for_earlier`).
+            - Waits `seconds` at most; with none left, it only looks. A check that outstays it is logged at WARNING, and
+              the teardown goes on.
+            - Best effort, like every teardown step: an error is logged at ERROR and the teardown continues. A frame
+              that is being cleaned up itself has ended its count already, and there is nothing to wait for.
+
+        Args:
+            seconds: What is left of the one second that a root's end may wait (`_TEARDOWN_DRAIN_SECONDS`).
+
+        Returns:
+            None.
+
+        Threading:
+            Runs under this conduit's lock, which no check takes.
+        """
+        try:
+            checks = self._aetheric_frame._running_checks
+            if checks.cleaned:
+                return
+            ended = checks.wait_for_earlier(until=time.monotonic() + max(0.0, seconds))
+        except Exception:
+            self._logger.error(
+                "Error waiting for running checks during teardown", "_let_running_checks_end", exc_info=True
+            )
+            return
+        if not ended:
+            self._logger.warning(
+                "Root teardown went ahead with a check still running in its frame", "_let_running_checks_end"
+            )
+
     def _cleanup_normal_conduit(self) -> List[Exception]:
         """
         Internal
@@ -1041,6 +1182,13 @@ class Conduit(Cleanable):
             - First leaves its cluster (`_leave_cluster_for_teardown`), while this
               root is registered, its creation gate is live and its cluster facade
               is not cleaned, so no cluster keeps a torn-down root (0.2.8236).
+            - Then closes every creation gate it owns - its own, its lessers', its
+              Book's indexes' - and waits up to one second for the melds already
+              inside (`_close_gates_for_teardown`; C10 of GitHub #209, 0.2.8331);
+              its Book's teardown later releases the index gates.
+            - Right before its Book is cleaned, and after its links have ended, it lets
+              the checks that are still running in the frame end, for what is left of
+              that second (`_let_running_checks_end`; 0.2.8357, GitHub #415).
             - The cluster facade, the ward (lesser lineage), the SpellSpaces and the
               own store raise their disposal failures only after finishing; those
               groups are collected and returned, other step errors stay logged, and
@@ -1053,6 +1201,9 @@ class Conduit(Cleanable):
         # 0) Leave the cluster first; failures are logged and teardown keeps going.
         self._leave_cluster_for_teardown()
         self._remove_conduit_record_from_nexus()
+        # 0.5) Close every gate this root owns - its own, its lessers', its Book's indexes' - so an arriving meld is
+        # refused, and give the melds already inside up to one second to finish (C10 of GitHub #209, 0.2.8331).
+        seconds_waited = self._close_gates_for_teardown()
         # 1) Meld runtime (stop new object creation paths)
         if self._creation_gate_controller is not None:
             try:
@@ -1147,6 +1298,7 @@ class Conduit(Cleanable):
             # Permanent teardown stays best-effort like adjacent owner cleanup;
             # a recorder/cadence failure must not strand the owned Book/resources.
             self._logger.error("Error retiring conduit record", "_cleanup_normal_conduit", exc_info=True)
+        self._let_running_checks_end(Conduit._TEARDOWN_DRAIN_SECONDS - seconds_waited)
         try:
             if self._spellbook is not None:
                 self._spellbook.cleanup()
@@ -1272,7 +1424,9 @@ class Conduit(Cleanable):
 
         Contract:
             - Permanently cleans the calling thread's managed spaces and every
-              registry-tracked space, then the spellspace pool.
+              registry-tracked space, then ends the spaces that other threads
+              still hold (`SpellSpace.end_with_conduit`, 0.2.8357, GitHub #474),
+              then cleans the spellspace pool.
             - A space's disposal failures - the ExceptionGroup its permanent cleanup
               raises after finishing - are collected and returned; other errors are
               logged, as before.
@@ -1313,6 +1467,17 @@ class Conduit(Cleanable):
                     exc_info=True,
                 )
         if self._spellspace_pool is not None:
+            for spellspace in self._spellspace_pool.spaces_in_use():
+                try:
+                    spellspace.end_with_conduit()
+                except ExceptionGroup as disposal_failures:
+                    failures.append(disposal_failures)
+                except Exception:
+                    self._logger.error(
+                        "Error ending a spellspace that another thread holds",
+                        "_cleanup_spellspaces",
+                        exc_info=True,
+                    )
             try:
                 self._spellspace_pool.cleanup()
             except Exception:
@@ -1605,6 +1770,7 @@ class Conduit(Cleanable):
                 "remove_from_index",
                 "add_spell_or_index_to_contract",
                 "remove_spell_or_index_from_contract",
+                "change_lending",
             )
         )
         self._transaction_identity.update_metadata(
@@ -1636,6 +1802,32 @@ class Conduit(Cleanable):
         if frame_configuration.disable_all_transactions_after_conjure:
             return True
         return frame_configuration.system_state is not SystemState.dynamic
+
+    def _refuse_disabled_contract_mutation(self) -> None:
+        """
+        Internal
+        Refuse one of the program's own contract calls when the frame disables contract mutation.
+
+        Contract:
+            - Reads the frame posture's `disable_contract_mutation`; a Book without a posture refuses nothing.
+            - Only the public contract calls ask it. Melder's own changes of contracts - a cluster's shares, a
+              load, the cleanup of a root or a spell, severing and ownership transfer - don't.
+
+        Raises:
+            RuntimeError: If the frame disables contract mutation.
+
+        Returns:
+            None.
+        """
+        frame_configuration = self._spellbook._aetheric_frame_configuration
+        if frame_configuration is not None and frame_configuration.disable_contract_mutation:
+            self._logger.error(
+                "Contract mutation is disabled on this frame", "_refuse_disabled_contract_mutation",
+            )
+            raise RuntimeError(
+                "[CONDUIT] This frame disables contract mutation (disable_contract_mutation=True), so a "
+                "contract can't be added or removed. Conjure the frame without that setting to change contracts."
+            )
 
     def _transaction_blocked_for_current_posture(
             self,
@@ -2532,6 +2724,9 @@ class Conduit(Cleanable):
         Raises:
             RuntimeError: Invalid lifecycle/posture, children, detached target,
                 configuration conflict, gate drain timeout or conjure failure.
+                Also when it is called from inside a meld of this conduit, by a
+                constructor, a factory or a hook: it would wait for that meld, so
+                it's refused at once, with nothing changed (0.2.8357, #473).
             ValueError: Duplicate name, invalid configuration, or unknown hook.
             TypeError: Invalid name, configuration type or hook payload.
 
@@ -2570,6 +2765,8 @@ class Conduit(Cleanable):
         from melder.aether.spellbook.spellbook import Spellbook
 
         gate = self._creation_gate
+        # Before anything is reserved or closed: from inside its own meld, it would wait for itself (GitHub #473).
+        CreationGate.refuse_calling_thread_inside((gate,))
         gate_was_enabled = gate.enabled
         new_book: Optional[Spellbook] = None
         prepared = False
@@ -2777,6 +2974,9 @@ class Conduit(Cleanable):
               the swap is atomic with respect to other conduit operations.
             - NOT A CONFIRMATION. A successful return means the ward accepted
               the swap; read `policy` when you need the value that is live.
+            - A recording world records the conduit again, so a load gives it this
+              policy (GitHub #575; until then only its next link, sever or transfer
+              did).
 
         Args:
             policy (Union[str, Policies]): The new policy to set, governing
@@ -2786,6 +2986,10 @@ class Conduit(Cleanable):
 
         Raises:
             RuntimeError: If dynamic environment is not enabled.
+            RuntimeError: If leaving `block_all` while links stand and a borrower can't be given what they are now
+                owed, after the policy stands (#569).
+            RuntimeError: If `policy` is `block_all` and the conduit has a link or is in a cluster. Sever and
+                leave first: nothing is cut unasked. `whitelist_all` can be set while links exist.
             ValueError: If `policy` is a string that names no `Policies` member.
 
         Returns:
@@ -2797,6 +3001,8 @@ class Conduit(Cleanable):
             raise RuntimeError("Dynamic environment is not enabled. Cannot set new policy.")
         with self._lock:
             self._conduit_ward._set_new_policy(policy)
+            # Recorded for a load (GitHub #575), under this lock so that the last change is what stands.
+            self._emit_conduit_twin()
 
         self._publish_conduit_record_to_nexus()
 
@@ -2870,7 +3076,8 @@ class Conduit(Cleanable):
             Conduit: The newly created lesser Conduit instance.
 
         Raises:
-            RuntimeError: If the parent or named child is cleaned during acquisition.
+            RuntimeError: If this conduit is a lesser that has ended and is back in its pool, or if the parent or
+                named child is cleaned during acquisition.
             ValueError: Name is empty or already owned/reserved in this frame.
             TypeError: A supplied name is not a string.
 
@@ -2890,6 +3097,12 @@ class Conduit(Cleanable):
         if self._conduit_state == ConduitState.normal:
             root_conduit = self
         else:
+            if self._conduit_state is ConduitState.pooled_lesser:
+                # Its pool would hand it out to itself (0.2.8363, GitHub #480).
+                raise RuntimeError(
+                    "Cannot open a child conduit here: this conduit has ended and is back in its pool. "
+                    "Open the child from the root, or from a conduit that is still open."
+                )
             if self._conduit_ward is None:
                 raise RuntimeError("Root conduit is not set for this lineage.")
             root_conduit = self._conduit_ward.root_conduit
@@ -3025,7 +3238,8 @@ class Conduit(Cleanable):
             Conduit: The new lesser conduit, to use as the `with` target.
 
         Raises:
-            RuntimeError: If this conduit or the named child is cleaned during acquisition.
+            RuntimeError: If this conduit is a lesser that has ended, or this conduit or the named child is cleaned
+                during acquisition.
             ValueError: Name is empty or already owned/reserved in this frame.
             TypeError: A supplied name is not a string.
         """
@@ -3301,6 +3515,8 @@ class Conduit(Cleanable):
             - Searches CONTRACTED spells across EVERY peer conduit's contract map in
               this spellbook, not just this conduit's own - it answers "is this spell
               reachable to me by contract", not "did I bind it".
+            - Answers exactly the version the id names, active or parked, never another
+              version of its index (GitHub #558); meld refuses a parked one.
             - Returns None when no contract exposes the id; that is a normal answer,
               not an error.
 
@@ -3701,9 +3917,27 @@ class Conduit(Cleanable):
         Contract:
             - Only normal conduits may end change-control transactions.
             - Raises if no change transaction is active.
+            - `"bind"` ends the Book's bind window through the Book's typed
+              bind end (`Spellbook.end_transaction(BIND)`), which compiles the
+              window's late binds at its outermost end.
+            - With no type (Settled Choice 7 of patch
+              incidents_and_change_records_2026_12_15, 0.2.8335): when the
+              thread's innermost session (`get_active_session`) is the Book's
+              bind session - the session `begin_transaction("bind")` opened
+              under the Book's identity, read with `get_session_for_identity`,
+              the same object - the bind window ends exactly as `"bind"` ends
+              it. Otherwise the thread's innermost frame ends through the
+              mediator, as before. Until 0.2.8334 an untyped end of a bind
+              window took that second path and skipped the Book's window end:
+              its late binds were never compiled and stayed marked.
         Args:
             transaction_type:
                 Optional transaction type assertion for safety checks.
+            success:
+                For every transaction but a bind window, False marks the ended frame failed (abort-only). For a
+                bind window, typed or untyped, it is ignored: the Book's bind end decides from the error in flight
+                (`Spellbook.end_transaction`), and nothing the window registered is undone; after a failed late
+                window, run `validate_resolution()` once the fixed spells are bound (GitHub #209, 2026-12-20).
         Returns:
             None.
         Raises:
@@ -3712,8 +3946,13 @@ class Conduit(Cleanable):
             RuntimeError: If transaction_type does not match the active request.
             ValueError: If transaction_type is invalid.
             TypeError: If transaction_type has an invalid type.
+            SpellbookValidationError: When a bind window - ended typed or
+                untyped - late-bound a spell that fails its structural check
+                at the window's outermost end; the spell stays bound and broken
+                (the Book's bind end raises it).
         Threading:
             Uses the Spellbook lock for local state; orchestrator handles admission state.
+            The session reads are of the calling thread's own transaction stack.
         """
         self.check_cleaned()
         if self._conduit_state is not ConduitState.normal:
@@ -3722,7 +3961,18 @@ class Conduit(Cleanable):
         if ChangeTransactionType._comparison_token(transaction_type) == "bind":
             self._spellbook.end_transaction(ChangeTransactionType.BIND, success=success)
             return
-        self._get_required_transaction_mediator().end_transaction(
+        mediator = self._get_required_transaction_mediator()
+        if transaction_type is None:
+            active_session = mediator.get_active_session()
+            # The bind window a conduit opens runs under its Book's identity; an untyped end of it is that window's
+            # end. Two Nones are not "the same session": with nothing open the mediator's end refuses as before.
+            if active_session is not None and active_session is mediator.get_session_for_identity(
+                identity=self._spellbook._transaction_identity,
+                transaction_type=ChangeTransactionType.BIND,
+            ):
+                self._spellbook.end_transaction(ChangeTransactionType.BIND, success=success)
+                return
+        mediator.end_transaction(
             expected_type=transaction_type,
             success=success,
         )
@@ -3750,6 +4000,9 @@ class Conduit(Cleanable):
         Contract:
             - Begins a change-control transaction on entry.
             - Ends the transaction on exit, even if an exception is raised.
+              After an exception it ends as failed. That goes for an interrupt
+              such as KeyboardInterrupt too, which then goes on (0.2.8357,
+              GitHub #483; until then such a transaction stayed open).
             - Only normal conduits may enter this context.
             - Link transactions must explicitly include the local conduit and peers.
             - Link and transfer transactions require dynamic mode.
@@ -3804,7 +4057,8 @@ class Conduit(Cleanable):
         )
         try:
             yield self
-        except Exception:
+        except BaseException:
+            # An interrupt ends the change as well, and goes on (0.2.8357, GitHub #483).
             self.end_transaction(transaction_type=transaction_type, success=False)
             raise
         else:
@@ -3903,6 +4157,7 @@ class Conduit(Cleanable):
             binding_name: Optional[str] = None,
             profile: str = "general",
             resolvable: bool = True,
+            block_index: bool = False,
             managed_spell_mode: Optional[Union[ManagedSpellMode, str]] = None,
             managed_spell_limit: Optional[int] = None,
             managed_spell_timeout_seconds: Optional[float] = None,
@@ -3963,6 +4218,9 @@ class Conduit(Cleanable):
             resolvable (bool):
                 Native per-version resolution capability, forwarded unchanged to Spellbook.
                 Defaults to True; False retains existing binding and lifetime rules.
+            block_index (bool):
+                Block the spell's SpellIndex from lending as it is bound (#569): no link gets any version of it until
+                `unblock_spell_index`. Default False, forwarded to Spellbook.
             managed_spell_mode (Optional[Union[ManagedSpellMode, str]]):
                 Pool policy of an `Existence.managed_spell_quantity` binding (elastic by default),
                 forwarded unchanged to Spellbook, which validates it with the other three.
@@ -3988,6 +4246,9 @@ class Conduit(Cleanable):
                 The unique SHA256 `spell_id` associated with the bound spell.
 
         Raises:
+            RuntimeError:
+                After the bind, when a conduit that borrows all from this one
+                couldn't be given the spell; it stays bound.
             RuntimeError:
                 If the conduit is cleaned, is not normal, no binding transaction is
                 active, or the spell collides with an existing registry entry.
@@ -4020,6 +4281,7 @@ class Conduit(Cleanable):
             binding_name=binding_name,
             profile=profile,
             resolvable=resolvable,
+            block_index=block_index,
             permissions=permissions,
             managed_spell_mode=managed_spell_mode,
             managed_spell_limit=managed_spell_limit,
@@ -4043,6 +4305,7 @@ class Conduit(Cleanable):
             binding_name: Optional[str] = None,
             profile: str = "general",
             resolvable: bool = True,
+            block_index: bool = False,
             managed_spell_mode: Optional[Union[ManagedSpellMode, str]] = None,
             managed_spell_limit: Optional[int] = None,
             managed_spell_timeout_seconds: Optional[float] = None,
@@ -4080,8 +4343,8 @@ class Conduit(Cleanable):
             Guarded by `check_cleaned()`.
 
         Args:
-            spell, existence, permissions, spellframe, binding_name, profile, resolvable:
-                As for `bind`, forwarded unchanged.
+            spell, existence, permissions, spellframe, binding_name, profile, resolvable, block_index:
+                As for `bind`, forwarded unchanged; on an already registered spell they change nothing.
             managed_spell_mode, managed_spell_limit, managed_spell_timeout_seconds, managed_spell_reset_methods:
                 As for `bind`: the settings of an `Existence.managed_spell_quantity` binding, forwarded unchanged.
             managed_spell_baseline_idle, managed_spell_stretch_percent, managed_spell_settle_time_seconds: As above.
@@ -4095,6 +4358,8 @@ class Conduit(Cleanable):
             when it was already registered.
 
         Raises:
+            RuntimeError: After a bind, when a conduit that borrows all from this one couldn't
+                be given the spell; it stays bound.
             RuntimeError: The conduit is cleaned or not normal, or the frame posture refuses binding; or as
                 `Spellbook.ensure_bound` raises it.
             ValueError, TypeError, HookExecutionError, SpellbookValidationError: As `Spellbook.ensure_bound` raises
@@ -4117,6 +4382,7 @@ class Conduit(Cleanable):
             binding_name=binding_name,
             profile=profile,
             resolvable=resolvable,
+            block_index=block_index,
             managed_spell_mode=managed_spell_mode,
             managed_spell_limit=managed_spell_limit,
             managed_spell_timeout_seconds=managed_spell_timeout_seconds,
@@ -4177,6 +4443,7 @@ class Conduit(Cleanable):
             binding_name: Optional[str] = None,
             profile: str = "general",
             resolvable: bool = True,
+            block_index: bool = False,
             managed_spell_mode: Optional[Union[ManagedSpellMode, str]] = None,
             managed_spell_limit: Optional[int] = None,
             managed_spell_timeout_seconds: Optional[float] = None,
@@ -4234,6 +4501,9 @@ class Conduit(Cleanable):
             resolvable (bool):
                 Native capability of this parked version, forwarded unchanged to Spellbook.
                 Defaults to True and is independent of active index selection.
+            block_index (bool):
+                Block the spell's SpellIndex from lending as it is bound (#569): no link gets any version of it until
+                `unblock_spell_index`. Default False, forwarded to Spellbook.
             managed_spell_mode (Optional[Union[ManagedSpellMode, str]]):
                 Pool policy of an `Existence.managed_spell_quantity` binding (elastic by default),
                 forwarded unchanged to Spellbook, which validates it with the other three.
@@ -4261,15 +4531,19 @@ class Conduit(Cleanable):
 
         Raises:
             RuntimeError:
+                A conduit that borrows all from this one couldn't be given the
+                new version; it stays bound.
+            RuntimeError:
                 If the conduit is cleaned, is not normal, the dynamic environment
                 is not enabled, or there is no owning Spellbook; from the Spellbook,
                 if `spell_index` is another Spellbook's (nothing is registered).
             TypeError:
-                If resolvable is not a bool or Bind rejects the target (a managed option of
-                the wrong type or a managed non-class included).
+                If the target is a bool, a number, a text or bytes, resolvable is not a bool
+                or Bind rejects the target (a managed option of the wrong type or a managed
+                non-class included).
             ValueError:
-                If a managed option is malformed or set on another existence, or the
-                version is bound another way than `spell_index`'s versions (the message
+                If the target is None, a managed option is malformed or set on another
+                existence, or the version is bound another way than `spell_index`'s versions (the message
                 names both bindings and the remedy; nothing is registered).
         """
         self.check_cleaned()
@@ -4292,6 +4566,7 @@ class Conduit(Cleanable):
             binding_name=binding_name,
             profile=profile,
             resolvable=resolvable,
+            block_index=block_index,
             managed_spell_mode=managed_spell_mode,
             managed_spell_limit=managed_spell_limit,
             managed_spell_timeout_seconds=managed_spell_timeout_seconds,
@@ -4303,10 +4578,7 @@ class Conduit(Cleanable):
             managed_spell_decay_interval_seconds=managed_spell_decay_interval_seconds,
             **kwargs,
         )
-        # The new inactive member joined `spell_index`; if that index is shared
-        # through an index-link, propagate the member to borrowers (parked copy +
-        # per-member Detail), exactly like `add_to_spell_index` does after a move.
-        self._conduit_ward._emit_index_member_added(spell_index, new_spell_id)
+        # The Book tells the borrowers of the index of the new member (#572).
         return new_spell_id
 
     def scan(self, module: ModuleType) -> list[str]:
@@ -4333,12 +4605,16 @@ class Conduit(Cleanable):
             - Reuses an already-active binding transaction when one exists; otherwise
               opens and closes its own, so a direct conduit-side scan is always
               transaction-correct.
+            - The scan's helper is cleaned up when the scan ends, also when it fails
+              (0.2.8355, GitHub #489).
 
         Args:
             module (ModuleType): The module to scan for decorated spell targets.
         Returns:
             list[str]: Spell IDs bound during the scan, in module dict order.
         Raises:
+            RuntimeError: After the scan's binds, when a conduit that borrows all from this one
+                couldn't be given one of them; they stay bound.
             RuntimeError: If the Conduit is cleaned or not normal.
             RuntimeError: If an incompatible change transaction is already active.
             TypeError: If `module` is not a module or metadata is invalid.
@@ -4356,7 +4632,11 @@ class Conduit(Cleanable):
             )
         with self.transaction(ChangeTransactionType.BIND):
             with self._lock:
-                return Scan(self._spellbook).scan_module(module)
+                scanner = Scan(self._spellbook)
+                try:
+                    return scanner.scan_module(module)
+                finally:
+                    scanner.cleanup()
 
 
     def get_spell_permissions(self, spell_id: str) -> Optional[str]:
@@ -4470,7 +4750,9 @@ class Conduit(Cleanable):
               owner, so a `unique` instance lives in the target's store from
               then on, and this conduit can no longer meld the spell.
             - Existing instances follow `move_creations` (below). A transfer
-              never disposes anything.
+              disposes nothing, with one exception: a managed pool that an
+              earlier transfer left behind ends when its spell comes back, and
+              its idle objects are disposed (the owner's decision, 2026-12-29).
             - A transfer hands over stewardship, not a working setup. The
               spells the transferred spell depends on stay with this conduit
               unless `include_dependencies` moves the direct ones, so the
@@ -4482,9 +4764,25 @@ class Conduit(Cleanable):
               needs (a meld that must build the spell without them raises
               `UnresolvedInputError` naming each missing input) and melds its
               own version, while this conduit cleans up its own scope.
-            - Borrowers are unshared (`force_unshare`) or repointed at the
-              target; with `include_dependencies`, each direct dependency this
-              conduit owns is transferred with the same options.
+            - The lending rules move with the spell and its index, and a loan that a block
+              holds back moves as held back (#569).
+            - What borrowers get (#552, #557, #559). With `force_unshare=True`
+              every loan made by hand ends: a version's, a parked version's and a
+              loan of the whole index. With `force_unshare=False` each borrower
+              holds it from the target afterward, with the same permission, over
+              a link in the same direction; a borrower that the target couldn't
+              lend to (a `block_all` target, or a link that the policies refuse)
+              refuses the transfer before anything changes.
+            - A cluster's loan follows the spell in both modes: the cluster lends
+              it from the target when the target is a member, listing it as who
+              shares it, and otherwise its members no longer have it. The report's
+              `cluster_members_without_it` names those that don't have it; a
+              member that the cluster can't lend to is named there and refuses
+              nothing.
+            - The target keeps no loan of its own spell, and the objects that
+              borrowers built stay.
+            - With `include_dependencies`, each direct dependency this conduit
+              owns is transferred with the same options.
             - Source and target live in one aetheric frame. A transfer to a
               conduit of another frame is refused before anything starts, as a
               link across frames is (the owner's ruling, 2026-11-07: a frame is
@@ -4511,14 +4809,21 @@ class Conduit(Cleanable):
                 move: they stay recorded in the store that built them, which
                 disposes them when it ends (the owner's decision, 2026-10-24;
                 from 0.2.8238 to 0.2.8265 they moved with the holder). A moved
-                entry replaces whatever the target's store already holds under
-                that spell id; the replaced instances are not disposed.
+                object never replaces one of the target's own (the owner's
+                decision, 2026-12-29). The target's `many` objects stay beside
+                the arriving ones. Where both conduits have an object of their
+                own and there is room for one, the transfer is refused: that's
+                a `unique_per_conduit`, or a `unique` whose parked version was
+                left behind by an earlier transfer.
                 False: nothing moves. The active member's instances are taken
                 out of this conduit's store and kept only until the transfer
                 has finished (for its rollback); they are neither moved nor
                 disposed, Melder stops tracking them, and the target builds its
                 own on its next meld - for a `unique`, a second instance beside
-                any that the application or other objects still hold.
+                any that the application or other objects still hold. A managed
+                spell can't be transferred like this while one of its objects
+                is out, because that one could get into a pool that hasn't
+                built it (the owner's decision, 2026-12-29).
                 Either way, `unique_per_conduit_lineage` instances stay where
                 they were resolved, and spellspace-local and cluster instances
                 are not in this conduit's store, so a transfer never touches
@@ -4527,20 +4832,34 @@ class Conduit(Cleanable):
                 this conduit owns, with the same options, so the target
                 receives those spells (and, with `move_creations`, their
                 instances) instead of depending on this conduit for them.
-            force_unshare: If True, strip all contracts/shares for this spell during transfer.
+            force_unshare: True (the default) ends every loan of the spell made by hand; False moves each to the
+                target. What a cluster lends follows the spell in both modes (see above).
             invalidate_after_transfer: If True, mark the moved SpellIndex dirty after transfer.
             mark_dependencies_dirty: If True, mark the dependencies' indexes dirty (even if not moved).
 
         Returns:
-            dict: Preflight summary of the transfer plan.
+            dict: Preflight summary of the transfer plan, with `cluster_members_without_it`: the conduit ids of the
+            cluster members that don't have the spell from the new owner.
 
         Raises:
+            RuntimeError: After a transfer to a conduit that others borrow all from, when
+                one of them couldn't be given what moved; the transfer stands.
             RuntimeError: When this conduit is cleaned or not a normal root,
                 when the frame posture disables ownership transfer, when the
                 world is not dynamic, or when `target_conduit` belongs to
                 another aetheric frame ("Cannot transfer spell ownership across
-                different AethericFrames: <source> != <target>. ..."); each is
-                raised before the transaction opens, so nothing has moved.
+                different AethericFrames: <source> != <target>. ..."); when the
+                target is cleaned, is a child conduit, or is this conduit
+                itself; when an arriving object needs a place that the
+                target's own object has, which names the ways out; with
+                `move_creations=False`, when an object of a managed spell is
+                still out, which says how many are and names the ways on; or,
+                with `force_unshare=False`, when the target couldn't lend to a
+                borrower, which names each and why. Each is raised before the
+                transaction opens, so nothing has moved.
+                Also when a meld on another thread takes such a place while the
+                spell is moving: then the transfer is taken back, and both sides
+                keep their own object.
         """
         self.check_cleaned()
         if self._conduit_state is not ConduitState.normal:
@@ -4554,22 +4873,7 @@ class Conduit(Cleanable):
             )
         if not self.__dynamic_environment__:
             raise RuntimeError("Ownership transfer requires dynamic mode.")
-        if target_conduit._aetheric_frame_name != self._aetheric_frame_name:
-            # A frame is a world with its own addresses, links and contracts: a
-            # spell's stewardship never crosses one, as a link never does
-            # (`ConduitWard._link`). Refused before the transaction and its
-            # preflight, which would read the target against a foreign frame.
-            self._logger.error(
-                "transfer_spell_ownership: target conduit is in a different aetheric frame",
-                "transfer_spell_ownership",
-            )
-            raise RuntimeError(
-                "Cannot transfer spell ownership across different AethericFrames: "
-                f"{self._aetheric_frame_name} != {target_conduit._aetheric_frame_name}. "
-                "An aetheric frame is a world with its own addresses, links and contracts, so a spell's "
-                "stewardship moves only between conduits of one frame, as links do. To use the spell in "
-                "the other frame, bind it in a Spellbook of that frame."
-            )
+        self._refuse_transfer_target(target_conduit)
         with self.transaction(
                 ChangeTransactionType.TRANSFER_OWNERSHIP,
                 metadata=self._build_transfer_transaction_metadata(
@@ -4590,6 +4894,56 @@ class Conduit(Cleanable):
                 force_unshare=force_unshare,
                 invalidate_after_transfer=invalidate_after_transfer,
                 mark_dependencies_dirty=mark_dependencies_dirty,
+            )
+
+    def _refuse_transfer_target(self, target_conduit: "Conduit") -> None:
+        """
+        Raise when a conduit can't become the owner of this conduit's spells.
+
+        Contract:
+            - The target has to be a live root in this conduit's aetheric frame, and another conduit than this one.
+              Only a root owns spells: after a transfer to a child, nobody could meld the spell (GitHub #478).
+            - Reads only, before the transaction and its preflight.
+
+        Args:
+            target_conduit: The conduit that was named as the new owner.
+
+        Raises:
+            RuntimeError: When the target is cleaned, is a child, is this conduit itself, or is in another frame.
+
+        Returns:
+            None.
+        """
+        target_conduit.check_cleaned()
+        if target_conduit._conduit_state is not ConduitState.normal:
+            self._logger.error(
+                "transfer_spell_ownership: target conduit is not a root",
+                "transfer_spell_ownership",
+            )
+            raise RuntimeError(
+                f"Cannot transfer spell ownership to conduit '{target_conduit._id}': it's a child conduit, and only a "
+                "root conduit owns spells. Transfer to the root of that conduit instead; its children can then meld "
+                "the spell, too."
+            )
+        if target_conduit is self:
+            raise RuntimeError(
+                f"Cannot transfer spell ownership to conduit '{self._id}': it owns the spell already."
+            )
+        if target_conduit._aetheric_frame_name != self._aetheric_frame_name:
+            # A frame is a world with its own addresses, links and contracts: a
+            # spell's stewardship never crosses one, as a link never does
+            # (`ConduitWard._link`). Refused before the transaction and its
+            # preflight, which would read the target against a foreign frame.
+            self._logger.error(
+                "transfer_spell_ownership: target conduit is in a different aetheric frame",
+                "transfer_spell_ownership",
+            )
+            raise RuntimeError(
+                "Cannot transfer spell ownership across different AethericFrames: "
+                f"{self._aetheric_frame_name} != {target_conduit._aetheric_frame_name}. "
+                "An aetheric frame is a world with its own addresses, links and contracts, so a spell's "
+                "stewardship moves only between conduits of one frame, as links do. To use the spell in "
+                "the other frame, bind it in a Spellbook of that frame."
             )
 
     def _build_transfer_transaction_metadata(
@@ -4730,6 +5084,13 @@ class Conduit(Cleanable):
         Contract:
             - The preflight is read-only: it mutates no change-control, registry, or
               runtime state, and the helper is cleaned up on every exit path.
+            - Refuses the transfer here, before its transaction opens, when an arriving
+              object needs a place that is taken
+              (`TransferOfOwnership.refuse_taken_places`), when a managed pool would
+              stay behind while one of its objects is out
+              (`TransferOfOwnership.refuse_while_objects_are_out`), or when the loans are
+              kept and the target couldn't lend to a borrower
+              (`TransferOfOwnership.refuse_unreachable_borrowers`).
 
         Args:
             spell_obj: The resolved live spell being transferred.
@@ -4750,6 +5111,10 @@ class Conduit(Cleanable):
                 The discovered footprint: participant_conduit_ids,
                 affected_cluster_ids, affected_identity_keys, the source/target
                 spellbook ids, and the preflight borrower/dependency summaries.
+
+        Raises:
+            RuntimeError: When a place at the target is taken, or when an object of a
+                managed pool that would stay behind is out.
         """
         # Local import: TransferOfOwnership lives under the ward (below this module
         # in the import graph); a local import avoids a module-import cycle.
@@ -4770,6 +5135,9 @@ class Conduit(Cleanable):
             mark_dependencies_dirty=mark_dependencies_dirty,
         )
         try:
+            transfer_helper.refuse_taken_places(spell_obj)
+            transfer_helper.refuse_while_objects_are_out(spell_obj)
+            transfer_helper.refuse_unreachable_borrowers(spell_obj)
             preflight_summary = transfer_helper._build_preflight_summary(spell_obj)
         finally:
             transfer_helper.cleanup()
@@ -5319,6 +5687,8 @@ class Conduit(Cleanable):
             # Raises the closed refusal itself; parks through temporary
             # freezes. On return this thread HOLDS the ticket.
             creation_gate.admit_ticket()
+            # The note that `CreationGate.calling_thread_is_inside` looks for: this thread holds a ticket now.
+            entered_gate = creation_gate
             try:
                 # The internal door keeps its optimized positional ID spine;
                 # the public facade has already separated human and machine inputs.
@@ -5402,6 +5772,8 @@ class Conduit(Cleanable):
         if self.__dynamic_environment__:
             creation_gate = self._creation_gate
             creation_gate.admit_ticket()
+            # The note that `CreationGate.calling_thread_is_inside` looks for: this thread holds a ticket now.
+            entered_gate = creation_gate
             try:
                 selected_spell_id = meld_component._spellbook._selected_spell_id_for_index_id(spell_index_id)
                 if override is None:
@@ -5696,6 +6068,8 @@ class Conduit(Cleanable):
             # Ticket-first admission (drain-race fix 2026-07-12): visible
             # ticket before state validation - see CreationGate.admit_ticket.
             creation_gate.admit_ticket()
+            # The note that `CreationGate.calling_thread_is_inside` looks for: this thread holds a ticket now.
+            entered_gate = creation_gate
             try:
                 return meld_component.meld_existing_spell(
                     spell_name=spell_name,
@@ -5761,7 +6135,8 @@ class Conduit(Cleanable):
         Raises:
             RuntimeError:
                 If the Conduit has been cleaned or the underlying `Meld`
-                instance is unavailable.
+                instance is unavailable, or if the spell must be built from a
+                spellspace, so that no store of this conduit can answer.
             ValueError:
                 If none of `spell_name`, `spell`, or `spellframe` are
                 provided.
@@ -5825,7 +6200,8 @@ class Conduit(Cleanable):
         Raises:
             RuntimeError:
                 If the Conduit has been cleaned or the underlying `Meld`
-                instance is unavailable.
+                instance is unavailable, or if the spell must be built from a
+                spellspace, so that no store of this conduit can answer.
             ValueError:
                 If none of `spell_name`, `spell`, or `spellframe` are
                 provided.
@@ -6005,6 +6381,7 @@ class Conduit(Cleanable):
             spell: Any = None,
             spell_id: Optional[str] = None,
             change_reason: SpellStateChangeReason = SpellStateChangeReason.selected_different_spell,
+            validate: bool = True,
     ) -> Any:
         """
         Public API
@@ -6039,14 +6416,27 @@ class Conduit(Cleanable):
               notch back by its spell_id restores it.
             - Notching to the index's active version is a no-op: nothing moves and no
               borrower is touched.
-            - A VERSION THAT FAILS ITS STRUCTURAL CHECK IS REFUSED WITH NOTHING MOVED
-              (2026-10-19): a version never compiled is checked (phases 1-4) inside the
-              held window once it is active, and when the check fails the Spellbook
-              puts the structure back before this call raises - the index selects the
-              version it selected, that version stays active, claimed and routed, the
-              refused one is parked again with no verdict kept, nothing is journaled or
-              published for it, and no borrower is touched. A retry is checked, and
-              refused, again.
+            - A VERSION THAT FAILS ITS STRUCTURAL CHECK STAYS ACTIVE AND BROKEN (0.2.8334,
+              C15 of GitHub #209; the owner's direction of 2026-12-13): with `validate`
+              True, the default, the version is checked (phases 1-4) inside the held
+              window once it is active - every time, fresh, whatever it remembers (the
+              owner's direction of 2026-12-14; until then only a version never compiled
+              was checked) - while the frozen creation gates keep every other meld of the
+              sealed conduits waiting. When the check fails, nothing is undone: the
+              version stays active, claimed, routed and published for this conduit's
+              Spellbook, the borrowers follow it, the notch is journaled and commits, and
+              then this call raises SpellbookValidationError naming the version to notch
+              back to. The version's melds raise that error too; notching back restores
+              the version it replaced. Mapping a change ahead and rolling it back is the
+              caller's job. From 0.2.8262 to 0.2.8333 such a notch was refused with
+              nothing moved (2026-10-19).
+            - WITH `validate=False` THE NOTCH RUNS NO PHASES 1-4, neither at the notch nor
+              at its commit (the commit validator compiles nothing for a notch since
+              0.2.8334): the version is active unchecked, its lineage gated as after any
+              notch, so its first meld - or `validate_resolution()` - checks it, and this
+              call never raises for a broken version. For a caller that notches several
+              times and validates once, or activates a version it knows is broken to
+              salvage it.
             - A NOTCH NEVER MOVES THE INDEX'S ADDRESS (2026-10-25): every version of an
               index is bound at the index's address, so the switch moves the address's
               claim from the outgoing version to the incoming one. An address another
@@ -6054,17 +6444,26 @@ class Conduit(Cleanable):
               split off with `remove_from_spell_index` while its source still serves the
               address) or another Spellbook's spell - refuses the notch with a
               RuntimeError naming the holder, before anything moves.
-            - After the window, every linked peer parks its copy of the outgoing version, a
-              peer holding a parked copy of the incoming version (a grant of that version) has
-              it made active again, and index-link borrowers move to the new one. The consumers
-              of every copy that changed are marked and revalidate at their next meld; objects
-              already built keep what they were built with (rule 2, 2026-10-16).
+            - Inside the window, after the switch and the check (design 2, 0.2.8275;
+              corrected 2026-12-13: this said after the window), every linked peer parks its
+              copy of the outgoing version, a peer holding a parked copy of the incoming
+              version (a grant of that version) has it made active again, and index-link
+              borrowers move to the new one. The consumers of every copy that changed are
+              marked and revalidate at their next meld; objects already built keep what they
+              were built with (rule 2, 2026-10-16). A fan-out that fails aborts the window:
+              the switch and the fan-out are undone and the error is raised as it is.
             - The default `change_reason` is `selected_different_spell`, which records
               an ordinary selection rather than a mutation. Pass a mutation reason
               explicitly when that is what happened, because this default will
               otherwise misattribute the change in the state history.
             - Admitted as a `notch` change-control transaction by this conduit, so it
               participates in change control rather than bypassing it.
+            - RECORDED (0.2.8335, patch incidents_and_change_records_2026_12_15): the
+              transaction's metadata carries `change_reason` as its str value, which the
+              notch's change record keeps as `why`, and the NOTCH request id is handed to
+              the Spellbook as the notch's change id, which the incident it opens carries -
+              `validation_required` for a version that passed its check or ran none,
+              `spell_broken` for one that failed it (a Nexus room's `devops_list_incidents`).
 
         Args:
             spell_index: The SpellIndex whose active member is switched.
@@ -6073,25 +6472,40 @@ class Conduit(Cleanable):
                 `bind_inactive` returned it; exclusive with `spell`.
             change_reason: Why the active member was repointed; defaults to
                 `selected_different_spell` (general selection, not a mutation).
+            validate: Whether the notch checks the version it makes active (phases 1-4,
+                fresh) and raises after the commit when it is broken; True by default.
+                False runs no check (the owner's direction of 2026-12-14).
 
         Returns:
-            Any: The now-active Spell (the owning Spellbook's notch result).
+            Any: The now-active Spell, as `spell` or `spell_id` named it.
 
         Raises:
-            SpellbookValidationError: When the version fails its structural check. Its first
-                line says the notch did not happen and names the version still active; the
-                validation report follows. Nothing has moved.
+            SpellbookValidationError: When the version fails its structural check, raised after
+                the notch has committed: the version is active and broken for this Spellbook
+                and its borrowers. The first line says so and names the version to notch back
+                to (or that the index had no active version before it); the validation report
+                follows.
             ValueError: When both or neither of `spell` and `spell_id` are given; when the
                 spell is not owned by this conduit's Spellbook (a spell_id nothing here
                 bound, a disposed spell, another Book's spell); when it belongs to another
                 SpellIndex.
-            TypeError: When `spell_id` is not a string, or a string is given as `spell`.
+            TypeError: When `spell_id` is not a string, or a string is given as `spell`; when
+                `validate` is not a bool. Each before anything starts.
             RuntimeError: If the Conduit is cleaned, the frame is not dynamic, or the
                 Conduit has no owning Spellbook; when another spell holds the index's
                 address (the message names its spell_id and the remedy; nothing moved);
+                when it is called from inside a meld that it has to wait for, by a
+                constructor, a factory or a hook - at once, with nothing changed
+                (0.2.8357, GitHub #473; until then it failed after 30 seconds);
                 and whatever the transaction or the switch raises, including a reversal
-                of a refused notch that fails (a Melder bug; the message names both
-                versions).
+                of an aborted notch that fails (a Melder bug; the message names both
+                versions). After the notch has committed, when MutationResearch refused
+                to record it: the version is active, the borrowers have followed, and
+                the message says so, why, and what to do (0.2.8367, GitHub #402; until
+                then the borrowers were moved back, and neither side could meld it).
+            BaseException: An error the borrower fan-out raises, one that keeps the check
+                from running, or an interrupt such as KeyboardInterrupt (0.2.8357, GitHub #483),
+                as it is, after the notch and the fan-out were undone.
 
         Example:
             # ReportService edited: the same class name and binding as the index's versions.
@@ -6110,6 +6524,11 @@ class Conduit(Cleanable):
             )
         if self._spellbook is None:
             raise RuntimeError("[CONDUIT] No owning Spellbook for notch_spell.")
+        if not isinstance(validate, bool):
+            raise TypeError(
+                f"notch_spell(validate=...) takes a bool; got {type(validate).__name__}. Pass True to check the "
+                "version the notch makes active (the default) or False to leave the check to its first meld."
+            )
         # Resolve the target - by spell_id or by object - and check it before anything starts.
         # The resolved Spell is rebound to `spell`, so everything below reads one object
         # whichever form named it.
@@ -6122,6 +6541,8 @@ class Conduit(Cleanable):
             "spell_index_id": spell_index._id,
             "spell_id": spell.spell_id,
             "binding_key": spell._key,
+            # The caller's reason, as its str value: the notch's change record carries it as `why` (0.2.8335).
+            "change_reason": str(change_reason),
             # Runtime-freeze facade (patch notch_conduit_gate_freeze_2026_07_12,
             # unelect precedent): the notch strategy's on_start quiesces the
             # sealed conduits' CreationGates through this DevOps facade so no
@@ -6140,6 +6561,11 @@ class Conduit(Cleanable):
                 }
             )),
         }
+        # From inside a meld of one of these lineages, the notch would wait for itself. This comes before the claims of
+        # another change can keep it waiting (0.2.8357, GitHub #473).
+        metadata["conduit_lineage_gate_ops"].refuse_calling_thread_inside(
+            (self._id, *metadata["linked_root_conduit_ids"])
+        )
         # The index's current active member is the outgoing spell. The conduit
         # admits the notch (it owns the change-control envelope); the owning
         # spellbook performs the local switch inside the held window; then this
@@ -6147,7 +6573,8 @@ class Conduit(Cleanable):
         # each borrower's spellbook parks its now-stale borrowed copy and makes a
         # parked copy of the incoming version active again.
         outgoing_id = spell_index.selected_spell_id
-        mediator.start_transaction(
+        # The NOTCH session: its request id is the notch's change id, which the Book's notch incident carries.
+        session = mediator.start_transaction(
             identity=self._transaction_identity,
             transaction_type=ChangeTransactionType.NOTCH,
             metadata=metadata,
@@ -6176,16 +6603,21 @@ class Conduit(Cleanable):
             # between the check above and admission may have moved it, and none can run
             # from here to the switch.
             self._owned_notch_target(spell_index=spell_index, spell_id=spell.spell_id, spell=spell)
-            # A version that fails its structural check, or a borrower fan-out that fails, raises
-            # here with the switch already undone by the Spellbook; the transaction then ends as
-            # failed (2026-10-19; design 2).
-            result = self._spellbook._notch_spell(
+            # A borrower fan-out that fails, or a check that cannot run, raises here with the switch
+            # already undone by the Spellbook; the transaction then ends as failed (design 2). A version
+            # that fails its structural check does not raise here: the notch stands and the check's
+            # report comes back (C15 of GitHub #209, 0.2.8334; from 2026-10-19 to 0.2.8333 it raised
+            # here with the switch undone).
+            check_error = self._spellbook._notch_spell(
                 spell_index=spell_index,
                 spell=spell,
                 change_reason=change_reason,
                 after_switch=_fan_out_to_borrowers if fan_out else None,
+                validate=validate,
+                change_id=session.request.request_id,
             )
-        except Exception:
+        except BaseException:
+            # An interrupt undoes the notch as any error does, and goes on (0.2.8357, GitHub #483).
             try:
                 if fan_out_started[0]:
                     self._undo_borrower_fan_out(spell_index, outgoing_id, spell.spell_id)
@@ -6193,7 +6625,12 @@ class Conduit(Cleanable):
                 mediator.end_transaction(expected_type="notch", success=False)
             raise
         mediator.end_transaction(expected_type="notch", success=True)
-        return result
+        if check_error is not None:
+            # The notch has committed with its version active and broken: tell the caller, who
+            # notches back to the version it replaced or fixes the cause. Or MutationResearch has
+            # no record of it (0.2.8367, GitHub #402), and the caller records it once the cause is gone.
+            raise check_error
+        return spell
 
     def _resolve_notch_target(
             self,
@@ -6299,16 +6736,16 @@ class Conduit(Cleanable):
         """
         Internal
 
-        Check how a SpellIndex verb was told which spell to act on - `spell` or
-        `spell_id` - and return the spell_id to resolve.
+        Check how a SpellIndex verb or `cleanup_spell` was told which spell to act on -
+        `spell` or `spell_id` - and return the spell_id to resolve.
 
         Contract:
             - Exactly one of `spell` and `spell_id`. A `spell_id` must be a str, and a str
               is never taken as `spell` (a spell_id goes in `spell_id=`).
             - Reads only: the Spellbook is not asked and nothing is started or changed,
               so a refusal leaves the world as it was.
-            - Shared by `notch_spell`, `add_to_spell_index` and `remove_from_spell_index`;
-              each message names the verb that was called.
+            - Shared by `notch_spell`, `add_to_spell_index`, `remove_from_spell_index` and,
+              since 0.2.8332, `cleanup_spell`; each message names the verb that was called.
 
         Args:
             verb: The public verb being called, named in the messages.
@@ -6387,13 +6824,13 @@ class Conduit(Cleanable):
         Internal
 
         Resolve the spell `add_to_spell_index` or `remove_from_spell_index` was asked to
-        move.
+        move, or - since 0.2.8332 - the one `cleanup_spell` was asked to dispose.
 
         Contract:
             - The argument rules of `_check_spell_argument`.
             - A `spell_id` resolves through `_owned_spell_by_id`; a `spell` is returned as
               given, and the Spellbook checks it as it always has (owned, parked, a member
-              of the source index).
+              of the source index for a move; owned and not yet disposed for a disposal).
             - Reads only; a refusal starts nothing.
 
         Args:
@@ -6451,8 +6888,11 @@ class Conduit(Cleanable):
             - Adds a version to the index WITHOUT making it active - selection is a
               separate `notch_spell` step, so adding is safe to do ahead of a switch.
             - The spell leaves its current index, and an index the move empties is
-              destroyed. After the window, index-link borrowers gain the member on the
-              target and lose it on the source (or drop the destroyed index).
+              destroyed. Inside the window, after the move, index-link borrowers gain
+              the member on the target and lose it on the source (or drop the
+              destroyed index), so a borrower's unlink waits for that (GitHub #623).
+            - The version takes the target index's lending rule; a rule said about the
+              version itself goes with it (#569).
 
         Args:
             spell: The parked spell to move, as a Spell object; exclusive with `spell_id`.
@@ -6464,6 +6904,8 @@ class Conduit(Cleanable):
             Any: The moved Spell (the owning Spellbook's result).
 
         Raises:
+            RuntimeError: After the move, when a conduit that borrows all from this one
+                couldn't be given the version; the move stands.
             ValueError: When both or neither of `spell` and `spell_id` are given, or when
                 this conduit's Spellbook owns no spell under `spell_id`; nothing is started.
             TypeError: When `spell_id` is not a string, or a string is given as `spell`.
@@ -6513,6 +6955,7 @@ class Conduit(Cleanable):
         moved_spell_id = spell.spell_id
         source_will_empty = source_index.is_sole_member(moved_spell_id)
         source_members = source_index.spells_in_index() if source_will_empty else set()
+        refused: Optional[RuntimeError] = None
         mediator.start_transaction(
             identity=self._transaction_identity,
             transaction_type=ChangeTransactionType.ADD_TO_INDEX,
@@ -6520,20 +6963,31 @@ class Conduit(Cleanable):
         )
         try:
             result = self._spellbook._add_to_spell_index(spell=spell, target_index=target_index)
-        except Exception:
+            # Eager index-link maintenance on BOTH sides. Source loses the member -> drop
+            # its per-member contract, or destroy the source's whole index-link if the move
+            # emptied it. Then the target gains it -> issue its per-member contract on every
+            # target index-link. The source goes first: a borrower of both, as borrow all
+            # is (#565), holds one loan per version, which the removal would take back.
+            # Inside the transaction, so that a borrower's unlink, which claims this conduit,
+            # waits until the move is handed over (#623).
+            try:
+                if source_id != target_index.id:
+                    if source_will_empty:
+                        self._conduit_ward._emit_index_destroy(source_id, source_members)
+                    else:
+                        self._conduit_ward._emit_index_member_removed(source_id, moved_spell_id)
+                self._conduit_ward._emit_index_member_added(target_index, moved_spell_id)
+            except RuntimeError as error:
+                # A borrower couldn't be given it. The move stands, so the transaction ends as
+                # one that did, and the error goes on after it.
+                refused = error
+        except BaseException:
+            # An interrupt ends the change as well, and goes on (0.2.8357, GitHub #483).
             mediator.end_transaction(expected_type="add_to_index", success=False)
             raise
         mediator.end_transaction(expected_type="add_to_index", success=True)
-        # Eager index-link maintenance on BOTH sides. Target gains the member -> issue
-        # its per-member contract on every target index-link. Source loses it -> drop
-        # its per-member contract, or destroy the source's whole index-link if the move
-        # emptied it.
-        self._conduit_ward._emit_index_member_added(target_index, moved_spell_id)
-        if source_id != target_index.id:
-            if source_will_empty:
-                self._conduit_ward._emit_index_destroy(source_id, source_members)
-            else:
-                self._conduit_ward._emit_index_member_removed(source_id, moved_spell_id)
+        if refused is not None:
+            raise refused
         return result
 
     def remove_from_spell_index(
@@ -6567,6 +7021,8 @@ class Conduit(Cleanable):
             - The spell becomes the only member of a fresh index and stays parked; the
               source keeps its other members and its selection, and nothing is destroyed.
               After the window, index-link borrowers drop the member.
+            - The new index keeps the source index's lending rule, so a split never opens
+              a blocked version (#569).
 
         Args:
             spell: The parked spell to split out, as a Spell object; exclusive with
@@ -6579,6 +7035,8 @@ class Conduit(Cleanable):
             Any: The separated Spell (the owning Spellbook's result).
 
         Raises:
+            RuntimeError: After the split, when a conduit that borrows all from this one
+                couldn't be given the new index; the split stands.
             ValueError: When both or neither of `spell` and `spell_id` are given, or when
                 this conduit's Spellbook owns no spell under `spell_id`; nothing is started.
             TypeError: When `spell_id` is not a string, or a string is given as `spell`.
@@ -6618,7 +7076,8 @@ class Conduit(Cleanable):
         )
         try:
             result = self._spellbook._remove_from_spell_index(spell=spell, source_index=source_index)
-        except Exception:
+        except BaseException:
+            # An interrupt ends the change as well, and goes on (0.2.8357, GitHub #483).
             mediator.end_transaction(expected_type="remove_from_index", success=False)
             raise
         mediator.end_transaction(expected_type="remove_from_index", success=True)
@@ -6626,7 +7085,7 @@ class Conduit(Cleanable):
         self._conduit_ward._emit_index_member_removed(source_index.id, spell.spell_id)
         return result
 
-    def cleanup_spell(self, *, spell: Any) -> None:
+    def cleanup_spell(self, *, spell: Optional[Spell] = None, spell_id: Optional[str] = None) -> None:
         """
         Public API
 
@@ -6640,7 +7099,22 @@ class Conduit(Cleanable):
         the spell object down; when the index was destroyed, its index-link
         borrowers drop their subscription to it.
 
+        Name the version by its Spell object (`spell`) or by its spell_id
+        (`spell_id`) - the spell_id `bind` or `bind_inactive` returned, or one a
+        failed ownership transfer's incident lists under
+        `details["left_in_target"]` - exactly one of the two (0.2.8332).
+
         Contract:
+            - EXACTLY ONE SPELL, resolved as the index moves resolve theirs
+              (`_resolve_spell_to_move`: `_check_spell_argument`, then
+              `_owned_spell_by_id` for a spell_id), after the frame checks below
+              and before anything else: a `spell_id` names the version this
+              conduit's Spellbook owns under it, active or parked; a `spell` is
+              handed on as given and the Spellbook checks it. A refused argument
+              reads and changes nothing. Until 0.2.8332 `spell` was the only
+              form, typed `Any`, and a spell_id given as `spell` failed inside
+              the Spellbook with a bare AttributeError (the owner's go of
+              2026-12-13, with C11 of GitHub #209).
             - CONTRACTS FIRST, THEN THE DISPOSAL (the owner's order, 2026-10-19):
               after the Spellbook's locked decision and before it disposes
               anything, every contract of the Book's root conduit that holds the
@@ -6659,8 +7133,9 @@ class Conduit(Cleanable):
               the destroy is emitted to index-link borrowers exactly then, after
               the disposal and with no member id, the version having left every
               contract already (an index is destroyed only when the spell was its
-              sole member). Nothing about the spell or its index is read here
-              before that decision.
+              sole member). Nothing about the spell's index or its activity is
+              read here before that decision; a `spell_id` is only looked up in
+              the Book's maps.
             - A refused call (see Raises) changes no contract.
             - DYNAMIC MODE ONLY, AND ONLY WHERE A SPELL CAN BE BOUND (the
               owner's decisions, 2026-11-30): an automatic frame retires no
@@ -6675,11 +7150,37 @@ class Conduit(Cleanable):
             - Not admitted through a transaction (no cleanup strategy exists), so
               a link or grant of the same version that lands between the release
               and the disposal is not ordered against it.
+            - AN INCIDENT FOR EACH CLASS THAT TAKES IT (GitHub #387): once the
+              active version is removed, each class built directly with it, in
+              any Book, gets a `validation_required` incident naming it, with
+              this call's change id; its next passing check resolves it.
+            - ONE CHANGE RECORD PER CALL THAT REACHED THE DISPOSAL (0.2.8335,
+              patch incidents_and_change_records_2026_12_15): since no transaction
+              records it, the call writes its own `ChangeRecord` to the frame's
+              ChangeControlManager (`_record_cleanup_change`) - change id "op-"
+              plus a uuid4 hex, type `cleanup_spell`, outcome `committed` when the
+              disposal and the destroy emission returned, `failed` when either
+              raised (their error then propagates unchanged), the index id only
+              when the index was destroyed. A call refused before its target
+              resolved (see Raises) writes none. What the record names is read
+              before the disposal, so a call that waited through its root's
+              teardown still writes it and returns for the spell the teardown
+              cleaned.
 
         Args:
-            spell: The owned spell to dispose.
+            spell: The owned version to dispose, as its Spell object; exclusive
+                with `spell_id`.
+            spell_id: The spell_id of the owned version to dispose, active or
+                parked; exclusive with `spell`.
 
         Raises:
+            ValueError: When both or neither of `spell` and `spell_id` are given,
+                or when this conduit's Spellbook owns no spell under `spell_id`
+                (an unknown or disposed spell_id, or another Book's); nothing is
+                read or changed.
+            TypeError: When `spell_id` is not a string, or a string is given as
+                `spell` (the message names `spell_id=` with it); nothing is read
+                or changed.
             RuntimeError: If the Conduit is cleaned or has no owning Spellbook.
             RuntimeError: In an automatic frame ("Dynamic environment is not
                 enabled. cleanup_spell requires dynamic mode: ..."), or in one
@@ -6692,6 +7193,9 @@ class Conduit(Cleanable):
             RuntimeError: From the release, if a borrower's Book holds no entry
                 for the version under a lender-side Detail; nothing is disposed,
                 and a retry repeats the release.
+            RuntimeError: If the change record cannot be written after the
+                disposal (the frame's ChangeControlManager cleaned); with a
+                disposal error in flight it is chained over that error.
 
         Threading:
             Takes no lock of its own. The Spellbook takes the Book lock and the
@@ -6703,6 +7207,16 @@ class Conduit(Cleanable):
             Of two calls for one spell that overlap, the Spellbook lets the first
             dispose it and refuses the second, so each contract drops the version
             once and the destroy is emitted once. (lock_residuals, 0.2.8232)
+            A `spell_id` is looked up under the Book lock, released before the
+            Spellbook takes it again for its decision; a version another call
+            disposes in between is refused there as already disposed, as a
+            Spell object disposed meanwhile is.
+            The call waits for checks that are already running in the frame: for
+            a `validate_resolution()` before the spell leaves the lists, and for
+            the checks of binds, first melds and notches before the spell is
+            taken apart. It waits ten seconds at most, and then goes on with a
+            warning in the log. Nobody waits for this call. (0.2.8351, GitHub
+            #391)
 
         Returns:
             None.
@@ -6724,19 +7238,122 @@ class Conduit(Cleanable):
         # Cleanup follows binding: a dynamic frame that refuses a bind after conjure refuses this too (the owner's
         # decision, 2026-11-30).
         self._spellbook._refuse_spell_cleanup_where_bind_is_refused()
+        # Resolve the version - by spell_id or by object - as the index moves do, before anything else is read
+        # (the owner's go of 2026-12-13; 0.2.8332).
+        spell = self._resolve_spell_to_move(verb="cleanup_spell", spell=spell, spell_id=spell_id)
         # The Book's root conduit holds the contracts; a lesser conduit's own ward holds none
         # (cleanup_releases_contracts_2026_10_19, 0.2.8261).
         ward = self._spellbook._conduit._conduit_ward
-        # The Spellbook's own locked decision says whether the index went with the spell; the old unlocked
-        # pre-read of spell.spell_index here raised AttributeError for a disposed spell and could disagree with
-        # what the Spellbook then did (cross_object_lock_gaps, 0.2.8231). Between that decision and the
-        # disposal the Book hands the version to `release_contracts`, so every contract drops it while it is
-        # still live (the owner's order, 2026-10-19: contracts first, then the cleanup).
-        destroyed_index_id = self._spellbook._dispose_spell(spell, release_contracts=ward._emit_spell_disposed)
-        # A destroyed SpellIndex shared by index link must be dropped on its receivers so they
-        # do not keep a subscription to a dead index. Its member already left every contract, so no member id.
-        if destroyed_index_id is not None:
-            ward._emit_index_destroy(destroyed_index_id, ())
+        # This call's own change record (0.2.8335, patch incidents_and_change_records_2026_12_15): `cleanup_spell`
+        # runs no transaction, so the mediator writes none for it. Request ids are "tx-" + a uuid4 hex; an operation
+        # outside the mediator is "op-" + one. The outcome stays `failed` unless the disposal and the destroy
+        # emission both return; a refusal above wrote nothing, as an admission refused before its session does.
+        # Everything the record names but the outcome and the index is read here, before the disposal: a root
+        # teardown that lands while the disposal waits for the Book lock cleans this conduit's identity and deletes
+        # its fields, and the call still returns for the spell the teardown cleaned (direct_spell_cleanup_lock_order),
+        # so the record is written from these values, through the writer read now.
+        record_change = self._aetheric_frame.dev_ops_manager.change_control_manager.record_change
+        identity = self._transaction_identity
+        initiator_kind = identity.owner_kind if identity is not None else None
+        initiator_id = identity.owner_id if identity is not None else None
+        spellbook_id = self._spellbook._id
+        conduit_id = self._id
+        operation_id = "op-" + uuid.uuid4().hex
+        outcome = ChangeRecord.OUTCOME_FAILED
+        destroyed_index_id: Optional[str] = None
+        try:
+            # The Spellbook's own locked decision says whether the index went with the spell; the old unlocked
+            # pre-read of spell.spell_index here raised AttributeError for a disposed spell and could disagree with
+            # what the Spellbook then did (cross_object_lock_gaps, 0.2.8231). Between that decision and the
+            # disposal the Book hands the version to `release_contracts`, so every contract drops it while it is
+            # still live (the owner's order, 2026-10-19: contracts first, then the cleanup).
+            destroyed_index_id = self._spellbook._dispose_spell(
+                spell, release_contracts=ward._emit_spell_disposed, change_id=operation_id,
+            )
+            # A destroyed SpellIndex shared by index link must be dropped on its receivers so they
+            # do not keep a subscription to a dead index. Its member already left every contract, so no member id.
+            if destroyed_index_id is not None:
+                ward._emit_index_destroy(destroyed_index_id, ())
+            outcome = ChangeRecord.OUTCOME_COMMITTED
+        finally:
+            # A Spell keeps its spell_id after its cleanup, so it is read here, after the disposal.
+            self._record_cleanup_change(
+                record_change,
+                operation_id=operation_id,
+                initiator_kind=initiator_kind,
+                initiator_id=initiator_id,
+                spellbook_id=spellbook_id,
+                conduit_id=conduit_id,
+                spell_id=spell.spell_id,
+                destroyed_index_id=destroyed_index_id,
+                outcome=outcome,
+            )
+
+    @staticmethod
+    def _record_cleanup_change(
+            record_change: Callable[[ChangeRecord], None],
+            *,
+            operation_id: str,
+            initiator_kind: Optional[str],
+            initiator_id: Optional[str],
+            spellbook_id: str,
+            conduit_id: str,
+            spell_id: str,
+            destroyed_index_id: Optional[str],
+            outcome: str,
+    ) -> None:
+        """
+        Internal
+
+        Write `cleanup_spell`'s own change record through the frame's ChangeControlManager writer.
+
+        Purpose:
+            Every change leaves one record (architecture Invariant 6 of patch
+            incidents_and_change_records_2026_12_15); `cleanup_spell` stays outside the TransactionMediator (the
+            owner, 2026-12-12), so it writes the record the mediator writes for a root transaction.
+
+        Contract:
+            - One `ChangeRecord`: `change_id` the operation id, `change_type` `cleanup_spell`, the initiator (this
+              conduit's transaction identity's `owner_kind` and `owner_id`; both None for a lesser conduit, which has
+              no identity), the Book, this conduit, the spell id, the index id only when the disposal destroyed the
+              index, no `why` (the verb takes no reason), the outcome, and `time.time()`.
+            - Reads nothing of the conduit: `cleanup_spell` read every value and the writer
+              (`ChangeControlManager.record_change`, reached through the frame's DevOps plane) before the disposal,
+              so a root teardown that landed meanwhile and deleted the conduit's fields cannot stop the record.
+
+        Args:
+            record_change: The frame ChangeControlManager's bound `record_change`, read before the disposal.
+            operation_id: "op-" plus a uuid4 hex.
+            initiator_kind: The conduit identity's `owner_kind`, or None.
+            initiator_id: The conduit identity's `owner_id`, or None.
+            spellbook_id: The conduit's Book id.
+            conduit_id: The conduit's id.
+            spell_id: The disposed version's spell id.
+            destroyed_index_id: The index the disposal destroyed, or None.
+            outcome: `ChangeRecord.OUTCOME_COMMITTED` or `OUTCOME_FAILED`.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: If the frame's ChangeControlManager has been cleaned; it propagates from `cleanup_spell`,
+                after the disposal.
+            TypeError: A record field of the wrong type (`ChangeRecord.__post_init__`) - a Melder bug.
+            ValueError: An empty id or an unknown outcome (`ChangeRecord.__post_init__`) - a Melder bug.
+        """
+        record_change(ChangeRecord(
+            change_id=operation_id,
+            change_type=ChangeRecord.TYPE_CLEANUP_SPELL,
+            initiator_kind=initiator_kind,
+            initiator_id=initiator_id,
+            spellbook_id=spellbook_id,
+            conduit_ids=(conduit_id,),
+            spell_id=spell_id,
+            spell_index_id=destroyed_index_id,
+            why=None,
+            outcome=outcome,
+            recorded_at=time.time(),
+        ))
 
     def _undo_borrower_fan_out(self, spell_index: SpellIndex, outgoing_id: str, incoming_id: str) -> None:
         """
@@ -6852,6 +7469,10 @@ class Conduit(Cleanable):
 
         This method validates the link's existence, ensures it can be severed according to policy,
         and removes the link and all contracted spells. This is intended for public use to dissolve a relationship.
+
+        Afterwards, what either side built from what came over the link and keeps stays usable, and nothing new is
+        built from it. A class that takes it through a `SpellContract` raises until it's lent again.
+        See `ConduitWard`, "What a borrower keeps when a loan ends".
 
         On success, the following hook will be fired on this Conduit (if configured):
 
@@ -7104,31 +7725,49 @@ class Conduit(Cleanable):
         """
         Public API
 
-        Run structural and conduit-scoped resolution validation, then return the state.
+        Check every class of this conduit's Book that is marked or broken, then return the conduit's state.
 
         Purpose:
-            Provide an explicit preflight validation hook after linking or
-            contracting spells so callers (including AI users) can check
-            readiness before performing work.
+            An explicit check after changes (binds, notches, cleanups, transfers, links, contracts), so callers,
+            including AI users, can see what is broken before they use it.
+
         Contract:
-            - When refresh_structural is True, runs structural phases (1-4) first.
-            - Always runs resolution phases (5-7) for this conduit scope.
-            - Returns the conduit-scoped resolution state after validation.
+            - Runs inside the Book's `VALIDATE` transaction where the frame lets the Book change, so it waits for
+              conjure, binds, notches, transfers and another check of the Book, and they wait for it (GitHub #531).
+            - Checks each class that a change marked or an earlier check refused, what it is built on first, one at
+              a time, each held as a meld holds it; melds of other classes go on. A class that is neither is left
+              alone, and in an automatic frame, where nothing can change, that is every class.
+            - With `refresh_structural`, each of those classes runs its structural phases again first; without it,
+              only its resolution phases.
+            - Each class's verdicts and reasons are its own; a failing class doesn't refuse the healthy ones.
+            - Each class is resolved in this conduit's Book, so what a borrower lacks is found. What stands on a class
+              found structurally broken is marked for its next meld or check (GitHub #535).
+            - The conduit's state keeps the findings of this run and those of the classes it didn't check.
+            - A class that another thread is still late-binding, and a class that would be built on one, is passed
+              over: that bind checks it.
+            - A class that a cleanup or a lender's shutdown ends while the check is on it is left out: the check starts
+              over on what is left (GitHub #596).
+            - In a dynamic frame each refused class records its incidents as a meld records them, and the broken ones
+              are recorded as found by "validate_resolution".
+
         Args:
             refresh_structural:
-                Whether to re-run structural validation (phases 1-4) before
-                conduit-scoped phases. Defaults to True.
+                Whether to re-run structural validation (phases 1-4) for the classes checked. Defaults to True.
+
         Returns:
             ConduitResolutionState | None:
                 The resolution state for this conduit (or its root), if present.
+
         Raises:
-            RuntimeError: If the conduit is cleaned or the root conduit is unavailable.
-            RuntimeError: If the Spellbook or SpellSystemStates are unavailable.
+            RuntimeError: If the conduit is cleaned, the root conduit, Spellbook or SpellSystemStates are
+                unavailable, or the mediator can't admit the check within its wait.
             SpellbookValidationError:
-                Propagated if structural or resolution validation fails.
+                After every class has been checked, when any of them failed: a single cause's own error, or one report
+                of every cause; classes refused only for what they are built on are named in a note.
+
         Threading:
-            Resolves conduit identity under the conduit lock but executes phase
-            pipelines outside of it to avoid long-held locks.
+            Resolves conduit identity under the conduit lock and checks outside it. The run is registered as a check
+            of the whole Book, so a `cleanup_spell` that starts meanwhile waits for its end (0.2.8351, GitHub #391).
         """
         self.check_cleaned()
 
@@ -7162,12 +7801,785 @@ class Conduit(Cleanable):
             )
             raise RuntimeError("SpellSystemStates is not available for this conduit.")
 
-        if refresh_structural:
-            spellbook._run_structural_phases()
-
-        spellbook._run_resolution_phases_for_conduit(conduit_id)
+        with spellbook._check_window():
+            with spellbook._aetheric_frame._running_checks.registered(whole_book=True):
+                self._check_what_stays(spellbook, conduit_id, refresh_structural)
 
         return spell_system_states.get_conduit_resolution_state(conduit_id)
+
+    def _judge_loans(self) -> None:
+        """
+        Internal
+
+        Judge the classes this root's Book borrowed and has no valid verdict for, each as its first meld would, so that
+        a loan nobody melded doesn't keep the Book's flag up (GitHub #592).
+
+        Contract:
+            - Only borrowed classes: the Book's own are judged by its binds, melds and checks.
+            - Only a class that is compiled, with what it is built on, all of which this Book holds. Judging compiles no
+              structure, so a class that a change left to recompile, as during a load or after a notch with
+              `validate=False`, is judged by its first meld. So is a class built with a part that only its lender has:
+              a check of this Book judges that against this Book, and reports it as before.
+            - Each class runs what a meld of it runs before it builds (`Meld._ensure_lineage_resolvable`, and for a
+              class that owes a deferred compile, that lane and the gate once more), so its verdict is the one a meld
+              would publish, judged against its lender's Book. Nothing is built.
+            - Dependencies first, under this Book held as a check holds it and each lender's Book shared, so that a
+              change of either waits. A cleanup or a shutdown, which take no transaction, waits for it as for a check.
+            - Raises nothing for a class that fails: a refusal is recorded as a meld records it (the reasons, and in a
+              dynamic frame the incident) and the class's meld raises it; a pass that fails is logged and the class
+              stays owed; a class that leaves the Book meanwhile is left alone, as is one whose lender's Book isn't
+              held because it moved there while this call waited.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError: When the mediator can't admit the window within its wait, or a loan that is still held fails
+                with an error that judging doesn't explain.
+
+        Threading:
+            Called with no claim and no lock held, after the change that lent has committed.
+        """
+        if self._cleaned:
+            return
+        spellbook = self._spellbook
+        # Read once: a shutdown can end this Book while the window waits to be admitted.
+        running_checks = spellbook._aetheric_frame._running_checks
+        lenders = self._lenders_of_owed_loans(spellbook, running_checks)
+        if not lenders:
+            return
+        with spellbook._check_window(lender_spellbook_ids=tuple(sorted(lenders))):
+            self._judge_owed_loans(spellbook, running_checks, lenders)
+
+    def _lenders_of_owed_loans(self, spellbook: Spellbook, running_checks: RunningChecks) -> FrozenSet[str]:
+        """
+        Internal
+
+        Name the Books whose classes this root's Book borrowed and owes a check, read where no cleanup takes one.
+
+        Args:
+            spellbook: This conduit's Book.
+            running_checks: The frame's running checks, read before a shutdown could end the Book.
+
+        Returns:
+            FrozenSet[str]: The lenders' Book ids; empty when nothing is owed or this root has ended.
+
+        Threading:
+            Counted as a running check while it reads, so a cleanup of a loan waits (GitHub #391).
+        """
+        with running_checks.registered(whole_book=True):
+            if self._cleaned:
+                return frozenset()
+            return frozenset(
+                spell._spellbook._id
+                for spell in self._classes_owed_a_check(spellbook, self._id, borrowed_only=True)
+                if spell._spellbook is not None
+            )
+
+    def _judge_owed_loans(self, spellbook: Spellbook, running_checks: RunningChecks,
+                          lenders: FrozenSet[str]) -> None:
+        """
+        Internal
+
+        Judge the owed loans of the held lenders, what each is built on first.
+
+        Args:
+            spellbook: This conduit's Book.
+            running_checks: The frame's running checks.
+            lenders: The ids of the lenders' Books that the caller's window holds.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError, AttributeError: As `_judge_loan` raises.
+
+        Threading:
+            The caller holds the window; counted as a running check, so that a cleanup waits.
+        """
+        with running_checks.registered(whole_book=True):
+            if self._cleaned:
+                return
+            # Read anew: what left the Book while the window waited isn't judged.
+            loans = self._classes_owed_a_check(spellbook, self._id, borrowed_only=True)
+            for spell in self._in_dependency_order(loans):
+                lender = spell._spellbook
+                if lender is not None and lender._id in lenders:
+                    self._judge_loan(spellbook, spell)
+
+    def _judge_loan(self, spellbook: Spellbook, spell: Spell) -> None:
+        """
+        Internal
+
+        Run what a meld of a borrowed class runs before it builds it, and keep every failure to its verdict.
+
+        Args:
+            spellbook: This conduit's Book.
+            spell: The borrowed class.
+
+        Returns:
+            None.
+
+        Raises:
+            AttributeError, RuntimeError: When judging fails while the class is still held.
+
+        Threading:
+            The caller holds the window and the running check of `_judge_loans`; the meld's gates take the class's own
+            holds.
+        """
+        # A shutdown of this root takes no transaction, and ends the Book that the loans are read from.
+        if self._cleaned or spell.cleaned or spellbook._spell_id_pool.get(spell.spell_id) is not spell:
+            return
+        try:
+            if not self._meld._ready_to_judge(spell, spellbook):
+                return
+            self._meld._ensure_lineage_resolvable(spell)
+            if spell.resolution_required:
+                # The deferred compile publishes no verdict: the gate does, as at the class's second meld.
+                self._meld._ensure_runtime_resolution_ready(spell)
+                self._meld._ensure_lineage_resolvable(spell)
+        except SpellbookValidationError:
+            # Recorded as a first meld records it; the class's meld raises it.
+            return
+        except PhaseExecutionError as error:
+            self._logger.warning(
+                f"A borrowed class couldn't be judged; its first meld judges it: {error}", "_judge_loan",
+            )
+        except MeldExecutionError as error:
+            # Another thread's late bind hasn't finished: it marks what takes it once it has.
+            if not error.late_bind_open:
+                raise
+        except (AttributeError, RuntimeError):
+            # A shutdown or a cut link takes no transaction: a root that ended or a class that left is owed nothing.
+            if not self._cleaned and not spell.cleaned and spellbook._spell_id_pool.get(spell.spell_id) is spell:
+                raise
+
+    def _check_what_stays(self, spellbook: Spellbook, conduit_id: str, refresh_structural: bool) -> None:
+        """
+        Internal
+
+        Run the check, and start it over on what is left when it fails on a class that has left the Book meanwhile.
+
+        Purpose:
+            A cleanup and a lender's shutdown take no transaction. A shutdown waits at most one second for a running
+            check (GitHub #415), so a longer check can meet a class that its lender has just ended and fail on a field
+            that is gone (GitHub #596).
+
+        Contract:
+            - An `AttributeError` or `RuntimeError` is raised as it is when no class has left the Book since the attempt
+              began; otherwise the check runs again over the classes still in view.
+            - Each new attempt needs a class to have left, so it ends.
+
+        Args:
+            spellbook: This conduit's Book.
+            conduit_id: The root conduit whose verdicts are written.
+            refresh_structural: Whether each class of this Book runs its structural phases again first.
+
+        Raises:
+            SpellbookValidationError: When any class fails (`_check_marked_classes`).
+        """
+        while True:
+            # A copy made in one step: cleanups and shutdowns change the pool without waiting for this check.
+            seen = spellbook._spell_id_pool.copy()
+            try:
+                self._check_marked_classes(spellbook, conduit_id, refresh_structural)
+                return
+            except (AttributeError, RuntimeError):
+                if seen.keys() <= spellbook._spell_id_pool.keys():
+                    raise
+
+    def _check_marked_classes(self, spellbook: Spellbook, conduit_id: str, refresh_structural: bool) -> None:
+        """
+        Internal
+
+        Check the classes owed a check, what each is built on first, and raise one error for what failed.
+
+        Contract:
+            - Each class goes through the meld's own gates (`Meld._check_for_validation`), so it is judged as a meld
+              judges it, resolved in this conduit's Book.
+            - A class that reaches another thread's open late bind is passed over, still owed: the bind checks its
+              own classes and marks what takes them once it has (GitHub #531).
+            - The conduit keeps this run's findings, and those of the classes it didn't check.
+            - With `refresh_structural`, what stands on a structurally broken class of this Book is marked before the
+              classes are chosen, and again after a failure, as the whole Book's check marked it (GitHub #535).
+            - In a dynamic frame the failures open their incidents before the error is raised.
+
+        Args:
+            spellbook: This conduit's Book.
+            conduit_id: The root conduit whose verdicts are written.
+            refresh_structural: Whether each class of this Book runs its structural phases again first.
+
+        Raises:
+            SpellbookValidationError: When any class failed (`_refusal_of_check`).
+        """
+        spell_system_states = spellbook._spell_system_states
+        broken_before = spellbook._invalid_index_ids() if refresh_structural else []
+        spell_system_states.mark_dependents_for_revalidation(broken_before)
+        resolution_state = spell_system_states.get_conduit_resolution_state(conduit_id)
+        previous = [] if resolution_state is None else resolution_state.copy_diagnostics()
+        found: Dict[str, List[SystemDiagnostic]] = {}
+        try:
+            failures = self._check_owed_classes(spellbook, conduit_id, refresh_structural, found)
+            if found:
+                self._keep_findings(spellbook, conduit_id, previous, found)
+            if not failures:
+                return
+            if refresh_structural:
+                # Until what stands on a class found broken is checked again, it would still build from its old plan.
+                spell_system_states.mark_dependents_for_revalidation(broken_before + spellbook._invalid_index_ids())
+            refusal = self._refusal_of_check(failures, found)
+            if self.__dynamic_environment__:
+                cause_ids = {spell.spell_id for spell in refusal.broken_spells}
+                built_on = [spell for spell, _error, _restated in failures if spell.spell_id not in cause_ids]
+                self._record_broken_spells(refusal, conduit_id, findings=found, built_on=built_on)
+            raise refusal
+        finally:
+            for diagnostic in previous + [copy for copies in found.values() for copy in copies]:
+                diagnostic.cleanup()
+
+    def _check_owed_classes(self, spellbook: Spellbook, conduit_id: str, refresh_structural: bool,
+                            found: Dict[str, List[SystemDiagnostic]],
+                            ) -> List[Tuple[Spell, SpellbookValidationError, bool]]:
+        """
+        Internal
+
+        Run the meld's gates over every class owed a check, dependencies first, and collect what failed.
+
+        Contract:
+            - In a dynamic frame a class that a failed check finds a fault in is checked too when no change marked it,
+              so that the fault is recorded as that class's own (#529), and a class that fails only for classes that
+              failed is marked as built on them.
+
+        Args:
+            spellbook: This conduit's Book.
+            conduit_id: The root conduit whose verdicts are written.
+            refresh_structural: Whether each class of this Book runs its structural phases again first.
+            found: Filled with each judged class's spell_id and copies of what its pass recorded.
+
+        Returns:
+            List[Tuple[Spell, SpellbookValidationError, bool]]: Each failed class, its error, and whether it is only
+            refused for what it is built on (it restates a broken dependency, or every fault found is of a class that
+            failed).
+
+        Raises:
+            MeldExecutionError: A refusal other than another thread's open late bind.
+        """
+        failures: List[Tuple[Spell, SpellbookValidationError, bool]] = []
+        pending = self._in_dependency_order(self._classes_owed_a_check(spellbook, conduit_id))
+        queued = {spell.spell_id for spell in pending}
+        # The list grows while it's walked: a cause that no change marked is checked after the classes that named it.
+        for spell in pending:
+            try:
+                self._meld._check_for_validation(spell, spellbook, refresh_structural=refresh_structural)
+            except SpellbookValidationError as error:
+                diagnostics = self._meld._recorded_diagnostics(spell, conduit_id)
+                failures.append((spell, error, self._meld._restates_broken_dependency(spell, diagnostics)))
+                if self.__dynamic_environment__:
+                    pending.extend(self._causes_to_check(spellbook, spell, diagnostics, queued))
+            except MeldExecutionError as error:
+                # A class built on a late bind that hasn't finished is left as it is: the bind checks itself, and
+                # marks what takes it once it has (GitHub #531).
+                if not error.late_bind_open:
+                    raise
+                continue
+            resolution_state = spellbook._spell_system_states.get_conduit_resolution_state(conduit_id)
+            found[spell.spell_id] = [] if resolution_state is None else resolution_state.copy_diagnostics()
+        return self._marked_as_built_on(failures, found) if self.__dynamic_environment__ else failures
+
+    @staticmethod
+    def _causes_to_check(spellbook: Spellbook, spell: Spell, diagnostics: Sequence[SystemDiagnostic],
+                         queued: Set[str]) -> List[Spell]:
+        """
+        Internal
+
+        Name the classes a failed check found a fault in that the check hasn't queued yet (#529).
+
+        Args:
+            spellbook: This conduit's Book.
+            spell: The class that failed.
+            diagnostics: What its check recorded.
+            queued: The spell_ids queued already; the ones returned are added.
+
+        Returns:
+            List[Spell]: The active, resolvable causes this Book holds, in the order the findings name them, apart from
+            one that this thread is inside a meld of: its check would wait for that very meld (#473).
+        """
+        _own_fault, cause_ids = IncidentManager.fault_sources(spell.spell_id, diagnostics)
+        causes: List[Spell] = []
+        for cause_id in cause_ids:
+            cause = spellbook._spell_id_pool.get(cause_id)
+            if (cause is None or cause_id in queued or cause.cleaned or not cause.resolvable
+                    or cause.spell_index.selected_spell_id != cause_id):
+                continue
+            if cause._creation_gate is not None and cause._creation_gate.calling_thread_is_inside():
+                continue
+            queued.add(cause_id)
+            causes.append(cause)
+        return causes
+
+    @staticmethod
+    def _marked_as_built_on(failures: List[Tuple[Spell, SpellbookValidationError, bool]],
+                            found: Dict[str, List[SystemDiagnostic]],
+                            ) -> List[Tuple[Spell, SpellbookValidationError, bool]]:
+        """
+        Internal
+
+        Mark each failed class whose only faults are of classes that failed as refused for what it is built on (#529).
+
+        Args:
+            failures: Each failed class, its error, and whether it only restates a broken dependency.
+            found: The findings of each judged class, by spell_id.
+
+        Returns:
+            List[Tuple[Spell, SpellbookValidationError, bool]]: The failures, marked.
+        """
+        failed_ids = {spell.spell_id for spell, _error, _restated in failures}
+        marked: List[Tuple[Spell, SpellbookValidationError, bool]] = []
+        for spell, error, restated in failures:
+            own_fault, cause_ids = IncidentManager.fault_sources(spell.spell_id, found.get(spell.spell_id, ()))
+            built_on = bool(cause_ids) and not own_fault and failed_ids.issuperset(cause_ids)
+            marked.append((spell, error, restated or built_on))
+        return marked
+
+    @staticmethod
+    def _keep_findings(spellbook: Spellbook, conduit_id: str, previous: List[SystemDiagnostic],
+                       found: Dict[str, List[SystemDiagnostic]]) -> None:
+        """
+        Internal
+
+        Keep on the conduit's state what this check found, beside the findings of the classes it didn't check.
+
+        Args:
+            spellbook: This conduit's Book.
+            conduit_id: The root conduit whose state holds the findings.
+            previous: The findings before this check.
+            found: What this check's passes recorded, by the spell_id judged; older findings of those are dropped.
+        """
+        kept: Dict[Tuple[str, Optional[str], Optional[str], str], SystemDiagnostic] = {}
+        for diagnostic in previous:
+            about = diagnostic.spell_id or diagnostic.root_id
+            if about not in found and (about is None or about in spellbook._spell_id_pool):
+                kept[(diagnostic.code, diagnostic.spell_id, diagnostic.root_id, diagnostic.message)] = diagnostic
+        for diagnostic in (copy for copies in found.values() for copy in copies):
+            kept[(diagnostic.code, diagnostic.spell_id, diagnostic.root_id, diagnostic.message)] = diagnostic
+        spellbook._spell_system_states.record_conduit_diagnostics(conduit_id, list(kept.values()))
+
+    @staticmethod
+    def _refusal_of_check(failures: List[Tuple[Spell, SpellbookValidationError, bool]],
+                          found: Dict[str, List[SystemDiagnostic]]) -> SpellbookValidationError:
+        """
+        Internal
+
+        Make the one error of a check from its failures: the causes' own errors, and what stands on them.
+
+        Contract:
+            - A class refused only for what it is built on (it restates a broken dependency, or every fault found is
+              of a class that failed) isn't a cause; when every failure is, all count as causes.
+            - One cause raises its own error unchanged; several raise one report of them all, from their findings.
+            - The classes refused for what they are built on are named in one more note.
+
+        Args:
+            failures: Each failed class, its error, and whether it only restates a broken dependency.
+            found: The findings of each judged class, by spell_id.
+
+        Returns:
+            SpellbookValidationError: The error to raise.
+        """
+        causes = [(spell, error) for spell, error, restated in failures if not restated]
+        if not causes:
+            causes = [(spell, error) for spell, error, _restated in failures]
+        if len(causes) == 1:
+            refusal = causes[0][1]
+        else:
+            # Each finding once: a class's pass records those of the classes it is built on, too.
+            findings = {(diagnostic.code, diagnostic.spell_id, diagnostic.root_id, diagnostic.message): diagnostic
+                        for spell, _error in causes for diagnostic in found.get(spell.spell_id, ())}
+            refusal = SpellbookValidationError([spell for spell, _error in causes],
+                                               system_diagnostics=list(findings.values()) or None)
+        cause_ids = {spell.spell_id for spell, _error in causes}
+        dependents = sorted(spell.spell_name for spell, _error, _restated in failures
+                            if spell.spell_id not in cause_ids)
+        if dependents:
+            refusal.add_note(f"Also refused, for what they are built on: {', '.join(dependents)}.")
+        return refusal
+
+    def _classes_owed_a_check(self, spellbook: Spellbook, conduit_id: str, *,
+                              borrowed_only: bool = False) -> List[Spell]:
+        """
+        Internal
+
+        Return the classes of the Book whose structure or verdict for the conduit isn't valid.
+
+        Args:
+            spellbook: This conduit's Book.
+            conduit_id: The root conduit whose verdicts are read.
+            borrowed_only: True to leave out the classes this Book owns.
+
+        Returns:
+            List[Spell]: The active, resolvable classes that a change marked or a check refused, apart from those
+            another thread is still late-binding: their own bind checks them.
+        """
+        resolution_state = spellbook._spell_system_states.get_conduit_resolution_state(conduit_id)
+        owed: List[Spell] = []
+        # Another thread's open late binds, marked before their class is published (`register_index`).
+        late_binding = spellbook._spell_system_states.late_bind_thread_ids
+        this_thread = threading.get_ident()
+        # A copy: a cleanup takes its spell off the pool without waiting for this Book's transaction.
+        for spell in list(spellbook._spell_id_pool.values()):
+            if spell.cleaned or not spell.resolvable or spell.spell_index.selected_spell_id != spell.spell_id:
+                continue
+            if late_binding and late_binding.get(spell.spell_id, this_thread) != this_thread:
+                continue
+            if borrowed_only and spell._spellbook is spellbook:
+                continue
+            state = spell.system_state
+            # Either level of the conduit's verdicts that isn't valid keeps the Book's flag up, whichever a meld
+            # reads for this class.
+            marks = () if resolution_state is None else (resolution_state.get_spell_validity(spell.spell_id),
+                                                         resolution_state.get_root_validity(spell.spell_id))
+            if (state is None or state.validity is not SpellValidity.valid
+                    or self._meld._get_resolution_validity(spell, resolution_state) is not SpellValidity.valid
+                    or any(mark is not None and mark is not SpellValidity.valid for mark in marks)):
+                owed.append(spell)
+        return owed
+
+    @staticmethod
+    def _in_dependency_order(spells: List[Spell]) -> List[Spell]:
+        """
+        Internal
+
+        Order classes so that each comes after those of them that it is built on.
+
+        Args:
+            spells: The classes.
+
+        Returns:
+            List[Spell]: The same classes, dependencies first; classes that need each other keep a walk's order.
+        """
+        by_id = {spell.spell_id: spell for spell in spells}
+        ordered: List[Spell] = []
+        seen: Set[str] = set()
+        for first in by_id:
+            stack: List[Tuple[str, bool]] = [(first, False)]
+            while stack:
+                spell_id, ready = stack.pop()
+                if ready:
+                    ordered.append(by_id[spell_id])
+                    continue
+                if spell_id in seen or spell_id not in by_id:
+                    continue
+                seen.add(spell_id)
+                stack.append((spell_id, True))
+                stack.extend((dependency, False) for dependency in (by_id[spell_id].dependencies or ()))
+        return ordered
+
+    def _record_broken_spells(self, error: SpellbookValidationError, conduit_id: str,
+                              findings: Optional[Mapping[str, Sequence[SystemDiagnostic]]] = None,
+                              built_on: Sequence[Spell] = ()) -> None:
+        """
+        Internal
+
+        Record what `validate_resolution()`'s failures found: each spell of its error - the causes - as its lineage's
+        `spell_broken` incident (producer P7 of patch incidents_and_change_records_2026_12_15, lifecycle P), and each
+        class refused only for what it is built on as pointing to its cause's (GitHub #529, D25).
+
+        Contract:
+            - Dependencies first. A spell whose findings show no fault of its own but a fault of another class
+              (`IncidentManager.fault_sources`) becomes `impacted_by_dependency` under that class's `spell_broken`
+              incident (`open_impacted_by_dependency_incident`), found by "validate_resolution".
+            - Otherwise, for each spell of `error.broken_spells`, the protocol's steps 1-4: the pin - its lineage's
+              owner Book (`SpellSystemStates.owner_spellbook_id`) or, when the registry records no owner, the spell's
+              own Book (`spell._spellbook.id`), never nothing (melder_0's ruling of 2026-12-15, the rule of every
+              producer); the dependents - the registry's read-only walk (`dependents_of`), in sorted index-id order,
+              each paired with its owner Book or, with none recorded, the pinned Book, and kept only when
+              `RiskManager.lineage_has_open_reason(that Book, lineage)` holds;
+              `IncidentManager.open_broken_spell_incident` with the summary "'<name>' (spell_id <id>) is broken:
+              validate_resolution() found it failing its check; <the gate's tail>"
+              (`Meld.BROKEN_SPELL_TAIL`, Settled Choice 11), the root cause from
+              `IncidentManager.root_cause_of(spell)` (its Phase-4 errors, else the findings of its pass), no change
+              id, found by
+              "validate_resolution" and `conduit_ids=(conduit_id,)`; then the post-open check - when the lineage has
+              no open reason left in that Book, the IncidentManager is told it settled there.
+            - A class of `built_on` with no incident to point to records nothing (C4).
+            - A borrowed class refused only for parts this Book lacks records nothing: the fault is the borrower's,
+              and nothing opens on the lender's class (D99).
+            - Best-effort per spell (Invariant 9): a failure of one spell's steps becomes one note on `error`, "The
+              incident for '<name>' (spell_id <id>) could not be recorded: <type>: <message>", and the next spell is
+              still recorded. Nothing is raised; the caller re-raises `error` itself, with no first line added (Scope
+              7 gives that to the meld's errors only).
+            - Called only in a dynamic frame (Invariant 7).
+
+        Args:
+            error: The check's SpellbookValidationError; its spells, the causes, are recorded and it takes the notes.
+            conduit_id: The resolution conduit `validate_resolution()` ran for (the root's for a lesser conduit).
+            findings: What each judged class's pass recorded, by spell_id, for the root cause; None when there is none.
+            built_on: The failed classes refused only for what they are built on.
+
+        Returns:
+            None.
+
+        Threading:
+            Holds no conduit lock and no spell's. Each open takes the IncidentManager's leaf lock; the registry and
+            RiskManager reads take their own locks.
+        """
+        cause_ids_of_error = {spell.spell_id for spell in error.broken_spells}
+        for spell in self._in_dependency_order(list(error.broken_spells) + list(built_on)):
+            try:
+                spell_system_states = spell._spell_system_states
+                lineage_id = spell.spell_index.id
+                # Pinned to the lineage's owner Book, or - when the registry records no owner - to the spell's own
+                # Book, so no incident is lost (melder_0's ruling of 2026-12-15; every producer follows it).
+                owner_id = spell_system_states.owner_spellbook_id(lineage_id)
+                spellbook_id = owner_id if owner_id is not None else spell._spellbook.id
+                diagnostics = () if findings is None else findings.get(spell.spell_id, ())
+                if spell._spellbook is not self._spellbook and IncidentManager.only_visibility_gaps(diagnostics):
+                    continue
+                dev_ops_manager = self._aetheric_frame.dev_ops_manager
+                incident_manager = dev_ops_manager.incident_manager
+                risk_manager = dev_ops_manager.risk_manager
+                own_fault, cause_ids = IncidentManager.fault_sources(spell.spell_id, diagnostics)
+                if cause_ids and not own_fault and incident_manager.open_impacted_by_dependency_incident(
+                        spellbook_id=spellbook_id, spell_index_id=lineage_id,
+                        causes=self._meld._cause_keys(cause_ids), change_id=None,
+                        found_by=IncidentManager.FOUND_BY_VALIDATE_RESOLUTION, conduit_ids=(conduit_id,),
+                ) is not None:
+                    continue
+                if spell.spell_id not in cause_ids_of_error:
+                    continue
+                dependents: List[Tuple[str, str]] = []
+                for dependent_id in sorted(spell_system_states.dependents_of((lineage_id,))):
+                    dependent_owner_id = spell_system_states.owner_spellbook_id(dependent_id)
+                    dependent_book_id = dependent_owner_id if dependent_owner_id is not None else spellbook_id
+                    if risk_manager.lineage_has_open_reason(dependent_book_id, dependent_id):
+                        dependents.append((dependent_book_id, dependent_id))
+                root_cause_code, root_cause_details = IncidentManager.root_cause_of(
+                    spell, diagnostics=diagnostics,
+                    failure_code=IncidentManager.CAUSE_RESOLUTION_NOT_VALID if diagnostics else None,
+                )
+                incident_manager.open_broken_spell_incident(
+                    spellbook_id=spellbook_id,
+                    spell_index_id=lineage_id,
+                    spell_id=spell.spell_id,
+                    spell_name=spell.spell_name,
+                    summary=(
+                        f"'{spell.spell_name}' (spell_id {spell.spell_id}) is broken: validate_resolution() found it "
+                        f"failing its check; {ConduitMeld.BROKEN_SPELL_TAIL}"
+                    ),
+                    root_cause_code=root_cause_code,
+                    root_cause_details=root_cause_details,
+                    change_id=None,
+                    found_by=IncidentManager.FOUND_BY_VALIDATE_RESOLUTION,
+                    conduit_ids=(conduit_id,),
+                    dependents=dependents,
+                )
+                # The post-open check: a settlement announced between the run and the open is applied now.
+                if not risk_manager.lineage_has_open_reason(spellbook_id, lineage_id):
+                    incident_manager.on_lineage_settled(
+                        spellbook_id, lineage_id, RiskManager.LINEAGE_SETTLED_VALIDATED,
+                    )
+            except Exception as recording_error:  # best-effort (Invariant 9): `validate_resolution` re-raises `error`
+                error.add_note(
+                    f"The incident for '{spell.spell_name}' (spell_id {spell.spell_id}) could not be recorded: "
+                    f"{type(recording_error).__name__}: {recording_error}"
+                )
+
+    def _list_incidents(self, status: Optional[IncidentStatus]) -> Tuple[IncidentRecord, ...]:
+        """
+        Internal
+
+        Return the incidents melder recorded for this conduit's Spellbook, as detached, read-only records.
+
+        Purpose:
+            The DevOps door behind a Nexus room's `devops_list_incidents` (GitHub #380, patch
+            devops_room_commands_2026_12_17; the public `list_incidents` from 0.2.8335 until then). In a dynamic
+            frame melder records an incident when a check finds a spell broken (`spell_broken`), when a spell is
+            broken only because one it depends on is (`impacted_by_dependency`, pointing at its root through
+            `root_incident_id`), and when a notch or a late bind made a version active that still owes its full
+            check, or `cleanup_spell` removed a class that it takes (`validation_required`), plus a failed ownership
+            transfer's incidents. Melder opens and resolves them.
+
+        Contract:
+            - The records of the incidents pinned to this conduit's Book (`self._spellbook._id`, read at the call),
+              from the frame's IncidentManager. A lesser conduit lists its root's Book; a conduit upgraded to normal
+              lists its new Book's. A structural incident is pinned to the Book that owns its lineage, so a borrower
+              does not list it for a lender's spell; a full check that fails at resolution is pinned to the Book of
+              the conduit whose check failed, so a borrower lists its own failure of a lender's spell.
+            - Order: open, then acknowledged, suppressed and resolved; opening order within each (incident ids
+              `inc-N` are sequential).
+            - Each record is an `IncidentRecord`, a frozen value copy (module
+              `melder.aether.aetheric_frame.dev_ops.incident_manager.incident_record`): a later change to the incident
+              does not reach a record already returned.
+            - Only the latest 256 resolved incidents of the frame are kept; unresolved ones are always listed.
+            - A read with no dynamic check: an automatic frame records no incident, so it lists none.
+            - `status` is already checked by the caller (`RiftDevOpsSystem.list_incidents`): None for every status,
+              or the one `IncidentStatus` member to list.
+
+        Args:
+            status: The one status to list, or None for all.
+
+        Returns:
+            Tuple[IncidentRecord, ...]: The Book's incident records, in the order above; empty when it has none.
+
+        Raises:
+            RuntimeError: If the conduit has been cleaned - before anything is read - or its frame has.
+
+        Threading:
+            Takes the IncidentManager's lock alone, for one consistent read; no conduit lock.
+        """
+        self.check_cleaned()
+        return self._aetheric_frame.dev_ops_manager.incident_manager.list_records(
+            spellbook_id=self._spellbook._id,
+            status=status,
+        )
+
+    def _validate_pending(self, spell_ids: Optional[Sequence[str]]) -> Tuple[str, ...]:
+        """
+        Internal
+
+        Run, in one call, the full checks that notches, late binds and cleanups left owed in this conduit's Spellbook.
+
+        Purpose:
+            The DevOps door behind `devops_validate_pending` in Nexus capability and codegen rooms (GitHub #380, patch
+            devops_room_commands_2026_12_17; the public `validate_pending` from 0.2.8335 until then). A notch or a
+            late bind makes a version active that still owes its full check - every phase, as a meld runs them - and
+            records it as a `validation_required` incident, which holds the Book's flag up (patch
+            incidents_and_change_records_2026_12_15, Scope 4 and Settled Choice 13); `cleanup_spell` records one for
+            each class that takes what it removed (GitHub #387). The version's next direct meld runs that check; this
+            runs the owed checks of a whole batch at once - after 7 to 10 notches, or a group notch - and settles what
+            passes. The check stays here, beside this conduit's Meld and creation gate.
+
+        Contract:
+            - `spell_ids` is already checked by the caller (`RiftDevOpsSystem.validate_pending`): None, or a sequence
+              (a list or tuple) of non-empty spell ids.
+            - The batch: the active version of each lineage with an unresolved `validation_required` incident pinned
+              to this conduit's Book, in record order - open, acknowledged and suppressed alike. A lineage that left
+              the Book is skipped, and so is a resolvable=False version: every meld door refuses it first and it owes
+              no full check.
+            - `spell_ids` narrows the batch to the lineages whose active version in the Book one of the ids names; an
+              id not active here, or whose lineage has nothing pending, is neither checked nor returned.
+            - Each check, one at a time, through this conduit's own Meld: the gate as a meld calls it
+              (`_ensure_lineage_resolvable` - the structural rerun, the stale-dependency catch-up and the resolution
+              step, each under the spell's rebuild window and lock), the deferred lane when the spell is flagged
+              `resolution_required`, then the full target pass whatever the verdicts read
+              (`Meld._run_full_target_pass`), which also clears the version a direct meld cannot: one with no Phase-5
+              root blueprint of its own whose spell-level verdict a consumer's pass already stamped valid. A spell
+              whose verdict was owed runs the target pass twice; accepted on this manual path. Nothing is built: no
+              context is read and no executor runs.
+            - A passing check records nothing: its verdicts settle the lineage and the RiskManager's announcement
+              resolves the incident "validated"; the flag drops once nothing else holds it. A failing check is
+              recorded by the gate's producer - the incident converts into `spell_broken` in place, keeping its change
+              id; a failure that only restates a broken dependency keeps its `validation_required` incident, which
+              the dependency's own incident explains - and the batch goes on.
+            - Returns the spell ids that passed, in order. When any failed, raises one SpellbookValidationError after
+              checking the rest: it names every failed spell, its first line counts them, and each failed spell's own
+              error message (its incident line and report) is one note on it.
+            - Any other error - a late-bind refusal, a dirty root (MeldExecutionError), a cleaned object - propagates
+              at once, after its check's ticket is released; the spells after it stay pending.
+            - A check: it runs no transaction and writes no change record.
+            - An automatic frame records no incident: returns () without reading anything.
+
+        Args:
+            spell_ids: The spell ids whose lineages to check, or None for every pending lineage.
+
+        Returns:
+            Tuple[str, ...]: The spell ids of the versions whose full check passed, in check order.
+
+        Raises:
+            RuntimeError: If the conduit has been cleaned, or its creation gate is closed (the meld's refusal).
+            SpellbookValidationError: After the whole batch, when at least one full check failed.
+            MeldExecutionError: At once, when a check meets a late bind of another thread or a dirty root.
+
+        Threading:
+            Holds no conduit lock. Each check holds one ticket of this conduit's creation gate, as a meld does: a
+            notch's window, which freezes the gate, waits for it, and it waits out a freeze. Concurrent checks of
+            one spell serialize on its rebuild window and lock.
+        """
+        self.check_cleaned()
+        if not self.__dynamic_environment__:
+            return ()
+        targets = self._pending_validation_targets(spell_ids)
+        passed: List[str] = []
+        failed: List[Tuple[Spell, SpellbookValidationError]] = []
+        for spell in targets:
+            # The meld's admission: waits out a notch's frozen gate and raises the closed refusal.
+            self._creation_gate.admit_ticket()
+            # The note that `CreationGate.calling_thread_is_inside` looks for: this thread holds a ticket now.
+            entered_gate = self._creation_gate
+            try:
+                # A meld calls the gate only while the Book's flag is up; an open incident holds the flag up, so
+                # calling it here is the same call.
+                self._meld._ensure_lineage_resolvable(spell)
+                if spell.resolution_required:
+                    self._meld._ensure_runtime_resolution_ready(spell)
+                self._meld._run_full_target_pass(spell)
+                passed.append(spell.spell_id)
+            except SpellbookValidationError as error:
+                # The gate's producer has recorded the failure (P3-P5); the rest of the batch is still checked.
+                failed.append((spell, error))
+            finally:
+                self._creation_gate.unregister_ticket()
+                # The ticket is back, and the next round has to wait like anybody else.
+                del entered_gate
+        if failed:
+            batch_error = SpellbookValidationError(
+                [spell for spell, _error in failed],
+                preface=(
+                    f"devops_validate_pending: {len(failed)} of {len(targets)} pending spells failed their full "
+                    "check; each failure's own error is a note below, and devops_list_incidents shows what melder "
+                    "recorded for it."
+                ),
+            )
+            for _failed_spell, own_error in failed:
+                batch_error.add_note(str(own_error))
+            raise batch_error
+        return tuple(passed)
+
+    def _pending_validation_targets(self, spell_ids: Optional[Sequence[str]]) -> List[Spell]:
+        """
+        Internal
+
+        Return the versions `_validate_pending` checks: the active version of each lineage with an unresolved
+        `validation_required` incident pinned to this conduit's Book.
+
+        Contract:
+            - Reads the Book's records through the frame's IncidentManager (`list_records`), in their order; keeps the
+              `validation_required` ones that are not resolved.
+            - With `spell_ids`, keeps only the lineages of the ids the Book's active map (`_spells_by_id`) holds; an
+              id it does not hold names nothing.
+            - Resolves each lineage to its active version through the Book (`get_spell_by_index_id`); a lineage that
+              left the Book (None) and a resolvable=False version are dropped.
+            - Reads only.
+
+        Args:
+            spell_ids: The checked argument of `_validate_pending`, or None.
+
+        Returns:
+            List[Spell]: The versions to check, in record order.
+
+        Raises:
+            RuntimeError: If the frame, the IncidentManager or a version read has been cleaned.
+        """
+        records = self._aetheric_frame.dev_ops_manager.incident_manager.list_records(
+            spellbook_id=self._spellbook._id,
+        )
+        wanted: Optional[Set[str]] = None
+        if spell_ids is not None:
+            wanted = set()
+            for spell_id in spell_ids:
+                active = self._spellbook._spells_by_id.get(spell_id)
+                if active is not None:
+                    wanted.add(active.spell_index.id)
+        targets: List[Spell] = []
+        for record in records:
+            if record.kind != IncidentManager.KIND_VALIDATION_REQUIRED or record.status == IncidentStatus.resolved:
+                continue
+            if wanted is not None and record.spell_index_id not in wanted:
+                continue
+            spell = self.get_spell_by_index_id(record.spell_index_id)
+            if spell is None or not spell.resolvable:
+                continue
+            targets.append(spell)
+        return targets
 
     #endregion Conduit Resolution Validation API
     #region Spell Contracting API
@@ -7349,7 +8761,7 @@ class Conduit(Cleanable):
             aetheric_frame: str = "default",
             reason: DetailReason = DetailReason.manual,
             root_spell_id: Optional[str] = None,
-            link_dependencies: bool = False,
+            link_dependencies: Optional[bool] = None,
     ) -> Optional[bool]:
         """
         Public API
@@ -7371,15 +8783,67 @@ class Conduit(Cleanable):
             permissions (str): The permission level granted for this spell (default is "create").
             aetheric_frame (str): Optional frame override used to locate the target conduit.
             reason (DetailReason): The reason for the contract (default is DetailReason.manual).
-            link_dependencies (bool): Whether to link dependencies (default is False).
+            link_dependencies (Optional[bool]): Whether to borrow the parts along, which a borrowed class builds with
+                (GitHub #602). None (default): the parts this conduit doesn't hold are brought, and one it holds
+                already stays as it is, whatever its permission. True: the same, and a part held with another
+                permission refuses the borrow. False: the class alone, so a meld needs its parts borrowed or passed by
+                name.
             root_spell_id (str, optional): The root spell id for this contract (default is None).
 
         Returns:
             bool | None: True if the contract was created, False otherwise. None if an internal error occurs.
 
         Raises:
+            RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If the Conduit fails contract qualification checks (cleaned, not normal, not dynamic).
             RuntimeError: If no active link transaction is present for this contract mutation.
+        """
+        self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
+        return self._add_spell_to_contract(
+            spell=spell,
+            spell_id=spell_id,
+            conduit=conduit,
+            conduit_id=conduit_id,
+            permissions=permissions,
+            aetheric_frame=aetheric_frame,
+            reason=reason,
+            root_spell_id=root_spell_id,
+            link_dependencies=link_dependencies,
+        )
+
+    def _add_spell_to_contract(
+            self,
+            *,
+            spell: Optional[Spell] = None,
+            spell_id: Optional[str] = None,
+            conduit: Optional["Conduit"] = None,
+            conduit_id: Optional[str] = None,
+            permissions: str = "create",
+            aetheric_frame: str = "default",
+            reason: DetailReason = DetailReason.manual,
+            root_spell_id: Optional[str] = None,
+            link_dependencies: Optional[bool] = False,
+    ) -> Optional[bool]:
+        """
+        Internal
+        Lend one spell over a link: what `add_spell_to_contract` does, without the frame's contract switch.
+
+        Contract:
+            - For Melder's own lending, a cluster's shares and a load, which `disable_contract_mutation`
+              doesn't refuse (0.2.8371, GitHub #482). The program's calls go through the public method.
+            - Everything else is as there: it joins the active link or cluster transaction, or opens one of
+              its own, records the contract and fires the created hook.
+
+        Args:
+            spell, spell_id, conduit, conduit_id, permissions, aetheric_frame, reason, root_spell_id,
+            link_dependencies: As for `add_spell_to_contract`; Melder's own callers say which, False when left out.
+
+        Raises:
+            RuntimeError: As for `add_spell_to_contract`.
+
+        Returns:
+            Optional[bool]: As for `add_spell_to_contract`.
         """
         self._qualify_contracts()
         mediator = self._get_required_transaction_mediator()
@@ -7442,7 +8906,8 @@ class Conduit(Cleanable):
                         self,
                         peer,
                     )
-        except Exception:
+        except BaseException:
+            # An interrupt ends the change as well, and goes on (0.2.8357, GitHub #483).
             if not reuse_active_transaction:
                 mediator.end_transaction(expected_type="add_spell_or_index_to_contract", success=False)
             raise
@@ -7462,6 +8927,7 @@ class Conduit(Cleanable):
             permissions: str = "create",
             aetheric_frame: str = "default",
             reason: DetailReason = DetailReason.manual,
+            link_dependencies: Optional[bool] = None,
     ) -> bool:
         """
         Public API
@@ -7487,11 +8953,17 @@ class Conduit(Cleanable):
             permissions: Permission to grant (default "create").
             aetheric_frame: Frame override used to locate the target conduit.
             reason: Why this index contract exists.
+            link_dependencies: Whether to borrow along the parts of the version that the index has active, which a
+                borrowed class builds with (GitHub #602). None (default): those this conduit doesn't hold are brought,
+                and one it holds already stays as it is, whatever its permission. True: the same, and a part held with
+                another permission refuses the link. False: the index alone. A part that is blocked, or can't be
+                lent, refuses the link. A notch brings the new version and not its parts.
 
         Returns:
             bool: True if the index link was created.
 
         Raises:
+            RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If contract qualification fails (cleaned / not normal /
                 not dynamic), or -- when reusing an existing window -- no active
                 link transaction is present.
@@ -7500,6 +8972,7 @@ class Conduit(Cleanable):
             concurrent bind/link cannot deadlock the add.
         """
         self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
         mediator = self._get_required_transaction_mediator()
         reuse_active_transaction = mediator.get_active_request() is not None
         if reuse_active_transaction:
@@ -7532,6 +9005,7 @@ class Conduit(Cleanable):
                 permissions=permissions,
                 aetheric_frame=aetheric_frame,
                 reason=reason,
+                link_dependencies=link_dependencies,
             )
 
             if self._crystallizer.activated:
@@ -7540,13 +9014,490 @@ class Conduit(Cleanable):
                 )
                 if record_peer is not None:
                     self._emit_contract_record_for(record_peer)
-        except Exception:
+        except BaseException:
+            # An interrupt ends the change as well, and goes on (0.2.8357, GitHub #483).
             if not reuse_active_transaction:
                 mediator.end_transaction(expected_type="add_spell_or_index_to_contract", success=False)
             raise
         if not reuse_active_transaction:
             mediator.end_transaction(expected_type="add_spell_or_index_to_contract", success=True)
 
+        return result
+
+    def borrow_all_indexes(
+            self,
+            *,
+            conduit: Optional["Conduit"] = None,
+            conduit_id: Optional[str] = None,
+            permissions: str = "create",
+            aetheric_frame: str = "default",
+    ) -> bool:
+        """
+        Borrow all from a conduit this one is linked to, by SpellIndex (#565): the way for general use.
+
+        Every SpellIndex that the lender owns is borrowed with each of its versions, and so is what it gets later: a
+        bind after conjure, `bind_inactive`, a transfer in. The borrower follows the lender's notches and index
+        moves. Each spell comes with `permissions`, or with its own when that is lower; a blocked spell never
+        comes (#569). A borrowed SpellIndex whose active version may not go
+        holds nothing active until an allowed one is. Borrow all is recorded on the link and saved with the world.
+
+        Args:
+            conduit: The lender, or give `conduit_id`.
+            conduit_id: The lender's id.
+            permissions: `create` (the default) or `read`.
+            aetheric_frame: The frame to resolve the lender in.
+
+        Returns:
+            bool: True, also when it was on already with the same permission.
+
+        Raises:
+            RuntimeError: Without a link to the lender; for `block`; when it is on with another permission; when the
+                frame disables contract mutation; or when one loan fails, and then borrow all stays off.
+
+        Threading:
+            Runs as a link transaction (`add_spell_or_index_to_contract`), joining an active one. A bind of the
+            lender beside it arrives exactly once.
+
+        Lifecycle:
+            `stop_borrowing_all` takes back what borrow all alone brought; what was borrowed by hand stays. The
+            link's end takes back every loan. While it is on, single loans from that lender can't be given back.
+        """
+        return self._borrow_all(
+            BorrowAllWay.indexes, "conduit.borrow_all_indexes", conduit=conduit, conduit_id=conduit_id,
+            permissions=permissions, aetheric_frame=aetheric_frame,
+        )
+
+    def borrow_all_spell_ids(
+            self,
+            *,
+            conduit: Optional["Conduit"] = None,
+            conduit_id: Optional[str] = None,
+            permissions: str = "create",
+            aetheric_frame: str = "default",
+    ) -> bool:
+        """
+        Borrow all from a conduit this one is linked to, each version by its spell_id (#565).
+
+        Every version that the lender owns is borrowed, active or parked, and so is what it gets later: a bind after
+        conjure, a `bind_inactive`, a transfer in. A borrowed version is melded only while it is the lender's active
+        one, and a notch switches between the held copies. What is held stays held when a version moves between
+        indexes. Permissions, `block`, saving and ending are as `borrow_all_indexes`.
+
+        Args:
+            conduit: The lender, or give `conduit_id`.
+            conduit_id: The lender's id.
+            permissions: `create` (the default) or `read`.
+            aetheric_frame: The frame to resolve the lender in.
+
+        Returns:
+            bool: True, also when it was on already with the same permission.
+
+        Raises:
+            RuntimeError: As `borrow_all_indexes`.
+
+        Threading:
+            As `borrow_all_indexes`.
+        """
+        return self._borrow_all(
+            BorrowAllWay.spell_ids, "conduit.borrow_all_spell_ids", conduit=conduit, conduit_id=conduit_id,
+            permissions=permissions, aetheric_frame=aetheric_frame,
+        )
+
+    def stop_borrowing_all(
+            self,
+            *,
+            conduit: Optional["Conduit"] = None,
+            conduit_id: Optional[str] = None,
+            aetheric_frame: str = "default",
+    ) -> bool:
+        """
+        Stop borrowing all from a lender, both ways, and give back what only borrow all brought (#565).
+
+        A loan asked by hand, and a version that a hand-borrowed SpellIndex holds, stays. The link stays.
+
+        What this conduit built from the given-back spells and keeps stays usable, and nothing new is built from them.
+        A class that takes one through a `SpellContract` raises until it's lent again.
+        See `ConduitWard`, "What a borrower keeps when a loan ends".
+
+        Args:
+            conduit: The lender, or give `conduit_id`.
+            conduit_id: The lender's id.
+            aetheric_frame: The frame to resolve the lender in.
+
+        Returns:
+            bool: True when borrow all was on; False when it was off already.
+
+        Raises:
+            RuntimeError: Without a link to the lender, or when the frame disables contract mutation.
+
+        Threading:
+            Runs as a link transaction (`remove_spell_or_index_from_contract`), joining an active one. Fires
+            `on_contract_removed` when something was on.
+        """
+        self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
+        mediator = self._get_required_transaction_mediator()
+        reuse_active_transaction = mediator.get_active_request() is not None
+        peer_conduit = self._resolve_peer_conduit_for_contract_hooks(conduit, conduit_id, aetheric_frame)
+        if reuse_active_transaction:
+            self._require_link_transaction_for_contract(conduit=conduit, conduit_id=conduit_id, allow_all_links=False)
+        else:
+            mediator.start_transaction(
+                identity=self._transaction_identity,
+                transaction_type=ChangeTransactionType.REMOVE_SPELL_OR_INDEX_FROM_CONTRACT,
+                metadata={
+                    "origin_surface": "conduit.stop_borrowing_all",
+                    "spellbook_id": self._spellbook._id if self._spellbook is not None else None,
+                    "owner_conduit_id": self._id,
+                    "peer_conduit_id": peer_conduit._id if peer_conduit is not None else conduit_id,
+                },
+            )
+        try:
+            stopped = self._conduit_ward._stop_borrowing_all(
+                conduit=conduit, conduit_id=conduit_id, aetheric_frame=aetheric_frame,
+            )
+        except BaseException:
+            if not reuse_active_transaction:
+                mediator.end_transaction(expected_type="remove_spell_or_index_from_contract", success=False)
+            raise
+        if not reuse_active_transaction:
+            mediator.end_transaction(expected_type="remove_spell_or_index_from_contract", success=True)
+        if stopped and peer_conduit is not None and (self._conduit_hooks or self._local_conduit_hooks):
+            self._fire_conduit_hooks("on_contract_removed", self, peer_conduit)
+        return stopped
+
+    def block_spells(self, *, spell_ids: Sequence[str]) -> bool:
+        """
+        Public API
+
+        Block these spells: no link gets them, from now on (#569, D94).
+
+        Every borrower that holds one loses the use of it at once; the loan stays, and `unblock_spells` gives it
+        back. A version that is blocked is never lent, not even by a `whitelist_all` conduit. Nothing changes for
+        this conduit's own melds.
+
+        Args:
+            spell_ids: Versions this conduit owns, by their spell_id.
+
+        Returns:
+            bool: True.
+
+        Raises:
+            RuntimeError: When a spell isn't owned here, the change isn't allowed, the frame disables contract
+                mutation or the conduit isn't a normal dynamic one; nothing changes then. When a borrower can't be
+                given a copy back or lent a spell, after the change stands.
+
+        Threading:
+            Runs as its own `CHANGE_LENDING` transaction, which seals this conduit and every one linked to it.
+        """
+        return self._change_lending(
+            "conduit.block_spells", spell_ids, LendingRule.blocked,
+            apply=True, whole_index=False,
+        )
+
+    def unblock_spells(self, *, spell_ids: Sequence[str]) -> bool:
+        """
+        Public API
+
+        Take the block off these spells.
+
+        Every borrower that had one has it again by itself, and it's lent to whoever is owed it now. A spell bound
+        with `permissions="block"` can't be unblocked.
+
+        Args:
+            spell_ids: Versions this conduit owns, by their spell_id.
+
+        Returns:
+            bool: True when a block was taken off.
+
+        Raises:
+            RuntimeError: When a spell isn't owned here, the change isn't allowed, the frame disables contract
+                mutation or the conduit isn't a normal dynamic one; nothing changes then. When a borrower can't be
+                given a copy back or lent a spell, after the change stands.
+
+        Threading:
+            Runs as its own `CHANGE_LENDING` transaction, which seals this conduit and every one linked to it.
+        """
+        return self._change_lending(
+            "conduit.unblock_spells", spell_ids, LendingRule.blocked,
+            apply=False, whole_index=False,
+        )
+
+    def block_spell_index(self, *, spell_id: str) -> bool:
+        """
+        Public API
+
+        Block a whole SpellIndex, every version in it, also one added later (#569).
+
+        As `block_spells`, for every version. A version's own whitelist beats it.
+
+        Args:
+            spell_id: Any version of the SpellIndex, by its spell_id.
+
+        Returns:
+            bool: True.
+
+        Raises:
+            RuntimeError: When a spell isn't owned here, the change isn't allowed, the frame disables contract
+                mutation or the conduit isn't a normal dynamic one; nothing changes then. When a borrower can't be
+                given a copy back or lent a spell, after the change stands.
+
+        Threading:
+            Runs as its own `CHANGE_LENDING` transaction, which seals this conduit and every one linked to it.
+        """
+        return self._change_lending(
+            "conduit.block_spell_index", [spell_id], LendingRule.blocked,
+            apply=True, whole_index=True,
+        )
+
+    def unblock_spell_index(self, *, spell_id: str) -> bool:
+        """
+        Public API
+
+        Take the block off a whole SpellIndex.
+
+        As `unblock_spells`, for every version the index holds; a version's own block stays.
+
+        Args:
+            spell_id: Any version of the SpellIndex, by its spell_id.
+
+        Returns:
+            bool: True when a block was taken off.
+
+        Raises:
+            RuntimeError: When a spell isn't owned here, the change isn't allowed, the frame disables contract
+                mutation or the conduit isn't a normal dynamic one; nothing changes then. When a borrower can't be
+                given a copy back or lent a spell, after the change stands.
+
+        Threading:
+            Runs as its own `CHANGE_LENDING` transaction, which seals this conduit and every one linked to it.
+        """
+        return self._change_lending(
+            "conduit.unblock_spell_index", [spell_id], LendingRule.blocked,
+            apply=False, whole_index=True,
+        )
+
+    def whitelist_spells(self, *, spell_ids: Sequence[str]) -> bool:
+        """
+        Public API
+
+        Whitelist these spells: lent even under `block_all`, which can then be linked for them (#569).
+
+        Under another policy this changes nothing until the policy is `block_all`. A blocked spell can't be
+        whitelisted.
+
+        Args:
+            spell_ids: Versions this conduit owns, by their spell_id.
+
+        Returns:
+            bool: True.
+
+        Raises:
+            RuntimeError: When a spell isn't owned here, the change isn't allowed, the frame disables contract
+                mutation or the conduit isn't a normal dynamic one; nothing changes then. When a borrower can't be
+                given a copy back or lent a spell, after the change stands.
+
+        Threading:
+            Runs as its own `CHANGE_LENDING` transaction, which seals this conduit and every one linked to it.
+        """
+        return self._change_lending(
+            "conduit.whitelist_spells", spell_ids, LendingRule.whitelisted,
+            apply=True, whole_index=False,
+        )
+
+    def unwhitelist_spells(self, *, spell_ids: Sequence[str]) -> bool:
+        """
+        Public API
+
+        Take these spells off the whitelist.
+
+        Under `block_all`, borrowers lose the use of them at once; the loans stay.
+
+        Args:
+            spell_ids: Versions this conduit owns, by their spell_id.
+
+        Returns:
+            bool: True when a whitelist was taken off.
+
+        Raises:
+            RuntimeError: When a spell isn't owned here, the change isn't allowed, the frame disables contract
+                mutation or the conduit isn't a normal dynamic one; nothing changes then. When a borrower can't be
+                given a copy back or lent a spell, after the change stands.
+
+        Threading:
+            Runs as its own `CHANGE_LENDING` transaction, which seals this conduit and every one linked to it.
+        """
+        return self._change_lending(
+            "conduit.unwhitelist_spells", spell_ids, LendingRule.whitelisted,
+            apply=False, whole_index=False,
+        )
+
+    def whitelist_spell_index(self, *, spell_id: str) -> bool:
+        """
+        Public API
+
+        Whitelist a whole SpellIndex, every version in it (#569).
+
+        As `whitelist_spells`, for every version the index holds, also one added later.
+
+        Args:
+            spell_id: Any version of the SpellIndex, by its spell_id.
+
+        Returns:
+            bool: True.
+
+        Raises:
+            RuntimeError: When a spell isn't owned here, the change isn't allowed, the frame disables contract
+                mutation or the conduit isn't a normal dynamic one; nothing changes then. When a borrower can't be
+                given a copy back or lent a spell, after the change stands.
+
+        Threading:
+            Runs as its own `CHANGE_LENDING` transaction, which seals this conduit and every one linked to it.
+        """
+        return self._change_lending(
+            "conduit.whitelist_spell_index", [spell_id], LendingRule.whitelisted,
+            apply=True, whole_index=True,
+        )
+
+    def unwhitelist_spell_index(self, *, spell_id: str) -> bool:
+        """
+        Public API
+
+        Take a whole SpellIndex off the whitelist.
+
+        As `unwhitelist_spells`, for every version; a version's own whitelist stays.
+
+        Args:
+            spell_id: Any version of the SpellIndex, by its spell_id.
+
+        Returns:
+            bool: True when a whitelist was taken off.
+
+        Raises:
+            RuntimeError: When a spell isn't owned here, the change isn't allowed, the frame disables contract
+                mutation or the conduit isn't a normal dynamic one; nothing changes then. When a borrower can't be
+                given a copy back or lent a spell, after the change stands.
+
+        Threading:
+            Runs as its own `CHANGE_LENDING` transaction, which seals this conduit and every one linked to it.
+        """
+        return self._change_lending(
+            "conduit.unwhitelist_spell_index", [spell_id], LendingRule.whitelisted,
+            apply=False, whole_index=True,
+        )
+
+    def _change_lending(
+            self, origin_surface: str, spell_ids: Sequence[str], rule: LendingRule, *, apply: bool, whole_index: bool,
+    ) -> bool:
+        """
+        Internal
+
+        Make one lending change inside its transaction, then lend what the change opened and let the cluster share it.
+
+        Args:
+            origin_surface: The public call, for the transaction's metadata.
+            spell_ids: The named versions.
+            rule: The rule said or taken off.
+            apply: True to say it, False to take it off.
+            whole_index: Whether it goes on their indexes.
+
+        Returns:
+            bool: As the public call says.
+
+        Raises:
+            RuntimeError: As the public calls say.
+            TypeError: When `spell_ids` is one string rather than a list of them.
+        """
+        self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
+        if isinstance(spell_ids, str):
+            raise TypeError("Give the spell ids as a list, not one string.")
+        mediator = self._get_required_transaction_mediator()
+        mediator.start_transaction(
+            identity=self._transaction_identity,
+            transaction_type=ChangeTransactionType.CHANGE_LENDING,
+            metadata={
+                "origin_surface": origin_surface,
+                "spellbook_id": self._spellbook._id,
+                "owner_conduit_id": self._id,
+                "linked_conduit_ids": tuple(peer._id for peer in self._conduit_ward._get_links()),
+            },
+        )
+        try:
+            changed, reached = self._conduit_ward._set_lending_rule(
+                list(spell_ids), rule, apply=apply, whole_index=whole_index,
+            )
+        except BaseException:
+            mediator.end_transaction(expected_type="change_lending", success=False)
+            raise
+        mediator.end_transaction(expected_type="change_lending", success=True)
+        # An unblock or a whitelist opens what may now be lent: to borrowers of the index and of all, and a cluster.
+        opened = changed and (apply == (rule is LendingRule.whitelisted))
+        if opened and reached:
+            self._conduit_ward._lend_what_is_owed(reached)
+            cloud = self.get_conduit_cloud()
+            if cloud.get_clusters_for_conduit(self._id):
+                cloud.refresh_cluster_shares_for_conduit(self)
+        return True if apply else changed
+
+    def _borrow_all(
+            self,
+            way: BorrowAllWay,
+            origin_surface: str,
+            *,
+            conduit: Optional["Conduit"],
+            conduit_id: Optional[str],
+            permissions: str,
+            aetheric_frame: str,
+    ) -> bool:
+        """
+        Internal
+
+        Switch borrow all on inside a link transaction (`ConduitWard._borrow_all`, which records it).
+
+        Args:
+            way: The way.
+            origin_surface: The public call, for the transaction's metadata.
+            conduit: The lender, or `conduit_id`.
+            conduit_id: The lender's id.
+            permissions: What each loan asks for.
+            aetheric_frame: The frame to resolve the lender in.
+
+        Returns:
+            bool: True.
+
+        Raises:
+            RuntimeError: As `borrow_all_indexes`.
+        """
+        self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
+        mediator = self._get_required_transaction_mediator()
+        reuse_active_transaction = mediator.get_active_request() is not None
+        if reuse_active_transaction:
+            self._require_link_transaction_for_contract(conduit=conduit, conduit_id=conduit_id, allow_all_links=False)
+        else:
+            peer_conduit = self._resolve_peer_conduit_for_contract_hooks(conduit, conduit_id, aetheric_frame)
+            mediator.start_transaction(
+                identity=self._transaction_identity,
+                transaction_type=ChangeTransactionType.ADD_SPELL_OR_INDEX_TO_CONTRACT,
+                metadata={
+                    "origin_surface": origin_surface,
+                    "spellbook_id": self._spellbook._id if self._spellbook is not None else None,
+                    "owner_conduit_id": self._id,
+                    "peer_conduit_id": peer_conduit._id if peer_conduit is not None else conduit_id,
+                },
+            )
+        try:
+            result = self._conduit_ward._borrow_all(
+                way, conduit=conduit, conduit_id=conduit_id, permissions=permissions, aetheric_frame=aetheric_frame,
+            )
+        except BaseException:
+            # An interrupt ends the change as well, and goes on (0.2.8357, GitHub #483).
+            if not reuse_active_transaction:
+                mediator.end_transaction(expected_type="add_spell_or_index_to_contract", success=False)
+            raise
+        if not reuse_active_transaction:
+            mediator.end_transaction(expected_type="add_spell_or_index_to_contract", success=True)
         return result
 
     def remove_index_from_contract(
@@ -7573,6 +9524,10 @@ class Conduit(Cleanable):
               wards) EXCLUSIVE for the duration.
             - The untrack itself runs inside the held window via the Conduit-owned
               `_conduit_ward._remove_index_from_contract` seam.
+            - A version that something else brought too (a borrow by hand, a dependency, a cluster's share) stays
+              and ends its own way (GitHub #606).
+            - What this conduit built from the index's spells and keeps stays usable, also through a `SpellContract`;
+              nothing new is built from them. See `ConduitWard`, "What a borrower keeps when a loan ends".
 
         Args:
             index_id: Stable id of the linked index to release.
@@ -7580,6 +9535,9 @@ class Conduit(Cleanable):
             aetheric_frame: Frame override used to locate the target conduit.
 
         Raises:
+            RuntimeError: While this conduit borrows all from that lender; call
+                `stop_borrowing_all` first (#565).
+            RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If contract qualification fails (cleaned / not normal /
                 not dynamic), or -- when reusing an existing window -- no active
                 link transaction is present.
@@ -7592,6 +9550,10 @@ class Conduit(Cleanable):
             None.
         """
         self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
+        self._conduit_ward._refuse_while_borrowing_all(
+            conduit=conduit, conduit_id=conduit_id, aetheric_frame=aetheric_frame,
+        )
         mediator = self._get_required_transaction_mediator()
         reuse_active_transaction = mediator.get_active_request() is not None
         if reuse_active_transaction:
@@ -7630,7 +9592,8 @@ class Conduit(Cleanable):
                 )
                 if record_peer is not None:
                     self._emit_contract_record_for(record_peer)
-        except Exception:
+        except BaseException:
+            # An interrupt ends the change as well, and goes on (0.2.8357, GitHub #483).
             if not reuse_active_transaction:
                 mediator.end_transaction(expected_type="remove_spell_or_index_from_contract", success=False)
             raise
@@ -7645,7 +9608,7 @@ class Conduit(Cleanable):
             permissions: str = "create",
             aetheric_frame: str = "default",
             reason: DetailReason = DetailReason.manual,
-            link_dependencies: bool = False,
+            link_dependencies: Optional[bool] = None,
     ) -> Dict[str, bool]:
         """
         Public API
@@ -7662,16 +9625,22 @@ class Conduit(Cleanable):
             permissions (str): The permission level granted for all spells (default is "create").
             aetheric_frame (str): Optional frame override used to locate the target conduit.
             reason (DetailReason): The reason for the contract (default is DetailReason.manual).
-            link_dependencies (bool): Whether to link dependencies (default is False).
+            link_dependencies (Optional[bool]): Whether to borrow the parts along, which a borrowed class builds with
+                (GitHub #602). None (default): the parts this conduit doesn't hold are brought, and one it holds
+                already stays as it is, whatever its permission. True: the same, and a part held with another
+                permission refuses the borrow. False: the class alone, so a meld needs its parts borrowed or passed by
+                name.
 
         Returns:
             Dict: Dictionary of `spell_id` -> success boolean for each attempted contract.
 
         Raises:
+            RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If the Conduit fails contract qualification checks (cleaned, not normal, not dynamic).
             RuntimeError: If no active link transaction is present for this contract mutation.
         """
         self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
         self._require_link_transaction_for_contract(
             conduit=conduit,
             conduit_id=conduit_id,
@@ -7741,6 +9710,10 @@ class Conduit(Cleanable):
         Either the `spell` or `spell_id` can be provided to specify the contract to dissolve.
         Once removed, the spell is no longer accessible across the link.
 
+        What this conduit built from the spell and keeps stays usable, and nothing new is built from it. A class that
+        takes it through a `SpellContract` raises until it's lent again.
+        See `ConduitWard`, "What a borrower keeps when a loan ends".
+
         Args:
             spell (Spell, optional): The spell object to remove.
             spell_id (str, optional): The unique ID of the spell to remove.
@@ -7752,10 +9725,17 @@ class Conduit(Cleanable):
             bool | None: True if the spell was successfully removed from the contract, False otherwise. None if an internal error occurs.
 
         Raises:
+            RuntimeError: While this conduit borrows all from that lender; call
+                `stop_borrowing_all` first (#565).
+            RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If the Conduit fails contract qualification checks (cleaned, not normal, not dynamic).
             RuntimeError: If no active link transaction is present for this contract mutation.
         """
         self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
+        self._conduit_ward._refuse_while_borrowing_all(
+            conduit=conduit, conduit_id=conduit_id, aetheric_frame=aetheric_frame,
+        )
         self._require_link_transaction_for_contract(
             conduit=conduit,
             conduit_id=conduit_id,
@@ -7816,10 +9796,17 @@ class Conduit(Cleanable):
             dict: Dictionary of `spell_id` -> success boolean for each removal attempt.
 
         Raises:
+            RuntimeError: While this conduit borrows all from that lender; call
+                `stop_borrowing_all` first (#565).
+            RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If the Conduit fails contract qualification checks (cleaned, not normal, not dynamic).
             RuntimeError: If no active link transaction is present for this contract mutation.
         """
         self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
+        self._conduit_ward._refuse_while_borrowing_all(
+            conduit=conduit, conduit_id=conduit_id, aetheric_frame=aetheric_frame,
+        )
         self._require_link_transaction_for_contract(
             conduit=conduit,
             conduit_id=conduit_id,
@@ -7870,8 +9857,9 @@ class Conduit(Cleanable):
         Public API
 
         Removes a root spell_id (and any dependency Details attributed to it) from one
-        contract or all contracts. Orphaned Details trigger contracted spell removal;
-        empty contracts are severed.
+        contract or all contracts. Orphaned Details trigger contracted spell removal.
+        A link that this empties is severed only when nobody holds it: not one made
+        with `link()`, nor one between two members of a cluster (GitHub #598).
 
         Contract mutations require an active link transaction that includes the
         borrower and the peer conduits involved in the contract cleanup.
@@ -7883,6 +9871,9 @@ class Conduit(Cleanable):
               rather than a stale one.
             - Removes the ROOT spell from contracts and returns a report of what was
               actually removed - read it rather than assuming a full sweep.
+            - What this conduit built from the released spells and keeps stays usable, also through a
+              `SpellContract`; nothing new is built from them. See `ConduitWard`, "What a borrower keeps when a loan
+              ends".
 
         Threading:
             Serialized by the surrounding link transaction.
@@ -7891,6 +9882,7 @@ class Conduit(Cleanable):
             Guarded via the contract-qualification path.
 
         Raises:
+            RuntimeError: If the frame disables contract mutation (`disable_contract_mutation`).
             RuntimeError: If no suitable link transaction is active.
 
         Returns:
@@ -7901,6 +9893,36 @@ class Conduit(Cleanable):
             root_spell_id:
                 The root spell whose contracted details should be untracked across
                 every peer contract this conduit participates in.
+        """
+        self._qualify_contracts()
+        self._refuse_disabled_contract_mutation()
+        return self._remove_root_from_contracts(
+            root_spell_id=root_spell_id,
+            conduit=conduit,
+            conduit_id=conduit_id,
+            aetheric_frame=aetheric_frame,
+        )
+
+    def _remove_root_from_contracts(self, *, root_spell_id: str, conduit: Optional["Conduit"] = None,
+                                   conduit_id: Optional[str] = None, aetheric_frame: str = "default") -> dict:
+        """
+        Internal
+        Take a root and its dependencies back out of contracts: what `remove_root_from_contracts` does,
+        without the frame's contract switch.
+
+        Contract:
+            - For Melder's own changes, a cluster taking back what it lent, which `disable_contract_mutation`
+              doesn't refuse (0.2.8371, GitHub #482).
+            - Needs an active link or cluster transaction, as the public method does.
+
+        Args:
+            root_spell_id, conduit, conduit_id, aetheric_frame: As for `remove_root_from_contracts`.
+
+        Raises:
+            RuntimeError: As for `remove_root_from_contracts`.
+
+        Returns:
+            dict: As for `remove_root_from_contracts`.
         """
         self._qualify_contracts()
         self._require_link_transaction_for_contract(
@@ -8041,10 +10063,12 @@ class Conduit(Cleanable):
         """
         Public API
 
-        Retrieves all active spells that this conduit has access to through its contracts (i.e., borrowed spells).
+        Retrieves every spell version that other conduits lend to this one through its contracts.
 
-        Walks all current spell contracts and collects the spell IDs and objects that are currently
-        borrowed from other conduits. Optionally validates contracts before collecting data.
+        Walks all current spell contracts and collects one row for each borrowed version: its spell_id and the
+        borrowed Spell of exactly that version, active or parked (GitHub #558). A parked one can be listed and
+        looked up, and meld refuses it. A link to a whole index lends every version of it. A loan that its lender's
+        block holds back isn't listed (#569). Optionally validates contracts before collecting data.
 
         Args:
             validate (bool): If True, performs contract consistency validation before returning data.
@@ -8070,7 +10094,8 @@ class Conduit(Cleanable):
         Searches all known contracts to find the origin of a specific contracted spell.
 
         Looks for a specific spell by ID and returns the str of the conduit it's contracted from
-        along with the spell object, if found.
+        along with the spell object, if found. The answer is exactly the version the id names, active or
+        parked, never another version of its index (GitHub #558); meld refuses a parked one.
 
         Args:
             spell_id (str): The unique ID of the spell.
@@ -8095,7 +10120,8 @@ class Conduit(Cleanable):
         Retrieves all spell contracts associated with a specific peer conduit, identified by id.
 
         Returns a detailed list of all spells that this conduit currently accesses or has granted
-        through its relationship with the specified peer.
+        through its relationship with the specified peer. Each row is one version, with the Spell of exactly
+        that version: a borrowed one that is parked is listed too (GitHub #558).
 
         Args:
             conduit_id (str): id of the target peer conduit.

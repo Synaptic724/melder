@@ -31,7 +31,16 @@ first version on; expert 17 does that and shows a bare staging refused.
 Promotion is `notch_spell(spell_index=..., spell_id=...)` given that spell_id: the
 candidate becomes the selected member and the next meld builds it, and a notch back by
 the previous spell_id restores the old version, which stayed parked. Expert 17 runs the
-whole loop on public calls, as does the README's sketch. A lookup by spell_id is exact:
+whole loop on public calls, as does the README's sketch.
+
+The candidate is checked as part of the notch, once it is active - every time, even
+if it was checked before. When the check fails, the notch stands: the candidate is the
+active version, broken, for the Spellbook and for its borrowers; its melds raise
+`SpellbookValidationError`, and so do the melds of its consumers. The call raises that
+error once the notch is done, and its first line names the version to notch back to.
+Nothing is undone for you: the notch back restores the old version. Pass
+`validate=False` to switch without checking; the first meld then checks the candidate, or
+`validate_resolution()` does, with whatever else the switch marked. A lookup by spell_id is exact:
 `get_spell_by_spell_id` returns the version that spell_id names, parked or active, and the
 version an index has active is a lookup by the index, `get_spell_by_index_id`, or a meld by
 it, `meld(spell_index_id=...)`, which follows every notch. A meld of a parked version's
@@ -40,6 +49,9 @@ The calls that build nothing follow the same rule: `has_live_creation(spell=...)
 `describe_live_creation_status(spell=...)` and `purge(spell_id=...)` given a spell_id
 answer for that version, parked or active, so a parked version's objects can be
 checked or retired without a notch back; `meld` builds only the selected member.
+So do the lookups of what a conduit has borrowed: `get_spell_in_contracts` and
+`find_contracted_spell` answer the version you name, and the lists of borrowed spells
+give every borrowed version, parked ones too.
 `notch_spell` refuses a version of another index, or one another Spellbook owns, before
 it changes anything, and it refuses an address another spell holds: a version split
 off into an index of its own keeps its binding, so it can be notched active there only

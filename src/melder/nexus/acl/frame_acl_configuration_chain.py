@@ -98,7 +98,9 @@ class FrameACLConfigurationChain(Cleanable):
             contract_name:
                 Named contract within that family.
             default_configuration:
-                Initial locked configuration node to seed the chain.
+                Initial locked configuration node to seed the chain. The chain
+                owns it from here on, and it has no predecessor here, whatever
+                chain it was copied from.
             history_limit:
                 Maximum number of retained revisions.
 
@@ -123,6 +125,10 @@ class FrameACLConfigurationChain(Cleanable):
         self._history_limit: int = history_limit
         self._configurations_by_id: Dict[str, ACLFamilyConfiguration] = {}
 
+        # A copied set brings the id of its predecessor along, and only the chain that it was copied from holds it.
+        # The first trim followed it and raised KeyError: after 14 more changes with the usual limit (0.2.8367,
+        # GitHub #424).
+        default_configuration._previous_configuration_id = None
         default_configuration_id = default_configuration.configuration_id
         self._configurations_by_id[default_configuration_id] = default_configuration
         self._head_configuration_id: str = default_configuration_id

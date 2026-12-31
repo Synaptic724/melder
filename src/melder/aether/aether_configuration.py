@@ -1,7 +1,8 @@
 import logging
 import threading
 from collections.abc import Callable
-from typing import Any, Optional
+from pathlib import Path
+from typing import Any, Optional, Union
 
 from melder.crystallizer.crystallizer import Crystallizer
 from melder.crystallizer.crystals.aether_crystal import AetherCrystal
@@ -15,8 +16,9 @@ class AetherConfiguration(Cleanable):
 
     Purpose:
         Hold process-wide Aether policy inputs before the root applies them to
-        hosted subsystems. The current owned policy slice is logger activation
-        control for `AetherUtilitySystem`.
+        hosted subsystems: logger activation control for `AetherUtilitySystem`,
+        the scope of a spell id, and the home of everything that Melder stores
+        (`with_melder_home`, 0.2.8354, GitHub #488).
 
     Contract:
         - mutable until frozen
@@ -25,8 +27,9 @@ class AetherConfiguration(Cleanable):
         - explicit logger attachment remains outside this config surface
 
     Note:
-        System caching policy is owned by `AethericFrameConfiguration`
-        (frame-level toggle plus the cache root path), not by this root config.
+        Whether a world saves its build plans, and in which folder inside
+        Melder's cache folder, is owned by `AethericFrameConfiguration`. This
+        root config only says where that cache folder is.
 
     Registration:
         MELDER KERNEL - guarded. Obtained through
@@ -39,11 +42,11 @@ class AetherConfiguration(Cleanable):
         them.
 
     System Context:
-        Its scope is deliberately NARROW: process-wide logger activation policy
-        for `AetherUtilitySystem`, and the docstring's Note draws the boundary
-        explicitly by pointing system caching policy at
-        `AethericFrameConfiguration` instead. Root configuration answers only
-        what must be true for the whole process.
+        Its scope is deliberately NARROW: the logger activation policy for
+        `AetherUtilitySystem`, the scope of a spell id and the home of the stored
+        files. The docstring's Note draws the boundary explicitly by pointing
+        system caching policy at `AethericFrameConfiguration` instead. Root
+        configuration answers only what must be true for the whole process.
         Automatic channel-logger activation being DISABLED BY DEFAULT is the
         conservative posture that matters: a library that silently activated
         logging on import would emit into a host application's logging
@@ -54,8 +57,9 @@ class AetherConfiguration(Cleanable):
     AGENT_ACCESS: public
 
     AGENT_PURPOSE:
-        access: public. Root logger-activation policy for AetherUtilitySystem. Mutable until
-        frozen; activation implies validation. Automatic channel logging is OFF by default.
+        access: public. Root logger-activation policy for AetherUtilitySystem, and
+        with_melder_home(path), where Melder stores everything. Mutable until frozen;
+        activation implies validation. Automatic channel logging is OFF by default.
         Obtain via Aether.create_configuration().
     """
 
@@ -107,6 +111,8 @@ class AetherConfiguration(Cleanable):
             # same id in every frame, however it is bound. Owner ruling
             # 2026-08-02: one spell_id means one spell, process-wide.
             "process_wide_unique_spell_ids": True,
+            # None: MELDER_HOME decides, or else the system (0.2.8354, GitHub #488).
+            "melder_home": None,
         }
 
     def cleanup(self) -> None:
@@ -354,6 +360,37 @@ class AetherConfiguration(Cleanable):
             )
         return value
 
+    @property
+    def melder_home(self) -> Optional[Path]:
+        """
+        Return the folder under which Melder stores everything, if the program names one.
+
+        Contract:
+            - `None` is a legitimate value: then `MELDER_HOME` decides, or else the
+              usual folders of the system. `Aether().storage_folders` shows the result.
+            - DEFENSIVE READ: the stored value's type is re-checked on every read and
+              a drifted value raises `TypeError` rather than being returned.
+            - Reflects the sealed value once frozen, so a post-freeze read is stable.
+
+        Threading:
+            State transitions are applied under the configuration lock.
+
+        Lifecycle / Cleanup:
+            Guarded by `check_cleaned()`.
+
+        Raises:
+            RuntimeError: If the configuration has been cleaned.
+            TypeError: If the stored value is neither a Path nor None.
+
+        Returns:
+            Optional[Path]: An absolute path, or None.
+        """
+        self.check_cleaned()
+        value = self._properties["melder_home"]
+        if value is not None and not isinstance(value, Path):
+            raise TypeError("melder_home must remain a Path or None.")
+        return value
+
     def get_configuration_dictionary(self) -> dict[str, object]:
         """
         Return a snapshot of the properties this configuration currently holds.
@@ -367,8 +404,7 @@ class AetherConfiguration(Cleanable):
             - Returns a NEW dict of every property currently set, name to value.
               Changing the returned dict never changes this configuration.
             - Values are the stored objects BY REFERENCE (no deep copy, no
-              serialization); all four logger/regime properties are always
-              present.
+              serialization); all five properties are always present.
             - Never validates, freezes, activates or emits a recorded twin, and
               works in every lifecycle state until cleanup.
 
@@ -415,6 +451,7 @@ class AetherConfiguration(Cleanable):
         self.set_channel_logger_resolver(None)
         self.set_default_logger(None)
         self.set_process_wide_unique_spell_ids(True)
+        self.set_melder_home(None)
         return self
 
     @classmethod
@@ -440,6 +477,8 @@ class AetherConfiguration(Cleanable):
               since record major 4) reloads the same way; when absent (an
               older record) it keeps the default (True) and is reported
               under "missing".
+            - `melder_home` is never in a record, because the path belongs to one
+              computer. It isn't reported either: the live setting stays.
             - Callable-bearing entries can NEVER reload from a record:
               when the payload marks channel_logger_resolver_present or
               default_logger_present True, the key is reported under
@@ -628,6 +667,44 @@ class AetherConfiguration(Cleanable):
         self.set_process_wide_unique_spell_ids(enabled)
         return self
 
+    def with_melder_home(
+            self,
+            path: Optional[Union[str, Path]],
+    ) -> AetherConfiguration:
+        """
+        Set the folder under which Melder stores everything, and return this configuration.
+
+        Contract:
+            - Checkpoints and formations then lie in `<path>/data`, and what Melder can
+              make again lies in `<path>/cache`. It means the same as the variable
+              `MELDER_HOME`, and comes before it.
+            - Set it before the first world. `Aether.configure` refuses another home
+              while one exists.
+            - What is written while `melder` is imported follows `MELDER_HOME` only.
+            - It moves no file, and a checkpoint never records it.
+            - FLUENT WRAPPER over `set_melder_home`; refused once frozen.
+
+        Args:
+            path:
+                An absolute path, or None to let `MELDER_HOME` or the system decide.
+
+        Threading:
+            State transitions are applied under the configuration lock.
+
+        Lifecycle / Cleanup:
+            Guarded by `check_cleaned()`.
+
+        Raises:
+            RuntimeError: If the configuration is cleaned or frozen.
+            TypeError: If `path` is neither a str, a Path nor None.
+            ValueError: If `path` isn't absolute.
+
+        Returns:
+            AetherConfiguration: This configuration instance.
+        """
+        self.set_melder_home(path)
+        return self
+
     def set_channel_logger_activation_enabled(self, enabled: bool) -> None:
         """
         Set the automatic channel logger activation flag.
@@ -750,9 +827,43 @@ class AetherConfiguration(Cleanable):
                 raise RuntimeError("Cannot modify AetherConfiguration after freeze().")
             self._properties["process_wide_unique_spell_ids"] = enabled
 
+    def set_melder_home(self, path: Optional[Union[str, Path]]) -> None:
+        """
+        Set the folder under which Melder stores everything.
+
+        Contract:
+            - Refused once frozen. See `with_melder_home` for what the home means.
+
+        Args:
+            path:
+                An absolute path, or None to let `MELDER_HOME` or the system decide.
+
+        Returns:
+            None.
+
+        Raises:
+            RuntimeError:
+                If the configuration is cleaned or frozen.
+            TypeError:
+                If `path` is neither a str, a Path nor None.
+            ValueError:
+                If `path` isn't absolute. A relative one would depend on the folder that
+                the program happens to run in.
+        """
+        self.check_cleaned()
+        if path is not None and not isinstance(path, (str, Path)):
+            raise TypeError("melder_home must be a str, a Path or None.")
+        home = None if path is None else Path(path)
+        if home is not None and not home.is_absolute():
+            raise ValueError(f"melder_home must be an absolute path, and {str(path)!r} is relative.")
+        with self._lock:
+            if self._frozen:
+                raise RuntimeError("Cannot modify AetherConfiguration after freeze().")
+            self._properties["melder_home"] = home
+
     def validate(self) -> bool:
         """
-        Validate the logger policy values.
+        Validate the logger policy values and the home.
 
         Contract:
             - NEVER RETURNS False. Every failure raises `ValueError`; the `bool` return
@@ -761,7 +872,7 @@ class AetherConfiguration(Cleanable):
               unreachable.)
             - Checks VALUE TYPES only - the activation flag must be a bool, the
               resolver must be callable or None, the default logger must be a
-              `logging.Logger` or None.
+              `logging.Logger` or None, the home must be a Path or None.
             - Does not mutate, and may be called before or after freeze.
 
         Threading:
@@ -791,6 +902,11 @@ class AetherConfiguration(Cleanable):
             raise ValueError(
                 "default_logger must be logging.Logger or None."
             )
+        if (
+                self._properties["melder_home"] is not None
+                and not isinstance(self._properties["melder_home"], Path)
+        ):
+            raise ValueError("melder_home must be a Path or None.")
         return True
 
     def freeze(self) -> None:
@@ -904,6 +1020,8 @@ class AetherConfiguration(Cleanable):
               them as code_participation.
             - Records the spell-id regime (`process_wide_unique_spell_ids`)
               so a restore can rebuild a per-frame world under per-frame ids.
+            - Never records `melder_home`: the path belongs to one computer, and a
+              record travels (0.2.8354, GitHub #488).
             - Replace-on-emit in the profile keeps exactly one root twin.
 
         Returns:

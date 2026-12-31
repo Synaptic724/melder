@@ -41,15 +41,15 @@
    },
    "span_sha256": "e383c7f06df4f3ed96bfd7b492d7166c6771dbc44f125a0f46ad408632f3f0cd",
    "include": true,
-   "role": "Guard that the Phase 5 index and the rooted blueprints describe the same NODE SET, not just the same edges.",
+   "role": "Guard that every SpellSystemIndex node is in at least one rooted blueprint.",
    "responsibilities": [
     "compare the frame-level catalog against the rooted structural view",
-    "report nodes present in one view and absent from the other"
+    "emits index_node_missing_from_blueprints for an index node that no blueprint holds; a blueprint node missing from the index is GraphConsistencyStrategy's missing_index_node"
    ],
    "phases": [
     "compile"
    ],
-   "semantics_authored_against": "72aa55dafdc6ac45d3ea5254b9892c7b41b87306949ea71377db1cd85837645b"
+   "semantics_authored_against": "e383c7f06df4f3ed96bfd7b492d7166c6771dbc44f125a0f46ad408632f3f0cd"
   }
  },
  "edges_out": [

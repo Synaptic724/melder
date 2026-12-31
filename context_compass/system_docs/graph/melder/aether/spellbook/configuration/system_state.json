@@ -31,9 +31,10 @@
     "trivial": false
    },
    "span_sha256": "d159472c03189fa350ea7ca99078edca077da469e9ee8641eec9b429dfcef021",
-   "role": "High-level runtime posture enum for a spellbook/system.",
+   "role": "Frame posture enum (automatic or dynamic), held by the Aetheric frame configuration.",
    "responsibilities": [
-    "labels automatic and dynamic runtime posture modes"
+    "labels automatic and dynamic runtime posture modes",
+    "maps the legacy integer values 1 and 2 to automatic and dynamic"
    ],
    "owns_state": [
     "automatic",
@@ -42,7 +43,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "a7d83c11ddbe3d9917b1bb6177885c6944ee1942814c0eb4be81a09fea91beb5"
+   "semantics_authored_against": "d159472c03189fa350ea7ca99078edca077da469e9ee8641eec9b429dfcef021"
   }
  },
  "edges_out": [],

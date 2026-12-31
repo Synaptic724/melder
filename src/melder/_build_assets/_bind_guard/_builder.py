@@ -14,8 +14,8 @@ generation is cycle-free, side-effect free, and runs against a half-built tree.
 WHAT IT DOES NOT OWN
 --------------------
 The `.meldercache` cache. This builder writes ONE file: the manifest. Hydration and
-caching belong to `bind_guard.py` and `_asset_cache`, and the cache is derived
-at runtime under `__melder_cache__/__bind_guard__/`. A build step that wrote an
+caching belong to `bind_guard.py` and `asset_cache`, and the cache is derived
+at runtime into Melder's cache folder. A build step that wrote an
 interpreter-specific `marshal` bundle into the source tree would be committing
 an artifact only one Python version can read.
 
@@ -27,8 +27,8 @@ LAYOUT
         manifest/
             bind_guard_manifest.py         GENERATED, committed, the truth
 
-    __melder_cache__/__bind_guard__/
-        bind_guard.meldercache             derived, gitignored, per-interpreter
+    <Melder's cache folder>/__bind_guard__/
+        bind_guard.meldercache             derived, outside the package, per-interpreter
 """
 import ast
 import hashlib
@@ -62,7 +62,8 @@ class BindGuardBuildPolicy:
             cannot tell "built by an older melder" (fine, the fingerprint
             decides) from "written in a shape I cannot parse" (fatal).
         SKIP_DIR_NAMES: Directories excluded from the scan. `__melder_cache__`
-            is disposable runtime output and `_build_assets` is skipped so the
+            is where Melder stored until 0.2.8353, and a checkout may still have
+            it. `_build_assets` is skipped so the
             generator never records its own scaffolding - including the manifest
             it is about to write - as bindable internals.
     """
@@ -284,7 +285,7 @@ def render_manifest(entries: List[Tuple[str, str]], version: str) -> str:
         "whatever is committed here IS the enforced policy.",
         "",
         "Consumed by `_build_assets/_bind_guard/bind_guard.py`, which hydrates it",
-        "into a frozenset and caches that under __melder_cache__/__bind_guard__/.",
+        "into a frozenset and caches that in Melder's cache folder, outside the package.",
         "",
         "Regenerate with:",
         "    python src/melder/_build_assets/_build_asset_runner.py",

@@ -1,3 +1,4 @@
+import hashlib
 import logging
 import marshal
 import sys
@@ -37,6 +38,9 @@ EXPECTED_CACHE_VERSION_HISTORY = {
     25: "creation_store_slots_by_binding",
     26: "class_lookup_bare_spells",
     27: "class_lookup_hidden_providers",
+    28: "world_stamp_parameter_meanings",
+    29: "checksum_at_the_end",
+    30: "class_lookup_by_identity",
 }
 
 
@@ -53,7 +57,8 @@ def test_cache_schema_version_history_accepts_only_current_bundle(
     from that mapping, so advancing the history automatically advances the
     persisted bundle version. This integration test writes every known bundle
     generation through the real marshal format and proves that only the newest
-    generation survives loading; every predecessor cold-resets.
+    generation survives loading; every predecessor cold-resets. Each file ends
+    with the right checksum, so an older one is refused for its number.
     """
     assert dict(CachingSystem.CACHE_VERSION_HISTORY) == (
         EXPECTED_CACHE_VERSION_HISTORY
@@ -66,9 +71,9 @@ def test_cache_schema_version_history_accepts_only_current_bundle(
     conduit_name = "root"
     spell_id = "a" * 64
     cache_root = tmp_path / "cache"
-    bundle_path = cache_root / frame_name / f"{conduit_name}.meldercache"
+    bundle_path = cache_root / f"{frame_name}__{conduit_name}.meldercache"
     bundle_path.parent.mkdir(parents=True, exist_ok=True)
-    bundle_path.write_bytes(marshal.dumps({
+    contents = marshal.dumps({
         "version": bundle_version,
         "melder_version": __version__,
         "python": sys.implementation.cache_tag,
@@ -77,7 +82,8 @@ def test_cache_schema_version_history_accepts_only_current_bundle(
         "spell_payloads": {
             spell_id: marshal.dumps({"bundle_version": bundle_version}),
         },
-    }))
+    })
+    bundle_path.write_bytes(contents + hashlib.sha256(contents).digest())
 
     caching_system = CachingSystem(
         frame_name=frame_name,

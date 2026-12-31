@@ -100,9 +100,9 @@ class FrameCreateTransactionStrategy(TransactionStrategy):
         restore engine calls it mid-replay while its load holds `world`. A
         second root session for the same work would block on the claim its own
         caller is holding, which is a self-deadlock rather than a refusal.
-        Aether therefore opens this transaction ONLY when the calling thread is
-        not already inside a plane session; when it is, the outer transaction
-        has already claimed what this work touches.
+        Since 0.2.8341 (GitHub #382) a birth on a thread inside a plane session
+        NESTS under it (`begin(existing_request_id=...)`), its claims added to
+        the outer session's; until then Aether skipped the plane there.
 
     AGENT_ACCESS: internal
 

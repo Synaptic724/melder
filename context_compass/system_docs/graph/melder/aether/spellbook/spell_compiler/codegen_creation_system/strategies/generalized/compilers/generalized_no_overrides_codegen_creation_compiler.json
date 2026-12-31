@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/codegen_creation_system/strategies/generalized/compilers/generalized_no_overrides_codegen_creation_compiler.py",
- "source_sha256": "648e4b015d3e4ce08f756785abd7028a69c573626257015b900c02f68ec6f6fc",
+ "source_sha256": "e3844f41e2ae83a910fcc49669b175641438500972e1caa8909c92fb020b604d",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.compilers.generalized_no_overrides_codegen_creation_compiler": {

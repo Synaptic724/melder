@@ -1,10 +1,12 @@
-from typing import Optional, Any, Dict, ClassVar
+from typing import Optional, Any, Callable, Dict, ClassVar, Collection, List
 from threading import RLock
 from types import TracebackType
 
 
 
 # Melder imports
+from melder.aether.conduit.conduit_ward.contract.borrow_all_way import BorrowAllWay
+from melder.aether.conduit.conduit_ward.contract.cluster_switch import ClusterSwitch
 from melder.aether.conduit.conduit_ward.contract.details import Detail, IndexDetail
 from melder.aether.conduit.conduit_ward.contract.detail_reason import DetailReason
 from melder.aether.conduit.conduit_ward.contract.contract_types.contract_types import ContractTypes
@@ -37,15 +39,16 @@ class Contract(Cleanable):
     Owned State:
         One `RLock`, a stable `IDBuilder` id, the two ward references, and FOUR
         maps - not two. Each side owns both a `Detail` map keyed by spell_id
-        and an `IndexDetail` map keyed by index_id.
+        and an `IndexDetail` map keyed by index_id. Since 0.2.8384 each side also
+        keeps which ways its peer borrows all from it (`BorrowAllWay`, #565).
 
     Contract:
         - Symmetric at the pair level, but never a shared table: each ward's
           view is stored separately and either side may grant or revoke
           independently.
-        - The `_details_a` / `_details_b` naming is BORROW-DIRECTIONAL and
-          reads backwards at first glance: `_details_a` holds what ward A
-          borrowed FROM ward B.
+        - Every map is keyed by the LENDER's ward: `_details_a` holds what ward A
+          lends to ward B, and `_borrow_all_a` how ward B borrows all from ward A
+          (corrected 2026-12-30: this line and the field comments said the reverse).
         - Cleanup is idempotent; it clears both detail maps, nulls the ward
           references, and marks the contract unusable.
 
@@ -94,11 +97,22 @@ class Contract(Cleanable):
         "_details_b",
         "_index_details_a",
         "_index_details_b",
+        "_borrow_all_a",
+        "_borrow_all_b",
+        "_made_by_a_pull",
+        "_made_by_cluster",
+        "_cluster_all_a",
+        "_cluster_all_b",
     ]
 
     def __init__(self, ward_a: "ConduitWard", ward_b: "ConduitWard"):
         """
         Create a new symmetric contract between two wards.
+
+        Contract:
+            - Starts empty, and as a link that somebody has asked for. A pull that has
+              to link two conduits for a dependency says so afterward, in
+              `_made_by_a_pull` (`ConduitWard._link_spell_dependencies`).
 
         Args:
             ward_a: First participating ward.
@@ -115,13 +129,27 @@ class Contract(Cleanable):
         self._ward_b: ConduitWard = ward_b
 
         # Each side stores its own view of spell permissions.
-        self._details_a: Dict[str, Detail] = {} # Borrowed from conduit b
-        self._details_b: Dict[str, Detail] = {} # Borrowed from conduit a
+        self._details_a: Dict[str, Detail] = {} # Lent by ward a to ward b
+        self._details_b: Dict[str, Detail] = {} # Lent by ward b to ward a
 
         # Index-link details: per-ward maps of index_id -> IndexDetail (SpellIndex
         # subscriptions; the borrower follows the index, not a captured version).
-        self._index_details_a: Dict[str, IndexDetail] = {} # Borrowed from conduit b
-        self._index_details_b: Dict[str, IndexDetail] = {} # Borrowed from conduit a
+        self._index_details_a: Dict[str, IndexDetail] = {} # Lent by ward a to ward b
+        self._index_details_b: Dict[str, IndexDetail] = {} # Lent by ward b to ward a
+
+        # Borrow all (#565): the ways in which the peer borrows all from that ward, each with its permission.
+        self._borrow_all_a: Dict[BorrowAllWay, Permissions] = {} # Ward b borrows all from ward a
+        self._borrow_all_b: Dict[BorrowAllWay, Permissions] = {} # Ward a borrows all from ward b
+
+        # Whether only a pull with its dependencies has asked for this link (0.2.8370, GitHub #527). Such a link ends
+        # with what a cluster has lent over it. Any other one only does when a conduit leaves the cluster.
+        self._made_by_a_pull: bool = False
+        # The sharing cluster that made this link and nobody has asked for since (#584); it ends when a leave or the
+        # cluster's end has emptied it.
+        self._made_by_cluster: Optional[str] = None
+        # Clusters that lend over this link by a switch (#584, #599): per cluster name, how.
+        self._cluster_all_a: Dict[str, ClusterSwitch] = {}  # Ward b borrows from ward a for the cluster
+        self._cluster_all_b: Dict[str, ClusterSwitch] = {}  # Ward a borrows from ward b for the cluster
 
     #region Cleanup
     def cleanup(self) -> None:
@@ -147,6 +175,11 @@ class Contract(Cleanable):
             del self._details_b
             del self._index_details_a
             del self._index_details_b
+            del self._borrow_all_a
+            del self._borrow_all_b
+            del self._cluster_all_a
+            del self._cluster_all_b
+            del self._made_by_cluster
 
     def _clean_up(self) -> None:
         """
@@ -167,6 +200,12 @@ class Contract(Cleanable):
         for index_detail in self._index_details_b.values():
             index_detail.cleanup()
         self._index_details_b.clear()
+        self._borrow_all_a.clear()
+        self._borrow_all_b.clear()
+        for switches in (self._cluster_all_a, self._cluster_all_b):
+            for switch in switches.values():
+                switch.cleanup()
+            switches.clear()
     #endregion Cleanup
 
 
@@ -406,6 +445,147 @@ class Contract(Cleanable):
             return True
         return False
 
+    def _get_borrow_all_map(self, ward: ConduitWard) -> Dict[BorrowAllWay, Permissions]:
+        """
+        Internal
+
+        The ways in which the peer of `ward` borrows all from it, each with the permission asked.
+
+        Args:
+            ward: The lender's ward.
+
+        Returns:
+            Dict[BorrowAllWay, Permissions]: The live map; empty when borrow all is off that way round.
+
+        Raises:
+            ValueError: If the ward is not one of this contract's.
+
+        Threading:
+            Read and write it under the contract lock.
+        """
+        if ward is self._ward_a:
+            return self._borrow_all_a
+        if ward is self._ward_b:
+            return self._borrow_all_b
+        raise ValueError("Invalid ward for contract access.")
+
+    def _end_borrow_all(self, ward: ConduitWard, ways: Collection[BorrowAllWay]) -> List[IndexDetail]:
+        """
+        Internal
+
+        Switch these ways of borrowing all from `ward` off and take their marks off its index links.
+
+        Args:
+            ward: The lender's ward.
+            ways: The ways to switch off.
+
+        Returns:
+            List[IndexDetail]: The index links that had no reason left, taken out of the map. The caller stops the
+                borrower's Book tracking them and cleans them.
+
+        Threading:
+            The caller holds the contract lock.
+        """
+        switched = self._get_borrow_all_map(ward)
+        marks = set()
+        for way in ways:
+            switched.pop(way, None)
+            marks.add(way.mark)
+        index_map = self._get_index_detail_map(ward)
+        ended: List[IndexDetail] = []
+        for index_id, index_detail in list(index_map.items()):
+            held = marks & index_detail.sources
+            if not held:
+                continue
+            for mark in held:
+                index_detail.remove_source(mark)
+            if not index_detail.sources:
+                del index_map[index_id]
+                ended.append(index_detail)
+        return ended
+
+    def _get_cluster_all_map(self, ward: ConduitWard) -> Dict[str, ClusterSwitch]:
+        """
+        Internal
+
+        The clusters for which the peer of `ward` borrows from it by a switch, each with how (#584, #599).
+
+        Args:
+            ward: The lender's ward.
+
+        Returns:
+            Dict[str, ClusterSwitch]: The live map, keyed by cluster name; empty when no cluster lends that way.
+
+        Raises:
+            ValueError: If the ward is not one of this contract's.
+
+        Threading:
+            Read and write it under the contract lock.
+        """
+        if ward is self._ward_a:
+            return self._cluster_all_a
+        if ward is self._ward_b:
+            return self._cluster_all_b
+        raise ValueError("Invalid ward for contract access.")
+
+    def _end_cluster_all(self, ward: ConduitWard, cluster_name: str, mark: str) -> List[IndexDetail]:
+        """
+        Internal
+
+        Switch one sharing cluster's borrow all from `ward` off and take its mark off the index links (#584).
+
+        Args:
+            ward: The lender's ward.
+            cluster_name: The cluster.
+            mark: The cluster's mark for this lender (`BorrowAllWay.cluster_mark`).
+
+        Returns:
+            List[IndexDetail]: The index links that had no reason left, taken out of the map. The caller stops the
+                borrower's Book tracking them and cleans them.
+
+        Threading:
+            The caller holds the contract lock.
+        """
+        switch = self._get_cluster_all_map(ward).pop(cluster_name, None)
+        if switch is not None:
+            switch.cleanup()
+        return self._drop_index_reasons(ward, lambda reason: reason == mark)
+
+    def _drop_index_reasons(
+            self, ward: ConduitWard, matches: Callable[[str], bool], index_id: Optional[str] = None,
+    ) -> List[IndexDetail]:
+        """
+        Internal
+
+        Take the matching reasons off the index links that `ward` lends, and take out the links left without one.
+
+        Args:
+            ward: The lender's ward.
+            matches: Says whether a reason goes.
+            index_id: Only this SpellIndex; all of them when left out.
+
+        Returns:
+            List[IndexDetail]: The index links taken out of the map. The caller stops the borrower's Book tracking them,
+            takes back the versions only they brought, and cleans them.
+
+        Threading:
+            The caller holds the contract lock.
+        """
+        index_map = self._get_index_detail_map(ward)
+        ended: List[IndexDetail] = []
+        for held_id, index_detail in list(index_map.items()):
+            if index_id is not None and held_id != index_id:
+                continue
+            gone = [reason for reason in index_detail.sources if matches(reason)]
+            if not gone:
+                continue
+            for reason in gone:
+                index_detail.remove_source(reason)
+            if not index_detail.sources:
+                del index_map[held_id]
+                ended.append(index_detail)
+        return ended
+
     def _clear_contract(self) -> None:
         """
         Internal
@@ -442,6 +622,57 @@ class Contract(Cleanable):
         detail_map = self._get_detail_map(ward)
         return spell_id in detail_map
 
+
+    def _shares_unless_cleaned(self, spell_id: str) -> bool:
+        """
+        Internal
+
+        Say whether one side lends the other this spell, and answer False once the contract has ended.
+
+        Purpose:
+            For a walk over contracts that the caller neither owns nor locks. Such a walk can reach a contract after one
+            of its roots has ended on another thread, and an ended contract shares nothing (0.2.8369, GitHub #545).
+
+        Contract:
+            - Looks at the spells that are lent by themselves, on both sides, and not at index links.
+            - Never raises for an ended contract.
+
+        Args:
+            spell_id: The spell to look for.
+
+        Returns:
+            bool: True when either side's details have the spell.
+
+        Threading:
+            Reads under this contract's lock, which `cleanup` holds while it marks the contract cleaned and lets go of
+            the details.
+        """
+        with self._lock:
+            if self._cleaned:
+                return False
+            return spell_id in self._details_a or spell_id in self._details_b
+
+    def _lends_index_unless_cleaned(self, ward: ConduitWard, index_id: str) -> bool:
+        """
+        Internal
+
+        Say whether `ward` lends the other side an index link to this SpellIndex, and answer False once the contract has
+        ended (GitHub #607).
+
+        Args:
+            ward: The lender's ward.
+            index_id: The SpellIndex.
+
+        Returns:
+            bool: True when the link is there, also when no version is lent over it.
+
+        Threading:
+            Reads under this contract's lock, as `_shares_unless_cleaned` does.
+        """
+        with self._lock:
+            if self._cleaned:
+                return False
+            return index_id in self._get_index_detail_map(ward)
 
     def _find_spell_in_ward(self, spell_id: str) -> Optional[ConduitWard]:
         """

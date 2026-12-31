@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/meld/contracts/spell_contract.py",
- "source_sha256": "2a63bcbcf5417dc3c0806ff073f492ebecd03b5d48b7d438a1a1aa63557a61a3",
+ "source_sha256": "e415d404b7cae4ea90b09954c013eef83b46cc175844e0a441b50453af0b3bc9",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.meld.contracts.spell_contract": {
@@ -42,7 +42,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "e9fb42d0f3434691b6399985156af69bd7fdf02bc6dff811afefcc345d54ea05",
+   "span_sha256": "4a8f2c19736da95d6ca5d6b0bd38d1b5904ce11feddc06a8e5e19416e54689ea",
    "role": "Declarative late-binding contract socket descriptor.",
    "responsibilities": [
     "describes cross-conduit dependency identity and optional override payload",
@@ -60,7 +60,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "c2662ce1d408b4800b7a779dfe0e4a336dc2402c92564d538025f0a794c19bdd"
+   "semantics_authored_against": "4a8f2c19736da95d6ca5d6b0bd38d1b5904ce11feddc06a8e5e19416e54689ea"
   }
  },
  "edges_out": [

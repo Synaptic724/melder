@@ -6,26 +6,26 @@ Purpose:
     Crystallizer recording, each bind analyses its spell module's whole world.
     Before this cache every analysis resolved each module's path again (a
     `Path.resolve`, about 0.1-0.2 ms on Windows), matched its custody again (more
-    resolves and `Path.is_relative_to` root walks), re-ran the member-submodule
-    `find_spec` probe of every `from x import name`, resolved the policy roots
-    again, and a site-package root read the installed distributions again, so a
-    configure binding N spells over M modules paid N x M of each.
+    resolves and `Path.is_relative_to` root walks), looked up again whether the name
+    in every `from x import name` is a submodule and resolved the policy roots
+    again, so a configure binding N spells over M modules paid N x M of each.
 
 Contract:
     - An answer is reused only while what it was derived from is unchanged: a
       module's path while the same module object (held weakly) has the same
-      `__file__`, or - for a module not imported, found by `find_spec` - while
+      `__file__`, or - for a module not imported, found by `ModuleFinder` - while
       `sys.path` is the same; a path's custody kind under the same policy roots; a
       loaded module's facts while its module object and import spec (`__spec__`,
       which `importlib.reload` replaces) and resolved path are unchanged, and a
       not-imported module's facts while its file's (mtime_ns, size) is (owner
       direction 2026-11-17: repeat work works off in-memory data); resolved roots
-      for the same raw input and interpreter state; distribution provenance while
-      the site roots' directories keep their modification times; a whole analysed
-      world while every module it touched passes those same checks; an import
-      target's edge answer (path, custody kind, leaf record) under the path's own
-      guard and the same policy roots (0.2.8306). A mismatch is a miss, and the
-      caller's fresh answer replaces the entry.
+      for the same raw input and interpreter state; a whole analysed world while
+      every module it touched passes those same checks and, when its walk went into
+      an installed package and didn't only name it, while the site roots'
+      directories keep their modification times; an import target's edge answer
+      (path, custody kind, leaf record) under the path's own guard and the same
+      policy roots (0.2.8306). A mismatch is a miss, and the caller's fresh answer
+      replaces the entry.
     - Value-only: entries hold strings, ints, tuples and weak references. They
       never hold a module object (a weak reference does not keep a module alive),
       source text, AST nodes, crystals, analysis results or strategy instances.
@@ -53,11 +53,10 @@ Lane: crystal_analysis_reuse_2026_11_17.
 import os
 import sys
 import threading
-import types
 import weakref
 from collections import OrderedDict
 from pathlib import Path
-from typing import Any, Dict, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, Mapping, Optional, Tuple
 
 
 # Weak reference to the module object an answer was derived from; None means the
@@ -68,7 +67,7 @@ ModuleReference = Optional[weakref.ref[Any]]
 SpecReference = Optional[weakref.ref[Any]]
 # (module reference, the object's `__file__` text or None, resolved path text or None,
 # the `sys.path` the answer was found on - kept only when there was no module object,
-# because then the answer came from `find_spec`, which searches `sys.path`)
+# because then the answer came from `ModuleFinder`, which searches `sys.path`)
 RememberedModulePath = Tuple[ModuleReference, Optional[str], Optional[str], Optional[Tuple[str, ...]]]
 # One physical module's walk facts: dependency candidates (after member probes),
 # from-import diagnostics, source sha256 (None for an empty source) and export
@@ -88,16 +87,14 @@ CustodyPolicyKey = Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]]
 ResolvedRootsKey = Tuple[str, Tuple[str, ...], Tuple[str, ...]]
 # Each site root's path text with its directory mtime_ns (-1 when it cannot be stat'ed).
 SiteRootSignature = Tuple[Tuple[str, int], ...]
-# (distribution name, version or None, every mapped distribution, top-level name)
-ProvenanceValues = Tuple[str, Optional[str], Tuple[str, ...], str]
 # (policy key, site-package descent, root module name, root module path text)
 WorldKey = Tuple[CustodyPolicyKey, bool, str, Optional[str]]
 # One module an analysed world touched: (name, module reference, spec reference,
 # the `sys.path` it was found on - kept only with no module object - and, for a
 # file read with no module object, (path text, mtime_ns, size)).
 WorldEntry = Tuple[str, ModuleReference, SpecReference, Optional[Tuple[str, ...]], Optional[Tuple[str, int, int]]]
-# (root entry, every other touched module, the site-root signature when the world
-# carries distribution provenance, the finished result's describe() payload)
+# (root entry, every other touched module, the site-root signature when the walk
+# went into an installed package, the finished result's describe() payload)
 RememberedWorld = Tuple[WorldEntry, Tuple[WorldEntry, ...], Optional[SiteRootSignature], Dict[str, Any]]
 # A leaf's record values: (path text or None, custody kind, file extension or None).
 EdgeLeafRecord = Tuple[Optional[str], str, Optional[str]]
@@ -115,8 +112,10 @@ class ModuleAnswerCache:
     Purpose:
         One process-wide place where an analysis finds what an earlier analysis
         already derived about a module - its resolved path, its custody kind, its
-        import facts - plus the resolved policy roots and the installed
-        distribution provenance, each reused only while its inputs are unchanged.
+        import facts - plus the resolved policy roots, each reused only while its
+        inputs are unchanged. Which installed package a module comes from isn't
+        kept here since 0.2.8365: the Aether's `InstalledPackages` knows that
+        (GitHub #523).
 
     Contract:
         - Lookups never raise for a missing or stale entry; they report a miss.
@@ -125,7 +124,8 @@ class ModuleAnswerCache:
           and weak references.
         - A module object that cannot be weakly referenced is never stored, so
           its answers are always computed fresh.
-        - Returned values are immutable tuples or a read-only mapping view.
+        - Returned values are immutable tuples, or the payload of a kept world,
+          which its reader only copies.
 
     Threading / Concurrency:
         All map access is serialized by one class RLock. Computation happens in
@@ -180,8 +180,6 @@ class ModuleAnswerCache:
     _custody_kinds: OrderedDict[Tuple[CustodyPolicyKey, str], str] = OrderedDict()
     _module_facts: OrderedDict[str, RememberedModuleFacts] = OrderedDict()
     _resolved_roots: OrderedDict[ResolvedRootsKey, Tuple[str, ...]] = OrderedDict()
-    _distribution_maps: OrderedDict[SiteRootSignature, Dict[str, Tuple[str, ...]]] = OrderedDict()
-    _provenance: OrderedDict[Tuple[SiteRootSignature, str], Tuple[Optional[ProvenanceValues]]] = OrderedDict()
     _worlds: OrderedDict[WorldKey, RememberedWorld] = OrderedDict()
     _edge_answers: OrderedDict[Tuple[CustodyPolicyKey, str], RememberedEdgeAnswer] = OrderedDict()
     _hits = 0
@@ -369,7 +367,7 @@ class ModuleAnswerCache:
         Contract:
             A hit requires the same module object (or none) and the same
             `__file__` text as when the path was kept. With no module object
-            the path came from `find_spec`, so a hit also requires the same
+            the path came from `ModuleFinder`, so a hit also requires the same
             `sys.path`.
 
         Args:
@@ -639,7 +637,8 @@ class ModuleAnswerCache:
               every other entry against `sys.modules` now, as the walk would.
             - Loaded modules are checked in memory (object and spec identity);
               modules with no object by `sys.path` and, when read, file stat;
-              recorded provenance by the site roots' directory times.
+              a world whose walk went into an installed package also by the site
+              roots' directory times.
             - The returned payload is the kept one, read-only by contract: callers
               copy it (`CrystalAnalysisResult.load_described_payload`) and never
               mutate it.
@@ -688,8 +687,9 @@ class ModuleAnswerCache:
             entries:
                 Every other module the walk touched.
             site_signature:
-                The site-root signature, when the world carries distribution
-                provenance; else None.
+                The site-root signature, when the walk went into an installed
+                package; else None. A package that is only named goes with the
+                load of its module (GitHub #530).
             payload:
                 The finished result's `describe()` payload; the cache owns it from
                 here and never hands it out for mutation.
@@ -828,115 +828,6 @@ class ModuleAnswerCache:
             cls._bound(cls._resolved_roots)
 
     # ------------------------------------------------------------------
-    # Installed distributions
-    # ------------------------------------------------------------------
-
-    @classmethod
-    def lookup_distribution_map(cls, signature: SiteRootSignature) -> Optional[Mapping[str, Tuple[str, ...]]]:
-        """
-        Return the top-level-to-distributions map read under one site-root state.
-
-        Args:
-            signature:
-                Each site root's path text and directory mtime_ns.
-
-        Returns:
-            Optional[Mapping[str, Tuple[str, ...]]]: A read-only view of the kept
-            map, or None on a miss.
-        """
-        with cls._lock:
-            mapping = cls._distribution_maps.get(signature)
-            if mapping is None:
-                cls._count(False)
-                return None
-            cls._distribution_maps.move_to_end(signature)
-            cls._count(True)
-            return types.MappingProxyType(mapping)
-
-    @classmethod
-    def store_distribution_map(
-            cls,
-            signature: SiteRootSignature,
-            mapping: Mapping[str, Sequence[str]],
-    ) -> Mapping[str, Tuple[str, ...]]:
-        """
-        Keep a copy of `importlib.metadata.packages_distributions()` for one site-root state.
-
-        Args:
-            signature:
-                Each site root's path text and directory mtime_ns, taken before
-                the map was read.
-            mapping:
-                The map as read: top-level name to distribution names.
-
-        Returns:
-            Mapping[str, Tuple[str, ...]]: A read-only view of the kept copy.
-        """
-        kept = {str(name): tuple(str(item) for item in names) for name, names in mapping.items()}
-        with cls._lock:
-            cls._distribution_maps[signature] = kept
-            cls._distribution_maps.move_to_end(signature)
-            cls._bound(cls._distribution_maps)
-        return types.MappingProxyType(kept)
-
-    @classmethod
-    def lookup_provenance(
-            cls,
-            signature: SiteRootSignature,
-            top_level: str,
-    ) -> Tuple[bool, Optional[ProvenanceValues]]:
-        """
-        Return the provenance kept for one top-level name under one site-root state.
-
-        Args:
-            signature:
-                Each site root's path text and directory mtime_ns.
-            top_level:
-                The module's top-level package name.
-
-        Returns:
-            Tuple[bool, Optional[ProvenanceValues]]: Whether the answer was
-            found, and the kept values (None when no distribution provides the
-            name).
-        """
-        key = (signature, top_level)
-        with cls._lock:
-            entry = cls._provenance.get(key)
-            if entry is None:
-                cls._count(False)
-                return False, None
-            cls._provenance.move_to_end(key)
-            cls._count(True)
-            return True, entry[0]
-
-    @classmethod
-    def store_provenance(
-            cls,
-            signature: SiteRootSignature,
-            top_level: str,
-            values: Optional[ProvenanceValues],
-    ) -> None:
-        """
-        Keep the provenance resolved for one top-level name under one site-root state.
-
-        Args:
-            signature:
-                Each site root's path text and directory mtime_ns.
-            top_level:
-                The module's top-level package name.
-            values:
-                The resolved values, or None when no distribution provides it.
-
-        Returns:
-            None.
-        """
-        key = (signature, top_level)
-        with cls._lock:
-            cls._provenance[key] = (values,)
-            cls._provenance.move_to_end(key)
-            cls._bound(cls._provenance)
-
-    # ------------------------------------------------------------------
     # Import-edge answers
     # ------------------------------------------------------------------
 
@@ -1066,8 +957,6 @@ class ModuleAnswerCache:
             cls._custody_kinds.clear()
             cls._module_facts.clear()
             cls._resolved_roots.clear()
-            cls._distribution_maps.clear()
-            cls._provenance.clear()
             cls._worlds.clear()
             cls._edge_answers.clear()
             cls._hits = 0
@@ -1087,8 +976,6 @@ class ModuleAnswerCache:
                 "custody_kinds": len(cls._custody_kinds),
                 "module_facts": len(cls._module_facts),
                 "resolved_roots": len(cls._resolved_roots),
-                "distribution_maps": len(cls._distribution_maps),
-                "provenance": len(cls._provenance),
                 "worlds": len(cls._worlds),
                 "edge_answers": len(cls._edge_answers),
                 "capacity": cls._MAX_ENTRIES,

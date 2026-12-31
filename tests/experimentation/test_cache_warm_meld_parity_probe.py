@@ -36,7 +36,6 @@ Env knobs:
 This is an experimentation surface, not production runtime code.
 """
 
-import inspect
 import marshal
 import os
 import shutil
@@ -64,9 +63,6 @@ from tests._frame_posture_test_support import (
 )
 
 from melder.aether.aether import Aether
-from melder.aether.aetheric_frame.aetheric_frame_configuration import (
-    AethericFrameConfiguration,
-)
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.conduit.meld.creation_context.creation_context_builder import (
     CreationContextBuilder,
@@ -269,18 +265,14 @@ def _reset_runtime() -> None:
     Conduit._aether = fresh_aether
 
 
-def _package_root() -> Path:
+def _cache_folder() -> Path:
     """
-    Return the melder package root the runtime anchors cache fragments under.
+    Return Melder's cache folder, which a frame's own folder for build plans is relative to.
 
-    Contract:
-        Mirrors the component caching suite: must resolve to `src/melder`,
-        the same root `AethericFrameConfiguration` resolves relative cache
-        fragments against.
+    Returns:
+        Path: The folder that the runtime uses, as in the component caching suite.
     """
-    return Path(
-        inspect.getfile(AethericFrameConfiguration)
-    ).resolve().parents[2]
+    return Aether().storage_folders.cache_folder
 
 
 def _cache_root_fragment(*, prepare: bool) -> Path:
@@ -294,16 +286,16 @@ def _cache_root_fragment(*, prepare: bool) -> Path:
 
     Returns:
         Path:
-            Cache-root fragment relative to the melder package root.
+            The probe's folder, relative to Melder's cache folder.
     """
     cache_root_path = (
-        _package_root() / "tests/experimentation/_cache_parity_probe_root"
+        _cache_folder() / "_cache_parity_probe_root"
     )
     if prepare:
         if cache_root_path.exists():
             shutil.rmtree(cache_root_path)
         cache_root_path.mkdir(parents=True, exist_ok=True)
-    return cache_root_path.relative_to(_package_root())
+    return cache_root_path.relative_to(_cache_folder())
 
 
 def _build_runtime(

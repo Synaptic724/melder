@@ -12,7 +12,9 @@ class SpellIndexCrystal(Cleanable):
         (which parked members sit in which SpellIndex, and which member is
         selected) is index-owned state. This twin records it so restore can
         regroup staged members onto the right SpellIndex and transfer of
-        ownership can re-anchor a moved index under its new spellbook.
+        ownership can re-anchor a moved index under its new spellbook. It also
+        records the classes the index has served (GitHub #408), so a loaded
+        world keeps the consumers of a version that was removed before the save.
 
     Guidance:
         Treat `index_id` as a record-local grouping key, not durable identity.
@@ -29,6 +31,8 @@ class SpellIndexCrystal(Cleanable):
           (emitted, never rehydrated; restore mints fresh identities).
         - Member/selected ids are spell SHA256s: stable cross-session
           coordinates.
+        - `served_classes` rows are `[module, qualified name, lowercased
+          name]`; a class made inside a function has none.
 
     Threading:
         Immutable after construction; safe to share across threads.
@@ -74,6 +78,8 @@ class SpellIndexCrystal(Cleanable):
         "_spellbook_id",
         "_selected_spell_id",
         "_member_spell_ids",
+        "_served_classes",
+        "_lending_rule_name",
     ]
 
     def __init__(
@@ -82,6 +88,8 @@ class SpellIndexCrystal(Cleanable):
             spellbook_id: str,
             selected_spell_id: Optional[str],
             member_spell_ids: List[str],
+            served_classes: Optional[List[List[str]]] = None,
+            lending_rule: Optional[str] = None,
     ) -> None:
         """
         Initialize one index twin from live index truth.
@@ -95,6 +103,11 @@ class SpellIndexCrystal(Cleanable):
                 SHA of the active member, or None when headless.
             member_spell_ids:
                 SHAs of every member (active + parked), detached copy.
+            lending_rule:
+                The index's lending rule (`blocked` or `whitelisted`), or None.
+            served_classes:
+                The classes the index has served, as
+                `SpellIndex._served_classes_for_record` rows; None for none.
 
         Returns:
             None.
@@ -104,6 +117,9 @@ class SpellIndexCrystal(Cleanable):
         self._spellbook_id: str = spellbook_id
         self._selected_spell_id: Optional[str] = selected_spell_id
         self._member_spell_ids: List[str] = list(member_spell_ids)
+        self._served_classes: List[List[str]] = [list(row) for row in served_classes or []]
+        # What the owner said about lending this whole index (record 6.2, #569); None for nothing said.
+        self._lending_rule_name: Optional[str] = lending_rule
 
     def cleanup(self) -> None:
         """
@@ -121,6 +137,9 @@ class SpellIndexCrystal(Cleanable):
         self._cleaned = True
         self._member_spell_ids.clear()
         del self._member_spell_ids
+        self._served_classes.clear()
+        del self._served_classes
+        del self._lending_rule_name
         del self._index_id
         del self._spellbook_id
         del self._selected_spell_id
@@ -164,8 +183,8 @@ class SpellIndexCrystal(Cleanable):
               a full membership + selection snapshot (replace-on-emit).
 
         Returns:
-            dict: twin_kind, index identity, owner edge, selection, and a
-            copied member list.
+            dict: twin_kind, index identity, owner edge, selection, a
+            copied member list and copied served-class rows.
         """
         self.check_cleaned()
         return {
@@ -174,4 +193,6 @@ class SpellIndexCrystal(Cleanable):
             "spellbook_id": self._spellbook_id,
             "selected_spell_id": self._selected_spell_id,
             "member_spell_ids": list(self._member_spell_ids),
+            "served_classes": [list(row) for row in self._served_classes],
+            "lending_rule": self._lending_rule_name,
         }

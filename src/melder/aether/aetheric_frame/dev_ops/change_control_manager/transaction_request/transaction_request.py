@@ -42,7 +42,8 @@ class ChangeTransactionType(StrEnum):
         builder maps each to its `TransactionStrategy`, and the mediator/embargo
         path normalizes and matches on these names. The set is exactly the
         structural mutations the DGR admits - bind/conjure, the link and cluster
-        family, transfer/notch, and the index/contract verbs.
+        family, transfer/notch, the index/contract verbs, and the check of a Book (`validate`), which changes verdicts
+        and reasons and is admitted here so that it never runs beside a change (GitHub #531).
 
     System Context:
         This enum is the closed list of "things that can change the graph under
@@ -71,10 +72,12 @@ class ChangeTransactionType(StrEnum):
     NOTCH = "NOTCH"
     ADD_TO_INDEX = "ADD_TO_INDEX"
     REMOVE_FROM_INDEX = "REMOVE_FROM_INDEX"
+    CHANGE_LENDING = "CHANGE_LENDING"
     ELECT_CONDUIT_CLUSTER_LEADER = "ELECT_CONDUIT_CLUSTER_LEADER"
     UNELECT_CONDUIT_CLUSTER_LEADER = "UNELECT_CONDUIT_CLUSTER_LEADER"
     CLUSTER_JOIN = "CLUSTER_JOIN"
     CLUSTER_LEAVE = "CLUSTER_LEAVE"
+    VALIDATE = "VALIDATE"
 
     @classmethod
     def _missing_(cls, value: object) -> Optional[ChangeTransactionType]:

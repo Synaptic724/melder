@@ -1,7 +1,9 @@
+import sys
 import threading
 import time
 from collections import deque
-from typing import ClassVar
+from types import FrameType
+from typing import ClassVar, Iterable, List, Optional
 
 
 from melder.utilities.general_base.cleanable import Cleanable
@@ -61,9 +63,32 @@ class CreationGate(Cleanable):
         - `close_and_drain()` is a TEMPORARY FREEZE. Disables entry and CLEARS
           the event so callers PARK rather than fail. `_closed` is untouched, so
           a later `open()` resumes normal service.
+        - `close_terminally()` makes the terminal close alone, without the
+          wait, so a root's teardown can close every gate it owns before it
+          waits on any (0.2.8331, C10 of GitHub #209).
 
         Set-to-fail versus clear-to-park is the distinction. Reading only the
         method names, the two look interchangeable; they are opposites.
+
+    A THREAD THAT IS INSIDE ALREADY (0.2.8357, GitHub #473):
+        A constructor can meld again, and then its thread comes to a gate while
+        it still holds a ticket. If a change has closed the gates meanwhile, it
+        waits for that ticket, and the thread would wait for the change: until
+        0.2.8356 both stood still for 30 seconds, and the change failed. So a
+        thread that is inside gets in again.
+            - "Inside" means a ticket at this gate, or at another gate that the
+              same change has closed (`join_change`): a scope's meld can go on
+              through its root, and the change waits for both.
+            - It keeps the change exclusive. The change waits until the first
+              ticket is back, and by then every later one of that thread is.
+            - A ticket doesn't say whose it is, because a counter for each
+              thread would slow every meld down. Instead, each door notes its
+              gate in a local variable named `entered_gate` once it was let in,
+              and only a thread that would have to wait looks through its own
+              calls for that note (`calling_thread_is_inside`).
+            - A terminal close refuses such a thread like any other.
+            - Only the thread itself counts. A constructor that lets another
+              thread meld, and waits for it, still waits for the change.
 
     DRAIN IS A POLL LOOP:
         Both drains spin on `has_active_tickets()` with `time.sleep(interval)`
@@ -79,6 +104,8 @@ class CreationGate(Cleanable):
         - `_event`: parking surface for blocked callers.
         - `_tickets`: deque whose LENGTH is the in-flight count. Elements are
           `None`; only cardinality carries meaning.
+        - `_change`: a mark that the gates share which one change has closed
+          together, or None. Written by `join_change` and taken off by `open`.
         - `_lock`: RLock guarding state transitions, not the hot read.
 
     Threading:
@@ -95,7 +122,7 @@ class CreationGate(Cleanable):
         - Idempotent, double-checked under the lock.
         - Terminally closes, re-enables, and SETS the event before releasing, so
           nothing stays parked across teardown; then releases every owned slot
-          under normal del posture.
+          under normal del posture. `_lock` and `_change` stay (`cleanup`).
         - PRECONDITION, same as the rest of this family: clean up a gate once
           its callers are done. A thread parked inside `admit_ticket` that wakes
           after teardown finds its retry loop reaching a released deque. That is
@@ -129,7 +156,7 @@ class CreationGate(Cleanable):
         closes terminally and fails them. Drains poll until the ticket count is zero.
     """
 
-    __slots__ = Cleanable.__slots__ + ["_lock", "enabled", "_event", "_tickets", "_closed"]
+    __slots__ = Cleanable.__slots__ + ["_lock", "enabled", "_event", "_tickets", "_closed", "_change"]
 
     def __init__(self, enabled: bool = True) -> None:
         """
@@ -162,6 +189,8 @@ class CreationGate(Cleanable):
         self._event: threading.Event = threading.Event()
         self._tickets: deque[None] = deque()
         self._closed: bool = False
+        # What the gates have in common that one change has closed together; None while no change has.
+        self._change: Optional[object] = None
 
         if enabled:
             self._event.set()
@@ -184,6 +213,10 @@ class CreationGate(Cleanable):
             - Clears outstanding tickets as teardown intent.
             - Marks this instance cleaned and nulls owned references.
             - Leaves the object unusable for all guarded operations.
+            - Keeps two documented post-cleanup fields. `_lock`: a change may have read this gate from the controller a
+              moment before, and then learns under the lock that the gate has ended (0.2.8357, GitHub #479; until then
+              it met a missing attribute, and the change failed). `_change`, as None: a thread that is inside looks at
+              the gates of its own calls, also when one of them has ended.
 
         Threading:
             - Cleanup is lock-guarded to avoid interleaving teardown with gate
@@ -205,10 +238,10 @@ class CreationGate(Cleanable):
             self._tickets.clear()
             self._cleaned = True
 
+            self._change = None
             del self.enabled
             del self._event
             del self._tickets
-        del self._lock
 
     def open(self) -> None:
         """
@@ -221,6 +254,7 @@ class CreationGate(Cleanable):
 
         Contract:
             - Sets "enabled=True".
+            - Takes off the mark of the change that had closed it (`join_change`).
             - Sets the gate event so callers blocked in "wait()" resume.
 
         Raises:
@@ -234,6 +268,8 @@ class CreationGate(Cleanable):
             None.
         """
         with self._lock:
+            self.check_cleaned()
+            self._change = None
             self.enabled = True
             self._event.set()
 
@@ -262,8 +298,42 @@ class CreationGate(Cleanable):
             None.
         """
         with self._lock:
+            self.check_cleaned()
             self.enabled = False
             self._event.clear()
+
+    def join_change(self, change: object) -> deque[None]:
+        """
+        Internal
+
+        Mark this gate as one of those that a change closes together, and return its tickets to wait for.
+
+        Purpose:
+            A change can close several gates: a notch closes those of its own lineage and of every linked one. A thread
+            that is inside one of them has to get into the others, or the change and the thread wait for each other
+            (GitHub #473). The mark is how the other gates know.
+
+        Contract:
+            - The change marks every gate before it closes the first one. Otherwise a thread could look between the two,
+              find its own gate not marked yet, and wait.
+            - Closes nothing. `open()` takes the mark off.
+            - The queue that it returns is empty once nobody is inside any more, also when the gate ends meanwhile:
+              `cleanup()` empties it. For a gate that has ended already, it's a new, empty one.
+
+        Args:
+            change: Any object that stands for the change; the gates only compare it.
+
+        Returns:
+            deque[None]: The live tickets of this gate. The caller only looks whether it's empty.
+
+        Threading:
+            Under the gate's lock.
+        """
+        with self._lock:
+            if self._cleaned:
+                return deque()
+            self._change = change
+            return self._tickets
 
     def wait(self) -> None:
         """
@@ -367,8 +437,13 @@ class CreationGate(Cleanable):
 
         Contract:
             - LOOP: append ticket -> if terminally closed: pop + raise ->
-              if enabled: return (ADMITTED, ticket held) -> else pop +
+              if enabled: return (ADMITTED, ticket held) -> if this thread
+              is inside already: return (ADMITTED, 0.2.8357) -> else pop +
               park in the gate event -> retry on wake.
+            - Every door notes the gate right after this call returns, in a
+              local variable named `entered_gate`, and calls nothing in
+              between. `calling_thread_is_inside` looks for it, so a door
+              without the note makes a constructor wait for itself again.
             - On return the caller HOLDS one ticket and must pair it with
               `unregister_ticket()` (try/finally at the call site).
             - On raise no ticket is held (the transient ticket is popped
@@ -379,8 +454,8 @@ class CreationGate(Cleanable):
               the instant between append and the state read, which only
               delays a drain poll by one interval.
             - Wakes from terminal closure re-check and refuse
-              (`close_and_wait_until_free` sets the event with
-              `_closed=True` exactly so waiters can observe it).
+              (`close_and_wait_until_free` and `close_terminally` set the
+              event with `_closed=True` exactly so waiters can observe it).
 
         Threading:
             - Lock-free by design (owner ruling): deque append/pop are
@@ -409,10 +484,97 @@ class CreationGate(Cleanable):
                 raise RuntimeError("CreationGate is closed.")
             if self.enabled:
                 return
+            if self.calling_thread_is_inside():
+                # Whoever has closed this gate waits for this thread, so it must not wait here (GitHub #473).
+                return
             # Not admitted: become invisible again, then park until the
             # gate reopens (or terminally closes and wakes everyone).
             tickets.pop()
             self._event.wait()
+
+    @staticmethod
+    def entered_by_calling_thread() -> List[CreationGate]:
+        """
+        Internal
+
+        Return the gates that the calling thread is inside of right now.
+
+        Contract:
+            - Looks through the calling thread's own calls for the note that a door makes once it was let in: a local
+              variable named `entered_gate`. A door that is still asking has not made it yet.
+            - Changes nothing. It costs a few microseconds, and is only asked where a thread would have to wait.
+            - Doesn't see a ticket that another thread holds for this one.
+
+        Returns:
+            List[CreationGate]: Those gates, the innermost call first. One that was entered twice is in it twice.
+
+        Threading:
+            Reads only the calling thread's own frames.
+        """
+        entered: List[CreationGate] = []
+        frame: Optional[FrameType] = sys._getframe(1)
+        while frame is not None:
+            if "entered_gate" in frame.f_code.co_varnames:
+                gate = frame.f_locals.get("entered_gate")
+                if gate is not None:
+                    entered.append(gate)
+            frame = frame.f_back
+        return entered
+
+    def calling_thread_is_inside(self) -> bool:
+        """
+        Internal
+
+        Tell whether the calling thread holds a ticket here, or at another gate that the same change has closed.
+
+        Purpose:
+            Such a thread must not wait at this gate: whoever has closed it waits for the thread itself (0.2.8357,
+            GitHub #473).
+
+        Returns:
+            bool: True when one of the thread's calls holds such a ticket (`entered_by_calling_thread`).
+
+        Threading:
+            Reads the gates' marks without a lock. A change sets all its marks before it closes a gate, so a thread that
+            finds this one closed finds the marks as well.
+        """
+        return any(
+            gate is self or (self._change is not None and gate._change is self._change)
+            for gate in CreationGate.entered_by_calling_thread()
+        )
+
+    @staticmethod
+    def refuse_calling_thread_inside(gates: Iterable[CreationGate]) -> None:
+        """
+        Internal
+
+        Refuse a change that would wait for the very meld that it is made from.
+
+        Purpose:
+            A change that closes gates waits until every running meld has left them. When a constructor asks for the
+            change, its own meld is one of them, and can't leave before the change is through. Until 0.2.8356 that was
+            only noticed after 30 seconds; now it's refused at once (GitHub #473).
+
+        Contract:
+            - To be called before the change has closed, changed or claimed anything.
+            - Does nothing when the calling thread isn't inside any of them.
+            - Looks through the thread's calls once, however many gates there are.
+
+        Args:
+            gates: The gates that the change is going to close.
+
+        Raises:
+            RuntimeError: If the calling thread is inside one of them, saying why the change can't run and what to do.
+
+        Returns:
+            None.
+        """
+        if not set(CreationGate.entered_by_calling_thread()).isdisjoint(gates):
+            raise RuntimeError(
+                "This change can't be made from inside a meld: it waits until every running meld has ended, and the "
+                "meld that it's made from can't end before the change has. A constructor, a factory or a hook that the "
+                "meld is running has asked for it. Make the change after the meld has returned."
+            )
 
     def has_active_tickets(self) -> bool:
         """
@@ -483,6 +645,43 @@ class CreationGate(Cleanable):
         """
         return self._closed
 
+    def close_terminally(self) -> None:
+        """
+        Public API
+
+        Terminally close the gate without waiting for the work already inside it.
+
+        Purpose:
+            The close that `close_and_wait_until_free` makes before it waits, on its own, so a caller closing several
+            gates can close them all before waiting for any - a root's teardown, through
+            `CreationGateController.close_for_teardown` (C10 of GitHub #209, 0.2.8331). With every gate closed
+            first, a caller arriving at any of them is refused at once instead of entering one gate while the closer
+            still waits on another.
+
+        Contract:
+            - Sets "_closed=True" and "enabled=False", then signals the event: a caller parked in
+              "admit_ticket()" wakes, observes the closure and raises RuntimeError("CreationGate is closed."), and
+              every later "admit_ticket()" raises the same refusal, holding no ticket afterwards.
+            - Tickets already held stay counted; nothing is waited for here, so the caller decides whether and how
+              long to wait for them ("has_active_tickets()").
+            - Idempotent: closing a closed gate changes nothing.
+
+        Raises:
+            RuntimeError:
+                If called after "cleanup()".
+
+        Threading:
+            - The state transition is guarded by the gate lock; the ticket deque is not touched.
+
+        Returns:
+            None.
+        """
+        self.check_cleaned()
+        with self._lock:
+            self._closed = True
+            self.enabled = False
+            self._event.set()
+
     def close_and_wait_until_free(
         self,
         timeout: float = 30.0,
@@ -527,6 +726,7 @@ class CreationGate(Cleanable):
             the method then waits only on the ticket drain, not on the waiter exit.
         """
         with self._lock:
+            self.check_cleaned()
             self._closed = True
             self.enabled = False
             self._event.set()
@@ -590,6 +790,7 @@ class CreationGate(Cleanable):
             terminal verb, coordination windows use this one.
         """
         with self._lock:
+            self.check_cleaned()
             self.enabled = False
             self._event.clear()
 

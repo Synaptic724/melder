@@ -1,4 +1,3 @@
-import inspect
 from pathlib import Path
 import shutil
 from types import CodeType
@@ -41,29 +40,20 @@ def reset_aether_singleton_for_component_spellbook_caching() -> None:
     Conduit._aether = aether
 
 
-def _package_root() -> Path:
+def _cache_folder() -> Path:
     """
-    Return the installed melder package root used by AethericFrameConfiguration.
-
-    Contract:
-        Must resolve to the SAME root the runtime anchors relative cache
-        fragments against (`src/melder`); `AethericFrameConfiguration` lives
-        three parents below it. The old two-parent version resolved to
-        `src/melder/aether`, so prepared cache roots and expected bundle paths
-        pointed at decoy directories the runtime never used.
+    Return Melder's cache folder, which lies under the home of this test run.
 
     Returns:
         Path:
-            Absolute melder package root.
+            Absolute path of the cache folder.
     """
-    return Path(
-        inspect.getfile(AethericFrameConfiguration)
-    ).resolve().parents[2]
+    return Aether().storage_folders.cache_folder
 
 
 def _prepare_cache_root(path: Path) -> Path:
     """
-    Reset one repo-local cache root for the component test.
+    Empty one folder for the build plans of a component test.
 
     Args:
         path:
@@ -81,7 +71,7 @@ def _prepare_cache_root(path: Path) -> Path:
 
 def _build_cache_root_fragment(cache_root_path: Path) -> Path:
     """
-    Convert an absolute test cache root into a package-relative fragment.
+    Convert an absolute folder into what a frame names it: a path relative to Melder's cache folder.
 
     Args:
         cache_root_path:
@@ -89,9 +79,9 @@ def _build_cache_root_fragment(cache_root_path: Path) -> Path:
 
     Returns:
         Path:
-            Path fragment relative to the melder package root.
+            Path relative to Melder's cache folder.
     """
-    return Path(cache_root_path.relative_to(_package_root()))
+    return Path(cache_root_path.relative_to(_cache_folder()))
 
 
 def _activate_aether_cache_configuration(
@@ -105,7 +95,7 @@ def _activate_aether_cache_configuration(
 
     Args:
         cache_root_fragment:
-            Relative cache-root fragment anchored under the melder package root.
+            Folder inside Melder's cache folder.
         enabled:
             Desired cache-enabled state.
 
@@ -185,7 +175,7 @@ def test_component_spellbook_cache_gate_returns_true_when_enabled() -> None:
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_gate_enabled"
+        _cache_folder() / "_cache_gate_enabled"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -225,7 +215,7 @@ def test_component_spellbook_cache_gate_returns_false_when_disabled() -> None:
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_gate_disabled"
+        _cache_folder() / "_cache_gate_disabled"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -246,7 +236,7 @@ def test_component_spell_stamps_caching_enabled_from_root_posture() -> None:
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_spell_enabled"
+        _cache_folder() / "_cache_spell_enabled"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -275,7 +265,7 @@ def test_component_spell_stamps_caching_disabled_from_root_posture() -> None:
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_spell_disabled"
+        _cache_folder() / "_cache_spell_disabled"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -310,7 +300,7 @@ def test_component_spellbook_does_not_build_caching_system_until_first_request()
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_lazy_build"
+        _cache_folder() / "_cache_lazy_build"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -334,7 +324,7 @@ def test_component_spellbook_lazily_builds_caching_system_when_enabled() -> None
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_enabled_root"
+        _cache_folder() / "_cache_enabled_root"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -348,7 +338,7 @@ def test_component_spellbook_lazily_builds_caching_system_when_enabled() -> None
 
     assert isinstance(caching_system, CachingSystem)
     assert caching_system.bundle_path == (
-        cache_root_path / "__conjure_cache__" / "default" / "root.meldercache"
+        cache_root_path / "default__root.meldercache"
     )
 
 
@@ -360,7 +350,7 @@ def test_component_spellbook_uses_custom_conduit_name_in_cache_path() -> None:
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_custom_name"
+        _cache_folder() / "_cache_custom_name"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -373,7 +363,7 @@ def test_component_spellbook_uses_custom_conduit_name_in_cache_path() -> None:
     caching_system = spellbook._get_or_create_caching_system()
 
     assert caching_system.bundle_path == (
-        cache_root_path / "__conjure_cache__" / "default" / "alpha.meldercache"
+        cache_root_path / "default__alpha.meldercache"
     )
 
 
@@ -385,7 +375,7 @@ def test_component_spellbook_uses_frame_name_in_cache_path() -> None:
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_frame_name"
+        _cache_folder() / "_cache_frame_name"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     # Activation must target the SAME frame the Spellbook conjures on; the
@@ -402,7 +392,7 @@ def test_component_spellbook_uses_frame_name_in_cache_path() -> None:
     caching_system = spellbook._get_or_create_caching_system()
 
     assert caching_system.bundle_path == (
-        cache_root_path / "__conjure_cache__" / "ops" / "root.meldercache"
+        cache_root_path / "ops__root.meldercache"
     )
 
 
@@ -414,7 +404,7 @@ def test_component_spellbook_returns_same_caching_system_instance_on_repeat_call
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_same_instance"
+        _cache_folder() / "_cache_same_instance"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -438,7 +428,7 @@ def test_component_spellbook_stores_caching_system_after_creation() -> None:
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_stored_field"
+        _cache_folder() / "_cache_stored_field"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -461,7 +451,7 @@ def test_component_spellbook_cleanup_cleans_created_caching_system() -> None:
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_cleanup"
+        _cache_folder() / "_cache_cleanup"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -485,7 +475,7 @@ def test_component_spellbook_bundle_path_uses_relative_config_fragment() -> None
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_relative_fragment"
+        _cache_folder() / "_cache_relative_fragment"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     configuration = _activate_aether_cache_configuration(
@@ -497,14 +487,13 @@ def test_component_spellbook_bundle_path_uses_relative_config_fragment() -> None
     caching_system = spellbook._get_or_create_caching_system()
 
     assert configuration.system_cache_root_path == cache_root_fragment
-    # Bundle layout is <cache_root>/__conjure_cache__/<frame>/<conduit>.meldercache, so the bundle's
-    # parent directory is the frame directory under the configured root.
-    assert caching_system.bundle_path.parent == cache_root_path / "__conjure_cache__" / "default"
+    # Bundle layout is <the folder that the frame names>/<frame>__<conduit>.meldercache.
+    assert caching_system.bundle_path.parent == cache_root_path
 
 
 def test_component_spell_emit_cache_writes_payload_into_spellbook_cache() -> None:
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_emit_spell"
+        _cache_folder() / "_cache_emit_spell"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -556,7 +545,7 @@ def test_component_conduit_meld_does_not_reemit_after_conjure_staged_cache() -> 
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_emit_after_meld"
+        _cache_folder() / "_cache_emit_after_meld"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -585,7 +574,7 @@ def test_component_conduit_meld_does_not_reemit_after_conjure_staged_cache() -> 
 
 def test_component_spell_emit_cache_skips_existing_spell_id_payload() -> None:
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_emit_spell_skip_existing"
+        _cache_folder() / "_cache_emit_spell_skip_existing"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(
@@ -647,7 +636,7 @@ def test_component_spell_with_object_payload_is_staged_as_a_reference() -> None:
         None.
     """
     cache_root_path = _prepare_cache_root(
-        _package_root() / "tests/component/melder/spellbook/_cache_emit_object_payload"
+        _cache_folder() / "_cache_emit_object_payload"
     )
     cache_root_fragment = _build_cache_root_fragment(cache_root_path)
     _activate_aether_cache_configuration(

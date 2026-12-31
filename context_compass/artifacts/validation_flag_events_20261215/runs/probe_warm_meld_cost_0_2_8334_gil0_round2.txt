@@ -1,0 +1,8 @@
+melder 0.2.8334 from a detached worktree at HEAD eea109368 (src/melder/__init__.py); GIL enabled: False
+flag before: False
+flag down  by id    :    794.8 ns
+flag down  by class :    906.9 ns
+broken late bind raised SpellbookValidationError
+flag after the broken late bind: True
+flag up    by id    :   3339.8 ns
+flag up    by class :   3434.0 ns

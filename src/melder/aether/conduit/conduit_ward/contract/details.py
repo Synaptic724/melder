@@ -265,9 +265,11 @@ class IndexDetail(Cleanable):
             ward's perspective.
         reason (DetailReason): Why this detail exists in the contract.
         sources (Set[str]): Root spell ids that currently justify this detail.
+        lends_lower_versions (bool): The link hands a version below `permissions` over with its own, because a
+            transfer moved it from a link that borrow all had made (GitHub #565, #609). A save doesn't record it.
 
     Owned State:
-        One `RLock`, a stable `IDBuilder` id, and the six fields above.
+        One `RLock`, a stable `IDBuilder` id, and the seven fields above.
         `selected_spell_id` and `sources` are both mutable.
 
     Contract:
@@ -318,6 +320,7 @@ class IndexDetail(Cleanable):
         "contract_type",
         "reason",
         "sources",
+        "lends_lower_versions",
     ]
 
     def __init__(
@@ -328,6 +331,7 @@ class IndexDetail(Cleanable):
             contract_type: ContractTypes,
             reason: DetailReason = DetailReason.other,
             sources: Optional[Set[str]] = None,
+            lends_lower_versions: bool = False,
     ) -> None:
         """
         Initialize an index-level contract detail.
@@ -339,6 +343,7 @@ class IndexDetail(Cleanable):
             contract_type: Direction of the grant from the owning ward's view.
             reason: Why this detail exists.
             sources: Optional root spell ids that currently justify this detail.
+            lends_lower_versions: Whether the link hands a version below `permissions` over with its own.
 
         Raises:
             TypeError: If any argument is not the expected type.
@@ -371,12 +376,18 @@ class IndexDetail(Cleanable):
                 f"sources must be a set of spell_ids when provided, got {type(sources).__name__}"
             )
 
+        if not isinstance(lends_lower_versions, bool):
+            raise TypeError(
+                f"lends_lower_versions must be bool, got {type(lends_lower_versions).__name__}"
+            )
+
         self.spell_index: SpellIndex = spell_index
         self.selected_spell_id: str = selected_spell_id
         self.permissions: Permissions = permissions
         self.contract_type: ContractTypes = contract_type
         self.reason: DetailReason = reason
         self.sources: Set[str] = sources if sources is not None else set()
+        self.lends_lower_versions: bool = lends_lower_versions
 
     @property
     def index_id(self) -> str:
@@ -424,6 +435,7 @@ class IndexDetail(Cleanable):
             if self.sources is not None:
                 self.sources.clear()
             del self.sources
+            del self.lends_lower_versions
             del self._id
 
     def has_spell(self, spell_id: str) -> bool:

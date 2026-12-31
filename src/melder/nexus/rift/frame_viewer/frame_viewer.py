@@ -2536,8 +2536,9 @@ class FrameViewer(Cleanable):
         """
         for current_frame_name in self._get_frame_names_for_query(frame_name):
             descriptor = self._get_required_frame_descriptor(current_frame_name)
-            for conduit_id in sorted(descriptor.conduit_records_by_id.keys()):
-                yield descriptor.conduit_records_by_id[conduit_id]
+            conduit_records = descriptor.conduit_records_by_id
+            for conduit_id in sorted(conduit_records):
+                yield conduit_records[conduit_id]
 
     def _iter_spell_records(
             self,
@@ -2556,8 +2557,9 @@ class FrameViewer(Cleanable):
         """
         for current_frame_name in self._get_frame_names_for_query(frame_name):
             descriptor = self._get_required_frame_descriptor(current_frame_name)
-            for record_key in sorted(descriptor.spell_records_by_key.keys()):
-                yield descriptor.spell_records_by_key[record_key]
+            spell_records = descriptor.spell_records_by_key
+            for record_key in sorted(spell_records):
+                yield spell_records[record_key]
 
     @staticmethod
     def _build_spell_source_id(spell_record: SpellRecord) -> str:
@@ -2658,7 +2660,7 @@ class FrameViewer(Cleanable):
         matching_records: List[Tuple[str, SpellRecord]] = []
         for current_frame_name in self._get_frame_names_for_query(frame_name):
             descriptor = self._get_required_frame_descriptor(current_frame_name)
-            record = descriptor.spell_records_by_key.get((spellbook_id, spell_id))
+            record = descriptor.find_spell_record((spellbook_id, spell_id))
             if record is None:
                 continue
             matching_records.append((current_frame_name, record))
@@ -2697,7 +2699,7 @@ class FrameViewer(Cleanable):
         matching_records: List[ConduitRecord] = []
         for current_frame_name in self._get_frame_names_for_query(frame_name):
             descriptor = self._get_required_frame_descriptor(current_frame_name)
-            conduit_record = descriptor.conduit_records_by_id.get(conduit_id)
+            conduit_record = descriptor.find_conduit_record(conduit_id)
             if conduit_record is None:
                 continue
             matching_records.append(conduit_record)

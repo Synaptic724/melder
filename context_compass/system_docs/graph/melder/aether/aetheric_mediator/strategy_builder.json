@@ -44,8 +44,8 @@
     "make a MISSING answer a loud early failure rather than a silent default",
     "store the type object itself, never an instance",
     "let re-registration REPLACE the previous class deliberately, so a subsystem can override a default - silently keeping the first registration would be the worse behaviour",
-    "SELF-SEED at construction with the plane's own family for every vocabulary member, so missing_types() is empty on a fresh registry and a gap is a build error rather than a runtime surprise",
-    "import each family module DIRECTLY - there is no strategies/__init__.py, because every melder subpackage is a PEP 420 namespace package and the repo keeps exactly ONE __init__.py"
+    "SELF-SEED at construction with one family per TransactionType member, so missing_types() is empty on a fresh registry",
+    "import each family module directly: there is no strategies/__init__.py (src/melder holds exactly one __init__.py)"
    ],
    "owns_state": [
     "_lock",
@@ -56,7 +56,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "299373cc124aa14200f72e1dd95a73d9e4ed9be19f9f5040cd357a4925f1bc0a"
+   "semantics_authored_against": "4cb882733cc33f4519681474d37c1968ba4e919a516fb9946b3363bbb4463504"
   }
  },
  "edges_out": [

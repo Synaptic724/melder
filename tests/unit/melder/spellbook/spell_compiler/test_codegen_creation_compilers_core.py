@@ -12,6 +12,7 @@ import melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies
 from melder.aether.spellbook.existence.existence import Existence
 from melder.utilities.custom_exceptions.meld_execution_error import MeldExecutionError
 from melder.utilities.custom_exceptions.spell_space_scope_error import SpellSpaceScopeError
+from tests.mocks.spellbook.artifact_stand_in import ArtifactStandIn
 
 
 def test_many_only_row_hydration_resolves_root_instance_key_preferentially() -> None:
@@ -49,7 +50,7 @@ def _make_spell(spell_id: str) -> SimpleNamespace:
     Like a real Spell it carries its frame's SpellSystemStates; this registry holds
     no Phase-3 topology, so solo executors bind the raw call target.
     """
-    return SimpleNamespace(
+    spell = SimpleNamespace(
         spell_id=spell_id,
         store_key=spell_id,  # its own shelf (STORY-2026-10-25-creations_store_slots_by_binding)
         spell_index=SimpleNamespace(selected_spell_id=spell_id),
@@ -66,7 +67,10 @@ def _make_spell(spell_id: str) -> SimpleNamespace:
         has_disposal_methods=False,
         disposal_method_names=(),
         user_created_object=None,
+        requirements=None,
     )
+    spell._compiler_artifact = ArtifactStandIn(spell)
+    return spell
 
 
 def _make_recording_creations() -> SimpleNamespace:
@@ -199,6 +203,35 @@ def test_solo_overrides_compiler_emits_compiled_code_and_preserves_override_beha
         (("solo-over", result), {})
     ]
     assert caller_creations.add_many_calls == []
+
+
+def test_solo_overrides_executor_calls_without_arguments_when_there_is_no_payload() -> None:
+    """No payload means that the class is built as it stands."""
+    executor = solo_overrides_compiler_module.compile_solo_overrides_codegen_creation_executor(
+        spell=_make_spell("solo-plain"),
+        solo_emit_key="many",
+    )
+
+    assert executor(_meld_for(_make_recording_creations()), None) == "value:solo-plain"
+    assert executor(_meld_for(_make_recording_creations()), {}) == "value:solo-plain"
+
+
+def test_solo_overrides_compiler_says_when_the_emitted_source_is_broken(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A fault in the emitted source is Melder's own, and names the lane's compiler."""
+
+    def refuse(*, source: str, source_name: str) -> None:
+        """Fail like `compile` does for text that isn't Python."""
+        raise SyntaxError("invalid syntax")
+
+    monkeypatch.setattr(solo_overrides_compiler_module, "get_or_compile_executor_code", refuse)
+
+    with pytest.raises(RuntimeError, match="Solo overrides codegen executor generation failed") as failed:
+        solo_overrides_compiler_module.compile_solo_overrides_codegen_creation_executor(
+            spell=_make_spell("solo-broken"),
+            solo_emit_key="many",
+        )
+
+    assert isinstance(failed.value.__cause__, SyntaxError)
 
 
 def _make_no_overrides_step_row(spell_id: str) -> dict[str, object]:

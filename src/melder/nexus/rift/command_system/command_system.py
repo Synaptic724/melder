@@ -1,18 +1,25 @@
 import threading
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Any, Callable, ClassVar, Dict, List, Mapping, Optional, Tuple
+from typing import (
+    TYPE_CHECKING, Any, Callable, ClassVar, Dict, List, Literal, Mapping, Optional, Set, Tuple,
+)
 if TYPE_CHECKING:
+    from melder.aether.aetheric_frame.aetheric_frame import AethericFrame
+    from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_record import IncidentRecord
     from melder.aether.conduit.conduit import Conduit
     from melder.aether.spellbook.spell import Spell
+    from melder.mutation_research.mutation_research import MutationResearch
     from melder.nexus.acl.frame_acl_compiled_access_surface import (
         CompiledFrameACLAccessSurface,
     )
     from melder.nexus.frame_descriptor.spell_record import SpellRecord
     from melder.nexus.rift.rift import Rift
+    from melder.nexus.rift.rift_space.devops_system.rift_devops_system import RiftDevOpsSystem
     from melder.nexus.rift.rift_space.rift_space import RiftSpace
     from melder.nexus.rift.rift_space.workstation import Workstation
 
 from melder.aether.aether import Aether
+from melder.crystallizer.crystals.spell_crystal import SpellCrystal
 from melder.nexus.rift.command_system.command_catalog import CommandCatalog
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.utilities.helpers.id_builder import IDBuilder
@@ -49,6 +56,14 @@ class CommandSystem(Cleanable):
           `tool_definitions()`. The list itself is
           `_list_supported_command_methods_tuple()`, which each room
           subclass overrides.
+        - Serves the DevOps commands `devops_list_incidents` and
+          `devops_validate_pending` through the `RiftDevOpsSystem` its room
+          attaches (`attach_devops_system`; the capability and codegen rooms
+          do and list both, the static room does neither) (GitHub #380).
+        - Holds the research commands of the capability and codegen rooms to
+          the worlds the room is linked to (#428; `_room_research_*`): a
+          version only while a linked world holds it, and answers without any
+          other.
 
     Lifecycle:
         Owned by one `RiftSpace`. Cleanup drops references to the owning room
@@ -115,6 +130,7 @@ class CommandSystem(Cleanable):
         "_rift",
         "_space",
         "_workstation",
+        "_devops_system",
     ]
     _DENIED_RAW_RUNTIME_OBJECT_ACCESS_METHOD_NAMES: frozenset[str] = frozenset()
     _RAW_RUNTIME_OBJECT_ACCESS_DENIED_MESSAGE_TEMPLATE: str = (
@@ -143,6 +159,11 @@ class CommandSystem(Cleanable):
         "describe_commands",
         "describe_command",
     )
+    # The DevOps commands, served by the capability and codegen rooms, where notches happen (GitHub #380).
+    _DEVOPS_COMMAND_METHOD_NAMES: ClassVar[Tuple[str, ...]] = (
+        "devops_list_incidents",
+        "devops_validate_pending",
+    )
     _aether = Aether()
 
     def __init__(
@@ -156,6 +177,11 @@ class CommandSystem(Cleanable):
         Internal
 
         Initialize one room-local command system.
+
+        Contract:
+            - Starts with no DevOps system: the capability and codegen rooms
+              attach theirs after their own initialization
+              (`attach_devops_system`); the static room attaches none.
 
         Args:
             rift:
@@ -186,6 +212,8 @@ class CommandSystem(Cleanable):
         self._rift: Rift = rift
         self._space: RiftSpace = space
         self._workstation: Workstation = workstation
+        # The room's DevOps system; None until the room attaches one (the static room never does).
+        self._devops_system: Optional[RiftDevOpsSystem] = None
 
     def cleanup(self) -> None:
         """
@@ -198,6 +226,8 @@ class CommandSystem(Cleanable):
             - Clears only command-system-owned references.
             - Does not cleanup the owning `RiftSpace` or its workstation,
               because those remain owned by the room itself.
+            - Drops the reference to the room's DevOps system without
+              cleaning it; the room owns and cleans it.
 
         Returns:
             None.
@@ -212,6 +242,7 @@ class CommandSystem(Cleanable):
             del self._rift
             del self._space
             del self._workstation
+            del self._devops_system
             del self._id
         del self._lock
 
@@ -238,6 +269,59 @@ class CommandSystem(Cleanable):
         self.check_cleaned()
         with self._lock:
             return self._owner_space_id
+
+    def attach_devops_system(self, devops_system: RiftDevOpsSystem) -> None:
+        """
+        Internal
+
+        Attach the room-owned `RiftDevOpsSystem` after room initialization.
+
+        Contract:
+            - The capability and codegen rooms attach theirs once, right after
+              their base initialization; the static room attaches none, so its
+              DevOps commands - which it does not list - refuse.
+            - The room keeps ownership: this command system never cleans the
+              DevOps system and only drops its reference at cleanup.
+
+        Args:
+            devops_system:
+                The DevOps system owned by the same room.
+
+        Returns:
+            None.
+
+        Raises:
+            TypeError:
+                If `devops_system` is None.
+            RuntimeError:
+                If this command system has been cleaned.
+        """
+        self.check_cleaned()
+        if devops_system is None:
+            raise TypeError("devops_system cannot be None.")
+        with self._lock:
+            self._devops_system = devops_system
+
+    def _require_devops_system(self) -> RiftDevOpsSystem:
+        """
+        Return the room's attached `RiftDevOpsSystem`, or refuse.
+
+        Contract:
+            - Reads the attached system; the caller holds the command lock.
+
+        Returns:
+            RiftDevOpsSystem: The room-owned DevOps system.
+
+        Raises:
+            RuntimeError:
+                If no DevOps system is attached - the static room, which serves
+                no DevOps command.
+        """
+        if self._devops_system is None:
+            raise RuntimeError(
+                "This room has no DevOps system: DevOps commands are served by capability and codegen rooms."
+            )
+        return self._devops_system
 
     def _get_conduit_by_id_locked(
             self,
@@ -1211,6 +1295,138 @@ class CommandSystem(Cleanable):
         ), self._lock:
             return self._rift.get_nexus_frame(frame_name=frame_name)
 
+    def devops_list_incidents(
+            self,
+            conduit_id: str,
+            *,
+            status: Optional[Literal["open", "acknowledged", "resolved", "suppressed"]] = None,
+            frame_name: Optional[str] = None,
+    ) -> Tuple[IncidentRecord, ...]:
+        """
+        List what melder found broken or still owed in one reachable conduit's Spellbook, as detached records.
+
+        Purpose:
+            The agent's view of a dynamic Book's incidents (GitHub #380): a spell whose check failed
+            (`spell_broken`), a spell broken only because one it depends on is (`impacted_by_dependency`, pointing
+            at its root through `root_incident_id`), a version a notch or a late bind made active that still owes its
+            full check, or a class that takes one `cleanup_spell` removed (`validation_required`), and a failed
+            ownership transfer's incidents. Melder opens and resolves them; fixing the spell, and the check that then
+            passes, is how one ends. Served by the capability and codegen rooms.
+
+        Contract:
+            - Resolves the conduit through the room's access checks - raw-runtime access, the frame's command
+              enablement and the conduit's command ACL - before reading anything.
+            - Returns the room DevOps system's read: the incidents pinned to the conduit's Book, open first, then
+              acknowledged, suppressed and resolved, in opening order within each; each a frozen `IncidentRecord`
+              copy. A lesser conduit lists its root's Book. An automatic frame records none.
+            - Uses one top-level command action for gate admission and memory emission, and reads under the
+              command lock.
+
+        Args:
+            conduit_id:
+                Id of the conduit whose Book to read.
+            status:
+                The one status to list - "open", "acknowledged", "resolved" or "suppressed"; None (the default) for
+                every status.
+            frame_name:
+                Optional frame name; the room's default runtime frame when omitted.
+
+        Returns:
+            Tuple[IncidentRecord, ...]: The Book's incident records; empty when it has none.
+
+        Raises:
+            ValueError:
+                If the conduit is outside the room's reach or not in the frame, or `status` is a str other than the
+                four values.
+            TypeError:
+                If `status` is neither None nor a str.
+            RuntimeError:
+                If the room's gate refuses the command, the room has no DevOps system, or the conduit or its frame
+                has been cleaned.
+        """
+        self.check_cleaned()
+        with self._entered_command_action(
+                action_name="devops_list_incidents",
+                frame_name=frame_name,
+        ), self._lock:
+            devops_system = self._require_devops_system()
+            resolved_frame_name = self._resolve_runtime_frame_name(frame_name)
+            conduit = self._get_conduit_by_id_locked(
+                conduit_id,
+                frame_name=resolved_frame_name,
+            )
+            return devops_system.list_incidents(conduit, status=status)
+
+    def devops_validate_pending(
+            self,
+            conduit_id: str,
+            *,
+            spell_ids: Optional[List[str]] = None,
+            frame_name: Optional[str] = None,
+    ) -> Tuple[str, ...]:
+        """
+        Run, in one call, the full checks that notches, late binds and cleanups left owed in one reachable conduit's
+        Spellbook.
+
+        Purpose:
+            A notch or a late bind makes a version active that still owes its full check - every phase, as a meld
+            runs them - and records it as a `validation_required` incident (GitHub #380); `cleanup_spell` records one
+            for each class that takes what it removed (#387). The version's next direct meld runs that check; this
+            runs the owed checks of a whole batch at once, after a series of notches, and settles what passes,
+            building nothing. Served by the capability and codegen rooms.
+
+        Contract:
+            - Resolves the conduit through the room's access checks - raw-runtime access, the frame's command
+              enablement and the conduit's command ACL - under the command lock, then runs the checks after
+              releasing it, still inside the command action, so the room's other commands are not held up behind a
+              batch; the room's gate ticket spans the whole command.
+            - The batch is the active version of each lineage with an unresolved `validation_required` incident in
+              the conduit's Book, narrowed to the lineages `spell_ids` names; the checks run one at a time, each
+              holding one ticket of the conduit's creation gate. A passing check resolves its incident; a failing
+              one converts it into `spell_broken`, and the batch goes on.
+            - Returns the passed spell ids, in check order; raises one SpellbookValidationError after the batch when
+              any check failed, naming every failed spell. An automatic frame returns ().
+
+        Args:
+            conduit_id:
+                Id of the conduit whose Book to check.
+            spell_ids:
+                The spell ids whose lineages to check; None (the default) for every pending lineage.
+            frame_name:
+                Optional frame name; the room's default runtime frame when omitted.
+
+        Returns:
+            Tuple[str, ...]: The spell ids of the versions whose full check passed, in check order.
+
+        Raises:
+            ValueError:
+                If the conduit is outside the room's reach or not in the frame, or `spell_ids` holds an empty id.
+            TypeError:
+                If `spell_ids` is a str, not a sequence, or holds a value that is not a str.
+            RuntimeError:
+                If the room's gate refuses the command, the room has no DevOps system, the conduit has been
+                cleaned, or its creation gate is closed.
+            SpellbookValidationError:
+                After the whole batch, when at least one full check failed.
+            MeldExecutionError:
+                At once, when a check meets a late bind of another thread or a dirty root.
+        """
+        self.check_cleaned()
+        with self._entered_command_action(
+                action_name="devops_validate_pending",
+                frame_name=frame_name,
+        ):
+            with self._lock:
+                devops_system = self._require_devops_system()
+                resolved_frame_name = self._resolve_runtime_frame_name(frame_name)
+                conduit = self._get_conduit_by_id_locked(
+                    conduit_id,
+                    frame_name=resolved_frame_name,
+                )
+            # Outside the command lock on purpose: the checks can run long, build nothing and run no agent code,
+            # and each holds its own creation-gate ticket (patch devops_room_commands_2026_12_17, code description).
+            return devops_system.validate_pending(conduit, spell_ids=spell_ids)
+
     def list_supported_command_methods(self) -> Tuple[str, ...]:
         """
         Return the public command methods supported by this room surface.
@@ -1760,7 +1976,7 @@ class CommandSystem(Cleanable):
                 If the conduit is not command-enabled in the target frame.
         """
         compiled_access_surface = self._get_required_compiled_access_surface(frame_name)
-        if conduit_id in compiled_access_surface.enabled_conduit_ids:
+        if compiled_access_surface.allows_command_conduit(conduit_id):
             return
         raise ValueError(
             "Command access to conduit '{0}' is disabled in frame '{1}'.".format(
@@ -1793,7 +2009,7 @@ class CommandSystem(Cleanable):
                 frame.
         """
         compiled_access_surface = self._get_required_compiled_access_surface(frame_name)
-        if spell_index_id in compiled_access_surface.enabled_spell_index_ids:
+        if compiled_access_surface.allows_command_spell_index(spell_index_id):
             return
         raise ValueError(
             "Command access to spell index '{0}' is disabled in frame '{1}'.".format(
@@ -1830,7 +2046,7 @@ class CommandSystem(Cleanable):
         return tuple(
             conduit_record
             for conduit_record in descriptor.conduit_records_by_id.values()
-            if conduit_record.conduit_id in enabled_conduit_ids
+            if not conduit_record.cleaned and conduit_record.conduit_id in enabled_conduit_ids
         )
 
     def _get_required_published_conduit_id_by_name(
@@ -1868,7 +2084,7 @@ class CommandSystem(Cleanable):
         matching_conduit_ids = [
             conduit_record.conduit_id
             for conduit_record in descriptor.conduit_records_by_id.values()
-            if conduit_record.payload.conduit_name == conduit_name
+            if not conduit_record.cleaned and conduit_record.payload.conduit_name == conduit_name
         ]
         if len(matching_conduit_ids) == 0:
             raise ValueError(
@@ -1922,8 +2138,8 @@ class CommandSystem(Cleanable):
         ).frame_descriptor
         matching_spell_index_ids = {
             spell_record.spell_index_id
-            for spell_record in descriptor.spell_records_by_key.values()
-            if spell_record.spell_id == spell_id
+            for spell_record in descriptor.spell_records_with_spell_id(spell_id)
+            if not spell_record.cleaned
         }
         if len(matching_spell_index_ids) == 0:
             raise ValueError(
@@ -1971,11 +2187,8 @@ class CommandSystem(Cleanable):
         ).frame_descriptor
         matching_spell_records = [
             spell_record
-            for spell_record in descriptor.spell_records_by_key.values()
-            if (
-                spell_record.origin_spellbook_id == origin_spellbook_id
-                and spell_record.spell_id == spell_id
-            )
+            for spell_record in descriptor.spell_records_with_spell_id(spell_id)
+            if not spell_record.cleaned and spell_record.origin_spellbook_id == origin_spellbook_id
         ]
         if len(matching_spell_records) == 0:
             raise ValueError(
@@ -2112,4 +2325,965 @@ class CommandSystem(Cleanable):
                 "Aetheric frame '{0}' does not exist.".format(frame_name)
             ) from exc
 
+    # ------------------------------------------------------------------
+    # Research stays inside the room's worlds (#428)
+    #
+    # Shared by the capability and codegen rooms; callers hold the command lock. A version is in reach while a world
+    # the room is linked to holds it, active or parked. Naming any other version raises, and answers leave every other
+    # version out, by id and by name. The worlds' view and source rules are not read here.
+    # ------------------------------------------------------------------
 
+    def _research_linked_frames(self) -> List[Tuple[str, AethericFrame]]:
+        """
+        Return the live worlds the room is linked to.
+
+        Returns:
+            List[Tuple[str, AethericFrame]]: (frame name, frame) in the room's link order; a world that is gone is
+            left out.
+        """
+        frames: List[Tuple[str, AethericFrame]] = []
+        for frame_name in self._rift.list_assigned_frame_names():
+            frame = self._aether._aetheric_frames.get(frame_name)
+            if frame is not None and not frame.cleaned:
+                frames.append((frame_name, frame))
+        return frames
+
+    def _research_reach(self) -> Set[str]:
+        """
+        Return every spell_id that a world the room is linked to holds, active or parked (#428).
+
+        Contract:
+            - Read once per research call, so an answer is checked against one reach.
+
+        Threading:
+            Reads each world's SpellIndex registry under that world's lock, as `find_index_for_spell` does; a world
+            cleaned meanwhile is left out.
+
+        Returns:
+            Set[str]: The versions research may name to this room.
+        """
+        reach: Set[str] = set()
+        for _, frame in self._research_linked_frames():
+            with frame._lock:
+                if frame.cleaned:
+                    continue
+                for spell_indexes in frame._spell_registry.values():
+                    for index in spell_indexes:
+                        reach.update(index.spells_in_index())
+        return reach
+
+    def _research_is_reached(self, research: MutationResearch, reach: Set[str], identity: str) -> bool:
+        """
+        Tell whether the room may see one identity of the record.
+
+        Args:
+            research: The live research root.
+            reach: `_research_reach()`.
+            identity: A spell_id or a composition identity.
+
+        Returns:
+            bool: True for a version in reach, and for a composition with a member in reach.
+        """
+        return identity in reach or bool(self._research_reached_members(research, reach, identity))
+
+    def _research_reached_members(
+            self,
+            research: MutationResearch,
+            reach: Set[str],
+            identity: str,
+    ) -> Optional[List[str]]:
+        """
+        Return the members in reach of a composition of the research record.
+
+        Args:
+            research: The live research root.
+            reach: `_research_reach()`.
+            identity: A spell_id or a composition identity.
+
+        Returns:
+            Optional[List[str]]: The members in reach, in the composition's order, or None for a single version.
+        """
+        if not research.is_composition(identity):
+            return None
+        roster: Dict[str, Any] = research.group_view(identity)
+        return [member for member in roster["members"] if member in reach]
+
+    def _research_assert_reached(self, research: MutationResearch, reach: Set[str], *identities: object) -> None:
+        """
+        Refuse an identity that the room can't reach, before anything is read about it.
+
+        Args:
+            research: The live research root.
+            reach: `_research_reach()`.
+            *identities: What the caller named. A value that isn't a non-empty string (None included) is left to the
+                research call, which says what is wrong with it.
+
+        Returns:
+            None.
+
+        Raises:
+            ValueError: Naming the first identity that no linked world holds.
+        """
+        for identity in identities:
+            if isinstance(identity, str) and identity and not self._research_is_reached(research, reach, identity):
+                raise ValueError(
+                    f"Version '{identity}' is not in this room's reach: no world this room is linked to holds it. "
+                    f"Link the room to the world that holds it."
+                )
+
+    def _research_version_read(
+            self,
+            research: MutationResearch,
+            identity: str,
+            read: Callable[[str], Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        """
+        Run one read for a version in reach, or for each member in reach of a composition.
+
+        Args:
+            research: The live research root.
+            identity: The version or composition asked about.
+            read: Reads one version.
+
+        Returns:
+            Dict[str, Any]: The read's answer. For a composition, the research root's own fan-out shape over the members
+            in reach, with `{"unknown_custody": True}` for a member without a recorded world.
+
+        Raises:
+            ValueError: If the identity is out of reach.
+        """
+        reach = self._research_reach()
+        self._research_assert_reached(research, reach, identity)
+        members = self._research_reached_members(research, reach, identity)
+        if members is None:
+            return read(identity)
+        answers: Dict[str, Any] = {}
+        for member in members:
+            try:
+                answers[member] = read(member)
+            except KeyError:
+                answers[member] = {"unknown_custody": True}
+        return {"node_type": "group", "group_id": identity, "member_count": len(members), "members": answers}
+
+    def _research_newest_reached(
+            self,
+            research: MutationResearch,
+            reach: Set[str],
+            lane_ref: str,
+    ) -> Optional[str]:
+        """
+        Return the newest identity of a lane that the room may see.
+
+        Args:
+            research: The live research root.
+            reach: `_research_reach()`.
+            lane_ref: Lane name or id.
+
+        Returns:
+            Optional[str]: The last one recorded that is in reach, or None.
+        """
+        return next(
+            (
+                identity
+                for identity in reversed(research.research_set().get_lane(lane_ref).node_spell_ids())
+                if self._research_is_reached(research, reach, identity)
+            ),
+            None,
+        )
+
+    def _research_node_contents(
+            self,
+            research: MutationResearch,
+            reach: Set[str],
+            row: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """
+        Leave out of a node payload the other versions that it names and the room can't see.
+
+        Args:
+            research: The live research root.
+            reach: `_research_reach()`.
+            row: A detached node payload, changed in place: parents, members, parent compositions and anchor.
+
+        Returns:
+            Dict[str, Any]: The same payload.
+        """
+        for key in ("parent_spell_ids", "member_spell_ids"):
+            if key in row:
+                row[key] = [member for member in row[key] if member in reach]
+        if "parent_group_ids" in row:
+            row["parent_group_ids"] = [
+                group for group in row["parent_group_ids"] if self._research_is_reached(research, reach, group)
+            ]
+        anchor = row.get("anchor_spell_id")
+        if anchor is not None and not self._research_is_reached(research, reach, anchor):
+            row["anchor_spell_id"] = None
+        return row
+
+    def _research_node_rows(
+            self,
+            research: MutationResearch,
+            reach: Set[str],
+            rows: List[Dict[str, Any]],
+    ) -> List[Dict[str, Any]]:
+        """
+        Keep the node payloads of the versions in reach.
+
+        Args:
+            research: The live research root.
+            reach: `_research_reach()`.
+            rows: Detached node payloads, of versions (`spell_id`) or compositions (`group_id`).
+
+        Returns:
+            List[Dict[str, Any]]: Those whose own identity is in reach, their other versions left out too.
+        """
+        kept: List[Dict[str, Any]] = []
+        for row in rows:
+            identity = row.get("group_id", row.get("spell_id"))
+            if identity is not None and self._research_is_reached(research, reach, identity):
+                kept.append(self._research_node_contents(research, reach, row))
+        return kept
+
+    def _research_lane_row(
+            self,
+            research: MutationResearch,
+            reach: Set[str],
+            lane: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """
+        Keep a lane payload to what the room may see.
+
+        Args:
+            research: The live research root.
+            reach: `_research_reach()`.
+            lane: A detached `ResearchLane.describe()`, changed in place.
+
+        Returns:
+            Dict[str, Any]: The same payload: nodes, anchor and tip of versions in reach only; a hidden tip gives
+            way to the newest node left.
+        """
+        lane["nodes"] = self._research_node_rows(research, reach, lane["nodes"])
+        anchor = lane["anchor_spell_id"]
+        if anchor is not None and not self._research_is_reached(research, reach, anchor):
+            lane["anchor_spell_id"] = None
+        tip = lane["tip_spell_id"]
+        if tip is not None and not self._research_is_reached(research, reach, tip):
+            last = lane["nodes"][-1] if lane["nodes"] else {}
+            lane["tip_spell_id"] = last.get("group_id", last.get("spell_id"))
+        return lane
+
+    def _research_entries(
+            self,
+            research: MutationResearch,
+            reach: Set[str],
+            entries: List[Dict[str, Any]],
+    ) -> List[Dict[str, Any]]:
+        """
+        Keep the journal entries that the room may see.
+
+        Args:
+            research: The live research root.
+            reach: `_research_reach()`.
+            entries: Detached `TransitionEntry.describe()` payloads, changed in place.
+
+        Returns:
+            List[Dict[str, Any]]: In their order, without those that name versions of which none is in reach; in the
+            others, each version out of reach is None or left out of its list.
+        """
+        kept: List[Dict[str, Any]] = []
+        for entry in entries:
+            named = [entry[key] for key in ("from_spell_id", "to_spell_id") if entry[key] is not None]
+            if named and not any(self._research_is_reached(research, reach, identity) for identity in named):
+                continue
+            for key in ("from_spell_id", "to_spell_id"):
+                if entry[key] is not None and not self._research_is_reached(research, reach, entry[key]):
+                    entry[key] = None
+            metadata = entry["metadata"]
+            for key in ("parent_spell_ids", "member_spell_ids", "moved_spell_ids", "parent_group_ids"):
+                if metadata.get(key):
+                    metadata[key] = [
+                        identity for identity in metadata[key]
+                        if self._research_is_reached(research, reach, identity)
+                    ]
+            kept.append(entry)
+        return kept
+
+    def _research_key_reached(self, key: str, reach: Set[str]) -> bool:
+        """
+        Tell whether a custody key of an impact answer names a version in reach.
+
+        Args:
+            key: A spell_id, or `<spell_id>@<frame_name>` under per-frame ids.
+            reach: `_research_reach()`.
+
+        Returns:
+            bool: True when the version is in reach, and the copy is of a linked world.
+        """
+        spell_id = SpellCrystal.spell_id_of_custody_key(key)
+        frame_name = key[len(spell_id) + 1:]
+        return spell_id in reach and (not frame_name or frame_name in self._rift.list_assigned_frame_names())
+
+    def _research_room_modules(self, research: MutationResearch, reach: Set[str]) -> Tuple[Set[str], int]:
+        """
+        Return the modules of the recorded worlds of the versions in reach.
+
+        Args:
+            research: The live research root.
+            reach: `_research_reach()`.
+
+        Returns:
+            Tuple[Set[str], int]: The module names, and how many of the versions have a recorded world.
+
+        Raises:
+            RuntimeError: If the crystallizer isn't recording.
+        """
+        modules: Set[str] = set()
+        recorded = 0
+        for spell_id in reach:
+            try:
+                graph: Dict[str, Any] = research.module_graph_view(spell_id)
+                modules.update(graph["modules"])
+            except KeyError:
+                # Bound while nothing was recording: it has no recorded world.
+                continue
+            recorded += 1
+        return modules, recorded
+
+    def _research_radius_row(
+            self,
+            reach: Set[str],
+            radius: Dict[str, Any],
+            modules: Set[str],
+    ) -> Dict[str, Any]:
+        """
+        Keep an impact answer to the versions in reach and to their modules.
+
+        Args:
+            reach: `_research_reach()`.
+            radius: A blast radius or a composition's impact, changed in place; keys it doesn't carry stay absent.
+            modules: `_research_room_modules()`. A centre outside them answers as unknown.
+
+        Returns:
+            Dict[str, Any]: The same answer.
+        """
+        if "module" in radius and radius["module"] not in modules:
+            radius["unknown_module"] = True
+        if "affected_modules" in radius:
+            radius["affected_modules"] = [name for name in radius["affected_modules"] if name in modules]
+        if "affected_spells" in radius:
+            radius["affected_spells"] = [
+                key for key in radius["affected_spells"] if self._research_key_reached(key, reach)
+            ]
+        if "affected_spellbooks" in radius:
+            owners = [
+                frame.spell_id_registry.owner_of(SpellCrystal.spell_id_of_custody_key(key))
+                for _, frame in self._research_linked_frames()
+                for key in radius.get("affected_spells", [])
+            ]
+            books = {owner.id for owner in owners if owner is not None}
+            radius["affected_spellbooks"] = [book for book in radius["affected_spellbooks"] if book in books]
+        for key in ("custody_states", "research"):
+            if key in radius:
+                radius[key] = {
+                    spell: row for spell, row in radius[key].items() if self._research_key_reached(spell, reach)
+                }
+        if "affected_compositions" in radius:
+            compositions = []
+            for row in radius["affected_compositions"]:
+                shared = [member for member in row["shared_members"] if member in reach]
+                if shared:
+                    compositions.append({**row, "shared_members": shared})
+            radius["affected_compositions"] = compositions
+        return radius
+
+    def _research_group_impact_row(
+            self,
+            research: MutationResearch,
+            reach: Set[str],
+            answer: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """
+        Keep a composition's impact to its members in reach, and to what of the radius is in reach.
+
+        Args:
+            research: The live research root.
+            reach: `_research_reach()`.
+            answer: A `group_impact_view` payload, changed in place; counts and closure are taken over what is kept.
+
+        Returns:
+            Dict[str, Any]: The same payload.
+        """
+        modules = self._research_room_modules(research, reach)[0]
+        answer["per_member"] = {
+            member: self._research_radius_row(reach, row, modules)
+            for member, row in answer["per_member"].items() if member in reach
+        }
+        answer["member_count"] = len(answer["per_member"])
+        self._research_radius_row(reach, answer, modules)
+        for key in ("internal_spells", "outbound_spells"):
+            answer[key] = [spell for spell in answer[key] if self._research_key_reached(spell, reach)]
+        affected = answer["affected_spells"]
+        answer["closure"] = len(answer["internal_spells"]) / len(affected) if affected else None
+        return answer
+
+    def _research_drift_rows(
+            self,
+            reach: Set[str],
+            drift: Dict[str, Any],
+            shown: Set[str],
+            modules: Set[str],
+    ) -> None:
+        """
+        Keep a drift report to the modules shown, and each radius in it to what is in reach.
+
+        Args:
+            reach: `_research_reach()`.
+            drift: `statuses`, `radii` and `counts`, changed in place; the counts are taken again over what is kept.
+            shown: The modules whose status the room may have.
+            modules: `_research_room_modules()`, for the radii.
+
+        Returns:
+            None.
+        """
+        drift["statuses"] = {name: status for name, status in drift["statuses"].items() if name in shown}
+        drift["radii"] = {
+            name: self._research_radius_row(reach, radius, modules)
+            for name, radius in drift["radii"].items() if name in shown
+        }
+        statuses = list(drift["statuses"].values())
+        drift["counts"] = {status: statuses.count(status) for status in drift["counts"]}
+
+    @staticmethod
+    def _research_group_diff_row(reach: Set[str], verdict: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Keep a composition diff to the members in reach.
+
+        Args:
+            reach: `_research_reach()`.
+            verdict: A `members` strategy verdict, changed in place. A move with one side out of reach leaves the other
+                side among the added or removed members.
+
+        Returns:
+            Dict[str, Any]: The same verdict; `identical` is taken over the members kept.
+        """
+        result = verdict["result"]
+        added = {member for member in result["added_members"] if member in reach}
+        removed = {member for member in result["removed_members"] if member in reach}
+        moved = []
+        for move in result["version_moved"]:
+            if move["from_spell_id"] in reach and move["to_spell_id"] in reach:
+                moved.append(move)
+                continue
+            removed.update({move["from_spell_id"]} & reach)
+            added.update({move["to_spell_id"]} & reach)
+        result["added_members"] = sorted(added)
+        result["removed_members"] = sorted(removed)
+        result["version_moved"] = moved
+        result["unchanged_members"] = [member for member in result["unchanged_members"] if member in reach]
+        result["identical"] = not (added or removed or moved)
+        return verdict
+
+    @staticmethod
+    def _research_footprint_row(reach: Set[str], footprint: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Keep a composition's module footprint to its members in reach.
+
+        Args:
+            reach: `_research_reach()`.
+            footprint: A `group_footprint_view` payload, changed in place.
+
+        Returns:
+            Dict[str, Any]: The same payload, with the modules that a member in reach carries.
+        """
+        module_members = {
+            name: kept for name, members in footprint["module_members"].items()
+            if (kept := [member for member in members if member in reach])
+        }
+        footprint["modules"] = sorted(module_members)
+        footprint["module_members"] = module_members
+        footprint["shared_modules"] = sorted(name for name, members in module_members.items() if len(members) > 1)
+        footprint["unknown_custody_members"] = [
+            member for member in footprint["unknown_custody_members"] if member in reach
+        ]
+        return footprint
+
+    def _research_carrier(
+            self,
+            research: MutationResearch,
+            reach: Set[str],
+            identity: str,
+            part_name: str,
+            kind: Optional[str],
+            module_name: Optional[str],
+    ) -> str:
+        """
+        Return the version that a part comparison reads for one side.
+
+        Args:
+            research: The live research root.
+            reach: `_research_reach()`.
+            identity: A version, or a composition in reach.
+            part_name: The part asked for.
+            kind: "function", "class" or None.
+            module_name: A single module to search, or None.
+
+        Returns:
+            str: The version itself; for a composition, its first member in reach whose recorded text holds the part,
+            else its first member in reach.
+
+        Raises:
+            ValueError: If the part name or kind is invalid (`part_view`).
+        """
+        members = self._research_reached_members(research, reach, identity)
+        if members is None:
+            return identity
+        for member in members:
+            try:
+                part: Dict[str, Any] = research.part_view(member, part_name, kind=kind, module_name=module_name)
+            except KeyError:
+                continue
+            if part["found"] and part["source_kind"] != "live_disk":
+                return member
+        return members[0]
+
+    def _room_research_walk(self, research: MutationResearch, lane: str) -> List[Dict[str, Any]]:
+        """
+        Answer `research_walk`: the lane's line of versions, those in reach only.
+
+        Args:
+            research: The live research root.
+            lane: Lane name or id.
+
+        Returns:
+            List[Dict[str, Any]]: Ordered node payloads (`_research_node_rows`).
+        """
+        reach = self._research_reach()
+        rows: List[Dict[str, Any]] = research.research_set().walk(lane)
+        return self._research_node_rows(research, reach, rows)
+
+    def _room_research_history(self, research: MutationResearch, spell_id: str) -> Dict[str, Any]:
+        """
+        Answer `research_history` for an identity in reach.
+
+        Args:
+            research: The live research root.
+            spell_id: The identity.
+
+        Returns:
+            Dict[str, Any]: The root's history, its other versions out of reach left out.
+
+        Raises:
+            ValueError: If the identity is out of reach.
+        """
+        reach = self._research_reach()
+        self._research_assert_reached(research, reach, spell_id)
+        answer: Dict[str, Any] = research.research_set().history(spell_id)
+        answer["node"] = self._research_node_contents(research, reach, answer["node"])
+        answer["transitions"] = self._research_entries(research, reach, answer["transitions"])
+        return answer
+
+    def _room_research_heads(self, research: MutationResearch) -> Dict[str, Optional[str]]:
+        """
+        Answer `research_heads`: for each open lane, its newest version in reach.
+
+        Args:
+            research: The live research root.
+
+        Returns:
+            Dict[str, Optional[str]]: lane name -> identity, None for a lane with nothing in reach.
+        """
+        reach = self._research_reach()
+        heads = research.research_set().heads()
+        for name, tip in heads.items():
+            if tip is not None and not self._research_is_reached(research, reach, tip):
+                heads[name] = self._research_newest_reached(research, reach, name)
+        return heads
+
+    def _room_research_residency(self, research: MutationResearch, spell_id: str) -> Dict[str, Any]:
+        """
+        Answer `research_residency`: where a version in reach lives, among the linked worlds only.
+
+        Contract:
+            - `runtime`, `frame_name` and `index_id` are read from the linked worlds that hold it: active where one of
+              them runs it, else parked. A composition stays "informational".
+
+        Args:
+            research: The live research root.
+            spell_id: The identity.
+
+        Returns:
+            Dict[str, Any]: The root's residency with the room's own placement.
+
+        Raises:
+            ValueError: If the identity is out of reach.
+        """
+        reach = self._research_reach()
+        self._research_assert_reached(research, reach, spell_id)
+        answer: Dict[str, Any] = research.residency_view(spell_id)
+        if answer["runtime"] == "informational":
+            return answer
+        parked: Optional[Tuple[str, str]] = None
+        for frame_name, frame in self._research_linked_frames():
+            index = frame.find_index_for_spell(spell_id)
+            if index is None:
+                continue
+            state = frame.spell_system_states.get_by_index_id(index.id)
+            if state is not None and state.current_spell_id == spell_id and index.selected_spell_id == spell_id:
+                answer.update(runtime="active", frame_name=frame_name, index_id=index.id)
+                return answer
+            parked = parked or (frame_name, index.id)
+        # None only if the version left its worlds after the reach was read.
+        placed_frame, placed_index = parked or (None, None)
+        answer.update(runtime="parked" if parked else "unknown", frame_name=placed_frame, index_id=placed_index)
+        return answer
+
+    def _room_research_diff(
+            self,
+            research: MutationResearch,
+            left_spell_id: str,
+            right_spell_id: str,
+            strategy: Optional[str],
+    ) -> Dict[str, Any]:
+        """
+        Answer `research_diff` for two identities in reach.
+
+        Args:
+            research: The live research root.
+            left_spell_id: Left identity.
+            right_spell_id: Right identity.
+            strategy: A registered strategy, or None for the root's default.
+
+        Returns:
+            Dict[str, Any]: The root's verdict; for two compositions, over their members in reach.
+
+        Raises:
+            ValueError: If one is out of reach, or one is a composition and the other isn't.
+            KeyError: If the strategy is unknown or a version has no recorded world.
+        """
+        reach = self._research_reach()
+        self._research_assert_reached(research, reach, left_spell_id, right_spell_id)
+        verdict: Dict[str, Any] = research.diff_research(left_spell_id, right_spell_id, strategy=strategy)
+        if research.is_composition(left_spell_id) or research.is_composition(right_spell_id):
+            return self._research_group_diff_row(reach, verdict)
+        return verdict
+
+    def _room_research_campaign_view(self, research: MutationResearch, campaign: str) -> Dict[str, Any]:
+        """
+        Answer `research_campaign_view` over the versions in reach.
+
+        Args:
+            research: The live research root.
+            campaign: Campaign stamp.
+
+        Returns:
+            Dict[str, Any]: The root's campaign, with the stamped nodes and transitions that the room may see.
+        """
+        reach = self._research_reach()
+        answer: Dict[str, Any] = research.research_set().campaign_view(campaign)
+        answer["nodes"] = self._research_node_rows(research, reach, answer["nodes"])
+        answer["transitions"] = self._research_entries(research, reach, answer["transitions"])
+        return answer
+
+    def _room_research_impact(
+            self,
+            research: MutationResearch,
+            spell_id: Optional[str],
+            module_name: Optional[str],
+    ) -> Dict[str, Any]:
+        """
+        Answer `research_impact` over the versions in reach.
+
+        Args:
+            research: The live research root.
+            spell_id: A version or composition at the centre, or None.
+            module_name: A module at the centre, or None.
+
+        Returns:
+            Dict[str, Any]: The radius (or a composition's impact) with the spells, Books, modules and compositions
+            that the room may see. A centre module of no version in reach answers as unknown.
+
+        Raises:
+            ValueError: If the spell_id is out of reach, or not exactly one centre is given.
+        """
+        reach = self._research_reach()
+        self._research_assert_reached(research, reach, spell_id)
+        answer: Dict[str, Any] = research.impact_view(spell_id=spell_id, module_name=module_name)
+        if spell_id is not None and research.is_composition(spell_id):
+            return self._research_group_impact_row(research, reach, answer)
+        return self._research_radius_row(reach, answer, self._research_room_modules(research, reach)[0])
+
+    def _room_research_source_drift(self, research: MutationResearch) -> Dict[str, Any]:
+        """
+        Answer `research_source_drift` over the modules of the versions in reach.
+
+        Args:
+            research: The live research root.
+
+        Returns:
+            Dict[str, Any]: The drift report, its counts taken over the versions and modules that the room may see.
+        """
+        reach = self._research_reach()
+        answer: Dict[str, Any] = research.source_drift_view()
+        modules, recorded = self._research_room_modules(research, reach)
+        self._research_radius_row(reach, answer, modules)
+        if "drift" in answer:
+            self._research_drift_rows(reach, answer["drift"], modules, modules)
+            answer["custody_count"] = recorded
+            answer["module_count"] = len(modules)
+        return answer
+
+    def _room_research_part(
+            self,
+            research: MutationResearch,
+            spell_id: str,
+            part_name: str,
+            kind: Optional[str],
+            module_name: Optional[str],
+    ) -> Dict[str, Any]:
+        """
+        Answer `research_part` for an identity in reach.
+
+        Args:
+            research: The live research root.
+            spell_id: A version or composition.
+            part_name: Top-level name.
+            kind: "function", "class" or None.
+            module_name: A single module, or None.
+
+        Returns:
+            Dict[str, Any]: The part, or an honest miss; for a composition, the first hit among its members in reach.
+
+        Raises:
+            ValueError: If it is out of reach, or the part name or kind is invalid.
+        """
+        reach = self._research_reach()
+        self._research_assert_reached(research, reach, spell_id)
+        members = self._research_reached_members(research, reach, spell_id)
+        if members is None:
+            return research.part_view(spell_id, part_name, kind=kind, module_name=module_name)
+        for member in members:
+            try:
+                answer: Dict[str, Any] = research.part_view(member, part_name, kind=kind, module_name=module_name)
+            except KeyError:
+                continue
+            if answer["found"]:
+                answer.update(member_spell_id=member, group_id=spell_id)
+                return answer
+        return {
+            "found": False, "node_type": "group", "group_id": spell_id, "part_name": part_name, "kind": kind,
+            "searched_members": members,
+        }
+
+    def _room_research_part_diff(
+            self,
+            research: MutationResearch,
+            left_spell_id: str,
+            right_spell_id: str,
+            part_name: str,
+            kind: Optional[str],
+            module_name: Optional[str],
+    ) -> Dict[str, Any]:
+        """
+        Answer `research_part_diff` for two identities in reach.
+
+        Args:
+            research: The live research root.
+            left_spell_id: Left identity.
+            right_spell_id: Right identity.
+            part_name: Top-level name to compare.
+            kind: "function", "class" or None.
+            module_name: A single module, or None.
+
+        Returns:
+            Dict[str, Any]: The root's part diff, a composition side read from a member in reach, and the impact over
+            what is in reach.
+
+        Raises:
+            ValueError: If one is out of reach, or the part name or kind is invalid.
+            KeyError: If a version has no recorded world.
+        """
+        reach = self._research_reach()
+        self._research_assert_reached(research, reach, left_spell_id, right_spell_id)
+        asked = (left_spell_id, right_spell_id)
+        versions = [
+            self._research_carrier(research, reach, identity, part_name, kind, module_name) for identity in asked
+        ]
+        verdict: Dict[str, Any] = research.part_diff(
+            versions[0], versions[1], part_name, kind=kind, module_name=module_name,
+        )
+        for side, identity, version in zip(("left", "right"), asked, versions):
+            verdict[f"{side}_spell_id"] = identity
+            if version != identity and verdict[f"{side}_found"]:
+                verdict[f"{side}_member"] = version
+        if verdict["impact"] is not None:
+            modules = self._research_room_modules(research, reach)[0]
+            verdict["impact"] = self._research_radius_row(reach, verdict["impact"], modules)
+        return verdict
+
+    def _room_research_group_view(self, research: MutationResearch, group_id: str) -> Dict[str, Any]:
+        """
+        Answer `research_group_view` over the members in reach.
+
+        Args:
+            research: The live research root.
+            group_id: Composition identity.
+
+        Returns:
+            Dict[str, Any]: The roster in reach, each tip and `behind` taken over the versions in reach.
+
+        Raises:
+            ValueError: If the composition is out of reach.
+        """
+        reach = self._research_reach()
+        self._research_assert_reached(research, reach, group_id)
+        answer: Dict[str, Any] = research.group_view(group_id)
+        members = {member: row for member, row in answer["members"].items() if member in reach}
+        for member, row in members.items():
+            if row["lane_id"] is not None:
+                row["lane_tip"] = self._research_newest_reached(research, reach, row["lane_id"])
+                row["behind"] = row["lane_tip"] != member
+        answer["members"] = members
+        answer["member_count"] = len(members)
+        answer["behind_count"] = sum(1 for row in members.values() if row["behind"])
+        return self._research_node_contents(research, reach, answer)
+
+    def _room_research_group_diff(
+            self,
+            research: MutationResearch,
+            left_group_id: str,
+            right_group_id: str,
+            strategy: str,
+    ) -> Dict[str, Any]:
+        """
+        Answer `research_group_diff` over the members in reach.
+
+        Args:
+            research: The live research root.
+            left_group_id: Left composition.
+            right_group_id: Right composition.
+            strategy: Registered grouped strategy.
+
+        Returns:
+            Dict[str, Any]: The verdict (`_research_group_diff_row`).
+
+        Raises:
+            ValueError: If one is out of reach.
+        """
+        reach = self._research_reach()
+        self._research_assert_reached(research, reach, left_group_id, right_group_id)
+        verdict: Dict[str, Any] = research.group_diff_research(left_group_id, right_group_id, strategy=strategy)
+        return self._research_group_diff_row(reach, verdict)
+
+    def _room_research_group_impact(self, research: MutationResearch, group_id: str) -> Dict[str, Any]:
+        """
+        Answer `research_group_impact` over what is in reach (`_research_group_impact_row`).
+
+        Args:
+            research: The live research root.
+            group_id: Composition identity.
+
+        Returns:
+            Dict[str, Any]: The composition's impact.
+
+        Raises:
+            ValueError: If the composition is out of reach.
+        """
+        reach = self._research_reach()
+        self._research_assert_reached(research, reach, group_id)
+        return self._research_group_impact_row(research, reach, research.group_impact_view(group_id))
+
+    def _room_research_group_footprint(self, research: MutationResearch, group_id: str) -> Dict[str, Any]:
+        """
+        Answer `research_group_footprint` over the members in reach.
+
+        Args:
+            research: The live research root.
+            group_id: Composition identity.
+
+        Returns:
+            Dict[str, Any]: The footprint (`_research_footprint_row`).
+
+        Raises:
+            ValueError: If the composition is out of reach.
+        """
+        reach = self._research_reach()
+        self._research_assert_reached(research, reach, group_id)
+        return self._research_footprint_row(reach, research.group_footprint_view(group_id))
+
+    def _room_research_group_drift(self, research: MutationResearch, group_id: str) -> Dict[str, Any]:
+        """
+        Answer `research_group_drift` over the footprint of the members in reach.
+
+        Args:
+            research: The live research root.
+            group_id: Composition identity.
+
+        Returns:
+            Dict[str, Any]: Statuses, radii and counts of those modules, and their number.
+
+        Raises:
+            ValueError: If the composition is out of reach.
+        """
+        reach = self._research_reach()
+        self._research_assert_reached(research, reach, group_id)
+        footprint = self._research_footprint_row(reach, research.group_footprint_view(group_id))
+        answer: Dict[str, Any] = research.group_drift_view(group_id)
+        shown = set(footprint["modules"])
+        self._research_drift_rows(reach, answer, shown, self._research_room_modules(research, reach)[0])
+        answer["counts"] = {status: count for status, count in answer["counts"].items() if count}
+        answer["footprint_size"] = len(shown)
+        return answer
+
+    def _room_research_group_history(
+            self,
+            research: MutationResearch,
+            group_id: str,
+            campaign: Optional[str],
+    ) -> Dict[str, Any]:
+        """
+        Answer `research_group_history` over what is in reach.
+
+        Args:
+            research: The live research root.
+            group_id: Composition identity.
+            campaign: Campaign filter, or None.
+
+        Returns:
+            Dict[str, Any]: The members in reach and the events that the room may see.
+
+        Raises:
+            ValueError: If the composition is out of reach.
+        """
+        reach = self._research_reach()
+        self._research_assert_reached(research, reach, group_id)
+        answer: Dict[str, Any] = research.group_history_view(group_id, campaign=campaign)
+        answer["member_spell_ids"] = [member for member in answer["member_spell_ids"] if member in reach]
+        answer["entries"] = self._research_entries(research, reach, answer["entries"])
+        return answer
+
+    def _room_research_recent(self, research: MutationResearch, limit: int) -> Dict[str, Any]:
+        """
+        Answer `research_recent`: the newest events that the room may see.
+
+        Contract:
+            - The window counts only the events that the room may see, so hidden newest ones don't empty it.
+            - `entry_count` and `next_sequence` stay the journal's own.
+
+        Args:
+            research: The live research root.
+            limit: Bound on the number of entries; below 0 counts as 0.
+
+        Returns:
+            Dict[str, Any]: The root's shape, entries in journal order.
+        """
+        reach = self._research_reach()
+        answer: Dict[str, Any] = research.recent_activity_view(limit=0)
+        wanted = max(0, int(limit))
+        kept: List[Dict[str, Any]] = []
+        for entry in reversed(research.research_set().journal.entries()):
+            if len(kept) >= wanted:
+                break
+            kept.extend(self._research_entries(research, reach, [entry.describe()]))
+        kept.reverse()
+        answer["entries"] = kept
+        return answer

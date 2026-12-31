@@ -1,0 +1,5 @@
+lender meld: Service
+before borrower meld: open reason lender/borrower: False True flags: False True
+borrower meld spell_id: built Service
+borrower meld class: built Service
+after: open reason lender/borrower: False False flags: False False

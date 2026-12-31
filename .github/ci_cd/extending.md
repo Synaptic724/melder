@@ -26,8 +26,9 @@ Every change below ends the same way: run the workflow tests, update this folder
   certificate installer that cannot start with the GIL disabled.
 - Secrets are passed explicitly and only where needed: `tests` receives `CODECOV_TOKEN` and nothing else.
   Publication has no secret: the release candidate's `publish` job (TestPyPI, environment `pypitest`) and
-  `python-publish.yml`'s `pypi-publish` job (PyPI, environment `pypi`) authenticate by Trusted Publishing and are
-  the only jobs in any workflow that hold `id-token: write`; a third-party action in a job that holds it is pinned
+  `python-publish.yml`'s `pypi-publish` job (PyPI, environment `pypi`) authenticate by Trusted Publishing. They and
+  `pages.yml`'s `deploy` job, which GitHub Pages requires to hold one, are the only jobs in any workflow that hold
+  `id-token: write`; a third-party action in a job that holds it is pinned
   to a full commit SHA, and no workflow may name the retired upload tokens `melder_api_token` or `PYPI_API_TOKEN`.
 - Artifact names carry `${{ github.run_id }}-${{ github.run_attempt }}`, so a rerun never picks up another
   attempt's files by accident. A job that downloads a build made earlier in the same run names it from the build

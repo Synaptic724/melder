@@ -19,14 +19,16 @@ skip_resident, identically in both modes. Grafts are user-verb activity
 """
 
 import importlib
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, cast
 
 if TYPE_CHECKING:
     from melder.aether.spellbook.bind.spell_index import SpellIndex
 
+from melder.aether.conduit.conduit_ward.permissions.lending_rule import LendingRule
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.crystallizer.crystals.spell_crystal import SpellCrystal
 from melder.crystallizer.persistence.record_version import RecordVersion
+from melder.crystallizer.persistence.save_manifest import SaveManifest
 
 
 class GraftRunner(Cleanable):
@@ -119,6 +121,7 @@ class GraftRunner(Cleanable):
         "_merge_into_index",
         "_adopt_recorded_selection",
         "_consumed",
+        "_names_python",
     ]
 
     def __init__(
@@ -165,6 +168,8 @@ class GraftRunner(Cleanable):
                 written by a newer record major (RecordVersion gate),
                 or adopt_recorded_selection is set without a merge
                 target (selection adoption is a merge-mode concept).
+            RuntimeError: If another Python feature version saved the
+                record (`SaveManifest`); nothing is grafted.
         """
         super().__init__()
         if not isinstance(graft_record, dict):
@@ -179,6 +184,11 @@ class GraftRunner(Cleanable):
             )
         RecordVersion.check_readable(
             graft_record,
+            "index graft {0!r}".format(graft_record.get("index_id")),
+        )
+        # Another Python feature version's record is refused before anything is grafted (#625).
+        self._names_python: bool = SaveManifest.check_python(
+            cast(Optional[Dict[str, object]], graft_record.get(SaveManifest.KEY)),
             "index graft {0!r}".format(graft_record.get("index_id")),
         )
         if str(graft_record.get("graft_kind")) != "spell_index":
@@ -226,6 +236,7 @@ class GraftRunner(Cleanable):
         del self._merge_into_index
         del self._adopt_recorded_selection
         del self._consumed
+        del self._names_python
 
     def run(self) -> Dict[str, object]:
         """
@@ -241,7 +252,9 @@ class GraftRunner(Cleanable):
             makes the instance non-reusable. Per-member hydration failures are
             reported as shortfalls; structural refusals raise. Fresh-index and
             merge modes both mutate only through public transaction-admitting
-            verbs and return newly allocated report containers.
+            verbs and return newly allocated report containers. Versions that
+            one file class would give back twice are settled first
+            (`_keep_the_file_versions`).
 
         Returns:
             Dict[str, object]:
@@ -275,6 +288,8 @@ class GraftRunner(Cleanable):
         selected_id = index_payload.get("selected_spell_id")
         shortfalls: List[Dict[str, object]] = []
         skipped: List[str] = []
+        if not self._names_python:
+            shortfalls.append({"member": str(self._record.get("index_id")), "reason": "save_names_no_python_version"})
         for missing_id in list(
                 self._record.get("members_without_custody", [])
         ):
@@ -283,6 +298,7 @@ class GraftRunner(Cleanable):
                 "reason": "captured_without_custody_not_graftable",
             })
 
+        selected_id = self._keep_the_file_versions(members, selected_id, shortfalls)
         self._refuse_or_skip_residents(members, skipped, shortfalls)
 
         # MERGE MODE (finishing slice 3): every graftable member parks
@@ -293,6 +309,8 @@ class GraftRunner(Cleanable):
             parked, selection_adopted = self._merge_members(
                 selected_id, members, host_conduit, shortfalls
             )
+            # The merged versions bring what their index had served (GitHub #408).
+            self._merge_into_index._remember_recorded_classes(index_payload.get("served_classes", []))
             return {
                 "status": "complete",
                 "recorded_index_id": str(self._record.get("index_id")),
@@ -314,6 +332,9 @@ class GraftRunner(Cleanable):
         live_index, bound = self._bind_selected(
             str(selected_id), members, shortfalls
         )
+        if live_index is not None:
+            # What the captured index had served, a removed version's class among it (GitHub #408).
+            live_index._remember_recorded_classes(index_payload.get("served_classes", []))
         parked = self._park_members(
             str(selected_id), members, host_conduit, shortfalls, live_index
         )
@@ -328,6 +349,71 @@ class GraftRunner(Cleanable):
             "skipped_resident": skipped,
             "shortfalls": shortfalls,
         }
+
+    def _keep_the_file_versions(
+            self,
+            members: Dict[str, Dict[str, object]],
+            selected_id: Optional[object],
+            shortfalls: List[Dict[str, object]],
+    ) -> Optional[object]:
+        """
+        Of the captured versions of one file class, keep the one the file holds and leave the others out (#621).
+
+        Contract:
+            - A file holds one version of a name, so one member of each `SpellCrystal.file_target` group is grafted:
+              the one whose captured spell id is the id of what the file holds now, else the selected one.
+            - Every other one is taken out of `members`: `version_left_out_file_holds_one: <module>.<qualname>`.
+            - When the selected member is left out, the one kept takes its place:
+              `selected_version_left_out_file_version_selected: <id kept>`, on the member left out.
+            - A group whose target can't be imported is left as it is; the binds report it.
+            - Runs before the overlap rule, so that a resident version of the file counts for its whole group.
+
+        Args:
+            members:
+                spell_id -> member entry map; left-out members are removed.
+            selected_id:
+                The recorded selection.
+            shortfalls:
+                Collector for honest rows.
+
+        Returns:
+            Optional[object]: The selection, moved to the version kept when the selected one was left out.
+        """
+        from melder.aether.spellbook.bind.bind import Bind
+
+        payloads = {
+            spell_id: cast(Dict[str, object], entry.get("payload", {})) for spell_id, entry in members.items()
+        }
+        groups: Dict[Tuple[str, str], List[str]] = {}
+        for spell_id in sorted(members, key=lambda member: member != str(selected_id)):
+            target_name = SpellCrystal.file_target(payloads[spell_id])
+            if target_name is not None:
+                groups.setdefault(target_name, []).append(spell_id)
+        for (module_name, qualname), spell_ids in groups.items():
+            if len(spell_ids) < 2:
+                continue
+            found: List[Dict[str, object]] = []
+            target = self._hydrate(spell_ids[0], dict(payloads[spell_ids[0]]), found)
+            if target is None:
+                continue
+            shortfalls.extend(found)
+            live_id = Bind.spell_id_inspector(target, self._host_book._aether._installed_packages)
+            kept_id = live_id if live_id in spell_ids else spell_ids[0]
+            for spell_id in spell_ids:
+                if spell_id == kept_id:
+                    continue
+                members.pop(spell_id)
+                shortfalls.append({
+                    "member": spell_id,
+                    "reason": "version_left_out_file_holds_one: {0}.{1}".format(module_name, qualname),
+                })
+                if spell_id == str(selected_id):
+                    selected_id = kept_id
+                    shortfalls.append({
+                        "member": spell_id,
+                        "reason": "selected_version_left_out_file_version_selected: {0}".format(kept_id),
+                    })
+        return selected_id
 
     def _refuse_or_skip_residents(
             self,
@@ -411,6 +497,7 @@ class GraftRunner(Cleanable):
                     selected_id
                 )
             )
+        index_rule = dict(self._record.get("index_payload", {})).get("lending_rule")
         new_spell_id = self._host_book.bind(
             spell=target,
             existence=str(crystal.get("existence_name", "unique")),
@@ -422,13 +509,44 @@ class GraftRunner(Cleanable):
             ) or None,
             profile=str(crystal.get("profile_family", "general")),
             resolvable=crystal.get("resolvable", True),
+            block_index=index_rule == LendingRule.blocked.value,
             **SpellCrystal.managed_bind_options(crystal),
         )
         live_spell = self._host_book.find_spell_by_spell_id(new_spell_id)
         live_index = (
             live_spell.spell_index if live_spell is not None else None
         )
+        if live_index is not None and index_rule == LendingRule.whitelisted.value:
+            live_index._lending_rule = LendingRule.whitelisted
+            self._host_book._record_lending_rules([live_spell], whole_index=True)
+        self._carry_rule(new_spell_id, crystal)
         return live_index, 1
+
+    def _carry_rule(self, spell_id: str, crystal: Dict[str, object]) -> None:
+        """
+        Put a grafted version's saved lending rule on the version bound here (#569), and bring its loans in line.
+
+        Args:
+            spell_id: The id it was bound under here.
+            crystal: Its recorded payload.
+
+        Returns:
+            None.
+
+        Raises:
+            ValueError: When the record names a rule that doesn't exist.
+        """
+        recorded = crystal.get("lending_rule")
+        if recorded is None:
+            return
+        spell = self._host_book.find_spell_by_spell_id(spell_id)
+        if spell is None:
+            return
+        spell._lending_rule = LendingRule(str(recorded))
+        self._host_book._record_lending_rules([spell], whole_index=False)
+        conduit = self._host_book._conduit
+        if conduit is not None:
+            conduit._conduit_ward._apply_lending([spell])
 
     def _park_members(
             self,
@@ -474,7 +592,7 @@ class GraftRunner(Cleanable):
                     "reason": "anchor_index_unresolvable_member_skipped",
                 })
                 continue
-            host_conduit.bind_inactive(
+            parked_id = host_conduit.bind_inactive(
                 spell=target,
                 spell_index=anchor_index,
                 existence=str(crystal.get("existence_name", "unique")),
@@ -486,6 +604,7 @@ class GraftRunner(Cleanable):
                 resolvable=crystal.get("resolvable", True),
                 **SpellCrystal.managed_bind_options(crystal),
             )
+            self._carry_rule(parked_id, crystal)
             parked += 1
         return parked
 
@@ -588,6 +707,7 @@ class GraftRunner(Cleanable):
                 resolvable=crystal.get("resolvable", True),
                 **SpellCrystal.managed_bind_options(crystal),
             )
+            self._carry_rule(new_spell_id, crystal)
             if spell_id == str(selected_id):
                 live_selected_id = new_spell_id
             parked += 1

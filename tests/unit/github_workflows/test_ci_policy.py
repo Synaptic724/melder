@@ -3,6 +3,7 @@
 import json
 import pathlib
 import subprocess
+import tomllib
 from collections.abc import Sequence
 from types import ModuleType
 
@@ -479,7 +480,8 @@ def test_test_driver_preserves_tiers_failure_code_and_runtime_checks(runtime: Mo
     report = tmp_path / "reports/runtime.xml"
     assert runtime.main(["--report", str(report)]) == 1
     assert calls == ["runtime-check", [
-        "-q", "tests/unit", "tests/component", "tests/integration", f"--junitxml={report}",
+        "-q", "tests/unit", "tests/component", "tests/integration",
+        "UX_and_AIX_experiences/pytest_examples", f"--junitxml={report}",
     ], "runtime-check"]
 
 
@@ -506,10 +508,24 @@ def test_coverage_driver_preserves_runtime_contract_and_pytest_exit(runtime: Mod
     coverage = tmp_path / "coverage reports/coverage.xml"
     assert runtime.main(["--report", str(junit), "--coverage-report", str(coverage)]) == exit_code
     assert calls == ["runtime-check", [
-        "-q", "tests/unit", "tests/component", "tests/integration", f"--junitxml={junit}",
+        "-q", "tests/unit", "tests/component", "tests/integration",
+        "UX_and_AIX_experiences/pytest_examples", f"--junitxml={junit}",
         "--cov=melder", "--cov-branch", f"--cov-report=xml:{coverage}",
     ], "runtime-check"]
     assert junit.parent.is_dir() and coverage.parent.is_dir()
+
+
+def test_a_plain_pytest_run_includes_the_lessons() -> None:
+    """A lesson that breaks shows up without naming its folder (GitHub #505).
+
+    `norecursedirs` still lists the lessons' parent folder, so pytest reaches the harness only because
+    `testpaths` names it. Without that entry eight checks stayed red for weeks and nobody saw them.
+    """
+    root = pathlib.Path(__file__).resolve().parents[3]
+    settings = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    paths = settings["tool"]["pytest"]["ini_options"]["testpaths"]
+    assert paths == ["tests", "UX_and_AIX_experiences/pytest_examples"]
+    assert all((root / path).is_dir() for path in paths)
 
 
 @pytest.mark.parametrize("job", ["real-world-gauntlet", "persistent-runtime-gauntlet", "shallow-all-thread-scaling"])

@@ -1,0 +1,8 @@
+melder 0.2.8335 from the working tree before the version notch (it still reported 0.2.8334; src/melder/__init__.py); GIL enabled: False
+flag before: False
+flag down  by id    :    803.2 ns
+flag down  by class :    902.6 ns
+broken late bind raised SpellbookValidationError
+flag after the broken late bind: True
+flag up    by id    :   3586.9 ns
+flag up    by class :   3334.5 ns
