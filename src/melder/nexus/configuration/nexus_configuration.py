@@ -1,6 +1,6 @@
 import threading
 from enum import Enum
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Type, Union
+from typing import Any, ClassVar, Dict, List, Optional, Sequence, Tuple, Type, Union
 
 from melder.nexus.configuration.nexus_frame_mode import (
     NexusFrameMode,
@@ -78,6 +78,9 @@ class NexusConfiguration(Cleanable):
         "_properties",
         "available_properties",
     ]
+
+    # The values that a saved record never holds; it says only that one was set (#625).
+    UNRECORDED_VALUES: ClassVar[Tuple[str, ...]] = ("creation_token_value", "rift_access_token_value")
 
     def __init__(self) -> None:
         """
@@ -416,6 +419,10 @@ class NexusConfiguration(Cleanable):
               twin emission belongs to `Nexus.enable`, which calls
               `emit_configured_twin_when_recording` for pre-frozen
               configurations.
+            - A record holds no token value (#625); where it says that one was
+              set, the value stays unset and the name is returned under
+              "unrecorded", so that the program can supply it again. A record
+              saved before 6.6.0 holds the values and applies them.
 
         Args:
             recorded_properties:
@@ -425,7 +432,8 @@ class NexusConfiguration(Cleanable):
         Returns:
             Dict[str, List[str]]:
                 {"rejected": ["key: reason", ...],
-                 "backfilled": [key, ...]}.
+                 "backfilled": [key, ...],
+                 "unrecorded": [token value name, ...]}.
 
         Raises:
             RuntimeError: If the configuration is cleaned or already
@@ -442,7 +450,9 @@ class NexusConfiguration(Cleanable):
         self.load_default_dictionary()
         rejected: List[str] = []
         applied: List[str] = []
-        for key, value in dict(recorded_properties).items():
+        recorded = dict(recorded_properties)
+        unrecorded = [name for name in self.UNRECORDED_VALUES if recorded.pop("{0}_set".format(name), False)]
+        for key, value in recorded.items():
             try:
                 self.set_property(key, self._coerce_recorded_value(key, value))
                 applied.append(key)
@@ -452,7 +462,7 @@ class NexusConfiguration(Cleanable):
                 rejected.append("{0}: {1}".format(key, error))
         backfilled = sorted(
             key for key in self.available_properties.keys()
-            if key not in applied
+            if key not in applied and key not in self.UNRECORDED_VALUES
         )
         # Reload seals: load it in, freeze it. The seal bypasses freeze()
         # deliberately - emission belongs to the enable step, and this
@@ -460,7 +470,7 @@ class NexusConfiguration(Cleanable):
         if not self.validate():
             raise ValueError("NexusConfiguration validation failed.")
         self._frozen = True
-        return {"rejected": rejected, "backfilled": backfilled}
+        return {"rejected": rejected, "backfilled": backfilled, "unrecorded": unrecorded}
 
     def _coerce_recorded_value(self, key: str, value: Any) -> Any:
         """
@@ -648,6 +658,9 @@ class NexusConfiguration(Cleanable):
             - Payload carries plain values only: scalars pass through,
               enums record their member NAME, collections record as lists
               of strings, everything else stringifies whole.
+            - A token value (`UNRECORDED_VALUES`) never leaves the process:
+              the payload says `<name>_set` when one is set, and holds no
+              value (#625).
             - Replace-on-emit in the profile keeps exactly one nexus twin.
 
         Returns:
@@ -663,7 +676,11 @@ class NexusConfiguration(Cleanable):
             if crystallizer.activated:
                 configuration_payload: Dict[str, object] = {}
                 for property_name, property_value in self._properties.items():
-                    if isinstance(property_value, Enum):
+                    if property_name in self.UNRECORDED_VALUES:
+                        # The record keeps that a token was set, and never the token.
+                        if property_value is not None:
+                            configuration_payload["{0}_set".format(property_name)] = True
+                    elif isinstance(property_value, Enum):
                         # Record fidelity: member NAME round-trips through
                         # the reload lane's enum conversion.
                         configuration_payload[property_name] = (

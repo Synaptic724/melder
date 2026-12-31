@@ -315,7 +315,7 @@ class TestTheRebuild:
         """A local path outside the roots with no file rebuilds from the record, as on a new machine."""
         result, built, shortfalls = self._rebuild(str(tmp_path / "gone" / "zz_recorded_only.py"))
         assert result is True and len(built) == 1
-        assert shortfalls == ["user_module_rebuilt_synthetic_from_retained_source: zz_recorded_only"]
+        assert shortfalls == ["user_module_kept_ready_from_retained_source: zz_recorded_only"]
 
     def test_a_live_local_file_still_wins(self, roots: Path, tmp_path: Path, no_leftover_module: None) -> None:
         """A file that exists is never masked, inside the roots or not."""

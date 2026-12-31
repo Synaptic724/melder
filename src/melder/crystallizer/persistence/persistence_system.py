@@ -845,7 +845,9 @@ class PersistenceSystem(Cleanable):
             RecordVersion,
         )
 
-        return RecordVersion.stamp({
+        from melder.crystallizer.persistence.save_manifest import SaveManifest
+
+        return SaveManifest.stamp(RecordVersion.stamp({
             "formation_name": formation_name,
             "profile_name": resolved_name,
             "scope": (
@@ -856,7 +858,7 @@ class PersistenceSystem(Cleanable):
             "created_at": IDBuilder.create_id(),
             "description": description,
             "payloads": payloads,
-        })
+        }))
 
     # NOTE (S3 decomposition): load_formation_record and list_formations
     # moved to AssetManagementSystem (formation FILES are bytes at rest);
@@ -1174,8 +1176,9 @@ class PersistenceSystem(Cleanable):
         Returns:
             Dict[str, object]:
                 {"profile_name": str, "checkpoint_ids": [ULIDs in
-                creation order], "chain": [detached replay_data windows]}.
-                One of each for a whole checkpoint.
+                creation order], "chain": [detached replay_data windows],
+                "manifests": [each one's manifest, or None]}. One of each for
+                a whole checkpoint.
 
         Raises:
             RuntimeError:
@@ -1199,6 +1202,10 @@ class PersistenceSystem(Cleanable):
                 ],
                 "chain": [
                     crystal.replay_data() for crystal in chain_crystals
+                ],
+                # What made each one (#625), for the load's check.
+                "manifests": [
+                    crystal.manifest for crystal in chain_crystals
                 ],
             }
 

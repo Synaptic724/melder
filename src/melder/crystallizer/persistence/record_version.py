@@ -128,7 +128,11 @@ class RecordVersion:
     # Minor 6.5 (2026-12-31, #599) adds a cluster's `share_by` and, on each shared entry, the `spell_ids` a member
     # shared by hand; a record without them loads a cluster that shares by index. An older reader ignores both, and
     # loads the shares as it loaded them before.
-    CURRENT: ClassVar[str] = "6.5.0"
+    # Minor 6.6 (2026-12-31, #625) adds `manifest` to a checkpoint, a formation record and an index graft record: the
+    # Python and Melder versions that made it, the record format and the day. A load on another Python feature version
+    # refuses it (`SaveManifest.check_python`); older readers ignore the key. A record also holds that a Nexus token
+    # value was set, and not the value.
+    CURRENT: ClassVar[str] = "6.6.0"
     OLDEST_READABLE_MAJOR: ClassVar[int] = 5
     WHOLE_CHECKPOINT_MAJOR: ClassVar[int] = 6
     KEY: ClassVar[str] = "record_version"

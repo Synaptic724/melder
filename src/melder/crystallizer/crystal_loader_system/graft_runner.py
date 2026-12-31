@@ -28,6 +28,7 @@ from melder.aether.conduit.conduit_ward.permissions.lending_rule import LendingR
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.crystallizer.crystals.spell_crystal import SpellCrystal
 from melder.crystallizer.persistence.record_version import RecordVersion
+from melder.crystallizer.persistence.save_manifest import SaveManifest
 
 
 class GraftRunner(Cleanable):
@@ -120,6 +121,7 @@ class GraftRunner(Cleanable):
         "_merge_into_index",
         "_adopt_recorded_selection",
         "_consumed",
+        "_names_python",
     ]
 
     def __init__(
@@ -166,6 +168,8 @@ class GraftRunner(Cleanable):
                 written by a newer record major (RecordVersion gate),
                 or adopt_recorded_selection is set without a merge
                 target (selection adoption is a merge-mode concept).
+            RuntimeError: If another Python feature version saved the
+                record (`SaveManifest`); nothing is grafted.
         """
         super().__init__()
         if not isinstance(graft_record, dict):
@@ -180,6 +184,11 @@ class GraftRunner(Cleanable):
             )
         RecordVersion.check_readable(
             graft_record,
+            "index graft {0!r}".format(graft_record.get("index_id")),
+        )
+        # Another Python feature version's record is refused before anything is grafted (#625).
+        self._names_python: bool = SaveManifest.check_python(
+            cast(Optional[Dict[str, object]], graft_record.get(SaveManifest.KEY)),
             "index graft {0!r}".format(graft_record.get("index_id")),
         )
         if str(graft_record.get("graft_kind")) != "spell_index":
@@ -227,6 +236,7 @@ class GraftRunner(Cleanable):
         del self._merge_into_index
         del self._adopt_recorded_selection
         del self._consumed
+        del self._names_python
 
     def run(self) -> Dict[str, object]:
         """
@@ -278,6 +288,8 @@ class GraftRunner(Cleanable):
         selected_id = index_payload.get("selected_spell_id")
         shortfalls: List[Dict[str, object]] = []
         skipped: List[str] = []
+        if not self._names_python:
+            shortfalls.append({"member": str(self._record.get("index_id")), "reason": "save_names_no_python_version"})
         for missing_id in list(
                 self._record.get("members_without_custody", [])
         ):

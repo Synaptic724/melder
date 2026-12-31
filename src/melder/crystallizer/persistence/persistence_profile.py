@@ -928,8 +928,8 @@ class PersistenceProfile(Cleanable):
 
         Returns:
             Dict[str, object]:
-                {record_version, "graft_kind": "spell_index", index_id,
-                 "index_payload", "members": {spell_id: {"payload",
+                {record_version, manifest, "graft_kind": "spell_index",
+                 index_id, "index_payload", "members": {spell_id: {"payload",
                  "custody_state"}}, "members_without_custody": [ids]}.
 
         Raises:
@@ -939,6 +939,7 @@ class PersistenceProfile(Cleanable):
         from melder.crystallizer.persistence.record_version import (
             RecordVersion,
         )
+        from melder.crystallizer.persistence.save_manifest import SaveManifest
 
         self.check_cleaned()
         with self._lock:
@@ -965,13 +966,13 @@ class PersistenceProfile(Cleanable):
                     "payload": crystal.describe(),
                     "custody_state": custody_state,
                 }
-            return RecordVersion.stamp({
+            return SaveManifest.stamp(RecordVersion.stamp({
                 "graft_kind": "spell_index",
                 "index_id": str(index_id),
                 "index_payload": index_payload,
                 "members": members,
                 "members_without_custody": missing,
-            })
+            }))
 
     def _find_book_custody_locked(
             self,

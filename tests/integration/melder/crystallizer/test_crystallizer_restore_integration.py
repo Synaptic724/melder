@@ -1091,7 +1091,7 @@ def test_user_source_retention_rebuilds_deleted_files(
         through the synthetic module lane with the honest shortfall.
     Contract:
         The report completes; the rebuild names itself
-        ("user_module_rebuilt_synthetic_from_retained_source"); the
+        ("user_module_kept_ready_from_retained_source"); the
         module is import-resolvable again for the rebuilt bind.
     Returns:
         None.
@@ -1147,7 +1147,7 @@ def test_user_source_retention_rebuilds_deleted_files(
         assert report["status"] == "complete"
         assert report["built_counts"]["spell_active"] == 1
         assert (
-            "user_module_rebuilt_synthetic_from_retained_source"
+            "user_module_kept_ready_from_retained_source"
             in str(report.get("shortfalls", []))
         )
         assert "s2_retained_widget" in sys.modules

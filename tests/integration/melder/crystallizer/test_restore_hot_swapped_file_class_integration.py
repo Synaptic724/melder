@@ -553,7 +553,7 @@ def test_a_graft_from_a_deleted_file_is_built_from_the_selected_versions_kept_so
 
     assert conduit.meld(spellframe="widget").run() == 1
     assert _graft_rows(report, "version_left_out") == [ids[1]]
-    assert _graft_rows(report, "user_module_rebuilt") == [ids[0]]
+    assert _graft_rows(report, "user_module_kept_ready") == [ids[0]]
 
 
 def test_a_graft_of_versions_that_cannot_be_imported_is_refused_as_before(program: Program) -> None:

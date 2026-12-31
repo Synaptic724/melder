@@ -2,10 +2,11 @@
 
 from copy import deepcopy
 from datetime import datetime, timezone
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple, cast
 
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.crystallizer.persistence.record_version import RecordVersion
+from melder.crystallizer.persistence.save_manifest import SaveManifest
 
 
 class PersistenceCrystal(Cleanable):
@@ -89,6 +90,7 @@ class PersistenceCrystal(Cleanable):
         "_captured_payloads",
         "_sequence_range",
         "_record_version",
+        "_manifest",
     ]
 
     def __init__(
@@ -103,6 +105,7 @@ class PersistenceCrystal(Cleanable):
             created_at: Optional[str] = None,
             line_id: Optional[str] = None,
             record_version: Optional[str] = None,
+            manifest: Optional[Dict[str, str]] = None,
     ) -> None:
         """
         Initialize one sealed checkpoint from a profile's captured record.
@@ -142,6 +145,9 @@ class PersistenceCrystal(Cleanable):
                 one line, in the order of their numbers, as they did then.
             record_version:
                 The version that wrote it. None for one that is sealed now.
+            manifest:
+                What made it (`SaveManifest`), as a cached item holds it. A seal made now,
+                with no record_version, gets the current one; None for an item saved before 6.6.0.
 
         Returns:
             None.
@@ -183,6 +189,11 @@ class PersistenceCrystal(Cleanable):
                     "without" if journal_segment is None else "with",
                 )
             )
+        # What made it (#625): a seal made now says what runs now, and a reloaded one keeps what it came with.
+        self._manifest: Optional[Dict[str, str]] = (
+            SaveManifest.current() if record_version is None
+            else (None if manifest is None else dict(manifest))
+        )
         self._id: str = checkpoint_id
         self._profile_name: str = profile_name
         self._checkpoint_number: int = checkpoint_number
@@ -242,6 +253,7 @@ class PersistenceCrystal(Cleanable):
         del self._captured_payloads
         del self._sequence_range
         del self._record_version
+        del self._manifest
 
     @staticmethod
     def _checked_journal(
@@ -398,6 +410,18 @@ class PersistenceCrystal(Cleanable):
         """
         self.check_cleaned()
         return self._created_at
+
+    @property
+    def manifest(self) -> Optional[Dict[str, str]]:
+        """
+        Return what made this checkpoint (`SaveManifest`), as a copy.
+
+        Returns:
+            Optional[Dict[str, str]]:
+                The manifest, or None for a checkpoint saved before 6.6.0.
+        """
+        self.check_cleaned()
+        return None if self._manifest is None else dict(self._manifest)
 
     @property
     def description(self) -> Optional[str]:
@@ -577,6 +601,8 @@ class PersistenceCrystal(Cleanable):
                 [sequence, kind, key]
                 for sequence, kind, key in self._journal_segment
             ]
+        if self._manifest is not None:
+            item[SaveManifest.KEY] = dict(self._manifest)
         item["captured_payloads"] = self._captured_payloads
         return item
 
@@ -638,4 +664,5 @@ class PersistenceCrystal(Cleanable):
             created_at=str(cached_item["created_at"]),
             line_id=None if line_id is None else str(line_id),
             record_version=RecordVersion.of(cached_item),
+            manifest=cast(Optional[Dict[str, str]], cached_item.get(SaveManifest.KEY)),
         )

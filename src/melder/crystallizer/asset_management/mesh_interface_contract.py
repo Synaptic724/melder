@@ -136,7 +136,7 @@ class MeshInterfaceContract:
             "keys": [
                 "record_version", "checkpoint_id", "profile_name",
                 "checkpoint_number", "created_at", "description",
-                "captured_payloads",
+                "manifest", "captured_payloads",
             ],
             "reader_gate": "RecordVersion.check_readable at from_cached_item",
         },
@@ -145,7 +145,7 @@ class MeshInterfaceContract:
             "unit_id_semantics": "user-chosen formation name",
             "keys": [
                 "record_version", "formation_name", "profile_name",
-                "scope", "created_at", "description", "payloads",
+                "scope", "created_at", "description", "payloads", "manifest",
             ],
             "reader_gate": "RecordVersion.check_readable at load_formation_record",
         },
@@ -154,7 +154,7 @@ class MeshInterfaceContract:
             "unit_id_semantics": "the captured spell_index id (ULID)",
             "keys": [
                 "record_version", "graft_kind", "index_id",
-                "index_payload", "members", "members_without_custody",
+                "index_payload", "members", "members_without_custody", "manifest",
             ],
             "reader_gate": "RecordVersion gate inside GraftRunner",
         },

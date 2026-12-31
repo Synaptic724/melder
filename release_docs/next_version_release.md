@@ -1,6 +1,38 @@
-# Melder 0.2.8421
+# Melder 0.2.8422
 
 **Unreleased**
+
+## A saved world says which Python made it
+
+Every checkpoint, formation record and index graft record now carries a manifest: the Python and Melder versions that
+made it, the record format and the day. A load or a graft of a save made under another Python feature version, such as
+a 3.14 save on 3.15, is refused before anything is built, and the error names both. Any release of the same series
+loads. A save from before loads as it did, and the report says that it names no Python (GitHub issue #625).
+
+- **What changes:** a program that moves to a new Python feature version and loads its save at start now gets that
+  error. Run the old Python, or record the world again in a new profile.
+
+## A load runs only the kept modules that your program would run
+
+When a load builds your modules from kept source because their files are gone, it no longer runs all of them. Each
+runs when something imports it, as in your program: the bound class's module and what that imports at the top during
+the load, and a module imported inside a function when the function first runs (GitHub issue #539). Kept modules that
+import each other, which didn't load before, load now. The load report says
+`user_module_kept_ready_from_retained_source` where it said `user_module_rebuilt_synthetic_from_retained_source`.
+
+- **What changes:** a late import's side effects no longer happen during the load, and a kept module that fails to run
+  is reported by the import that needs it.
+
+## Saved source runs only when it matches its recorded hash
+
+A load and a graft compare saved source with the hash saved beside it, and leave out a text that doesn't match
+(`kept_source_not_run_hash_mismatch`). A saved record is code: keep it as safe as your code.
+
+## A saved world holds no Nexus token
+
+A record says that a creation token or a Rift access token was set, and holds no token. After a load, supply it again:
+`deactivate()` the Nexus, `configure()` it with the token and `activate()` it. Until then the requirement refuses
+every call, and the report says `nexus_token_must_be_supplied_again`.
 
 ## A saved world that hot-swapped a class from a file loads again
 
@@ -1648,4 +1680,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy`, `ValidateTransactionStrategy`
 a cluster's `ClusterSwitch` and the Crystallizer's `RecordedPathRule` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8421.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8422.

@@ -1990,7 +1990,9 @@ class RestoreEngine(Cleanable):
               without one).
             - The configuration rebuilds through the RELOAD lane
               (NexusConfiguration.load_recorded_dictionary; per-key
-              rejected/backfilled shortfalls) and enables through the
+              rejected/backfilled shortfalls, and
+              "nexus_token_must_be_supplied_again: <name>" for a token that
+              the record says was set, #625) and enables through the
               public verb - Nexus.enable emits the twin for pre-frozen
               reloaded configurations, so the rebuilt root re-records.
             - The folded lifecycle state is later-wins truth: a final
@@ -2035,6 +2037,11 @@ class RestoreEngine(Cleanable):
                 "config_property_backfilled_schema_default: {0}".format(
                     backfilled_key
                 ),
+            )
+        for token_name in reload_outcome["unrecorded"]:
+            # The record says a token was set and holds no value (#625): the program supplies it again.
+            self._report.add_shortfall(
+                "nexus", "root", "nexus_token_must_be_supplied_again: {0}".format(token_name),
             )
         nexus = Nexus()
         # An active Nexus was refused before the first stage. Should another
@@ -3950,6 +3957,9 @@ class RestoreEngine(Cleanable):
             - Parents build before children (module-name dot depth order).
             - Modules already present in sys.modules are SKIPPED
               (idempotent across custody crystals sharing dependencies).
+            - A text runs only when it matches its recorded SHA256; another
+              one files "kept_source_not_run_hash_mismatch: <module>" and
+              ends this world, as a failed build does.
             - Every module this run builds rides _built_stack for the
               all-or-nothing teardown (SyntheticModule.cleanup unpublishes
               and unregisters).
@@ -3980,6 +3990,13 @@ class RestoreEngine(Cleanable):
             if module_name in sys.modules:
                 continue
             payload = dict(sources[module_name])
+            if not SyntheticModule.source_matches(
+                    str(payload.get("source_text", "")), str(payload.get("source_sha256", "")),
+            ):
+                self._report.add_shortfall(
+                    "spell_crystal", spell_id, "kept_source_not_run_hash_mismatch: {0}".format(module_name),
+                )
+                return False
             try:
                 parent_name = payload.get("parent_name")
                 module = SyntheticModule(
@@ -4018,26 +4035,26 @@ class RestoreEngine(Cleanable):
             crystal: Dict[str, object],
     ) -> bool:
         """
-        Rebuild ABSENT user modules from retained source text (S2).
+        Make ABSENT user modules importable from retained source text (S2).
 
         Purpose:
             Opt-in physical custody's restore half: when a fresh pod
             lacks the user source tree, the retained
-            `user_module_sources` payloads rebuild through the SYNTHETIC
-            MODULE LANE (the sanctioned from-text path - normal-verbs
-            law), after which the ordinary import lane resolves the bind
-            target like any other module.
+            `user_module_sources` payloads are registered as
+            SyntheticModules behind Melder's import finder, after which the
+            ordinary import lane resolves the bind target like any other
+            module. A kept module runs when something imports it (GitHub
+            #539).
 
         Contract:
             - THE LIVE FILE ALWAYS WINS: a retained module whose recorded
               backing path still exists on disk is NEVER rebuilt from
               text (drift is the preflight's warning, not this lane's
               override). Modules already in sys.modules are skipped.
-            - Parents build before children (dot-depth order); every
-              rebuilt module rides _built_stack for all-or-nothing
-              teardown and files the honest shortfall
-              "user_module_rebuilt_synthetic_from_retained_source".
-            - Returns True only when at least one module was rebuilt
+            - Every registered module rides _built_stack for
+              all-or-nothing teardown; every kept one files the honest
+              shortfall "user_module_kept_ready_from_retained_source".
+            - Returns True only when at least one module was registered
               (the caller retries the import lane exactly once).
             - Payloads without retention (pre-S2 or retention-off) return
               False untouched - byte-identical legacy behavior.

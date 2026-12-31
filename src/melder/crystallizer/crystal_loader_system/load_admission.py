@@ -18,11 +18,12 @@ Lane: EPIC-2026-07-09-crystallizer-subsystem-decomposition, story S4;
 rename: EPIC-2026-07-11-crystallizer-v3-horizon-iteration, story S1.
 """
 
-from typing import Dict, List, Optional, TYPE_CHECKING
+from typing import Dict, List, Optional, TYPE_CHECKING, cast
 
 from melder.utilities.general_base.cleanable import Cleanable
 from melder.crystallizer.crystal_loader_system.load_plan import LoadPlan
 from melder.crystallizer.crystals.spell_crystal import SpellCrystal
+from melder.crystallizer.persistence.save_manifest import SaveManifest
 
 if TYPE_CHECKING:
     from melder.utilities.synchronization.phase_scheduler import (
@@ -158,7 +159,8 @@ class LoadAdmission(Cleanable):
             whole checkpoint alone, and for a part of an older version its
             chain in creation order (0.2.8356, GitHub #512). The returned plan
             owns the detached windows; no replay or preflight
-            runs during planning.
+            runs during planning. Each part's manifest is checked here,
+            before anything is built (#625).
 
         Args:
             checkpoint_id:
@@ -168,19 +170,28 @@ class LoadAdmission(Cleanable):
             LoadPlan: World-scoped plan carrying the detached chain.
 
         Raises:
-            RuntimeError: If the admission plane has been cleaned.
+            RuntimeError: If the admission plane has been cleaned, or another
+                Python feature version saved a part (`SaveManifest`).
             KeyError: If no checkpoint exists under `checkpoint_id`.
         """
         self.check_cleaned()
         detached = self._persistence_system.detach_profile_chain(
             checkpoint_id
         )
+        part_ids = cast(List[str], detached["checkpoint_ids"])
+        manifests = cast(List[Optional[Dict[str, str]]], detached["manifests"])
+        unnamed = [
+            ("checkpoint", part_id)
+            for part_id, manifest in zip(part_ids, manifests)
+            if not SaveManifest.check_python(manifest, "checkpoint {0!r}".format(part_id))
+        ]
         return LoadPlan(
             scope="world",
             profile_name=str(detached["profile_name"]),
             source_label=checkpoint_id,
             checkpoint_ids=list(detached["checkpoint_ids"]),
             chain=list(detached["chain"]),
+            unnamed_saves=unnamed,
         )
 
     def plan_formation_load(
@@ -208,6 +219,8 @@ class LoadAdmission(Cleanable):
             - Formations are single-frame slices by capture design;
               retargeting a window carrying MORE than one frame twin
               refuses (teach-grade).
+            - The record's manifest is checked here, before anything is
+              built (#625).
 
         Args:
             formation_record:
@@ -224,7 +237,8 @@ class LoadAdmission(Cleanable):
             LoadPlan: Conduit- or frame-scoped plan with one window.
 
         Raises:
-            RuntimeError: If the admission plane has been cleaned.
+            RuntimeError: If the admission plane has been cleaned, or another
+                Python feature version saved the record (`SaveManifest`).
             KeyError: If the record lacks its required keys.
             ValueError: If a retarget hits a multi-frame window or a
                 falsy/non-string target name.
@@ -232,6 +246,10 @@ class LoadAdmission(Cleanable):
         self.check_cleaned()
         profile_name = str(formation_record["profile_name"])
         formation_name = str(formation_record["formation_name"])
+        named = SaveManifest.check_python(
+            cast(Optional[Dict[str, object]], formation_record.get(SaveManifest.KEY)),
+            "formation {0!r}".format(formation_name),
+        )
         scope_record = dict(formation_record["scope"])
         plan_scope = "conduit" if "conduit_id" in scope_record else "frame"
         payloads = dict(formation_record["payloads"])
@@ -256,6 +274,7 @@ class LoadAdmission(Cleanable):
             chain=[window],
             target_frame_name=target_frame_name,
             skip_existing=skip_existing,
+            unnamed_saves=[] if named else [("formation", formation_name)],
         )
 
     @staticmethod
@@ -400,6 +419,11 @@ class LoadAdmission(Cleanable):
         try:
             report = engine.restore()
             payload = report.describe()
+            # A save from before manifests says so in the report (#625).
+            cast(List[Dict[str, str]], payload["shortfalls"]).extend(
+                {"kind": kind, "key": key, "reason": "save_names_no_python_version"}
+                for kind, key in plan.unnamed_saves
+            )
             host_findings = report.host_findings()
             report.cleanup()
         finally:
