@@ -72,6 +72,15 @@ details are melder_architect's):
 
 **Stays:** the call that shares a spell. The permissions, the blocks, the leader. Nothing on the meld path.
 
+## Being explored (the owner, 2026-12-31; not decided, and not part of #599)
+
+A cluster with a ward of its own, beside its store of objects: it keeps the books of what it does for its members,
+laid over the links between conduits, so that a conduit doesn't have to remember what a cluster did to it. Open:
+whether members stay linked to each other underneath, or only to the cluster.
+
+melder_architect's view: move the books into the cluster first, and keep the borrowed spell in the member's Book as
+today, so that melding doesn't change. A cluster as the only link would need a new lookup in front of the Book.
+
 ## Its checks
 
 | Promise | The check that fails when it's broken, with the expected results | New |
