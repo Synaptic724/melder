@@ -43,7 +43,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "f862a6dc0ea8e6ce9bedcba63f5f23b9bbd3ebf5607f44bc2c46c078b0c61229"
+   "semantics_authored_against": "773e4dbc0b1502be0ecc6a37faa843d1d66fff9b97fad197eeed81621fcffc96"
   },
   "melder.aether.spellbook.spell_compiler.dag.target_spec.TargetSpec": {
    "id": "melder.aether.spellbook.spell_compiler.dag.target_spec.TargetSpec",

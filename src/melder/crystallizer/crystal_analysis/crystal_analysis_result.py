@@ -507,9 +507,10 @@ class CrystalAnalysisResult(Cleanable):
             Dependency-environment provenance (finishing slices 1+2,
             2026-07-11): always-on identity capture so a restored world
             can diff its environment against the sealed one (the
-            third-party sibling of source drift). Site-package modules
-            carry distribution identity; compiled-extension leaves
-            carry file identity.
+            third-party sibling of source drift). Each site-package
+            module that the class's modules import carries its package
+            and the version (GitHub #530). A compiled module carries
+            file identity when the class comes from it.
 
         Args:
             module_name:

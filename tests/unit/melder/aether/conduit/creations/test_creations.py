@@ -198,24 +198,21 @@ def test_extract_many_returns_all_entries_in_order(creations: Creations) -> None
     assert {entry["scope"] for entry in extracted} == {"many"}
 
 
-def test_restore_unique_replaces_existing_many_entries(creations: Creations) -> None:
+def test_restore_unique_is_refused_where_many_entries_are(creations: Creations) -> None:
     """
-    Verify restoring a unique entry replaces current many-scope state.
+    Verify a unique entry replaces nothing, and the refusal leaves the store as it was (D71).
     """
-    replacement = object()
-    creations.add_many_creations("spell-x", object())
-    creations.add_many_creations("spell-x", object())
+    first, second = object(), object()
+    creations.add_many_creations("spell-x", first)
+    creations.add_many_creations("spell-x", second)
 
-    creations.restore_spell_creations(
-        "spell-x",
-        [{"scope": "unique", "disposable": False, "stored": replacement}],
-    )
+    with pytest.raises(RuntimeError, match="has another object already"):
+        creations.restore_spell_creations(
+            "spell-x",
+            [{"scope": "unique", "disposable": False, "stored": object()}],
+        )
 
-    extracted = creations.extract_spell_creations("spell-x")
-
-    assert len(extracted) == 1
-    assert extracted[0]["scope"] == "unique"
-    assert extracted[0]["stored"] is replacement
+    assert [entry["stored"] for entry in creations.extract_spell_creations("spell-x")] == [first, second]
 
 
 def test_restore_many_rebuilds_values_in_order(creations: Creations) -> None:

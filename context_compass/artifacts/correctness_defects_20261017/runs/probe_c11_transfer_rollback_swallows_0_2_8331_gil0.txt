@@ -1,0 +1,49 @@
+GIL enabled: False  Python 3.14.7
+== control: owner melds A before the transfer: returned VersionA (tag A)
+   transfer: raised RuntimeError: forced: the creations move fails after the parked members moved
+   incident: kind=ownership_transfer_failed severity=error summary='forced: the creations move fails after the parked members moved' details keys=['borrowers', 'creations', 'dependencies', 'op_id', 'options', 'source_conduit_id', 'target_conduit_id']
+   A: owner[active,ids] target[-] | Spell._spellbook=owner | registry=owner
+   B: owner[parked,ids] target[-] | Spell._spellbook=owner | registry=owner
+   C: owner[parked,ids] target[-] | Spell._spellbook=owner | registry=owner
+   owner melds A after the failed transfer: returned VersionA (tag A)
+   left in the target: none; notching to C
+   target notches to C: raised ValueError: notch_spell: spell_id '913d65bfaba142950f1d60830757a641eea9fac6314db1e7a4349984ba1fade0' is not owned by this conduit's Spellbook. Notch it through th
+   owner notches to C: returned Spell
+   owner melds the index's active version: returned VersionC (tag C)
+   target tears down: returned NoneType
+   index cleaned after the target's teardown: False
+   owner melds the index's active version after the target's teardown: returned VersionC (tag C)
+   owner tears down: returned NoneType
+== partial: owner melds A before the transfer: returned VersionA (tag A)
+   transfer: raised RuntimeError: forced: the creations move fails after the parked members moved
+   incident: kind=ownership_transfer_failed severity=error summary='forced: the creations move fails after the parked members moved' details keys=['borrowers', 'creations', 'dependencies', 'op_id', 'options', 'source_conduit_id', 'target_conduit_id']
+   A: owner[active,ids] target[-] | Spell._spellbook=owner | registry=owner
+   B: owner[parked,ids] target[-] | Spell._spellbook=owner | registry=owner
+   C: owner[-] target[parked,ids] | Spell._spellbook=target | registry=target
+   owner melds A after the failed transfer: returned VersionA (tag A)
+   left in the target: ['C']; notching to C
+   target notches to C: raised RuntimeError: notch_spell refused: the address of SpellIndex 01M9N9J8HN4DYNAKZRVXXX5FPQ - the Protocol spellframe Service and binding_name 'svc' - is held by spell_
+   owner notches to C: raised ValueError: notch_spell: spell_id '913d65bfaba142950f1d60830757a641eea9fac6314db1e7a4349984ba1fade0' is not owned by this conduit's Spellbook. Notch it through th
+   owner melds the index's active version: returned VersionA (tag A)
+   target tears down: returned NoneType
+   index cleaned after the target's teardown: True
+   owner melds the index's active version after the target's teardown: raised AttributeError: 'melder.aether.spellbook.bind.spell_index.SpellIndex' object has no attribute '_selected_spell_id'
+   owner tears down: returned NoneType
+== partial_repaired: owner melds A before the transfer: returned VersionA (tag A)
+   transfer: raised RuntimeError: forced: the creations move fails after the parked members moved
+   incident: kind=ownership_transfer_failed severity=error summary='forced: the creations move fails after the parked members moved' details keys=['borrowers', 'creations', 'dependencies', 'op_id', 'options', 'source_conduit_id', 'target_conduit_id']
+   A: owner[active,ids] target[-] | Spell._spellbook=owner | registry=owner
+   B: owner[parked,ids] target[-] | Spell._spellbook=owner | registry=owner
+   C: owner[-] target[parked,ids] | Spell._spellbook=target | registry=target
+   owner melds A after the failed transfer: returned VersionA (tag A)
+   left in the target: ['C']; notching to C
+   target notches to C: raised RuntimeError: notch_spell refused: the address of SpellIndex 01M9N9J8J90XG7B3VJ36GZH422 - the Protocol spellframe Service and binding_name 'svc' - is held by spell_
+   owner notches to C: raised ValueError: notch_spell: spell_id '913d65bfaba142950f1d60830757a641eea9fac6314db1e7a4349984ba1fade0' is not owned by this conduit's Spellbook. Notch it through th
+   owner melds the index's active version: returned VersionA (tag A)
+   repair - the target retires C: returned NoneType
+   C after the repair: owner[-] target[-] | Spell._spellbook=cleaned | registry=?
+   index members after the repair: ['A', 'B']
+   target tears down: returned NoneType
+   index cleaned after the target's teardown: False
+   owner melds the index's active version after the target's teardown: returned VersionA (tag A)
+   owner tears down: returned NoneType

@@ -125,8 +125,8 @@ class ManyOnlyCodegenCreationHelpers:
             Returns a fixed-order tuple of the caching-relevant step facts:
             instance key, selected spell id, dependency-resolution order, sorted
             collection params, positional-override flag + projected value,
-            contract-payload presence + projected sorted items (a scalar entry as
-            itself, any other entry as its phase-9 reference, 2026-09-26), and
+            contract-payload presence + projected sorted items (each entry as its
+            phase-9 reference, 2026-09-26), and
             disposal-method presence + names. Override-lane fields are excluded - this row is the
             no-overrides cache key.
 

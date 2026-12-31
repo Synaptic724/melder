@@ -7,6 +7,7 @@ GOAL: Gate agent-supplied existing objects with ordered pre-bind checks,
 SURFACE EXERCISED: md.Spellbook / find_spell_by_spell_id / describe_spells_in_spellbook,
                   md.Conduit.add_bind_hooks / clear_bind_hooks / bind / meld,
                   md.Spell.metadata / tags, md.HookExecutionError
+VERIFY: RUN GREEN 2026-12-28 in the lesson harness at 0.2.8353 (GitHub #505).
 """
 import melder as md
 

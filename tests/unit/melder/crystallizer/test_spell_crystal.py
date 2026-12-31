@@ -109,6 +109,38 @@ def test_spell_crystal_records_unknown_import_targets_honestly() -> None:
         module.cleanup()
         sys.modules.pop(module_name, None)
 
+def test_what_a_worker_process_saved_named_a_module_that_nobody_can_import(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    """
+    `multiprocessing` runs the started file again in each worker, as `__mp_main__`, and the crystal said so.
+
+    Now it says `__main__`, for the class and for its Protocol. That is the same module in the worker, and the started
+    file in every other process of the program (GitHub #515).
+    """
+    from typing import Protocol
+
+    from melder.aether.spellbook.spellframe_kind.spellframe_kind import SpellframeKind
+
+    started = ModuleType("__mp_main__")
+    started.__file__ = str(tmp_path / "shop.py")
+    Path(started.__file__).write_text("", encoding="utf-8")
+    monkeypatch.setitem(sys.modules, "__mp_main__", started)
+    monkeypatch.setitem(sys.modules, "__main__", started)
+    store = type("Store", (Protocol,), {"__module__": "__mp_main__", "__qualname__": "Store"})
+    spell = DummySpell("shelf", type("Shelf", (), {"__module__": "__mp_main__"}))
+    spell.spellframe = store
+    spell.spellframe_kind = SpellframeKind.contract
+    crystal = _create_activated_crystallizer().create_spell_crystal(spell)
+    try:
+        assert (crystal.root_module_name, crystal.spellframe_module) == ("__main__", "__main__")
+        assert crystal.root_module_path == str((tmp_path / "shop.py").resolve())
+        assert crystal.module_targets[0] == "__main__"
+        assert "__mp_main__" not in str(crystal.describe())
+    finally:
+        crystal.cleanup()
+
+
 def test_spell_crystal_records_the_frame_kind_and_a_contracts_coordinates() -> None:
     """
     The crystal carries `spellframe_kind` and, for a contract, the Protocol's module and qualname (record 4.1.0).

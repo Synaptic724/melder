@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/artifact_processor/data/spell_occurrence_contract_analysis.py",
- "source_sha256": "71e8ba6e9fedc73288fe570a01f9d2e7afa9ea65daf4191e6486e7b0b79c09a7",
+ "source_sha256": "eca811ce90dc375d07657326ec6f2db23ab0026882f8ed05da51cc73f8a23429",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.artifact_processor.data.spell_occurrence_contract_analysis": {
@@ -32,23 +32,24 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "5a478e830b60290a330ec5f8cfb0477aab1dcae30be3d78a0ac954a3c144110d",
+   "span_sha256": "69ac8742084e930db36f19fb138d4e40af7aeb6816280e5c8a48be5a7d31d886",
    "role": "Processor-owned occurrence contract-routing section for one spell model.",
    "responsibilities": [
-    "stores SpellContract-derived payload routing by occurrence and by spell id",
+    "stores SpellContract-derived payload routing by occurrence and by spell id, plus the reference tables by occurrence",
     "tracks contract dependency completeness and payload counts",
     "owns cleanup of the fitted contract-routing section state"
    ],
    "owns_state": [
     "contract_overrides_by_occurrence",
     "contract_overrides_by_spell_id",
+    "contract_override_refs_by_occurrence",
     "contract_dependencies_complete"
    ],
    "phases": [
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "5b9c383823f50994a3d904eb1cb1af247b563816d7072c53f51a22a3261990d8"
+   "semantics_authored_against": "69ac8742084e930db36f19fb138d4e40af7aeb6816280e5c8a48be5a7d31d886"
   }
  },
  "edges_out": [

@@ -42,7 +42,7 @@
    },
    "span_sha256": "a602fe9c2e57b4fc7ee41fd744b67ec370c6402806932dc1df473706ce0db46d",
    "include": true,
-   "role": "Pure-data twin of the crystallizer's configured surface, re-emitted into every sealed window.",
+   "role": "Pure-data twin of the crystallizer's configured surface, re-emitted before every seal.",
    "responsibilities": [
     "carry source-root and retention policy",
     "make a cached crystal name the policy that made it"

@@ -9,7 +9,7 @@ mediator builds and the engine consumes.
 Lane: EPIC-2026-07-09-crystallizer-subsystem-decomposition, story S4.
 """
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from melder.utilities.general_base.cleanable import Cleanable
 
@@ -71,6 +71,7 @@ class LoadPlan(Cleanable):
         "_kind_key_counts",
         "_target_frame_name",
         "_skip_existing",
+        "_unnamed_saves",
     )
 
     def __init__(
@@ -83,6 +84,7 @@ class LoadPlan(Cleanable):
             chain: List[Dict[str, object]],
             target_frame_name: Optional[str] = None,
             skip_existing: bool = False,
+            unnamed_saves: Optional[List[Tuple[str, str]]] = None,
     ) -> None:
         """
         Initialize one declarative load plan.
@@ -119,6 +121,9 @@ class LoadPlan(Cleanable):
                 When True, host-collision blockers were downgraded to
                 "skipped_existing" at admission and the engine runs its
                 skip lanes (unnamed conjure fallback, cluster reuse).
+            unnamed_saves:
+                (kind, key) of each saved artifact that names no Python
+                version (`SaveManifest`), for the report (#625).
 
         Returns:
             None.
@@ -151,6 +156,7 @@ class LoadPlan(Cleanable):
         }
         self._target_frame_name: Optional[str] = target_frame_name
         self._skip_existing: bool = bool(skip_existing)
+        self._unnamed_saves: List[Tuple[str, str]] = list(unnamed_saves or [])
 
     def cleanup(self) -> None:
         """
@@ -181,6 +187,7 @@ class LoadPlan(Cleanable):
         del self._kind_key_counts
         del self._target_frame_name
         del self._skip_existing
+        del self._unnamed_saves
 
     @property
     def scope(self) -> str:
@@ -278,6 +285,17 @@ class LoadPlan(Cleanable):
         """
         self.check_cleaned()
         return self._skip_existing
+
+    @property
+    def unnamed_saves(self) -> List[Tuple[str, str]]:
+        """
+        Return the saved artifacts of this load that name no Python version, as a copy.
+
+        Returns:
+            List[Tuple[str, str]]: (kind, key) of each, for the load report (#625).
+        """
+        self.check_cleaned()
+        return list(self._unnamed_saves)
 
     def describe(self) -> Dict[str, Any]:
         """

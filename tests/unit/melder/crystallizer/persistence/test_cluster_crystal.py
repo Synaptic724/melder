@@ -26,8 +26,8 @@ def test_dispatch_describe_and_detachment():
     Purpose:
         Verify record() routes cluster twins and describe() detaches.
     Contract:
-        The twin lands in its level map (cluster_count), journals kind
-        "cluster", and mutating described lists never touches the twin.
+        The twin lands in its level map (cluster_count), a capture holds it
+        under "cluster", and mutating described lists never touches the twin.
     Returns:
         None.
     Raises:
@@ -47,17 +47,16 @@ def test_dispatch_describe_and_detachment():
     assert fresh["shared_spells"] == [
         {"owner_conduit_id": "conduit-a", "index_id": "idx-1"}
     ]
-    _payloads, entries, _rng = profile.capture_segment_since(0)
-    assert entries == [(1, "cluster", "cl-1")]
+    assert profile.capture_whole() == {"cluster": {"cl-1": fresh}}
 
 
-def test_replace_on_emit_and_removal_tombstone():
+def test_replace_on_emit_and_removal() -> None:
     """
     Purpose:
         Verify snapshot replacement and eviction semantics.
     Contract:
         Re-emitting a cluster_id displaces + cleans the old snapshot;
-        remove_cluster_crystal evicts + journals the tombstone and
+        remove_cluster_crystal evicts, so no capture holds it any more, and
         tolerates unrecorded ids.
     Returns:
         None.
@@ -73,13 +72,7 @@ def test_replace_on_emit_and_removal_tombstone():
     profile.remove_cluster_crystal("cl-1")
     profile.remove_cluster_crystal("ghost-cl")
     assert profile.describe()["cluster_count"] == 0
-    payloads, _entries, _rng = profile.capture_segment_since(0)
-    assert payloads["cluster_removed"]["cl-1"] == {
-        "cluster_id": "cl-1", "removed": True,
-    }
-    assert payloads["cluster_removed"]["ghost-cl"] == {
-        "cluster_id": "ghost-cl", "removed": True,
-    }
+    assert profile.capture_whole() == {}
 
 
 def test_frame_sweep_takes_the_frames_clusters():

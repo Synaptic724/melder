@@ -8,6 +8,9 @@ Identity is the pivot the whole plane turns on. Sessions are keyed per identity,
 which is what allows a holder to re-enter its own span (a join) instead of
 deadlocking against itself, and what lets blocking evidence name a real culprit
 rather than a bare thread id.
+
+AN IDENTITY IS ONE ACTOR ON ONE THREAD. Two threads never share one; see
+`Identity`'s contract for the model and why the claim table depends on it.
 """
 
 from typing import Optional
@@ -32,10 +35,21 @@ class Identity(Cleanable):
           `label` is presentation and is deliberately excluded, so two
           references to the same claimant compare equal even when one was
           constructed with a friendlier label.
-        - `thread_ident` is CARRIED, NOT COMPARED. A span may legitimately
-          be entered from more than one thread (an enrolled worker cohort),
-          so thread identity is diagnostic evidence rather than part of the
-          identity itself.
+        - ONE ACTOR, ONE THREAD. An identity names one actor, and an actor
+          works on one thread: two threads never share an identity (the
+          owner's model, 2026-12-19, and the plane's design of 2026-07-31 -
+          per-identity root sessions, same-thread joins; "the plane
+          organises threads, it does not unify transactions"). A second call
+          by the same identity on its own thread JOINS its open session;
+          work on another thread is another actor with its own identity.
+          The claim table depends on this: when a session ends, every claim
+          its identity holds is released (`ClaimTable.release_holder`).
+        - `thread_ident` is CARRIED, NOT COMPARED. Equality is the
+          `(kind, identity_id)` pair alone; the thread is diagnostic
+          evidence, recorded so blocking evidence can say where a holder
+          runs. (Until 0.2.8340 this bullet said a span may be entered from
+          more than one thread, an enrolled worker cohort; the plane never
+          had a cohort, and the model above replaces that line.)
 
     Lifecycle / Cleanup:
         `Cleanable`, and CALLER-OWNED. This is the one type here the plane

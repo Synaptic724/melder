@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_loader_system/restore_engine.py",
- "source_sha256": "1fad2f0a1998a02c5f41ba5fbc9e0c5c77565b43915afe506212276ed194d3d1",
+ "source_sha256": "7cf903a9cd8154958b67220dedf639f2af05f8696d44cc156aaa24efa347d2a7",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_loader_system.restore_engine": {
@@ -29,7 +29,7 @@
    "label": "RestoreReport",
    "kind": "class",
    "file": "src/melder/crystallizer/crystal_loader_system/restore_engine.py",
-   "lineno": 29,
+   "lineno": 41,
    "bases": [
     "Cleanable"
    ],
@@ -38,28 +38,31 @@
     "add_shortfall",
     "cleanup",
     "describe",
+    "host_findings",
     "map_identity",
     "mark_complete",
     "mark_failed",
     "record_binding_change",
     "record_built",
+    "set_host_findings",
     "set_plan_summary",
     "set_preflight",
     "translate"
    ],
    "shape": {
-    "method_count": 11,
+    "method_count": 13,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "7f64fd01fc60462778568b5739dfea88bb24185cb3a6602a46ec945cb49d569c",
+   "span_sha256": "6e0b9f399e1ea002c59655cb53f6f08d86bf1fab06c7deae88bd9b6c8abc5324",
    "include": true,
    "role": "Detached outcome record for one restore run, built to be judged honestly rather than trusted.",
    "responsibilities": [
     "carry built counts by kind",
     "carry named shortfalls for everything unreplayable",
     "carry structural identity translations and changed spell_id translations (a replayed bind whose target's code moved since the record) in one locked report map",
-    "carry binding changes by custody key - the recorded and live binding hashes of each binding the receiving Book rebuilt differently - as information, never a shortfall (record 4.3.0)"
+    "carry binding changes by custody key - the recorded and live binding hashes of each binding the receiving Book rebuilt differently - as information, never a shortfall (record 4.3.0)",
+    "keeps the rows of the look at the live world, which the loader hands on under admission.host (set_host_findings, host_findings, 0.2.8359)"
    ],
    "owns_state": [
     "_lock",
@@ -77,14 +80,14 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "7f64fd01fc60462778568b5739dfea88bb24185cb3a6602a46ec945cb49d569c"
+   "semantics_authored_against": "6e0b9f399e1ea002c59655cb53f6f08d86bf1fab06c7deae88bd9b6c8abc5324"
   },
   "melder.crystallizer.crystal_loader_system.restore_engine.RestoreEngine": {
    "id": "melder.crystallizer.crystal_loader_system.restore_engine.RestoreEngine",
    "label": "RestoreEngine",
    "kind": "class",
    "file": "src/melder/crystallizer/crystal_loader_system/restore_engine.py",
-   "lineno": 436,
+   "lineno": 489,
    "bases": [
     "Cleanable"
    ],
@@ -94,38 +97,55 @@
     "restore"
    ],
    "shape": {
-    "method_count": 51,
+    "method_count": 73,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "70ee69e689b59edcb30268a37b82f015b23afc5f19ad15b21aa7f26ab42a9b4f",
-   "role": "Single-use all-or-nothing world restorer: folds a checkpoint chain and replays it through PUBLIC runtime verbs.",
+   "span_sha256": "666850210c311a05c6b213c05d98d78d93a9c477d8b9d77decc5e4ee36aa0a16",
+   "role": "Single-use world restorer: folds a checkpoint chain, preflights it and replays it through the runtime's verbs; a failed replay cleans the units it recorded, newest first.",
    "responsibilities": [
-    "fold: oldest-first later-wins with tombstones and custody routing; journal-without-payload is an honesty shortfall",
-    "canonical stage order: aether -> crystallizer policy (report) -> MR reload -> nexus -> frames -> books/binds/conjure/staged/selections -> links -> clusters -> contracts",
-    "configuration rebuilds ride the reload verbs (recorded truth, never defaults)",
+    "fold: oldest-first later-wins with tombstones and custody routing; a whole checkpoint is one window without tombstones; journal-without-payload, possible only in parts of older versions, is an honesty shortfall (0.2.8356)",
+    "replays aether -> crystallizer policy (report) -> MR reload -> nexus -> frames -> books/binds/conjure/staged/selections -> links -> clusters -> contracts; with a scheduler the stages after MR run as dependency levels (nexus and frames share the first)",
+    "configuration rebuilds go through the recorded-payload reload verbs; rejected, missing or backfilled keys are filed as shortfalls",
     "M3: rebuilds recorded synthetic modules (register->publish->execute) before hydration",
     "forwards ordered disposal for active/staged binds; translated actual IDs drive anchors, exact selections, and contract grants",
-    "fresh structural identities and changed Spell IDs are reported; failure tears down in reverse order",
-    "forwards recorded resolution capability through active and staged binding with legacy True defaults",
+    "reports fresh structural identities, changed spell ids and changed binding hashes; a failed run takes back what it built, newest first, the frames that it created included, and switches Nexus and MutationResearch off again with the settings and research that they held; the settings given to an Aether without any stay (0.2.8359, GitHub #517)",
+    "forwards the recorded resolution capability through active and staged binding, True when a payload has none",
     "folds surviving named carriers before expanding and validating supporting ancestry",
     "selects each Book root explicitly and replays parent-ordered lessers in the shared per-Book unit",
-    "deactivates an already-active live Nexus (as it does MutationResearch) before activating the reloaded Nexus configuration",
+    "refuses, once the record is folded and before the first stage, a load that brings something that is there already (_refuse_collisions over LoadCollisions; an active Nexus or MutationResearch among it, so no stage changes an active one) (0.2.8359, GitHub #499)",
     "stage 1 installs the recorded spell-id regime, files a shortfall when a fixed live regime differs, and refuses a record binding one spell id in two frames under process-wide ids",
     "stage 6 keys bind order, member-index lookup and recorded-to-live spell translation per Book",
     "hydrates each crystal's spellframe before the active and staged binds (_hydrate_spellframe): imports the recorded Protocol for a contract, passes the recorded name for a category, and on an import failure binds the name as a category and files a spell_crystal shortfall naming the Protocol and the spell (0.2.8222)",
-    "replays a managed spell's recorded options through the active and staged binds (record 4.2.0, SpellCrystal.managed_bind_options), so it rebinds with its own options and spell id (0.2.8242)",
-    "final CLEANED and legacy cleaned journal names skip Nexus and MutationResearch reconstruction with the original shortfalls; raw later-wins fold and record-major admission are unchanged"
+    "replays a managed spell's recorded options through the active and staged binds (SpellCrystal.managed_bind_options), so it rebinds with its own options and spell id (0.2.8242)",
+    "a recorded Nexus or MutationResearch state of CLEANED (or legacy cleaned) skips that rebuild with a shortfall; disabled rebuilds it and then deactivates it",
+    "reports rather than replays: spellbook hooks, non-hydratable targets, cluster leader election and shared entries, contract index subscriptions",
+    "sets the one-way link policies as the last step of a load (_apply_held_policies, 0.2.8387, GitHub #575)",
+    "links two conduits that have a saved loan and no link (_link_for_saved_loans, 0.2.8388, GitHub #579)",
+    "binds one version of each file class and names the others (_settle_file_versions, 0.2.8420, GitHub #621)"
    ],
    "owns_state": [
-    "folded stores",
-    "built_stack",
-    "report"
+    "_report",
+    "_built_stack",
+    "_chain",
+    "_frames",
+    "_books",
+    "_conduits",
+    "_indexes",
+    "_contracts",
+    "_clusters",
+    "_custody_active",
+    "_custody_inactive",
+    "_spell_translation",
+    "_live_books",
+    "_live_conduits",
+    "_build_lock"
    ],
    "phases": [
-    "runtime"
+    "runtime",
+    "cleanup"
    ],
-   "semantics_authored_against": "6a24fbc60557be28ebdbeb6e189b3deef113abd814145b527f10953abacf8bcd"
+   "semantics_authored_against": "666850210c311a05c6b213c05d98d78d93a9c477d8b9d77decc5e4ee36aa0a16"
   }
  },
  "edges_out": [
@@ -163,7 +183,7 @@
   },
   {
    "from": "melder.crystallizer.crystal_loader_system.restore_engine.RestoreEngine",
-   "to_label": "Lock",
+   "to_label": "RLock",
    "relation": "creates",
    "confidence": "candidate"
   },
@@ -238,41 +258,65 @@
    "to_label": "SyntheticModule",
    "relation": "creates",
    "confidence": "candidate"
+  },
+  {
+   "from": "melder.crystallizer.crystal_loader_system.restore_engine.RestoreEngine",
+   "to_label": "BorrowAllWay",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.crystallizer.crystal_loader_system.restore_engine.RestoreEngine",
+   "to_label": "Permissions",
+   "relation": "creates",
+   "confidence": "candidate"
   }
  ],
  "published_aliases": [],
  "imports": {
+  "functools": "functools",
   "importlib": "importlib",
   "sys": "sys",
   "threading": "threading",
   "Path": "pathlib.Path",
   "Any": "typing.Any",
+  "Callable": "typing.Callable",
+  "ClassVar": "typing.ClassVar",
   "Dict": "typing.Dict",
   "List": "typing.List",
   "Optional": "typing.Optional",
   "Set": "typing.Set",
   "Tuple": "typing.Tuple",
+  "Union": "typing.Union",
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "cast": "typing.cast",
+  "BorrowAllWay": "melder.aether.conduit.conduit_ward.contract.borrow_all_way.BorrowAllWay",
+  "LendingRule": "melder.aether.conduit.conduit_ward.permissions.lending_rule.LendingRule",
+  "Permissions": "melder.aether.conduit.conduit_ward.permissions.permissions.Permissions",
+  "Policies": "melder.aether.conduit.conduit_ward.policies.policies.Policies",
   "ConduitHierarchy": "melder.crystallizer.crystal_analysis.conduit_hierarchy.ConduitHierarchy",
   "SpellCrystal": "melder.crystallizer.crystals.spell_crystal.SpellCrystal",
   "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
   "PhaseExecutionError": "melder.utilities.custom_exceptions.phase_execution_error.PhaseExecutionError",
   "PhaseTimeoutError": "melder.utilities.custom_exceptions.phase_timeout_error.PhaseTimeoutError",
+  "AethericFrame": "melder.aether.aetheric_frame.aetheric_frame.AethericFrame",
+  "AethericFrameConfiguration": "melder.aether.aetheric_frame.aetheric_frame_configuration.AethericFrameConfiguration",
   "Conduit": "melder.aether.conduit.conduit.Conduit",
   "Spell": "melder.aether.spellbook.spell.Spell",
   "Spellbook": "melder.aether.spellbook.spellbook.Spellbook",
-  "PhaseScheduler": "melder.utilities.synchronization.phase_scheduler.PhaseScheduler",
-  "DirectedAcyclicWorkGraph": "melder.aether.spellbook.spell_compiler.dag.directed_acyclic_work_graph.DirectedAcyclicWorkGraph",
-  "PersistenceAnalyzer": "melder.crystallizer.crystal_analysis.preflight.persistence_analyzer.PersistenceAnalyzer",
-  "Aether": "melder.aether.aether.Aether",
-  "AetherConfiguration": "melder.aether.aether_configuration.AetherConfiguration",
+  "SyntheticModule": "melder.crystallizer.synthetic_module.SyntheticModule",
   "MutationResearchConfiguration": "melder.mutation_research.mutation_configuration.MutationResearchConfiguration",
+  "MutationResearch": "melder.mutation_research.mutation_research.MutationResearch",
   "NexusConfiguration": "melder.nexus.configuration.nexus_configuration.NexusConfiguration",
   "Nexus": "melder.nexus.nexus.Nexus",
-  "AethericFrameConfiguration": "melder.aether.aetheric_frame.aetheric_frame_configuration.AethericFrameConfiguration",
+  "PhaseScheduler": "melder.utilities.synchronization.phase_scheduler.PhaseScheduler",
+  "Aether": "melder.aether.aether.Aether",
+  "LoadCollisions": "melder.crystallizer.crystal_loader_system.load_collisions.LoadCollisions",
+  "DirectedAcyclicWorkGraph": "melder.aether.spellbook.spell_compiler.dag.directed_acyclic_work_graph.DirectedAcyclicWorkGraph",
+  "PersistenceAnalyzer": "melder.crystallizer.crystal_analysis.preflight.persistence_analyzer.PersistenceAnalyzer",
+  "AetherConfiguration": "melder.aether.aether_configuration.AetherConfiguration",
   "SpellbookConfiguration": "melder.aether.spellbook.configuration.spellbook_configuration.SpellbookConfiguration",
-  "SyntheticModule": "melder.crystallizer.synthetic_module.SyntheticModule",
+  "Bind": "melder.aether.spellbook.bind.bind.Bind",
   "rebuild_absent_user_modules": "melder.crystallizer.crystal_loader_system.user_world_rebuild.rebuild_absent_user_modules",
   "SystemState": "melder.aether.spellbook.configuration.system_state.SystemState"
  },

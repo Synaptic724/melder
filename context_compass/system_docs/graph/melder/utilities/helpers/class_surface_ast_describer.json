@@ -46,7 +46,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "2724019094c6189d0fbd10bfd0d5135094225fec007e0fae5687630489c2c793"
+   "semantics_authored_against": "2b31ac1853ab925e30c91d0edc3c05e98dd2acdc6f8093e825f83587f5ad85ff"
   },
   "melder.utilities.helpers.class_surface_ast_describer.ClassMemberDescription": {
    "id": "melder.utilities.helpers.class_surface_ast_describer.ClassMemberDescription",
@@ -125,13 +125,14 @@
    "span_sha256": "f56fa850a15a413c231ab5cdeb94a82bb67b7ee7fdad0baa72541456ce2a7d8e",
    "role": "Helper for extracting structural class-surface descriptions via AST.",
    "responsibilities": [
-    "describes class surfaces structurally for tooling/AI use"
+    "static methods only: parses the target object's class source with ast and returns its methods, properties, signatures and docstrings",
+    "takes each class's access level and purpose from the generated agent-documentation asset, falling back to the AGENT_ACCESS and AGENT_PURPOSE docstring markers",
+    "refuses the surface of a class marked private and raises ValueError for a class with no access level"
    ],
    "phases": [
-    "validation",
     "runtime"
    ],
-   "semantics_authored_against": "a640cb31cbbcf30b2dcbdb8b9d7ad5fdc66994bf458255b3ca31b3bf646e91da"
+   "semantics_authored_against": "f56fa850a15a413c231ab5cdeb94a82bb67b7ee7fdad0baa72541456ce2a7d8e"
   }
  },
  "edges_out": [],
@@ -175,15 +176,14 @@
  "edges_authored": [
   {
    "from": "melder.utilities.helpers.class_surface_ast_describer.ClassSurfaceAstDescriber",
-   "to": "melder.aether.spellbook.spell_compiler.spell_examiner.inspectors.profiles.class_profile.ClassProfile",
-   "relation": "uses",
-   "why": "ClassSurfaceAstDescriber operates over class-surface/profile-style structural data.",
-   "cardinality": "many_to_one",
+   "to": "melder.nexus.rift.frame_viewer.frame_viewer.FrameViewer",
+   "relation": "used_by",
+   "cardinality": "one_to_many",
    "phase": [
-    "validation",
     "runtime"
    ],
-   "strength": "borrowed"
+   "strength": "borrowed",
+   "why": "FrameViewer's class-surface, method-name, agent-purpose and onboarding methods call the describer's static methods."
   }
  ]
 }

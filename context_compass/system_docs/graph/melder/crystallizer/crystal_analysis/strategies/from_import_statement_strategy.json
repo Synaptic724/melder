@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_analysis/strategies/from_import_statement_strategy.py",
- "source_sha256": "447ba6f07d2190477f93467c5ef32743d9c053b891b339a945f454c4c472d23a",
+ "source_sha256": "8b4ecf3842b019d2123e6e5573e393c98ea421bf888b488d62230fa20b4b32e1",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_analysis.strategies.from_import_statement_strategy": {
@@ -12,18 +12,20 @@
    "lineno": 1,
    "role": "Resolves from-imports (relative via package context), probes member submodules, keeps the member map.",
    "responsibilities": [
-    "implemented S1 (decomposition epic); see crystal_analysis component docs"
+    "records one raw ('from', level, module, names) event per node, which CrystalAnalyzer's memo replays",
+    "probes base.member with ModuleFinder, which loads nothing; a failed probe adds no submodule (0.2.8366, GitHub #537)"
    ],
    "phases": [
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   },
   "melder.crystallizer.crystal_analysis.strategies.from_import_statement_strategy.FromImportStatementStrategy": {
    "id": "melder.crystallizer.crystal_analysis.strategies.from_import_statement_strategy.FromImportStatementStrategy",
    "label": "FromImportStatementStrategy",
    "kind": "class",
    "file": "src/melder/crystallizer/crystal_analysis/strategies/from_import_statement_strategy.py",
-   "lineno": 26,
+   "lineno": 28,
    "bases": [
     "CrystalFactStrategy"
    ],
@@ -37,7 +39,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "567f3a27576f0670e3888cb549f89be47cce1c1d16ec07ba7c33eb7c5f001d7d",
+   "span_sha256": "84a251d571bb8d52bd3c85bc17d0041f236e07788f7191c3e550aa209991f4d5",
    "include": true,
    "role": "Fact pass contributing from-import bases, probed submodule members, and the from-import diagnostics map.",
    "responsibilities": [
@@ -48,7 +50,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "567f3a27576f0670e3888cb549f89be47cce1c1d16ec07ba7c33eb7c5f001d7d"
+   "semantics_authored_against": "84a251d571bb8d52bd3c85bc17d0041f236e07788f7191c3e550aa209991f4d5"
   }
  },
  "edges_out": [
@@ -66,6 +68,7 @@
   "importlib": "importlib",
   "List": "typing.List",
   "Optional": "typing.Optional",
+  "ModuleFinder": "melder.crystallizer.crystal_analysis.module_finder.ModuleFinder",
   "CrystalFactStrategy": "melder.crystallizer.crystal_analysis.strategies.base_strategy.CrystalFactStrategy",
   "FactContext": "melder.crystallizer.crystal_analysis.strategies.base_strategy.FactContext"
  },
@@ -73,5 +76,17 @@
   "module": "melder.crystallizer.crystal_analysis.strategies.from_import_statement_strategy",
   "class": "melder.crystallizer.crystal_analysis.strategies.from_import_statement_strategy.FromImportStatementStrategy",
   "label": "FromImportStatementStrategy"
- }
+ },
+ "edges_authored": [
+  {
+   "from": "melder.crystallizer.crystal_analysis.strategies.from_import_statement_strategy.FromImportStatementStrategy",
+   "to": "melder.crystallizer.crystal_analysis.module_finder.ModuleFinder",
+   "relation": "uses",
+   "why": "The member probe asks whether base.member is a module of its own without loading base (0.2.8366).",
+   "cardinality": "many_to_one",
+   "phase": [
+    "runtime"
+   ]
+  }
+ ]
 }

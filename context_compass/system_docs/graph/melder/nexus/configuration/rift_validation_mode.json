@@ -37,9 +37,10 @@
     "trivial": false
    },
    "span_sha256": "ab75adfbe61f5e371509b22ec727129a69f9c0c696abe7b8b1524a81449960ea",
-   "role": "Validation posture enum for Rift execution.",
+   "role": "Validation posture enum (strict, relaxed, unsafe) carried by NexusConfiguration and RiftConfiguration.",
    "responsibilities": [
-    "labels strict, relaxed, and unsafe Rift validation modes"
+    "labels strict, relaxed, and unsafe Rift validation modes",
+    "Nexus copies NexusConfiguration.default_validation_mode onto a new RiftConfiguration; no code in src/melder acts on the mode, so it changes no behaviour"
    ],
    "owns_state": [
     "strict",
@@ -49,7 +50,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "1a0c2174d0813b982c2ecce2e7930f4ac6c755ff9b7c4d3a13afb5cf7add0c8c"
+   "semantics_authored_against": "ab75adfbe61f5e371509b22ec727129a69f9c0c696abe7b8b1524a81449960ea"
   }
  },
  "edges_out": [],

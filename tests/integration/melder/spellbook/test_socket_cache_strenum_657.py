@@ -5,7 +5,6 @@ from pathlib import Path
 import pytest
 
 from melder.aether.aether import Aether
-from melder.aether.aetheric_frame.aetheric_frame_configuration import AethericFrameConfiguration
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.spellbook.spellbook import Spellbook
 from melder.aether.spellbook.spellbook_creation_system import SpellbookCreationSystem
@@ -54,7 +53,7 @@ def test_cached_unresolved_socket_keeps_its_numeric_plan_contract(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A cache-hit world keeps the unresolved refusal and supplied-value behavior."""
-    monkeypatch.setattr(AethericFrameConfiguration, "resolve_system_cache_root_path", lambda self: tmp_path)
+    monkeypatch.setenv("MELDER_HOME", str(tmp_path))
     try:
         book, conduit = _conjure_world()
         with pytest.raises(UnresolvedInputError):

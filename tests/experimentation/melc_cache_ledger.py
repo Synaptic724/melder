@@ -2,7 +2,7 @@
 melc cache ledger: what each cached creation plan does per creation, and what a codegen style could remove.
 
 WHY THIS EXISTS
-    Proof before design. A creation cache (`__conjure_cache__/<frame>/<conduit>.meldercache`) holds one
+    Proof before design. A creation cache (`<frame>__<conduit>.meldercache` in Melder's cache folder) holds one
     marshal bundle per conduit; each spell payload carries the family manifest, and for the generalized and
     many_only families the `no_overrides.steps_rows` the normal plan is re-emitted from at hydration. Those rows
     say what the emitted body does on every creation of that root: which sites are shared reads (singletons,
@@ -26,7 +26,7 @@ PRICES (VM, CPython 3.14t with the GIL disabled, directional; calibrated on the 
     MELC_NS_PLAN           the plan frame itself                                      25
 
 RUN
-    python tests/experimentation/melc_cache_ledger.py <cache root, or a directory holding __conjure_cache__>
+    python tests/experimentation/melc_cache_ledger.py <the folder that holds the bundles, at any depth>
 """
 
 import marshal
@@ -135,10 +135,9 @@ class RootLedger:
 
 
 def load_bundles(root: pathlib.Path) -> List[Tuple[pathlib.Path, Dict[str, Any]]]:
-    """Decode every `.meldercache` bundle under a conjure cache root; unreadable files are reported, not fatal."""
-    conjure = root / "__conjure_cache__" if (root / "__conjure_cache__").is_dir() else root
+    """Decode every `.meldercache` bundle of a build plan under a folder; unreadable files are reported, not fatal."""
     bundles: List[Tuple[pathlib.Path, Dict[str, Any]]] = []
-    for path in sorted(conjure.glob("*/*.meldercache")):
+    for path in sorted(root.rglob("*__*.meldercache")):
         try:
             bundles.append((path, marshal.loads(path.read_bytes())))
         except (ValueError, EOFError, TypeError) as exc:

@@ -1,6 +1,6 @@
 import threading
 from types import TracebackType
-from typing import TYPE_CHECKING, Optional, Set, Dict, Tuple, Type, ClassVar, Any
+from typing import TYPE_CHECKING, List, Optional, Set, Dict, Tuple, Type, ClassVar, Any
 
 from melder.utilities.helpers.ulid_factory import new_ulid
 
@@ -18,6 +18,7 @@ from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_system_state
 from melder.aether.aetheric_frame.dev_ops.dev_ops_manager import DevOpsManager
 from melder.aether.conduit.conduit_state.conduit_state import ConduitState
 from melder.aether.spellbook.configuration.system_state import SystemState
+from melder.utilities.synchronization.running_checks import RunningChecks
 if TYPE_CHECKING:
     from melder.aether.conduit.conduit import Conduit
     from melder.aether.spellbook.bind.spell_index import SpellIndex
@@ -47,6 +48,8 @@ class AethericFrame(Cleanable):
         transaction mirror for reporting and future strategy resolution.
       - Owns one `ConduitCloud` over the frame-local conduit registries.
       - Owns `SpellSystemStates` and `DevOpsManager` for this frame.
+      - Owns one `RunningChecks`, the count of the checks that are running in this frame. A spell's cleanup waits there
+        before it takes the spell apart (0.2.8351, GitHub #391).
       - Owns one narrow frame-level AR posture object distinct from the richer
         shared Spellbook configuration object.
       - Detaches itself from `Aether` only after frame-owned cleanup completes.
@@ -118,6 +121,7 @@ class AethericFrame(Cleanable):
         "_spell_id_registry",
         "_owns_spell_id_registry",
         "_lookup_container",
+        "_running_checks",
         "_conduit_cloud",
         "_devops_information_registry",
         "_spell_system_states",
@@ -195,6 +199,11 @@ class AethericFrame(Cleanable):
         # claim/release never take the frame RLock.
         #   (frame_key, bind_key) -> active spell_id
         self._lookup_container: LookupContainer = LookupContainer()
+
+        # The checks that are running in this frame, whichever Book they are about. Whoever reads spells out of a copy
+        # registers here, and `Spellbook._wait_for_running_checks` waits here before a spell is taken apart (0.2.8351,
+        # GitHub #391). Owns its own lock, so neither takes the frame RLock.
+        self._running_checks: RunningChecks = RunningChecks()
 
         # Frame-local topology and transaction registry used by DevOps-facing
         # reporting and future transaction resolution.
@@ -296,11 +305,69 @@ class AethericFrame(Cleanable):
 
 
 
+    def _roots_borrowers_first(self) -> List[Conduit]:
+        """
+        Return the frame's roots in the order in which they have to end.
+
+        Purpose:
+            A borrower's objects may use what its lender built. So they are closed while that is still open
+            (GitHub #403). In the order of conjuring, a lender often came first.
+
+        Contract:
+            - Whoever borrows stands before whoever lends to it, also over several links. Otherwise, the order of
+              conjuring stays.
+            - In a ring of roots that borrow from each other, one has to end after its lender. Each of them still ends
+              once, and closes what it holds.
+            - Best-effort, like the teardown that it serves: a root whose links can't be read, because it's ending on
+              another thread, is logged and counts as one that lends nothing.
+
+        Returns:
+            List[Conduit]: Every root of the frame, once.
+
+        Threading:
+            Runs inside `cleanup()`, under the frame's lock. Takes one ward's lock at a time.
+        """
+        ordered: List[Conduit] = []
+        seen: Set[int] = set()
+        for root in list(self._conduits.values()):
+            pending: List[Tuple[Conduit, bool]] = [(root, False)]
+            while pending:
+                conduit, borrowers_are_in = pending.pop()
+                if borrowers_are_in:
+                    ordered.append(conduit)
+                    continue
+                if id(conduit) in seen:
+                    continue
+                seen.add(id(conduit))
+                pending.append((conduit, True))
+                try:
+                    borrowers = conduit._conduit_ward._get_borrowing_conduits()
+                except Exception:
+                    self._log_teardown_error("Error reading who borrows from a conduit during frame teardown")
+                    continue
+                pending.extend((borrower, False) for borrower in reversed(borrowers))
+        return ordered
+
+    def _log_teardown_error(self, message: str) -> None:
+        """
+        Log the error that is being handled, and let the teardown go on.
+
+        Args:
+            message: What the frame was doing.
+
+        Returns:
+            None.
+        """
+        if self._aether._logger is not None:
+            self._aether._logger.error(message, "_cleanup_data_structures", exc_info=True)
+
     def _cleanup_data_structures(self) -> None:
         """
         Clean up all frame-owned registries and child services.
 
         Contract:
+        - Ends a borrower before its lender (`_roots_borrowers_first`), so what a
+          borrower built is closed while the things it uses are still open.
         - Cleans child conduits before clearing conduit registries. A conduit whose
           teardown raises (disposal failures are raised only after its teardown
           finishes) is logged through the Aether logger and the frame keeps going.
@@ -310,6 +377,8 @@ class AethericFrame(Cleanable):
         - Cleans its `SpellIdRegistry` when the frame owns it (per-frame spell
           ids), after its conduits - their Books release their ids as they are
           torn down; a shared registry, the Aether's, is only dropped.
+        - Cleans the count of running checks after its conduits, whose teardown
+          still lets the melds inside them finish their checks.
         - Cleans conduit cloud, spell-system-state, and DevOps services when
           present. The cloud raises its clusters' team-store disposal failures
           after it finished (0.2.8237); frame teardown logs them through the
@@ -320,7 +389,7 @@ class AethericFrame(Cleanable):
         """
         # Conduits
         if self._conduits is not None:
-            for conduit in list(self._conduits.values()):
+            for conduit in self._roots_borrowers_first():
                 try:
                     conduit.permanent_cleanup()
                 except Exception:
@@ -328,12 +397,7 @@ class AethericFrame(Cleanable):
                     # and keep going (DevOps surfaces can record incidents from the
                     # log). A conduit raises its disposal failures only after its
                     # own teardown finished.
-                    if self._aether._logger is not None:
-                        self._aether._logger.error(
-                            "Error cleaning conduit during frame teardown",
-                            "_cleanup_data_structures",
-                            exc_info=True,
-                        )
+                    self._log_teardown_error("Error cleaning conduit during frame teardown")
             self._conduits.clear()
 
         if self._conduit_ids_by_name is not None:
@@ -354,12 +418,7 @@ class AethericFrame(Cleanable):
             try:
                 self._conduit_cloud.cleanup()
             except Exception:
-                if self._aether._logger is not None:
-                    self._aether._logger.error(
-                        "Error cleaning the conduit cloud during frame teardown",
-                        "_cleanup_data_structures",
-                        exc_info=True,
-                    )
+                self._log_teardown_error("Error cleaning the conduit cloud during frame teardown")
 
         # Spell system states registry
         if self._spell_system_states is not None:
@@ -375,6 +434,8 @@ class AethericFrame(Cleanable):
         if self._lookup_container is not None:
             self._lookup_container.cleanup()
 
+        self._running_checks.cleanup()
+
         del self._conduits
         del self._conduit_ids_by_name
         del self._spell_registry
@@ -383,6 +444,7 @@ class AethericFrame(Cleanable):
         del self._conduit_cloud
         del self._devops_information_registry
         del self._lookup_container
+        del self._running_checks
         del self._spell_system_states
         del self._dev_ops_manager
 

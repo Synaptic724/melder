@@ -2,6 +2,8 @@ import gc
 import threading
 import time
 from copy import deepcopy
+from typing import Dict, List
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -521,27 +523,103 @@ def test_concurrent_freeze_unfreeze_and_mutations():
     assert "a" in d
 
 
-def test_concurrent_auto_prune_heavy():
+def test_concurrent_auto_prune_heavy() -> None:
+    """
+    Churn threads insert, drop and count entries under forced GC while the dict auto-prunes, and every thread must
+    finish without an error. A thread that died on "dictionary changed size during iteration" used to show only as a
+    warning (GitHub #209, note 7810393574); its error is now captured and asserted. The threads force fifty full
+    collections, which a large test process on a slow runner takes long over, so each is given up to a minute: long
+    enough for a slow machine, and a hang is still caught (GitHub #618).
+    """
     keep = []
     d = WeakConcurrentDict(auto_prune=True)
     # preload some
     for i in range(10):
         d[f"k{i}"] = _new_dummy(i, keep)
+    errors: List[BaseException] = []
 
-    def churn(idx):
-        for j in range(5):
-            key = f"k{idx}_{j}"
-            d[key] = _new_dummy(idx * 10 + j, keep)
-            # drop reference immediately to allow GC
-            del keep[:]
-            _force_gc()
-            len(d)
+    def churn(idx: int) -> None:
+        """Insert five entries, dropping each reference and forcing GC before counting the dict."""
+        try:
+            for j in range(5):
+                key = f"k{idx}_{j}"
+                d[key] = _new_dummy(idx * 10 + j, keep)
+                # drop reference immediately to allow GC
+                del keep[:]
+                _force_gc()
+                len(d)
+        except BaseException as error:
+            # Captured so the test fails on a thread's error instead of reporting it as a warning.
+            errors.append(error)
 
     threads = [threading.Thread(target=churn, args=(i,)) for i in range(5)]
     for t in threads: t.start()
-    for t in threads: t.join(timeout=5)
+    for t in threads: t.join(timeout=60)
     # Dictionary should remain usable
     len(d)
+    assert errors == []
+    assert not any(t.is_alive() for t in threads)
+
+
+def test_prune_survives_an_entry_removed_while_it_iterates() -> None:
+    """
+    A dead node whose cleanup removes another entry mid-walk - as a weakref callback re-entering the lock can - no
+    longer breaks the prune with "dictionary changed size during iteration" (GitHub #209, note 7810393574; 0.2.8343).
+
+    The dying node is a stub planted in the dict's map: a real collection cannot be timed into the walk.
+    """
+    keep = []
+    d = WeakConcurrentDict(auto_prune=False)
+    d["victim"] = _new_dummy(1, keep)
+    dying = MagicMock()
+    dying.dead = True
+    dying.cleanup.side_effect = lambda: d._dict.pop("victim", None)
+    d._dict["dying"] = dying
+
+    d.prune()
+
+    assert len(d) == 0
+
+
+def test_clear_with_auto_prune_survives_its_own_collect_callbacks() -> None:
+    """
+    clear() on an auto-pruning dict holding live values empties it instead of raising "dictionary changed size during
+    iteration" (GitHub #209). Each node's fire_callbacks() runs this dict's own collect callback, `_on_node_collected`,
+    which removes the node's entry while clear() walks the map.
+    """
+    keep: List[Dummy] = []
+    d: WeakConcurrentDict[str, Dummy] = WeakConcurrentDict(
+        {"a": _new_dummy(1, keep), "b": _new_dummy(2, keep)},
+        auto_prune=True,
+    )
+
+    d.clear()
+
+    assert len(d) == 0
+
+
+def test_batch_update_with_auto_prune_survives_its_own_collect_callbacks() -> None:
+    """
+    batch_update() on an auto-pruning dict holding live values applies the batch instead of raising "dictionary
+    changed size during iteration" while it tears the old nodes down (GitHub #209): each old node's fire_callbacks()
+    runs this dict's own collect callback, `_on_node_collected`, which removes the node's entry mid-walk.
+    """
+    keep: List[Dummy] = []
+    d: WeakConcurrentDict[str, Dummy] = WeakConcurrentDict(
+        {"a": _new_dummy(1, keep), "b": _new_dummy(2, keep)},
+        auto_prune=True,
+    )
+    new_a = _new_dummy(10, keep)
+    new_b = _new_dummy(20, keep)
+
+    def replace_values(values: Dict[str, Dummy]) -> None:
+        """Swap both live values for new ones, so the batch's result differs from what the dict held."""
+        values["a"] = new_a
+        values["b"] = new_b
+
+    d.batch_update(replace_values)
+
+    assert d.to_dict() == {"a": new_a, "b": new_b}
 
 
 def test_concurrent_copy_and_to_dict_snapshot_safety():

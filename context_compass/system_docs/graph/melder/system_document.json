@@ -48,21 +48,24 @@
     "trivial": false
    },
    "span_sha256": "50a9c2a13991eb139aa20746f4edb3e7095308d8b6f4882f8c4d0435ba8ff053",
-   "role": "Packaged hardcopy system document object.",
+   "role": "One packaged system document held in memory, readable whole or in bounded chunks.",
    "responsibilities": [
-    "stores one minified JSON hardcopy string for a system document",
-    "renders both JSON and markdown views for agent-facing queries"
+    "holds the document name and markdown text; the JSON hardcopy string is given to the constructor or built on the first render_json",
+    "renders markdown and JSON whole, and serves line_count, char_count, reader, head, tail and lines through a lazily built IndexedText",
+    "SystemDocumentView builds it through from_markdown; nothing in src/melder calls the JSON constructor",
+    "agent_purpose is accepted and ignored"
    ],
    "owns_state": [
     "_document_name",
     "_document_json",
-    "_document_markdown"
+    "_document_markdown",
+    "_indexed"
    ],
    "phases": [
     "init",
     "runtime"
    ],
-   "semantics_authored_against": "de1668e3324a3ba4a9209f4b314c659c5bed4600d22f36be5240a61fe65f1ba0"
+   "semantics_authored_against": "50a9c2a13991eb139aa20746f4edb3e7095308d8b6f4882f8c4d0435ba8ff053"
   }
  },
  "edges_out": [],
@@ -90,5 +93,18 @@
   "IndexedText": "melder.utilities.ai_native_support_tools.agent_text_reader.IndexedText",
   "TextChunk": "melder.utilities.ai_native_support_tools.agent_text_reader.TextChunk"
  },
- "collapse_candidate": null
+ "collapse_candidate": null,
+ "edges_authored": [
+  {
+   "from": "melder.system_document.StaticSystemDocument",
+   "to": "melder.utilities.ai_native_support_tools.agent_text_reader.IndexedText",
+   "relation": "owns",
+   "cardinality": "one_to_one",
+   "phase": [
+    "runtime"
+   ],
+   "strength": "hard",
+   "why": "The document builds one IndexedText over its markdown on the first bounded read and keeps it."
+  }
+ ]
 }

@@ -57,11 +57,12 @@ class _CandidateStub:
 
 
 class _BookStub:
-    """A spellbook that answers `find_spell_by_spell_id` from a dict."""
+    """A spellbook that answers `find_spell_by_spell_id` from a dict, and holds borrowed copies in its pool."""
 
-    def __init__(self, spells: dict) -> None:
-        """Hold the lookup."""
+    def __init__(self, spells: dict, borrowed: Optional[dict] = None) -> None:
+        """Hold the lookups."""
         self._spells = spells
+        self._spell_id_pool: dict = dict(borrowed or {})
 
     def find_spell_by_spell_id(self, spell_id: str):
         """Return the candidate or None."""
@@ -161,6 +162,20 @@ def test_protocol_frame_and_bare_binding_render_by_name_and_none() -> None:
     assert "RepoB at (spellframe=None, binding_name=None)" in message
     # without Phase-1 requirements the expected type falls back to the parameter name
     assert "expects profile," in message
+
+
+def test_a_borrowed_candidate_is_named_too() -> None:
+    """A candidate that this Book holds only as a borrowed copy renders with its name and address (#581)."""
+    topology = SpellLocalTopology(spell_id="consumer", sockets=[_socket(SocketKind.AMBIGUOUS_INPUT, ("own", "lent"))])
+    book = _BookStub(
+        {"own": _CandidateStub("Circle", "shape", None)},
+        borrowed={"lent": _CandidateStub("Square", "shape", "square")},
+    )
+    issues: List[SpellValidationIssue] = []
+    consumer = _SpellStub(spell_id="c", spell_name="C", topology=topology)
+    AmbiguousProviderStrategy().validate(_context(consumer, book, issues))
+    assert "Square at (spellframe='shape', binding_name='square')" in issues[0].message
+    assert "spell id " not in issues[0].message
 
 
 def test_unknown_candidate_renders_by_id_and_does_not_raise() -> None:

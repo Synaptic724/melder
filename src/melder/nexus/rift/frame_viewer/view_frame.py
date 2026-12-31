@@ -623,6 +623,12 @@ class ViewFrame(Cleanable):
         self._assert_optional_frame_name(frame_name)
         descriptor = self._get_required_frame_descriptor()
         compiled_access_surface = self._get_required_compiled_access_surface()
+        # One reading of the lists, and one copy of each map, so the parts agree with each other.
+        lists = compiled_access_surface.read()
+        conduit_records = descriptor.conduit_records_by_id
+        spell_records = descriptor.spell_records_by_key
+        visible_conduit_ids = set(lists.visible_conduit_ids)
+        visible_spell_keys = set(lists.visible_spell_keys)
         frame_overview = descriptor.frame_overview
         all_frame_payload_fields: tuple[str, ...] = tuple()
         if frame_overview is not None:
@@ -638,27 +644,25 @@ class ViewFrame(Cleanable):
         hidden_conduit_ids = tuple(
             sorted(
                 conduit_id
-                for conduit_id in descriptor.conduit_records_by_id.keys()
-                if conduit_id not in compiled_access_surface.visible_conduit_ids
+                for conduit_id in conduit_records
+                if conduit_id not in visible_conduit_ids
             )
         )
         hidden_spell_source_ids = tuple(
             sorted(
-                self._build_spell_source_id(
-                    descriptor.spell_records_by_key[record_key]
-                )
-                for record_key in descriptor.spell_records_by_key.keys()
-                if record_key not in compiled_access_surface.visible_spell_keys
+                self._build_spell_source_id(spell_record)
+                for record_key, spell_record in spell_records.items()
+                if record_key not in visible_spell_keys
             )
         )
         hidden_conduit_sections_by_id: Dict[str, Tuple[str, ...]] = {}
-        for conduit_id, conduit_record in descriptor.conduit_records_by_id.items():
+        for conduit_id, conduit_record in conduit_records.items():
             all_sections = self._payload_field_names(
                 conduit_record.payload,
                 excluded_fields=("payload_version",),
             )
             visible_sections = tuple(
-                compiled_access_surface.conduit_payload_sections_by_id.get(
+                lists.conduit_payload_sections_by_id.get(
                     conduit_id,
                     tuple(),
                 )
@@ -669,7 +673,7 @@ class ViewFrame(Cleanable):
                 if current_section not in visible_sections
             )
         hidden_spell_sections_by_source_id: Dict[str, Tuple[str, ...]] = {}
-        for record_key, spell_record in descriptor.spell_records_by_key.items():
+        for record_key, spell_record in spell_records.items():
             all_sections = self._payload_field_names(
                 spell_record.payload,
                 excluded_fields=(
@@ -680,7 +684,7 @@ class ViewFrame(Cleanable):
                 ),
             )
             visible_sections = tuple(
-                compiled_access_surface.spell_payload_sections_by_key.get(
+                lists.spell_payload_sections_by_key.get(
                     record_key,
                     tuple(),
                 )
@@ -1227,11 +1231,14 @@ class ViewFrame(Cleanable):
         self._assert_optional_frame_name(frame_name)
         descriptor = self._get_required_frame_descriptor()
         root_conduits: List[FrameLink] = []
+        conduit_records = descriptor.conduit_records_by_id
         for conduit_link in self.list_targets(
                 frame_name=frame_name,
                 source_kind="conduit",
         ):
-            conduit_record = descriptor.conduit_records_by_id[conduit_link.source_id]
+            conduit_record = conduit_records.get(conduit_link.source_id)
+            if conduit_record is None:
+                continue
             if conduit_record.root_conduit_id == conduit_record.conduit_id:
                 root_conduits.append(conduit_link)
         return root_conduits
@@ -1281,6 +1288,7 @@ class ViewFrame(Cleanable):
         self.check_cleaned()
         self._assert_optional_frame_name(frame_name)
         descriptor = self._get_required_frame_descriptor()
+        spell_records = descriptor.spell_records_by_key
         binding_names: List[str] = []
         for spell_link in self.list_targets(
                 frame_name=frame_name,
@@ -1289,10 +1297,10 @@ class ViewFrame(Cleanable):
             record_key = self._get_required_record_key(
                 spell_link.metadata["record_key"]
             )
-            binding_name = descriptor.spell_records_by_key[record_key].binding_name
-            if binding_name is None:
+            spell_record = spell_records.get(record_key)
+            if spell_record is None or spell_record.binding_name is None:
                 continue
-            binding_names.append(binding_name)
+            binding_names.append(spell_record.binding_name)
         return binding_names
 
     def list_visible_spell_names(
@@ -1339,17 +1347,16 @@ class ViewFrame(Cleanable):
         self.check_cleaned()
         self._assert_optional_frame_name(frame_name)
         descriptor = self._get_required_frame_descriptor()
-        return [
-            descriptor.spell_records_by_key[
-                self._get_required_record_key(
-                    spell_link.metadata["record_key"]
-                )
-            ].spell_name
+        spell_records = descriptor.spell_records_by_key
+        record_keys = (
+            self._get_required_record_key(spell_link.metadata["record_key"])
             for spell_link in self.list_targets(
                 frame_name=frame_name,
                 source_kind="spell",
             )
-        ]
+        )
+        # A spell that ends between the listing and the lookup is left out.
+        return [spell_records[key].spell_name for key in record_keys if key in spell_records]
 
     def list_visible_spellframes(
             self,
@@ -1397,6 +1404,7 @@ class ViewFrame(Cleanable):
         self.check_cleaned()
         self._assert_optional_frame_name(frame_name)
         descriptor = self._get_required_frame_descriptor()
+        spell_records = descriptor.spell_records_by_key
         spellframes = []
         seen_spellframes = set()
         for spell_link in self.list_targets(
@@ -1406,9 +1414,10 @@ class ViewFrame(Cleanable):
             record_key = self._get_required_record_key(
                 spell_link.metadata["record_key"]
             )
-            spellframe_name = self._normalize_spellframe_value(
-                descriptor.spell_records_by_key[record_key].spellframe
-            )
+            spell_record = spell_records.get(record_key)
+            if spell_record is None:
+                continue
+            spellframe_name = self._normalize_spellframe_value(spell_record.spellframe)
             if spellframe_name is None or spellframe_name in seen_spellframes:
                 continue
             spellframes.append(spellframe_name)
@@ -1460,17 +1469,16 @@ class ViewFrame(Cleanable):
         self.check_cleaned()
         self._assert_optional_frame_name(frame_name)
         descriptor = self._get_required_frame_descriptor()
-        return [
-            descriptor.spell_records_by_key[
-                self._get_required_record_key(
-                    spell_link.metadata["record_key"]
-                )
-            ].spell_index_id
+        spell_records = descriptor.spell_records_by_key
+        record_keys = (
+            self._get_required_record_key(spell_link.metadata["record_key"])
             for spell_link in self.list_targets(
                 frame_name=frame_name,
                 source_kind="spell",
             )
-        ]
+        )
+        # A spell that ends between the listing and the lookup is left out.
+        return [spell_records[key].spell_index_id for key in record_keys if key in spell_records]
 
     def describe_visible_spell_ownership(
             self,
@@ -1519,6 +1527,7 @@ class ViewFrame(Cleanable):
         self.check_cleaned()
         self._assert_optional_frame_name(frame_name)
         descriptor = self._get_required_frame_descriptor()
+        spell_records = descriptor.spell_records_by_key
         spells_by_conduit_id: Dict[str, List[str]] = {}
         for spell_link in self.list_targets(
                 frame_name=frame_name,
@@ -1527,7 +1536,10 @@ class ViewFrame(Cleanable):
             record_key = self._get_required_record_key(
                 spell_link.metadata["record_key"]
             )
-            owner_conduit_id = descriptor.spell_records_by_key[record_key].owner_conduit_id
+            spell_record = spell_records.get(record_key)
+            if spell_record is None:
+                continue
+            owner_conduit_id = spell_record.owner_conduit_id
             if owner_conduit_id is None:
                 continue
             spells_by_conduit_id.setdefault(owner_conduit_id, []).append(
@@ -1591,7 +1603,9 @@ class ViewFrame(Cleanable):
                 frame_name=frame_name,
                 source_kind="conduit",
         ):
-            conduit_record = descriptor.conduit_records_by_id[conduit_link.source_id]
+            conduit_record = descriptor.find_conduit_record(conduit_link.source_id)
+            if conduit_record is None:
+                continue
             conduit_ids_by_root_id.setdefault(
                 conduit_record.root_conduit_id,
                 [],
@@ -1848,7 +1862,9 @@ class ViewFrame(Cleanable):
                 ),
             }
         if source_kind == "conduit":
-            conduit_record = descriptor.conduit_records_by_id[source_id]
+            conduit_record = descriptor.find_conduit_record(source_id)
+            if conduit_record is None:
+                raise ValueError("Conduit id '{0}' was not found.".format(source_id))
             return {
                 "frame_name": self._get_required_frame_name(),
                 "target_id": frame_link.link_id,
@@ -1863,7 +1879,9 @@ class ViewFrame(Cleanable):
         record_key = self._get_required_record_key(
             frame_link.metadata["record_key"]
         )
-        spell_record = descriptor.spell_records_by_key[record_key]
+        spell_record = descriptor.find_spell_record(record_key)
+        if spell_record is None:
+            raise ValueError("Spell source id '{0}' was not found.".format(source_id))
         return {
             "frame_name": self._get_required_frame_name(),
             "target_id": frame_link.link_id,
@@ -2186,8 +2204,7 @@ class ViewFrame(Cleanable):
         Contract:
             - Uses the bound `FrameDescriptor` and compiled ACL surface only.
             - Preserves Nexus-contract metadata on the emitted links.
-            - Raises when compiled ACL output references missing descriptor
-              records.
+            - A record that ends between the listing and the lookup is left out.
 
         Returns:
             List[FrameLink]: ACL-filtered frame/conduit/spell links.
@@ -2197,7 +2214,9 @@ class ViewFrame(Cleanable):
         frame_name = self._get_required_frame_name()
         links: List[FrameLink] = []
         frame_overview = descriptor.frame_overview
-        if "frame" in compiled_access_surface.allowed_kinds:
+        lists = compiled_access_surface.read()
+        allowed_kinds = compiled_access_surface.read_kinds(lists)
+        if "frame" in allowed_kinds:
             if frame_overview is None:
                 raise ValueError(
                     "FrameDescriptor must expose frame_overview for frame links."
@@ -2223,19 +2242,12 @@ class ViewFrame(Cleanable):
                 )
             )
         conduit_records_by_id = descriptor.conduit_records_by_id
-        conduit_sections_by_id = (
-            compiled_access_surface.conduit_payload_sections_by_id
-        )
-        if "conduit" in compiled_access_surface.allowed_kinds:
-            for conduit_id in sorted(compiled_access_surface.visible_conduit_ids):
-                try:
-                    conduit_record = conduit_records_by_id[conduit_id]
-                except KeyError as exc:
-                    raise ValueError(
-                        "Missing ConduitRecord for compiled conduit id '{0}'.".format(
-                            conduit_id
-                        )
-                    ) from exc
+        conduit_sections_by_id = lists.conduit_payload_sections_by_id
+        if "conduit" in allowed_kinds:
+            for conduit_id in sorted(lists.visible_conduit_ids):
+                conduit_record = conduit_records_by_id.get(conduit_id)
+                if conduit_record is None:
+                    continue
                 links.append(
                     FrameLink.from_view_subject(
                         frame_name=frame_name,
@@ -2256,17 +2268,12 @@ class ViewFrame(Cleanable):
                     )
                 )
         spell_records_by_key = descriptor.spell_records_by_key
-        spell_sections_by_key = compiled_access_surface.spell_payload_sections_by_key
-        if "spell" in compiled_access_surface.allowed_kinds:
-            for record_key in sorted(compiled_access_surface.visible_spell_keys):
-                try:
-                    spell_record = spell_records_by_key[record_key]
-                except KeyError as exc:
-                    raise ValueError(
-                        "Missing SpellRecord for compiled spell key '{0}'.".format(
-                            record_key
-                        )
-                    ) from exc
+        spell_sections_by_key = lists.spell_payload_sections_by_key
+        if "spell" in allowed_kinds:
+            for record_key in sorted(lists.visible_spell_keys):
+                spell_record = spell_records_by_key.get(record_key)
+                if spell_record is None:
+                    continue
                 links.append(
                     FrameLink.from_view_subject(
                         frame_name=frame_name,
@@ -2592,20 +2599,16 @@ class ViewFrame(Cleanable):
             spell records.
         """
         descriptor = self._get_required_frame_descriptor()
-        return [
-            (
-                spell_link,
-                descriptor.spell_records_by_key[
-                    self._get_required_record_key(
-                        spell_link.metadata["record_key"]
-                    )
-                ],
-            )
-            for spell_link in self.list_targets(
+        spell_records = descriptor.spell_records_by_key
+        pairs: List[Tuple[FrameLink, SpellRecord]] = []
+        for spell_link in self.list_targets(
                 frame_name=frame_name,
                 source_kind="spell",
-            )
-        ]
+        ):
+            spell_record = spell_records.get(self._get_required_record_key(spell_link.metadata["record_key"]))
+            if spell_record is not None:
+                pairs.append((spell_link, spell_record))
+        return pairs
 
     @staticmethod
     def _filter_grouped_collisions(

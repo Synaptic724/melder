@@ -6,6 +6,12 @@ from melder.aether.aether import Aether
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_severity import IncidentSeverity
 from melder.aether.aetheric_frame.dev_ops.incident_manager.incident_status import IncidentStatus
+from melder.aether.aetheric_frame.dev_ops.risk_manager.risk_manager import RiskManager
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state import SpellState
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason import (
+    SpellStateChangeReason,
+)
+from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_validity import SpellValidity
 from melder.aether.spellbook.spell_compiler.dag.socket_kind import SocketKind
 from melder.aether.spellbook.spell_compiler.system.spell_system_adjacency_builder import (
     SpellSystemAdjacencyBuilder,
@@ -109,7 +115,10 @@ def test_aether_incident_manager_filters_and_transitions() -> None:
         kind="validation_failed",
         severity=IncidentSeverity.error,
         summary="validation failed",
+        spellbook_id=book._id,
         spell_index_id=spell_index.id,
+        root_cause_code="CODE",
+        root_cause_details="details",
         root_ids=[spell_id],
         details={"ticket": "INC-1"},
     )
@@ -117,6 +126,10 @@ def test_aether_incident_manager_filters_and_transitions() -> None:
         kind="slow_path",
         severity=IncidentSeverity.warning,
         summary="slow path",
+        spellbook_id=book._id,
+        spell_index_id="idx-slow-path",
+        root_cause_code="CODE",
+        root_cause_details="details",
         details={"ticket": "INC-2"},
     )
 
@@ -127,7 +140,8 @@ def test_aether_incident_manager_filters_and_transitions() -> None:
     inc_a.acknowledge()
     assert inc_a in manager.list_incidents(status=IncidentStatus.acknowledged)
 
-    inc_a.resolve()
+    # Melder resolves inc_a: its lineage leaves the Book.
+    manager.on_lineage_settled(book._id, spell_index.id, RiskManager.LINEAGE_SETTLED_REMOVED)
     assert inc_a in manager.list_incidents(status=IncidentStatus.resolved)
     assert inc_a in manager.list_incidents(spell_index_id=spell_index.id)
 
@@ -324,17 +338,17 @@ def test_aether_spell_system_states_local_topology_round_trip() -> None:
         book.cleanup()
 
 
-def test_aether_spell_system_states_consume_dirty_indexes() -> None:
+def test_aether_spell_system_states_registration_leaves_each_lineage_gated() -> None:
     """
     Purpose:
-        Validate dirty lineage consumption clears the queue.
+        Validate binding marks each registered lineage on its own state.
     Contract:
-        - Newly registered lineages appear in the dirty list.
-        - consume_dirty_indexes clears the dirty set.
+        - Each lineage the two binds registered is gated with the structure_changed flag and the
+          register_or_rebind change reason, the mark its next meld reads.
     Returns:
         None.
     Raises:
-        AssertionError: If dirty lineage consumption is incorrect.
+        AssertionError: If a registered lineage does not carry the registration mark.
     """
     frame_name = "frame-dirty"
     book = Spellbook(
@@ -355,9 +369,13 @@ def test_aether_spell_system_states_consume_dirty_indexes() -> None:
     states = aether._get_spell_system_states(frame_name)
     expected_ids = {idx.id for idx in book._spells.keys()}
 
-    dirty = set(states.consume_dirty_indexes())
-    assert expected_ids.issubset(dirty)
-    assert states.consume_dirty_indexes() == []
+    assert len(expected_ids) == 2
+    for index_id in expected_ids:
+        state = states.get_by_index_id(index_id)
+        assert state is not None
+        assert state.validity is SpellValidity.gated
+        assert SpellState.structure_changed in state.flags
+        assert state.change_reason is SpellStateChangeReason.register_or_rebind
 
     book.cleanup()
 

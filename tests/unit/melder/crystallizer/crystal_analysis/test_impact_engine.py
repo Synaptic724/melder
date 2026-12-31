@@ -6,7 +6,27 @@ custody-state flagging, and fingerprint drift over real temp files.
 import hashlib
 from pathlib import Path
 
+import pytest
+
 from melder.crystallizer.crystal_analysis.impact_engine import ImpactEngine
+from melder.crystallizer.crystal_analysis.recorded_path_rule import (
+    RecordedPathRule,
+)
+
+
+@pytest.fixture(autouse=True)
+def program_roots(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """
+    The running program keeps its sources in the test's directory, so drift reads the scratch files.
+
+    Args:
+        monkeypatch: Stands in for the program's configured roots.
+        tmp_path: The test's own directory.
+
+    Returns:
+        None.
+    """
+    monkeypatch.setattr(RecordedPathRule, "of_this_process", classmethod(lambda cls: cls((tmp_path,))))
 
 
 def _sha(text: str) -> str:

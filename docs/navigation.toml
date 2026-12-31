@@ -77,6 +77,12 @@ source = "reference/troubleshooting.md"
 parent = "index"
 
 [[page]]
+id = "reference/storage"
+title = "Where Melder stores things"
+source = "reference/storage.md"
+parent = "index"
+
+[[page]]
 id = "reference/releases"
 title = "Releases & Migration"
 source = "reference/releases.md"

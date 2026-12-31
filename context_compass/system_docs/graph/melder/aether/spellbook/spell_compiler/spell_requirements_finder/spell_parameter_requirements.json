@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/spell_parameter_requirements.py",
- "source_sha256": "bb74bb7ab3332532c49702295b323d8d467f54056c9e05820cbb70ec54d3823e",
+ "source_sha256": "b84837e0f7cd8b41d3e5cf8cdb8310e829ab7721511d6092639013b2e7380f57",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.spell_requirements_finder.spell_parameter_requirements": {
@@ -19,7 +19,7 @@
    "label": "SpellParameterRequirement",
    "kind": "class",
    "file": "src/melder/aether/spellbook/spell_compiler/spell_requirements_finder/spell_parameter_requirements.py",
-   "lineno": 15,
+   "lineno": 20,
    "bases": [
     "Cleanable"
    ],
@@ -36,19 +36,21 @@
     "is_var_keyword",
     "is_var_positional",
     "kind",
+    "meaning",
     "name",
     "position",
     "spellmap_default"
    ],
    "shape": {
-    "method_count": 14,
+    "method_count": 18,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "c70d6d1bcf08716d1fe639b803c2758fe92b6fef9c36bc4fad95c21a98ebc5e1",
+   "span_sha256": "97a05329e1087f934258734ff81256a7c7ac7da630c758b9d605736e3c8f529f",
    "role": "Phase 1 description of one constructor parameter.",
    "responsibilities": [
-    "stores parameter signature shape and DI classification without performing resolution"
+    "stores parameter signature shape and DI classification without performing resolution",
+    "says what it means, for the check of saved plans: what it asks for, what a SpellMap or SpellContract names, and the plain values of an override (meaning, 0.2.8361, GitHub #464)"
    ],
    "owns_state": [
     "_name",
@@ -65,7 +67,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "c70d6d1bcf08716d1fe639b803c2758fe92b6fef9c36bc4fad95c21a98ebc5e1"
+   "semantics_authored_against": "97a05329e1087f934258734ff81256a7c7ac7da630c758b9d605736e3c8f529f"
   }
  },
  "edges_out": [
@@ -94,12 +96,21 @@
  "imports": {
   "inspect": "inspect",
   "threading": "threading",
+  "types": "types",
+  "typing": "typing",
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "Any": "typing.Any",
+  "Dict": "typing.Dict",
+  "List": "typing.List",
   "Optional": "typing.Optional",
   "ClassVar": "typing.ClassVar",
+  "Tuple": "typing.Tuple",
+  "Union": "typing.Union",
+  "CodegenSignature": "melder.aether.spellbook.spell_compiler.shared_assets.codegen_signature.CodegenSignature",
   "ParameterDIShape": "melder.aether.spellbook.spell_compiler.spell_requirements_finder.parameter_di_shape.ParameterDIShape",
   "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
+  "SpellInputUtils": "melder.utilities.helpers.general_helpers.SpellInputUtils",
+  "SpellContract": "melder.aether.conduit.meld.contracts.spell_contract.SpellContract",
   "SpellMap": "melder.aether.conduit.meld.contracts.spell_map.SpellMap"
  },
  "collapse_candidate": null,

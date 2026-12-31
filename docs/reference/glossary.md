@@ -25,8 +25,9 @@ Use these terms to choose the right boundary before choosing an API.
       inherit the active campaign; an unfiltered history query has a different default.
 
    Checkpoint
-      A recorded structural checkpoint identified in ledger creation order. Creating it
-      in memory, sealing it locally, and restoring a world from it are separate operations.
+      The whole recorded world of a profile at one moment, identified in ledger creation
+      order. Creating it in memory, sealing it locally, and restoring a world from it are
+      separate operations.
 
    Composition
       An informational set of pinned spell versions, with identity derived from membership.

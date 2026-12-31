@@ -509,12 +509,7 @@ class SpellSpaceMeld(Meld):
                     binding_name=binding_name,
                 )
                 if cache_key is not None:
-                    if len(input_resolution_cache) >= self._max_resolution_cache_size:
-                        input_resolution_cache.pop(
-                            next(iter(input_resolution_cache)),
-                            None,
-                        )
-                    input_resolution_cache[cache_key] = target_spell.spell_id
+                    self._remember_resolution(cache_key, target_spell.spell_id)
         # Capability is immutable per version; a rejected target can never mint a warm door.
         if not target_spell._resolvable:
             self._raise_non_resolvable_registration(target_spell)
@@ -528,7 +523,7 @@ class SpellSpaceMeld(Meld):
 
         # 3) SpellSystemState / SpellValidity gate + lazy revalidation.
         if self._spellbook._spellbook_validation_required:
-            self._ensure_lineage_resolvable(target_spell)
+            self._ensure_lineage_resolvable(target_spell, override_map)
         if target_spell.resolution_required:
             self._ensure_runtime_resolution_ready(target_spell)
 
@@ -765,12 +760,7 @@ class SpellSpaceMeld(Meld):
                     binding_name=binding_name,
                 )
                 if cache_key is not None:
-                    if len(input_resolution_cache) >= self._max_resolution_cache_size:
-                        input_resolution_cache.pop(
-                            next(iter(input_resolution_cache)),
-                            None,
-                        )
-                    input_resolution_cache[cache_key] = target_spell.spell_id
+                    self._remember_resolution(cache_key, target_spell.spell_id)
 
         if not target_spell._resolvable:
             self._raise_non_resolvable_registration(target_spell)

@@ -42,8 +42,9 @@
    "role": "Phase 5 rooted deep-DAG blueprint for one spell.",
    "responsibilities": [
     "stores the rooted deep DAG and stable execution order for one root spell",
-    "owns the PathRegistry that Phase 8 mints root-relative path ids into (no socket references since S5a/R1)",
-    "hands off rooted structure to system validation, change-control, and later planning phases"
+    "owns the PathRegistry (root-relative path ids with shared prefixes, no socket references) that Phase-8 occurrence analysis mints into",
+    "hands off rooted structure to system validation, change-control, and later planning phases",
+    "carries the requires_spellspace_request flag that Phase 5 copies onto the root spell"
    ],
    "owns_state": [
     "_root_spell_id",
@@ -58,7 +59,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "295d5018f8103f3d5ce11d2274db83172fb5fb031efee602c19df0aea365ed07"
+   "semantics_authored_against": "6dba62b8bd648566709f2c6940859cc2d06bc4d1d2a0d1f8a2217f94501b72fc"
   }
  },
  "edges_out": [

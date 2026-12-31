@@ -1,0 +1,135 @@
+{
+ "schema_version": 1,
+ "source": "src/melder/aether/spellbook/bind/code_walk.py",
+ "source_sha256": "e6dff07be8edde4eb2b503c661821eae1943fd25d93e0a05fdec4d93a1582bda",
+ "generator": "tools/system_documents/python/extract_graph.py",
+ "nodes": {
+  "melder.aether.spellbook.bind.code_walk": {
+   "id": "melder.aether.spellbook.bind.code_walk",
+   "label": "code_walk",
+   "kind": "module",
+   "file": "src/melder/aether/spellbook/bind/code_walk.py",
+   "lineno": 1,
+   "include": true,
+   "role": "Holds how the code digest reads things: once each, and circles by their wiring.",
+   "responsibilities": [
+    "defines CodeWalk and CircleShape"
+   ],
+   "owns_state": [],
+   "phases": [],
+   "semantics_authored_against": ""
+  },
+  "melder.aether.spellbook.bind.code_walk.CircleShape": {
+   "id": "melder.aether.spellbook.bind.code_walk.CircleShape",
+   "label": "CircleShape",
+   "kind": "class",
+   "file": "src/melder/aether/spellbook/bind/code_walk.py",
+   "lineno": 19,
+   "bases": [
+    "Cleanable"
+   ],
+   "markers": [],
+   "public_methods": [
+    "cleanup",
+    "text"
+   ],
+   "shape": {
+    "method_count": 16,
+    "has_bases": true,
+    "trivial": false
+   },
+   "span_sha256": "cdaa3808f4bf52418bd76a3ffc964d347dccb2d00997f5b2c03d081daf6c7b96",
+   "include": true,
+   "role": "Writes a circle of things by what each holds, how many there are and how they hang together.",
+   "responsibilities": [
+    "tells look-alikes apart and takes those that can swap places together, whatever the start or a set's order (0.2.8374, GitHub #554)"
+   ],
+   "owns_state": [],
+   "phases": [],
+   "semantics_authored_against": "cdaa3808f4bf52418bd76a3ffc964d347dccb2d00997f5b2c03d081daf6c7b96"
+  },
+  "melder.aether.spellbook.bind.code_walk.CodeWalk": {
+   "id": "melder.aether.spellbook.bind.code_walk.CodeWalk",
+   "label": "CodeWalk",
+   "kind": "class",
+   "file": "src/melder/aether/spellbook/bind/code_walk.py",
+   "lineno": 496,
+   "bases": [
+    "Cleanable"
+   ],
+   "markers": [],
+   "public_methods": [
+    "ask",
+    "cleanup",
+    "sha_of",
+    "text_of",
+    "wrap"
+   ],
+   "shape": {
+    "method_count": 13,
+    "has_bases": true,
+    "trivial": false
+   },
+   "span_sha256": "04cf6671f626cd1f0697f2555e7bf65913c0551186ca7d52368a99f7a38b8312",
+   "include": true,
+   "role": "Reads each thing of one spell_id once, one after the other, so there is no depth limit for data.",
+   "responsibilities": [
+    "gives each thing a text of its own that whatever leads to it uses; hands a circle to CircleShape; lets go of what it read when the id is there (0.2.8374, GitHub #409, #411)"
+   ],
+   "owns_state": [],
+   "phases": [],
+   "semantics_authored_against": "04cf6671f626cd1f0697f2555e7bf65913c0551186ca7d52368a99f7a38b8312"
+  }
+ },
+ "edges_out": [
+  {
+   "from": "melder.aether.spellbook.bind.code_walk.CircleShape",
+   "to_label": "Cleanable",
+   "relation": "specializes",
+   "to": "melder.utilities.general_base.cleanable.Cleanable"
+  },
+  {
+   "from": "melder.aether.spellbook.bind.code_walk.CodeWalk",
+   "to_label": "Cleanable",
+   "relation": "specializes",
+   "to": "melder.utilities.general_base.cleanable.Cleanable"
+  }
+ ],
+ "edge_candidates": [
+  {
+   "from": "melder.aether.spellbook.bind.code_walk.CircleShape",
+   "to_label": "Counter",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.aether.spellbook.bind.code_walk.CircleShape",
+   "to_label": "RuntimeError",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.aether.spellbook.bind.code_walk.CodeWalk",
+   "to_label": "CircleShape",
+   "relation": "creates",
+   "confidence": "candidate"
+  }
+ ],
+ "published_aliases": [],
+ "imports": {
+  "hashlib": "hashlib",
+  "Counter": "collections.Counter",
+  "Any": "typing.Any",
+  "Callable": "typing.Callable",
+  "ClassVar": "typing.ClassVar",
+  "Dict": "typing.Dict",
+  "List": "typing.List",
+  "Optional": "typing.Optional",
+  "Set": "typing.Set",
+  "Tuple": "typing.Tuple",
+  "Union": "typing.Union",
+  "cast": "typing.cast",
+  "Cleanable": "melder.utilities.general_base.cleanable.Cleanable"
+ },
+ "collapse_candidate": null
+}

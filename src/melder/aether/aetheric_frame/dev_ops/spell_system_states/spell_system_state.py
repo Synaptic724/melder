@@ -406,12 +406,21 @@ class SpellSystemState(Cleanable):
               as one coordinated transition.
             - Publishes to `RiskManager` only when the structural validity value
               itself changes; flag-only updates stay local.
+            - Publishes after the transition is stored and the state lock
+              released; a callback error propagates to the caller with the
+              transition already applied (0.2.8335: a swallowed failure left the
+              RiskManager on a stale verdict).
             - Ignores None and non-SpellState entries in add/remove flag iterables.
 
         Returns:
             None.
+
+        Raises:
+            Exception: Whatever the attached RiskManager's
+                `on_structural_validity_change` raises - RuntimeError once it is
+                cleaned.
         """
-        
+
         callback = None
         if self._risk_manager is not None:
             callback = self._risk_manager.on_structural_validity_change
@@ -445,10 +454,7 @@ class SpellSystemState(Cleanable):
                 and index_id is not None
                 and previous_validity is not validity
         ):
-            try:
-                callback(index_id, validity)
-            except Exception:
-                pass
+            callback(index_id, validity)
 
     def update_flags(
             self,
@@ -523,15 +529,17 @@ class SpellSystemState(Cleanable):
               publishes outside it, as `set_validity` does.
             - Changes nothing on this state; with no RiskManager attached it does
               nothing.
-            - A failing callback is contained exactly as `set_validity` contains
-              it: this publication stands in for the event `set_validity` would
-              have sent, and the registration that called it has completed.
+            - A failing callback propagates exactly as it does from
+              `set_validity` (0.2.8335): this publication stands in for the event
+              `set_validity` would have sent, so it is not swallowed either.
 
         Returns:
             None.
 
         Raises:
             RuntimeError: If this state has been cleaned (`check_cleaned`).
+            Exception: Whatever the attached RiskManager's
+                `on_structural_validity_change` raises.
         """
         self.check_cleaned()
         with self._lock:
@@ -541,10 +549,7 @@ class SpellSystemState(Cleanable):
             index_id = self._spell_index_id
         if risk_manager is None:
             return
-        try:
-            risk_manager.on_structural_validity_change(index_id, validity)
-        except Exception:
-            pass
+        risk_manager.on_structural_validity_change(index_id, validity)
 
     # ------------------------------------------------------------------
     # Mutation helpers (used by manager / DevOps layer)
@@ -762,12 +767,18 @@ class SpellSystemState(Cleanable):
             - Leaves contract, mutation, and ops flags untouched because those
               subsystems own their own cleanup semantics.
             - Publishes `SpellValidity.valid` to `RiskManager` only when this
-              call actually changes the stored validity.
+              call actually changes the stored validity, after the clean state
+              is stored; a callback error propagates to the caller (0.2.8335).
 
         Returns:
             None.
+
+        Raises:
+            Exception: Whatever the attached RiskManager's
+                `on_structural_validity_change` raises - RuntimeError once it is
+                cleaned.
         """
-        
+
         callback = None
         if self._risk_manager is not None:
             callback = self._risk_manager.on_structural_validity_change
@@ -790,10 +801,7 @@ class SpellSystemState(Cleanable):
                 and index_id is not None
                 and previous_validity is not SpellValidity.valid
         ):
-            try:
-                callback(index_id, SpellValidity.valid)
-            except Exception:
-                pass
+            callback(index_id, SpellValidity.valid)
 
     def _set_risk_manager(self, risk_manager: Optional[RiskManager]) -> None:
         """

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystals/contract_crystal.py",
- "source_sha256": "af0dc638f3c42e8b5762d6bc5a22748324800d1a861bed7d5a18007e24a51c98",
+ "source_sha256": "4c1368f6a84d32510ae288d4b4dae4e1aa765471f68682fbf86dc009270c0e72",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystals.contract_crystal": {
@@ -42,13 +42,14 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "3b7ac7b7ca1726edd66f2dc77fab32cec81bc1876cc3fc96ba7803b7266a0a00",
+   "span_sha256": "234367c40855d461deda73143ea92a45257885ea206b7a29cd246db27f1bb6b9",
    "include": true,
    "role": "Digital twin of one Contract, carrying both endpoints and each side's own projection.",
    "responsibilities": [
     "carry both conduit endpoints",
     "carry per-side detail and index-detail projections",
-    "evict at sever through the single _remove_contract choke point"
+    "evicted at sever by ConduitWard._remove_contract (emit_contract_removed), and by the profile when a removed Book subtree holds an endpoint conduit",
+    "keeps how each side borrows all from the other (0.2.8385, GitHub #565)"
    ],
    "owns_state": [
     "_contract_id",
@@ -63,7 +64,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "99aba51429c4719cc1070e7c5e09c22e40d7edd9a83bb4c5148d52b9dc60cdbe"
+   "semantics_authored_against": "234367c40855d461deda73143ea92a45257885ea206b7a29cd246db27f1bb6b9"
   }
  },
  "edges_out": [
@@ -79,6 +80,7 @@
  "imports": {
   "Dict": "typing.Dict",
   "List": "typing.List",
+  "Optional": "typing.Optional",
   "Cleanable": "melder.utilities.general_base.cleanable.Cleanable"
  },
  "collapse_candidate": {

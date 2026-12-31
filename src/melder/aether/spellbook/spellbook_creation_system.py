@@ -222,6 +222,12 @@ class SpellbookCreationSystem(Cleanable):
         Returns:
             Conduit: Newly created conduit.
         Raises:
+            SpellbookValidationError: If a spell is broken in the structural run
+                (Phases 1-4, `run_structural_phases`), or a from-scratch
+                resolution records an ERROR diagnostic
+                (`_enforce_conduit_resolution_valid`); the report names the
+                spells and no conduit is made, in automatic and dynamic mode
+                alike (named here since 0.2.8335; the behaviour is unchanged).
             Exception: Propagates exceptions from validation/phase/conduit flows.
         """
         self.check_cleaned()
@@ -651,6 +657,9 @@ class SpellbookCreationSystem(Cleanable):
               EPIC-2026-10-18-spell_identity_is_the_code), so a binding
               changed under one spell_id - its existence, disposal order,
               address, resolvable or managed settings - is another world too.
+              Since generation 28 (0.2.8361, GitHub #464) it also carries what
+              each spell's parameters mean, so a program in which a name of a
+              constructor means another class makes its plans anew.
             - Creates the Spellbook-owned CachingSystem only when caching is
               enabled; the stamp is computed only then.
 
@@ -684,8 +693,9 @@ class SpellbookCreationSystem(Cleanable):
             cached_spell_ids = set(caching_system.cached_spell_ids)
             # The executor payloads are a function of the world the structural
             # tier already stamps (pool and borrowed ids, each with its binding
-            # hash, and the posture); a bundle staged in another world - another
-            # binding under one spell_id included - is never replayed as a full hit.
+            # hash and what its parameters mean, and the posture); a bundle staged
+            # in another world - another binding under one spell_id included - is
+            # never replayed as a full hit.
             world_stamp = StructuralSnapshot.world_stamp(spellbook)
             world_matches = caching_system.world_stamp == world_stamp
         matched_spell_ids = live_spell_ids.intersection(cached_spell_ids)
@@ -1022,6 +1032,7 @@ class SpellbookCreationSystem(Cleanable):
             - Marks Spellbook as conjured and disables default binding transaction.
             - Fires activation/post-hooks in order.
             - Wires conduit ownership into local spells and registers risk manager.
+            - Last, the Book's Bind forgets what it remembered about code for the binds up to here (GitHub #409).
         Args:
             spellbook: Owning Spellbook instance.
             conduit: Created conduit.
@@ -1034,7 +1045,6 @@ class SpellbookCreationSystem(Cleanable):
         spellbook._conjured = True
         spellbook._conduit = conduit
         spellbook._refresh_devops_identity_state()
-        spellbook._pending_binding_frame_keys.clear()
 
         if hook_map:
             SpellbookCreationSystem.fire_conjure_hooks(
@@ -1077,6 +1087,7 @@ class SpellbookCreationSystem(Cleanable):
                 "on_conduit_post_created",
                 conduit,
             )
+        spellbook._bind.forget_code_memory()
 
     @staticmethod
     def _load_cached_creation_contexts_for_conjure(
@@ -1552,6 +1563,15 @@ class SpellbookCreationSystem(Cleanable):
         Contract:
             - Executes phases 1-4 through the configured scheduler.
             - Raises SpellbookValidationError when any spell resolves as broken.
+            - What is built on a broken spell, in any Spellbook, is marked as a
+              notch marks what is built on its spell, so its next meld looks
+              again (0.2.8367, GitHub #535). That happens twice. Before the run,
+              for the spells that were broken by then: when they have been
+              repaired, a borrower's classes above them are free again without a
+              check of their own. And after a run that raises, also for those that
+              it has just found: until then, the classes above came out of it
+              valid, because they are right in themselves, and were built from the
+              plan that they had before.
         Args:
             spellbook: Owning Spellbook instance.
             phase_scheduler_cls: Phase scheduler class to instantiate.
@@ -1561,6 +1581,9 @@ class SpellbookCreationSystem(Cleanable):
             SpellbookValidationError: If any spell validates as broken.
         """
         spellbook.check_cleaned()
+        spell_system_states = spellbook._spell_system_states
+        broken_before = SpellbookCreationSystem._invalid_index_ids(spellbook)
+        spell_system_states.mark_dependents_for_revalidation(broken_before)
         compiler_system = SpellCompilerSystem()
         try:
             results = SpellbookCreationSystem._run_scheduler_with_phases(
@@ -1580,6 +1603,10 @@ class SpellbookCreationSystem(Cleanable):
                 spells=list(spellbook._spells.values()),
             )
             if broken_spells:
+                # The run has cleared the first marks in this Book, and nothing looks at the plans after it raises.
+                spell_system_states.mark_dependents_for_revalidation(
+                    broken_before + SpellbookCreationSystem._invalid_index_ids(spellbook)
+                )
                 SpellbookCreationSystem._raise_structural_validation_error(
                     spellbook=spellbook,
                     broken_spells=broken_spells,
@@ -1589,6 +1616,31 @@ class SpellbookCreationSystem(Cleanable):
             return results
         finally:
             compiler_system.cleanup()
+
+    @staticmethod
+    def _invalid_index_ids(spellbook: Spellbook) -> list[str]:
+        """
+        Purpose:
+            Name the SpellIndexes of this Book whose structure is broken (0.2.8367, GitHub #535).
+        Contract:
+            - An index counts when its state in the registry is `invalid`, which is what phase 4 and the gate of a
+              meld make of a broken spell.
+            - Reads only. One look at each owned index.
+        Args:
+            spellbook: Owning Spellbook instance.
+        Returns:
+            List[str]: Their ids, in no particular order.
+        Threading:
+            Walks a one-call snapshot of the owned indexes, because a check that `Conduit.validate_resolution` starts
+            holds no Book lock.
+        """
+        spell_system_states = spellbook._spell_system_states
+        invalid: list[str] = []
+        for spell_index in list(spellbook._spells):
+            state = spell_system_states.get_by_index_id(spell_index.id)
+            if state is not None and state.validity is SpellValidity.invalid:
+                invalid.append(spell_index.id)
+        return invalid
 
     @staticmethod
     def run_post_conjure_structural_phases(spellbook: Spellbook, spells: Sequence[Spell]) -> None:
@@ -1617,11 +1669,13 @@ class SpellbookCreationSystem(Cleanable):
         compiler_system = SpellCompilerSystem()
         try:
             for spell in spells:
-                compiler_system.run_structural_phases(
-                    spellbook,
-                    spell,
-                    cancel_event=cancel_event,
-                )
+                # Held as a meld holds it, so a check of the class never runs its phases beside this compile (#503).
+                with spell._lock:
+                    compiler_system.run_structural_phases(
+                        spellbook,
+                        spell,
+                        cancel_event=cancel_event,
+                    )
 
             broken_spells = SpellbookCreationSystem._collect_broken_spells(spells)
             if broken_spells:
@@ -1676,6 +1730,10 @@ class SpellbookCreationSystem(Cleanable):
             - Runs foundational phases first.
             - Runs plan phases whenever foundational phases have no errors,
               unless the caller forces a skip (cache full-hit path).
+            - Owns what phase 5 builds for the whole Book - every root's
+              blueprint and the system index - through its compiler system, and
+              ends it with that system on every way out (0.2.8346). Each spell
+              keeps only its own blueprint.
             - Cleans per-spell phase artifacts before returning.
         Args:
             spellbook: Owning Spellbook instance.
@@ -1954,8 +2012,8 @@ class SpellbookCreationSystem(Cleanable):
         Args:
             spellbook: The Book that ran the target pass.
             target_spell_id: The pass's target; never flagged.
-            scoped_spell_ids: The pass's scope: the target plus its Phase 5
-                system-index nodes.
+            scoped_spell_ids: The pass's scope: the target plus what its
+                Phase 5 blueprint reaches.
         Returns:
             tuple[str, ...]: The flagged spell ids, in sorted order.
         """
@@ -2075,7 +2133,8 @@ class SpellbookCreationSystem(Cleanable):
         Contract:
             - Borrows (lazily creating) the Spellbook's long-lived scheduler
               instead of constructing a fresh one per orchestration run, so
-              every conjure group and revalidation reuses one worker pool.
+              a conjure's groups reuse one worker pool, which the conjure
+              ends when it finishes (GitHub #622).
             - Preserves the `phase_scheduler_cls` patch seam through the
               Spellbook accessor (a stub class replaces the live instance).
             - The historical name is retained as the single creation-system
@@ -2101,8 +2160,9 @@ class SpellbookCreationSystem(Cleanable):
             Release a borrowed persistent scheduler after one orchestration
             run, with standardized error logging.
         Contract:
-            - Does NOT clean the scheduler: the pool is Spellbook-owned and
-              torn down exactly once in Spellbook cleanup. This release only
+            - Does NOT clean the scheduler: it is Spellbook-owned and torn
+              down once in Spellbook cleanup, and its worker pool ends when the
+              conjure does (GitHub #622). This release only
               clears per-run phase registrations so a registration failure
               before `run_all_phases(...)` can never leak stale phases into
               the next run on the same pool.
@@ -2133,6 +2193,7 @@ class SpellbookCreationSystem(Cleanable):
             phase_scheduler_cls: type[PhaseScheduler],
             context_name: str,
             register_phases: Callable[[PhaseScheduler], None],
+            on_caller: bool = False,
     ) -> dict[str, Sequence[UnitOfWork]]:
         """
         Purpose:
@@ -2140,11 +2201,15 @@ class SpellbookCreationSystem(Cleanable):
         Contract:
             - Always attempts scheduler cleanup in `finally`.
             - Returns scheduler `run_all_phases()` mapping.
+            - A conjure's runs go to the Spellbook's worker pool, which the
+              conjure ends when it finishes. A target pass after conjure runs
+              on the calling thread and starts no worker (GitHub #622).
         Args:
             spellbook: Owning Spellbook instance.
             phase_scheduler_cls: Scheduler class to instantiate.
             context_name: Logging context label.
             register_phases: Callback that registers phases on the scheduler.
+            on_caller: Run every unit on the calling thread instead of the pool.
         Returns:
             Dict[str, Sequence[UnitOfWork]]: Phase execution results.
         Raises:
@@ -2162,6 +2227,8 @@ class SpellbookCreationSystem(Cleanable):
             )
             try:
                 register_phases(scheduler)
+                if on_caller:
+                    return scheduler.run_all_phases(on_caller=True)
                 return scheduler.run_all_phases()
             finally:
                 SpellbookCreationSystem._cleanup_phase_scheduler(
@@ -2473,6 +2540,7 @@ class SpellbookCreationSystem(Cleanable):
                 phase_scheduler_cls=phase_scheduler_cls,
                 context_name="_run_resolution_phases_for_target_spell",
                 register_phases=_register,
+                on_caller=True,
             )
         finally:
             compiler_system.cleanup()
@@ -2487,8 +2555,14 @@ class SpellbookCreationSystem(Cleanable):
         Purpose:
             Derive local spell/root scope used for cleanup and diagnostics.
         Contract:
-            - Uses target spell phase-5 artifacts when available.
-            - Falls back to the target spell id as root scope.
+            - The spells are the target and everything its own Phase 5 blueprint
+              reaches: the target alone when it has none, as an existing object
+              has none.
+            - The root is the target: it is the one spell of its closure that
+              nothing else in it depends on (a cycle is refused before either
+              caller gets here).
+            - Reads the target's own part and nothing another spell's cleanup
+              can end (0.2.8346).
         Args:
             target_spell: Target spell being revalidated.
             target_spell_id: Target spell id.
@@ -2496,21 +2570,14 @@ class SpellbookCreationSystem(Cleanable):
             Tuple[Set[str], Collection[str]]:
                 `(scoped_spell_ids, scoped_root_ids)` for local resolution scope.
         Raises:
-            Exception: Propagates crafter/index access failures from target spell.
+            RuntimeError: If the target's blueprint has been cleaned, which only
+                the target's own cleanup does.
         """
         scoped_spell_ids: set[str] = {target_spell_id}
-        system_index = target_spell._compiler_artifact._spell_system_index_phase5
-        if system_index is not None:
-            scoped_spell_ids.update(system_index.nodes.keys())
-
-        root_blueprints = target_spell._compiler_artifact._entire_dag_blueprint_phase5
-        if root_blueprints is None or len(root_blueprints) == 0:
-            scoped_root_ids: Collection[str] = ()
-        else:
-            scoped_root_ids = tuple(root_blueprints.keys())
-        if len(scoped_root_ids) == 0:
-            scoped_root_ids = (target_spell_id,)
-        return scoped_spell_ids, scoped_root_ids
+        blueprint = target_spell._compiler_artifact._root_blueprint_phase5
+        if blueprint is not None:
+            scoped_spell_ids.update(blueprint.ordered_node_ids)
+        return scoped_spell_ids, (target_spell_id,)
 
     @staticmethod
     def _run_target_plan_resolution_phases(
@@ -2576,6 +2643,7 @@ class SpellbookCreationSystem(Cleanable):
                 phase_scheduler_cls=phase_scheduler_cls,
                 context_name="_run_resolution_phases_for_target_spell",
                 register_phases=_register,
+                on_caller=True,
             )
         finally:
             compiler_system.cleanup()

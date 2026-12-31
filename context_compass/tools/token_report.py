@@ -20,8 +20,9 @@ _bytecode_setting = sys.dont_write_bytecode
 sys.dont_write_bytecode = True
 try:
     from reading_routes import (  # noqa: E402
-        RouteError, TICKETS, COMMUNICATIONS, CHAT_TRANSPORTS, EVENTS, READING_MODES, registry, chain,
-        configured_backends, configured_reading_mode, relative_path, requirements,
+        RouteError, TICKETS, COMMUNICATIONS, CHAT_TRANSPORTS, EVENTS, READING_MODES,
+        TEAM_STATES, registry, chain, configured_backends, configured_reading_mode, configured_team, role_file_warnings,
+        relative_path, requirements,
     )
 finally:
     sys.dont_write_bytecode = _bytecode_setting
@@ -177,7 +178,7 @@ def calculate_route(inventory, declarations, communication):
 
 def build_report(root, counter, encoding="o200k_base", version="injected", role=None,
                  ticket=None, communication=None, event="onboard", max_bytes=10 * 1024 * 1024, output=None,
-                 reading_mode=None):
+                 reading_mode=None, team=None):
     root = root.resolve()
     if not (root / "AGENTS.MD").is_file():
         raise RouteError("Select an existing Context Compass root containing AGENTS.MD")
@@ -186,19 +187,23 @@ def build_report(root, counter, encoding="o200k_base", version="injected", role=
         raise RouteError(f"Unregistered role: {role}")
     configured_ticket, configured_communication = configured_backends(root)
     configured_mode = configured_reading_mode(root)
+    team_setting = configured_team(root)
+    team = team or team_setting
     ticket, communication = ticket or configured_ticket, communication or configured_communication
     mode = reading_mode or configured_mode
     if ticket not in TICKETS or communication not in COMMUNICATIONS or event not in EVENTS:
         raise RouteError("Unsupported ticket, communication or entry-event selection")
     if mode not in READING_MODES:
         raise RouteError("Unsupported reading mode selection")
+    if team not in TEAM_STATES:
+        raise RouteError("Unsupported team selection")
     inventory = Inventory(root, counter, max_bytes, output)
     specials = sorted(p for p, row in inventory.files.items()
                       if p.startswith("special_instructions/") and pathlib.PurePosixPath(p).suffix.lower() == ".md")
     routes = []
     for name in roles:
         try:
-            resolved, error = chain(root, roles, name), None
+            resolved, error = chain(root, roles, name, team), None
         except (RouteError, OSError, UnicodeError) as exc:
             resolved, error = None, str(exc)
         for tickets, transport, entry_event in itertools.product(TICKETS, COMMUNICATIONS, EVENTS):
@@ -210,7 +215,7 @@ def build_report(root, counter, encoding="o200k_base", version="injected", role=
             else:
                 try:
                     declared = requirements(root, roles, name, tickets, transport, entry_event, specials,
-                                            resolved, mode)
+                                            resolved, mode, team)
                     route.update(calculate_route(inventory, declared, transport), status="resolved_declarations")
                 except (RouteError, OSError, UnicodeError) as exc:
                     route.update(status="unresolved", error=str(exc), known_tokens=None)
@@ -230,8 +235,9 @@ def build_report(root, counter, encoding="o200k_base", version="injected", role=
             "encoding": encoding, "tokenizer_version": version, "root": str(root),
             "selected_route": selected, "configured_backends": {"ticket": configured_ticket, "communication": configured_communication},
             "reading_mode": {"selected": mode, "configured": configured_mode},
+            "team": {"selected": team, "configured": team_setting},
             "roles": roles, "routes": routes, "files": sorted(inventory.files.values(), key=lambda r: r["path"]),
-            "warnings": inventory.warnings,
+            "warnings": inventory.warnings + role_file_warnings(root, roles),
             "limits": ["Source text for the explicit encoding, not model-specific request, billing or cumulative usage.",
                        "Declared routes only: prose project overrides and additional runtime/task reads require human interpretation.",
                        "Mailbox relevant Notes/messages are session-specific; known totals are lower bounds, not full mailbox charges.",
@@ -247,7 +253,9 @@ def markdown(report):
            f"Tokenizer: tiktoken {report['tokenizer_version']}; explicit encoding: `{report['encoding']}`.",
            f"Inventory: {len(report['files'])} paths; {len(measured)} measured; {len(report['roles'])} registered roles.",
            f"Reading mode: `{report['reading_mode']['selected']}` (configured: `{report['reading_mode']['configured']}`). "
-           "`lean` reads lazy entries when their trigger fires; `full` reads them at onboarding and recovery.", "",
+           "`lean` reads lazy entries when their trigger fires; `full` reads them at onboarding and recovery.",
+           f"Team: `{report['team']['selected']}` (configured: `{report['team']['configured']}`). "
+           "With a team, a role reads its own lists, and then the ones for the team.", "",
            "This is a map of declared reading choices, not a change to agent instructions.", "",
            "## How To Read This Report", ""]
     out += ["- " + value for value in report["limits"]]
@@ -335,6 +343,8 @@ def main(argv=None):
     parser.add_argument("--event", choices=EVENTS, default="onboard")
     parser.add_argument("--reading-mode", choices=READING_MODES,
                         help="lean loads lazy entries by trigger; full reads them up front; default: config")
+    parser.add_argument("--team", choices=TEAM_STATES,
+                        help="read the lists as a project with or without a team of roles; default: config")
     parser.add_argument("--encoding", default="o200k_base")
     parser.add_argument("--max-file-bytes", type=int, default=10 * 1024 * 1024,
                         help="larger files stay visible as unmeasured; 0 means unlimited")
@@ -346,7 +356,8 @@ def main(argv=None):
         count, version = tokenizer(args.encoding)
         report = build_report(args.root, count, args.encoding, version, args.role,
                               args.ticket_backend, args.communication_backend, args.event,
-                              args.max_file_bytes, args.out_dir, reading_mode=args.reading_mode)
+                              args.max_file_bytes, args.out_dir, reading_mode=args.reading_mode,
+                              team=args.team)
         if args.out_dir:
             write_report(report, args.out_dir)
             print(f"REPORT: {args.out_dir.resolve() / 'report.md'}")

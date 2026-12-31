@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/utilities/data_structures/weak_data_structures/weak_concurrent_list.py",
- "source_sha256": "22fbb0f43de29fa82bb8c1c0bc7c0eeea989bf55378570f87bbef22aa0d42d89",
+ "source_sha256": "727fb9e00e6a765174bd68957d0c1e76c729d046dcd246cd04290f6b40751845",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.utilities.data_structures.weak_data_structures.weak_concurrent_list": {
@@ -63,16 +63,20 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "808b0614af217bba71369031c8c3f989dae8c30d757d3702f2ec53b955ad22a2",
+   "span_sha256": "e9b04a76f91dd5c43c8f82c02b747ff43179ff9a1431dafbf08c8453a9d0181e",
    "role": "Concurrent weak-reference list.",
    "responsibilities": [
-    "stores weakly referenced items in a list-like concurrent container"
+    "stores weakly referenced items in a list-like concurrent container",
+    "takes a node out of the list before firing it on every removal path - del by index or slice, remove, pop, clear - so with auto_prune its own collect callback finds nothing to remove: no element is removed twice and every hook meets its node uncleaned (0.2.8345; until then a removal could take a neighbour too)",
+    "remove() scans a copy, holds the matched element and removes its node by identity, so a prune on the same thread cannot shift the removal onto a neighbour (0.2.8345)",
+    "finishes every method that fires nodes - its removals, every node it took out cleaned, its teardown done - before it raises the callbacks' failures as an ExceptionGroup (0.2.8345)",
+    "releases its lock in the collect callback through the one reference it read, so a collection racing cleanup leaves no lock held (0.2.8345)"
    ],
    "phases": [
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "808b0614af217bba71369031c8c3f989dae8c30d757d3702f2ec53b955ad22a2"
+   "semantics_authored_against": "e9b04a76f91dd5c43c8f82c02b747ff43179ff9a1431dafbf08c8453a9d0181e"
   }
  },
  "edges_out": [
@@ -99,6 +103,12 @@
   {
    "from": "melder.utilities.data_structures.weak_data_structures.weak_concurrent_list.WeakConcurrentList",
    "to_label": "WeakConcurrentList",
+   "relation": "creates",
+   "confidence": "candidate"
+  },
+  {
+   "from": "melder.utilities.data_structures.weak_data_structures.weak_concurrent_list.WeakConcurrentList",
+   "to_label": "ExceptionGroup",
    "relation": "creates",
    "confidence": "candidate"
   },

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/rift/rift.py",
- "source_sha256": "a56cde2b19d409b41b72b10c63dd48a14f17c2878cc730a3edcb4ba7751a832e",
+ "source_sha256": "fffad399da704b6d9a9c3017c3a91dbf5d833980bb3e2570ff1dd37086a3d9b1",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.rift.rift": {
@@ -54,7 +54,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "0697657a28b8ec846b6fbf5b8b6166bd63ae07ef49cc1a6b1414012f194f505f",
+   "span_sha256": "d0e31c138922a2c09b18dc3fbebb60b897bd52fa6278496a618a628b7cbb9707",
    "role": "Live AR session object.",
    "responsibilities": [
     "owns exactly one primary room",
@@ -64,7 +64,8 @@
     "attaches each frame once, giving back a target-frame budget reservation that published nothing",
     "keeps its lock after cleanup: an attach overtaken by removal after its reservation, or a refresh after its sets were built, meets the cleaned state under it",
     "cleans up in two steps - marks itself cleaned under its lock, then tears the room and the rest down with no lock held, the caller that marked running the teardown; Nexus.remove_rift marks it through _mark_cleaned_for_removal, which returns the frames attached at the mark",
-    "holds the calling thread's gate ticket in its seven agent doors (get_frame_link_contract, create_frame_link, get_frame_viewer, get_nexus_frame, create_nexus_frame and the two accessible-frame listings); the methods Nexus calls while it refreshes, registers or removes the Rift stay untagged and reach the untagged _get_frame_link_contract and _create_frame_link"
+    "holds the calling thread's gate ticket in its seven agent doors (get_frame_link_contract, create_frame_link, get_frame_viewer, get_nexus_frame, create_nexus_frame and the two accessible-frame listings); the methods Nexus calls while it refreshes, registers or removes the Rift stay untagged and reach the untagged _get_frame_link_contract and _create_frame_link",
+    "cleanup of a registered Rift goes through Nexus._end_rift, so it drains, unregisters and counts down (0.2.8367, GitHub #495)"
    ],
    "owns_state": [
     "_space",
@@ -79,7 +80,7 @@
     "refresh",
     "cleanup"
    ],
-   "semantics_authored_against": "0697657a28b8ec846b6fbf5b8b6166bd63ae07ef49cc1a6b1414012f194f505f"
+   "semantics_authored_against": "d0e31c138922a2c09b18dc3fbebb60b897bd52fa6278496a618a628b7cbb9707"
   }
  },
  "edges_out": [

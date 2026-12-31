@@ -41,8 +41,8 @@ def _hydrate_steps_from_rows(
         - Contract payload entries are resolved to LIVE values here (2026-09-26):
           a phase-9 reference in a row is read back from the consumer's
           descriptor through `spell_lookup` (the consumer is always a step of
-          the same lane), scalars pass through, and the adapter also carries
-          the references (`contract_payload_refs`) so it mirrors a plan step.
+          the same lane), and the adapter also carries the references
+          (`contract_payload_refs`) so it mirrors a plan step.
 
     Raises:
         RuntimeError:

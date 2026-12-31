@@ -1,7 +1,7 @@
 """
 Component tests for PersistenceSystem flows with real twins: multi-profile
 checkpoint isolation, ledger survival across profile deletion, clear-then-
-capture-from-zero, and eviction/state events inside sealed windows.
+capture-from-zero, and what evictions and state flips leave in a checkpoint.
 """
 from melder.crystallizer.crystals.aether_crystal import AetherCrystal
 from melder.crystallizer.crystals.conduit_crystal import ConduitCrystal
@@ -29,7 +29,7 @@ class _StubSpellCrystal:
         return {"spell_id": self.id, "spellbook_id": self.spellbook_id}
 
 
-def test_checkpoints_capture_only_the_named_profiles_window():
+def test_checkpoints_hold_only_the_named_profiles_world() -> None:
     """
     Purpose:
         Verify per-profile checkpoint isolation on one shared ledger.
@@ -40,7 +40,7 @@ def test_checkpoints_capture_only_the_named_profiles_window():
     Returns:
         None.
     Raises:
-        AssertionError: If windows bleed across profiles.
+        AssertionError: If one profile's world is in the other's checkpoint.
     """
     system = PersistenceSystem()
     system.create_profile("kit-a")
@@ -86,12 +86,12 @@ def test_clear_profile_makes_the_next_checkpoint_capture_from_zero():
     Purpose:
         Verify the clear_profile + checkpoint interplay.
     Contract:
-        After clear_profile, the next checkpoint's window restarts (no
-        stale entries) and captures only post-clear emissions.
+        After clear_profile, the next checkpoint is number 1 again, and
+        holds only post-clear emissions.
     Returns:
         None.
     Raises:
-        AssertionError: If cleared history leaks into a new window.
+        AssertionError: If cleared history leaks into a new checkpoint.
     """
     system = PersistenceSystem()
     system.record(AetherCrystal())
@@ -101,21 +101,22 @@ def test_clear_profile_makes_the_next_checkpoint_capture_from_zero():
     checkpoint_id = system.create_checkpoint()
     summary = system.describe_checkpoint(checkpoint_id)
     assert summary["captured_counts"] == {"nexus": 1}
-    assert summary["sequence_range"] == [1, 1]
+    assert summary["checkpoint_number"] == 1
 
 
-def test_subtree_eviction_and_state_flip_ride_one_sealed_window():
+def test_a_checkpoint_holds_what_an_eviction_and_a_state_flip_have_left() -> None:
     """
     Purpose:
-        Verify mixed-event windows seal truthfully.
+        Verify a checkpoint after several kinds of events.
     Contract:
-        A window containing custody birth, a subtree eviction, and a
-        state flip captures all three payload kinds with the tombstone
-        and switch shapes.
+        A Book that was recorded and evicted since the last checkpoint
+        leaves nothing, a Book beside it stays with all it has, and a
+        state flip is there under its last state.
     Returns:
         None.
     Raises:
-        AssertionError: If a mixed window loses an event kind.
+        AssertionError: If an evicted unit is still there, or another one is
+            missing.
     """
     system = PersistenceSystem()
     system.record(SpellbookCrystal(spellbook_id="book-1", frame_name="f"))
@@ -126,13 +127,16 @@ def test_subtree_eviction_and_state_flip_ride_one_sealed_window():
         )
     )
     system.record_spell_crystal(_StubSpellCrystal("sha-a", "book-1"), active=True)
+    system.record(SpellbookCrystal(spellbook_id="book-2", frame_name="f"))
+    system.record_spell_crystal(_StubSpellCrystal("sha-b", "book-2"), active=False)
     system.remove_spellbook_subtree("book-1")
+    system.record_nexus_state(RecordedUnitState.enabled)
     system.record_nexus_state(RecordedUnitState.disabled)
-    checkpoint_id = system.create_checkpoint()
-    summary = system.describe_checkpoint(checkpoint_id)
-    assert summary["captured_counts"]["spellbook_removed"] == 1
-    assert summary["captured_counts"]["nexus_state"] == 1
-    assert summary["journal_entry_count"] == 5
+    held = system.checkpoint_replay_data(system.create_checkpoint())["payloads"]
+    assert {kind: list(units) for kind, units in held.items()} == {
+        "spellbook": ["book-2"], "spell_crystal": ["sha-b"], "nexus_state": ["disabled"],
+    }
+    assert held["spell_crystal"]["sha-b"]["custody_location"] == "inactive"
 
 
 def test_retention_applies_across_profiles_on_the_shared_ledger():

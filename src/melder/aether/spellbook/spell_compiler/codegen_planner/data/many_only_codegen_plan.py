@@ -138,8 +138,8 @@ class ManyOnlyCodegenPlanStep:
                 construction obligations, independent of optional targeting metadata.
             contract_payload_refs:
                 Value-only reference map keyed like `contract_payload` (`__args__`
-                maps to a tuple of references); phase-11 rows emit a reference wherever
-                the payload value is not a scalar (2026-09-26). None without a payload.
+                maps to a tuple of references); phase-11 rows emit the reference in place
+                of each payload value (2026-09-26). None without a payload.
 
         Raises:
             ValueError: If `collection_param_names` is None.
@@ -1158,41 +1158,42 @@ class ManyOnlyCodegenPlanBuilder:
 
         for step_index, step in enumerate(steps):
             step_call_targets[step_index] = step.spell.spell
-            requirements = step.spell.requirements
-            if requirements is not None:
-                params = requirements.parameters
-                param_order = [param.name for param in params]
-                di_param_names = {
-                    param_name
-                    for param_name, dependency_keys in step.dependency_resolution_order
-                    if dependency_keys
-                }
-                last_di_index = -1
-                for index, param in enumerate(params):
-                    if param.name in di_param_names:
-                        last_di_index = index
-                positional_ok = True
-                if last_di_index >= 0:
+            # A step's spell may be borrowed: its Book frees these when its own compile ends (#624).
+            with step.spell._compiler_artifact.reading_requirements() as requirements:
+                if requirements is not None:
+                    params = requirements.parameters
+                    param_order = [param.name for param in params]
+                    di_param_names = {
+                        param_name
+                        for param_name, dependency_keys in step.dependency_resolution_order
+                        if dependency_keys
+                    }
+                    last_di_index = -1
                     for index, param in enumerate(params):
-                        if index > last_di_index:
-                            break
-                        if (
-                                param.is_keyword_only
-                                or param.is_var_keyword
-                                or param.is_var_positional
-                        ):
-                            positional_ok = False
-                            break
-                        if param.name not in di_param_names:
-                            positional_ok = False
-                            break
-            else:
-                param_order = [
-                    param_name
-                    for param_name, _dependency_keys
-                    in step.dependency_resolution_order
-                ]
-                positional_ok = False
+                        if param.name in di_param_names:
+                            last_di_index = index
+                    positional_ok = True
+                    if last_di_index >= 0:
+                        for index, param in enumerate(params):
+                            if index > last_di_index:
+                                break
+                            if (
+                                    param.is_keyword_only
+                                    or param.is_var_keyword
+                                    or param.is_var_positional
+                            ):
+                                positional_ok = False
+                                break
+                            if param.name not in di_param_names:
+                                positional_ok = False
+                                break
+                else:
+                    param_order = [
+                        param_name
+                        for param_name, _dependency_keys
+                        in step.dependency_resolution_order
+                    ]
+                    positional_ok = False
 
             if step.collection_param_names:
                 # Specialized positional CALLn modes pass one bare scalar per

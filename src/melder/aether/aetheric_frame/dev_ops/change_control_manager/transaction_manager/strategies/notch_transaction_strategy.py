@@ -292,12 +292,18 @@ class NotchTransactionStrategy(TransactionStrategy):
               `metadata["conduit_lineage_gate_ops"]`; absent facade = no-op
               (unelect precedent - envelope-only starts stay legal).
             - Quiesces every plan-derived `quiesce_root_conduit_ids` lineage
-              in PARK mode (non-terminal; melds resume on reopen).
+              in PARK mode (non-terminal; melds resume on reopen), all in one
+              call, so that a thread inside one of them gets into the others.
+            - Refuses a notch that a constructor asks for, with nothing closed:
+              its own meld is one of those that the notch waits for (0.2.8357,
+              GitHub #473). `Conduit.notch_spell` has asked that already for
+              the lineages that it knows. Here it's every one of the plan.
             - A drain timeout raises here -> the mediator aborts the start
               and root finalize still dispatches `on_end` (reopen).
 
         Raises:
-            RuntimeError: Propagated from a gate drain timeout.
+            RuntimeError: Propagated from a gate drain timeout, or because the
+                calling thread is inside one of the gates.
 
         Returns:
             None.
@@ -306,9 +312,7 @@ class NotchTransactionStrategy(TransactionStrategy):
         gate_ops = metadata.get("conduit_lineage_gate_ops")
         if gate_ops is None:
             return
-        for root_id in metadata.get("quiesce_root_conduit_ids", ()):
-            if isinstance(root_id, str) and root_id:
-                gate_ops.quiesce_conduit_lineage(root_id)
+        gate_ops.quiesce_conduit_lineages(metadata.get("quiesce_root_conduit_ids", ()))
 
     @staticmethod
     def on_end(*, devops_information_registry: DevopsInformationRegistry, identity: DevopsIdentity, metadata: Dict[str, object]) -> None:

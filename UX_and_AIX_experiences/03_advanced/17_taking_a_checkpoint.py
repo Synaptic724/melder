@@ -42,7 +42,7 @@ GOAL: TAKING A CHECKPOINT - and settling which configuration ladder is
         list_checkpoint_ids()        what exists
         describe_checkpoint(id)      what is in one
         analyze_checkpoint(id)       a deeper read
-        verify_checkpoint_chain(...) is the lineage intact
+        verify_checkpoint_chain(...) can the newest one be loaded
       Lesson 18 does the loading half.
 
       TWO BITS, FIFTH APPEARANCE: activated / is_activated on the

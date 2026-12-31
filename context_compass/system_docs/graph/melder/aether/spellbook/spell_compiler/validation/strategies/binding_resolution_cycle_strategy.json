@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell_compiler/validation/strategies/binding_resolution_cycle_strategy.py",
- "source_sha256": "99ceb2a6945c82490a14ca3eb196acf15ec00cb70ece31b8a9f52e172f612a13",
+ "source_sha256": "626a245db7239786a00fcd8103dd5d60be58b9a753d8a57a36856fdb5cd3b65a",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell_compiler.validation.strategies.binding_resolution_cycle_strategy": {
@@ -39,7 +39,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "646c70f0fadfeebb2e112269489939464fdb870a1e9445f4fc19f04b7a5f35df",
+   "span_sha256": "d91a89dfc1ec2f94fc1f7c536715025c4a6d994e937d63eba86b287a954bbf22",
    "include": true,
    "role": "The binding-KEY counterpart to the spell-id cycle check: loops invisible by spell id but visible once resolution is modeled by binding key.",
    "responsibilities": [
@@ -54,7 +54,7 @@
    "phases": [
     "compile"
    ],
-   "semantics_authored_against": "646c70f0fadfeebb2e112269489939464fdb870a1e9445f4fc19f04b7a5f35df"
+   "semantics_authored_against": "d91a89dfc1ec2f94fc1f7c536715025c4a6d994e937d63eba86b287a954bbf22"
   }
  },
  "edges_out": [
@@ -77,6 +77,7 @@
  "imports": {
   "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "Dict": "typing.Dict",
+  "Iterator": "typing.Iterator",
   "List": "typing.List",
   "Optional": "typing.Optional",
   "Set": "typing.Set",

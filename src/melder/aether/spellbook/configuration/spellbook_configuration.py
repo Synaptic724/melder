@@ -1154,6 +1154,10 @@ class SpellbookConfiguration(Cleanable):
         Set the number of worker threads used by the Resolution Phase Scheduler.
         Must be >= 1.
 
+        A conjure runs its phases on these threads and ends them when it
+        finishes. The checks after conjure (a meld that has to resolve,
+        `validate_resolution()`) run on the calling thread (GitHub #622).
+
         Args:
             workers (int): Number of worker threads.
 
@@ -1174,6 +1178,10 @@ class SpellbookConfiguration(Cleanable):
         """
         Set the barrier timeout in milliseconds used by the Resolution Phase Scheduler.
         Must be >= 0.
+
+        It interrupts a phase that runs on the worker threads (conjure). A check
+        on the calling thread looks at it between units only, so it can't
+        interrupt one that never returns.
 
         Args:
             timeout_milliseconds (int): Barrier timeout in milliseconds.

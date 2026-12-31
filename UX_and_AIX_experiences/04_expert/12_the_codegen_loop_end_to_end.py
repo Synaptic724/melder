@@ -11,10 +11,11 @@ GOAL: THE CODEGEN LOOP, ACTUALLY RUN. Expert 07 introduced the room and
         materialize_codegen(...)                   make it durable
 
       A REFUSAL IS A RETURN VALUE, NOT AN EXCEPTION. `validate_codegen`
-      hands back a `CodegenValidationResult`. Rejected code does not
-      raise - and on the execute path a rejected validation returns a
-      VALIDATION-FAILED `CodegenExecutionResult` without ever reaching
-      compile or exec. An agent reads a verdict; it does not catch one.
+      hands back a dict: `accepted`, `reason`, and `validation_issues`
+      when the code was refused. Rejected code does not raise - and on
+      the execute path a rejected validation returns `accepted: False`
+      without ever reaching compile or exec. An agent reads a verdict; it
+      does not catch one.
       (Exceptions are reserved for malformed REQUESTS: empty code or an
       empty frame name raise `ValueError`. Bad input raises, bad code
       reports.)
@@ -60,19 +61,23 @@ GOAL: THE CODEGEN LOOP, ACTUALLY RUN. Expert 07 introduced the room and
           calls another internally. You get the call you made, not the
           call tree underneath it.
 
-      frame_name IS REQUIRED ON BOTH. Generated code has to land in a
-      named world and there is no sane default for that - a codegen call
-      that guessed its target frame would be the worst possible bug.
+      frame_name MAY BE LEFT OUT HERE, AND NOTHING IS GUESSED. Generated
+      code always lands in one named world. This room has exactly one
+      attached frame, so without `frame_name` the code lands there, and
+      the payload names it (GitHub #339). A room with several frames
+      (expert 13), or with none, refuses the same call with ValueError -
+      a codegen call that guessed its target frame would be the worst
+      possible bug.
 SURFACE EXERCISED: CodegenCommandSystem.validate_codegen /
-                   execute_codegen / research_preview, the
-                   CodegenValidationResult / CodegenExecutionResult
-                   verdicts, and RiftSpace.memory_system callbacks.
+                   execute_codegen / research_preview, their verdict
+                   payloads, the default target frame, and
+                   RiftSpace.memory_system callbacks.
                    materialize_codegen is DESCRIBED here, not called - the
                    third rung is a separate decision and expert 26 takes
                    it; running is not keeping.
-VERIFY: RUN GREEN 2026-08-03 on the owner's 3.14t harness. The SURFACE
-        line above was corrected 2026-08-05; executable code unchanged
-        since that run, so the green still stands.
+VERIFY: RUN GREEN 2026-12-28 in the lesson harness at 0.2.8353, with step
+        7 rewritten for the optional frame_name (GitHub #505). First green
+        2026-08-03 on the owner's 3.14t harness.
 """
 import melder as md
 
@@ -208,15 +213,15 @@ def main() -> None:
     print("materialize_codegen(code, module_name=..., frame_name=...)")
     print("  the module_name is the tell - durability needs an address")
 
-    # 7. frame_name IS REQUIRED. Not defaulted, not inferred.
-    import inspect
-    for verb in ("validate_codegen", "execute_codegen"):
-        parameters = inspect.signature(getattr(commands, verb)).parameters
-        assert parameters["frame_name"].default is inspect.Parameter.empty, (
-            f"{verb} must not default its target frame"
-        )
-    print("both verbs require frame_name - generated code lands somewhere")
-    print("  named, or it does not land")
+    # 7. ONE ATTACHED WORLD, SO frame_name MAY BE LEFT OUT. That is no
+    #    guess: there is only one place the code can land, and the payload
+    #    says which. Expert 13 has two worlds, and there the call refuses.
+    for verb in (commands.validate_codegen, commands.execute_codegen):
+        implied = verb(SAFE)
+        assert implied["accepted"] is True
+        assert implied["frame_name"] == frame_name
+    print("frame_name left out - the code lands in the room's only world:")
+    print("  ", implied["frame_name"])
 
     print()
     print("ask, then act, then read back what you did")

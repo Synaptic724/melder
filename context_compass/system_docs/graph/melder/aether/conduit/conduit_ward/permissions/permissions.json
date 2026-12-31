@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/conduit_ward/permissions/permissions.py",
- "source_sha256": "39e60004918ae276aaa2db004bec33bb3166269c4e79fcb28404f7969d460e04",
+ "source_sha256": "0c81018cd53c932b27532d39fe3402381593d3cbf4554c72bd737c1268b42034",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.conduit_ward.permissions.permissions": {
@@ -30,13 +30,15 @@
    "markers": [
     "StrEnum"
    ],
-   "public_methods": [],
+   "public_methods": [
+    "for_lending"
+   ],
    "shape": {
-    "method_count": 1,
+    "method_count": 2,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "8b1d7e8112b18c398321a4893b1633050e31cd011d144896ec33b48179a52632",
+   "span_sha256": "c9edc1f7ad523ed110399f4fdc375d93385dfb8568bf1b3b5599af21325a7841",
    "role": "Capability ceiling enum for spell lineage exposure.",
    "responsibilities": [
     "labels read, create, and block capability levels for local and contracted lineages"
@@ -49,15 +51,23 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "3e742a2e0c1631b2b9f15af70bbf15258a52c46a4d02be39f5b38f2fde85e47f"
+   "semantics_authored_against": "c9edc1f7ad523ed110399f4fdc375d93385dfb8568bf1b3b5599af21325a7841"
   }
  },
  "edges_out": [],
- "edge_candidates": [],
+ "edge_candidates": [
+  {
+   "from": "melder.aether.conduit.conduit_ward.permissions.permissions.Permissions",
+   "to_label": "Permissions",
+   "relation": "creates",
+   "confidence": "candidate"
+  }
+ ],
  "published_aliases": [],
  "imports": {
   "StrEnum": "enum.StrEnum",
-  "Optional": "typing.Optional"
+  "Optional": "typing.Optional",
+  "Union": "typing.Union"
  },
  "collapse_candidate": null
 }

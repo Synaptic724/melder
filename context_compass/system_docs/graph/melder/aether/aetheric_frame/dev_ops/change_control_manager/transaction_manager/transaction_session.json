@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_session.py",
- "source_sha256": "216e361858b3e25f4509ff9db88c479af7ac40412b502d6a907811cd79f418bc",
+ "source_sha256": "d934422b9d34dec890aa6638f859092e036c024ce6cbd281393bff572ceca1c5",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.change_control_manager.transaction_manager.transaction_session": {
@@ -19,7 +19,7 @@
    "label": "TransactionSession",
    "kind": "class",
    "file": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_session.py",
-   "lineno": 26,
+   "lineno": 27,
    "bases": [
     "Cleanable"
    ],
@@ -38,6 +38,7 @@
     "mark_committing",
     "owner_thread_id",
     "register_abort_hook",
+    "register_after_release",
     "register_commit_hook",
     "register_commit_validator",
     "register_rollback_action",
@@ -47,19 +48,21 @@
     "staged",
     "status",
     "submitter_identity",
-    "supports_capabilities"
+    "supports_capabilities",
+    "take_after_release"
    ],
    "shape": {
-    "method_count": 23,
+    "method_count": 25,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "b7cedb18e9ef114d504047f7cb8cfa4a23a2590829f23f42a9fddadea5955284",
+   "span_sha256": "ee554bdea5c1658d2f3a3c2c36faf0aa2dc745f821cbde77f426a4819da3b917",
    "role": "Live root transaction session for one admitted change-control request.",
    "responsibilities": [
     "tracks same-thread nesting depth and granted capabilities for one root request",
     "stores commit validators, commit hooks, abort hooks, and rollback actions",
-    "owns abort-only, committing, committed, and aborted runtime session state"
+    "owns abort-only, committing, committed, and aborted runtime session state",
+    "keeps one after-release callback per key (0.2.8398, GitHub #592)"
    ],
    "owns_state": [
     "_request",
@@ -80,7 +83,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "b7cedb18e9ef114d504047f7cb8cfa4a23a2590829f23f42a9fddadea5955284"
+   "semantics_authored_against": "ee554bdea5c1658d2f3a3c2c36faf0aa2dc745f821cbde77f426a4819da3b917"
   }
  },
  "edges_out": [
@@ -115,6 +118,7 @@
  "imports": {
   "threading": "threading",
   "Callable": "typing.Callable",
+  "Dict": "typing.Dict",
   "Iterable": "typing.Iterable",
   "List": "typing.List",
   "Optional": "typing.Optional",

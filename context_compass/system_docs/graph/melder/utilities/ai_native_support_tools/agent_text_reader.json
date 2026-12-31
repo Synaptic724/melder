@@ -45,7 +45,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "56426393f03810e44e7f7effd98dba561c7aef5632062dddb8dc47ff79ff7c6e"
+   "semantics_authored_against": "7a84a6deea403c26a6af0c36a71b8eb8ef5270af949537a620c30519abc81cda"
   },
   "melder.utilities.ai_native_support_tools.agent_text_reader.TextChunk": {
    "id": "melder.utilities.ai_native_support_tools.agent_text_reader.TextChunk",
@@ -72,7 +72,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "dfebc3621195139e534a467f77b32929762dfdd1a59b1579f66285c2db7fc0b3"
+   "semantics_authored_against": "5015c82a466eb6dd79ce90e137bf4dc1ab2a4b53f72f2ca83e8dd49cb46c2b7f"
   },
   "melder.utilities.ai_native_support_tools.agent_text_reader.IndexedText": {
    "id": "melder.utilities.ai_native_support_tools.agent_text_reader.IndexedText",

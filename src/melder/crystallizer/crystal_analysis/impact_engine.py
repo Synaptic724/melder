@@ -18,6 +18,9 @@ from typing import Dict, List, Optional, Set, ClassVar
 from melder.crystallizer.crystal_analysis.physical_source_cache import (
     PhysicalSourceCache,
 )
+from melder.crystallizer.crystal_analysis.recorded_path_rule import (
+    RecordedPathRule,
+)
 from melder.utilities.general_base.cleanable import Cleanable
 
 
@@ -339,8 +342,10 @@ class ImpactEngine(Cleanable):
             the record fingerprinted at bind time re-hashes from disk
             (read_text/utf-8 - the same CRLF-safe read that sealed the
             fingerprint) and classifies as unchanged | drifted | absent |
-            unreadable; every non-unchanged module carries its blast
-            radius.
+            unreadable | not_checked; every non-unchanged module carries
+            its blast radius. A recorded path outside the running program's
+            user source roots (`RecordedPathRule`) is never opened: it is
+            not_checked.
 
         Returns:
             Dict[str, object]:
@@ -355,14 +360,17 @@ class ImpactEngine(Cleanable):
         statuses: Dict[str, str] = {}
         radii: Dict[str, Dict[str, object]] = {}
         counts: Dict[str, int] = {
-            "unchanged": 0, "drifted": 0, "absent": 0, "unreadable": 0,
+            "unchanged": 0, "drifted": 0, "absent": 0, "unreadable": 0, "not_checked": 0,
         }
+        rule = RecordedPathRule.of_this_process()
         for module_name, sealed_sha in (
                 self._fingerprints_by_module.items()
         ):
             recorded_path = self._paths_by_module.get(module_name)
             status = "absent"
-            if recorded_path is not None:
+            if recorded_path is not None and not rule.allows(recorded_path):
+                status = "not_checked"
+            elif recorded_path is not None:
                 live_path = Path(recorded_path)
                 if live_path.exists():
                     # IO-economy stat guard (2026-07-19): unchanged stat

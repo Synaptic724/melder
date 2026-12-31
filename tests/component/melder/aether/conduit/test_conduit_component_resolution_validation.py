@@ -4,6 +4,7 @@ from typing import Iterable
 
 import pytest
 
+from melder.utilities.custom_exceptions.spellbook_validation_error import SpellbookValidationError
 from melder.aether.aether import Aether
 from melder.aether.conduit.conduit import Conduit
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.conduit_resolution_state import (
@@ -154,6 +155,7 @@ def test_component_conduit_validate_resolution_reports_missing_dependencies() ->
     Contract:
         - Contracting only a root spell without dependencies emits visibility gap errors.
         - ConduitResolutionState records error diagnostics for the conduit.
+        - The check raises for them (GitHub #531).
     Returns:
         None.
     Raises:
@@ -186,7 +188,9 @@ def test_component_conduit_validate_resolution_reports_missing_dependencies() ->
                 link_dependencies=False,
             )
 
-        state = borrower.validate_resolution()
+        with pytest.raises(SpellbookValidationError):
+            borrower.validate_resolution()
+        state = borrower.get_resolution_state()
         assert state is not None
         assert state.has_errors() is True
         codes = _diagnostic_codes(state)

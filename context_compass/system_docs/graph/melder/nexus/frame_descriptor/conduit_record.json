@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/frame_descriptor/conduit_record.py",
- "source_sha256": "5c674dee90f912a020162a66c42a1924b7e28029687f94a7ba7c8668ae4b8a16",
+ "source_sha256": "70221484284a1145360e273607ea5e5e8f60d6586705c675bc337f189ee694eb",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.frame_descriptor.conduit_record": {
@@ -38,12 +38,12 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "88c040d2e3f4732b49da4e8025142dc316341ff57ecbde796b8d49a33ef48b98",
+   "span_sha256": "6c9c87c3163b7f2301eee78ed1c2179fc9e9d967f95284e728d43150f2503493",
    "role": "Canonical Nexus record for one published conduit.",
    "responsibilities": [
     "stores published conduit identity and lineage anchor data",
     "owns one conduit descriptor payload",
-    "retains reusable published identity through named scope retirement and reuse"
+    "is kept by conduit id in its FrameDescriptor: every publication builds a new record that replaces and cleans the previous one; a named pool return republishes pooled values instead of removing the entry"
    ],
    "owns_state": [
     "conduit_id",
@@ -56,7 +56,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "7ca9df1ffbc5518b5c7ccfe7abc671273196c3c3c2f061f14cc7e161684a01b7"
+   "semantics_authored_against": "6c9c87c3163b7f2301eee78ed1c2179fc9e9d967f95284e728d43150f2503493"
   }
  },
  "edges_out": [

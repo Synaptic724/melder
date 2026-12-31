@@ -1,0 +1,67 @@
+{
+ "schema_version": 1,
+ "source": "src/melder/utilities/custom_exceptions/storage_folder_error.py",
+ "source_sha256": "336ec5df6510760b5d66b90c92ecfb45a1eb1770a91d61bf7f595d45373d5aac",
+ "generator": "tools/system_documents/python/extract_graph.py",
+ "nodes": {
+  "melder.utilities.custom_exceptions.storage_folder_error": {
+   "id": "melder.utilities.custom_exceptions.storage_folder_error",
+   "label": "storage_folder_error",
+   "kind": "module",
+   "file": "src/melder/utilities/custom_exceptions/storage_folder_error.py",
+   "lineno": 1,
+   "include": true,
+   "role": "Raised when Melder can't write a file into its storage folders.",
+   "responsibilities": [
+    "let a caller tell a refused save from any other error"
+   ],
+   "phases": [
+    "runtime"
+   ],
+   "semantics_authored_against": ""
+  },
+  "melder.utilities.custom_exceptions.storage_folder_error.StorageFolderError": {
+   "id": "melder.utilities.custom_exceptions.storage_folder_error.StorageFolderError",
+   "label": "StorageFolderError",
+   "kind": "class",
+   "file": "src/melder/utilities/custom_exceptions/storage_folder_error.py",
+   "lineno": 1,
+   "bases": [
+    "OSError"
+   ],
+   "markers": [],
+   "public_methods": [],
+   "shape": {
+    "method_count": 0,
+    "has_bases": true,
+    "trivial": false
+   },
+   "span_sha256": "52a549bf12662a3fa55b6fa36a0f54ca136f4b4137c6d21387f2d07532b0d99c",
+   "include": true,
+   "role": "An OSError for a save that the system refused; its message names the folder and MELDER_HOME.",
+   "responsibilities": [
+    "signals a refused write of a checkpoint or formation; an automatic checkpoint catches only this one"
+   ],
+   "phases": [
+    "runtime"
+   ],
+   "semantics_authored_against": "52a549bf12662a3fa55b6fa36a0f54ca136f4b4137c6d21387f2d07532b0d99c"
+  }
+ },
+ "edges_out": [
+  {
+   "from": "melder.utilities.custom_exceptions.storage_folder_error.StorageFolderError",
+   "to_label": "OSError",
+   "relation": "specializes",
+   "to": "builtins.OSError"
+  }
+ ],
+ "edge_candidates": [],
+ "published_aliases": [],
+ "imports": {},
+ "collapse_candidate": {
+  "module": "melder.utilities.custom_exceptions.storage_folder_error",
+  "class": "melder.utilities.custom_exceptions.storage_folder_error.StorageFolderError",
+  "label": "StorageFolderError"
+ }
+}

@@ -286,11 +286,12 @@ class SpellDescriptorPayload(Cleanable):
 
     def cleanup(self) -> None:
         """
-        Idempotently clear the payload.
+        Idempotently mark the payload cleaned.
 
         Contract:
             - Safe to call more than once.
-            - Clears owned mapping payloads before dropping field references.
+            - Keeps the published values readable, for a read that started before its record was cleared
+              (GitHub #594); only the lock is let go.
             - Leaves future callers to fail through `check_cleaned()`.
             - Runs grouped teardown under the payload-owned instance lock.
 
@@ -303,24 +304,4 @@ class SpellDescriptorPayload(Cleanable):
             if self._cleaned:
                 return
             self._cleaned = True
-            if isinstance(self.binding_payload, dict):
-                self.binding_payload.clear()
-            if isinstance(self.metadata, dict):
-                self.metadata.clear()
-            if isinstance(self.instance_members, dict):
-                self.instance_members.clear()
-            if isinstance(self.dynamic_access, dict):
-                self.dynamic_access.clear()
-
-            del self.payload_type
-            del self.payload_version
-            del self.source_profile_name
-            del self.source_profile_version
-            del self.binding_payload
-            del self.resolution_payload
-            del self.class_profile
-            del self.callable_profile
-            del self.metadata
-            del self.instance_members
-            del self.dynamic_access
             del self._lock

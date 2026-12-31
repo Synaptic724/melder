@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_analysis/preflight/hydration_strategy.py",
- "source_sha256": "59f5d6f7c31f9b0f79dd3e04f683e76ac75beb3c1887fdd67f85b01456b6e789",
+ "source_sha256": "5e15409ea24876306f39bdfb09c56e4882d28964ee36df2384e5d3c13daa386e",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_analysis.preflight.hydration_strategy": {
@@ -19,7 +19,7 @@
    "label": "HydrationStrategy",
    "kind": "class",
    "file": "src/melder/crystallizer/crystal_analysis/preflight/hydration_strategy.py",
-   "lineno": 10,
+   "lineno": 16,
    "bases": [
     "PersistenceAnalysisStrategy"
    ],
@@ -29,22 +29,23 @@
     "name"
    ],
    "shape": {
-    "method_count": 3,
+    "method_count": 6,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "a035f2d1eb676afad2f50edbb7e8effcb22681a6858f0491c198a13b48ff3179",
+   "span_sha256": "f69cb2b3f24db4e8a1531f71c353d5193c6f6083f5d0be49fbdd8e385db607fa",
    "include": true,
    "role": "Preflight over every custody payload for the bootloader's hardest class of failure: hydration.",
    "responsibilities": [
     "block on custody that will not rebuild - absent owning book, pre-M3 synthetic root, unfindable module",
     "warn on replay_required target kinds, where the restore completes but the custody shortfalls",
-    "probe modules with importlib.util.find_spec only - nothing imports during analysis"
+    "looks modules up with ModuleFinder only, so nothing is imported during the check (0.2.8366, GitHub #537)",
+    "checks a class saved from the started file by the program's file name and by whether the class is there, without importing: __main__ can't be looked up as other modules are (_started_file_findings, 0.2.8362, GitHub #515)"
    ],
    "phases": [
     "restore"
    ],
-   "semantics_authored_against": "a035f2d1eb676afad2f50edbb7e8effcb22681a6858f0491c198a13b48ff3179"
+   "semantics_authored_against": "f69cb2b3f24db4e8a1531f71c353d5193c6f6083f5d0be49fbdd8e385db607fa"
   }
  },
  "edges_out": [
@@ -55,18 +56,41 @@
    "to": "melder.crystallizer.crystal_analysis.preflight.persistence_analysis_strategy.PersistenceAnalysisStrategy"
   }
  ],
- "edge_candidates": [],
+ "edge_candidates": [
+  {
+   "from": "melder.crystallizer.crystal_analysis.preflight.hydration_strategy.HydrationStrategy",
+   "to_label": "PureWindowsPath",
+   "relation": "creates",
+   "confidence": "candidate"
+  }
+ ],
  "published_aliases": [],
  "imports": {
-  "importlib": "importlib",
-  "ClassVar": "typing.ClassVar",
+  "sys": "sys",
+  "PureWindowsPath": "pathlib.PureWindowsPath",
+  "ModuleType": "types.ModuleType",
   "Dict": "typing.Dict",
   "List": "typing.List",
+  "Optional": "typing.Optional",
+  "CrystalAnalyzer": "melder.crystallizer.crystal_analysis.crystal_analyzer.CrystalAnalyzer",
+  "ModuleFinder": "melder.crystallizer.crystal_analysis.module_finder.ModuleFinder",
   "PersistenceAnalysisStrategy": "melder.crystallizer.crystal_analysis.preflight.persistence_analysis_strategy.PersistenceAnalysisStrategy"
  },
  "collapse_candidate": {
   "module": "melder.crystallizer.crystal_analysis.preflight.hydration_strategy",
   "class": "melder.crystallizer.crystal_analysis.preflight.hydration_strategy.HydrationStrategy",
   "label": "HydrationStrategy"
- }
+ },
+ "edges_authored": [
+  {
+   "from": "melder.crystallizer.crystal_analysis.preflight.hydration_strategy.HydrationStrategy",
+   "to": "melder.crystallizer.crystal_analysis.module_finder.ModuleFinder",
+   "relation": "uses",
+   "why": "The check before a load asks it where a saved class's module is, without loading it (0.2.8366).",
+   "cardinality": "many_to_one",
+   "phase": [
+    "runtime"
+   ]
+  }
+ ]
 }

@@ -1,5 +1,8 @@
+from typing import List, Optional
+
 import pytest
 
+from melder.aether.conduit.conduit import Conduit
 from melder.nexus.rift.command_system.capability_command_system import (
     CapabilityCommandSystem,
 )
@@ -8,6 +11,7 @@ from tests._codegen_system_support import (
     create_enabled_nexus,
     reset_runtime_singletons,
 )
+from tests._threads_beside_changes_support import make_class
 
 
 @pytest.fixture(autouse=True)
@@ -48,6 +52,20 @@ def _activate_research(conduit) -> object:
     return root
 
 
+def _bind_version(conduit: Conduit, name: str) -> str:
+    """
+    Bind a class of its own in the room's world, which research records as a version the room can reach (#428).
+
+    Args:
+        conduit: Rooted conduit of the room's linked frame.
+        name: The class's name, one per version.
+
+    Returns:
+        str: The version's spell_id.
+    """
+    return conduit.bind(spell=make_class(name), existence="unique")
+
+
 def test_research_commands_refuse_before_activation() -> None:
     """
     Validate the teach-grade refusal: a user ASKING for research in a room
@@ -71,32 +89,32 @@ def test_codegen_room_full_research_loop() -> None:
 
     commands.research_set_campaign("apollo")
     assert root.active_campaign == "apollo"
-    root.record_world_entry("sha-room-a")
-    root.record_world_entry("sha-room-b")
+    room_a = _bind_version(conduit, "RoomA")
+    room_b = _bind_version(conduit, "RoomB")
 
     walk = commands.research_walk()
     assert [step["spell_id"] for step in walk] == [
-        "sha-room-a", "sha-room-b",
+        room_a, room_b,
     ]
-    assert commands.research_heads()["default"] == "sha-room-b"
+    assert commands.research_heads()["default"] == room_b
 
     lane_payload = commands.research_create_lane(
         "exp-room",
         attach_to="default",
-        attach_at_spell_id="sha-room-b",
+        attach_at_spell_id=room_b,
     )
     assert lane_payload["name"] == "exp-room"
-    assert lane_payload["anchor_spell_id"] == "sha-room-b"
+    assert lane_payload["anchor_spell_id"] == room_b
 
-    history = commands.research_history("sha-room-a")
+    history = commands.research_history(room_a)
     assert history["lane_name"] == "default"
 
-    residency = commands.research_residency("sha-room-a")
+    residency = commands.research_residency(room_a)
     assert residency["declared"] is True
 
     campaign = commands.research_campaign_view("apollo")
     assert {n["spell_id"] for n in campaign["nodes"]} == {
-        "sha-room-a", "sha-room-b",
+        room_a, room_b,
     }
 
     receiver = commands.research_join("exp-room", into="default")
@@ -186,6 +204,9 @@ class _FakeCrystallizer:
     activated = True
 
     def __init__(self) -> None:
+        """
+        Build the recorded world every identity answers with, and the spell the blast radius names.
+        """
         self.payload = {
             "root_module_name": "pkg.root",
             "module_targets": ["pkg.root", "pkg.helper"],
@@ -199,10 +220,11 @@ class _FakeCrystallizer:
                 "pkg.root": ["pkg.helper"],
                 "pkg.helper": [],
             },
-            "export_surfaces": {"pkg.root": ["cast"]},
+            "export_surfaces": {"pkg.root": {"all_declared": ["cast"], "public_names": ["cast"]}},
             "module_load_order": ["pkg.helper", "pkg.root"],
         }
         self.source_overrides = {}
+        self.affected_spells: List[str] = ["sha-room-a"]
 
     def get_spell_crystal(self, spell_id: str) -> _FakeCrystal:
         override = self.source_overrides.get(spell_id)
@@ -214,10 +236,20 @@ class _FakeCrystallizer:
         }
         return _FakeCrystal(payload)
 
-    def analyze_impact(self, module_name=None, spell_id=None) -> dict:
+    def analyze_impact(self, module_name: Optional[str] = None, spell_id: Optional[str] = None) -> dict:
+        """
+        Answer every impact question with one blast radius over `affected_spells`.
+
+        Args:
+            module_name: Ignored.
+            spell_id: Ignored.
+
+        Returns:
+            dict: The radius of `pkg.root`.
+        """
         return {
             "root_module": "pkg.root",
-            "affected_spells": ["sha-room-a"],
+            "affected_spells": list(self.affected_spells),
             "affected_modules": ["pkg.root"],
         }
 
@@ -249,34 +281,36 @@ def test_codegen_room_foresight_loop() -> None:
 
     root = _activate_research(conduit)
     real_crystallizer = root._crystallizer
-    root._crystallizer = _FakeCrystallizer()
+    fake = _FakeCrystallizer()
+    root._crystallizer = fake
     try:
-        root.record_world_entry("sha-room-a")
+        room_a = _bind_version(conduit, "RoomA")
+        fake.affected_spells = [room_a]
 
         source = commands.research_source(
-            "sha-room-a", module_name="pkg.root",
+            room_a, module_name="pkg.root",
         )
         assert source["modules"]["pkg.root"]["origin"] == "recorded"
 
-        impact = commands.research_impact(spell_id="sha-room-a")
-        assert impact["research"]["sha-room-a"]["declared"] is True
-        assert impact["research"]["sha-room-a"]["lane_name"] == "default"
-        assert impact["research"]["sha-room-a"]["lane_type"] == "development"
+        impact = commands.research_impact(spell_id=room_a)
+        assert impact["research"][room_a]["declared"] is True
+        assert impact["research"][room_a]["lane_name"] == "default"
+        assert impact["research"][room_a]["lane_type"] == "development"
 
-        graph = commands.research_module_graph("sha-room-a")
+        graph = commands.research_module_graph(room_a)
         assert graph["local_importers"]["pkg.helper"] == ["pkg.root"]
 
-        dossier = commands.research_module("sha-room-a", "pkg.root")
+        dossier = commands.research_module(room_a, "pkg.root")
         assert dossier["source_kind"] == "synthetic"
         assert dossier["local_importers"] == []
         assert dossier["fingerprint"] == "sealed-print"
 
-        part = commands.research_part("sha-room-a", "cast")
+        part = commands.research_part(room_a, "cast")
         assert part["found"] is True
         assert part["kind"] == "function"
         assert part["module_name"] == "pkg.root"
 
-        inventory = commands.research_parts("sha-room-a")
+        inventory = commands.research_parts(room_a)
         root_parts = inventory["modules"]["pkg.root"]["parts"]
         assert [row["name"] for row in root_parts] == ["cast"]
         assert "def cast():" in root_parts[0]["text"]
@@ -286,14 +320,14 @@ def test_codegen_room_foresight_loop() -> None:
 
         preview = commands.research_preview(
             "def cast():\n    return 2\n",
-            against_spell_id="sha-room-a",
+            against_spell_id=room_a,
         )
         assert preview["module_name"] == "pkg.root"
         assert (
             "pkg.root"
             in preview["diff"]["source"]["result"]["changed_modules"]
         )
-        assert preview["impact"]["research"]["sha-room-a"]["declared"] is True
+        assert preview["impact"]["research"][room_a]["declared"] is True
         assert preview["validation"] is None
 
         # Composed lane (the test-debt slice): frame_name routes the
@@ -325,13 +359,6 @@ def test_codegen_room_synthesis_loop() -> None:
     root = _activate_research(conduit)
     real_crystallizer = root._crystallizer
     fake = _FakeCrystallizer()
-    fake.source_overrides["sha-donor"] = (
-        "def cast():\n"
-        "    return 99\n"
-        "\n"
-        "def fresh():\n"
-        "    return 'donor'\n"
-    )
     root._crystallizer = fake
     try:
         lane_payload = commands.research_create_lane(
@@ -339,41 +366,48 @@ def test_codegen_room_synthesis_loop() -> None:
         )
         assert lane_payload["lane_type"] == "experiment"
 
-        root.record_world_entry("sha-base")
-        root.record_world_entry("sha-donor")
+        base = _bind_version(conduit, "SynthBase")
+        donor = _bind_version(conduit, "SynthDonor")
+        fake.source_overrides[donor] = (
+            "def cast():\n"
+            "    return 99\n"
+            "\n"
+            "def fresh():\n"
+            "    return 'donor'\n"
+        )
 
         verdict = commands.research_synthesize(
-            "sha-base",
-            "sha-donor",
+            base,
+            donor,
             take_functions=["cast", "fresh"],
             stage_ancestry=True,
         )
-        assert verdict["parents"] == ["sha-base", "sha-donor"]
+        assert verdict["parents"] == [base, donor]
         assert "return 99" in verdict["composed_source"]
         assert verdict["preview"]["module_name"] == "pkg.root"
         assert verdict["ancestry_staged"] is True
 
         # The composed candidate "binds": the auto-record seam mints the
         # multi-parent node from the staged ancestry, one-shot.
-        assert root.record_world_entry("sha-composed") is True
-        residency = commands.research_residency("sha-composed")
+        composed = _bind_version(conduit, "SynthComposed")
+        residency = commands.research_residency(composed)
         assert residency["declared"] is True
-        history = commands.research_history("sha-composed")
+        history = commands.research_history(composed)
         assert history["node"]["parent_spell_ids"] == [
-            "sha-base", "sha-donor",
+            base, donor,
         ]
         assert root.staged_ancestry is None
 
         # Restage/clear loop through the room commands.
-        commands.research_stage_ancestry(["sha-base"])
-        assert root.staged_ancestry == ["sha-base"]
+        commands.research_stage_ancestry([base])
+        assert root.staged_ancestry == [base]
         commands.research_clear_staged_ancestry()
         assert root.staged_ancestry is None
 
         # Part-grain comparison (owner ruling: class diffs + their radius):
         # base cast() vs donor cast() through recorded material only.
         part_verdict = commands.research_part_diff(
-            "sha-base", "sha-donor", "cast",
+            base, donor, "cast",
         )
         assert part_verdict["left_found"] is True
         assert part_verdict["right_found"] is True
@@ -386,7 +420,7 @@ def test_codegen_room_synthesis_loop() -> None:
         # Grain choice on the whole-version diff (owner ruling): the agent
         # picks class grain via strategy="parts" and sees every part's code.
         parts_verdict = commands.research_diff(
-            "sha-base", "sha-donor", strategy="parts",
+            base, donor, strategy="parts",
         )
         donor_report = parts_verdict["result"]["module_reports"]["pkg.root"]
         assert {row["name"] for row in donor_report["added_parts"]} == {
@@ -412,35 +446,37 @@ def test_codegen_room_composition_loop() -> None:
     commands = space.command_system
     root = _activate_research(conduit)
     real_crystallizer = root._crystallizer
-    root._crystallizer = _FakeCrystallizer()
+    fake = _FakeCrystallizer()
+    root._crystallizer = fake
     try:
-        root.record_world_entry("sha-room-a")
-        root.record_world_entry("sha-room-b")
+        room_a = _bind_version(conduit, "RoomA")
+        room_b = _bind_version(conduit, "RoomB")
+        fake.affected_spells = [room_a]
         commands.research_create_lane("subsystem", lane_type="production")
 
         first = commands.research_group_register(
-            ["sha-room-a"], lane="subsystem",
+            [room_a], lane="subsystem",
         )
         assert first["node_type"] == "group"
 
         second = commands.research_group_recompose(
-            first["group_id"], add=["sha-room-b"],
+            first["group_id"], add=[room_b],
         )
-        assert second["member_spell_ids"] == ["sha-room-a", "sha-room-b"]
+        assert second["member_spell_ids"] == sorted([room_a, room_b])
         assert second["parent_group_ids"] == [first["group_id"]]
 
         view = commands.research_group_view(second["group_id"])
         assert view["member_count"] == 2
-        # Both members share the default lane whose tip is sha-room-b, so
-        # the pinned sha-room-a honestly reports behind.
+        # Both members share the default lane whose tip is room_b, so
+        # the pinned room_a honestly reports behind.
         assert view["behind_count"] == 1
-        assert view["members"]["sha-room-a"]["behind"] is True
-        assert view["members"]["sha-room-b"]["behind"] is False
+        assert view["members"][room_a]["behind"] is True
+        assert view["members"][room_b]["behind"] is False
 
         verdict = commands.research_group_diff(
             first["group_id"], second["group_id"],
         )
-        assert verdict["result"]["added_members"] == ["sha-room-b"]
+        assert verdict["result"]["added_members"] == [room_b]
         assert verdict["result"]["ancestry_related"] is True
 
         impact = commands.research_group_impact(second["group_id"])
@@ -464,7 +500,7 @@ def test_codegen_room_composition_loop() -> None:
         assert "group_registered" in acts
         assert "group_recomposed" in acts
 
-        member_row = commands.research_residency("sha-room-a")
+        member_row = commands.research_residency(room_a)
         assert [
             entry["group_id"]
             for entry in member_row["pinned_by_compositions"]
@@ -482,11 +518,11 @@ def test_codegen_room_composition_loop() -> None:
         fanned = commands.research_source(second["group_id"])
         assert fanned["node_type"] == "group"
         assert set(fanned["members"].keys()) == {
-            "sha-room-a", "sha-room-b",
+            room_a, room_b,
         }
         poly_verdict = commands.research_diff(
             first["group_id"], second["group_id"],
         )
-        assert poly_verdict["result"]["added_members"] == ["sha-room-b"]
+        assert poly_verdict["result"]["added_members"] == [room_b]
     finally:
         root._crystallizer = real_crystallizer

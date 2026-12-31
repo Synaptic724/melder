@@ -152,19 +152,91 @@ def test_extract_moves_every_slot_with_its_key_and_restore_installs_them(store: 
     assert log == ["m2.shutdown", "m1.shutdown", "one.close"]
 
 
-def test_restore_replaces_the_target_shelf(store: Creations) -> None:
-    """Restore drops, undisposed, every slot of the spell already in the target, then installs the rows."""
+def test_restore_replaces_nothing_on_the_target_shelf(store: Creations) -> None:
+    """What is there under another key of the spell stays beside what arrives, and each is closed once (D71)."""
     log: List[str] = []
-    stale = Probe("stale", log)
-    store.add_creation(_key("stale"), stale, has_disposal_methods=True, disposal_methods=["close"])
+    own = Probe("own", log)
+    store.add_creation(_key("own"), own, has_disposal_methods=True, disposal_methods=["close"])
     moved = Probe("moved", log)
     rows = [{"key": _key("moved"), "scope": "unique", "disposable": True, "stored": moved,
              "disposal_methods": ["shutdown"]}]
     store.restore_spell_creations(SPELL, rows)
-    assert store.get_creation(_key("stale")) is None
+    assert store.get_creation(_key("own")) is own
     assert store.get_creation(_key("moved")) is moved
     store.cleanup()
-    assert log == ["moved.shutdown"]
+    assert sorted(log) == ["moved.shutdown", "own.close"]
+
+
+def test_a_restore_that_is_refused_has_added_nothing(store: Creations) -> None:
+    """The second of two places is taken. The first row isn't in the store either."""
+    log: List[str] = []
+    own = Probe("own", log)
+    store.add_creation(_key("taken"), own, has_disposal_methods=True, disposal_methods=["close"])
+    rows = [
+        {"key": _key(name), "scope": "unique", "disposable": True, "stored": Probe(name, log),
+         "disposal_methods": ["close"]}
+        for name in ("free", "taken")
+    ]
+    with pytest.raises(RuntimeError, match="Purge one of the two first"):
+        store.restore_spell_creations(SPELL, rows)
+    assert store.get_creation(_key("free")) is None
+    assert store.get_creation(_key("taken")) is own
+    store.cleanup()
+    assert log == ["own.close"]
+
+
+def test_taken_places_are_the_slots_with_one_object(store: Creations) -> None:
+    """A many has room for others, a slot that was emptied is free again, and another spell's slots don't count."""
+    log: List[str] = []
+    store.add_creation(_key("one"), Probe("one", log), has_disposal_methods=True, disposal_methods=["close"])
+    store.add_many_creations(_key("many"), Probe("many", log), has_disposal_methods=True, disposal_methods=["close"])
+    assert store.taken_places(SPELL) == {_key("one")}
+    assert store.taken_places("another spell") == set()
+    store.extract_spell_creations(SPELL)
+    assert store.taken_places(SPELL) == set()
+
+
+def test_what_arrived_is_taken_out_and_the_stores_own_stays(store: Creations) -> None:
+    """Of a many key, only the arrived ones go. The rest keeps its order and its disposal methods."""
+    log: List[str] = []
+    own = [Probe(name, log) for name in ("first", "second")]
+    for probe in own:
+        store.add_many_creations(_key("many"), probe, has_disposal_methods=True, disposal_methods=["close"])
+    arrived = [Probe("arrived", log), Probe("single", log)]
+    rows = [
+        {"key": _key("many"), "scope": "many", "disposable": True, "stored": arrived[0],
+         "disposal_methods": ["close"]},
+        {"key": _key("single"), "scope": "unique", "disposable": True, "stored": arrived[1],
+         "disposal_methods": ["close"]},
+    ]
+    store.restore_spell_creations(SPELL, rows)
+    assert store.count_spell_creations(SPELL) == 4
+
+    store.take_out_arrived(SPELL, rows)
+
+    assert [row["stored"] for row in store.extract_spell_creations(SPELL)] == own
+    store.restore_spell_creations(SPELL, rows)
+    store.take_out_arrived(SPELL, rows)
+    store.take_out_arrived(SPELL, rows)
+    assert store.count_spell_creations(SPELL) == 0
+    store.cleanup()
+    assert log == [], "nothing was closed by moving, and nothing is left"
+
+
+def test_letting_go_empties_the_shelf_for_good_and_leaves_other_spells(store: Creations) -> None:
+    """Nothing is closed, now or at the end of the store, and the places are free for new objects."""
+    log: List[str] = []
+    store.add_creation(_key("one"), Probe("one", log), has_disposal_methods=True, disposal_methods=["close"])
+    store.add_many_creations(_key("many"), Probe("many", log), has_disposal_methods=True, disposal_methods=["close"])
+    store.add_creation("spell-1", Probe("other", log), has_disposal_methods=True, disposal_methods=["close"])
+
+    store.let_go_of_spell_creations(SPELL)
+    store.let_go_of_spell_creations("nobody has this")
+
+    assert (store.count_spell_creations(SPELL), log) == (0, [])
+    store.add_creation(_key("one"), Probe("new", log), has_disposal_methods=True, disposal_methods=["close"])
+    store.cleanup()
+    assert sorted(log) == ["new.close", "other.close"]
 
 
 def test_a_row_without_a_key_restores_under_the_spell_id(store: Creations) -> None:

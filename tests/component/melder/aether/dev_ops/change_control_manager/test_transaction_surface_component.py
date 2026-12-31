@@ -107,11 +107,12 @@ def test_component_transaction_surface_bind_does_not_reach_into_spellbook_hooks(
     Purpose:
         Validate the live mediator surface does NOT reach into the Spellbook for
         bind start/end. Spellbook-local bind state is owned by the Spellbook
-        itself (begin_transaction / end_transaction); the mediator owns only the
+        itself (begin_transaction / end_transaction, which create and finish the
+        window's record since 0.2.8335); the mediator owns only the
         change-control envelope, so the strategy hooks must never touch the object.
     Contract:
         - Pre-conjure bind uses spellbook-owned identity.
-        - The mediator/strategy path never calls the spellbook local bind hooks.
+        - The mediator/strategy path calls no method of the Spellbook object.
     Returns:
         None.
     Raises:
@@ -139,8 +140,8 @@ def test_component_transaction_surface_bind_does_not_reach_into_spellbook_hooks(
             transaction_type=ChangeTransactionType.BIND,
         )
 
-        spellbook._prepare_bind_transaction_state.assert_not_called()
-        spellbook._clear_bind_transaction_state.assert_not_called()
+        # No call of any kind: the Book's own bind methods (the window's record since 0.2.8335) included.
+        assert spellbook.mock_calls == []
     finally:
         frame.cleanup()
 

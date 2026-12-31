@@ -3,7 +3,7 @@ import time
 from contextlib import contextmanager
 from threading import RLock
 from types import TracebackType
-from typing import TYPE_CHECKING, Any, ClassVar, Optional, Union
+from typing import TYPE_CHECKING, Any, ClassVar, Iterator, Optional, Union
 
 from melder.aether.aether_configuration import AetherConfiguration
 from melder.aether.aether_configuration_builder import AetherConfigurationBuilder
@@ -19,14 +19,19 @@ from melder.aether.aetheric_mediator.identity import Identity
 from melder.aether.aetheric_mediator.mediator import Mediator as AethericMediator
 from melder.aether.aetheric_mediator.transaction_type import TransactionType
 from melder.aether.conduit.creations.release_managed_spell import ReleaseManagedSpell
+from melder.aether.spellbook.bind.installed_packages import InstalledPackages
 from melder.aether.spellbook.bind.spell_index import SpellIndex
+from melder.aether.spellbook.spell_compiler.executor_code_cache import clear_executor_code_cache
+from melder.aether.spellbook.spell_compiler.executor_factory_cache import clear_executor_factory_cache
 from melder.crystallizer.crystallizer import Crystallizer
 from melder.mutation_research.mutation_research import MutationResearch
 from melder.nexus.nexus import Nexus
 from melder.utilities.general_base.cleanable import Cleanable
+from melder.utilities.helpers.general_helpers import SpellInputUtils
 from melder.utilities.helpers.init_helpers import InitHelpers
 from melder.utilities.helpers.ulid_factory import new_ulid
 from melder.utilities.interfaces.ichannellogger import IChannelLogger
+from melder.utilities.storage.storage_folders import StorageFolders
 from melder.utilities.synchronization.load_gate import LoadGate
 
 if TYPE_CHECKING:
@@ -70,8 +75,15 @@ class Aether(Cleanable):
           spell ids (the default) every frame borrows it, so a spell_id belongs
           to one Spellbook of the process; built before any frame can exist and
           cleaned right after the frames (0.2.8327, GitHub #361).
+        - Owns the `InstalledPackages`, which knows the installed package of each
+          module: every Spellbook and every load borrows it, so all packages are
+          searched once in a process, and not once for each Book. Cleaned right
+          after the frames, too (0.2.8363, GitHub #486).
         - Owns one optional Aether root configuration that applies policy into
           the hosted utility system.
+        - Owns the `StorageFolders` that say where Melder stores things, built
+          before everything else, and lends them to the Crystallizer and to every
+          Spellbook (0.2.8354, GitHub #488).
         - Becomes reinitializable only after `cleanup()` fully resets singleton state.
 
     Threading / Concurrency:
@@ -190,6 +202,9 @@ class Aether(Cleanable):
             try:
                 super().__init__()
                 self._id: str = new_ulid()
+                # Where Melder stores things (0.2.8354, GitHub #488). Built first, because the Crystallizer takes it
+                # from this host as it is built. A configuration can move it until the first world exists.
+                self._storage_folders: StorageFolders = StorageFolders()
                 self._crystallizer: Crystallizer = Crystallizer(aether=self)
                 self._configuration: Optional[AetherConfiguration] = None
                 # The regime, as a PLAIN BOOL on the hot path. Sealed once by
@@ -206,6 +221,9 @@ class Aether(Cleanable):
                 # bind. Built here, before any frame can exist, because a frame takes its registry as it is born; a
                 # frame born under per-frame spell ids builds one of its own instead.
                 self._spell_id_registry: SpellIdRegistry = SpellIdRegistry()
+                # Which installed package each module comes from (0.2.8363, GitHub #486): every Book borrows it as it is
+                # built. It reads nothing before somebody binds something from an installed package.
+                self._installed_packages: InstalledPackages = InstalledPackages()
                 self._default_frame: Optional[AethericFrame] = None
                 self._aether_utility_system: AetherUtilitySystem = AetherUtilitySystem()
                 # Crystallizer is constructed FIRST so it can be unfolded into
@@ -282,7 +300,7 @@ class Aether(Cleanable):
         Contract:
             - Idempotent.
             - Cleans owned frames before dropping singleton-level references.
-            - Cleans the hosted Nexus singleton and utility system when they exist.
+            - Cleans the hosted Nexus singleton and utility system.
             - Cleans `ReleaseManagedSpell` right after the frames: their root
               stores unregister their pools as they are torn down, so the
               registry is empty when it is retired.
@@ -290,6 +308,12 @@ class Aether(Cleanable):
               whose Books released their spell_ids as they were torn down. A
               Spellbook that outlives it - one no frame tore down - keeps its
               reference: its reads answer None and its releases are no-ops.
+            - Cleans the `InstalledPackages` right after it. A Spellbook that
+              outlives it can't bind the class of an installed package any more.
+            - Releases the caches that serve the whole process, in that same
+              `finally`: the two of compiled plans, which this root owns, and the
+              one of frame names, which holds classes of the program (0.2.8367,
+              GitHub #492; until then nobody released them).
             - Resets singleton bootstrap state in a `finally`, so `Aether()`
               can construct a fresh root even when a child cleanup fails: the
               child error is logged and re-raised, but this cleaned instance
@@ -311,38 +335,36 @@ class Aether(Cleanable):
                 self._cleaned = True
                 # Gate first: cleanup opens it and wakes any parked waiters so
                 # teardown never deadlocks behind threads waiting for passage.
-                if self._load_gate is not None:
-                    self._load_gate.cleanup()
+                self._load_gate.cleanup()
                 # Plane next, and for the same reason the gate goes first:
                 # `ClaimTable.cleanup` wakes every thread parked in
                 # `wait_for_change` before dropping state, so tearing it down
                 # early releases waiters rather than stranding them behind a
                 # world that is already going away.
-                if self._aetheric_mediator is not None:
-                    self._aetheric_mediator.cleanup()
-                if self._aetheric_frames is not None:
-                    self.cleanup_aetheric_frames() # This will clean each individual frame
-                    self._aetheric_frames.clear() # This cleans the ConcurrentDictionary
+                self._aetheric_mediator.cleanup()
+                self.cleanup_aetheric_frames() # This will clean each individual frame
+                self._aetheric_frames.clear() # This empties the frame registry (a plain dict)
                 # The frames' root stores unregistered their pools while they were torn down; nothing can register
                 # one any more, so the release registry is retired here, before the other hosted roots.
                 self._release_managed_spell.cleanup()
                 # The frames' Books released their spell_ids as they were torn down (GitHub #361).
                 self._spell_id_registry.cleanup()
-                if self._crystallizer is not None:
-                    self._crystallizer.cleanup()
+                # No Book of a frame asks any more which package a module comes from (GitHub #486).
+                self._installed_packages.cleanup()
+                self._crystallizer.cleanup()
                 self._mutation_research.cleanup()
                 if self._configuration is not None:
                     self._configuration.cleanup()
                 self._configured = False
                 self._activated = False
-                if self._nexus is not None:
-                    self._nexus.cleanup()
-                if self._aether_utility_system is not None:
-                    self._aether_utility_system.cleanup()
+                self._nexus.cleanup()
+                self._aether_utility_system.cleanup()
 
                 del self._aether_utility_system
+                del self._storage_folders
                 del self._aetheric_frames
                 del self._spell_id_registry
+                del self._installed_packages
                 del self._crystallizer
                 del self._mutation_research
                 del self._configuration
@@ -364,10 +386,13 @@ class Aether(Cleanable):
                 # recovers here is this root's constructibility.
                 Aether._instance = None
                 Aether._initialized = False
+                # The caches of the whole process go last, and on every path: nothing above needs them any more, and
+                # what is asked for later is only worked out again.
+                clear_executor_code_cache()
+                clear_executor_factory_cache()
+                SpellInputUtils.normalize_frame_key.cache_clear()
 
-        if self._logger is not None:
-            if hasattr(self._logger, 'cleanup'):
-                self._logger.cleanup()
+        self._logger.cleanup()
         del self._logger
 
     @classmethod
@@ -456,6 +481,8 @@ class Aether(Cleanable):
             - Notifies `Nexus` before the registry entry is removed so any
               manager-owned frame state, descriptor cache state, and ACL state
               can be detached consistently.
+            - The Nexus notification is best-effort: a failure is logged and
+              the registry entry is still removed.
 
         Args:
             frame_name:
@@ -470,22 +497,18 @@ class Aether(Cleanable):
             return
 
         with self._lock:
-            if self._aetheric_frames is None:
-                return
-
             registered_frame = self._aetheric_frames.get(frame_name)
             if registered_frame is None or registered_frame is not frame:
                 return
 
-            if self._nexus is not None:
-                try:
-                    self._nexus.check_for_aetheric_frame(frame_name)
-                except Exception as e:
-                    self._logger.error(
-                        f"Error detaching Nexus frame state for '{frame_name}': {e}",
-                        "_detach_cleaned_frame",
-                        exc_info=True,
-                    )
+            try:
+                self._nexus.check_for_aetheric_frame(frame_name)
+            except Exception as e:
+                self._logger.error(
+                    f"Error detaching Nexus frame state for '{frame_name}': {e}",
+                    "_detach_cleaned_frame",
+                    exc_info=True,
+                )
 
             self._aetheric_frames.pop(frame_name, None)
             if self._default_frame is frame:
@@ -510,8 +533,6 @@ class Aether(Cleanable):
         Returns:
             None.
         """
-        if self._aetheric_frames is None:
-            return
         for frame_name, frame in list(self._aetheric_frames.items()):
             try:
                 frame.cleanup()
@@ -943,6 +964,39 @@ class Aether(Cleanable):
         return self._crystallizer
 
     @property
+    def storage_folders(self) -> StorageFolders:
+        """
+        Return the object that says where Melder stores things.
+
+        Purpose:
+            Let a program and its people find their files: `data_folder` holds the
+            checkpoints and formations, and `cache_folder` holds what Melder can make
+            again, so it may be deleted at any time (0.2.8354, GitHub #488).
+
+        Contract:
+            - The Crystallizer and every Spellbook of this Aether store under these
+              folders. What was written while `melder` was imported follows
+              `MELDER_HOME` only.
+            - The folders stay the same as long as a world exists.
+            - Returns the OWNED instance by reference. Callers read it, and move it
+              only through `AetherConfiguration.with_melder_home(path)`.
+
+        Threading:
+            Unsynchronized read; a snapshot only.
+
+        Lifecycle / Cleanup:
+            Guarded by `check_cleaned()`. Let go of by `Aether.cleanup`.
+
+        Raises:
+            RuntimeError: If the Aether has been cleaned.
+
+        Returns:
+            StorageFolders: The folders of this Aether.
+        """
+        self.check_cleaned()
+        return self._storage_folders
+
+    @property
     def nexus(self) -> Nexus:
         """
         Return the Aether-owned Rift-domain root.
@@ -1066,9 +1120,14 @@ class Aether(Cleanable):
               refused and nothing is installed, so `configuration` can never
               report a regime that does not apply. With no frame, any regime is
               accepted and the next first frame seals it.
+            - SEALED HOME (0.2.8354, GitHub #488): `with_melder_home(path)` of the
+              configuration moves `storage_folders`. While any frame exists, a
+              configuration with another home, or without the one in force, is
+              refused the same way, or the files of a living world would lie in two
+              places.
 
         Threading:
-            The regime check and the install run under the Aether lock that frame
+            The checks and the install run under the Aether lock that frame
             birth holds, so a concurrent first frame either seals from this
             configuration or is seen by the check.
 
@@ -1077,7 +1136,7 @@ class Aether(Cleanable):
 
         Raises:
             RuntimeError: If the object has been cleaned, or frames exist and the
-                configuration's spell-id regime differs from the sealed one.
+                configuration's spell-id regime or home differs from the one in force.
             TypeError: If `configuration` is not an `AetherConfiguration`.
 
         Returns:
@@ -1088,6 +1147,7 @@ class Aether(Cleanable):
             raise TypeError("configuration must be an AetherConfiguration instance.")
         with self._lock:
             self._refuse_regime_change_while_frames_exist(configuration)
+            self._take_over_home(configuration)
             self._configuration = configuration
             self._configured = True
 
@@ -1113,10 +1173,11 @@ class Aether(Cleanable):
             - Re-checks the SEALED REGIME (0.2.8209): an installed configuration
               that was still mutable when installed can have its
               `process_wide_unique_spell_ids` changed afterwards, so activation
-              refuses it while frames exist exactly as `configure()` would.
+              refuses it while frames exist exactly as `configure()` would. The same
+              goes for its home, which activation takes over (0.2.8354).
 
         Threading:
-            The regime check runs under the Aether lock; the rest of the state
+            The checks run under the Aether lock; the rest of the state
             transition is unchanged.
 
         Lifecycle / Cleanup:
@@ -1125,7 +1186,7 @@ class Aether(Cleanable):
         Raises:
             RuntimeError: If Aether is not configured, the installed
                 configuration has not been activated, or frames exist and its
-                spell-id regime differs from the sealed one.
+                spell-id regime or home differs from the one in force.
             TypeError: If a supplied configuration is not an `AetherConfiguration`.
 
         Returns:
@@ -1142,6 +1203,7 @@ class Aether(Cleanable):
             )
         with self._lock:
             self._refuse_regime_change_while_frames_exist(self._configuration)
+            self._take_over_home(self._configuration)
         self._configuration.validate()
         self._apply_configuration_to_utility_system()
         self._activated = True
@@ -1195,6 +1257,44 @@ class Aether(Cleanable):
                 f"process_wide_unique_spell_ids={sealed}."
             )
 
+    def _take_over_home(
+            self,
+            configuration: AetherConfiguration,
+    ) -> None:
+        """
+        Internal
+
+        Move `storage_folders` to the configuration's home, or refuse that while a world exists.
+
+        Contract:
+            - The caller holds the Aether lock, as for the check of the spell-id regime.
+            - No frame: any home may still be installed. Without one, `MELDER_HOME` and the
+              variables of the system are read anew.
+            - Frames exist: both folders stay where they are, also when `MELDER_HOME` holds
+              something else by now. A configuration that names another home than the one in
+              force, or none when there is one, raises and changes nothing.
+
+        Args:
+            configuration: The configuration about to be installed or activated.
+
+        Raises:
+            RuntimeError: Frames exist and the configuration names another home.
+
+        Returns:
+            None.
+        """
+        requested = configuration.melder_home
+        if not self._aetheric_frames:
+            self._storage_folders.use_home(requested)
+            return
+        in_force = self._storage_folders.home
+        if requested != in_force:
+            raise RuntimeError(
+                "Melder's home can't change while a world exists, or its files would lie in two places. "
+                f"The home in force is {str(in_force)!r}, and this configuration has {str(requested)!r}. "
+                "Give it the same with_melder_home(path), or install it before the first Spellbook."
+            )
+
     def _apply_configuration_to_utility_system(self) -> None:
         """
         Apply the installed root configuration into the hosted utility system.
@@ -1229,8 +1329,16 @@ class Aether(Cleanable):
             Spellbooks can initialize against a new frame without raising.
 
         Contract:
-            - Returns the existing frame when it already exists.
-            - Creates and registers a new frame when absent.
+            - Returns the existing frame when it already exists, without taking an
+              Aetheric Mediator claim (since 0.2.8340, patch
+              plane_load_claims_2026_12_17).
+            - Creates and registers a new frame when absent, under the plane's
+              FRAME_CREATE claim (`world` INTENT plus `frame:<name>` EXCLUSIVE).
+              On a thread already inside a plane session - a crystallizer load's
+              own thread - the birth nests under that session and its claim
+              joins the session's (since 0.2.8341, GitHub #382); a restore worker
+              the active load admits through the LoadGate is covered by the load's
+              claim and takes none (`_frame_creation_is_already_admitted`).
             - Does not mutate the default frame pointer unless the name is "default".
 
         Args:
@@ -1240,11 +1348,16 @@ class Aether(Cleanable):
             AethericFrame: The existing or newly created frame.
 
         Raises:
-            RuntimeError: If the Aether is cleaned or its frame registry is unavailable.
+            RuntimeError: If the Aether is cleaned, or the plane refused the
+                birth after its wait limit (the message names the blocking scope
+                and holder).
             ValueError: If the frame name is invalid for frame construction.
 
         Threading:
-            Acquires the Aether lock to serialize frame creation.
+            Acquires the Aether lock to look the name up and, for a birth, again
+            to serialize the creation; it never waits on the plane while holding
+            it. A birth on a thread outside an active crystallizer load waits for
+            the load's claim, up to the plane's wait limit (30 s).
 
         Lifecycle:
             The created frame is owned by Aether and will be cleaned by Aether.cleanup().
@@ -1253,30 +1366,47 @@ class Aether(Cleanable):
         if not isinstance(aetheric_frame_name, str):
             raise TypeError("aetheric_frame_name must be a string.")
 
-        if self._aetheric_frames is None:
-            raise RuntimeError("Aether frame registry is unavailable.")
+        # LOOKUP FIRST, AND WITHOUT A CLAIM. Returning a frame that already
+        # exists births nothing, so it takes no plane claim and never waits -
+        # not even while a crystallizer load holds `world` EXCLUSIVE (patch
+        # plane_load_claims_2026_12_17, GitHub #209). Spellbook construction in
+        # an existing frame, Nexus's descriptor refresh (made under its own
+        # lock) and the restore's cluster stage fetch frames this way; until
+        # 0.2.8340 each fetch opened a FRAME_CREATE session of its own.
+        with self._lock:
+            existing = self._existing_frame_locked(aetheric_frame_name)
+        if existing is not None:
+            return existing
 
-        # PLANE ADMISSION. This is the founding case of
+        # PLANE ADMISSION, FOR A BIRTH. This is the founding case of
         # EPIC-2026-07-31-aetheric-mediator-subsystem: frame creation could not
         # be admitted by anything that existed, because the only admission
         # authority was the frame-local `TransactionMediator` and that object is
         # owned BY the frame being created. The plane outranks frames, so it can.
         #
-        # What this buys concretely: a checkpoint load holds `world` EXCLUSIVE
-        # for its whole replay. Before this, a `Spellbook` constructed on another
-        # thread reached here and birthed a frame straight through that replay.
-        # Now it waits.
+        # What this buys concretely: a crystallizer load holds `world` EXCLUSIVE
+        # (a formation load its target frame) for its whole span - since 0.2.8340,
+        # when `CrystalLoaderSystem` took the claim; until then no load held one,
+        # and this comment described wiring that did not exist. A `Spellbook`
+        # constructed on another thread for a new frame now waits here for the
+        # load instead of birthing a frame inside its replay, where a first frame
+        # sealed the spell-id regime before the load could install the recorded
+        # one (GitHub #209).
         #
         # RE-ENTRANCY IS THE HAZARD, NOT CONTENTION, and it is why this is
         # conditional rather than unconditional. `_ensure_frame` is reached from
         # six call sites across four subsystems, and some of them are ALREADY
-        # inside a plane transaction - the crystallizer restore engine calls it
-        # mid-replay while its own load holds `world`. Opening a second root here
-        # would request `frame:<name>` and block on a claim its own caller holds
-        # and will never release while blocked. That is a self-deadlock, not a
-        # refusal. When a session is already open on this thread the outer
-        # transaction has, by construction, already claimed what this work
-        # touches.
+        # covered by a plane transaction - the crystallizer restore engine births
+        # frames mid-replay while its own load holds `world`, on the loading
+        # thread or on a restore worker the load enrolled. Opening a second root
+        # here would request `world` INTENT and block on a claim its own load
+        # holds and will never release while blocked. That is a self-deadlock,
+        # not a refusal. Until 0.2.8341 a thread with a session already open was
+        # therefore skipped; since then (GitHub #382) its birth nests under that
+        # session (`_frame_creation_transaction`, `existing_request_id`), so the
+        # plane holds the birth's claim inside the load's. A restore worker the
+        # active load admits through the LoadGate holds no session and is
+        # covered by the load's claim (`_frame_creation_is_already_admitted`).
         if not self._frame_creation_is_already_admitted():
             with self._frame_creation_transaction(aetheric_frame_name):
                 return self._ensure_frame_locked(aetheric_frame_name)
@@ -1305,27 +1435,21 @@ class Aether(Cleanable):
             AethericFrame: The existing or newly created frame.
 
         Raises:
-            RuntimeError: If the frame registry is unavailable.
+            ValueError: If the frame name is empty (`AethericFrame` construction), or `MELDER_HOME` holds a
+                relative path.
         """
         with self._lock:
-            if self._aetheric_frames is None:
-                raise RuntimeError("Aether frame registry is unavailable.")
+            # A wrong MELDER_HOME shows at the first world, and not at the first save (0.2.8354, GitHub #488).
+            self._storage_folders.check()
             # Seal the regime before any frame can exist under it. Frames are
             # lazy, so this is the first moment the process is guaranteed to
             # have one - and the last moment a change is still safe.
             self._collapse_configuration_on_first_frame()
 
-            frame = self._aetheric_frames.get(aetheric_frame_name)
+            # Re-check after admission: another thread may have born the frame
+            # while this one waited for its claim.
+            frame = self._existing_frame_locked(aetheric_frame_name)
             if frame is not None:
-                # Lazy frames: the default pointer is set on CREATE, so a
-                # pointer that drifted from a live registry entry (e.g.
-                # manually cleared) heals on the next ensure instead of
-                # leaving default-frame verbs pointerless.
-                if (
-                    aetheric_frame_name == "default"
-                    and self._default_frame is not frame
-                ):
-                    self._default_frame = frame
                 return frame
 
             frame = AethericFrame(self, aetheric_frame_name)
@@ -1335,35 +1459,78 @@ class Aether(Cleanable):
 
             return frame
 
+    def _existing_frame_locked(
+            self,
+            aetheric_frame_name: str,
+    ) -> Optional[AethericFrame]:
+        """
+        Internal
+
+        Return the registered frame of one name, or None; the caller holds `_lock`.
+
+        Contract:
+            - The one lookup `_ensure_frame`'s claim-free fast path and `_ensure_frame_locked`'s post-admission
+              re-check share (patch plane_load_claims_2026_12_17).
+            - For "default", re-points `_default_frame` at the registered frame when the pointer drifted, as
+              `_ensure_frame` always has.
+
+        Args:
+            aetheric_frame_name: The frame name to look up.
+
+        Returns:
+            Optional[AethericFrame]: The registered frame, or None when no frame has that name.
+        """
+        frame = self._aetheric_frames.get(aetheric_frame_name)
+        if frame is not None and aetheric_frame_name == "default" and self._default_frame is not frame:
+            # Lazy frames: the default pointer is set on CREATE, so a
+            # pointer that drifted from a live registry entry (e.g.
+            # manually cleared) heals on the next ensure instead of
+            # leaving default-frame verbs pointerless.
+            self._default_frame = frame
+        return frame
+
     def _frame_creation_is_already_admitted(self) -> bool:
         """
         Internal
 
-        Report whether this thread is already inside a plane transaction.
+        Report whether a frame birth on this thread takes no plane claim of its own.
 
         Contract:
-            - True when the calling thread holds ANY open plane session, in
-              which case frame creation is already covered by that outer
-              transaction and must NOT open a nested root - see `_ensure_frame`
-              for the self-deadlock this prevents.
-            - True ALSO when the plane is absent or cleaned. That is deliberate
-              and is the safe direction: frame creation predates the plane in
-              this method's own history, and refusing to create a frame because
-              the admission layer is unavailable would turn a coordination
-              improvement into a hard dependency. Teardown is the concrete case
-              - `Aether.cleanup` cleans the plane before frames, so any frame
-              work during teardown finds a cleaned plane and must still work.
+            - False when the calling thread holds an open plane session: since
+              0.2.8341 (GitHub #382) the birth NESTS under that session
+              (`_frame_creation_transaction`) instead of skipping the plane, so
+              it never opens a root that would wait on its own caller - see
+              `_ensure_frame` for that self-deadlock. Until 0.2.8341 this case
+              answered True and the birth took no claim.
+            - True when the active load admits the calling thread through
+              the LoadGate - its holder, or a restore worker it enrolled
+              (`LoadGate.admits_calling_thread`; since 0.2.8340, patch
+              plane_load_claims_2026_12_17). A plane session belongs to the
+              thread that opened it, so the parallel restore driver's workers,
+              which birth recorded frames, hold none; the load's `world` claim
+              covers them, and a claim of their own would wait on it.
+            - True ALSO when the plane is cleaned: a birth that passed
+              `check_cleaned` just before `Aether.cleanup` began finds the plane
+              cleaned (cleanup cleans it before the frames) and completes
+              without a claim. The plane and the LoadGate themselves are never
+              absent on a live Aether - `__init__` builds both before any frame
+              can exist and `cleanup` deletes them last - so they are read
+              directly (0.2.8342, GitHub #209).
 
         Returns:
             bool: True when no plane transaction should be opened here.
         """
-        mediator = getattr(self, "_aetheric_mediator", None)
-        if mediator is None or mediator.cleaned:
+        mediator = self._aetheric_mediator
+        if mediator.cleaned:
             return True
-        return mediator.has_any_active_session()
+        if mediator.get_active_session() is not None:
+            return False
+        # The gate, like the plane, lives as long as this Aether: built in
+        # `__init__`, deleted only at the end of `cleanup`.
+        return self._load_gate.admits_calling_thread()
 
     @contextmanager
-    def _frame_creation_transaction(self, aetheric_frame_name: str):
+    def _frame_creation_transaction(self, aetheric_frame_name: str) -> Iterator[None]:
         """
         Internal
 
@@ -1374,11 +1541,25 @@ class Aether(Cleanable):
               plane, so a whole-world operation cannot run while a frame is
               being born and two threads racing for the SAME frame serialise.
               Different frames still proceed in parallel.
-            - Commits on success, fails on exception, and RE-RAISES either way -
-              the plane records the outcome, it does not swallow the error.
+            - Waits while a crystallizer load holds `world` EXCLUSIVE (a
+              formation load, `frame:<target>`) for its span, since 0.2.8340;
+              past the plane's wait limit `begin` raises its refusal and no
+              frame is created.
+            - NESTS under the calling thread's open plane session when there is
+              one (`Mediator.get_active_session`, passed as
+              `begin(existing_request_id=...)`; since 0.2.8341, GitHub #382): a
+              crystallizer load's own thread then claims the birth's scopes into
+              the load's session - covered ones skipped, a free `frame:<name>`
+              added - or is refused at once, never waiting on its own load.
+            - Ends its part with `leave()` and commits on success, or fails on an
+              exception, only when that brings the session to depth 0 - a nested
+              birth never ends the outer session - and RE-RAISES either way: the
+              plane records the outcome, it does not swallow the error.
             - The identity is Aether's own. Frame creation is Aether's act
               regardless of which subsystem asked for it, and attributing it to
               the caller would require this seam to know callers it cannot see.
+              It is cleaned on every path, a refused `begin` included (until
+              0.2.8341 `begin` ran outside the try that cleans it).
 
         Args:
             aetheric_frame_name: The frame being created.
@@ -1392,20 +1573,23 @@ class Aether(Cleanable):
             identity_id=self._id,
             label="aether:frame_create",
         )
-        session = mediator.begin(
-            transaction_type=TransactionType.FRAME_CREATE,
-            submitter=identity,
-            metadata={"frame_name": aetheric_frame_name},
-        )
         try:
-            yield
-        except BaseException as error:
-            session.leave()
-            mediator.fail(session, reason=str(error) or type(error).__name__)
-            raise
-        else:
-            session.leave()
-            mediator.commit(session)
+            outer = mediator.get_active_session()
+            session = mediator.begin(
+                transaction_type=TransactionType.FRAME_CREATE,
+                submitter=identity,
+                metadata={"frame_name": aetheric_frame_name},
+                existing_request_id=None if outer is None else outer.request.request_id,
+            )
+            try:
+                yield
+            except BaseException as error:
+                if session.leave() == 0:
+                    mediator.fail(session, reason=str(error) or type(error).__name__)
+                raise
+            else:
+                if session.leave() == 0:
+                    mediator.commit(session)
         finally:
             identity.cleanup()
 
@@ -1424,8 +1608,22 @@ class Aether(Cleanable):
         Contract:
             - Raises when the requested frame already exists.
             - Creates and registers a new frame when absent.
+            - Seals the spell-id regime before it inserts the process's first
+              frame (`_collapse_configuration_on_first_frame`), in the same
+              hold of the Aether lock and after the existing-name check, as
+              `_ensure_frame_locked` does: an installed configuration is
+              frozen and its regime sealed; with none installed the defaults
+              are installed, sealed and frozen. A no-op for every later frame.
+              This is the path Nexus creates its frames through; until
+              0.2.8336 a first frame born here skipped the seal, so a
+              configured per-frame regime was reported but not applied
+              (C13 of GitHub #209).
             - Does not mutate the default frame pointer unless the name is
               `"default"`.
+            - Takes the plane's FRAME_CREATE claim for the birth as
+              `_ensure_frame` does (0.2.8340) - nested under the thread's plane
+              session when it has one (0.2.8341, GitHub #382), none for a load's
+              restore worker; a live name is refused before any claim.
 
         Args:
             aetheric_frame_name:
@@ -1436,12 +1634,17 @@ class Aether(Cleanable):
 
         Raises:
             TypeError: If the frame name is not a string.
-            RuntimeError: If the Aether is cleaned or the frame registry is
-                unavailable.
-            ValueError: If the frame already exists.
+            RuntimeError: If the Aether is cleaned, or the plane refused the
+                birth after its wait limit (the message names the blocking scope
+                and holder).
+            ValueError: If the frame already exists - at once, or after the
+                wait when the load or another creator made it meanwhile.
 
         Threading:
-            Acquires the Aether lock to serialize frame creation.
+            Acquires the Aether lock to check the name and, after admission,
+            again to create the frame; it never waits on the plane while
+            holding it. A birth on a thread outside an active crystallizer
+            load waits for the load's claim, up to the plane's wait limit.
 
         Lifecycle:
             The created frame is owned by Aether and will be cleaned by
@@ -1451,16 +1654,58 @@ class Aether(Cleanable):
         if not isinstance(aetheric_frame_name, str):
             raise TypeError("aetheric_frame_name must be a string.")
 
-        if self._aetheric_frames is None:
-            raise RuntimeError("Aether frame registry is unavailable.")
-
+        # A strict create of a live name is refused at once: it waits on nothing.
         with self._lock:
-            if self._aetheric_frames is None:
-                raise RuntimeError("Aether frame registry is unavailable.")
             if aetheric_frame_name in self._aetheric_frames:
                 raise ValueError(
                     f"AethericFrame '{aetheric_frame_name}' already exists."
                 )
+        # PLANE ADMISSION, as `_ensure_frame` takes it for a birth (since
+        # 0.2.8340, patch plane_load_claims_2026_12_17). Nexus creates its
+        # frames through this door, and until then one created on another
+        # thread during a crystallizer load froze Nexus's posture on a recorded
+        # frame before the load's frames stage (GitHub #209); now it waits for
+        # the load and then meets the restored frame ("already exists"). On a
+        # thread inside a plane session the birth nests under it (GitHub #382).
+        if not self._frame_creation_is_already_admitted():
+            with self._frame_creation_transaction(aetheric_frame_name):
+                return self._create_frame_locked(aetheric_frame_name)
+        return self._create_frame_locked(aetheric_frame_name)
+
+    def _create_frame_locked(self, aetheric_frame_name: str) -> AethericFrame:
+        """
+        Internal
+
+        The strict create's registry half: refuse a live name, seal the first frame's regime, construct and insert.
+
+        Contract:
+            - Split out of `_create_frame` (patch plane_load_claims_2026_12_17) so plane admission can wrap it, as
+              `_ensure_frame_locked` is for `_ensure_frame`; the check, the seal and the insert run under ONE
+              acquisition of the Aether lock.
+            - Re-checks the name: the load, or another creator, may have made the frame while the caller waited.
+
+        Args:
+            aetheric_frame_name: The frame name to create.
+
+        Returns:
+            AethericFrame: Newly created frame.
+
+        Raises:
+            ValueError: If the frame already exists, or `MELDER_HOME` holds a relative path.
+        """
+        with self._lock:
+            if aetheric_frame_name in self._aetheric_frames:
+                raise ValueError(
+                    f"AethericFrame '{aetheric_frame_name}' already exists."
+                )
+            # A wrong MELDER_HOME shows at the first world, as in `_ensure_frame_locked`.
+            self._storage_folders.check()
+            # Seal the regime before the process's first frame exists, as
+            # `_ensure_frame_locked` does: frames created through Nexus come
+            # here, and a first frame born here used to leave a configured
+            # regime unapplied (C13 of GitHub #209). A no-op once any frame
+            # exists.
+            self._collapse_configuration_on_first_frame()
             frame = AethericFrame(self, aetheric_frame_name)
             self._aetheric_frames[aetheric_frame_name] = frame
             if aetheric_frame_name == "default":
@@ -1488,7 +1733,11 @@ class Aether(Cleanable):
             - Claims the gate FIRST (barring new roots), then polls every
               live frame's TransactionMediator active-session count to zero.
             - Frames are re-snapshotted each poll slice: frames born mid-
-              drain (e.g. by a Spellbook on another thread) are counted.
+              drain are counted. The crystallizer's load verbs take their
+              Aetheric Mediator claim before this call (since 0.2.8340, patch
+              plane_load_claims_2026_12_17), so under them no thread outside
+              the load births a frame during the drain; a caller holding only
+              the gate still gets the re-snapshot.
             - On drain timeout the gate is RELEASED before raising - a failed
               acquisition never leaves the system barred.
 
@@ -1515,19 +1764,13 @@ class Aether(Cleanable):
             None.
         """
         self.check_cleaned()
-        if self._load_gate is None:
-            raise RuntimeError("Aether LoadGate is unavailable.")
         self._load_gate.acquire(label)
         try:
             deadline = time.monotonic() + drain_timeout
             while True:
                 active = 0
                 with self._lock:
-                    frames = (
-                        list(self._aetheric_frames.values())
-                        if self._aetheric_frames is not None
-                        else []
-                    )
+                    frames = list(self._aetheric_frames.values())
                 for frame in frames:
                     # transaction_mediator is an accessor METHOD on the
                     # CCM (not a property) - it must be called.
@@ -1571,8 +1814,6 @@ class Aether(Cleanable):
         Returns:
             None.
         """
-        if self._load_gate is None:
-            raise RuntimeError("Aether LoadGate is unavailable.")
         self._load_gate.release()
 
     def enroll_load_worker(self, thread_ident: int) -> None:
@@ -1599,16 +1840,14 @@ class Aether(Cleanable):
 
         Raises:
             RuntimeError:
-                If the LoadGate is unavailable or cleaned, no load span is
-                active, or the caller is not the span holder.
+                If the LoadGate is cleaned, no load span is active, or the
+                caller is not the span holder.
             ValueError:
                 If thread_ident is not a positive int.
 
         Returns:
             None.
         """
-        if self._load_gate is None:
-            raise RuntimeError("Aether LoadGate is unavailable.")
         self._load_gate.enroll_worker(thread_ident)
 
     def withdraw_load_worker(self, thread_ident: int) -> None:
@@ -1633,16 +1872,14 @@ class Aether(Cleanable):
 
         Raises:
             RuntimeError:
-                If the LoadGate is unavailable or cleaned, no load span is
-                active, or the caller is not the span holder.
+                If the LoadGate is cleaned, no load span is active, or the
+                caller is not the span holder.
             ValueError:
                 If thread_ident is not a positive int.
 
         Returns:
             None.
         """
-        if self._load_gate is None:
-            raise RuntimeError("Aether LoadGate is unavailable.")
         self._load_gate.withdraw_worker(thread_ident)
 
 
@@ -1994,7 +2231,9 @@ class Aether(Cleanable):
             - Scoped to one frame: "default" resolves lazily, a custom frame must exist.
 
         Threading:
-            Reads the frame's root registry without taking a lock; a point-in-time answer.
+            Reads the frame's root registry without taking a lock; a point-in-time answer. `list` copies it in one step,
+            and `tuple` alone doesn't: until 0.2.8369 this could raise while another thread conjured or ended a root
+            (GitHub #545).
 
         Args:
             aetheric_frame_name:
@@ -2010,7 +2249,7 @@ class Aether(Cleanable):
         """
         self.check_cleaned()
         frame = self._resolve_lookup_frame(aetheric_frame_name, "list_root_conduit_ids")
-        return tuple(frame._conduits.keys())
+        return tuple(list(frame._conduits))
 
     def list_root_conduit_names(
             self,
@@ -2026,7 +2265,8 @@ class Aether(Cleanable):
             - Scoped to one frame: "default" resolves lazily, a custom frame must exist.
 
         Threading:
-            Reads the frame's root name registry without taking a lock; a point-in-time answer.
+            Reads the frame's root name registry without taking a lock; a point-in-time answer, copied in one step like
+            the ids (`list_root_conduit_ids`).
 
         Args:
             aetheric_frame_name:
@@ -2042,7 +2282,7 @@ class Aether(Cleanable):
         """
         self.check_cleaned()
         frame = self._resolve_lookup_frame(aetheric_frame_name, "list_root_conduit_names")
-        return tuple(frame._conduit_ids_by_name.keys())
+        return tuple(list(frame._conduit_ids_by_name))
 
     def count_root_conduits(self, aetheric_frame_name: str = "default") -> int:
         """
@@ -2615,6 +2855,9 @@ class Aether(Cleanable):
             regimes with nothing able to say which applies.
 
         Contract:
+            - Called by both frame creators - `_ensure_frame_locked` and, since
+              0.2.8336, `_create_frame` (C13 of GitHub #209) - before they
+              insert a frame.
             - Runs INSIDE the caller's `_lock` hold, so the check and the install
               are one atomic act against concurrent first-frame creation.
             - NO-OP once a configuration exists: an explicitly configured Aether

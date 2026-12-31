@@ -1197,6 +1197,27 @@ class SyntheticModule(ModuleType):
         return hashlib.sha256(source_text.encode("utf-8")).hexdigest()
 
     @classmethod
+    def source_matches(cls, source_text: str, source_sha256: str) -> bool:
+        """
+        Say whether a saved source text is the one that its recorded hash was taken from.
+
+        Purpose:
+            A load and a graft build a module from saved text only when this holds, so a text that was damaged or
+            changed without its hash never runs. It isn't proof of who wrote the record: a saved record is code, to be
+            trusted like code.
+
+        Args:
+            source_text:
+                The saved source text.
+            source_sha256:
+                The SHA256 hex digest saved beside it.
+
+        Returns:
+            bool: True when the text's SHA256 is the saved one; False for an empty or different hash.
+        """
+        return cls._hash_source_text(source_text) == source_sha256
+
+    @classmethod
     def create_package_shell(
             cls,
             module_name: str,

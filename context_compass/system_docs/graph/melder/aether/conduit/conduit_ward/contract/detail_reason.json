@@ -39,7 +39,8 @@
    "span_sha256": "177f27a2e6d2a4b4c341f0ae09619b5e66d3b02ccbcb2e0fe77b929d563624e9",
    "role": "Reason enum for why one contract detail exists.",
    "responsibilities": [
-    "labels root, dependency, manual, and other contract-detail causes"
+    "labels root, dependency, manual, and other contract-detail causes",
+    "stored on each Detail and recorded with the contract by the Crystallizer; no code in src/melder branches on it"
    ],
    "owns_state": [
     "root",
@@ -50,7 +51,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "95d5e69022345a1de33b3baaffd825992083a13a342f2e2af3c0aaad080b7d12"
+   "semantics_authored_against": "177f27a2e6d2a4b4c341f0ae09619b5e66d3b02ccbcb2e0fe77b929d563624e9"
   }
  },
  "edges_out": [],

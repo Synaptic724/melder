@@ -236,21 +236,25 @@ class ViewSpell(Cleanable):
         record_key = self._get_required_record_key(
             spell_link.metadata["record_key"]
         )
-        spell_record = descriptor.spell_records_by_key[record_key]
+        spell_record = descriptor.find_spell_record(record_key)
+        if spell_record is None:
+            raise ValueError("Spell source id '{0}' was not found.".format(spell_source_id))
+        lists = compiled_access_surface.read()
         visible_sections = self._get_required_visible_sections(
-            compiled_access_surface.spell_payload_sections_by_key.get(
+            lists.spell_payload_sections_by_key.get(
                 record_key,
                 tuple(),
             )
         )
         filtered_payload = self._filter_spell_payload(spell_record.payload, visible_sections)
+        visible_spell_keys = set(lists.visible_spell_keys)
         binding = filtered_payload.get("binding_payload")
         if isinstance(binding, dict) and "relationships" in binding:
             # Filtering operates on the detached normalized payload, never on the published record.
             binding["relationships"] = tuple(
                 relationship for relationship in binding["relationships"]
                 if tuple(relationship["target_source_id"].split(":", 1))
-                in compiled_access_surface.visible_spell_keys
+                in visible_spell_keys
             )
         return {
             "target_id": spell_link.link_id,
@@ -1530,12 +1534,13 @@ class ViewSpell(Cleanable):
         matching_spells: List[FrameLink] = []
         frame_view = self._get_required_frame_view()
         descriptor = frame_view._get_required_frame_descriptor()
+        spell_records = descriptor.spell_records_by_key
         for spell_link in self.list_spells(frame_name=frame_name):
             record_key = self._get_required_record_key(
                 spell_link.metadata["record_key"]
             )
-            spell_record = descriptor.spell_records_by_key[record_key]
-            if spell_record.payload.payload_type == payload_type:
+            spell_record = spell_records.get(record_key)
+            if spell_record is not None and spell_record.payload.payload_type == payload_type:
                 matching_spells.append(spell_link)
         return matching_spells
 
@@ -2323,8 +2328,10 @@ class ViewSpell(Cleanable):
         owner_conduit_id = spell_record.owner_conduit_id
         root_conduit_id = None
         peer_conduit_ids: tuple[str, ...] = tuple()
-        if owner_conduit_id is not None:
-            conduit_record = descriptor.conduit_records_by_id[owner_conduit_id]
+        conduit_record = (
+            descriptor.find_conduit_record(owner_conduit_id) if owner_conduit_id is not None else None
+        )
+        if conduit_record is not None:
             root_conduit_id = conduit_record.root_conduit_id
             peer_conduit_ids = tuple(conduit_record.payload.peer_conduit_ids)
         return {
@@ -2698,7 +2705,10 @@ class ViewSpell(Cleanable):
         record_key = self._get_required_record_key(
             spell_link.metadata["record_key"]
         )
-        return descriptor.spell_records_by_key[record_key]
+        spell_record = descriptor.find_spell_record(record_key)
+        if spell_record is None:
+            raise ValueError("Spell source id '{0}' was not found.".format(spell_source_id))
+        return spell_record
 
     def _iter_visible_spell_links_and_records(
             self,
@@ -2718,17 +2728,13 @@ class ViewSpell(Cleanable):
             their backing spell records.
         """
         descriptor = self._get_required_frame_view()._get_required_frame_descriptor()
-        return [
-            (
-                spell_link,
-                descriptor.spell_records_by_key[
-                    self._get_required_record_key(
-                        spell_link.metadata["record_key"]
-                    )
-                ],
-            )
-            for spell_link in self.list_spells(frame_name=frame_name)
-        ]
+        spell_records = descriptor.spell_records_by_key
+        pairs: List[Tuple[FrameLink, SpellRecord]] = []
+        for spell_link in self.list_spells(frame_name=frame_name):
+            spell_record = spell_records.get(self._get_required_record_key(spell_link.metadata["record_key"]))
+            if spell_record is not None:
+                pairs.append((spell_link, spell_record))
+        return pairs
 
     def _describe_detail_section(
             self,

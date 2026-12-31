@@ -1,4 +1,5 @@
 import threading
+import time
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -51,12 +52,14 @@ class PhaseScheduler(Cleanable):
           construction overrides (both required together when no
           configuration is supplied)
     - Owns:
-        * A fixed pool of worker threads, spawned lazily once and reused
-          across ALL runs for the scheduler's lifetime (v2: the pool is no
-          longer torn down per conjure group; thread spawn/join cost moves
-          to Spellbook teardown).
-        * A single queue feeding all worker threads. Workers block on the
-          queue (no idle polling) and exit only on an explicit sentinel.
+        * A fixed pool of worker threads, spawned lazily at the first pooled
+          run and reused by every pooled run after it until the owner ends it
+          with `release_workers()` (or cleans the scheduler). A Spellbook ends
+          it when a conjure finishes, and the restore lane when a load
+          finishes, so an idle owner holds no threads (GitHub #622): on
+          free-threaded Windows builds each thread costs about 32 MB.
+        * One queue per pool, feeding that pool's worker threads. Workers block
+          on the queue (no idle polling) and exit only on an explicit sentinel.
         * A per-run CancellationEventSignal: every `run_all_phases(...)`
           call begins a fresh cooperative-cancellation scope, so one run's
           failure can never poison a later run on the same pool.
@@ -78,8 +81,10 @@ class PhaseScheduler(Cleanable):
       every phase run (conjure groups and lazy revalidations).
     - Phase registrations are per-run state: they are consumed by
       `run_all_phases(...)` and cleared afterward (or via `clear_phases()`).
-    - `cleanup()` permanently breaks the scheduler: workers are sentinelled
-      and joined exactly once, at owner teardown.
+    - The worker pool lives shorter than the scheduler: `release_workers()`
+      sentinels and joins it, and the next pooled run starts a new one.
+    - `cleanup()` permanently breaks the scheduler: a running pool is
+      sentinelled and joined, at owner teardown.
 
     Integration pattern
     -------------------
@@ -95,16 +100,22 @@ class PhaseScheduler(Cleanable):
         ... at Spellbook teardown ...
         scheduler.cleanup()
 
-    Control contract (why workers never run inline)
-    -----------------------------------------------
-    Units always execute on worker threads, even with one worker. An inline
-    workers==1 fast path was tried and reverted: synchronous execution in
-    the caller thread cannot honor the scheduler's async control contract.
-    A unit blocked on an external signal deadlocks the caller (external
-    cancel can never be observed), and preemptive barrier timeouts
-    (PhaseTimeoutError while a unit is still running) are impossible
-    without a separate execution thread. The persistent pool in this
-    version is the sanctioned answer to single-run thread-spawn overhead.
+    Control contract (pooled runs, and runs on the calling thread)
+    --------------------------------------------------------------
+    A pooled run (`run_all_phases()`) always executes its units on worker
+    threads, even with one worker. An inline workers==1 fast path was tried
+    and reverted: synchronous execution in the caller thread cannot honor the
+    scheduler's async control contract. A unit blocked on an external signal
+    deadlocks the caller (external cancel can never be observed), and
+    preemptive barrier timeouts (PhaseTimeoutError while a unit is still
+    running) are impossible without a separate execution thread.
+
+    A run asked for on the calling thread (`run_all_phases(on_caller=True)`)
+    gives up exactly that, by the owner's decision (GitHub #622): the units run
+    one after the other on the caller, an external cancel and the barrier
+    budget are looked at between units only, and a unit that never returns
+    holds its caller. A Spellbook runs its checks after conjure this way, so
+    they start no thread and cost no hand-off.
 
     Notes
     -----
@@ -160,11 +171,11 @@ class PhaseScheduler(Cleanable):
         block.
 
     Owned State:
-        - Persistent worker pool, spawned lazily on first run and reused for
-          the scheduler's whole lifetime. Spawn/join cost moves to owner
-          teardown rather than being paid per conjure.
-        - One queue feeding every worker; workers block on it and exit only on
-          an explicit sentinel.
+        - Worker pool, spawned lazily on the first pooled run and reused until
+          `release_workers()` or `cleanup()` ends it. A conjure pays one spawn
+          and join; a check on the calling thread pays none.
+        - One queue per pool, feeding that pool's workers; workers block on it
+          and exit only on an explicit sentinel.
         - A per-run `CancellationEventSignal`, replaced at each
           `run_all_phases(...)`, so one run's failure can never poison a later
           run on the same pool.
@@ -191,15 +202,18 @@ class PhaseScheduler(Cleanable):
         constructor. A `PhaseExecutionError` or `PhaseTimeoutError` here is what
         the Spellbook surfaces to a user as a failed conjure - which is why the
         quiesce matters: without it, a failed conjure could tear down a world
-        while units are still writing into it.
+        while units are still writing into it. A Spellbook's target passes
+        after conjure (a meld that has to resolve, validate_resolution) run
+        here too, on the calling thread.
 
     AGENT_ACCESS: internal
 
     AGENT_PURPOSE:
-        access: internal. Persistent multi-phase runner. register_phase() in order, then
-        run_all_phases(): each phase is a barrier, units run on a reused worker pool, a unit
-        failure wakes the barrier immediately, and the phase QUIESCES before raising so caller
-        teardown never races in-flight stragglers. Never kills threads - cancellation is
+        access: internal. Multi-phase runner. register_phase() in order, then run_all_phases():
+        each phase is a barrier, units run on a reused worker pool, a unit failure wakes the
+        barrier immediately, and the phase QUIESCES before raising so caller teardown never races
+        in-flight stragglers. run_all_phases(on_caller=True) runs the units on the calling thread
+        instead; release_workers() ends the pool. Never kills threads - cancellation is
         cooperative, so a unit that ignores its cancel event leaks a worker.
     """
     __slots__ = Cleanable.__slots__ + [
@@ -408,9 +422,9 @@ class PhaseScheduler(Cleanable):
             - Marks the scheduler as cleaned; further use is illegal.
 
         Ordering:
-            This is the ONLY place pool threads are joined. Owners (the
-            Spellbook) call this once at their own teardown, which is where
-            per-conjure thread churn moved in the persistent-pool design.
+            Owners (the Spellbook) call this once at their own teardown. Pool
+            threads are joined here and in `release_workers()`, which owners
+            call when the work that needed them is done.
 
         Returns:
             None.
@@ -592,12 +606,12 @@ class PhaseScheduler(Cleanable):
             idents only exist once the persistent pool has started.
 
         Contract:
-            - Starts the worker pool on first call (idempotent; the pool
-              is persistent and started at most once per scheduler life).
+            - Starts the worker pool when none runs (idempotent while it runs).
             - Returns a DETACHED sorted list; mutating it never touches
               scheduler state.
-            - Stable across calls for the scheduler's lifetime (workers
-              exit only at cleanup).
+            - Stable across calls while the pool runs: its workers exit only
+              at `release_workers()` or cleanup, after which the next call
+              starts a new pool with new identities.
 
         Returns:
             List[int]: Sorted worker thread identities.
@@ -682,12 +696,14 @@ class PhaseScheduler(Cleanable):
 
     def _start_workers_if_needed(self) -> None:
         """
-        Start the worker pool once and only once for the scheduler lifetime.
+        Start the worker pool when none is running.
 
         Contract:
             - Returns immediately when workers are already running.
-            - Creates exactly "self._workers" daemon threads on the first
-              start; the pool is then reused by every later run.
+            - Creates exactly "self._workers" daemon threads; pooled runs
+              reuse them until `release_workers()` or cleanup ends them.
+            - Each worker is bound to the queue it was started with, so a
+              sentinel meant for a released pool never reaches a new one.
         """
         if self._workers_started:
             return
@@ -699,6 +715,7 @@ class PhaseScheduler(Cleanable):
             for i in range(self._workers):
                 thread = threading.Thread(
                     target=self._worker_loop,
+                    args=(self._queue,),
                     name=f"MelderPhaseWorker-{i}",
                     daemon=True,
                 )
@@ -707,12 +724,55 @@ class PhaseScheduler(Cleanable):
 
             self._workers_started = True
 
-    def _worker_loop(self) -> None:
+    def release_workers(self) -> None:
+        """
+        End the pool's worker threads; the next pooled run starts new ones.
+
+        Purpose:
+            An owner calls this once the work that needed the threads is done (a
+            Spellbook after a conjure, the restore lane after a load), so that an
+            idle owner holds no threads (GitHub #622).
+
+        Contract:
+            - No pooled run may be in progress; the owner serializes its runs and
+              releases between them.
+            - Sends one sentinel to each started worker and joins it for at most
+              five seconds, as `cleanup()` does. A straggler of a timed-out run
+              that outlives the join exits once it takes its sentinel, from the
+              queue it was started with; the next pool reads a new queue.
+            - Does nothing when no pool is running or the scheduler is cleaned.
+
+        Threading:
+            The pool is detached under the scheduler lock and joined outside it.
+
+        Returns:
+            None.
+        """
+        if self._cleaned:
+            return
+        with self._lock:
+            if self._cleaned or not self._workers_started:
+                return
+            released_queue = self._queue
+            released_threads = list(self._threads)
+            self._threads.clear()
+            self._queue = SimpleQueue()
+            self._workers_started = False
+            for _ in released_threads:
+                released_queue.put(self._sentinel)
+        for thread in released_threads:
+            thread.join(timeout=5.0)
+
+    def _worker_loop(self, work: SimpleQueue[Any]) -> None:
         """
         Worker thread loop.
 
-        Blocks on the shared queue for `(unit, latch)` work items and
+        Blocks on its pool's queue for `(unit, latch)` work items and
         executes them until the shutdown sentinel arrives.
+
+        Args:
+            work:
+                The queue of the pool this worker belongs to.
 
         Contract:
             - Fully blocking dequeue: idle workers consume zero CPU (no
@@ -728,7 +788,7 @@ class PhaseScheduler(Cleanable):
             - Workers never die from unit exceptions; the latch carries the
               failure to the control thread.
         """
-        queue_get = self._queue.get
+        queue_get = work.get
         sentinel = self._sentinel
         while True:
             item = queue_get()
@@ -759,6 +819,7 @@ class PhaseScheduler(Cleanable):
             self,
             phase_name: str,
             factory: Callable[[], Sequence[UnitOfWork]],
+            on_caller: bool = False,
     ) -> Sequence[UnitOfWork]:
         """
         Internal
@@ -772,12 +833,16 @@ class PhaseScheduler(Cleanable):
                (bounded by the barrier budget), then aggregate exceptions
                and raise PhaseExecutionError.
 
+        With `on_caller`, steps 2 to 4 are `_run_phase_on_caller` instead.
+
         Args:
             phase_name:
                 Logical name of the phase.
             factory:
                 Callable[[] -> Sequence[UnitOfWork]] used to build the phase's
                 UnitsOfWork.
+            on_caller:
+                Run the units on the calling thread, starting no worker.
 
         Returns:
             Sequence[UnitOfWork]:
@@ -803,16 +868,19 @@ class PhaseScheduler(Cleanable):
         if not units:
             return units
 
-        # NOTE: units always execute on worker threads, even with one worker.
-        # An inline workers==1 fast path was tried and reverted: synchronous
-        # execution in the caller thread cannot honor the scheduler's async
-        # control contract. A unit blocked on an external signal deadlocks
-        # the caller (external cancel can never be observed), and preemptive
-        # barrier timeouts (PhaseTimeoutError while a unit is still running)
-        # are impossible without a separate execution thread. The persistent
-        # pool IS the sanctioned single-worker-overhead answer.
+        if on_caller:
+            return self._run_phase_on_caller(phase_name, units)
 
-        # Make sure workers are up (first run only).
+        # NOTE: in a pooled run, units always execute on worker threads, even
+        # with one worker. An inline workers==1 fast path was tried and
+        # reverted: synchronous execution in the caller thread cannot honor the
+        # scheduler's async control contract. A unit blocked on an external
+        # signal deadlocks the caller (external cancel can never be observed),
+        # and preemptive barrier timeouts (PhaseTimeoutError while a unit is
+        # still running) are impossible without a separate execution thread.
+        # Only a run asked for on the caller gives that up (class docstring).
+
+        # Make sure workers are up (a new pool after each release).
         self._start_workers_if_needed()
 
         # One latch per phase: the only barrier synchronization object.
@@ -905,12 +973,106 @@ class PhaseScheduler(Cleanable):
 
         return units
 
+    def _run_phase_on_caller(
+            self,
+            phase_name: str,
+            units: Sequence[UnitOfWork],
+    ) -> Sequence[UnitOfWork]:
+        """
+        Internal
+
+        Run one phase's units one after the other on the calling thread, with
+        the outcomes of a pooled phase.
+
+        Contract:
+            - Fail-fast: the first unit failure cancels the run; the units after
+              it aren't run and record an OperationCancelledError, and the
+              failure is raised as PhaseExecutionError.
+            - An external `cancel()` is seen between units and raises
+              PhaseSchedulerError; the barrier budget is checked between units,
+              and a phase that took longer raises PhaseTimeoutError. A unit that
+              never returns holds the caller (class docstring).
+            - A unit handed over already failed raises PhaseExecutionError, as
+              after a pooled barrier.
+
+        Args:
+            phase_name:
+                Logical name of the phase.
+            units:
+                The phase's units, built by its factory.
+
+        Returns:
+            Sequence[UnitOfWork]: `units`, all done.
+
+        Raises:
+            PhaseExecutionError: If any unit raised or was handed over failed.
+            PhaseTimeoutError: If the phase ran longer than the barrier budget.
+            PhaseSchedulerError: If the run was cancelled from outside.
+        """
+        deadline = time.monotonic() + self._barrier_timeout_ms / 1000.0
+        failure: Optional[BaseException] = None
+        timed_out = False
+        for uow in units:
+            if self._cancel_signal.is_set:
+                break
+            outcome = uow.run_for_scheduler()
+            if outcome is not None and not isinstance(outcome, OperationCancelledError):
+                failure = outcome
+                break
+            if time.monotonic() > deadline:
+                timed_out = True
+                break
+
+        if failure is not None:
+            self._abort_unfinished(units, f"Phase '{phase_name}' aborted due to an earlier failure.")
+            raise PhaseExecutionError(phase_name, [failure])
+        if self._cancel_signal.is_set:
+            self._abort_unfinished(units, f"Phase '{phase_name}' cancelled during execution.")
+            raise PhaseSchedulerError(
+                f"Phase '{phase_name}' cancelled during execution."
+            )
+        if timed_out:
+            self._abort_unfinished(units, f"Phase '{phase_name}' timed out after {self._barrier_timeout_ms}ms.")
+            raise PhaseTimeoutError(phase_name, self._barrier_timeout_ms)
+
+        stored_errors = [exc for exc in (uow.exception() for uow in units) if exc is not None]
+        if stored_errors:
+            self._cancel_signal.cancel()
+            raise PhaseExecutionError(phase_name, stored_errors)
+        return units
+
+    def _abort_unfinished(self, units: Sequence[UnitOfWork], reason: str) -> None:
+        """
+        Internal
+
+        Cancel the current run and give every unit that didn't finish an outcome,
+        so that nothing is left pending.
+
+        Args:
+            units:
+                The phase's units.
+            reason:
+                Message of the OperationCancelledError each unfinished unit records.
+
+        Returns:
+            None.
+        """
+        self._cancel_signal.cancel()
+        for uow in units:
+            if not uow.done():
+                uow.set_exception(OperationCancelledError(reason))
+
 
     # ------------------------------------------------------------------
     # Public run API
     # ------------------------------------------------------------------
 
-    def run_all_phases(self, conduit_id: Optional[str] = None) -> Dict[str, Sequence[UnitOfWork]]:
+    def run_all_phases(
+            self,
+            conduit_id: Optional[str] = None,
+            *,
+            on_caller: bool = False,
+    ) -> Dict[str, Sequence[UnitOfWork]]:
         """
         Execute all registered phases in the registration order as one run.
 
@@ -928,6 +1090,9 @@ class PhaseScheduler(Cleanable):
                 align phase execution with a specific conduit context. The
                 scheduler does not use this value directly; phase factories
                 may capture it via closure as needed.
+            on_caller:
+                Run every unit on the calling thread and start no worker (a
+                Spellbook's checks after conjure; class docstring).
         Returns:
             Dict[str, Sequence[UnitOfWork]]:
                 Mapping of phase_name -> Sequence[UnitOfWork]. Callers may
@@ -961,7 +1126,7 @@ class PhaseScheduler(Cleanable):
                         f"Internal error: phase '{name}' has no registered factory."
                     )
 
-                units = self._run_single_phase(name, factory)
+                units = self._run_single_phase(name, factory, on_caller)
                 results[name] = units
 
                 if self._cancel_signal.is_set:

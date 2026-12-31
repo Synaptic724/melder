@@ -240,9 +240,9 @@ show_steps = true
 
 [[chapter]]
 id = "advanced/read-only-rooms"
-title = "Read-only rooms for endpoints"
+title = "Static rooms for endpoints"
 level = "advanced"
-readme = "🟠 Read-Only Rooms for Endpoints"
+readme = "🟠 Static Rooms for Endpoints"
 end_before = "## What else this README skips"
 lessons = ["advanced:11", "advanced:15", "expert:11"]
 

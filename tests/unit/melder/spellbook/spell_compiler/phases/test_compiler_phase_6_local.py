@@ -42,6 +42,7 @@ class _SpellSystemStatesStub:
         self.bulk_spell_validity_calls: list[tuple[str, dict[str, Any], Any]] = []
         self.bulk_root_validity_calls: list[tuple[str, dict[str, Any], Any]] = []
         self.recorded_conduit_diagnostics: list[tuple[str, list[Any]]] = []
+        self.recorded_reasons: list[tuple[str, str, list[object]]] = []
 
     def set_local_topology_for_id(self, spell_id: str, topology: Any) -> None:
         """Record topology for one spell id."""
@@ -68,6 +69,11 @@ class _SpellSystemStatesStub:
     ) -> None:
         """Record a bulk root-validity update."""
         self.bulk_root_validity_calls.append((conduit_id, values, change_reason))
+
+    def get_or_create_conduit_resolution_state(self, conduit_id: str) -> SimpleNamespace:
+        """Return a state double that records the reasons a check keeps for a refused class."""
+        return SimpleNamespace(record_spell_reasons=lambda spell_id, reasons: self.recorded_reasons.append(
+            (conduit_id, spell_id, list(reasons))))
 
     def record_conduit_diagnostics(self, conduit_id: str, diagnostics: list[Any]) -> None:
         """Record conduit diagnostics."""
@@ -296,6 +302,8 @@ def test_run_local_marks_invalid_on_visibility_gap() -> None:
         )
     ]
     assert len(states.recorded_conduit_diagnostics) == 1
+    # The refused class keeps why (GitHub #522).
+    assert states.recorded_reasons == [("cid", "root", validation_state.errors)]
 
 
 def test_run_local_uses_scoped_lookup_and_broken_ids(

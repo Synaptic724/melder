@@ -1,10 +1,13 @@
 import types
 import uuid
+from typing import List
 
 import pytest
 
 from melder.aether.aether import Aether
+from melder.aether.conduit import conduit as conduit_module
 from melder.aether.conduit.conduit import Conduit
+from melder.aether.spellbook import spellbook as spellbook_module
 from melder.aether.spellbook.bind.scan import scan_bind
 from melder.aether.spellbook.bind.scan import Scan
 from melder.aether.spellbook.existence.existence import Existence
@@ -332,3 +335,61 @@ def test_scan_requires_spellbook_and_module_and_valid_metadata() -> None:
     with pytest.raises(TypeError, match="invalid or corrupted"):
         scanner.scan_module(module)
 
+
+@pytest.mark.parametrize("fails", [False, True])
+@pytest.mark.parametrize("through", ["spellbook", "conduit"])
+def test_a_scans_helper_is_cleaned_when_the_scan_ends(
+        monkeypatch: pytest.MonkeyPatch, through: str, fails: bool,
+) -> None:
+    """
+    Purpose:
+        What a scan builds to do its work ends with the scan, on both ways in and also when it fails
+        (GitHub #489). Until then nobody cleaned it.
+    Args:
+        monkeypatch: Swaps the helper class for one that records itself.
+        through: The surface that is called.
+        fails: Whether a second target refuses its bind.
+    Returns:
+        None.
+    """
+    made: List[Scan] = []
+
+    class _Recorded(Scan):
+        """The real helper, which puts itself on the test's list."""
+
+        def __init__(self, spellbook: Spellbook) -> None:
+            """
+            Build the real helper and record it.
+
+            Args:
+                spellbook: The Book it binds into.
+            """
+            super().__init__(spellbook)
+            made.append(self)
+
+    monkeypatch.setattr(spellbook_module, "Scan", _Recorded)
+    monkeypatch.setattr(conduit_module, "Scan", _Recorded)
+
+    class First:
+        """The target that is bound."""
+
+    class Second:
+        """The target that collides with the first one when the scan is to fail."""
+
+    module = _make_module("scan_helper_module")
+    targets = (First, Second) if fails else (First,)
+    for target in targets:
+        target.__module__ = module.__name__
+        scan_bind(existence="unique", permissions="create", spellframe="same", binding_name="same")(target)
+        setattr(module, target.__name__, target)
+    spellbook = _make_spellbook()
+    surface = spellbook if through == "spellbook" else spellbook.conjure(dynamic=True, name="scan-helper-root")
+
+    if fails:
+        with pytest.raises(RuntimeError):
+            surface.scan(module)
+    else:
+        assert len(surface.scan(module)) == 1
+
+    assert len(made) == 1
+    assert made[0].cleaned is True

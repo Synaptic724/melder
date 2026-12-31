@@ -1,7 +1,9 @@
 import inspect
+from typing import Any, Dict, List
 
 import pytest
 
+from melder.aether.conduit.meld.contracts.spell_map import SpellMap
 from melder.aether.spellbook.existence.existence import Existence
 from melder.aether.spellbook.spell_compiler.spell_requirements_finder.parameter_di_shape import (
     ParameterDIShape,
@@ -182,3 +184,57 @@ def test_cleanup_rechecks_cleaned_inside_lock() -> None:
 
     assert reqs.cleaned is True
     assert not hasattr(reqs, '_lock')
+
+
+def _requirements(parameters: List[SpellParameterRequirement]) -> SpellRequirements:
+    """Describe a spell with these parameters."""
+    return SpellRequirements(
+        spell_id="sid", spell_type=SpellType.SPELL, existence=Existence.unique, spellframe=None, binding_name=None,
+        parameters=parameters,
+    )
+
+
+def _given(override: Dict[str, Any]) -> SpellParameterRequirement:
+    """Describe a parameter whose SpellMap hands this over."""
+    descriptor = SpellMap("Storage", override=override)
+    return SpellParameterRequirement(
+        name="storage", position=0, kind=inspect.Parameter.POSITIONAL_OR_KEYWORD, annotation=None,
+        default_value=descriptor, has_default=True, is_var_positional=False, is_var_keyword=False,
+        is_keyword_only=False, is_optional=True, di_shape=ParameterDIShape.SPELLMAP_DEFAULT,
+        spellmap_default=descriptor,
+    )
+
+
+def test_meaning_covers_every_parameter_in_its_order() -> None:
+    """What any of them asks for counts, and which one it is. A spell without parameters asks for nothing."""
+    left = _param("left", ParameterDIShape.SINGLE_BY_ANNOTATION)
+    right = _param("right", ParameterDIShape.PLAIN)
+
+    both = _requirements([left, right]).meaning
+
+    others = [_requirements([left]), _requirements([right]), _requirements([right, left])]
+    assert both not in [requirements.meaning for requirements in others]
+    assert _requirements([]).meaning == ""
+
+
+def test_meaning_is_worked_out_once() -> None:
+    """A conjure reads it several times, and has to go by one text, whatever happens to the override meanwhile."""
+    override = {"size": 1}
+    requirements = _requirements([_given(override)])
+    first = requirements.meaning
+
+    override["size"] = 2
+
+    assert requirements.meaning == first
+    assert _requirements([_given(override)]).meaning != first
+
+
+def test_meaning_is_refused_after_the_cleanup() -> None:
+    """Requirements that are gone say nothing any more, whether somebody had read it before or not."""
+    read, unread = _requirements([_given({"size": 1})]), _requirements([_given({"size": 1})])
+    assert read.meaning != ""
+
+    for requirements in (read, unread):
+        requirements.cleanup()
+        with pytest.raises(RuntimeError):
+            _ = requirements.meaning

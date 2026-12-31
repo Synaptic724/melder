@@ -71,7 +71,7 @@
    "include": true,
    "role": "The immutable verdict for one admission attempt - EVIDENCE, NOT A BOOL.",
    "responsibilities": [
-    "always carry at least one reason when admitted=False; a bare False is not a legal verdict",
+    "refused() raises ValueError without at least one reason; the constructor itself does not check",
     "carry the contended scopes and holders so a refusal is retryable by a caller, explicable to an operator, and reportable without reaching back into live plane state",
     "hold value fields only - one bool and three tuples of strings, with no reference to the table, the session, or any holder"
    ],
@@ -85,7 +85,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "49c86b3210a36ebed687b05f10043d680cf9717db4de2c112adb1d8c08e1b533"
+   "semantics_authored_against": "9f8197d61c66ad8e0d5f5e27d250a0d09764f91bbe2c8f6f53f5f8b2a995c15a"
   }
  },
  "edges_out": [

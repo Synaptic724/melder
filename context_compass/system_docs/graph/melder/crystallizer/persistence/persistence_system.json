@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/persistence/persistence_system.py",
- "source_sha256": "08d5e18ec20834eb10c0198b59a4e8eb6f6c80862e67a03d5d96619458b58c48",
+ "source_sha256": "a446baa59bd2a9926eb3025ae039d221cb5df3b9697360b8fb7cd661d253df82",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.persistence.persistence_system": {
@@ -37,7 +37,6 @@
     "active_profile",
     "active_profile_name",
     "cached_item_form",
-    "cached_item_forms",
     "capture_formation_record",
     "capture_index_graft",
     "checkpoint_replay_data",
@@ -55,6 +54,7 @@
     "get_profile",
     "get_spell_crystal",
     "insert_cached_items",
+    "items_for_writing",
     "list_checkpoint_ids",
     "list_profile_names",
     "max_persistence_crystals",
@@ -75,32 +75,33 @@
     "verify_checkpoint_chain"
    ],
    "shape": {
-    "method_count": 42,
+    "method_count": 45,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "2a2154dd7f3743b8127694c7eb5a0e74f469805a43a722d141f38a1ddc2458a9",
-   "role": "Owns ALL persistence stores: profiles, the checkpoint ledger, and the cache.",
+   "span_sha256": "3545b9d44688ec9a9f16e76bf34756474fb2e054eb99548148dd3d12c8adf18c",
+   "role": "Owns the in-memory persistence record: the named profiles (one active) and the checkpoint ledger.",
    "responsibilities": [
     "routes twin emissions to the ACTIVE profile",
-    "seals checkpoints (per-profile numbers minted highest+1)",
-    "verifies chain fold-safety (verify_checkpoint_chain)",
-    "flushes/reloads the profile-scoped cache and enforces its FIFO cap",
-    "constructs the RestoreEngine for load_checkpoint (chain detached under lock, engine runs outside it)",
+    "seals checkpoints, each the profile's whole record with the next number of its run (0.2.8356)",
+    "names the profile's newest checkpoint and says whether a load of it has what it needs (verify_checkpoint_chain): a whole one is intact, the parts of an older version are judged as a chain",
+    "create_checkpoint caps the ledger, all profiles together, at max_persistence_crystals by evicting the earliest inserted; insert_cached_items does not evict",
+    "detach_profile_chain hands the loader a whole checkpoint alone, or a part's chain of one line of saves, detached, copied under the lock",
     "inserts cached items insert-if-absent (cache and external-manager import sinks)",
     "routes conduit-only removal to the active profile without loader dependencies",
     "passes custody keys and frame-aware custody lookups through to the active profile"
    ],
    "owns_state": [
-    "profiles_by_name",
-    "checkpoint_crystals_by_id",
-    "crystallizer_cache",
-    "max_persistence_crystals"
+    "_lock",
+    "_profiles_by_name",
+    "_active_profile_name",
+    "_checkpoint_crystals_by_id",
+    "_max_persistence_crystals"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "603ec1f03735e3586da60b769e07801b616fda1b590bab71025df2258ff0d9b0"
+   "semantics_authored_against": "3545b9d44688ec9a9f16e76bf34756474fb2e054eb99548148dd3d12c8adf18c"
   }
  },
  "edges_out": [

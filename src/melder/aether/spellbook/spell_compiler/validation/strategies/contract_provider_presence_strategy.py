@@ -33,9 +33,10 @@ class ContractProviderPresenceStrategy(SpellValidationStrategy):
         - Emits errors when contract descriptors are malformed.
         - Emits errors when more than one provider matches a contract key.
         - Emits warnings for missing SpellContract providers in dynamic mode. The
-          warning names the contract and the remedy (D1-B, 2026-10-16): it is the
-          one warning Phase 4 gates a SpellIndex on, so SpellbookValidationError
-          lists it as the reason a consumer is refused.
+          warning names the contract and both ways out (D1-B, 2026-10-16). It
+          stops nothing: the plan raises `UnresolvedInputError` when a meld needs
+          the value and nobody supplies it (0.2.8367, GitHub #532; until then
+          Phase 4 gated the spell on it).
         - Walks one-call snapshots of the Book's contracted maps, built once per
           validation pass. Under rule 2 (2026-10-16) this check is the recheck a
           consumer's next meld runs after its provider changed, so it can meet
@@ -234,7 +235,8 @@ class ContractProviderPresenceStrategy(SpellValidationStrategy):
                                 f"for its SpellContract (frame_key={frame_key!r}, binding_key={binding_key!r}): "
                                 "no active spell with that frame and binding name is contracted to this "
                                 "Spellbook. Contract one from a linked conduit (add_index_to_contract, or "
-                                "add_spell_to_contract for one version) and meld again."
+                                "add_spell_to_contract for one version), or supply the value in the meld's "
+                                "override. A meld that needs it without either raises UnresolvedInputError."
                             ),
                             details={
                                 "parameter_name": param.name,

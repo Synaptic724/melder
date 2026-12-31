@@ -190,11 +190,11 @@ def test_idle_workers_survive_empty_queue_timeouts_between_phases():
             super().__init__(*args, **kwargs)
             self.alive_before_phase: dict[str, int] = {}
 
-        def _run_single_phase(self, phase_name, factory):
+        def _run_single_phase(self, phase_name, factory, on_caller=False):
             self.alive_before_phase[phase_name] = sum(
                 1 for thread in self._threads if thread.is_alive()
             )
-            return super()._run_single_phase(phase_name, factory)
+            return super()._run_single_phase(phase_name, factory, on_caller)
 
     scheduler = InspectPhaseScheduler(spellbook=object(), configuration=cfg)
 

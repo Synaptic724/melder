@@ -195,10 +195,10 @@ def test_set_validity_generic(state):
     assert SpellState.new_index not in state.flags
 
 
-def test_set_validity_handles_missing_flags_and_swallows_risk_callback_errors(state):
+def test_set_validity_propagates_risk_callback_errors_and_skips_a_state_without_flags(state: SpellSystemState) -> None:
     """
-    Verify set_validity no-ops safely when flags are already nulled and swallows
-    risk-manager callback failures.
+    Verify set_validity stores the transition, then lets a failing risk-manager callback propagate (0.2.8335), and
+    returns before it publishes when its flags are already gone.
     """
 
     class _RiskManager:
@@ -206,10 +206,13 @@ def test_set_validity_handles_missing_flags_and_swallows_risk_callback_errors(st
             raise RuntimeError("risk boom")
 
     state._set_risk_manager(_RiskManager())
-    state.set_validity(SpellValidity.valid)
+    with pytest.raises(RuntimeError, match="risk boom"):
+        state.set_validity(SpellValidity.valid)
+    assert state.validity is SpellValidity.valid
 
     state._flags = None
     state.set_validity(SpellValidity.invalid)
+    assert state.validity is SpellValidity.valid
 
 # ----------------------------------------------------------------------
 # 5. Cleanup
@@ -272,19 +275,21 @@ def test_add_and_remove_dependent_ignore_empty_ids(state):
     assert state.direct_dependents == set()
 
 
-def test_clear_dirty_swallows_risk_callback_errors(state):
+def test_clear_dirty_propagates_risk_callback_errors_after_storing(state: SpellSystemState) -> None:
     """
-    Verify clear_dirty tolerates risk-manager callback failures.
+    Verify clear_dirty stores the clean state, then lets a failing risk-manager callback propagate (0.2.8335).
     """
 
     class _RiskManager:
         def on_structural_validity_change(self, lineage_id, validity):
-            raise RuntimeError("risk boom")
+            if validity is SpellValidity.valid:
+                raise RuntimeError("risk boom")
 
     state._set_risk_manager(_RiskManager())
     state.mark_structural_change()
 
-    state.clear_dirty(last_validated_at=123.0)
+    with pytest.raises(RuntimeError, match="risk boom"):
+        state.clear_dirty(last_validated_at=123.0)
 
     assert state.validity is SpellValidity.valid
     assert state.last_validated_at == 123.0

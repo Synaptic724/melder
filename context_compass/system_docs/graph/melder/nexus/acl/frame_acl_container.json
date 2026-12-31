@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/acl/frame_acl_container.py",
- "source_sha256": "cbca43aa539aef92103d996228aa64667ee3fd03420f5b8797bd44d3bc65f1d0",
+ "source_sha256": "f97c7e155a23e50b3f1af185dd94f116986c548f8706a7ec8ed451c9f74db270",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.acl.frame_acl_container": {
@@ -42,6 +42,7 @@
     "get_current_command_configuration",
     "get_current_view_configuration",
     "get_named_configuration",
+    "holds_configuration",
     "insert_head_codegen_configuration",
     "insert_head_command_configuration",
     "insert_head_view_configuration",
@@ -61,11 +62,11 @@
     "view_chain_names"
    ],
    "shape": {
-    "method_count": 41,
+    "method_count": 42,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "60afa514ac03ddcb939aee0395024ef5dd7598b7177417412f76939ac3c65a1e",
+   "span_sha256": "810214f6a90b81e585121b1e1e7ad1ed24e3df02948ff54f736e4478cc017099",
    "role": "Frame-local ACL subsystem container.",
    "responsibilities": [
     "owns separate named ACL chains for view, command, and codegen",
@@ -85,7 +86,7 @@
     "refresh",
     "cleanup"
    ],
-   "semantics_authored_against": "60afa514ac03ddcb939aee0395024ef5dd7598b7177417412f76939ac3c65a1e"
+   "semantics_authored_against": "810214f6a90b81e585121b1e1e7ad1ed24e3df02948ff54f736e4478cc017099"
   }
  },
  "edges_out": [

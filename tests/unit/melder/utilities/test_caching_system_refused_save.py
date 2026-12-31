@@ -413,7 +413,7 @@ def test_refused_cache_folder_returns_false_and_creates_nothing(
         monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """
-    A frame folder that cannot be created makes the save refused, and no file is written.
+    A cache folder that cannot be created makes the save refused, and no file is written.
 
     Args:
         tmp_path: The test's isolated cache root.
@@ -428,17 +428,16 @@ def test_refused_cache_folder_returns_false_and_creates_nothing(
             raise PermissionError(errno.EACCES, "Permission denied (injected)", os.fspath(path))
         real_mkdir(path, *args, **kwargs)
 
-    caching_system = _make_cache_utility(tmp_path)
+    caching_system = _make_cache_utility(tmp_path / "plans")
     try:
         caching_system.upsert_spell_payload("a" * 64, {"resolve_route_key": "refused"})
         monkeypatch.setattr(Path, "mkdir", mkdir)
         refused = caching_system.emit()
-        frame_folder = caching_system.bundle_path.parent
     finally:
         caching_system.cleanup()
 
     assert refused is False
-    assert not frame_folder.exists()
+    assert not (tmp_path / "plans").exists()
 
 
 def test_temp_file_that_cannot_be_removed_is_logged_not_raised(

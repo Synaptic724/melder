@@ -69,6 +69,8 @@ Provide a consistent planning and tracking workflow that uses structured tickets
     - Authorized agents close routine completed work after criteria, required tests and required
       reviews are satisfied, without another owner ping. Reserved owner decisions still wait.
       Missing authority or a required gate is a specific blocker.
+    - With `owner_sign_off.code_changes: true` in the config, a ticket that changes code the
+      project ships waits for the owner's read of it (`ticketing.md`, step 9).
     - A qualified independent reviewer may accept and close under shared `ticketing.md`.
       Apply its full-current-evidence and reserved-decision boundaries, not an extra author
       handback solely for closure.
@@ -252,7 +254,10 @@ Before moving a ticket to a completed folder:
       management is active for the ticket.
 - [ ] Acceptance criteria are explicitly met (not "mostly done").
 - [ ] Required tests/reviews and delegated acceptance or reserved-owner disposition are recorded.
-- [ ] Any new/changed behavior has been documented in the relevant C4/C3 docs.
+- [ ] With `owner_sign_off.code_changes: true`: the owner has read the code that changed, and
+      the ticket names the commit and the day of their yes.
+- [ ] Any new/changed behavior is documented where its reader looks: in the docstrings, and on the ticket
+      what the C4/C3 docs have to say differently now.
 - [ ] Unknowns introduced during work are either resolved (with evidence) or
       recorded as **UNKNOWN** with investigation pointers.
 - [ ] Completion summary includes the *user-visible* outcomes and any
@@ -261,17 +266,12 @@ Before moving a ticket to a completed folder:
       artifacts were produced.
 
 ### When a task changes architecture or components
-If a ticket modifies system behavior, make a small doc update as part of the same change:
-- Update `system_docs/src_architecture.md` when system boundaries/boot/ownership/invariants change.
-- Update `system_docs/src_components.md` when ownership, wiring, registries, or call flows change.
-- Those two are AUTHORED: edit them directly, and regenerate each one's
-  `*_index.md` in the same pass.
-- `system_docs/src_graph.md` is GENERATED. **Do not edit it.** When source wiring
-  or ownership coverage changes, edit the per-file descriptors and reassemble -
-  a hand-edit is lost on the next run and breaks the index hash in the meantime,
-  which makes every slice refuse. See
-  `agent_onboarding/default/engineer/skills/src_graph_generation.md`.
-- Keep diagrams in sync with the change.
+The `design_engineer` role keeps `src_architecture.md`, `src_components.md`, the two tests documents, their indexes
+and the source graph. If you have that role, bring them up to date in the same ticket
+(`agent_onboarding/default/design_engineer/skills/working/update_after_a_change.md`). With any other role:
+- Don't edit them. List on the ticket, under `Docs to update`, each line that isn't true any more: the document, the
+  section, what it says, and what the code does now.
+- Hand the ticket to the design engineer. When nobody has that role, tell the user what is out of date.
 
 ### Evidence discipline still applies
 Even inside tickets:

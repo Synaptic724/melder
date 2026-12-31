@@ -133,6 +133,8 @@ class World:
             store_key=name,  # its own shelf (STORY-2026-10-25-creations_store_slots_by_binding)
             spell_index=SimpleNamespace(selected_spell_id=name),
             spell_name=name,
+            # Its Book holds nothing back for a lender's block (#569), which a missing-input error looks at.
+            _spellbook=SimpleNamespace(_held_back_contracted_spells={}),
             binding_name=None,
             aetheric_frame="default",
             is_class_spell=True,

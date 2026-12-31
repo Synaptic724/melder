@@ -12,11 +12,11 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `tests_architecture.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-06T15:01:14Z |
-| line_count | 1761 |
+| generated_at | 2026-12-31T10:08:26Z |
+| line_count | 1470 |
 | line_ending | lf |
-| content_sha256 | `1dfd7837e0fe710fa3e2d54e6f0679eefe5f1b0c1e34745b61d1f06ac7179a47` |
-| sections | 35 |
+| content_sha256 | `514f7aa62680d847e5fdd589552945913c703814aa1438c43b266070908a5f1a` |
+| sections | 34 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
 before slicing. On any mismatch: STOP, do not slice, do not eyeball an
@@ -27,38 +27,37 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 3-9 | 2 | Metadata |
-| 10-25 | 2 | Scope and Intent |
-| 26-110 | 2 | Indexing |
-| 40-110 | 3 | Indexing > Verifying the cited test paths and ranges in this document |
-| 111-122 | 2 | DO NOT ASSUME / Unknowns Gate |
-| 123-161 | 2 | Unknowns |
-| 162-178 | 2 | System Context (C4) |
-| 179-266 | 2 | System Boundary and External Interfaces |
-| 242-266 | 3 | System Boundary and External Interfaces > CI/CD Pipeline |
-| 267-315 | 2 | Architecture Summary (C4) |
-| 316-347 | 2 | Entrypoints and Runtime Guardrails |
-| 348-371 | 2 | Boot and Configuration Sequence |
-| 372-470 | 2 | Data Flows and Sequences |
-| 373-381 | 3 | Data Flows and Sequences > Flow: Standard Pytest Run |
-| 382-393 | 3 | Data Flows and Sequences > Flow: CI Runtime Qualification |
-| 394-404 | 3 | Data Flows and Sequences > Flow: Singleton Reset And Re-Boot |
-| 405-416 | 3 | Data Flows and Sequences > Flow: Concurrent-Writer Stand-In |
-| 417-429 | 3 | Data Flows and Sequences > Flow: Cleanup Recheck Handshake |
-| 430-437 | 3 | Data Flows and Sequences > Flow: Viewer/ACL Matrix Fixture Path |
-| 438-451 | 3 | Data Flows and Sequences > Flow: Static/Capability Rift Bench Path |
-| 452-460 | 3 | Data Flows and Sequences > Flow: Cached Terminal State Round Trip |
-| 461-470 | 3 | Data Flows and Sequences > Flow: One Active Spell Per Address World |
-| 471-648 | 2 | Operational Invariants |
-| 649-693 | 2 | Source Coverage and Evidence |
-| 694-722 | 2 | Core Responsibilities |
-| 723-743 | 2 | C3 Components Overview |
-| 744-788 | 2 | C2 Subcomponents Overview |
-| 789-796 | 2 | Open Questions |
-| 797-862 | 2 | Failure Modes and Error Paths |
-| 863-1257 | 2 | C1 Code Map (Core Only) |
-| 1258-1313 | 2 | Diagrams |
-| 1259-1285 | 3 | Diagrams > ASCII Diagram (C4) |
-| 1286-1313 | 3 | Diagrams > Mermaid Diagram (C4) |
-| 1314-1436 | 2 | Information Sources |
-| 1437-1761 | 2 | Context / Handoff Summary |
+| 3-11 | 2 | Metadata |
+| 12-27 | 2 | Scope and Intent |
+| 28-112 | 2 | Indexing |
+| 42-112 | 3 | Indexing > Verifying the cited test paths and ranges in this document |
+| 113-124 | 2 | DO NOT ASSUME / Unknowns Gate |
+| 125-163 | 2 | Unknowns |
+| 164-180 | 2 | System Context (C4) |
+| 181-272 | 2 | System Boundary and External Interfaces |
+| 248-272 | 3 | System Boundary and External Interfaces > CI/CD Pipeline |
+| 273-321 | 2 | Architecture Summary (C4) |
+| 322-355 | 2 | Entrypoints and Runtime Guardrails |
+| 356-379 | 2 | Boot and Configuration Sequence |
+| 380-478 | 2 | Data Flows and Sequences |
+| 381-389 | 3 | Data Flows and Sequences > Flow: Standard Pytest Run |
+| 390-401 | 3 | Data Flows and Sequences > Flow: CI Runtime Qualification |
+| 402-412 | 3 | Data Flows and Sequences > Flow: Singleton Reset And Re-Boot |
+| 413-424 | 3 | Data Flows and Sequences > Flow: Concurrent-Writer Stand-In |
+| 425-437 | 3 | Data Flows and Sequences > Flow: Cleanup Recheck Handshake |
+| 438-445 | 3 | Data Flows and Sequences > Flow: Viewer/ACL Matrix Fixture Path |
+| 446-459 | 3 | Data Flows and Sequences > Flow: Static/Capability Rift Bench Path |
+| 460-468 | 3 | Data Flows and Sequences > Flow: Cached Terminal State Round Trip |
+| 469-478 | 3 | Data Flows and Sequences > Flow: One Active Spell Per Address World |
+| 479-659 | 2 | Operational Invariants |
+| 660-711 | 2 | Source Coverage and Evidence |
+| 712-740 | 2 | Core Responsibilities |
+| 741-761 | 2 | C3 Components Overview |
+| 762-806 | 2 | C2 Subcomponents Overview |
+| 807-814 | 2 | Open Questions |
+| 815-881 | 2 | Failure Modes and Error Paths |
+| 882-1277 | 2 | C1 Code Map (Core Only) |
+| 1278-1333 | 2 | Diagrams |
+| 1279-1305 | 3 | Diagrams > ASCII Diagram (C4) |
+| 1306-1333 | 3 | Diagrams > Mermaid Diagram (C4) |
+| 1334-1470 | 2 | Information Sources |

@@ -40,6 +40,10 @@ pytest_examples/ runs every example plus contract probes on 3.14t:
 
     pytest UX_and_AIX_experiences/pytest_examples -v
 
+A plain `pytest` runs it too, and so does CI with the test tiers
+(.github/scripts/run_runtime_tests.py), so a lesson that breaks blocks a
+pull request (GitHub #505).
+
 LAW (2026-07-19, after the bind(**kwargs) miss): examples may only assert
 behavior VERIFIED in source or PROVEN by a probe row. Uncertain contracts get
 a probe here first; the probe's printed outcome then hardens the example.
@@ -102,8 +106,8 @@ a probe here first; the probe's printed outcome then hardens the example.
   class-level values and bases, or an existing object's class and data -
   and of nothing from the bind call. One object registers once: binding it
   again under any binding_name, existence or spellframe is refused at bind
-  ("Spell ID collision"), or at conjure when another Book holds it
-  ("Conjure refused"). A changed class is a new spell_id: stage it with
+  ("Spell ID collision"), also when another Book holds it, conjured or
+  not (0.2.8327). A changed class is a new spell_id: stage it with
   bind_inactive, bound the way its index's first version was (next
   bullet), and notch. Same-NAMED classes with different code coexist
   at different addresses (0.2.8206). Working patterns: subclass-per-role
@@ -134,4 +138,5 @@ a probe here first; the probe's printed outcome then hardens the example.
   factories, prebuilt instances, or meld(override={...}).
 - Disposal (disposal_method_names) fires at conduit.cleanup().
 - Harness isolation: reset the Aether singleton + rebind Spellbook/
-  Conduit._aether around every test (component-suite fixture, verbatim).
+  Conduit._aether around every test (component-suite fixture, verbatim),
+  and give every test a checkpoint folder of its own (conftest.py).

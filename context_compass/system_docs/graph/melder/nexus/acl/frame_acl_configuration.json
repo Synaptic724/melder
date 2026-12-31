@@ -65,7 +65,6 @@
     "_view_configuration",
     "_command_configuration",
     "_codegen_configuration",
-    "_configuration_id",
     "_previous_configuration_id"
    ],
    "phases": [

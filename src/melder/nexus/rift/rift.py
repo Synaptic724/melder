@@ -111,8 +111,9 @@ class Rift(Cleanable):
         Cleanup marks the Rift cleaned under the lock and cleans the room after
         releasing it, so an agent attaching through the room's command system,
         which holds the command lock while it takes the Rift lock, cannot freeze
-        against a removal (GitHub #274, C3). `Nexus.remove_rift` marks the Rift
-        in its registry phase and decrements the target-frame budget for exactly
+        against a removal (GitHub #274, C3). Nexus marks a registered Rift in
+        the registry phase of its end (`Nexus._end_rift`, for `remove_rift` and
+        `cleanup()` alike) and decrements the target-frame budget for exactly
         the frames attached at that moment, so an attach that publishes later
         gives its own reservation back (the R4 residual).
 
@@ -123,6 +124,10 @@ class Rift(Cleanable):
         The mark and the teardown are separate steps (`_mark_cleaned` or
         `_mark_cleaned_for_removal`, then `_clean_owned_state`), and whoever
         marks the Rift runs the teardown.
+        `cleanup()` of a registered Rift is the same end as `Nexus.remove_rift`:
+        Nexus drains its gate, takes it off its registries and then has it
+        cleaned (0.2.8367, GitHub #495). Until then a direct cleanup left the Rift
+        registered, and the next change of the access rules failed on it.
 
     Registration:
         MELDER KERNEL - guarded. Rifts are created and registered by `Nexus`
@@ -142,7 +147,8 @@ class Rift(Cleanable):
         `create_frame_link(frame_name)` is the later explicit attachment that
         validates target-frame policy, REQUIRES descriptor truth to already
         exist, delegates Nexus-managed authorization back through `Nexus`,
-        ensures the frame-name ACL contract, and refreshes the viewer.
+        checks the frame's rule set `default` against that truth, and refreshes
+        the viewer.
         Splitting them means a Rift can exist and be configured before any frame
         is chosen, and that attachment failures never leave a half-built Rift.
         Rift does NOT own Melder's object world - it is where an agent gains
@@ -298,9 +304,17 @@ class Rift(Cleanable):
         """
         Internal
 
-        Idempotently cleanup the live Rift object.
+        End this Rift: take it off Nexus, then clean its room and the rest.
 
         Contract:
+            - A registered Rift ends as `Nexus.remove_rift` ends it, through the
+              same step (`Nexus._end_rift`; 0.2.8367, GitHub #495): its gate
+              closes, the threads inside finish their calls, it leaves every
+              Nexus registry with its name, its gate and its frame counts, a
+              frame that Nexus made ends with its last room, and then the Rift's
+              own state is cleaned. Works while Nexus is deactivated, too.
+            - Never waits for the calling thread's own ticket, so an agent may
+              end the Rift that it is inside.
             - Cleans every owned room before clearing the room registries.
             - Cleans the owned per-Rift configuration snapshot before dropping
               the reference.
@@ -310,24 +324,69 @@ class Rift(Cleanable):
             - Leaves the Rift unusable after cleanup.
             - Keeps `_lock`: an attach's publish and a refresh's apply check
               `_cleaned` under it (GitHub #274).
+            - A second cleanup does nothing. One that overlaps a running one ends
+              once the other has taken the Rift off Nexus, which can be before
+              that teardown finishes.
 
         Returns:
             None.
 
+        Raises:
+            RuntimeError: If threads other than the caller are still inside when
+                Nexus's drain times out
+                (`projection_refresh_gate_timeout_seconds`). The Rift then stays
+                registered with its gate closed to new work, and the cleanup can
+                be repeated once they have left.
+            Exception: What ending a frame raised that Nexus made for its rooms.
+                The Rift itself has ended and is cleaned by then.
+
         Threading:
-            Marks the Rift cleaned under the Rift lock (`_mark_cleaned`) and
-            cleans the room and the rest after releasing it
+            Reads the registration under the Rift lock, and calls Nexus with no
+            lock held: the drain waits for agents that may need this one. The
+            room and the rest are cleaned with no Rift lock held
             (`_clean_owned_state`). Agent paths take the room's command lock
             and then the Rift's - `CommandSystem.link_frame` attaches through
             `create_frame_link` - so cleaning the room under the Rift lock could
             freeze against them (GitHub #274, C3). `_cleaned`, set under the
             lock, already makes an attach's publish and a refresh's apply back
-            out. A cleanup that overlaps a running one returns at once, before
-            that teardown finishes.
+            out.
         """
-        if not self._mark_cleaned():
+        if self._cleaned:
             return
-        self._clean_owned_state()
+        with self._lock:
+            if self._cleaned:
+                return
+            nexus = self._nexus if self._is_registered else None
+        if nexus is None:
+            self._end_outside_nexus()
+            return
+        nexus._end_rift(self)
+
+    def _end_outside_nexus(self) -> None:
+        """
+        Internal
+
+        Mark this Rift cleaned and clean its state, leaving Nexus's registries alone.
+
+        Contract:
+            - For the two cases in which no registry has to hear of it: a Rift
+              that was never registered, such as one whose creation failed, and
+              `Nexus.cleanup`, which has drained every gate already and clears
+              its registries itself.
+            - Drains nothing, and leaves a Rift alone that is cleaned already.
+
+        Returns:
+            None.
+
+        Raises:
+            Exception: What cleaning the room raises.
+
+        Threading:
+            Marks the Rift under the Rift lock (`_mark_cleaned`), and cleans
+            after releasing it (`_clean_owned_state`).
+        """
+        if self._mark_cleaned():
+            self._clean_owned_state()
 
     def _mark_cleaned(self) -> bool:
         """
@@ -361,7 +420,7 @@ class Rift(Cleanable):
         """
         Internal
 
-        Mark this Rift cleaned under its lock for `Nexus.remove_rift` and return
+        Mark this Rift cleaned under its lock for `Nexus._end_rift` and return
         the frames attached at that moment.
 
         Contract:
@@ -380,7 +439,7 @@ class Rift(Cleanable):
             RuntimeError: If the Rift is already cleaned.
 
         Threading:
-            Takes only the Rift lock, briefly; `Nexus.remove_rift` calls it
+            Takes only the Rift lock, briefly; `Nexus._end_rift` calls it
             under the Nexus lock (Nexus, then Rift - the order `Nexus.cleanup`
             takes; nothing under the Rift lock takes the Nexus lock).
         """
@@ -397,8 +456,9 @@ class Rift(Cleanable):
         cleaned, with no Rift lock held.
 
         Contract:
-            - Called once, by the caller that marked the Rift (`cleanup`, or
-              `Nexus.remove_rift` after `_mark_cleaned_for_removal`).
+            - Called once, by the caller that marked the Rift
+              (`_end_outside_nexus`, or `Nexus._end_rift` after
+              `_mark_cleaned_for_removal`).
             - Cleans the room, the configuration snapshot, the gate, the
               projection sets and the frame-link contracts, then the logger
               last, and deletes every field but `_lock`. No attach or refresh
@@ -631,10 +691,12 @@ class Rift(Cleanable):
             - Validates target-frame policy and runtime posture through Nexus.
             - Delegates Nexus-managed frame attachment authorization back
               through Nexus before the frame link is created.
-            - Materializes the frame-name-selected ACL contract when the
-              selected contract does not yet exist for the frame.
-            - Resolves and validates the selected named ACL contract for the
-              frame against descriptor truth.
+            - The room reads the frame's rule set `default` (D45), and the
+              attach makes no set of its own. So a later change of `default`
+              reaches this room (0.2.8367, GitHub #423). Until then the first
+              attach copied it into a set with the frame's name, and no room
+              read `default` any more.
+            - Validates that set against descriptor truth.
             - Registers the frame on the Rift-local frame contract.
             - Refreshes the owned-space viewer when descriptor truth is
               available for the currently assigned frame set.
@@ -721,13 +783,7 @@ class Rift(Cleanable):
                     frame_name
                 )
             ) from exc
-        selected_contract_name = self._ensure_frame_link_acl_contract(frame_name)
-        configuration = self._nexus.get_current_frame_acl_configuration(
-            frame_name,
-            view_contract_name=selected_contract_name,
-            command_contract_name=selected_contract_name,
-            codegen_contract_name=selected_contract_name,
-        )
+        configuration = self._nexus.get_current_frame_acl_configuration(frame_name)
         try:
             self._nexus._validate_frame_acl_configuration_against_descriptor(
                 frame_name,
@@ -795,45 +851,6 @@ class Rift(Cleanable):
             self._id,
             frame_name,
         )
-
-    def _ensure_frame_link_acl_contract(self, frame_name: str) -> str:
-        """
-        Ensure the frame-name-selected ACL contract exists for one frame.
-
-        Purpose:
-            Materialize the same-name ACL contract used by the frame-link API
-            when the frame currently exposes only the reserved `"default"`
-            contract.
-
-        Args:
-            frame_name:
-                Target frame name whose same-name contract should exist.
-
-        Returns:
-            str: The selected contract name for the frame link.
-        """
-        selected_contract_name = frame_name
-        named_contract_names = self._nexus.list_named_frame_acl_configuration_names(
-            frame_name
-        )
-        if selected_contract_name in named_contract_names:
-            return selected_contract_name
-        current_configuration = self._nexus.get_named_frame_acl_configuration(
-            frame_name,
-            "default",
-        )
-        try:
-            registered_configuration = (
-                self._nexus.register_named_frame_acl_configuration(
-                    frame_name,
-                    current_configuration,
-                    contract_name=selected_contract_name,
-                )
-            )
-        finally:
-            current_configuration.cleanup()
-        registered_configuration.cleanup()
-        return selected_contract_name
 
     def refresh_runtime_projections(
             self,

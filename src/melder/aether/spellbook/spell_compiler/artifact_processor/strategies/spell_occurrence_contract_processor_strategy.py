@@ -315,13 +315,14 @@ class SpellOccurrenceContractProcessorStrategy(SpellArtifactProcessorStrategy):
         if spell.is_existing_creation:
             return spell_maps
 
-        if spell._compiler_artifact._requirements is not None:
-            for parameter in spell._compiler_artifact._requirements.parameters:
-                if parameter.di_shape is ParameterDIShape.SPELLMAP_DEFAULT:
-                    spell_map = parameter.spellmap_default
-                    if isinstance(spell_map, SpellMap) and spell_map.override is not None:
-                        spell_maps.append((parameter.name, spell_map))
-            return spell_maps
+        with spell._compiler_artifact.reading_requirements() as requirements:
+            if requirements is not None:
+                for parameter in requirements.parameters:
+                    if parameter.di_shape is ParameterDIShape.SPELLMAP_DEFAULT:
+                        spell_map = parameter.spellmap_default
+                        if isinstance(spell_map, SpellMap) and spell_map.override is not None:
+                            spell_maps.append((parameter.name, spell_map))
+                return spell_maps
 
         signature = inspect.signature(spell.spell, annotation_format=Format.FORWARDREF)
         for param_name, parameter in signature.parameters.items():
@@ -389,12 +390,13 @@ class SpellOccurrenceContractProcessorStrategy(SpellArtifactProcessorStrategy):
         if spell.is_existing_creation:
             return contracts
 
-        if spell._compiler_artifact._requirements is not None:
-            for parameter in spell._compiler_artifact._requirements.parameters:
-                if parameter.di_shape is ParameterDIShape.SPELL_CONTRACT:
-                    if isinstance(parameter.default_value, SpellContract):
-                        contracts.append((parameter.name, parameter.default_value))
-            return contracts
+        with spell._compiler_artifact.reading_requirements() as requirements:
+            if requirements is not None:
+                for parameter in requirements.parameters:
+                    if parameter.di_shape is ParameterDIShape.SPELL_CONTRACT:
+                        if isinstance(parameter.default_value, SpellContract):
+                            contracts.append((parameter.name, parameter.default_value))
+                return contracts
 
         signature = inspect.signature(spell.spell, annotation_format=Format.FORWARDREF)
         for param_name, parameter in signature.parameters.items():

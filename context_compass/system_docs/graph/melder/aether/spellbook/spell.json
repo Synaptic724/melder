@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spell.py",
- "source_sha256": "9291f924acd09f4d19c799b3ffd4c284e895c41041f56001ecfe70bb877ec4b5",
+ "source_sha256": "9948e61ec33240d0b0e98fb225808dce6303ae875908818131d4bcb09e0a5b1a",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spell": {
@@ -19,7 +19,7 @@
    "label": "Spell",
    "kind": "class",
    "file": "src/melder/aether/spellbook/spell.py",
-   "lineno": 65,
+   "lineno": 66,
    "bases": [
     "Cleanable"
    ],
@@ -61,11 +61,11 @@
     "validation_result_phase6"
    ],
    "shape": {
-    "method_count": 45,
+    "method_count": 46,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "69d7f44f62f12b688efe6722de18023686acd91258f93f492ecbb93074478348",
+   "span_sha256": "338adf3d05e4f0ad4e5e99663a3029ea2f62556759a8681f711baa1ec4126484",
    "role": "Canonical bound spell runtime record.",
    "responsibilities": [
     "wraps one bound target with lineage, lifecycle, and permission policy",
@@ -114,7 +114,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "69d7f44f62f12b688efe6722de18023686acd91258f93f492ecbb93074478348"
+   "semantics_authored_against": "338adf3d05e4f0ad4e5e99663a3029ea2f62556759a8681f711baa1ec4126484"
   }
  },
  "edges_out": [
@@ -180,6 +180,7 @@
   "Optional": "typing.Optional",
   "Union": "typing.Union",
   "SpellStateChangeReason": "melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason.SpellStateChangeReason",
+  "LendingRule": "melder.aether.conduit.conduit_ward.permissions.lending_rule.LendingRule",
   "Permissions": "melder.aether.conduit.conduit_ward.permissions.permissions.Permissions",
   "CreationContextFactory": "melder.aether.conduit.meld.creation_context.creation_context_factory.CreationContextFactory",
   "BindingManifest": "melder.aether.spellbook.bind.binding_manifest.BindingManifest",

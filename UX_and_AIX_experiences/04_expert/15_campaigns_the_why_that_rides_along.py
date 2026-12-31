@@ -84,18 +84,25 @@ import melder as md
 
 
 def _room(nexus, kind, name):
-    """Open one rift of the given kind and hand back its command surface."""
+    """Open one rift of the given kind."""
     configuration = nexus.create_rift_configuration()
     configuration.with_space_type(kind)
     rift = nexus.create_rift(configuration=configuration, rift_name=name)
     rift.mark_active()
-    return rift.space.command_system
+    return rift
+
+
+def _version(world, name):
+    """Bind one small class in the world and return its version id; research records it as it is bound."""
+    return world.bind(spell=type(name, (), {}), existence="unique")
 
 
 def main() -> None:
     nexus = md.Nexus()
     system_configuration = nexus.create_configuration()
     system_configuration.with_rift_creation_enabled(True)
+    system_configuration.with_nexus_frame_mode(md.NexusFrameMode.indexed)
+    system_configuration.with_max_nexus_frame_count(2)
     nexus.activate(system_configuration)
 
     research = md.MutationResearch()
@@ -103,8 +110,15 @@ def main() -> None:
     research_configuration.with_defaults().activate()
     research.activate(research_configuration)
 
-    codegen = _room(nexus, "codegen", "worker")
-    capability = _room(nexus, "capability", "auditor")
+    codegen_rift = _room(nexus, "codegen", "worker")
+    capability_rift = _room(nexus, "capability", "auditor")
+    # A room reads only the versions that a world it is linked to holds, so
+    # both rooms are linked to the one world whose classes we record.
+    world = codegen_rift.create_nexus_frame(frame_name="shop")
+    codegen_rift.create_frame_link("shop")
+    capability_rift.create_frame_link("shop")
+    codegen = codegen_rift.space.command_system
+    capability = capability_rift.space.command_system
 
     # THE SPLIT AGAIN. Setting the WHY is a write; reading it is not.
     assert hasattr(codegen, "research_set_campaign")
@@ -117,9 +131,7 @@ def main() -> None:
 
     # Some declared versions to compose over.
     research_set = research.research_set()
-    alpha, beta, gamma = "a" * 64, "b" * 64, "c" * 64
-    for spell_id in (alpha, beta, gamma):
-        research_set.register_spell(spell_id)
+    alpha, beta, gamma = (_version(world, name) for name in ("Alpha", "Beta", "Gamma"))
     research_set.create_lane("payments", lane_type="production")
 
     # 1. NAME THE EFFORT ONCE.
@@ -166,8 +178,7 @@ def main() -> None:
     #    "campaign=None means none" escape hatch, because None is taken.
     codegen.research_clear_campaign()
     assert research.active_campaign is None
-    delta = "d" * 64
-    research_set.register_spell(delta)
+    delta = _version(world, "Delta")
     unattributed = codegen.research_group_register(
         [alpha, delta], lane="payments", reason="side quest",
     )
@@ -179,8 +190,7 @@ def main() -> None:
 
     # 5. AN EXPLICIT CAMPAIGN BEATS THE AMBIENT ONE. A default, not a cage.
     codegen.research_set_campaign("q3-payments-split")
-    epsilon = "e" * 64
-    research_set.register_spell(epsilon)
+    epsilon = _version(world, "Epsilon")
     override = codegen.research_group_register(
         [beta, epsilon],
         lane="payments",

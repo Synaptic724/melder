@@ -37,6 +37,11 @@ Same discipline as ``executor_code_cache``:
   - Only store-and-evict bookkeeping runs under a short-lived lock, with a
     re-check so concurrent builders of the same source converge on one shared
     factory.
+
+Who ends it
+-----------
+As ``executor_code_cache``: the process's ``Aether`` owns this cache, and
+releases what it holds at the end of ``Aether.cleanup()`` (0.2.8367, GitHub #492).
 """
 
 import hashlib
@@ -206,7 +211,15 @@ def split_namespace_for_factory(
 
 def clear_executor_factory_cache() -> None:
     """
-    Drop every cached factory. Intended for tests and diagnostics only.
+    Drop every cached factory.
+
+    Contract:
+        - ``Aether.cleanup()`` calls it at its end (0.2.8367, GitHub #492), and
+          tests may.
+        - Safe at any time: a factory that is gone is built again on its next use.
+
+    Threading:
+        Takes the store lock.
     """
     with _store_lock:
         _factory_by_source_hash.clear()

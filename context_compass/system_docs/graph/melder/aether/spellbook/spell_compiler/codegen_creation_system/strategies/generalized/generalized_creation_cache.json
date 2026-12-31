@@ -14,14 +14,16 @@
    "responsibilities": [
     "builds the marshal-safe generalized manifest package for one spell",
     "publishes lazy or eager CreationContext rebuilds from generalized manifest packages",
-    "routes generalized family reload through manifest validation and shared hydrators"
+    "routes generalized family reload through manifest validation and shared hydrators",
+    "only load_creation_context_lazy is reached from src: export goes through manifest_creation_cache.build_package, and no src module calls this module's build_package or eager load"
    ],
    "owns_state": [
     "PACKAGE_VERSION"
    ],
    "phases": [
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   }
  },
  "edges_out": [],
@@ -55,18 +57,7 @@
    "from": "melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.generalized_creation_cache",
    "to": "melder.aether.spellbook.spell_compiler.codegen_creation_system.codegen_creation.spell_codegen_creation.SpellCodegenCreation",
    "relation": "uses",
-   "why": "generalized_creation_cache builds and reloads packages from generalized-family SpellCodegenCreation artifacts.",
-   "cardinality": "one_to_one",
-   "phase": [
-    "runtime"
-   ],
-   "strength": "borrowed"
-  },
-  {
-   "from": "melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.generalized_creation_cache",
-   "to": "melder.aether.spellbook.spell_compiler.codegen_creation_system.shared_assets.manifest_creation_cache",
-   "relation": "uses",
-   "why": "generalized_creation_cache uses the shared manifest cache envelope for generalized-family package export and reload.",
+   "why": "build_package reads the manifest from the spell's SpellCodegenCreation metadata.",
    "cardinality": "one_to_one",
    "phase": [
     "runtime"
@@ -77,7 +68,7 @@
    "from": "melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.generalized_creation_cache",
    "to": "melder.aether.spellbook.spell_compiler.codegen_creation_system.strategies.generalized.hydration.generalized_binding_resolver.SpellbookBindingResolver",
    "relation": "uses",
-   "why": "generalized_creation_cache constructs SpellbookBindingResolver for eager and lazy generalized cache reload.",
+   "why": "load_creation_context constructs one for the eager rebuild; the lazy load passes none.",
    "cardinality": "one_to_one",
    "phase": [
     "runtime"

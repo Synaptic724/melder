@@ -38,7 +38,7 @@
    "responsibilities": [
     "owns and reuses SpellAnalyzer as the live phase-8 collaborator",
     "publishes analyzer-owned occurrence graph truth onto SpellCompilerArtifact",
-    "bridges the current phase scheduler onto the analyzer seam without reviving old occurrence-plan code",
+    "bridges the phase scheduler onto the analyzer seam",
     "skips non-resolvable definitions before executable occurrence analysis"
    ],
    "owns_state": [
@@ -48,7 +48,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "23f6eb20fcfff04f43a600500ed7fc44d9f39ef35c0cdd007d0c320f6a578156"
+   "semantics_authored_against": "8f42e12516f671d05252c3da12382ffa43a1d98d96b5ff432370f25d6f84c42b"
   }
  },
  "edges_out": [

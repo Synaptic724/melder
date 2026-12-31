@@ -66,22 +66,21 @@ class CacheOrderBenchmark(OrderBenchmark):
         """Resolve the one cache file owned by an order; reject path escape."""
         if sequence not in self.SEQUENCES:
             raise ValueError(f"Unknown benchmark sequence: {sequence}")
-        path = (
-            self._cache_root / sequence / "__conjure_cache__" / self.FRAME_NAME / "root.meldercache"
-        ).resolve()
+        path = (self._cache_root / sequence / f"{self.FRAME_NAME}__root.meldercache").resolve()
         assert path.is_relative_to(self._cache_root)
         return path
 
     def _make_book(self) -> Spellbook:
         """Match the original configuration except for isolated cache posture.
 
-        The configuration accepts a package-relative fragment. Compute that
-        fragment from the task-owned absolute directory, and verify the public
-        resolver returns the intended path before any cache I/O occurs.
+        A frame names a folder relative to Melder's cache folder. Compute that
+        path from the task-owned absolute directory, and verify that it leads
+        there before any cache I/O occurs.
         """
         book = Spellbook(aetheric_frame=self.FRAME_NAME)
         expected_root = self._cache_root / self._case_sequence
-        fragment = Path(os.path.relpath(expected_root, Path(melder.__file__).resolve().parent))
+        cache_folder = melder.Aether().storage_folders.cache_folder
+        fragment = Path(os.path.relpath(expected_root, cache_folder))
         book.configure_aether_frame(
             system_state="dynamic",
             disposal=None,
@@ -95,7 +94,7 @@ class CacheOrderBenchmark(OrderBenchmark):
         posture = book._aetheric_frame.frame_configuration
         assert posture.system_state.name == "dynamic"
         assert posture.system_caching_enabled == (self._cache_mode != "disabled")
-        assert posture.resolve_system_cache_root_path() == expected_root
+        assert (cache_folder / posture.system_cache_root_path).resolve() == expected_root
         assert not book._crystallizer.activated
         return book
 

@@ -12,11 +12,12 @@
    "lineno": 1,
    "role": "Extracts plain import candidates in visit order.",
    "responsibilities": [
-    "implemented S1 (decomposition epic); see crystal_analysis component docs"
+    "appends each alias name to the flat targets and records one ('import', 0, None, names) event for the memo"
    ],
    "phases": [
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   },
   "melder.crystallizer.crystal_analysis.strategies.import_statement_strategy.ImportStatementStrategy": {
    "id": "melder.crystallizer.crystal_analysis.strategies.import_statement_strategy.ImportStatementStrategy",

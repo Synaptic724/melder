@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/rift/command_system/capability_command_system.py",
- "source_sha256": "5449b45a806f0732a15f72ceccd62d19042b2be84420da08abe8a6f3e2ff0852",
+ "source_sha256": "43388cb2d15dbbae47d43c59a17199097ed5439e436641991aae99c93f74b89a",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.rift.command_system.capability_command_system": {
@@ -19,7 +19,7 @@
    "label": "CapabilityCommandSystem",
    "kind": "class",
    "file": "src/melder/nexus/rift/command_system/capability_command_system.py",
-   "lineno": 6,
+   "lineno": 9,
    "bases": [
     "CommandSystem"
    ],
@@ -82,19 +82,20 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "c5f1e02ed199a7046fc216050c37ed41e503629e2ecf6a0ac7c49452d80880e8",
+   "span_sha256": "b2a249e68aeda2028b4968a80255ab9627ae903bbfc249726dcafdca30460a0a",
    "role": "Capability-room specialization of the shared command surface.",
    "responsibilities": [
-    "preserves the shared broad runtime command behavior for CapabilityRiftSpace",
+    "adds CapabilityRiftSpace's runtime commands to the shared surface: conduit discovery, lesser creation, cluster and link changes, link and contract reads, meld and meld_existing_spell, each inside the shared action scope (RiftGate ticket, action hooks)",
     "owns the twenty-one research_* reads only (7 record, 8 foresight, 6 composition); other verbs are codegen-only",
     "forwards optional creation names and uses lesser-aware authorized named lookup",
-    "lists the shared names, its capability-owned names, then describe_commands and describe_command (GitHub #339)",
-    "documents research_heads' tip as the newest version recorded on its lane, not the active one (GitHub #339)"
+    "lists the shared names, its own names, devops_list_incidents and devops_validate_pending (GitHub #380), then describe_commands and describe_command (GitHub #339)",
+    "research_heads returns each open lane's tip, the newest version recorded on it, which need not be the active one (GitHub #339)",
+    "checks the command ACL for the conduit ids passed in; lesser and peer conduits returned by the lesser, link and contract reads are handed back without their own check, and get_conduit_cloud hands back the raw Cloud after a frame-level check only"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "c5f1e02ed199a7046fc216050c37ed41e503629e2ecf6a0ac7c49452d80880e8"
+   "semantics_authored_against": "b2a249e68aeda2028b4968a80255ab9627ae903bbfc249726dcafdca30460a0a"
   }
  },
  "edges_out": [
@@ -115,10 +116,12 @@
  ],
  "published_aliases": [],
  "imports": {
+  "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "Optional": "typing.Optional",
   "Tuple": "typing.Tuple",
   "Union": "typing.Union",
-  "CommandSystem": "melder.nexus.rift.command_system.command_system.CommandSystem"
+  "CommandSystem": "melder.nexus.rift.command_system.command_system.CommandSystem",
+  "MutationResearch": "melder.mutation_research.mutation_research.MutationResearch"
  },
  "collapse_candidate": {
   "module": "melder.nexus.rift.command_system.capability_command_system",
@@ -141,7 +144,7 @@
    "from": "melder.nexus.rift.command_system.capability_command_system.CapabilityCommandSystem",
    "to": "melder.mutation_research.mutation_research.MutationResearch",
    "relation": "borrows",
-   "why": "Capability rooms expose the twenty-one research reads (seven record incl. research_recent + eight foresight + six composition incl. the crystal-well module/part reads) through the same non-constructing peek; code-taking/producing verbs stay codegen-only. The family is ADVERTISED in list_supported_command_methods.",
+   "why": "Capability rooms read the twenty-one research views (seven record, eight foresight, six composition) from Aether's MutationResearch when it is active; preview, synthesis, organization and campaign verbs exist only on the codegen surface.",
    "cardinality": "many_to_one",
    "phase": [
     "runtime"

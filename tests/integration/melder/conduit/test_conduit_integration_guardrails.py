@@ -177,7 +177,7 @@ def test_conduit_set_new_policy_block_all_rejects_with_contracts() -> None:
             )
         with pytest.raises(
             RuntimeError,
-            match="Cannot set policy to 'block_all' or 'whitelist_all' when there are existing contracts.",
+            match="Cannot set policy to 'block_all' when there are existing contracts.",
         ):
             borrower.set_new_policy(Policies.block_all.name)
     finally:

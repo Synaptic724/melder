@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import threading
 from types import SimpleNamespace
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 import pytest
 
@@ -38,6 +38,8 @@ class FakeState:
     Contract:
     - Stores validity and change_reason updates.
     - Records each set_validity call for assertions.
+    - `cleaned` mirrors the Cleanable flag a real SpellSystemState carries; a test sets it True to stand for a state
+      `SpellSystemStates.unregister_index` retired.
     """
 
     def __init__(
@@ -56,6 +58,7 @@ class FakeState:
         self.validity = validity
         self.change_reason = change_reason
         self.set_calls: List[Dict[str, Any]] = []
+        self.cleaned = False
 
     def set_validity(
         self,
@@ -108,6 +111,19 @@ class FakeSpellStatesSystem:
         self.mark_calls: List[Dict[str, Any]] = []
         self.unregister_calls: List[Dict[str, Any]] = []
         self.conduit_dirty_calls: List[Dict[str, Any]] = []
+        # index id -> owner Book id, as `SpellSystemStates.owner_spellbook_id` answers it; a test sets it.
+        self.owner_spellbook_ids: Dict[str, str] = {}
+
+    def owner_spellbook_id(self, index_id: str) -> Optional[str]:
+        """
+        Return the owner Book a test recorded for the index, or None (the registry has none).
+
+        Args:
+            index_id: SpellIndex id to look up.
+        Returns:
+            The recorded owner Book id, or None.
+        """
+        return self.owner_spellbook_ids.get(index_id)
 
     def get_by_index_id(self, index_id: str) -> Optional[FakeState]:
         """
@@ -226,6 +242,16 @@ class FakeChangeControlManager:
         self._revalidate_fn_by_conduit: Dict[str, Callable[[], None]] = (
             revalidate_fn_by_conduit or {}
         )
+        self.mediator = FakeTransactionMediator()
+
+    def transaction_mediator(self) -> FakeTransactionMediator:
+        """
+        Return the fake mediator whose active request the transfer reads as its change id.
+
+        Returns:
+            FakeTransactionMediator: The mediator stand-in.
+        """
+        return self.mediator
 
     def get_pending_change(self, index_id: str) -> Optional[Dict[str, Any]]:
         """
@@ -278,19 +304,84 @@ class FakeChangeControlManager:
         return bool(self._revalidate_fn_by_conduit)
 
 
-class FakeIncidentManager:
+class FakeTransactionMediator:
     """
-    Minimal incident manager that stores emitted incidents.
+    Minimal mediator answering the active root request.
 
     Contract:
-    - create_incident records inputs in a list.
+    - `get_active_request` returns what a test set in `active_request` (None: no transaction is active).
     """
 
     def __init__(self) -> None:
         """
-        Initialize the incident list.
+        Start with no active request.
+        """
+        self.active_request: Optional[SimpleNamespace] = None
+
+    def get_active_request(self) -> Optional[SimpleNamespace]:
+        """
+        Return the active request a test set, or None.
+
+        Returns:
+            The request stand-in (it carries `request_id`), or None.
+        """
+        return self.active_request
+
+
+class FakeRiskManager:
+    """
+    Minimal RiskManager answering whether a lineage has an open reason in a Book.
+
+    Contract:
+    - The two settled outcomes are the RiskManager's fixed values.
+    - `lineage_has_open_reason` answers False only for the pairs a test put in `settled_pairs`, and records every
+      question; `fail_with` makes it raise.
+    """
+
+    LINEAGE_SETTLED_VALIDATED = "validated"
+    LINEAGE_SETTLED_REMOVED = "removed"
+
+    def __init__(self) -> None:
+        """
+        Start with every lineage holding an open reason.
+        """
+        self.settled_pairs: Set[Tuple[str, str]] = set()
+        self.questions: List[Tuple[str, str]] = []
+        self.fail_with: Optional[BaseException] = None
+
+    def lineage_has_open_reason(self, spellbook_id: str, lineage_id: str) -> bool:
+        """
+        Answer whether the lineage still has an open reason in the Book.
+
+        Args:
+            spellbook_id: The Book asked about.
+            lineage_id: The lineage asked about.
+        Returns:
+            False for a settled pair, True otherwise.
+        Raises:
+            BaseException: `fail_with`, when set.
+        """
+        self.questions.append((spellbook_id, lineage_id))
+        if self.fail_with is not None:
+            raise self.fail_with
+        return (spellbook_id, lineage_id) not in self.settled_pairs
+
+
+class FakeIncidentManager:
+    """
+    Minimal incident manager that stores emitted incidents and settlements.
+
+    Contract:
+    - create_incident records inputs in a list, with the arguments of the 0.2.8335 signature.
+    - on_lineage_settled records each announcement it receives.
+    """
+
+    def __init__(self) -> None:
+        """
+        Initialize the incident and settlement lists.
         """
         self.incidents: List[Dict[str, Any]] = []
+        self.settlements: List[Tuple[Optional[str], str, str]] = []
 
     def create_incident(
         self,
@@ -298,9 +389,16 @@ class FakeIncidentManager:
         kind: str,
         severity: IncidentSeverity,
         summary: str,
+        spellbook_id: str,
         spell_index_id: str,
-        root_ids: List[str],
-        details: Dict[str, Any],
+        root_cause_code: str,
+        root_cause_details: str,
+        root_ids: Optional[List[str]] = None,
+        details: Optional[Dict[str, Any]] = None,
+        conduit_ids: Tuple[str, ...] = (),
+        change_id: Optional[str] = None,
+        found_by: Optional[str] = None,
+        repair_owed: bool = False,
     ) -> None:
         """
         Record an incident payload for assertions.
@@ -309,20 +407,45 @@ class FakeIncidentManager:
             kind: Incident kind identifier.
             severity: Severity enum value.
             summary: Short summary of the incident.
+            spellbook_id: Book the incident is pinned to.
             spell_index_id: SpellIndex id associated with the incident.
+            root_cause_code: The root cause's code.
+            root_cause_details: The root cause's text.
             root_ids: Root spell ids involved.
             details: Structured incident details.
+            conduit_ids: The conduits the incident names.
+            change_id: The change that surfaced it.
+            found_by: The check that found it.
+            repair_owed: Whether a passed check must not close it.
         """
         self.incidents.append(
             {
                 "kind": kind,
                 "severity": severity,
                 "summary": summary,
+                "spellbook_id": spellbook_id,
                 "spell_index_id": spell_index_id,
-                "root_ids": list(root_ids),
-                "details": dict(details),
+                "root_cause_code": root_cause_code,
+                "root_cause_details": root_cause_details,
+                "root_ids": list(root_ids or []),
+                "details": dict(details or {}),
+                "conduit_ids": tuple(conduit_ids),
+                "change_id": change_id,
+                "found_by": found_by,
+                "repair_owed": repair_owed,
             }
         )
+
+    def on_lineage_settled(self, spellbook_id: Optional[str], lineage_id: str, outcome: str) -> None:
+        """
+        Record one settled announcement.
+
+        Args:
+            spellbook_id: The Book, or None for the frame.
+            lineage_id: The lineage.
+            outcome: The announced outcome.
+        """
+        self.settlements.append((spellbook_id, lineage_id, outcome))
 
 
 class FakeCreations:
@@ -331,7 +454,8 @@ class FakeCreations:
 
     Contract:
     - extract_spell_creations removes entries and returns them.
-    - restore_spell_creations replaces entries with provided data.
+    - restore_spell_creations adds the provided entries to the ones that are there.
+    - take_out_arrived removes exactly the provided entries.
     """
 
     def __init__(self, initial: Optional[Dict[str, List[Any]]] = None) -> None:
@@ -365,7 +489,17 @@ class FakeCreations:
             spell_id: Identifier for the spell.
             extracted: Creations to restore.
         """
-        self._store[spell_id] = list(extracted)
+        self._store.setdefault(spell_id, []).extend(extracted)
+
+    def take_out_arrived(self, spell_id: str, extracted: List[Any]) -> None:
+        """
+        Remove entries that a restore has added, and leave the others.
+
+        Args:
+            spell_id: Identifier for the spell.
+            extracted: The entries that had been restored.
+        """
+        self._store[spell_id] = [entry for entry in self._store.get(spell_id, []) if entry not in extracted]
 
     def add(self, spell_obj: Any, obj: Any) -> None:
         """
@@ -410,6 +544,7 @@ class FakeCluster:
         """
         Initialize the shared spell registry.
         """
+        self.id: str = "cluster-id"
         self.members: Set[str] = set()
         self.shared_spells: Dict[str, set[SpellIndex]] = {}
 
@@ -510,6 +645,7 @@ class FakeAether:
         incident_manager: FakeIncidentManager,
         *,
         frame_name: str = "default",
+        risk_manager: Optional[FakeRiskManager] = None,
     ) -> None:
         """
         Initialize the Aether stub with managers and frame.
@@ -519,14 +655,27 @@ class FakeAether:
             change_control_manager: Change-control manager stub.
             incident_manager: Incident manager stub.
             frame_name: Name of the frame for registry access.
+            risk_manager: RiskManager stub the DevOps lookup answers; a fresh one when None.
         """
         self._default_frame = frame
         self._aetheric_frames = {frame_name: frame}
         self._change_control_manager = change_control_manager
         self._incident_manager = incident_manager
+        self._risk_manager = risk_manager if risk_manager is not None else FakeRiskManager()
         self.configuration = None
         self.add_calls: List[Dict[str, Any]] = []
         self.remove_calls: List[Dict[str, Any]] = []
+
+    def _get_devops_manager(self, frame_name: str) -> SimpleNamespace:
+        """
+        Return the frame's DevOps plane, as far as the transfer reads it: its RiskManager.
+
+        Args:
+            frame_name: Frame name to look up.
+        Returns:
+            A namespace carrying `risk_manager`.
+        """
+        return SimpleNamespace(risk_manager=self._risk_manager)
 
     def _get_change_control_manager(self, frame_name: str) -> FakeChangeControlManager:
         """
@@ -735,6 +884,11 @@ class FakeSpellbook:
         def get_property(self, key: str) -> bool:
             raise KeyError(key)
 
+    @property
+    def spells(self) -> Dict[SpellIndex, Any]:
+        """The active spells by index, as the real Book keeps them."""
+        return self._spells
+
     def __init__(
         self,
         states_system: FakeSpellStatesSystem,
@@ -767,6 +921,8 @@ class FakeSpellbook:
         )
         self._risk_register_calls: List[Dict[str, Any]] = []
         self._risk_unregister_calls: List[Dict[str, Any]] = []
+        # What the transfer announced as arrived or departed, as the real Book is told (GitHub #531).
+        self.change_announcements: List[Tuple[List[object], List[object]]] = []
         self._nexus_publish_enabled: bool = True
         self._nexus_publish_calls: List[Dict[str, Any]] = []
         self._configuration = self._ConfigurationStub()
@@ -777,6 +933,16 @@ class FakeSpellbook:
         # but not recording" (activated=False) makes the record seam skip,
         # matching a world where the crystallizer was never activated.
         self._crystallizer = SimpleNamespace(cleaned=False, activated=False)
+
+    def _mark_for_change(self, *, arrived: Iterable[object] = (), departed: Iterable[object] = ()) -> None:
+        """
+        Record a change announcement.
+
+        Args:
+            arrived: Classes now in this Book.
+            departed: Classes that left it.
+        """
+        self.change_announcements.append((list(arrived), list(departed)))
 
     def _register_spell_with_risk_manager(self, conduit_id: str, spell_obj: Any) -> None:
         """
@@ -883,9 +1049,39 @@ class FakeConduitWard:
         """
         self._policy = policy
         self._contracts: Dict[str, Any] = {}
+        self._initiated_index: Dict[str, str] = {}
         self.link_calls: List[Any] = []
+        self.mark_calls: List[Tuple[Any, bool, Optional[str]]] = []
+        self.cut_calls: List[Any] = []
         self.add_calls: List[Dict[str, Any]] = []
         self.remove_calls: List[Dict[str, Any]] = []
+
+    def _lend_moved_to_borrowers_of_all(self, index: Any, dependencies: Any) -> None:
+        """Nobody borrows all in these tests; the transfer tells its new owner what moved."""
+
+    def _mark_new_link(self, peer_conduit: Any, made_by_a_pull: bool, made_by_cluster: Optional[str]) -> None:
+        """
+        Record the marks that a link which was just made gets.
+
+        Args:
+            peer_conduit: The other side.
+            made_by_a_pull: Whether only a pull had made the replaced link.
+            made_by_cluster: The cluster that made it, or for whose loan this one is made.
+        """
+        self.mark_calls.append((peer_conduit, made_by_a_pull, made_by_cluster))
+
+    def _cut_empty_link(self, peer_conduit: Any) -> None:
+        """
+        Record the undo of a link that a transfer made.
+
+        Args:
+            peer_conduit: The other side.
+        """
+        self.cut_calls.append(peer_conduit)
+
+    def _is_cluster_spell(self, spell: Any) -> bool:
+        """Tell whether a spell is a cluster spell, by its existence."""
+        return spell.existence is Existence.unique_per_conduit_cluster
 
     def _link(self, peer: Any) -> None:
         """
@@ -895,6 +1091,15 @@ class FakeConduitWard:
             peer: Peer conduit to link.
         """
         self.link_calls.append(peer)
+
+    def _link_recorded(self, peer: Any) -> None:
+        """
+        Link, as the real ward does; a fake keeps no saved record.
+
+        Args:
+            peer: Peer conduit to link.
+        """
+        self._link(peer)
 
     def _add_spell_to_contract(
         self,
@@ -906,6 +1111,7 @@ class FakeConduitWard:
         reason: DetailReason,
         root_spell_id: str,
         link_dependencies: bool,
+        moving: bool = False,
     ) -> None:
         """
         Record a request to add a spell to a contract.
@@ -931,12 +1137,26 @@ class FakeConduitWard:
             }
         )
 
+    def _find_contract(self, conduit: Any) -> Optional[Any]:
+        """
+        Answer that the two aren't linked, as for a pair that nobody linked.
+
+        Args:
+            conduit: Peer conduit.
+
+        Returns:
+            None; a test that needs a link replaces the method.
+        """
+        return None
+
     def _remove_spell_from_contract(
         self,
         *,
         spell_id: str,
         conduit: Any,
         conduit_id: str,
+        root_spell_id: Optional[str] = None,
+        aetheric_frame: str = "default",
     ) -> None:
         """
         Record a request to remove a spell from a contract.
@@ -948,6 +1168,17 @@ class FakeConduitWard:
         """
         self.remove_calls.append({"spell_id": spell_id, "conduit": conduit, "conduit_id": conduit_id})
 
+    def _find_contract_by_id(self, conduit_id: str) -> Optional[Any]:
+        """
+        Answer that no contract with the peer is left, as after a contract's last share went.
+
+        Args:
+            conduit_id: Peer conduit id.
+        Returns:
+            None; a test that needs a contract replaces the method.
+        """
+        return None
+
     def _get_contracted_conduits(self) -> List[Any]:
         """
         Return contracted conduits for this ward.
@@ -958,15 +1189,52 @@ class FakeConduitWard:
         return []
 
 
+class FakeLogger:
+    """
+    Minimal SafeLogger stand-in that records ERROR lines.
+
+    Contract:
+    - `error` records (message, method name); TransferOfOwnership logs nothing at other levels.
+    """
+
+    def __init__(self) -> None:
+        """
+        Initialize the record list.
+        """
+        self.errors: List[Tuple[str, str]] = []
+
+    def error(self, msg: str, method_name: str, **_kwargs: Any) -> None:
+        """
+        Record one ERROR line.
+
+        Args:
+            msg: The logged message.
+            method_name: The method that logged it.
+        """
+        self.errors.append((msg, method_name))
+
+
 class FakeConduit:
     """
     Minimal conduit stub exposing attributes required by TransferOfOwnership.
 
     Contract:
     - get_spell_by_spell_id returns the first matching spell by id.
+    - `_logger` is a FakeLogger: a real Conduit always carries its SafeLogger, which the transfer borrows for its
+      failure path's ERROR line (C11 of GitHub #209, 0.2.8332).
     """
 
     _aether: Optional[FakeAether] = None
+
+    @property
+    def name(self) -> Optional[str]:
+        """
+        Return the conduit's name, as `Conduit.name` does.
+
+        Returns:
+            Optional[str]: The name, or None.
+        """
+        return self._name
 
     def __init__(
         self,
@@ -998,12 +1266,15 @@ class FakeConduit:
         self._spellbook = spellbook
         self._creations = creations
         self._conduit_ward = ward
+        ward._conduit = self
         self._creation_gate_controller = CreationGateController()
         self._conduit_cloud = FakeConduitCloud(
             self._aether._get_frame(frame_name),
             frame_name,
         )
         self._lock = threading.RLock()
+        self._logger = FakeLogger()
+        self._cleaned: bool = False
 
     def get_conduit_cloud(self) -> FakeConduitCloud:
         """
@@ -1029,6 +1300,19 @@ class FakeConduit:
                 if spell.spell_id == spell_id:
                     return spell
         return None
+
+
+def build_detail(spell_id: str, permissions: Permissions = Permissions.create) -> SimpleNamespace:
+    """
+    Build the detail of one share: what the transfer reads before it takes the share away.
+
+    Args:
+        spell_id: The shared spell_id, which is also the root it was pulled for.
+        permissions: The permission it was shared with.
+    Returns:
+        SimpleNamespace: The detail stand-in.
+    """
+    return SimpleNamespace(permissions=permissions, reason=DetailReason.manual, sources={spell_id})
 
 
 class FakeContract:
@@ -1068,10 +1352,14 @@ class FakeContract:
         self._id = contract_id
         self._ward_a = ward_a
         self._ward_b = ward_b
-        self._details_a = {spell_id: "detail"} if details_in_a else {}
-        self._details_b = {spell_id: "detail"} if details_in_b else {}
+        self._details_a = {spell_id: build_detail(spell_id)} if details_in_a else {}
+        self._details_b = {spell_id: build_detail(spell_id)} if details_in_b else {}
         self._peer_a = SimpleNamespace(_conduit=conduit_a)
         self._peer_b = SimpleNamespace(_conduit=conduit_b)
+        # Made with link(), as far as the transfer can tell, and not ended.
+        self._made_by_a_pull: bool = False
+        self._made_by_cluster: Optional[str] = None
+        self._cleaned: bool = False
 
     def _check_if_exists(self, ward: FakeConduitWard, spell_id: str) -> bool:
         """
@@ -1088,6 +1376,40 @@ class FakeContract:
         if ward is self._ward_b:
             return spell_id in self._details_b
         return False
+
+    def _get_index_detail_map(self, ward: FakeConduitWard) -> Dict[str, Any]:
+        """
+        Return the index loans kept under a ward, as the real contract does; the fake lends no whole index.
+
+        Args:
+            ward: The lender's ward.
+
+        Returns:
+            Dict[str, Any]: Always empty.
+        """
+        return {}
+
+    def _shares_unless_cleaned(self, spell_id: str) -> bool:
+        """
+        Say whether one side lends the spell. This stand-in never ends.
+
+        Args:
+            spell_id: Spell id to find.
+        Returns:
+            True when either ward's details have it.
+        """
+        return spell_id in self._details_a or spell_id in self._details_b
+
+    def _get_detail_map(self, ward: FakeConduitWard) -> Dict[str, SimpleNamespace]:
+        """
+        Return the details kept under one ward.
+
+        Args:
+            ward: Ward to read.
+        Returns:
+            The ward's own map, spell id to detail.
+        """
+        return self._details_a if ward is self._ward_a else self._details_b
 
     def _get_peer(self, ward: FakeConduitWard) -> SimpleNamespace:
         """
@@ -1129,6 +1451,7 @@ def build_spell(
         dependencies = []
     spell = SimpleNamespace(
         spell_id=spell_id,
+        spell_name="Spell",
         spell_index=spell_index,
         _owner_conduit_id=owner_id,
         _owner_conduit_name=None,
@@ -1353,6 +1676,7 @@ def build_environment(
         spell_id_registry=spell_id_registry,
         change_control_manager=change_control_manager,
         incident_manager=incident_manager,
+        risk_manager=aether._risk_manager,
         states_system=states_system,
         source=source,
         target=target,
@@ -1370,6 +1694,56 @@ def build_environment(
         target_creations=target_creations_obj,
         dependency_spells=dependency_spells,
     )
+
+
+def lend_from_source(env: SimpleNamespace, *, linked_by_owner: bool = False) -> FakeContract:
+    """
+    Keep one contract between the source's own ward and the peer's, in which the source lends the spell.
+
+    Args:
+        env: The harness.
+        linked_by_owner: Whether the source had made the link; the peer had, otherwise.
+
+    Returns:
+        FakeContract: The contract, the only one the source ward keeps.
+    """
+    contract = FakeContract(
+        "lent", env.source_ward, env.peer_ward, env.source, env.peer,
+        spell_id=env.spell.spell_id, details_in_a=True, details_in_b=False,
+    )
+    env.source_ward._contracts = {contract._id: contract}
+    if linked_by_owner:
+        env.source_ward._initiated_index[env.peer._id] = contract._id
+    return contract
+
+
+def keeping(env: SimpleNamespace) -> TransferOfOwnership:
+    """
+    Make a transfer that keeps the loans.
+
+    Args:
+        env: The harness.
+
+    Returns:
+        TransferOfOwnership: The transfer, not yet preflighted.
+    """
+    return TransferOfOwnership(
+        source_conduit=env.source, target_conduit=env.target, spell=env.spell,
+        force_unshare=False, invalidate_after_transfer=False,
+    )
+
+
+def moving(env: SimpleNamespace) -> List[Dict[str, Any]]:
+    """
+    Name the peer as the one contract borrower, as preflight does.
+
+    Args:
+        env: The harness.
+
+    Returns:
+        List[Dict[str, Any]]: The descriptor.
+    """
+    return [{"type": "contract", "contract_id": "lent", "borrower_conduit_id": env.peer._id}]
 
 
 def test_preflight_requires_dynamic_mode_on_source() -> None:
@@ -1571,6 +1945,9 @@ def test_execute_moves_registry_and_spellbook_and_clears_change_intent() -> None
     assert env.spell._owner_conduit_id == TARGET_ID
     assert env.change_control_manager.get_pending_change(env.spell_index.id) is None
     assert any(call["spell_index"] == env.spell_index for call in env.states_system.mark_calls)
+    # The target Book is told of the arrival, so what waits there is judged anew (GitHub #210, #531).
+    assert env.target._spellbook.change_announcements == [([env.spell], [])]
+    assert env.source._spellbook.change_announcements == [([], [env.spell])]
 
 
 def test_execute_move_creations_transfers_creations() -> None:
@@ -1673,54 +2050,41 @@ def test_execute_force_unshare_removes_contract_entries() -> None:
     assert env.contract_ward_b.remove_calls
 
 
-def test_execute_repoint_skips_blocked_target_policy() -> None:
+def test_a_keeping_transfer_is_refused_when_the_target_takes_no_loans() -> None:
     """
-    Verify repointing skips when target policy blocks inbound links.
+    A `block_all` target can't lend to a borrower, so the preflight refuses the transfer before anything moves.
 
     Contract:
-    - No link or contract-add calls are made.
+    - A RuntimeError names the reason; no ward call is made.
     """
-    env = build_environment(include_contract=True, target_policy=Policies.block_all, contract_details_in_a=True)
-    transfer = TransferOfOwnership(
-        source_conduit=env.source,
-        target_conduit=env.target,
-        spell=env.spell,
-        force_unshare=False,
-        invalidate_after_transfer=False,
-    )
-    transfer.preflight()
-    transfer.execute()
-    assert env.target_ward.link_calls == []
-    assert env.target_ward.add_calls == []
+    env = build_environment(target_policy=Policies.block_all)
+    lend_from_source(env)
+
+    with pytest.raises(RuntimeError, match="block_all"):
+        keeping(env).preflight()
+
+    assert env.peer_ward.remove_calls == []
+    assert env.peer_ward.add_calls == []
 
 
-def test_execute_repoint_adds_to_target_and_removes_from_source() -> None:
+def test_execute_keeping_loans_moves_the_borrowers_loan_to_the_target() -> None:
     """
-    Verify repointing adds contract entries on target and removes source entries.
+    The borrower's ward takes the loan off the source and borrows it from the target, over a link it makes itself.
 
     Contract:
-    - Target ward links and adds the spell.
-    - Source-side contract ward removes the spell entry.
+    - One removal from the source, one share from the target, and the borrower, which had made the link, makes the new
+      one.
     """
-    env = build_environment(
-        include_contract=True,
-        contract_details_in_a=True,
-        contract_details_in_b=False,
-        target_policy=Policies.default,
-        peer_policy=Policies.default,
-    )
-    transfer = TransferOfOwnership(
-        source_conduit=env.source,
-        target_conduit=env.target,
-        spell=env.spell,
-        force_unshare=False,
-        invalidate_after_transfer=False,
-    )
+    env = build_environment()
+    lend_from_source(env)
+
+    transfer = keeping(env)
     transfer.preflight()
     transfer.execute()
-    assert len(env.target_ward.link_calls) == 1
-    assert len(env.target_ward.add_calls) == 1
-    assert len(env.contract_ward_a.remove_calls) == 1
+
+    assert [call["conduit_id"] for call in env.peer_ward.remove_calls] == [env.source._id]
+    assert [call["conduit_id"] for call in env.peer_ward.add_calls] == [env.target._id]
+    assert env.peer_ward.link_calls == [env.target]
 
 
 def test_execute_marks_dependencies_dirty_when_configured() -> None:
@@ -1816,6 +2180,39 @@ def test_mark_lineage_disabled_registers_rollback_and_disables() -> None:
     assert state.validity == SpellValidity.disabled
     assert state.change_reason == SpellStateChangeReason.transfer_in_progress
     assert transfer._rollback_actions
+
+
+def test_disable_rollback_restores_a_live_state_and_skips_one_the_flip_retired() -> None:
+    """
+    Verify the disable's undo step restores the captured validity on a live state and does nothing on a state the
+    flip retired (C11 of GitHub #209, 0.2.8332): `SpellSystemStates.unregister_index` cleans the state it removes, and
+    until 0.2.8332 the undo step called `set_validity` on it, which raised AttributeError on every failed transfer
+    that passed the flip - dropped unseen by the rollback.
+
+    Contract:
+    - A live state gets its validity and change reason back.
+    - A cleaned state is left alone and the rollback reports nothing.
+    """
+    env = build_environment()
+    live = FakeState(validity=SpellValidity.valid, change_reason=SpellStateChangeReason.validation_passed)
+    env.states_system._states[env.spell_index.id] = live
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+    )
+    transfer._mark_lineage_disabled(env.spell_index)
+    assert transfer._rollback() == []
+    assert live.validity == SpellValidity.valid
+    assert live.change_reason == SpellStateChangeReason.validation_passed
+
+    retired = FakeState(validity=SpellValidity.valid, change_reason=SpellStateChangeReason.validation_passed)
+    env.states_system._states[env.spell_index.id] = retired
+    transfer._mark_lineage_disabled(env.spell_index)
+    retired.cleaned = True
+    calls_before = len(retired.set_calls)
+    assert transfer._rollback() == []
+    assert len(retired.set_calls) == calls_before
 
 
 def test_lift_disable_sets_gated_or_unknown() -> None:
@@ -2110,6 +2507,8 @@ def test_gate_transfer_impacts_marks_root_and_impacted_conduits_dirty() -> None:
     Verify impact gating marks the moved lineage and every impacted conduit.
 
     Contract:
+    - The look at who is concerned sets none of these marks. It runs while the transfer can still be taken back
+      (GitHub #546).
     - The transferred lineage is marked structurally changed.
     - Contracted peers, cluster members, and lineage holders are marked dirty.
     """
@@ -2155,10 +2554,14 @@ def test_gate_transfer_impacts_marks_root_and_impacted_conduits_dirty() -> None:
         spell=env.spell,
     )
 
-    transfer._gate_transfer_impacts(
+    concerned = transfer._find_concerned_conduits(
         spell_obj=env.spell,
         summary={"borrowers": [{"type": "cluster", "cluster": "cluster-1"}]},
     )
+    assert concerned == {SOURCE_ID, TARGET_ID, PEER_ID, "holder"}
+    assert env.states_system.mark_calls == [] and env.states_system.conduit_dirty_calls == []
+
+    transfer._gate_transfer_impacts(spell_obj=env.spell, conduit_ids=concerned)
 
     assert env.states_system.mark_calls == [
         {
@@ -2400,6 +2803,7 @@ def test_unshare_target_conduit_contract_removes_target_detail_and_registers_rol
     """
     env = build_environment()
     remove_calls: List[Dict[str, Any]] = []
+    # A contract keeps a share under the ward of the lender, which is the source here.
     target_contract = FakeContract(
         "target-contract",
         env.target_ward,
@@ -2407,8 +2811,8 @@ def test_unshare_target_conduit_contract_removes_target_detail_and_registers_rol
         env.target,
         env.source,
         spell_id=env.spell.spell_id,
-        details_in_a=True,
-        details_in_b=False,
+        details_in_a=False,
+        details_in_b=True,
     )
     target_contract._lock = threading.RLock()
 
@@ -2553,6 +2957,27 @@ def test_unshare_everywhere_registers_rollback_and_restores() -> None:
     assert len(env.contract_ward_a.add_calls) == 1
 
 
+def test_unshare_everywhere_passes_over_a_borrower_whose_root_is_ending() -> None:
+    """
+    Verify the unshare beside a borrower's teardown (GitHub #475).
+
+    Contract:
+    - A borrower whose ward has let go of its conduit gets no undo step: there is nobody left to give the share back to.
+    - The transfer goes on.
+    """
+    env = build_environment(include_contract=True, contract_details_in_a=True, contract_details_in_b=False)
+    env.contract._peer_b = SimpleNamespace(_conduit=None)
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+    )
+    transfer._unshare_everywhere([{"type": "contract"}], env.spell)
+    assert transfer._rollback() == []
+    assert env.contract_ward_a.add_calls == []
+    assert env.contract_ward_b.add_calls == []
+
+
 def test_unshare_everywhere_falls_back_to_owner_remove_when_borrower_remove_is_missing() -> None:
     """
     Verify unshare falls back to owner-side removal on borrower API mismatch.
@@ -2614,28 +3039,21 @@ def test_unshare_everywhere_falls_back_to_owner_remove_when_borrower_remove_is_m
     assert len(transfer._rollback_actions) == 1
 
 
-def test_repoint_borrowers_skips_peer_outbound_only() -> None:
+def test_a_keeping_transfer_is_refused_when_the_borrower_takes_no_link() -> None:
     """
-    Verify repointing skips peers with outbound_only policy.
+    The source had made the link, so the target would have to; an `outbound_only` borrower takes none.
 
     Contract:
-    - No link or add is performed when peer policy blocks inbound use.
+    - Preflight refuses, naming the reason; no ward call is made.
     """
-    env = build_environment(
-        include_contract=True,
-        contract_details_in_a=True,
-        contract_details_in_b=False,
-        peer_policy=Policies.outbound_only,
-    )
-    transfer = TransferOfOwnership(
-        source_conduit=env.source,
-        target_conduit=env.target,
-        spell=env.spell,
-        force_unshare=False,
-    )
-    transfer._repoint_borrowers([{"type": "contract"}], env.spell)
+    env = build_environment(peer_policy=Policies.outbound_only)
+    lend_from_source(env, linked_by_owner=True)
+
+    with pytest.raises(RuntimeError, match="outbound_only"):
+        keeping(env).preflight()
+
+    assert env.peer_ward.remove_calls == []
     assert env.target_ward.link_calls == []
-    assert env.target_ward.add_calls == []
 
 
 def test_transfer_owned_dependencies_skips_non_owned(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -2913,12 +3331,14 @@ def test_snapshot_cluster_shares_empty_when_no_match() -> None:
     assert snapshot == []
 
 
-def test_restore_cluster_shares_skips_missing_cluster() -> None:
+def test_restore_cluster_shares_reports_a_missing_cluster() -> None:
     """
-    Verify cluster restore skips entries with missing clusters.
+    Verify cluster restore reports a share it cannot restore instead of dropping it (C11 of GitHub #209, 0.2.8332;
+    until then a missing cluster was skipped without a word).
 
     Contract:
-    - Missing clusters are ignored without error.
+    - A share whose cluster is gone is not restored, and after the other entries the restore raises RuntimeError
+      naming that cluster; nothing is created.
     """
     env = build_environment(include_cluster=False)
     transfer = TransferOfOwnership(
@@ -2926,48 +3346,69 @@ def test_restore_cluster_shares_skips_missing_cluster() -> None:
         target_conduit=env.target,
         spell=env.spell,
     )
-    transfer._restore_cluster_shares(
-        [{"cluster": "missing", "owner_id": SOURCE_ID}],
-        env.spell,
-    )
+    with pytest.raises(RuntimeError, match="missing"):
+        transfer._restore_cluster_shares(
+            [{"cluster": "missing", "owner_id": SOURCE_ID}],
+            env.spell,
+        )
     assert env.frame._conduit_clusters == {}
 
 
-def test_restore_contract_entry_adds_with_default_permissions() -> None:
+def build_share(linked_by_owner: bool = False) -> Dict[str, Any]:
     """
-    Verify restore uses default permissions when spell lacks permissions.
+    Build what a borrower had of the default spell, as `TransferOfOwnership._describe_share` reads it.
+
+    Args:
+        linked_by_owner: Whether the owner had made the link.
+    Returns:
+        Dict[str, Any]: The share.
+    """
+    return {
+        "permissions": Permissions.read,
+        "reason": DetailReason.manual,
+        "root_spell_ids": (DEFAULT_SPELL_ID,),
+        "linked_by_owner": linked_by_owner,
+        "marks": (False, None),
+    }
+
+
+@pytest.mark.parametrize("linked_by_owner", [True, False])
+def test_a_share_is_given_back_over_a_link_from_the_side_that_had_made_it(linked_by_owner: bool) -> None:
+    """
+    Verify the undo of an unshare whose contract went with its last share (GitHub #475).
 
     Contract:
-    - Missing permissions falls back to Permissions.read.
+    - No contract is left, so the link is made again, by the side that had made it.
+    - The share has the permission that the borrower had.
     """
     env = build_environment()
-    spell_obj = SimpleNamespace(spell_id=DEFAULT_SPELL_ID, spell_index=env.spell_index)
-    transfer = TransferOfOwnership(
-        source_conduit=env.source,
-        target_conduit=env.target,
-        spell=env.spell,
+    env.peer._conduit_ward._conduit = env.peer
+    TransferOfOwnership._give_share_back(
+        env.peer._conduit_ward, env.source, build_share(linked_by_owner=linked_by_owner), env.spell,
     )
-    transfer._restore_contract_entry(env.source_ward, spell_obj, env.peer, existed_before=True)
-    assert len(env.source_ward.add_calls) == 1
-    assert env.source_ward.add_calls[0]["permissions"] == Permissions.read
-    assert env.source_ward.add_calls[0]["root_spell_id"] == DEFAULT_SPELL_ID
+    assert env.source_ward.link_calls == ([env.peer] if linked_by_owner else [])
+    assert env.peer._conduit_ward.link_calls == ([] if linked_by_owner else [env.source])
+    assert [call["permissions"] for call in env.peer._conduit_ward.add_calls] == [Permissions.read]
+    # The link that was made again gets the marks of the one that went (#598).
+    assert env.peer._conduit_ward.mark_calls == [(env.source, False, None)]
 
 
-def test_restore_contract_entry_removes_when_not_existed() -> None:
+def test_shares_are_given_back_after_every_other_undo_step() -> None:
     """
-    Verify restore removes the spell when it did not exist originally.
+    Verify the order of the undo (GitHub #475): a share needs the old owner first, whenever its step was registered.
 
     Contract:
-    - Not existed entries are removed from the contract.
+    - Other steps run newest first, also one that was registered after the share's.
+    - The share's step runs last.
     """
     env = build_environment()
-    transfer = TransferOfOwnership(
-        source_conduit=env.source,
-        target_conduit=env.target,
-        spell=env.spell,
-    )
-    transfer._restore_contract_entry(env.source_ward, env.spell, env.peer, existed_before=False)
-    assert len(env.source_ward.remove_calls) == 1
+    transfer = TransferOfOwnership(source_conduit=env.source, target_conduit=env.target, spell=env.spell)
+    ran: List[str] = []
+    transfer._register_rollback(lambda: ran.append("first"))
+    transfer._register_share_restore(lambda: ran.append("share"))
+    transfer._register_rollback(lambda: ran.append("second"))
+    assert transfer._rollback() == []
+    assert ran == ["second", "first", "share"]
 
 
 def test_restore_contract_entry_with_fallback_uses_primary() -> None:
@@ -2991,6 +3432,7 @@ def test_restore_contract_entry_with_fallback_uses_primary() -> None:
         primary_peer=env.peer,
         fallback_peer=env.target,
         spell_obj=env.spell,
+        share=build_share(),
     )
 
     assert len(env.source_ward.add_calls) == 1
@@ -3019,18 +3461,20 @@ def test_restore_contract_entry_with_fallback_uses_fallback_on_attribute_error()
         primary_peer=env.peer,
         fallback_peer=env.target,
         spell_obj=env.spell,
+        share=build_share(),
     )
 
     assert len(env.source_ward.add_calls) == 1
     assert env.source_ward.add_calls[0]["conduit_id"] == env.target._id
 
 
-def test_restore_contract_entry_with_fallback_skips_fallback_on_error() -> None:
+def test_restore_contract_entry_with_fallback_raises_a_primary_error_without_the_fallback() -> None:
     """
-    Verify fallback helper skips fallback on non-AttributeError failures.
+    Verify fallback helper skips fallback on non-AttributeError failures and raises them (C11 of GitHub #209,
+    0.2.8332; until then the restore stopped without a word).
 
     Contract:
-    - Primary errors other than AttributeError stop the restore.
+    - Primary errors other than AttributeError stop the restore and propagate to the rollback, which reports them.
     """
     env = build_environment()
 
@@ -3048,17 +3492,48 @@ def test_restore_contract_entry_with_fallback_skips_fallback_on_error() -> None:
         target_conduit=env.target,
         spell=env.spell,
     )
-    primary_ward = SimpleNamespace(_add_spell_to_contract=_boom)
-
-    transfer._restore_contract_entry_with_fallback(
-        primary_ward=primary_ward,
-        fallback_ward=env.source_ward,
-        primary_peer=env.peer,
-        fallback_peer=env.target,
-        spell_obj=env.spell,
+    primary_ward = SimpleNamespace(
+        _find_contract_by_id=lambda conduit_id: "a contract that is left", _add_spell_to_contract=_boom,
     )
 
+    with pytest.raises(RuntimeError, match="boom"):
+        transfer._restore_contract_entry_with_fallback(
+            primary_ward=primary_ward,
+            fallback_ward=env.source_ward,
+            primary_peer=env.peer,
+            fallback_peer=env.target,
+            spell_obj=env.spell,
+            share=build_share(),
+        )
+
     assert env.source_ward.add_calls == []
+
+
+def test_restore_contract_entry_with_fallback_reports_when_no_ward_can_restore() -> None:
+    """
+    Verify fallback helper raises when the primary ward lacks the restore method and there is no fallback ward
+    (C11 of GitHub #209, 0.2.8332; until then the entry stayed unrestored without a word).
+
+    Contract:
+    - RuntimeError names the unrestored entry, chained from the primary's AttributeError.
+    """
+    env = build_environment()
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+    )
+
+    with pytest.raises(RuntimeError, match="no fallback ward") as raised:
+        transfer._restore_contract_entry_with_fallback(
+            primary_ward=SimpleNamespace(),
+            fallback_ward=None,
+            primary_peer=env.peer,
+            fallback_peer=None,
+            spell_obj=env.spell,
+            share=build_share(),
+        )
+    assert isinstance(raised.value.__cause__, AttributeError)
 
 
 def test_rollback_spellbook_move_restores_source_ownership() -> None:
@@ -3141,14 +3616,14 @@ def test_rollback_move_creation_restores_to_source() -> None:
     assert env.source_creations.get_creations(DEFAULT_SPELL_ID) == ["obj-1"]
 
 
-def test_rollback_creations_move_restores_source_and_clears_target() -> None:
+def test_rollback_creations_move_restores_source_and_leaves_the_targets_own() -> None:
     """
-    Verify rollback_creations_move restores source creations and clears target.
+    Verify rollback_creations_move takes back what had moved, and nothing else (GitHub #458).
 
     Contract:
-    - Target creations are extracted and source is restored.
+    - The source has its entries again, and the target keeps its own.
     """
-    env = build_environment(target_creations={DEFAULT_SPELL_ID: ["old"]})
+    env = build_environment(target_creations={DEFAULT_SPELL_ID: ["own", "new"]})
     transfer = TransferOfOwnership(
         source_conduit=env.source,
         target_conduit=env.target,
@@ -3156,7 +3631,42 @@ def test_rollback_creations_move_restores_source_and_clears_target() -> None:
     )
     transfer._rollback_creations_move(DEFAULT_SPELL_ID, ["new"])
     assert env.source_creations.get_creations(DEFAULT_SPELL_ID) == ["new"]
-    assert env.target_creations.get_creations(DEFAULT_SPELL_ID) == []
+    assert env.target_creations.get_creations(DEFAULT_SPELL_ID) == ["own"]
+
+
+def test_rollback_creations_move_restores_the_source_when_taking_out_of_the_target_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Verify a failed take-out from the target store still restores the source's entries, then is reported (C11 of
+    GitHub #209, 0.2.8332; until then both steps' failures were swallowed).
+
+    Contract:
+    - The source store gets its entries back.
+    - RuntimeError names the spell_id, chained from the take-out's error.
+    """
+    env = build_environment(target_creations={DEFAULT_SPELL_ID: ["old"]})
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+    )
+
+    def _refuse(_spell_id: str, _extracted: List[Any]) -> None:
+        """
+        Purpose:
+            Simulate a target store that cannot give the moved entries back.
+        Contract:
+            - Always raises RuntimeError.
+        """
+        raise RuntimeError("store refused")
+
+    monkeypatch.setattr(env.target_creations, "take_out_arrived", _refuse)
+
+    with pytest.raises(RuntimeError, match=DEFAULT_SPELL_ID) as raised:
+        transfer._rollback_creations_move(DEFAULT_SPELL_ID, ["new"])
+    assert env.source_creations.get_creations(DEFAULT_SPELL_ID) == ["new"]
+    assert str(raised.value.__cause__) == "store refused"
 
 
 def test_unshare_everywhere_ignores_cluster_borrower() -> None:
@@ -3177,34 +3687,33 @@ def test_unshare_everywhere_ignores_cluster_borrower() -> None:
     assert env.source_ward.remove_calls == []
 
 
-def test_repoint_borrowers_handles_add_failure_without_remove() -> None:
+def test_a_loan_that_cannot_be_made_again_fails_the_move() -> None:
     """
-    Verify repointing tolerates add failures without removing old entries.
+    A refused share from the target fails the move, and the rollback gives the old share back.
 
     Contract:
-    - Add failures do not remove existing contract entries.
+    - The error goes on; one rollback action, the restore of the share taken off the source, is registered.
     """
-    env = build_environment(include_contract=True, contract_details_in_a=True, contract_details_in_b=False)
+    env = build_environment()
+    lend_from_source(env)
 
     def failing_add(**_: Any) -> None:
         """
-        Raise an error to simulate contract add failures.
+        Refuse the share.
 
         Raises:
-            RuntimeError: Always raised to force the error path.
+            RuntimeError: Always.
         """
         raise RuntimeError("boom")
 
-    env.target_ward._add_spell_to_contract = failing_add
-    transfer = TransferOfOwnership(
-        source_conduit=env.source,
-        target_conduit=env.target,
-        spell=env.spell,
-        force_unshare=False,
-    )
-    transfer._repoint_borrowers([{"type": "contract"}], env.spell)
-    assert env.contract_ward_a.remove_calls == []
-    assert len(env.target_ward.link_calls) == 1
+    env.peer_ward._add_spell_to_contract = failing_add
+    transfer = keeping(env)
+
+    with pytest.raises(RuntimeError, match="boom"):
+        transfer._repoint_borrowers(moving(env), env.spell)
+
+    # The old share's way back, and the removal of the link that the move was making (#598).
+    assert len(transfer._rollback_actions) == 2
 
 
 def test_enumerate_borrowers_omits_contract_without_details() -> None:
@@ -3459,6 +3968,216 @@ def test_rollback_continues_after_exception() -> None:
     transfer._register_rollback(failing_action)
     transfer._rollback()
     assert history == ["ok"]
+
+
+def test_rollback_returns_each_failing_step() -> None:
+    """
+    Verify rollback reports each undo step that raised instead of dropping it (C11 of GitHub #209, 0.2.8332).
+
+    Contract:
+    - Every step runs, newest first, whatever the steps before it raised.
+    - The returned list holds one "<step qualname>: <ErrorType>: <message>" line per failing step, in run order;
+      a step that succeeds adds nothing.
+    """
+    env = build_environment()
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+    )
+    history: List[str] = []
+
+    def first_failing_action() -> None:
+        """
+        Raise to simulate an undo step that fails.
+
+        Raises:
+            RuntimeError: Always.
+        """
+        history.append("first")
+        raise RuntimeError("first refused")
+
+    def ok_action() -> None:
+        """
+        Record a successful undo step.
+        """
+        history.append("ok")
+
+    def second_failing_action() -> None:
+        """
+        Raise to simulate a second undo step that fails.
+
+        Raises:
+            ValueError: Always.
+        """
+        history.append("second")
+        raise ValueError("second refused")
+
+    transfer._register_rollback(first_failing_action)
+    transfer._register_rollback(ok_action)
+    transfer._register_rollback(second_failing_action)
+    failures = transfer._rollback()
+
+    assert history == ["second", "ok", "first"]
+    assert len(failures) == 2
+    assert failures[0].endswith("second_failing_action: ValueError: second refused")
+    assert failures[1].endswith("first_failing_action: RuntimeError: first refused")
+
+
+def test_execute_failure_notes_and_logs_an_undo_step_that_failed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Verify a failed transfer whose rollback had a failing step says so on the error it re-raises and in one ERROR
+    line (C11 of GitHub #209, 0.2.8332; until then the step's failure was dropped).
+
+    Contract:
+    - The original error is raised, with one note naming the failing undo step.
+    - The source conduit's logger receives one ERROR line saying the rollback was incomplete.
+    """
+    env = build_environment()
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+        move_creations=True,
+    )
+    transfer.preflight()
+
+    def refusing_undo() -> None:
+        """
+        Raise to simulate an undo step that fails.
+
+        Raises:
+            RuntimeError: Always.
+        """
+        raise RuntimeError("undo refused")
+
+    def failing_move(self: TransferOfOwnership, _spell: Any) -> None:
+        """
+        Register a failing undo step, then fail the forward step.
+
+        Raises:
+            RuntimeError: Always.
+        """
+        self._register_rollback(refusing_undo)
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(TransferOfOwnership, "_move_creations", failing_move)
+    with pytest.raises(RuntimeError, match="boom") as raised:
+        transfer.execute()
+
+    notes = raised.value.__notes__
+    assert len(notes) == 1 and "refusing_undo: RuntimeError: undo refused" in notes[0]
+    rollback_lines = [message for message, _method in env.source._logger.errors if "rollback was incomplete" in message]
+    assert len(rollback_lines) == 1
+
+
+def _transfer_whose_rollback_reports_a_failed_undo_step(
+        env: Any, monkeypatch: pytest.MonkeyPatch,
+) -> TransferOfOwnership:
+    """
+    Return a preflighted transfer whose `execute` fails with RuntimeError("boom") after registering an undo step that
+    raises RuntimeError("undo refused"), so its rollback is reported incomplete.
+
+    Args:
+        env: The `build_environment()` world.
+        monkeypatch: The test's monkeypatch fixture.
+
+    Returns:
+        TransferOfOwnership: The transfer, ready to execute.
+    """
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+        move_creations=True,
+    )
+    transfer.preflight()
+
+    def refusing_undo() -> None:
+        """
+        Raise to simulate an undo step that fails.
+
+        Raises:
+            RuntimeError: Always.
+        """
+        raise RuntimeError("undo refused")
+
+    def failing_move(self: TransferOfOwnership, _spell: Any) -> None:
+        """
+        Register the failing undo step, then fail the forward step.
+
+        Raises:
+            RuntimeError: Always.
+        """
+        self._register_rollback(refusing_undo)
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(TransferOfOwnership, "_move_creations", failing_move)
+    return transfer
+
+
+def test_execute_failure_notes_an_error_line_it_could_not_log(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Verify a logger that fails while the incomplete rollback is reported cannot hide the report or replace the error
+    (C11 of GitHub #209, 0.2.8332: the failure path drops nothing silently).
+
+    Contract:
+    - The original error is raised, with the rollback's note and a second note naming the logging failure.
+    """
+    env = build_environment()
+
+    def refusing_error(msg: str, method_name: str, **_kwargs: Any) -> None:
+        """
+        Raise to simulate a logger torn down with its conduit.
+
+        Raises:
+            RuntimeError: Always.
+        """
+        raise RuntimeError("logger gone")
+
+    monkeypatch.setattr(env.source._logger, "error", refusing_error)
+    transfer = _transfer_whose_rollback_reports_a_failed_undo_step(env, monkeypatch)
+
+    with pytest.raises(RuntimeError, match="boom") as raised:
+        transfer.execute()
+
+    notes = raised.value.__notes__
+    assert len(notes) == 2
+    assert "rollback was incomplete" in notes[0]
+    assert notes[1] == "The ERROR line could not be logged: RuntimeError: logger gone"
+
+
+def test_execute_failure_notes_an_incident_it_could_not_record(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Verify an incident manager that fails on a failed transfer cannot hide that failure or replace the error (C11 of
+    GitHub #209, 0.2.8332; until then the failure was dropped silently).
+
+    Contract:
+    - The original error is raised; beside the rollback's note it carries one naming the incident that could not be
+      recorded.
+    """
+    env = build_environment()
+
+    def refusing_incident(**_kwargs: Any) -> None:
+        """
+        Raise to simulate an incident manager that cannot record.
+
+        Raises:
+            RuntimeError: Always.
+        """
+        raise RuntimeError("incident store closed")
+
+    monkeypatch.setattr(env.incident_manager, "create_incident", refusing_incident)
+    transfer = _transfer_whose_rollback_reports_a_failed_undo_step(env, monkeypatch)
+
+    with pytest.raises(RuntimeError, match="boom") as raised:
+        transfer.execute()
+
+    notes = raised.value.__notes__
+    assert "rollback was incomplete" in notes[0]
+    assert (
+        "The ownership_transfer_failed incident could not be recorded: RuntimeError: incident store closed" in notes
+    )
 
 
 def test_rollback_clears_actions() -> None:
@@ -3776,15 +4495,16 @@ def test_flip_registry_and_spellbooks_raises_on_target_spell_id_pool_collision()
 # _owner_conduit_id). The guard those tests asserted no longer exists by design.
 
 
-def test_unshare_everywhere_uses_spell_permissions_on_rollback() -> None:
+def test_unshare_everywhere_gives_back_the_permission_that_the_borrower_had() -> None:
     """
-    Verify unshare rollback restores permissions from the spell.
+    Verify unshare rollback restores the share's permission, and not the spell's (GitHub #475).
 
     Contract:
-    - Rollback uses the spell permissions when present.
+    - The spell may be created by its borrowers; this one only had read.
     """
     env = build_environment(include_contract=True, contract_details_in_a=True, contract_details_in_b=False)
     env.spell.permissions = Permissions.create
+    env.contract._details_a[env.spell.spell_id] = build_detail(env.spell.spell_id, Permissions.read)
     transfer = TransferOfOwnership(
         source_conduit=env.source,
         target_conduit=env.target,
@@ -3793,60 +4513,63 @@ def test_unshare_everywhere_uses_spell_permissions_on_rollback() -> None:
     transfer._unshare_everywhere([{"type": "contract"}], env.spell)
     transfer._rollback()
     assert env.contract_ward_a.add_calls
-    assert env.contract_ward_a.add_calls[0]["permissions"] == Permissions.create
+    assert env.contract_ward_a.add_calls[0]["permissions"] == Permissions.read
 
 
-def test_repoint_borrowers_skips_target_inbound_only() -> None:
+def test_a_keeping_transfer_is_refused_when_the_target_starts_no_link() -> None:
     """
-    Verify repointing skips when target policy blocks outbound links.
+    The source had made the link, so the target would have to; an `inbound_only` target starts none.
 
     Contract:
-    - No link or add calls are made when target is inbound-only.
+    - Preflight refuses, naming the reason; no ward call is made.
     """
-    env = build_environment(include_contract=True, target_policy=Policies.inbound_only, contract_details_in_a=True)
-    transfer = TransferOfOwnership(
-        source_conduit=env.source,
-        target_conduit=env.target,
-        spell=env.spell,
-    )
-    transfer._repoint_borrowers([{"type": "contract"}], env.spell)
-    assert env.target_ward.link_calls == []
-    assert env.target_ward.add_calls == []
+    env = build_environment(target_policy=Policies.inbound_only)
+    lend_from_source(env, linked_by_owner=True)
+
+    with pytest.raises(RuntimeError, match="inbound_only"):
+        keeping(env).preflight()
+
+    assert env.peer_ward.add_calls == []
 
 
-def test_repoint_borrowers_registers_two_rollbacks() -> None:
+def test_a_moved_loan_is_taken_back_from_the_target_then_given_back() -> None:
     """
-    Verify repointing registers rollback actions for contract mutations.
+    The rollback takes the loan off the target, removes the link the move made, then gives it back.
 
     Contract:
-    - Two rollback actions are registered for the contract path.
+    - Two rollback actions; run in `_rollback`'s order they remove from the target and share from the source.
     """
-    env = build_environment(include_contract=True, contract_details_in_a=True, contract_details_in_b=False)
-    transfer = TransferOfOwnership(
-        source_conduit=env.source,
-        target_conduit=env.target,
-        spell=env.spell,
-    )
-    transfer._repoint_borrowers([{"type": "contract"}], env.spell)
-    assert len(transfer._rollback_actions) == 2
+    env = build_environment()
+    lend_from_source(env)
+    transfer = keeping(env)
+
+    transfer._repoint_borrowers(moving(env), env.spell)
+    assert len(transfer._rollback_actions) == 3
+    while transfer._rollback_actions:
+        transfer._rollback_actions.pop()()
+
+    assert [call["conduit_id"] for call in env.peer_ward.remove_calls] == [env.source._id, env.target._id]
+    assert [call["conduit_id"] for call in env.peer_ward.add_calls] == [env.target._id, env.source._id]
+    # The link that the move made goes again, once its loan is off it (#598).
+    assert env.peer_ward.cut_calls == [env.target]
 
 
-def test_repoint_borrowers_removes_only_when_existed() -> None:
+def test_a_contract_that_lends_nothing_of_the_spell_is_left_alone() -> None:
     """
-    Verify repointing removes only existing contract entries.
+    A borrower whose contract doesn't lend the spell is neither taken from nor lent to.
 
     Contract:
-    - Only wards that had the spell detail are removed.
+    - No ward call and no rollback action.
     """
-    env = build_environment(include_contract=True, contract_details_in_a=False, contract_details_in_b=True)
-    transfer = TransferOfOwnership(
-        source_conduit=env.source,
-        target_conduit=env.target,
-        spell=env.spell,
-    )
-    transfer._repoint_borrowers([{"type": "contract"}], env.spell)
-    assert env.contract_ward_a.remove_calls == []
-    assert len(env.contract_ward_b.remove_calls) == 1
+    env = build_environment()
+    lend_from_source(env)._details_a.clear()
+    transfer = keeping(env)
+
+    transfer._repoint_borrowers(moving(env), env.spell)
+
+    assert env.peer_ward.remove_calls == []
+    assert env.peer_ward.add_calls == []
+    assert transfer._rollback_actions == []
 
 
 def test_enumerate_borrowers_dedup_contracts() -> None:
@@ -3903,6 +4626,32 @@ def test_enumerate_dependencies_returns_copy() -> None:
     deps = transfer._enumerate_dependencies(env.spell)
     deps.append("dep-3")
     assert env.spell.dependencies == ["dep-1", "dep-2"]
+
+
+@pytest.mark.parametrize(("rollback_failures", "left_in_target", "owed"), [
+    ([], [], False),
+    (["a step: RuntimeError: refused"], [], True),
+    ([], [{"spell_id": "parked", "state": "parked"}], True),
+])
+def test_a_failed_transfers_incident_owes_a_repair_only_when_something_is_missing(
+        rollback_failures: List[str], left_in_target: List[Dict[str, str]], owed: bool,
+) -> None:
+    """
+    Verify which failure incidents a passed check must not close (GitHub #475).
+
+    Contract:
+    - A complete undo owes nothing.
+    - A step that failed, or a version left in the target's Book, is missing until the spell is gone.
+    """
+    env = build_environment()
+    transfer = TransferOfOwnership(source_conduit=env.source, target_conduit=env.target, spell=env.spell)
+    summary = {
+        "spell_id": env.spell.spell_id, "spell_index": env.spell.spell_index, "source": env.source._id,
+        "target": env.target._id, "borrowers": [], "dependencies": [], "creations": {}, "op_id": "op-1", "options": {},
+    }
+    transfer._record_incident(summary, RuntimeError("boom"), rollback_failures, left_in_target)
+    assert env.incident_manager.incidents[0]["kind"] == "ownership_transfer_failed"
+    assert env.incident_manager.incidents[0]["repair_owed"] is owed
 
 
 def test_record_incident_skips_warning_when_revalidator_present() -> None:
@@ -4064,12 +4813,14 @@ def test_record_change_intent_swallows_exceptions() -> None:
     assert called["value"] is True
 
 
-def test_record_incident_swallows_exceptions() -> None:
+def test_record_incident_notes_the_incidents_it_could_not_record() -> None:
     """
-    Verify incident reporting suppresses manager errors.
+    Verify incident reporting never replaces the transfer's error and never drops a recording failure.
 
     Contract:
-    - Exceptions from incident creation are ignored.
+    - Exceptions from incident creation do not propagate; nothing is recorded.
+    - Each failure becomes a note on the transfer's error: the failure incident's, and since 0.2.8335 the
+      revalidation reminder's too (until then the reminder's failure was swallowed).
     """
     env = build_environment()
     transfer = TransferOfOwnership(
@@ -4099,8 +4850,156 @@ def test_record_incident_swallows_exceptions() -> None:
         "op_id": "op-4",
         "options": {},
     }
-    transfer._record_incident(summary, RuntimeError("boom"))
+    error = RuntimeError("boom")
+    transfer._record_incident(summary, error)
     assert env.incident_manager.incidents == []
+    assert error.__notes__ == [
+        "The ownership_transfer_failed incident could not be recorded: RuntimeError: boom",
+        "The ownership_transfer_needs_revalidation incident could not be recorded: RuntimeError: boom",
+    ]
+
+
+def _failure_summary(env: SimpleNamespace) -> Dict[str, Any]:
+    """
+    Build the preflight summary `_record_incident` reads for the environment's transfer.
+
+    Args:
+        env: The `build_environment()` world.
+
+    Returns:
+        Dict[str, Any]: The summary.
+    """
+    return {
+        "spell_id": env.spell.spell_id,
+        "spell_index": env.spell.spell_index,
+        "source": env.source._id,
+        "target": env.target._id,
+        "borrowers": [],
+        "dependencies": [],
+        "creations": {"existence": Existence.unique},
+        "op_id": "op-5",
+        "options": {},
+    }
+
+
+def test_record_incident_pins_both_incidents_to_the_owner_book_and_the_transfer_change() -> None:
+    """
+    Verify the transfer's incidents carry the 0.2.8335 fields (lifecycle P6).
+
+    Contract:
+    - Both incidents are pinned to the lineage's owner Book as the registry reports it after the rollback.
+    - They name the lineage, the source and target conduits, the TRANSFER_OWNERSHIP request id as their change id,
+      and the error's type and text as their root cause; no check found them.
+    """
+    env = build_environment()
+    lineage_id = env.spell.spell_index.id
+    env.states_system.owner_spellbook_ids[lineage_id] = "book-owner"
+    env.change_control_manager.mediator.active_request = SimpleNamespace(request_id="tx-transfer")
+    transfer = TransferOfOwnership(source_conduit=env.source, target_conduit=env.target, spell=env.spell)
+
+    transfer._record_incident(_failure_summary(env), RuntimeError("boom"))
+
+    assert [incident["kind"] for incident in env.incident_manager.incidents] == [
+        "ownership_transfer_failed",
+        "ownership_transfer_needs_revalidation",
+    ]
+    for incident in env.incident_manager.incidents:
+        assert incident["spellbook_id"] == "book-owner"
+        assert incident["spell_index_id"] == lineage_id
+        assert incident["conduit_ids"] == (SOURCE_ID, TARGET_ID)
+        assert incident["change_id"] == "tx-transfer"
+        assert (incident["root_cause_code"], incident["root_cause_details"]) == ("RuntimeError", "boom")
+        assert incident["found_by"] is None
+
+
+def test_record_incident_falls_back_to_the_source_book_outside_a_transaction() -> None:
+    """
+    Verify the fallbacks: no owner in the registry pins to the source conduit's Book, and no active request (a
+    transfer driven directly, not through `Conduit.transfer_spell_ownership`) records no change id.
+
+    Contract:
+    - spellbook_id is the source Book's id; change_id is None.
+    """
+    env = build_environment()
+    transfer = TransferOfOwnership(source_conduit=env.source, target_conduit=env.target, spell=env.spell)
+
+    transfer._record_incident(_failure_summary(env), RuntimeError("boom"))
+
+    failed = env.incident_manager.incidents[0]
+    assert failed["spellbook_id"] == env.source._spellbook._id
+    assert failed["change_id"] is None
+
+
+def test_record_incident_settles_a_lineage_left_with_no_open_reason() -> None:
+    """
+    Verify the post-open check (lifecycle P, step 3): a lineage with no open reason in the Book is announced settled
+    to the IncidentManager right after the open, so every open incident keeps an open reason.
+
+    Contract:
+    - A settled pair is announced (book, lineage, "validated") once.
+    - A pair with an open reason is asked about and not announced.
+    """
+    env = build_environment()
+    lineage_id = env.spell.spell_index.id
+    book_id = env.source._spellbook._id
+    transfer = TransferOfOwnership(source_conduit=env.source, target_conduit=env.target, spell=env.spell)
+    transfer._record_incident(_failure_summary(env), RuntimeError("first"))
+
+    assert env.risk_manager.questions == [(book_id, lineage_id)]
+    assert env.incident_manager.settlements == []
+
+    env.risk_manager.settled_pairs.add((book_id, lineage_id))
+    transfer._record_incident(_failure_summary(env), RuntimeError("second"))
+
+    assert env.incident_manager.settlements == [(book_id, lineage_id, FakeRiskManager.LINEAGE_SETTLED_VALIDATED)]
+
+
+def test_record_incident_notes_a_pin_it_could_not_read() -> None:
+    """
+    Verify a failure before anything is recorded - the owner Book cannot be read - is a note, never a raise.
+
+    Contract:
+    - No incident is recorded; the transfer's error carries one note naming the failure.
+    """
+    env = build_environment()
+    transfer = TransferOfOwnership(source_conduit=env.source, target_conduit=env.target, spell=env.spell)
+
+    def refusing_owner(_index_id: str) -> Optional[str]:
+        """
+        Raise to simulate a registry torn down meanwhile.
+
+        Raises:
+            RuntimeError: Always.
+        """
+        raise RuntimeError("SpellSystemStates has already been cleaned.")
+
+    env.states_system.owner_spellbook_id = refusing_owner
+    error = RuntimeError("boom")
+    transfer._record_incident(_failure_summary(env), error)
+
+    assert env.incident_manager.incidents == []
+    assert len(error.__notes__) == 1
+    assert "could not be recorded" in error.__notes__[0]
+    assert "SpellSystemStates has already been cleaned." in error.__notes__[0]
+
+
+def test_record_incident_notes_a_post_open_check_it_could_not_run() -> None:
+    """
+    Verify a failed post-open check is a note, and the incidents it follows stay recorded.
+
+    Contract:
+    - Both incidents are recorded; the transfer's error carries one note naming the check's failure.
+    """
+    env = build_environment()
+    env.risk_manager.fail_with = RuntimeError("RiskManager has already been cleaned.")
+    transfer = TransferOfOwnership(source_conduit=env.source, target_conduit=env.target, spell=env.spell)
+    error = RuntimeError("boom")
+
+    transfer._record_incident(_failure_summary(env), error)
+
+    assert len(env.incident_manager.incidents) == 2
+    assert len(error.__notes__) == 1
+    assert "RiskManager has already been cleaned." in error.__notes__[0]
 
 
 def test_deps_resolvable_on_target_true_when_all_present() -> None:
@@ -4167,6 +5066,12 @@ def test_transfer_owned_dependencies_marks_dirty_when_invalidate_true(monkeypatc
             """
             recorded.append(self.spell)
 
+        def cleanup(self) -> None:
+            """
+            Record that the helper was ended after its run (GitHub #490).
+            """
+            recorded.append("cleaned")
+
     monkeypatch.setattr(transfer_module, "TransferOfOwnership", FakeTransfer)
     transfer = TransferOfOwnership(
         source_conduit=env.source,
@@ -4176,7 +5081,7 @@ def test_transfer_owned_dependencies_marks_dirty_when_invalidate_true(monkeypatc
         invalidate_after_transfer=True,
     )
     transfer._transfer_owned_dependencies(["dep-1"])
-    assert recorded == [env.dependency_spells["dep-1"]]
+    assert recorded == [env.dependency_spells["dep-1"], "cleaned"]
     assert env.states_system.mark_calls
 
 
@@ -4536,3 +5441,67 @@ def test_repoint_borrowers_ignores_cluster_borrower() -> None:
     assert env.target_ward.add_calls == []
 
 
+def test_nobody_is_concerned_by_a_spell_without_states() -> None:
+    """
+    Verify the look at who is concerned raises for a spell that has lost its SpellSystemStates.
+
+    Contract:
+    - RuntimeError names what is missing. The transfer can still be taken back at that point (GitHub #546).
+    """
+    env = build_environment()
+    env.spell._spell_system_states = None
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+    )
+    with pytest.raises(RuntimeError, match="missing SpellSystemStates"):
+        transfer._find_concerned_conduits(spell_obj=env.spell, summary={})
+
+
+def test_a_borrower_whose_root_is_ending_is_listed_without_its_id() -> None:
+    """
+    Verify the look for borrowers beside a borrower's teardown (GitHub #545).
+
+    Contract:
+    - The contract still lends the spell, but the borrower's ward has let go of its conduit already.
+    - The borrower is listed all the same, with None as its id, and nothing is raised.
+    """
+    env = build_environment(include_contract=True, contract_details_in_a=True, contract_details_in_b=False)
+    env.contract._peer_a = env.contract._peer_b = SimpleNamespace(_conduit=None)
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+    )
+    [borrower] = transfer._enumerate_borrowers(env.spell.spell_id)
+    assert borrower == {"type": "contract", "contract_id": env.contract._id, "borrower_conduit_id": None}
+
+
+@pytest.mark.parametrize("ended", ["the borrower", "the owner"])
+def test_a_share_is_not_given_back_when_one_of_the_two_roots_has_ended(ended: str) -> None:
+    """
+    Verify the undo of a share beside a root that is ending or has ended (GitHub #545).
+
+    Contract:
+    - No ward is asked for anything, and nothing is raised, so `_rollback` has nothing to report.
+    """
+    env = build_environment()
+    (env.peer if ended == "the borrower" else env.source)._cleaned = True
+    transfer = TransferOfOwnership(
+        source_conduit=env.source,
+        target_conduit=env.target,
+        spell=env.spell,
+    )
+
+    transfer._restore_contract_entry_with_fallback(
+        primary_ward=env.target_ward,
+        fallback_ward=env.source_ward,
+        primary_peer=env.source,
+        fallback_peer=env.peer,
+        spell_obj=env.spell,
+        share=build_share(),
+    )
+
+    assert env.target_ward.link_calls == env.target_ward.add_calls == []
+    assert env.source_ward.link_calls == env.source_ward.add_calls == []

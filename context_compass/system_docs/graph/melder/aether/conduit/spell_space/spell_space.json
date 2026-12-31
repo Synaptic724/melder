@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/conduit/spell_space/spell_space.py",
- "source_sha256": "f2f1c5b5ee31713c215aa383d66a39b704b57e8b9e1e268d5a2bcf4a7b71bde8",
+ "source_sha256": "91b9d928c2c5857831baf45d7f89dbb5788bc0f48cdc880992b0afc6e6173cba",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.conduit.spell_space.spell_space": {
@@ -34,6 +34,7 @@
    "markers": [],
    "public_methods": [
     "cleanup",
+    "end_with_conduit",
     "id",
     "meld",
     "owner_conduit_id",
@@ -42,11 +43,11 @@
     "recycle_from_managed_context"
    ],
    "shape": {
-    "method_count": 12,
+    "method_count": 13,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "5a40daf86b41856827d2a595a4d40fa483814b62c55ad7a0b904379760bae918",
+   "span_sha256": "e42b25f59f09622537d791a67ec5236a31f9b3cfacc7f3662521c06b00f95751",
    "role": "Explicit spellspace scope handle with request-local creations and a spellspace-facing meld door.",
    "responsibilities": [
     "is one leased spellspace scope on a conduit, pushed on the calling thread's stack when managed",
@@ -57,7 +58,9 @@
     "explicitly cleans its owned Meld runtime on permanent teardown to release callback references",
     "leaves its thread stack without error when released or destroyed inside its own managed block",
     "serves warm melds by id, by name and by class from its door's fast-door entries",
-    "melds by spell_index_id after its released check: the owner conduit's Spellbook answers the index's active spell_id and the space melds it in its id lanes (_meld_by_spell_index_id) (#346, 0.2.8317)"
+    "melds by spell_index_id after its released check: the owner conduit's Spellbook answers the index's active spell_id and the space melds it in its id lanes (_meld_by_spell_index_id) (#346, 0.2.8317)",
+    "is ended by its conduit when another thread holds it (end_with_conduit): objects disposed, later use raises SpellSpaceScopeError, and the thread inside takes it apart when it leaves (0.2.8357, GitHub #474)",
+    "in a dynamic world holds a ticket at the root conduit's gate from the lookup to the end of a meld (0.2.8357, GitHub #481)"
    ],
    "owns_state": [
     "_id",
@@ -73,7 +76,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "5a40daf86b41856827d2a595a4d40fa483814b62c55ad7a0b904379760bae918"
+   "semantics_authored_against": "e42b25f59f09622537d791a67ec5236a31f9b3cfacc7f3662521c06b00f95751"
   }
  },
  "edges_out": [

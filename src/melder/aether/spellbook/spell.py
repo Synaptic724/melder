@@ -12,6 +12,7 @@ from typing import (
 from melder.aether.aetheric_frame.dev_ops.spell_system_states.spell_state_change_reason import (
     SpellStateChangeReason,
 )
+from melder.aether.conduit.conduit_ward.permissions.lending_rule import LendingRule
 from melder.aether.conduit.conduit_ward.permissions.permissions import Permissions
 from melder.aether.conduit.meld.creation_context.creation_context_factory import (
     CreationContextFactory,
@@ -298,6 +299,7 @@ class Spell(Cleanable):
         "has_disposal_methods",
         "metadata",
         "permissions",
+        "_lending_rule",
         "profile",
         "resolution_required",
         "resolution_complete",
@@ -532,6 +534,9 @@ class Spell(Cleanable):
 
         # Permissions
         self.permissions: Permissions = permissions
+        # What the owner says about lending this version (#569): None, blocked or whitelisted. A version bound with
+        # `block` is blocked whatever it says (`_lending_rule_in_force`).
+        self._lending_rule: Optional[LendingRule] = None
 
         # Spellbook
         self._spellbook: "Spellbook" = spellbook
@@ -1168,6 +1173,31 @@ class Spell(Cleanable):
             if self._cleaned:
                 return None
             return self.spell_index
+
+    def _lending_rule_in_force(self) -> Optional[LendingRule]:
+        """
+        Internal
+
+        The rule that decides whether this version may be lent (#569, D94): the narrower setting wins.
+
+        Contract:
+            - `blocked` for a version bound with `permissions="block"`, whatever else is said.
+            - Otherwise this version's own rule, and with none, its SpellIndex's rule.
+            - None when neither says anything, or the spell is cleaned: the lender's policy decides then.
+
+        Returns:
+            Optional[LendingRule]: The rule, or None.
+
+        Threading:
+            Reads the two rules; takes the spell's lock only to read its index.
+        """
+        index = self._spell_index_unless_cleaned()
+        if index is None:
+            return None
+        if self.permissions is Permissions.block:
+            return LendingRule.blocked
+        rule = self._lending_rule
+        return rule if rule is not None else index._lending_rule
 
     def _cleanup_creation_context(self) -> None:
         """

@@ -13,7 +13,7 @@
    "role": "Manifest builder for the solo codegen-creation family.",
    "responsibilities": [
     "builds a small primitive-only solo manifest from model and planner truth",
-    "publishes root spell id, route key, emit key, and transient flag under the shared manifest metadata key",
+    "returns root spell id, route key, emit key, transient flag and both lane ids; the solo manifest step stores it under the shared metadata key",
     "validates decoded solo manifest payloads for cache and hydration paths"
    ],
    "owns_state": [
@@ -23,7 +23,8 @@
    ],
    "phases": [
     "runtime"
-   ]
+   ],
+   "semantics_authored_against": ""
   }
  },
  "edges_out": [],

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/mutation_research/research_set/research_set.py",
- "source_sha256": "67ab6d446279bba14c5f223bd185c29b391938a30c677d206490008d09ab220a",
+ "source_sha256": "ed3fb00c292d32695ce872c9726dceaff0f9f3d62efa78cb0231f506feee6e96",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.mutation_research.research_set.research_set": {
@@ -70,11 +70,11 @@
     "walk"
    ],
    "shape": {
-    "method_count": 42,
+    "method_count": 44,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "879ffe5834a408368b30b97c76e79e4cfd01f79da7f1bad12d42931112fe7c3e",
+   "span_sha256": "c9c6214255c541114170461ea23d3a3c504120f4fefe8379997991d8ae81eb7e",
    "role": "The overarching research network: every lane, one journal, one residence partition; the single agent-facing MR surface.",
    "responsibilities": [
     "verbs: create_lane, register_spell, attach/detach, join (divergence-aware; collapse/force dials), archive, walk/history/heads",
@@ -86,7 +86,8 @@
     "organizing verbs (create_lane, attach, detach, join, archive, restore_network) mint the pending snapshot first",
     "snapshot_network, network_snapshot_shas and latest_network_snapshot mint first; describe_composition never",
     "_composition_view(): references to append-only parts with lengths, lanes in lane_id order, under the set lock",
-    "TWIN_JOURNAL_WINDOW (200) is describe_composition's default window and the twin's (0.2.8306)"
+    "TWIN_JOURNAL_WINDOW (200) is describe_composition's default window and the twin's (0.2.8306)",
+    "join refuses the lane default as the source (0.2.8367, GitHub #402)"
    ],
    "owns_state": [
     "_lanes_by_id",
@@ -102,7 +103,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "879ffe5834a408368b30b97c76e79e4cfd01f79da7f1bad12d42931112fe7c3e"
+   "semantics_authored_against": "c9c6214255c541114170461ea23d3a3c504120f4fefe8379997991d8ae81eb7e"
   }
  },
  "edges_out": [

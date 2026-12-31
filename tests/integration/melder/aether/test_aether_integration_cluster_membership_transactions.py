@@ -516,31 +516,38 @@ def test_join_then_membership_is_discoverable_both_directions() -> None:
         _cleanup([book], [conduit])
 
 
-def test_conduit_cannot_join_a_second_cluster() -> None:
+def test_conduit_joins_a_second_cluster_unless_both_have_leaders() -> None:
     """
     Purpose:
-        Verify the single-cluster exclusivity blocker: a conduit already in one cluster
-        cannot be added to another (cluster membership is one-per-conduit).
+        Verify the one-leader rule of membership (GitHub #598): a conduit can be in several clusters, and in at
+        most one of them that has a leader.
     Contract:
-        - Adding an already-clustered conduit to a second cluster raises ValueError.
-        - The conduit remains a member of only its original cluster.
+        - A second cluster without a leader is joined.
+        - A cluster with a leader is refused to a conduit that is in another with a leader, with a ValueError that
+          names the one to leave, and its memberships stay as they were.
     Returns:
         None.
     Raises:
-        AssertionError: If a conduit is allowed into two clusters.
+        AssertionError: If a conduit gets two clusters with leaders, or is refused an overlay.
     """
     aether = Aether()
     frame_name = "frame-exclusive"
     book, conduit = _cluster_conduit(frame_name, name="root-a")
+    first_book, first = _cluster_conduit(frame_name, name="lead-a")
+    second_book, second = _cluster_conduit(frame_name, name="lead-c")
     try:
         cloud = aether._ensure_frame(frame_name)._conduit_cloud
-        cloud.create_cluster("cluster-a")
-        cloud.create_cluster("cluster-b")
+        for cluster_name in ("cluster-a", "cluster-b", "cluster-c"):
+            cloud.create_cluster(cluster_name)
+        for leader, cluster_name in ((first, "cluster-a"), (second, "cluster-c")):
+            cloud.add_conduit_to_cluster(leader, cluster_name)
+            cloud.get_cluster(cluster_name).elect_leader(leader.id)
         cloud.add_conduit_to_cluster(conduit, "cluster-a")
+        cloud.add_conduit_to_cluster(conduit, "cluster-b")
 
-        with pytest.raises(ValueError, match="exclusive"):
-            cloud.add_conduit_to_cluster(conduit, "cluster-b")
+        with pytest.raises(ValueError, match="Leave 'cluster-a' first"):
+            cloud.add_conduit_to_cluster(conduit, "cluster-c")
 
-        assert set(cloud.get_clusters_for_conduit(conduit.id)) == {"cluster-a"}
+        assert set(cloud.get_clusters_for_conduit(conduit.id)) == {"cluster-a", "cluster-b"}
     finally:
-        _cleanup([book], [conduit])
+        _cleanup([book, first_book, second_book], [conduit, first, second])

@@ -37,9 +37,10 @@
     "trivial": false
    },
    "span_sha256": "c906dbec1c2f954519de47c462e2dc96741f2924789dbd966bdc0aafe0af5c49",
-   "role": "System-level policy enum for Rift creation/programming.",
+   "role": "Enum of Rift creation postures: open, token_required, prebuilt_only.",
    "responsibilities": [
-    "labels open, token-required, and prebuilt-only Rift creation modes"
+    "labels open, token-required, and prebuilt-only Rift creation modes",
+    "no module in src/melder imports it: Nexus gates Rift creation with the NexusConfiguration booleans allow_rift_creation and creation_token_required"
    ],
    "owns_state": [
     "open",
@@ -49,7 +50,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "35fcef3a5259f10e1fe1409b8505cc659cc72bb802d676cc4f96ed16b864047d"
+   "semantics_authored_against": "c906dbec1c2f954519de47c462e2dc96741f2924789dbd966bdc0aafe0af5c49"
   }
  },
  "edges_out": [],

@@ -208,19 +208,15 @@ def test_component_phase5_includes_contracted_dependency_in_index_and_blueprint(
         assert consumer_spell is not None
         _run_spell_to_phase5(consumer_spell)
 
-        index = consumer_spell._compiler_artifact._spell_system_index_phase5
-        assert index is not None
-        assert consumer_id in index.nodes
-        assert service_id in index.nodes
-        consumer_node = index.get_node(consumer_id)
-        service_node = index.get_node(service_id)
-        assert consumer_node is not None
-        assert service_node is not None
-        assert consumer_node.dependencies == {service_id}
-
-        blueprints = consumer_spell._compiler_artifact._entire_dag_blueprint_phase5
-        assert blueprints is not None
-        assert set(blueprints) == {consumer_id}
+        with compiler_test_helpers.whole_book_run(consumer_spell, "cid") as run:
+            assert consumer_id in run.system_index.nodes
+            assert service_id in run.system_index.nodes
+            consumer_node = run.system_index.get_node(consumer_id)
+            service_node = run.system_index.get_node(service_id)
+            assert consumer_node is not None
+            assert service_node is not None
+            assert consumer_node.dependencies == {service_id}
+            assert set(run.root_blueprints) == {consumer_id}
         blueprint = consumer_spell._compiler_artifact._root_blueprint_phase5
         assert blueprint is not None
         assert set(blueprint.dag.nodes) == {consumer_id, service_id}
@@ -418,11 +414,10 @@ def test_component_phase5_contracts_exclude_uncontracted_remote_spells() -> None
         assert consumer_spell is not None
         _run_spell_to_phase5(consumer_spell)
 
-        index = consumer_spell._compiler_artifact._spell_system_index_phase5
-        assert index is not None
-        assert consumer_id in index.nodes
-        assert service_id in index.nodes
-        assert remote_id not in index.nodes
+        with compiler_test_helpers.whole_book_run(consumer_spell, "cid") as run:
+            assert consumer_id in run.system_index.nodes
+            assert service_id in run.system_index.nodes
+            assert remote_id not in run.system_index.nodes
 
         blueprint = consumer_spell._compiler_artifact._root_blueprint_phase5
         assert blueprint is not None

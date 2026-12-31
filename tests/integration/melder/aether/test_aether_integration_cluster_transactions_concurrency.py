@@ -1,6 +1,6 @@
 import threading
 from types import TracebackType
-from typing import Callable, List, Optional, Set, Tuple
+from typing import Callable, Dict, List, Optional, Set, Tuple
 
 import pytest
 
@@ -343,7 +343,7 @@ def test_concurrent_mixed_join_and_leave_reach_consistent_state() -> None:
     [
         pytest.param(("cluster-a",), False, id="natural-same-cluster"),
         pytest.param(("cluster-a",), True, id="forced-same-cluster"),
-        pytest.param(("cluster-a", "cluster-b"), True, id="forced-two-clusters"),
+        pytest.param(("cluster-a", "cluster-b"), True, id="forced-two-led-clusters"),
     ],
 )
 def test_concurrent_adds_of_same_conduit_admit_exactly_one(
@@ -353,26 +353,37 @@ def test_concurrent_adds_of_same_conduit_admit_exactly_one(
 ) -> None:
     """
     Purpose:
-        Verify the single-cluster exclusivity invariant holds atomically under contention:
-        when eight threads race to add the SAME conduit to one or two clusters, exactly one
-        succeeds and every loser is rejected with the exclusivity error. Keep natural
-        contention and force the empty-read-before-add schedule that CI exposed.
+        Verify admission stays atomic under contention: when eight threads race to add the SAME
+        conduit to one cluster, or to two clusters that each have a leader, exactly one succeeds and
+        every loser gets a ValueError (GitHub #598). Keep natural contention and force the
+        empty-read-before-add schedule that CI exposed.
     Contract:
-        - One cluster holds exactly {conduit.id}; other targets stay empty.
-        - Exactly seven calls raise the exclusivity ValueError.
+        - One cluster holds the conduit; another target holds only its leader.
+        - Exactly seven calls raise ValueError: it is in the cluster already, or the other has a leader.
         - The DevOps membership index and shared roots agree with the winning cluster.
     Returns:
         None.
     Raises:
-        AssertionError: If exclusivity is not enforced atomically under contention.
+        AssertionError: If admission is not atomic under contention.
     """
     aether = Aether()
     frame_name = "frame-cc-same"
     book, conduit = _make_cluster_conduit(frame_name, name="root-0")
+    books, conduits = [book], [conduit]
     try:
         cloud = aether._ensure_frame(frame_name)._conduit_cloud
         for cluster_name in cluster_names:
             cloud.create_cluster(cluster_name)
+        leaders: Dict[str, str] = {}
+        if len(cluster_names) > 1:
+            # A leader in each, so that the conduit can be in only one of the two.
+            for position, cluster_name in enumerate(cluster_names):
+                leader_book, leader = _make_cluster_conduit(frame_name, name=f"lead-{position}")
+                books.append(leader_book)
+                conduits.append(leader)
+                cloud.add_conduit_to_cluster(leader, cluster_name)
+                cloud.get_cluster(cluster_name).elect_leader(leader.id)
+                leaders[cluster_name] = leader.id
         clusters = {name: cloud.get_cluster(name) for name in cluster_names}
         worker_count = 8
 
@@ -407,17 +418,18 @@ def test_concurrent_adds_of_same_conduit_admit_exactly_one(
         members = {name: cluster.get_members() for name, cluster in clusters.items()}
         winners = [name for name, member_ids in members.items() if conduit.id in member_ids]
         assert len(winners) == 1
-        assert members == {
-            name: {conduit.id} if name == winners[0] else set() for name in cluster_names
-        }
         assert cloud.get_clusters_for_conduit(conduit.id) == winners
         for name, cluster in clusters.items():
-            assert set(cluster.get_shared_spells()) == ({conduit.id} if name == winners[0] else set())
+            held = {leaders[name]} if name in leaders else set()
+            if name == winners[0]:
+                held.add(conduit.id)
+            assert members[name] == held
+            assert set(cluster.get_shared_spells()) == held
         assert len(errors) == worker_count - 1
         assert all(isinstance(exc, ValueError) for exc in errors)
-        assert all("exclusive (one per conduit)" in str(exc) for exc in errors)
+        assert all("already in cluster" in str(exc) or "which has one too" in str(exc) for exc in errors)
     finally:
-        _cleanup([book], [conduit])
+        _cleanup(books, conduits)
 
 
 # ---------------------------------------------------------------------------

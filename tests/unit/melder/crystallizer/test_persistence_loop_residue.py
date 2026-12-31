@@ -1,3 +1,4 @@
+import hashlib
 import sys
 
 import pytest
@@ -50,11 +51,16 @@ def _module(name: str, deps=None, published: bool = True) -> SyntheticModule:
     return module
 
 
+def _kept(text: str) -> dict:
+    """A retained module's payload, with the hash of its text, without which a load doesn't keep it."""
+    return {"source_text": text, "source_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest()}
+
+
 def test_rebuild_follows_recorded_load_order() -> None:
     """
     The load_order residue contract: when the crystal payload carries a
-    topological module_load_order, absent modules rebuild in EXACTLY that
-    order, not dot-depth order.
+    topological module_load_order, absent modules are registered in EXACTLY
+    that order, not dot-depth order.
     """
     built: list = []
     crystal = {
@@ -63,8 +69,8 @@ def test_rebuild_follows_recorded_load_order() -> None:
             # Dot-depth order would build root (0 dots, alphabetical
             # 'lo_probe_leaf' < 'lo_probe_root' actually - so force the
             # recorded order to INVERT the fallback's alphabetical pick.
-            "lo_probe_root": {"source_text": "R = 1\n", "source_sha256": "a"},
-            "lo_probe_leaf": {"source_text": "L = 1\n", "source_sha256": "b"},
+            "lo_probe_root": _kept("R = 1\n"),
+            "lo_probe_leaf": _kept("L = 1\n"),
         },
     }
     result = rebuild_absent_user_modules(
@@ -85,8 +91,8 @@ def test_rebuild_without_recorded_order_falls_back_to_dot_depth() -> None:
     built: list = []
     crystal = {
         "user_module_sources": {
-            "lo_probe_pkg_child": {"source_text": "C = 1\n", "source_sha256": "c"},
-            "lo_probe_apkg": {"source_text": "A = 1\n", "source_sha256": "d"},
+            "lo_probe_pkg_child": _kept("C = 1\n"),
+            "lo_probe_apkg": _kept("A = 1\n"),
         },
     }
     rebuild_absent_user_modules(

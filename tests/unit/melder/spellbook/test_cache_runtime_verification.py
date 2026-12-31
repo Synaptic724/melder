@@ -73,6 +73,9 @@ class _RecordingSpell:
         self.spell_id = spell_id
         self.resolvable = True
         self.spell_name = spell_id
+        # The world stamp reads the id, and what the parameters mean from the profile, when there is one (#464).
+        self.spell_id = spell_id
+        self.profile = None
         # The binding hash the world stamp and the structural key read (`Spell.binding_hash`, S2).
         self.binding_hash = hashlib.sha256(("binding:" + spell_id).encode("utf-8")).hexdigest()
         self._caching_enabled = caching_enabled

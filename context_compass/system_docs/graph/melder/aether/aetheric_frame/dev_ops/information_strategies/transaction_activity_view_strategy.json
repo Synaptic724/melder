@@ -37,12 +37,12 @@
    "responsibilities": [
     "queries in-flight transaction ids by identity, scope, or transaction type",
     "returns detached transaction-activity views without live object references",
-    "adds freshness views for the touched regions when requested"
+    "always adds a freshness view of the identity's or scope's region (none for the type axis), judged against max_age_in_seconds when one is given"
    ],
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "cd638ff7597070f826f5c9e96cbb6367ed665a982032af5dcd8db993777a1dca"
+   "semantics_authored_against": "a1a440c013b6d089ba753936c8e2cb8d3223e3a40357f4ecee2c3ed395edd7b6"
   }
  },
  "edges_out": [

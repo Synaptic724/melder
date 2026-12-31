@@ -94,6 +94,14 @@ class _ManagedCreations(FakeCreations):
         self.log.append(("extract", self.name, spell_id))
         return rows
 
+    def take_out_arrived(self, spell_id: str, extracted: List[Any]) -> None:
+        """Take the restored rows out again, and the pool when it's the one of the `managed` row."""
+        super().take_out_arrived(spell_id, extracted)
+        for row in extracted:
+            if isinstance(row, dict) and row.get("scope") == "managed" and self.pools.get(spell_id) is row["stored"]:
+                del self.pools[spell_id]
+        self.log.append(("take out", self.name, spell_id))
+
     def restore_spell_creations(self, spell_id: str, extracted: List[Any]) -> None:
         """Restore the rows; a `managed` row replaces a different pool, which is cleaned (as the real restore)."""
         plain: List[Any] = []

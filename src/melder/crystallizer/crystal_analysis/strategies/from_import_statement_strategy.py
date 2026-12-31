@@ -3,8 +3,9 @@ Fact strategy for `from ... import ...` statements.
 
 Ports the historical extractor's from-import behavior exactly: relative
 bases resolve through `importlib.util.resolve_name` against the module's
-package context; each non-star imported member is probed with `find_spec`
-and contributes a submodule candidate when it IS a submodule; the resolved
+package context; each non-star imported member is looked up with
+`ModuleFinder`, which loads nothing (GitHub #537), and
+contributes a submodule candidate when it IS a submodule; the resolved
 base itself is appended AFTER its members (order matters - manifest and
 walk order are byte-compatible with the pre-decomposition extractor); and
 the member map is retained for diagnostics even when members are plain
@@ -17,6 +18,7 @@ import ast
 import importlib.util
 from typing import List, Optional
 
+from melder.crystallizer.crystal_analysis.module_finder import ModuleFinder
 from melder.crystallizer.crystal_analysis.strategies.base_strategy import (
     CrystalFactStrategy,
     FactContext,
@@ -43,7 +45,8 @@ class FromImportStatementStrategy(CrystalFactStrategy):
           relative level, unresolved module name, and alias-name tuple.
           Recording occurs even when the live relative base cannot resolve.
         - Memo replay consumes that raw event and repeats relative resolution
-          plus find_spec probing; only source-stable syntax is reused.
+          plus the lookup of the members; only source-stable syntax is reused.
+        - Loads nothing: neither the base nor a member (GitHub #537).
         - Events retain no AST node, alias object, module, or spec reference.
 
     Threading:
@@ -75,7 +78,7 @@ class FromImportStatementStrategy(CrystalFactStrategy):
         being invented, matching the historical extractor.
         The memo split is the load-bearing design decision: the raw event
         stores only relative level, unresolved module name, and alias
-        names, so replay repeats resolution and `find_spec` probing
+        names, so replay repeats resolution and the lookup of the members
         instead of trusting cached answers. That is deliberate - only
         SOURCE-STABLE syntax is safe to reuse, while import resolution
         depends on the live environment and can legitimately differ
@@ -113,7 +116,7 @@ class FromImportStatementStrategy(CrystalFactStrategy):
             - Non-ImportFrom nodes leave the context unchanged.
             - The raw immutable event is appended before resolution.
             - Relative bases and candidate submodules resolve live.
-            - A failed find_spec probe means only that the member is not
+            - A member that `ModuleFinder` doesn't find is only not
               promoted to a submodule candidate; the base/member map remains.
 
         Args:
@@ -126,8 +129,9 @@ class FromImportStatementStrategy(CrystalFactStrategy):
             None.
 
         Threading:
-            Mutates one thread-confined FactContext. find_spec observes the
-            process import environment but no cache lock is held.
+            Mutates one thread-confined FactContext. The lookup observes the
+            process import environment but no cache lock is held, and it doesn't
+            wait for a module that another thread is loading.
 
         Lifecycle / Cleanup:
             The context owns the event until the analyzer freezes its values.
@@ -163,11 +167,7 @@ class FromImportStatementStrategy(CrystalFactStrategy):
                     resolved_base,
                     alias.name,
                 )
-                try:
-                    spec = importlib.util.find_spec(candidate_module_name)
-                except Exception:
-                    spec = None
-                if spec is not None:
+                if ModuleFinder.find(candidate_module_name) is not None:
                     context.flat_import_targets.append(candidate_module_name)
         context.from_import_targets.setdefault(resolved_base, []).extend(
             imported_names
