@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/rift/command_system/command_system.py",
- "source_sha256": "3012014abaf31fe4eeb2f450dd519dc44ac49082dc41bc8d9ac7671bbf143b24",
+ "source_sha256": "5b942edac336f904bf5676d598e8a82d1f6063eaa8328242bb21d632777ad18a",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.rift.command_system.command_system": {
@@ -57,7 +57,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "219d207aa81664108a4e7c5a8bfc638b3c711264c030f398d994adae00f3f5c8",
+   "span_sha256": "7cfc6f93563b9785cfc33a01d01ac0313be59f9ef8efeb93dde39c26dbc2f1fb",
    "role": "Room-local mediated command layer.",
    "responsibilities": [
     "resolves room-scoped records and runtime objects",
@@ -86,7 +86,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "219d207aa81664108a4e7c5a8bfc638b3c711264c030f398d994adae00f3f5c8"
+   "semantics_authored_against": "7cfc6f93563b9785cfc33a01d01ac0313be59f9ef8efeb93dde39c26dbc2f1fb"
   }
  },
  "edges_out": [

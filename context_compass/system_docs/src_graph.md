@@ -208,7 +208,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `461ded366aeef40dda514863cb776787bed652f900fde5b94ff8cf9b5cde8821`
+- source_sha256: `1ef0e975193738fddd244213690f8ec456acf4c7ad14d6d94ca60fa57f9784e2`
 - nodes: 1
 
 ### Nodes
@@ -297,7 +297,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `47c423edf5399bb060706a0561b989f7eb97abcf28f7c3e5b6b38c71bb04b433`
+- source_sha256: `7b74aee1807abdbd00af802171e52c9b082aa5d802cb3d8e16055184526dd645`
 - nodes: 1
 
 ### Nodes
@@ -376,7 +376,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `225d05ad491f350cbbaa04416b823a4edcc93ceab24d3fc4bb20ac30d304ee9f`
+- source_sha256: `4ca19d7ee41041b3f86dc71737acc20bd252ab1b000b14c72a1012bd27c2272a`
 - nodes: 1
 
 ### Nodes
@@ -454,7 +454,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `abca3cae33355863d197d1a3f8b6c61107a5fc2b1be66b02178611f032811660`
+- source_sha256: `8926d8423590bfcd5535c0f56a105a4b22bd792e5525cc42233c92bc55e937ac`
 - nodes: 1
 
 ### Nodes
@@ -471,7 +471,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `d2a7adb754ab1743beb0a95d63ed846647f8c32247946601655b804af24407dc`
+- source_sha256: `6b8b1d21a6d178b4c3ed4fe1ecd9c6b3a774ade15be887966762a7370c409c06`
 - nodes: 1
 
 ### Nodes
@@ -488,7 +488,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `b34a36995d2804f91247ee41cdc69232d776e950c61d83d243a86bc51c126e9f`
+- source_sha256: `ad04b19ff07c2c5577d1cb71a04779b6bb28524221496ff55466ae59f1c3d831`
 - nodes: 1
 
 ### Nodes
@@ -508,7 +508,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `4f8c4804c4a6922a40687fe4e9ff815085816aab0e8674648be2e19ee4302737`
+- source_sha256: `74ec4534ef036720fb9e485311383a87cf6cfc10b5ef6d4a405b97dfbdfc3d90`
 - nodes: 1
 
 ### Nodes
@@ -525,7 +525,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `89844be799c0116ce975120c2a9bb06fc1e69f11f30258268594112dfc207df9`
+- source_sha256: `7dde857c2053af7707e5fa1d919c82f538a2be022c057ae434c122f6a16010c0`
 - nodes: 1
 
 ### Nodes
@@ -542,7 +542,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `654758c868a2cd8d31eb500f990421eeb46d97e473b14ae649f1170f2b8cd0bc`
+- source_sha256: `e45844313ce32dbf7c9e93de3bae9a2d7a6438234a800494ac333c8011ee1762`
 - nodes: 1
 
 ### Nodes
@@ -1312,7 +1312,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/change_control_manager/orchestrator/orchestrator.py
 
-- source_sha256: `e744f6ca1edaccfe07a54abeb2e7034d7dd73d06157a7468740fc956a8975c83`
+- source_sha256: `5fa19ebf6187220483c20949b2a9eba11eaaaf40e08e53baa663a927e171629a`
 - nodes: 2
 
 ### Nodes
@@ -2240,7 +2240,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/change_control_manager/transaction_manager/transaction_mediator.py
 
-- source_sha256: `6c8b251d5d5d9dbd32fb641ef756640ef7f8b32dddb864d07762f1ddb9e6a0e0`
+- source_sha256: `7012d7d3cebf67ac7d4652b1da82838fdd58857cefd674648ff470e5d7ca8bb5`
 - nodes: 2
 
 ### Nodes
@@ -2728,7 +2728,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident.py
 
-- source_sha256: `0d6c2beb80f527983c86d9a2897e65162b1f1be327e5d400265fe9da13eedc49`
+- source_sha256: `cfc66b43949f591507fc7e2a358b9726b36e6a1250f62e99168f4477e62d84d9`
 - nodes: 2
 
 ### Nodes
@@ -2782,7 +2782,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/incident_manager/incident_manager.py
 
-- source_sha256: `d0fcce28e8e7d027864d3c70cabda24c41136eb26f866c69197f6302197116c8`
+- source_sha256: `5e01bce37d241a1f1be063ed4121c561311320dc0a4c5e56e84e435b753d7cef`
 - nodes: 2
 
 ### Nodes
@@ -2806,9 +2806,10 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - keeps at most one unresolved spell_broken, impacted_by_dependency or validation_required incident per (Book, lineage): opens, refreshes or converts in place the spell_broken root and opens or refreshes its dependents, each on its own Book and linked both ways, in one locked section (open_broken_spell_incident); opens or refreshes validation_required, the latest change winning (open_validation_required_incident); records the transfer's per-event kinds outside the key (create_incident) (0.2.8335)
   - resolves incidents only on the RiskManager's announcement (on_lineage_settled, its lineage-settled listener): validated resolves a Book's incidents of the lineage except dependents and those that owe a repair (create_incident(repair_owed=True)), removed resolves that Book's of every kind or, with no Book, every Book's, and a root's dependents resolve with it as root_resolved; keeps the latest 256 resolved incidents per frame and never drops an unresolved one (RESOLVED_RETENTION) (0.2.8335)
   - returns a Book's incidents as detached records, open first (list_records), and names a failure's root cause from the spell's Phase-4 errors, then the conduit's recorded ERROR diagnostics, then a fallback code (root_cause_of); its lock is a leaf: it calls nothing outside itself and its Incidents (0.2.8335)
+  - points a dependent class's incident at its cause's (0.2.8407, GitHub #529)
 - owns_state: `_incidents_by_id`, `_next_numeric_id`, `_unresolved_by_key`, `_unresolved_ids_by_lineage`, `_resolved_order`
 - phases: `runtime`, `cleanup`
-- public methods: `cleanup`, `create_incident`, `devops_information_registry`, `get_incident`, `list_incidents`, `list_records`, `on_lineage_settled`, `open_broken_spell_incident`, `open_validation_required_incident`, `root_cause_of`
+- public methods: `broken_spell_incident_id`, `cleanup`, `create_incident`, `devops_information_registry`, `fault_sources`, `get_incident`, `list_incidents`, `list_records`, `on_lineage_settled`, `only_visibility_gaps`, `open_broken_spell_incident`, `open_impacted_by_dependency_incident` (+2 more)
 
 ### Edges out
 
@@ -3422,7 +3423,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/aetheric_frame/dev_ops/spell_system_states/spell_system_states.py
 
-- source_sha256: `8b9c7c05f37412343fc04ffd984ecf65df2b4f47cda509f219b79f18251384e5`
+- source_sha256: `4557a92b5e776809ff169b5d88cbeb93e7e1a17e611d41b170d8ce2966f0faef`
 - nodes: 2
 
 ### Nodes
@@ -3461,7 +3462,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - watches single and ambiguous needs for borrowed providers (0.2.8393, GitHub #581)
 - owns_state: `_states_by_index_id`, `_states_by_spell_id`, `_local_topologies`, `_resolution_by_conduit_id`, `_index_owner_spellbook_id`, `_collection_frames_by_index`, `_collection_dependents_by_spellbook`, `_contract_keys_by_index`, `_contract_dependents_by_spellbook`, `_non_resolvable_index_ids`, `_binding_key_by_index`, `_late_bind_thread_by_spell_id`
 - phases: `init`, `validation`, `runtime`, `cleanup`
-- public methods: `adjacency_rows`, `bulk_set_conduit_root_validity`, `bulk_set_conduit_spell_validity`, `cleanup`, `clear_conduit_diagnostics`, `clear_conduit_dirty`, `clear_late_bind_marks`, `compute_impact_closure`, `dependents_of`, `devops_information_registry`, `drop_conduit_resolution_state`, `forget_spell_resolution_verdicts` (+28 more)
+- public methods: `adjacency_rows`, `bulk_set_conduit_root_validity`, `bulk_set_conduit_spell_validity`, `cleanup`, `clear_conduit_diagnostics`, `clear_conduit_dirty`, `clear_late_bind_marks`, `compute_impact_closure`, `dependents_of`, `devops_information_registry`, `drop_conduit_resolution_state`, `forget_spell_resolution_verdicts` (+29 more)
 
 ### Edges out
 
@@ -4803,7 +4804,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit.py
 
-- source_sha256: `b266af810ab69ea02ea01d64f518b06c5ef720641a2560abc02abeab0eec014a`
+- source_sha256: `cac9d39f64286baa6fb5bd0b497040efb89f05e2aefe55ed1c47b91751cd5a8b`
 - nodes: 2
 
 ### Nodes
@@ -6323,7 +6324,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/meld/meld.py
 
-- source_sha256: `ee8006cf1d372968f0fd30e667ae1d8a4f5f14cac60992d2f6bad769008bcd22`
+- source_sha256: `0476511beee3b56bc1aa58d60d29767746b4333112c8b8ebbc2428dce9816664`
 - nodes: 2
 
 ### Nodes
@@ -16735,7 +16736,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook.py
 
-- source_sha256: `bb2ad144d07b46f32bdb42c62ef58bb73f1a94df41660344706accfe1966937c`
+- source_sha256: `c07a99763489bc9c1edbf0d1b377e6cb7ccf5415ca69cab10213a931b7e1f4ed`
 - nodes: 2
 
 ### Nodes
@@ -16815,6 +16816,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - clears the Book's code memory at the end of each bind window (_finish_bind_window, 0.2.8374)
   - announces its own bind_inactive and lends late binds to borrowers of all (0.2.8385, GitHub #565, #572)
   - announces every arrival and departure once (_mark_for_change, 0.2.8395, GitHub #531)
+  - records a cleanup's validation_required incidents (_record_cleanup_incidents, 0.2.8407, GitHub #387)
 - owns_state: `_bind`, `_spells`, `_spells_by_id`, `_lookup_spells`, `_contracted_spells`, `_configuration`, `_conduit`, `_spell_indexes_by_id`, `_spell_id_registry`, `_bind_windows`
 - phases: `init`, `validation`, `runtime`, `cleanup`
 - public methods: `add_bind_hooks`, `begin_transaction`, `bind`, `bind_inactive`, `check_if_bound`, `cleanup`, `cleanup_spell`, `clear_bind_hooks`, `conduit`, `configure_aether_frame`, `conjure`, `contracted_spells` (+20 more)
@@ -25994,7 +25996,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/command_system/command_system.py
 
-- source_sha256: `3012014abaf31fe4eeb2f450dd519dc44ac49082dc41bc8d9ac7671bbf143b24`
+- source_sha256: `5b942edac336f904bf5676d598e8a82d1f6063eaa8328242bb21d632777ad18a`
 - nodes: 2
 
 ### Nodes
@@ -27039,7 +27041,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py
 
-- source_sha256: `7387bb45329f1712f21b56a84bb18cde709f8c90ca8c01010504ed21021f2ccf`
+- source_sha256: `aa854f31c6d3bca80dd72c9339a605c261aa07b55d395b5fb54c13b0437f6e4b`
 - nodes: 2
 
 ### Nodes

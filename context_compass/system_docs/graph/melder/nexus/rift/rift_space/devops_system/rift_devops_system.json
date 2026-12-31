@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/rift/rift_space/devops_system/rift_devops_system.py",
- "source_sha256": "7387bb45329f1712f21b56a84bb18cde709f8c90ca8c01010504ed21021f2ccf",
+ "source_sha256": "aa854f31c6d3bca80dd72c9339a605c261aa07b55d395b5fb54c13b0437f6e4b",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.rift.rift_space.devops_system.rift_devops_system": {
@@ -37,7 +37,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "9320cea3303c02ae238616218d9cb3b29396be568c9204e54edf2f65c2466e92",
+   "span_sha256": "1046dcb4cb01950602dd7b2ef6c6bde23d45055f88219aab570218b5c20c1b33",
    "include": true,
    "role": "Room-local DevOps system one capability or codegen RiftSpace owns: holds the DevOps commands' argument contracts and calls the conduit's private DevOps door.",
    "responsibilities": [
@@ -57,7 +57,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "9320cea3303c02ae238616218d9cb3b29396be568c9204e54edf2f65c2466e92"
+   "semantics_authored_against": "1046dcb4cb01950602dd7b2ef6c6bde23d45055f88219aab570218b5c20c1b33"
   }
  },
  "edges_out": [

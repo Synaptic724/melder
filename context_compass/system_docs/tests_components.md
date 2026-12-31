@@ -2214,6 +2214,24 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: Claims And Incidents Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #564, #529 and #387 (0.2.8407).
+Protects:
+- `tests/component/melder/aether/dev_ops/change_control_manager/test_change_control_component_a_failed_start_keeps_no_claims.py`
+  (7): a failed start keeps no claim (#564).
+- `tests/component/melder/aether/conduit/test_conduit_component_incidents_point_at_the_cause.py`
+  incidents point at their cause (#529).
+- `tests/component/melder/aether/conduit/test_conduit_component_cleanup_opens_incidents.py`
+  a cleanup's incidents (#387).
+Key Files (C1):
+- `tests/component/melder/aether/dev_ops/change_control_manager/test_change_control_component_a_failed_start_keeps_no_claims.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_incidents_point_at_the_cause.py`
+- `tests/component/melder/aether/conduit/test_conduit_component_cleanup_opens_incidents.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:

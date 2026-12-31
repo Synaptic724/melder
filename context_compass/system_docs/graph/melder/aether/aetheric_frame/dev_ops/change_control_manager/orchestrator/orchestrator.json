@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/aetheric_frame/dev_ops/change_control_manager/orchestrator/orchestrator.py",
- "source_sha256": "e744f6ca1edaccfe07a54abeb2e7034d7dd73d06157a7468740fc956a8975c83",
+ "source_sha256": "5fa19ebf6187220483c20949b2a9eba11eaaaf40e08e53baa663a927e171629a",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.aetheric_frame.dev_ops.change_control_manager.orchestrator.orchestrator": {
@@ -41,7 +41,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "83da43bf951e0eeded263c96e929d54a12cc56b659a6ccad4cea96b56ec49c9e",
+   "span_sha256": "4a971249828c5aa59cb542b21d8f458144130e4c465f9e3e5db224d6f8030b63",
    "role": "Serialized control-plane coordinator for change-control requests.",
    "responsibilities": [
     "serializes admission and staging under its lock; the commit validator and the commit and abort hooks run outside it, so two requests' commits can overlap",
@@ -57,7 +57,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "83da43bf951e0eeded263c96e929d54a12cc56b659a6ccad4cea96b56ec49c9e"
+   "semantics_authored_against": "4a971249828c5aa59cb542b21d8f458144130e4c465f9e3e5db224d6f8030b63"
   }
  },
  "edges_out": [

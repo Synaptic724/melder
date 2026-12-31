@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/aether/spellbook/spellbook.py",
- "source_sha256": "bb2ad144d07b46f32bdb42c62ef58bb73f1a94df41660344706accfe1966937c",
+ "source_sha256": "c07a99763489bc9c1edbf0d1b377e6cb7ccf5415ca69cab10213a931b7e1f4ed",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.aether.spellbook.spellbook": {
@@ -59,11 +59,11 @@
     "transaction"
    ],
    "shape": {
-    "method_count": 197,
+    "method_count": 199,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "1d8ba716a5e2b8f60a285e941c1b9affd70162a9cadd44b677ff917d02c47b4f",
+   "span_sha256": "46ed31fbce651564017167a64c7f97e8f8fc77fea15f52eee8cf5fcb0ca32468",
    "role": "Public binding, validation, and conjure surface.",
    "responsibilities": [
     "binds and scans spells into local and contracted lookup surfaces",
@@ -127,7 +127,8 @@
     "on a provider change marks its own consumers and what it builds on borrowed ones (0.2.8367, GitHub #532)",
     "clears the Book's code memory at the end of each bind window (_finish_bind_window, 0.2.8374)",
     "announces its own bind_inactive and lends late binds to borrowers of all (0.2.8385, GitHub #565, #572)",
-    "announces every arrival and departure once (_mark_for_change, 0.2.8395, GitHub #531)"
+    "announces every arrival and departure once (_mark_for_change, 0.2.8395, GitHub #531)",
+    "records a cleanup's validation_required incidents (_record_cleanup_incidents, 0.2.8407, GitHub #387)"
    ],
    "owns_state": [
     "_bind",
@@ -147,7 +148,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "1d8ba716a5e2b8f60a285e941c1b9affd70162a9cadd44b677ff917d02c47b4f"
+   "semantics_authored_against": "46ed31fbce651564017167a64c7f97e8f8fc77fea15f52eee8cf5fcb0ca32468"
   }
  },
  "edges_out": [
