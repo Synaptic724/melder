@@ -232,7 +232,8 @@ class RiftGate(Cleanable):
             del self._event
             del self._tickets
             del self._holder
-        del self._lock
+        # The lock stays: a thread that passed its check before this cleanup still takes it, and is told under it
+        # that the gate was cleaned.
 
     @property
     def entry_mode(self) -> str:
@@ -531,6 +532,8 @@ class RiftGate(Cleanable):
         """
         self.check_cleaned()
         with self._lock:
+            # A cleanup on another thread may have run since the check above.
+            self.check_cleaned()
             self._closed = True
             self.enabled = False
             self._event.set()
@@ -573,14 +576,16 @@ class RiftGate(Cleanable):
                 If the gate was cleaned before the wait started.
 
         Threading:
-            Polls without the gate lock. The ticket deque and the per-thread
+            Takes the gate lock only to read the two fields, then polls without it. The ticket deque and the per-thread
             holder are held in locals on purpose: a cleanup during the wait
             deletes the fields, and the cleared deque is what tells the wait
             that nobody is left (GitHub #274).
         """
         self.check_cleaned()
-        tickets = self._tickets
-        holder = self._holder
+        with self._lock:
+            self.check_cleaned()
+            tickets = self._tickets
+            holder = self._holder
         deadline = time.monotonic() + timeout
         while True:
             threads_inside = len(tickets) - (1 if holder.depth else 0)

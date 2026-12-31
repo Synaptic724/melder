@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: d20ec1324648dff7b828866ef7d149f6bb1b803db026a85b8ba8d97a1fd688f0
+SOURCE FINGERPRINT: 17f17ed8482f5bbca2f4062958faa56cfd254d967ccbbdbdcfc36aab1cc29ed3
 FILE COUNT: 1423
 
 ================================================================================
@@ -351281,7 +351281,7 @@ END FILE: tests/unit/melder/aether/test_rift_event_system.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/aether/test_rift_gate.py
-CONTENT SHA256: bcbf1ad19304b19d5f8aa283a5655208e94efdc46873970edce3b5b1c0f5c42d
+CONTENT SHA256: 19e73635b17d83c17d8be1fddf9d65d47ebf52d99eae97d0fe70feef481442ad
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -351521,6 +351521,25 @@ def test_rift_gate_controller_rejects_duplicate_ids_and_cleanup_is_idempotent() 
     controller.cleanup()
 
     assert controller.cleaned is True
+
+
+@pytest.mark.parametrize("call", ["close_terminally", "wait_until_free"])
+def test_a_cleanup_between_the_check_and_the_lock_is_told_as_cleaned(call: str) -> None:
+    """Two threads end one room: the second passes its check, then the first cleans the gate."""
+
+    class CleanedAfterTheCheck(RiftGate):
+        """A gate that another end cleans right after the caller's first check."""
+
+        __slots__ = ()
+
+        def check_cleaned(self) -> None:
+            """Check, and let the other thread's cleanup run once after it."""
+            super().check_cleaned()
+            self.cleanup()
+
+    gate = CleanedAfterTheCheck()
+    with pytest.raises(RuntimeError):
+        getattr(gate, call)()
 ================================================================================
 END FILE: tests/unit/melder/aether/test_rift_gate.py
 ================================================================================

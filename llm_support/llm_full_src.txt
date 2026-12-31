@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: b7c14407a167fc5534b6ae8b0f5558f9efaed4c0c6ec55f2809dedce5c4c0ff5
+SOURCE FINGERPRINT: 85bef64a5273b1111162fd3f4d49091ceb6f73789817dfe6a13dca5addf85050
 FILE COUNT: 611
 
 ================================================================================
@@ -293506,7 +293506,7 @@ END FILE: src/melder/nexus/rift/rift.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/nexus/rift/rift_gate/rift_gate.py
-CONTENT SHA256: 4372ffed9f5b21cea7d208673bb40e873935d36ea0114bc34007942169dd0ef6
+CONTENT SHA256: 7f1acfe7a2b3000f256cc912d74bb55934ed73f50096fd68fa6d42b60e7f9fe5
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -293743,7 +293743,8 @@ class RiftGate(Cleanable):
             del self._event
             del self._tickets
             del self._holder
-        del self._lock
+        # The lock stays: a thread that passed its check before this cleanup still takes it, and is told under it
+        # that the gate was cleaned.
 
     @property
     def entry_mode(self) -> str:
@@ -294042,6 +294043,8 @@ class RiftGate(Cleanable):
         """
         self.check_cleaned()
         with self._lock:
+            # A cleanup on another thread may have run since the check above.
+            self.check_cleaned()
             self._closed = True
             self.enabled = False
             self._event.set()
@@ -294084,14 +294087,16 @@ class RiftGate(Cleanable):
                 If the gate was cleaned before the wait started.
 
         Threading:
-            Polls without the gate lock. The ticket deque and the per-thread
+            Takes the gate lock only to read the two fields, then polls without it. The ticket deque and the per-thread
             holder are held in locals on purpose: a cleanup during the wait
             deletes the fields, and the cleared deque is what tells the wait
             that nobody is left (GitHub #274).
         """
         self.check_cleaned()
-        tickets = self._tickets
-        holder = self._holder
+        with self._lock:
+            self.check_cleaned()
+            tickets = self._tickets
+            holder = self._holder
         deadline = time.monotonic() + timeout
         while True:
             threads_inside = len(tickets) - (1 if holder.depth else 0)
