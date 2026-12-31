@@ -1,4 +1,4 @@
-# Melder 0.2.8415
+# Melder 0.2.8416
 
 **Unreleased**
 
@@ -409,6 +409,10 @@ relied on one of the three things under "What is different now".
 - **A change that failed just after taking its claims,** by an interrupt or a raising audit logger, kept them until the
   process restarted: every later bind in its Book waited 30 seconds and failed. Now the claims are given back, and the
   error reaches you as before (GitHub issue #564).
+- **A new version beside an unlink.** `bind_inactive` and `add_to_spell_index` gave the index's borrowers their copy
+  after the change had ended, so a borrower could unlink the index in between: the unlink raised
+  `RuntimeError: Spell version ... not found`, and the borrower kept the new version. The copies are given inside the
+  change now, and the unlink waits for it (GitHub issue #623).
 
 What is different now:
 
@@ -1590,4 +1594,4 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy`, `ValidateTransactionStrategy`
 a cluster's `ClusterSwitch` and the Crystallizer's `RecordedPathRule` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8415.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8416.

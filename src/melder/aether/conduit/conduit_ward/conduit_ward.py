@@ -2999,17 +2999,17 @@ class ConduitWard(Cleanable):
         Threading:
             Walks this ward's contract registry under the ward lock, the lock link
             (`_create_new_contract`) and sever (`_remove_contract`) write it under.
-            The caller runs this after its transaction has ended (notch, index moves,
-            bind_inactive) or with none (`Conduit.cleanup_spell`), so the mediator
-            does not order it against a link or sever; the ward lock does. Inside it
-            the walk takes peer Book and contract locks in the order sever already
-            takes (ward -> contract -> Book); contract records, when any, are
-            emitted after the lock is released. (cross_object_lock_gaps, 0.2.8231)
+            `Conduit.add_to_spell_index` runs this inside its transaction (GitHub #623);
+            `Conduit.cleanup_spell` runs it with none, so there the mediator does not
+            order it against a link or sever, and the ward lock does. Inside it the walk takes peer
+            Book and contract locks in the order sever already takes (ward -> contract
+            -> Book); contract records, when any, are emitted after the lock is
+            released. (cross_object_lock_gaps, 0.2.8231)
         """
         self.check_cleaned()
         record_affected_contracts = []
-        # Under this ward's lock: link and sever write _contracts under it, and this emission runs outside any
-        # transaction window, so the mediator does not order it against them (cross_object_lock_gaps, 0.2.8231).
+        # Under this ward's lock: link and sever write _contracts under it, and not every caller of this emission holds
+        # a transaction, so the mediator does not always order it against them (cross_object_lock_gaps, 0.2.8231).
         with self._lock:
             for contract in self._contracts.values():
                 detail_map = contract._get_index_detail_map(self)
@@ -3133,12 +3133,12 @@ class ConduitWard(Cleanable):
         Threading:
             Walks this ward's contract registry under the ward lock, the lock link
             (`_create_new_contract`) and sever (`_remove_contract`) write it under.
-            The caller runs this after its transaction has ended (notch, index moves,
-            bind_inactive) or with none (`Conduit.cleanup_spell`), so the mediator
-            does not order it against a link or sever; the ward lock does. Inside it
-            the walk takes peer Book and contract locks in the order sever already
-            takes (ward -> contract -> Book); contract records, when any, are
-            emitted after the lock is released. (cross_object_lock_gaps, 0.2.8231)
+            Both callers, `Spellbook.bind_inactive` and `Conduit.add_to_spell_index`,
+            run this inside their transaction, so the mediator orders it against a link
+            change, which waits for it (GitHub #623). Inside it the walk takes peer
+            Book and contract locks in the order sever already takes (ward -> contract
+            -> Book); contract records, when any, are emitted after the lock is
+            released. (cross_object_lock_gaps, 0.2.8231)
         """
         self.check_cleaned()
         member_spell = self._conduit._spellbook._get_owned_spell(member_id)
@@ -3204,16 +3204,17 @@ class ConduitWard(Cleanable):
         Threading:
             Walks this ward's contract registry under the ward lock, the lock link
             (`_create_new_contract`) and sever (`_remove_contract`) write it under.
-            The caller runs this after its transaction has ended (notch, index moves,
-            bind_inactive) or with none (`Conduit.cleanup_spell`), so the mediator
-            does not order it against a link or sever; the ward lock does. Inside it
-            the walk takes peer Book and contract locks in the order sever already
-            takes (ward -> contract -> Book); contract records, when any, are
-            emitted after the lock is released. (cross_object_lock_gaps, 0.2.8231)
+            `Conduit.add_to_spell_index` runs this inside its transaction (GitHub #623);
+            `Conduit.remove_from_spell_index` runs it after its own, so there the
+            mediator does not order it against a link or sever, and the ward lock does.
+            Inside it the walk takes peer
+            Book and contract locks in the order sever already takes (ward -> contract
+            -> Book); contract records, when any, are emitted after the lock is
+            released. (cross_object_lock_gaps, 0.2.8231)
         """
         self.check_cleaned()
-        # Under this ward's lock: link and sever write _contracts under it, and this emission runs outside any
-        # transaction window, so the mediator does not order it against them (cross_object_lock_gaps, 0.2.8231).
+        # Under this ward's lock: link and sever write _contracts under it, and not every caller of this emission holds
+        # a transaction, so the mediator does not always order it against them (cross_object_lock_gaps, 0.2.8231).
         with self._lock:
             for contract in self._contracts.values():
                 index_detail = contract._get_index_detail_map(self).get(index_id)

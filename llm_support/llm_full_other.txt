@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 9f0d53a9e5691f47298bbe67ddf3dcc47f4f5489f21facfc61086207cbbc6740
+SOURCE FINGERPRINT: 10a4aa50ba7c522e73a9044e161388c623552acd8de5663d703dca6df47dc0fb
 FILE COUNT: 451
 
 ================================================================================
@@ -86606,10 +86606,10 @@ END FILE: release_docs/0.2.8330.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 601a6432ba1d54e205e2591d5ef13b34dc22f39bafd7ea5792a8e6c2d7640c82
+CONTENT SHA256: 826f90e3e1d7ac0426785cf2c1b3d5966e50056e615cebc9c8671941338d4c2b
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8415
+# Melder 0.2.8416
 
 **Unreleased**
 
@@ -87020,6 +87020,10 @@ relied on one of the three things under "What is different now".
 - **A change that failed just after taking its claims,** by an interrupt or a raising audit logger, kept them until the
   process restarted: every later bind in its Book waited 30 seconds and failed. Now the claims are given back, and the
   error reaches you as before (GitHub issue #564).
+- **A new version beside an unlink.** `bind_inactive` and `add_to_spell_index` gave the index's borrowers their copy
+  after the change had ended, so a borrower could unlink the index in between: the unlink raised
+  `RuntimeError: Spell version ... not found`, and the borrower kept the new version. The copies are given inside the
+  change now, and the unlink waits for it (GitHub issue #623).
 
 What is different now:
 
@@ -88201,7 +88205,7 @@ and `IncidentRecord`, the Spellbook's `BindWindow`, the rooms' `RiftDevOpsSystem
 `ModuleFinder`, `BorrowAllWay`, `LendingRule`, `ChangeLendingTransactionStrategy`, `ValidateTransactionStrategy`
 a cluster's `ClusterSwitch` and the Crystallizer's `RecordedPathRule` joined it.
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8415.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8416.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

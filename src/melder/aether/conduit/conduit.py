@@ -6888,8 +6888,9 @@ class Conduit(Cleanable):
             - Adds a version to the index WITHOUT making it active - selection is a
               separate `notch_spell` step, so adding is safe to do ahead of a switch.
             - The spell leaves its current index, and an index the move empties is
-              destroyed. After the window, index-link borrowers gain the member on the
-              target and lose it on the source (or drop the destroyed index).
+              destroyed. Inside the window, after the move, index-link borrowers gain
+              the member on the target and lose it on the source (or drop the
+              destroyed index), so a borrower's unlink waits for that (GitHub #623).
             - The version takes the target index's lending rule; a rule said about the
               version itself goes with it (#569).
 
@@ -6954,6 +6955,7 @@ class Conduit(Cleanable):
         moved_spell_id = spell.spell_id
         source_will_empty = source_index.is_sole_member(moved_spell_id)
         source_members = source_index.spells_in_index() if source_will_empty else set()
+        refused: Optional[RuntimeError] = None
         mediator.start_transaction(
             identity=self._transaction_identity,
             transaction_type=ChangeTransactionType.ADD_TO_INDEX,
@@ -6961,22 +6963,31 @@ class Conduit(Cleanable):
         )
         try:
             result = self._spellbook._add_to_spell_index(spell=spell, target_index=target_index)
+            # Eager index-link maintenance on BOTH sides. Source loses the member -> drop
+            # its per-member contract, or destroy the source's whole index-link if the move
+            # emptied it. Then the target gains it -> issue its per-member contract on every
+            # target index-link. The source goes first: a borrower of both, as borrow all
+            # is (#565), holds one loan per version, which the removal would take back.
+            # Inside the transaction, so that a borrower's unlink, which claims this conduit,
+            # waits until the move is handed over (#623).
+            try:
+                if source_id != target_index.id:
+                    if source_will_empty:
+                        self._conduit_ward._emit_index_destroy(source_id, source_members)
+                    else:
+                        self._conduit_ward._emit_index_member_removed(source_id, moved_spell_id)
+                self._conduit_ward._emit_index_member_added(target_index, moved_spell_id)
+            except RuntimeError as error:
+                # A borrower couldn't be given it. The move stands, so the transaction ends as
+                # one that did, and the error goes on after it.
+                refused = error
         except BaseException:
             # An interrupt ends the change as well, and goes on (0.2.8357, GitHub #483).
             mediator.end_transaction(expected_type="add_to_index", success=False)
             raise
         mediator.end_transaction(expected_type="add_to_index", success=True)
-        # Eager index-link maintenance on BOTH sides. Source loses the member -> drop
-        # its per-member contract, or destroy the source's whole index-link if the move
-        # emptied it. Then the target gains it -> issue its per-member contract on every
-        # target index-link. The source goes first: a borrower of both, as borrow all
-        # is (#565), holds one loan per version, which the removal would take back.
-        if source_id != target_index.id:
-            if source_will_empty:
-                self._conduit_ward._emit_index_destroy(source_id, source_members)
-            else:
-                self._conduit_ward._emit_index_member_removed(source_id, moved_spell_id)
-        self._conduit_ward._emit_index_member_added(target_index, moved_spell_id)
+        if refused is not None:
+            raise refused
         return result
 
     def remove_from_spell_index(

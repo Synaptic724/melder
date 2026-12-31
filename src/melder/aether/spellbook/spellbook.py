@@ -8179,9 +8179,12 @@ class Spellbook(Cleanable):
               not refused as a collision.
             - Performs no active-map registration and claims no binding
               signature; the spell stays inactive until notched.
-            - After its transaction, borrowers that follow the target index are told
-              of the new version, a parked copy per borrower, when the lender hands
-              it over (`ConduitWard._emit_index_member_added`, #572, D90).
+            - Inside its transaction, once the version is registered, borrowers that
+              follow the target index are told of it, a parked copy per borrower,
+              when the lender hands it over (`ConduitWard._emit_index_member_added`,
+              #572, D90). A borrower's link change waits for that: until GitHub #623
+              the hand-over came after the transaction, and an unlink in between found
+              a loan with no copy and left the copy behind.
             - Resolves disposal metadata once using the same ordered group
               composition as active bind; staging does not change the index's selection.
             - Runs this Book's captured bind callbacks: pre on the input,
@@ -8272,6 +8275,10 @@ class Spellbook(Cleanable):
                 all the same, and the message says so and what to do (0.2.8367,
                 GitHub #402). Inside an outer bind window, this comes at that
                 window's exit.
+            RuntimeError:
+                When a conduit that borrows all from this one couldn't be given
+                the version. The version stays bound, and the transaction ends
+                as it would have.
         """
         self.check_cleaned()
         self._refuse_unbindable_target(spell, "bind_inactive")
@@ -8446,19 +8453,30 @@ class Spellbook(Cleanable):
                     self._release_claim_not_yet_owned(new_spell.spell_id)
                 self._logger.error(f"Error while binding spell: {e}", "bind", exc_info=True)
                 raise
-        # Borrowers of the index are told of the new version from here, so the Book's own call reaches them as the
-        # Conduit's does (#572). A Book without a Conduit has no borrowers.
-        if block_index:
-            # The whole index is blocked from now, its older versions too: loans of them are held back (#569).
-            spell_index._lending_rule = LendingRule.blocked
-            self._record_lending_rules([new_spell], whole_index=True)
-        if self._conjured and self._conduit is not None:
-            ward = self._get_required_conduit_surface()._conduit_ward
+            # Borrowers of the index are told of the new version from here, so the Book's own call reaches them as the
+            # Conduit's does (#572). A Book without a Conduit has no borrowers. Inside the transaction, so that a
+            # borrower's unlink, which claims this conduit, waits until every borrower that gets the version has its
+            # copy (#623).
+            refused: Optional[RuntimeError] = None
             if block_index:
-                ward._apply_lending([
-                    member for member in map(self._get_owned_spell, spell_index.spells_in_index()) if member is not None
-                ])
-            ward._emit_index_member_added(spell_index, staged_id)
+                # The whole index is blocked from now, its older versions too: loans of them are held back (#569).
+                spell_index._lending_rule = LendingRule.blocked
+                self._record_lending_rules([new_spell], whole_index=True)
+            if self._conjured and self._conduit is not None:
+                ward = self._get_required_conduit_surface()._conduit_ward
+                if block_index:
+                    ward._apply_lending([
+                        member for member in map(self._get_owned_spell, spell_index.spells_in_index())
+                        if member is not None
+                    ])
+                try:
+                    ward._emit_index_member_added(spell_index, staged_id)
+                except RuntimeError as error:
+                    # A borrower couldn't be given it. The version is bound either way, so the transaction ends as a
+                    # bind that stood, and the error goes on after it.
+                    refused = error
+        if refused is not None:
+            raise refused
         return staged_id
 
     def _record_research_world_entry(self, spell: Spell, *, staged: bool) -> None:

@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: src
-SOURCE FINGERPRINT: 36b8f5db847eafbf2ecd554488f7d47726e48c453629b60bd6bc516888d302f5
+SOURCE FINGERPRINT: 5b5cbf46324c677a3e3d01133972296a2a6c562e87b98c7195fd7c37a258e80f
 FILE COUNT: 611
 
 ================================================================================
@@ -601,7 +601,7 @@ END FILE: src/melder/__license__.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/__version__.py
-CONTENT SHA256: 545fa074514606125c603444edd2b23e951197ef5e8c566c535d38839d253c5b
+CONTENT SHA256: 57661ad69bbf86402d364a41a71b826027894493f3772d5f832cc7681bb3ac8c
 SOURCE ENCODING: utf-8
 ================================================================================
 
@@ -615,7 +615,7 @@ Contract:
   negotiation or runtime compatibility checks by itself.
 """
 
-__version__ = "0.2.8415"
+__version__ = "0.2.8416"
 ================================================================================
 END FILE: src/melder/__version__.py
 ================================================================================
@@ -50249,7 +50249,7 @@ END FILE: src/melder/aether/aetheric_mediator/unwind_conflict_error.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit.py
-CONTENT SHA256: cac9d39f64286baa6fb5bd0b497040efb89f05e2aefe55ed1c47b91751cd5a8b
+CONTENT SHA256: 7dd8f7fc91a732f0349a664e37ed3a24c71a0dbd9431a1b8375d9794f09a24cc
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -57142,8 +57142,9 @@ class Conduit(Cleanable):
             - Adds a version to the index WITHOUT making it active - selection is a
               separate `notch_spell` step, so adding is safe to do ahead of a switch.
             - The spell leaves its current index, and an index the move empties is
-              destroyed. After the window, index-link borrowers gain the member on the
-              target and lose it on the source (or drop the destroyed index).
+              destroyed. Inside the window, after the move, index-link borrowers gain
+              the member on the target and lose it on the source (or drop the
+              destroyed index), so a borrower's unlink waits for that (GitHub #623).
             - The version takes the target index's lending rule; a rule said about the
               version itself goes with it (#569).
 
@@ -57208,6 +57209,7 @@ class Conduit(Cleanable):
         moved_spell_id = spell.spell_id
         source_will_empty = source_index.is_sole_member(moved_spell_id)
         source_members = source_index.spells_in_index() if source_will_empty else set()
+        refused: Optional[RuntimeError] = None
         mediator.start_transaction(
             identity=self._transaction_identity,
             transaction_type=ChangeTransactionType.ADD_TO_INDEX,
@@ -57215,22 +57217,31 @@ class Conduit(Cleanable):
         )
         try:
             result = self._spellbook._add_to_spell_index(spell=spell, target_index=target_index)
+            # Eager index-link maintenance on BOTH sides. Source loses the member -> drop
+            # its per-member contract, or destroy the source's whole index-link if the move
+            # emptied it. Then the target gains it -> issue its per-member contract on every
+            # target index-link. The source goes first: a borrower of both, as borrow all
+            # is (#565), holds one loan per version, which the removal would take back.
+            # Inside the transaction, so that a borrower's unlink, which claims this conduit,
+            # waits until the move is handed over (#623).
+            try:
+                if source_id != target_index.id:
+                    if source_will_empty:
+                        self._conduit_ward._emit_index_destroy(source_id, source_members)
+                    else:
+                        self._conduit_ward._emit_index_member_removed(source_id, moved_spell_id)
+                self._conduit_ward._emit_index_member_added(target_index, moved_spell_id)
+            except RuntimeError as error:
+                # A borrower couldn't be given it. The move stands, so the transaction ends as
+                # one that did, and the error goes on after it.
+                refused = error
         except BaseException:
             # An interrupt ends the change as well, and goes on (0.2.8357, GitHub #483).
             mediator.end_transaction(expected_type="add_to_index", success=False)
             raise
         mediator.end_transaction(expected_type="add_to_index", success=True)
-        # Eager index-link maintenance on BOTH sides. Source loses the member -> drop
-        # its per-member contract, or destroy the source's whole index-link if the move
-        # emptied it. Then the target gains it -> issue its per-member contract on every
-        # target index-link. The source goes first: a borrower of both, as borrow all
-        # is (#565), holds one loan per version, which the removal would take back.
-        if source_id != target_index.id:
-            if source_will_empty:
-                self._conduit_ward._emit_index_destroy(source_id, source_members)
-            else:
-                self._conduit_ward._emit_index_member_removed(source_id, moved_spell_id)
-        self._conduit_ward._emit_index_member_added(target_index, moved_spell_id)
+        if refused is not None:
+            raise refused
         return result
 
     def remove_from_spell_index(
@@ -63134,7 +63145,7 @@ END FILE: src/melder/aether/conduit/conduit_state/conduit_state.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/conduit/conduit_ward/conduit_ward.py
-CONTENT SHA256: 9ea2812fc68286150eb1120aeab113adf83de3b38976aa73b181024ede03abdc
+CONTENT SHA256: 31ce94a0db199beb6dfb9b3346f29774d93bf0e722bdde1ae10e906f5b33699d
 SOURCE ENCODING: utf-8
 ================================================================================
 import inspect
@@ -66138,17 +66149,17 @@ class ConduitWard(Cleanable):
         Threading:
             Walks this ward's contract registry under the ward lock, the lock link
             (`_create_new_contract`) and sever (`_remove_contract`) write it under.
-            The caller runs this after its transaction has ended (notch, index moves,
-            bind_inactive) or with none (`Conduit.cleanup_spell`), so the mediator
-            does not order it against a link or sever; the ward lock does. Inside it
-            the walk takes peer Book and contract locks in the order sever already
-            takes (ward -> contract -> Book); contract records, when any, are
-            emitted after the lock is released. (cross_object_lock_gaps, 0.2.8231)
+            `Conduit.add_to_spell_index` runs this inside its transaction (GitHub #623);
+            `Conduit.cleanup_spell` runs it with none, so there the mediator does not
+            order it against a link or sever, and the ward lock does. Inside it the walk takes peer
+            Book and contract locks in the order sever already takes (ward -> contract
+            -> Book); contract records, when any, are emitted after the lock is
+            released. (cross_object_lock_gaps, 0.2.8231)
         """
         self.check_cleaned()
         record_affected_contracts = []
-        # Under this ward's lock: link and sever write _contracts under it, and this emission runs outside any
-        # transaction window, so the mediator does not order it against them (cross_object_lock_gaps, 0.2.8231).
+        # Under this ward's lock: link and sever write _contracts under it, and not every caller of this emission holds
+        # a transaction, so the mediator does not always order it against them (cross_object_lock_gaps, 0.2.8231).
         with self._lock:
             for contract in self._contracts.values():
                 detail_map = contract._get_index_detail_map(self)
@@ -66272,12 +66283,12 @@ class ConduitWard(Cleanable):
         Threading:
             Walks this ward's contract registry under the ward lock, the lock link
             (`_create_new_contract`) and sever (`_remove_contract`) write it under.
-            The caller runs this after its transaction has ended (notch, index moves,
-            bind_inactive) or with none (`Conduit.cleanup_spell`), so the mediator
-            does not order it against a link or sever; the ward lock does. Inside it
-            the walk takes peer Book and contract locks in the order sever already
-            takes (ward -> contract -> Book); contract records, when any, are
-            emitted after the lock is released. (cross_object_lock_gaps, 0.2.8231)
+            Both callers, `Spellbook.bind_inactive` and `Conduit.add_to_spell_index`,
+            run this inside their transaction, so the mediator orders it against a link
+            change, which waits for it (GitHub #623). Inside it the walk takes peer
+            Book and contract locks in the order sever already takes (ward -> contract
+            -> Book); contract records, when any, are emitted after the lock is
+            released. (cross_object_lock_gaps, 0.2.8231)
         """
         self.check_cleaned()
         member_spell = self._conduit._spellbook._get_owned_spell(member_id)
@@ -66343,16 +66354,17 @@ class ConduitWard(Cleanable):
         Threading:
             Walks this ward's contract registry under the ward lock, the lock link
             (`_create_new_contract`) and sever (`_remove_contract`) write it under.
-            The caller runs this after its transaction has ended (notch, index moves,
-            bind_inactive) or with none (`Conduit.cleanup_spell`), so the mediator
-            does not order it against a link or sever; the ward lock does. Inside it
-            the walk takes peer Book and contract locks in the order sever already
-            takes (ward -> contract -> Book); contract records, when any, are
-            emitted after the lock is released. (cross_object_lock_gaps, 0.2.8231)
+            `Conduit.add_to_spell_index` runs this inside its transaction (GitHub #623);
+            `Conduit.remove_from_spell_index` runs it after its own, so there the
+            mediator does not order it against a link or sever, and the ward lock does.
+            Inside it the walk takes peer
+            Book and contract locks in the order sever already takes (ward -> contract
+            -> Book); contract records, when any, are emitted after the lock is
+            released. (cross_object_lock_gaps, 0.2.8231)
         """
         self.check_cleaned()
-        # Under this ward's lock: link and sever write _contracts under it, and this emission runs outside any
-        # transaction window, so the mediator does not order it against them (cross_object_lock_gaps, 0.2.8231).
+        # Under this ward's lock: link and sever write _contracts under it, and not every caller of this emission holds
+        # a transaction, so the mediator does not always order it against them (cross_object_lock_gaps, 0.2.8231).
         with self._lock:
             for contract in self._contracts.values():
                 index_detail = contract._get_index_detail_map(self).get(index_id)
@@ -158432,7 +158444,7 @@ END FILE: src/melder/aether/spellbook/spellbinder.py
 ================================================================================
 ================================================================================
 BEGIN FILE: src/melder/aether/spellbook/spellbook.py
-CONTENT SHA256: 51828b2f52aa2812140e8965543818664f09de480ac1b0452148bd9814c8db22
+CONTENT SHA256: b502a4b8a10363544f73ed37deb7d965c1b2ffc7667c4ff1ed02b241ed69c033
 SOURCE ENCODING: utf-8
 ================================================================================
 import threading
@@ -166616,9 +166628,12 @@ class Spellbook(Cleanable):
               not refused as a collision.
             - Performs no active-map registration and claims no binding
               signature; the spell stays inactive until notched.
-            - After its transaction, borrowers that follow the target index are told
-              of the new version, a parked copy per borrower, when the lender hands
-              it over (`ConduitWard._emit_index_member_added`, #572, D90).
+            - Inside its transaction, once the version is registered, borrowers that
+              follow the target index are told of it, a parked copy per borrower,
+              when the lender hands it over (`ConduitWard._emit_index_member_added`,
+              #572, D90). A borrower's link change waits for that: until GitHub #623
+              the hand-over came after the transaction, and an unlink in between found
+              a loan with no copy and left the copy behind.
             - Resolves disposal metadata once using the same ordered group
               composition as active bind; staging does not change the index's selection.
             - Runs this Book's captured bind callbacks: pre on the input,
@@ -166709,6 +166724,10 @@ class Spellbook(Cleanable):
                 all the same, and the message says so and what to do (0.2.8367,
                 GitHub #402). Inside an outer bind window, this comes at that
                 window's exit.
+            RuntimeError:
+                When a conduit that borrows all from this one couldn't be given
+                the version. The version stays bound, and the transaction ends
+                as it would have.
         """
         self.check_cleaned()
         self._refuse_unbindable_target(spell, "bind_inactive")
@@ -166883,19 +166902,30 @@ class Spellbook(Cleanable):
                     self._release_claim_not_yet_owned(new_spell.spell_id)
                 self._logger.error(f"Error while binding spell: {e}", "bind", exc_info=True)
                 raise
-        # Borrowers of the index are told of the new version from here, so the Book's own call reaches them as the
-        # Conduit's does (#572). A Book without a Conduit has no borrowers.
-        if block_index:
-            # The whole index is blocked from now, its older versions too: loans of them are held back (#569).
-            spell_index._lending_rule = LendingRule.blocked
-            self._record_lending_rules([new_spell], whole_index=True)
-        if self._conjured and self._conduit is not None:
-            ward = self._get_required_conduit_surface()._conduit_ward
+            # Borrowers of the index are told of the new version from here, so the Book's own call reaches them as the
+            # Conduit's does (#572). A Book without a Conduit has no borrowers. Inside the transaction, so that a
+            # borrower's unlink, which claims this conduit, waits until every borrower that gets the version has its
+            # copy (#623).
+            refused: Optional[RuntimeError] = None
             if block_index:
-                ward._apply_lending([
-                    member for member in map(self._get_owned_spell, spell_index.spells_in_index()) if member is not None
-                ])
-            ward._emit_index_member_added(spell_index, staged_id)
+                # The whole index is blocked from now, its older versions too: loans of them are held back (#569).
+                spell_index._lending_rule = LendingRule.blocked
+                self._record_lending_rules([new_spell], whole_index=True)
+            if self._conjured and self._conduit is not None:
+                ward = self._get_required_conduit_surface()._conduit_ward
+                if block_index:
+                    ward._apply_lending([
+                        member for member in map(self._get_owned_spell, spell_index.spells_in_index())
+                        if member is not None
+                    ])
+                try:
+                    ward._emit_index_member_added(spell_index, staged_id)
+                except RuntimeError as error:
+                    # A borrower couldn't be given it. The version is bound either way, so the transaction ends as a
+                    # bind that stood, and the error goes on after it.
+                    refused = error
+        if refused is not None:
+            raise refused
         return staged_id
 
     def _record_research_world_entry(self, spell: Spell, *, staged: bool) -> None:
