@@ -2,13 +2,13 @@
   "corpora": {
     "other": {
       "bundle": {
-        "bytes": 4128663,
-        "lines": 88676,
+        "bytes": 4130907,
+        "lines": 88716,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "dd0b677d7615e41d47bb9c95e58bd3242d9dba46b29561efa3abd7b972f1531e"
+        "sha256": "7285b5ed70ebda0fe18e8a0b013e00b8951ad090f6ff74d0f4c4a3b9e4d82f1c"
       },
-      "content_bytes": 3879208,
-      "content_lines": 85094,
+      "content_bytes": 3881452,
+      "content_lines": 85134,
       "file_count": 447,
       "files": {
         ".gitattributes": {
@@ -2052,9 +2052,9 @@
           "source_encoding": "utf-8"
         },
         "docs/advanced/clusters.md": {
-          "content_bytes": 4684,
-          "content_lines": 82,
-          "content_sha256": "23706f1b42b89c8ea4e1cc1105ce2142e2fb015d5be9420c7d8038dd2b891549",
+          "content_bytes": 5091,
+          "content_lines": 88,
+          "content_sha256": "34e9294a835e9cc1caec399f39ab0d51dd3d8e486c03fd027304186bec8e27e8",
           "source_encoding": "utf-8"
         },
         "docs/advanced/index.md": {
@@ -2310,9 +2310,9 @@
           "source_encoding": "utf-8"
         },
         "docs/intermediate/permissions.md": {
-          "content_bytes": 4112,
-          "content_lines": 85,
-          "content_sha256": "54d441a856d953b67d7d829baaf465748b5154883eb4c71b77739926141a532b",
+          "content_bytes": 5736,
+          "content_lines": 118,
+          "content_sha256": "863bf38ee0b19c878b3adb5a625f8134b63c5bd3eac0b6b93ca71faf9758e89a",
           "source_encoding": "utf-8"
         },
         "docs/intermediate/registration.md": {
@@ -2370,9 +2370,9 @@
           "source_encoding": "utf-8"
         },
         "docs/reference/troubleshooting.md": {
-          "content_bytes": 4170,
-          "content_lines": 35,
-          "content_sha256": "e6ba1a6671290c89934b4d032b649ae58785138638359110ebe2e6ec5182e5d5",
+          "content_bytes": 4383,
+          "content_lines": 36,
+          "content_sha256": "b88a241dee0a878b8ba57da561ad1d95364207fa2e6d03b3c9f8c177582e9cd4",
           "source_encoding": "utf-8"
         },
         "docs/requirements.txt": {
@@ -2698,9 +2698,9 @@
         "bytes": 75470,
         "lines": 469,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "56037627ac5d11b343ac954a6505bc3d20d3327fcea5f2e83d10cc30731bccd4"
+        "sha256": "085af7498680792f595aaab67dfa2aad93f04f53297329fff94fe35f8ac61886"
       },
-      "source_fingerprint": "3f59f90f812bcf126e54b9f8097ee7cd8d117f2664ebad133c3e67e0a491d6ed"
+      "source_fingerprint": "ecfcb600592d99ba78ccd9312d42eaf0837c11d05c10dbba8d7da3da30a8bd67"
     },
     "src": {
       "bundle": {
@@ -6378,13 +6378,13 @@
     },
     "tests": {
       "bundle": {
-        "bytes": 17441239,
-        "lines": 459908,
+        "bytes": 17442366,
+        "lines": 459928,
         "path": "llm_support/llm_full_tests.txt",
-        "sha256": "3fc12c968f90c8566c23902c60f8bda329146225f3ec496f03089db6fca7638d"
+        "sha256": "2bfdd01a2e8151298965fcbc27ebb8192218cbe03f58866a48fddaa07714e39b"
       },
-      "content_bytes": 16588161,
-      "content_lines": 448734,
+      "content_bytes": 16589288,
+      "content_lines": 448754,
       "file_count": 1396,
       "files": {
         "tests/_annotation_audit_support.py": {
@@ -6526,9 +6526,9 @@
           "source_encoding": "utf-8"
         },
         "tests/component/melder/aether/conduit/test_conduit_component_a_borrower_holds_every_part.py": {
-          "content_bytes": 37101,
-          "content_lines": 845,
-          "content_sha256": "cc22285d3d86656e15447389ab97b124acff6f783993ee241f46f28d87f7fa88",
+          "content_bytes": 38228,
+          "content_lines": 865,
+          "content_sha256": "f327afd4af73f50d004ed5180d2511dbb9aba0949627e4606eab502a3c82e03f",
           "source_encoding": "utf-8"
         },
         "tests/component/melder/aether/conduit/test_conduit_component_a_borrower_that_melds_first.py": {
@@ -14768,9 +14768,9 @@
         "bytes": 276184,
         "lines": 1418,
         "path": "llm_support/llm_full_tests_index.md",
-        "sha256": "2c0f6830d74aea0b74fd566fa7760099df2f6d4b218b304ee6295290ebbc8dca"
+        "sha256": "2e2d7bfb62fb59ba957038c57ebcefb4fbfd83f2cefdb5d5b6d6a6282069b4ee"
       },
-      "source_fingerprint": "a7394bae65a9f3f6276f36767f56d7b80bf422fce0ea91f7a31999cab85109b6"
+      "source_fingerprint": "6ef5c3fad1371e883a7a41f3afb687222c06741c35cc4f5092731420ce8c3674"
     }
   },
   "generator_sha256": "d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3",

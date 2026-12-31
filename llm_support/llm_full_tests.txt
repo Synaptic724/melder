@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: a7394bae65a9f3f6276f36767f56d7b80bf422fce0ea91f7a31999cab85109b6
+SOURCE FINGERPRINT: 6ef5c3fad1371e883a7a41f3afb687222c06741c35cc4f5092731420ce8c3674
 FILE COUNT: 1396
 
 ================================================================================
@@ -8197,7 +8197,7 @@ END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_borrowe
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/component/melder/aether/conduit/test_conduit_component_a_borrower_holds_every_part.py
-CONTENT SHA256: cc22285d3d86656e15447389ab97b124acff6f783993ee241f46f28d87f7fa88
+CONTENT SHA256: f327afd4af73f50d004ed5180d2511dbb9aba0949627e4606eab502a3c82e03f
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -9045,6 +9045,26 @@ def test_602_a_deferred_compile_builds_with_a_part_passed_by_name() -> None:
     mine = Part()
 
     assert borrower.meld(NeedsPart, override={"part": mine}).part is mine
+
+
+def test_602_a_borrowed_class_that_owes_its_own_plan_builds_with_what_is_passed() -> None:
+    """A class the lender compiled only inside another plan compiles at the borrower's meld, with the part passed."""
+    book = _book("holds-own-plan")
+    book.bind(spell=Leaf, existence=Existence.many, permissions="create")
+    middle_id = book.bind(spell=Middle, existence=Existence.many, permissions="create")
+    top_id = book.bind(spell=Top, existence=Existence.many, permissions="create")
+    lender = book.conjure(dynamic=True, name="holds-own-plan-lender")
+    borrower = Spellbook(aetheric_frame="holds-own-plan").conjure(dynamic=True, name="holds-own-plan-borrower")
+    lender.link(borrower)
+    borrower.add_spell_to_contract(spell_id=middle_id, conduit=lender, link_dependencies=False)
+    book.find_spell_by_spell_id(top_id).invalidate_spell()
+    book.find_spell_by_spell_id(middle_id).invalidate_spell()
+    lender.meld(Top)
+    mine = Leaf()
+
+    assert borrower.meld(Middle, override={"leaf": mine}).leaf is mine
+    with pytest.raises(SpellbookValidationError, match="not visible"):
+        borrower.meld(Middle)
 ================================================================================
 END FILE: tests/component/melder/aether/conduit/test_conduit_component_a_borrower_holds_every_part.py
 ================================================================================

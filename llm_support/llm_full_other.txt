@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 3f59f90f812bcf126e54b9f8097ee7cd8d117f2664ebad133c3e67e0a491d6ed
+SOURCE FINGERPRINT: ecfcb600592d99ba78ccd9312d42eaf0837c11d05c10dbba8d7da3da30a8bd67
 FILE COUNT: 447
 
 ================================================================================
@@ -72301,7 +72301,7 @@ END FILE: docs/advanced/checkpoints.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/advanced/clusters.md
-CONTENT SHA256: 23706f1b42b89c8ea4e1cc1105ce2142e2fb015d5be9420c7d8038dd2b891549
+CONTENT SHA256: 34e9294a835e9cc1caec399f39ab0d51dd3d8e486c03fd027304186bec8e27e8
 SOURCE ENCODING: utf-8
 ================================================================================
 # Share one instance across a cluster
@@ -72323,6 +72323,11 @@ Leader election matters: the shared creations store belongs to the cluster, and 
 served only while a leader is elected. Membership alone does not serve it. A leader
 change keeps the shared object, and deleting the cluster disposes it. Links matter
 too: the sharing contracts use the relationship between the conduits.
+
+A cluster lends each spell with the parts it's built with. Told to share without them, with
+`set_auto_link_dependencies(False)`, it gives a member the class alone, and the member's meld is
+refused until it holds the parts. See
+[a borrow brings the parts](../intermediate/permissions.md#a-borrow-brings-the-parts).
 
 The final assertion checks that both members resolve the **same bus object**.
 Use that identity check when adapting the pattern, not merely the membership list.
@@ -72363,10 +72368,11 @@ another cluster with a leader.
 
 ## Leave a cluster, or delete it
 
-`remove_conduit_from_cluster` takes one conduit out, and `delete_cluster` ends the
-cluster for all of them. Either way, whoever goes gives back everything that the
-cluster has lent it: the shared spells, and what they need. After that, a meld of one
-of them raises `KeyError`.
+`remove_conduit_from_cluster` takes one conduit out, and `delete_cluster` ends the cluster
+for all of them. Either way, whoever goes gives back everything that the cluster has lent
+it: the shared spells, and what they need. After that, a meld of one of them raises
+`KeyError`. A version that the conduit's own index link also covers stays, until the index
+is unlinked.
 
 An object of a conduit's own that was built with a shared one is still handed out,
 and nothing new is built from the shared spell. A class that takes it through a
@@ -75771,7 +75777,7 @@ END FILE: docs/intermediate/ownership.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/intermediate/permissions.md
-CONTENT SHA256: 54d441a856d953b67d7d829baaf465748b5154883eb4c71b77739926141a532b
+CONTENT SHA256: 863bf38ee0b19c878b3adb5a625f8134b63c5bd3eac0b6b93ca71faf9758e89a
 SOURCE ENCODING: utf-8
 ================================================================================
 # Link, pull, and choose permissions
@@ -75792,6 +75798,39 @@ Keep these roles visible in your code:
 
 An open link alone does not select the spells to share. The explicit pull is the
 boundary where the request names both its target and permissions.
+
+## A borrow brings the parts
+
+A borrower builds only with what it holds. When you borrow a class, the parts that it's
+built with come along:
+
+```python
+with borrower.transaction("link", conduits=[borrower, owner]):
+    borrower.add_spell_to_contract(spell_id=report_id, conduit=owner)  # and the Database it takes
+report = borrower.meld(Report)
+```
+
+A part that the owner blocks, or that can't be lent, refuses the borrow.
+`link_dependencies` says how the parts come:
+
+| `link_dependencies` | What the borrow does |
+| --- | --- |
+| `None`, the default | Brings the parts you don't hold. One you hold already stays as it is |
+| `True` | The same, and refuses when you hold a part with another permission |
+| `False` | Borrows the class or index alone, so a meld needs its parts borrowed or passed by name |
+
+`add_index_to_contract` takes it too, and brings the parts of the active version only.
+
+While you don't hold a part that a borrowed class would be built with, its meld is refused and
+names the part: one that the owner bound or borrowed after your borrow, an item added to a list
+that the class takes, a provider that the owner holds for a `SpellContract`, or a version that
+the owner notched in. Borrow that part, by its id or its index, or pass the parameter by name
+with `override=`. A borrow by id is that one version; to follow a part's notches, borrow its
+index.
+
+Giving a borrowed class or index back leaves the parts borrowed.
+`remove_root_from_contracts(root_spell_id=...)` gives the class and its parts back together.
+An object that's already there is handed out without building, so none of this stops it.
 
 ## Match access to the operation
 
@@ -76801,7 +76840,7 @@ END FILE: docs/reference/storage.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/reference/troubleshooting.md
-CONTENT SHA256: e6ba1a6671290c89934b4d032b649ae58785138638359110ebe2e6ec5182e5d5
+CONTENT SHA256: b88a241dee0a878b8ba57da561ad1d95364207fa2e6d03b3c9f8c177582e9cd4
 SOURCE ENCODING: utf-8
 ================================================================================
 # Troubleshooting by symptom
@@ -76820,6 +76859,7 @@ surface, and denied operation can mean different things.
 | Configuration edits fail | Defaults/set-once properties and whether conjure froze the object | [Configuration](../intermediate/configuration.md) |
 | A child scope retains memory | The actual owner and whether its cleanup ran | [Scopes that end](../intermediate/scopes.md) |
 | A linked borrower cannot resolve a spell | Both roots exist, the borrower pulled from the actual owner, and permissions fit | [Links and permissions](../intermediate/permissions.md) |
+| A meld of a borrowed class is refused and names a part | The borrower holds that part too | Borrow it, or pass it by name: [a borrow brings the parts](../intermediate/permissions.md#a-borrow-brings-the-parts) |
 | A late-bound constructor still has a descriptor | Complete provider → consumer → link → pull → meld for each edge | [Connected systems](../intermediate/connected-subsystems.md) |
 | A cluster reports no creations store | Linking, membership, and leader election order | [Clusters](../advanced/clusters.md) |
 | An override is refused or affects later calls | Match count/path grammar and the target's lifetime | [Deep overrides](../advanced/overrides.md) |
