@@ -32,9 +32,9 @@ def main() -> None:
     commands = {rift.space.space_kind: set(rift.space.command_system.list_supported_command_methods())
                 for rift in rifts}
 
-    # Authority is by presence: a room simply lacks the commands it may not use.
+    # Each room kind has its own commands: a room simply lacks the ones that are not its kind's.
     assert "meld_existing_spell" in commands["static"]  # reuse what exists...
-    assert not {"meld", "link", "create_lesser_conduit"} & commands["static"]  # ...never create or rewire
+    assert not {"meld", "link", "create_lesser_conduit"} & commands["static"]  # ...nothing that creates or rewires
     assert {"meld", "link", "create_lesser_conduit"} <= commands["capability"]
     # A codegen room writes code instead of melding: validate it, run it, keep it.
     assert {"validate_codegen", "execute_codegen", "materialize_codegen"} <= commands["codegen"]
@@ -92,11 +92,14 @@ def main() -> None:
     reader, worker = open_rift(nexus, "static"), open_rift(nexus, "capability")
     read, work = reader.space.command_system, worker.space.command_system
 
+    # Everything bound on the conduit, built or not.
+    assert len(read.describe_spells_in_conduit(root.id)) == 1
+
     # A command names the conduit by id, and the frame.
     try:
         read.meld_existing_spell(root.id, "Ledger", frame_name="shop")
     except ValueError as error:
-        assert "is not live" in str(error)  # nothing has been built yet, and a static room builds nothing
+        assert "is not live" in str(error)  # nothing has been built yet, and this command builds nothing
     else:
         raise AssertionError("expected a refusal")
     ledger = work.meld(root.id, "Ledger", frame_name="shop")
@@ -243,7 +246,10 @@ if __name__ == "__main__":
 - Calling a command the room lacks raises `AttributeError`; `run_command()` answers `accepted: False` instead.
 - A command on a frame the rift isn't linked to raises `ValueError` ("Projection set for frame ... was not found");
   a conduit id the room may not use raises `ValueError` ("Command access to conduit ... is disabled").
-- `meld_existing_spell` on something not built yet raises `ValueError` ("is not live").
+- `meld_existing_spell` on something not built yet raises `ValueError` ("is not live"); for a `many` spell it
+  raises `RuntimeError`.
+- `describe_spells_in_conduit(conduit_id)` lists every bound spell; `describe_spell_status_by_id` answers for
+  one that is not built.
 - Memory records cover commands that succeed, `describe_command` and `list_supported_command_methods` included;
   a failed or stopped command leaves no record.
 - Unknown hook category or room kind: `ValueError`. Research commands while research is off: `RuntimeError`.

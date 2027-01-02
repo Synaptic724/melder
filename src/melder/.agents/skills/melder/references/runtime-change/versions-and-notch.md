@@ -52,7 +52,7 @@ def main() -> None:
     second = conduit.bind_inactive(spell=PriceV2, spell_index=index, spellframe=Pricing, existence="unique")
     assert index.spells_in_index() == {first, second} and conduit.meld(spellframe=Pricing) is old
 
-    conduit.notch_spell(spell_index=index, spell_id=second)  # switch; the new version is checked here
+    conduit.notch_spell(spell_index=index, spell_id=second)  # switch; the version itself is checked here, not all of it
     assert conduit.meld(spellframe=Pricing).rate == 250
     assert conduit.meld(spell_index_id=index.id).rate == 250  # "whatever is active in this index"
     try:
@@ -193,10 +193,29 @@ class PriceBare:
     """A version bound for another address."""
 
 
+class Till:
+    """Built on the price."""
+
+    def __init__(self, price: Pricing) -> None:
+        """Keep it."""
+        self.price = price
+
+
+class PriceCycle:
+    """Needs the till, which needs the price."""
+
+    rate: int = 0
+
+    def __init__(self, till: Till) -> None:
+        """Keep it."""
+        self.till = till
+
+
 def main() -> None:
     """Notch a broken version, get back, move it out and in, dispose."""
     book = md.Spellbook()
     first = book.bind(spell=PriceV1, spellframe=Pricing, existence="unique")
+    book.bind(spell=Till, existence="many")
     conduit = book.conjure(dynamic=True, name="root")
     active = conduit.get_spell_by_spell_id(first)
     assert active is not None
@@ -210,6 +229,17 @@ def main() -> None:
     assert index.selected_spell_id == broken  # nothing was undone, and its melds raise the same way
     conduit.notch_spell(spell_index=index, spell_id=first)  # the way out
     assert conduit.meld(spellframe=Pricing).rate == 100
+
+    # A cycle through another class passes the notch: only a meld or validate_resolution() finds it.
+    cycle = conduit.bind_inactive(spell=PriceCycle, spell_index=index, spellframe=Pricing,
+                                  existence="unique")
+    conduit.notch_spell(spell_index=index, spell_id=cycle)  # returns
+    try:
+        conduit.meld(spellframe=Pricing)
+        raise AssertionError("expected SpellbookValidationError")
+    except md.SpellbookValidationError:
+        conduit.notch_spell(spell_index=index, spell_id=first)
+    conduit.cleanup_spell(spell_id=cycle)
 
     try:
         conduit.bind_inactive(spell=PriceBare, spell_index=index, existence="unique")  # no spellframe
@@ -260,6 +290,8 @@ if __name__ == "__main__":
   this Spellbook does not own, or one of another index. `TypeError`: a wrong argument type.
 - `md.SpellIdCollisionError`: this code is already registered; `error.spell_id` names it.
 - `md.SpellbookValidationError`: the notched version fails its check. It is active and broken: notch back.
+- A notch does not prove that the version can be built: a cycle through another class, something unbound or a
+  constructor that raises shows at its first meld. Meld it before you call it good, and notch back if it fails.
 
 ## Next
 

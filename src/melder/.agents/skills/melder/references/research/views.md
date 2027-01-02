@@ -243,6 +243,8 @@ if __name__ == "__main__":
 - `RuntimeError` from `conjure` on a recorded dynamic frame: binds ran before the `SpellbookConfiguration` you
   passed was finalized. Finalize it before the first bind.
 - `RuntimeError`: the Crystallizer is not recording. `KeyError`: no record of that id.
+- Reach follows imports, not wiring: a class that gets a spell through a `Protocol` and never imports its
+  module is not listed. The answer is spell ids, the changed spell's own versions included.
 - A preview's text diff needs recorded source (`with_retain_user_sources(True)`, or synthetic modules); without
   it the row says `text_unavailable`.
 

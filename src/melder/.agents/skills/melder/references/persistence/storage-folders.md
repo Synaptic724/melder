@@ -60,6 +60,8 @@ Without a home the system's usual folders are used:
 | macOS | `~/Library/Caches/melder` | `~/Library/Application Support/melder` |
 | Windows | `%LOCALAPPDATA%\melder\Cache` | `%LOCALAPPDATA%\melder\Data` |
 
+- `md.Aether().configure(builder...build())`, `activate(configuration.activate())` and a configuration from
+  `md.Aether().create_configuration()` all name the same home: use any, before the first Spellbook.
 - `MELDER_HOME=/abs/path` does the same without code. `with_melder_home()` wins over it; an empty value is unset.
 - What `import melder` itself writes follows `MELDER_HOME` only: a program's home comes too late for it.
 

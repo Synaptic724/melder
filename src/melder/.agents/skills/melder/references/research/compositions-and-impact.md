@@ -262,6 +262,8 @@ if __name__ == "__main__":
 - `RuntimeError`: the same roster again, a recompose that changes nothing, custody reads without the Crystallizer.
 - `set_active_campaign` stamps dynamic binds, notches and the root's group verbs; an explicit `campaign=` wins.
 - Footprints list members without recorded custody under `unknown_custody_members`.
+- Reach follows imports, not Melder's wiring: a class that gets a spell through a `Protocol` and never imports
+  its module is not listed.
 
 ## Next
 

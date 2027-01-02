@@ -277,6 +277,9 @@ if __name__ == "__main__":
 - `KeyError`: an unknown formation, graft, checkpoint, index or conduit id (a static conduit is not recorded).
 - `ValueError`: both scopes or neither, a name that is not filesystem-safe, a graft whose selected version can't be
   bound, or `analyze_impact` given both a spell and a module.
+- A conduit formation carries the conduit and its Spellbook, not the frame's settings, brakes included: save
+  with `frame_name=` to keep them. Loaded alone, the frame is made dynamic and the report says so with a
+  `frame` shortfall. Another program can load a formation.
 - `md.SpellIdCollisionError`: a graft member is still registered elsewhere in the process.
 - `RuntimeError`: the Crystallizer is not activated, or a storage handler is missing.
 

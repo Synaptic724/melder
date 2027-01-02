@@ -244,6 +244,8 @@ if __name__ == "__main__":
 - Your code files stay the source of truth. Keep the names: a renamed or removed class stops the boot until you
   define it again or boot under a new profile.
 - The newest checkpoint of a profile wins, whoever saved it. Give each program its own `with_profile` name.
+- A program is known by its file name (`shop` for `shop.py`, in any folder; a package started with `-m` by
+  its folder's name). `report["restore_report"]` is what `load_checkpoint` returns.
 
 ## Rules and errors
 
