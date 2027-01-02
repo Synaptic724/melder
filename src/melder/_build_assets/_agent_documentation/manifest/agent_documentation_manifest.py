@@ -19,14 +19,14 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8433"
-SOURCE_SHA256 = "8319879453a14f3204efcf9ae5da7656e5025d96c4330a8b379f183c702246ef"
+BUILT_FOR_VERSION = "0.2.8434"
+SOURCE_SHA256 = "967b46283b814f2196bd6148525baea5ce3773a8c9dadfed96e430b6f25fa18d"
 MARKED_COUNT = 501
 EXEMPT_COUNT = 142
 PENDING_COUNT = 23
 
 AGENT_METADATA = {
-    ('melder.__skills__', 'PackagedSkills'): ('public', 'Read the agent skills that ship with the installed Melder.'),
+    ('melder.__skills__', 'PackagedSkills'): ('public', 'Start reading the agent skill that ships with the installed Melder.'),
     ('melder.aether.aether', 'Aether'): ('public', 'access: public. The global singleton root. `Aether()` returns the process-wide instance and boots the hidden substrate (utility system, Crystallizer, Nexus, LoadGate). Creates ZERO frames - the first Spellbook births the frame it names. Use create_configuration()/configure()/activate() for root logger policy, attach_logger(...) to install one directly.'),
     ('melder.aether.aether_configuration', 'AetherConfiguration'): ('public', 'access: public. Root logger-activation policy for AetherUtilitySystem, and with_melder_home(path), where Melder stores everything. Mutable until frozen; activation implies validation. Automatic channel logging is OFF by default. Obtain via Aether.create_configuration().'),
     ('melder.aether.aether_configuration_builder', 'AetherConfigurationBuilder'): ('public', 'access: public. Fluent one-shot builder for AetherConfiguration. Assemble, then build()/finalize()/activate() - ownership transfers on that call and the builder is spent. Obtain via Aether.create_configuration_builder().'),

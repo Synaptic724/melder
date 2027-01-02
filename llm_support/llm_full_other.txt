@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 62c286b7a46f9ddd891a5fc7198323befd40acf78c90fad9855ace0db647a568
+SOURCE FINGERPRINT: 3437168f7cd9a4c25b520156b31e2deacb036e7c66bdf048391aa07e1d8e5d3a
 FILE COUNT: 449
 
 ================================================================================
@@ -6556,7 +6556,7 @@ END FILE: .github/scripts/testpypi_provenance.py
 ================================================================================
 ================================================================================
 BEGIN FILE: .github/scripts/verify_distributions.py
-CONTENT SHA256: d41cb42386f716e33b0b4c52ea1e7c75d35215fc983bd8ac1d04488833c64983
+CONTENT SHA256: 2d7f61b9056aa9ff97812fca7d29f252aa982657a30b87af8f11aaa114917cfe
 SOURCE ENCODING: utf-8
 ================================================================================
 """Verify wheel/sdist boundaries and version identity without importing Melder."""
@@ -6577,6 +6577,7 @@ class DistributionPolicy:
 
     REQUIRED: frozenset[str] = frozenset({
         "melder/py.typed",
+        "melder/.agents/AGENTS.md",
         "melder/.agents/skills/melder/SKILL.md",
         "melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py",
         "melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py",
@@ -82847,7 +82848,7 @@ END FILE: pages/assets/fonts/LICENSE-roboto-slab.txt
 ================================================================================
 ================================================================================
 BEGIN FILE: pyproject.toml
-CONTENT SHA256: 876cf41fceb69817874ea8939a0ee231e3dd4c2cd8c04e9f241542c893e81ada
+CONTENT SHA256: 64546c66da44e55bafa06dc64418114501fd471adda40c9b26b0aea2a9fcbcc0
 SOURCE ENCODING: utf-8
 ================================================================================
 [build-system]
@@ -83006,10 +83007,12 @@ version = { attr = "melder.__version__.__version__" }
 # by whatever Python the wheel lands on. `_asset_cache` rebuilds it per
 # interpreter on first import, and degrades to the manifest when the install
 # directory is read-only.
-# The skill that melder.__skills__ hands out ships with the package: its first page and the pages in folders
-# by subsystem.
+# The skill that melder.__skills__ points at ships with the package: AGENTS.md, the skill's first page and its
+# pages in folders by subsystem.
 [tool.setuptools.package-data]
-melder = ["py.typed", ".agents/skills/*/SKILL.md", ".agents/skills/*/references/*/*.md"]
+melder = [
+    "py.typed", ".agents/AGENTS.md", ".agents/skills/*/SKILL.md", ".agents/skills/*/references/*/*.md",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -85770,10 +85773,10 @@ END FILE: release_docs/0.2.8430.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: f52af7c9bfcad6077f1b5030764fa72f432ce24ea17c5082f8a61e7300ce8321
+CONTENT SHA256: 7210e8cd3b6a87ea71323ee44ab4e01431de775eae10909c24ed4dd9663d26ad
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8433
+# Melder 0.2.8434
 
 **Unreleased**
 
@@ -85789,12 +85792,12 @@ issue #627).
 ## A skill for agents ships with the package
 
 The installed package now carries a skill, in the open Agent Skills format, that teaches an agent to use Melder.
-`print(melder.__skills__)` lists its pages and `melder.__skills__["melder"]` is the first one; `melder.__skills__.path`
-is the folder, `melder/.agents/skills`.
+`print(melder.__skills__)` shows the package's `AGENTS.md` and where the skills folder is; `melder.__skills__.path` is
+that folder, `melder/.agents/skills`, and the skill's first page is `melder/SKILL.md` in it.
 
 ## Packaging and documentation
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8433.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8434.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================
