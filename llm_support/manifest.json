@@ -2,13 +2,13 @@
   "corpora": {
     "other": {
       "bundle": {
-        "bytes": 3999945,
-        "lines": 86885,
+        "bytes": 4000080,
+        "lines": 86888,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "fcf650a819f9b75aeb8f9f429d67d436a1498547dfd9f25e50e6dafbd75a0e31"
+        "sha256": "0ea8c497a08173421b751809d5d277895237ec8ab0ec91ab793a84206662fc3b"
       },
-      "content_bytes": 3749398,
-      "content_lines": 83287,
+      "content_bytes": 3749533,
+      "content_lines": 83290,
       "file_count": 449,
       "files": {
         ".gitattributes": {
@@ -282,9 +282,9 @@
           "source_encoding": "utf-8"
         },
         ".github/scripts/verify_distributions.py": {
-          "content_bytes": 10104,
-          "content_lines": 200,
-          "content_sha256": "d41cb42386f716e33b0b4c52ea1e7c75d35215fc983bd8ac1d04488833c64983",
+          "content_bytes": 10140,
+          "content_lines": 201,
+          "content_sha256": "2d7f61b9056aa9ff97812fca7d29f252aa982657a30b87af8f11aaa114917cfe",
           "source_encoding": "utf-8"
         },
         ".github/workflows/build-distributions.yml": {
@@ -2646,9 +2646,9 @@
           "source_encoding": "utf-8"
         },
         "pyproject.toml": {
-          "content_bytes": 8261,
-          "content_lines": 252,
-          "content_sha256": "876cf41fceb69817874ea8939a0ee231e3dd4c2cd8c04e9f241542c893e81ada",
+          "content_bytes": 8308,
+          "content_lines": 254,
+          "content_sha256": "64546c66da44e55bafa06dc64418114501fd471adda40c9b26b0aea2a9fcbcc0",
           "source_encoding": "utf-8"
         },
         "release_docs/0.2.8300.md": {
@@ -2676,9 +2676,9 @@
           "source_encoding": "utf-8"
         },
         "release_docs/next_version_release.md": {
-          "content_bytes": 1116,
+          "content_bytes": 1168,
           "content_lines": 22,
-          "content_sha256": "f52af7c9bfcad6077f1b5030764fa72f432ce24ea17c5082f8a61e7300ce8321",
+          "content_sha256": "7210e8cd3b6a87ea71323ee44ab4e01431de775eae10909c24ed4dd9663d26ad",
           "source_encoding": "utf-8"
         },
         "requirements.txt": {
@@ -2710,19 +2710,19 @@
         "bytes": 75784,
         "lines": 471,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "9958e5ae073b6f0c0ed4d414137e22403c6d0b0c79bfd8f260514bd2724269c1"
+        "sha256": "e2ee6fc1f6ec681e51d066a9780f7e64b61eaf9f4ea07b709fb9b256dce97773"
       },
-      "source_fingerprint": "62c286b7a46f9ddd891a5fc7198323befd40acf78c90fad9855ace0db647a568"
+      "source_fingerprint": "3437168f7cd9a4c25b520156b31e2deacb036e7c66bdf048391aa07e1d8e5d3a"
     },
     "src": {
       "bundle": {
-        "bytes": 13555800,
-        "lines": 327974,
+        "bytes": 13553870,
+        "lines": 327918,
         "path": "llm_support/llm_full_src.txt",
-        "sha256": "bd2a6a90d186586d79b3ff38737aefacfcd1135c22b6ecd34f7584000275daad"
+        "sha256": "6aaca63b16b062f27c647e4fe8563ce1e52e33953a820c6e378507ba17f964ce"
       },
-      "content_bytes": 13185096,
-      "content_lines": 323064,
+      "content_bytes": 13183166,
+      "content_lines": 323008,
       "file_count": 613,
       "files": {
         "src/melder/__architecture__.py": {
@@ -2762,9 +2762,9 @@
           "source_encoding": "utf-8"
         },
         "src/melder/__init__.py": {
-          "content_bytes": 11314,
+          "content_bytes": 11312,
           "content_lines": 289,
-          "content_sha256": "831f9e1bb1252353fc6635df17c77cd144f5dacf8a9df8809bd057444c9a2d2f",
+          "content_sha256": "d9752664b7872b3b2a78828965dff091a29aa5baa9b04771294198c21860a260",
           "source_encoding": "utf-8"
         },
         "src/melder/__license__.py": {
@@ -2774,15 +2774,15 @@
           "source_encoding": "utf-8"
         },
         "src/melder/__skills__.py": {
-          "content_bytes": 4786,
-          "content_lines": 133,
-          "content_sha256": "718340ee3274ac1c26d5c2bc9757a0427a9a9526281f0931e48e612579f8d441",
+          "content_bytes": 2858,
+          "content_lines": 77,
+          "content_sha256": "905695ec76814845d20eee47404e1bd76e66c84546ecfbd6e039d6d026b838b3",
           "source_encoding": "utf-8"
         },
         "src/melder/__version__.py": {
           "content_bytes": 316,
           "content_lines": 12,
-          "content_sha256": "4d619b29c54359073b205e9e418de413f4e105a0885d43a069c68cce2ac4b5d5",
+          "content_sha256": "43f696a09b7468dd9d013458586604e1aeb7049cffbbdb219fcfc1fefed0aacc",
           "source_encoding": "utf-8"
         },
         "src/melder/_build_assets/_agent_documentation/_builder.py": {
@@ -6405,22 +6405,22 @@
         }
       },
       "index": {
-        "bytes": 119915,
+        "bytes": 119911,
         "lines": 635,
         "path": "llm_support/llm_full_src_index.md",
-        "sha256": "cf8bbbf49327d7e49a1e1c8b9ffa3545890775b590d0e7b5dc3824651eed15d5"
+        "sha256": "89570dbe00377e5b1b08674ae8b7326e5b59e50e5424cd2b3a6ddea358bc660b"
       },
-      "source_fingerprint": "fdaff71b9816ac89117036ce3f9d0e690a0c4721d9744cc975a24801def3c4ad"
+      "source_fingerprint": "4e6ca768ab54e4f7457fd466d2ee942e5886e76bf3b846c145b7b70b2c461f33"
     },
     "tests": {
       "bundle": {
-        "bytes": 17835091,
-        "lines": 469544,
+        "bytes": 17833939,
+        "lines": 469515,
         "path": "llm_support/llm_full_tests.txt",
-        "sha256": "a9fbdc178ac40a8013002f74d99f9abcbd122c6a84c0bc614921b9c9365bee25"
+        "sha256": "b1d8cdae1efa36ce30b19bdb3b373824e1ee0f5896540069086e4646c6883e90"
       },
-      "content_bytes": 16956829,
-      "content_lines": 458042,
+      "content_bytes": 16955677,
+      "content_lines": 458013,
       "file_count": 1437,
       "files": {
         "tests/_annotation_audit_support.py": {
@@ -10966,9 +10966,9 @@
           "source_encoding": "utf-8"
         },
         "tests/integration/melder/test_agent_skill_pages_run.py": {
-          "content_bytes": 1599,
-          "content_lines": 49,
-          "content_sha256": "0431a24a453a06e3ed05a2a40fea6bee13edd94eb882b7f3cb954fbf818ae38a",
+          "content_bytes": 1733,
+          "content_lines": 51,
+          "content_sha256": "8ba8a33074415ccf0d9eb9386e7bc495fa820c3fc7df61517998b1e84f4348cd",
           "source_encoding": "utf-8"
         },
         "tests/mocks/SKILLS.MD": {
@@ -14572,9 +14572,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/test_agent_skills.py": {
-          "content_bytes": 4973,
-          "content_lines": 131,
-          "content_sha256": "2f4e2b44966888f1d80e93cb553204368e77a3d0d3bd173fb0fadeabc490a363",
+          "content_bytes": 3687,
+          "content_lines": 100,
+          "content_sha256": "ba71dbf185bcf2c5a2bcd810c16f12b1bb8e033de726cc8a656ac7a7fadb9f2a",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/test_annotation_integrity.py": {
@@ -15050,9 +15050,9 @@
         "bytes": 284389,
         "lines": 1459,
         "path": "llm_support/llm_full_tests_index.md",
-        "sha256": "680b252c86968751dc0fa09f297e481bada539733c9c023ec1468c394393b2b4"
+        "sha256": "f82883a12741e900f41d4e96694ee0332ecc657171418569d07454b969260c22"
       },
-      "source_fingerprint": "0fe3071d2c72b810cae0e14441e8b7984c851be51c63f800241d585041033071"
+      "source_fingerprint": "03aa6ca7e5767362b92cf1eaaa8b4131da83dd6a72452d43013ceb072c9867f7"
     }
   },
   "generator_sha256": "d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3",

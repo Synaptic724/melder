@@ -16,6 +16,7 @@ class DistributionPolicy:
 
     REQUIRED: frozenset[str] = frozenset({
         "melder/py.typed",
+        "melder/.agents/AGENTS.md",
         "melder/.agents/skills/melder/SKILL.md",
         "melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py",
         "melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py",

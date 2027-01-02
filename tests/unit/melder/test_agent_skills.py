@@ -1,5 +1,5 @@
 """
-The agent skill that ships with the package: `md.__skills__`, its pages, and that the build takes all of them.
+The agent skill that ships with the package: `md.__skills__`, the pages, and that the build takes all of them.
 """
 
 import re
@@ -18,80 +18,50 @@ REPOSITORY = Path(__file__).resolve().parents[3]
 @pytest.fixture()
 def folder(tmp_path: Path) -> Path:
     """
-    A skills folder with two skills, one of them with pages in two subsystem folders.
+    A skills folder with one skill, and an `AGENTS.md` beside it, as the package has them.
 
     Args:
         tmp_path: Pytest's scratch folder.
 
     Returns:
-        Path: The folder.
+        Path: The skills folder.
     """
-    first = tmp_path / "alpha"
-    (first / "references" / "start").mkdir(parents=True)
-    (first / "references" / "sharing").mkdir(parents=True)
-    (first / "SKILL.md").write_text("---\nname: alpha\ndescription: The first one.\n---\n# Alpha\n", encoding="utf-8")
-    (first / "references" / "start" / "rules.md").write_text("# Rules\n", encoding="utf-8")
-    (first / "references" / "sharing" / "linking.md").write_text("# Linking ü\n", encoding="utf-8")
-    second = tmp_path / "beta"
-    second.mkdir()
-    (second / "SKILL.md").write_text("# Beta, without a description\n", encoding="utf-8")
-    (tmp_path / "not-a-skill").mkdir()
-    (tmp_path / "not-a-skill" / "notes.md").write_text("# Notes\n", encoding="utf-8")
-    return tmp_path
+    (tmp_path / "AGENTS.md").write_text("# Guide ü\nStart in skills/alpha.\n\n", encoding="utf-8")
+    skill = tmp_path / "skills" / "alpha"
+    skill.mkdir(parents=True)
+    (skill / "SKILL.md").write_text("# Alpha\n", encoding="utf-8")
+    return tmp_path / "skills"
 
 
-def test_iterating_gives_each_skill_followed_by_its_pages(folder: Path) -> None:
-    """Skills come in name order, each followed by its other pages; a folder without SKILL.md isn't a skill."""
-    assert list(PackagedSkills(folder)) == [
-        "alpha",
-        "alpha/references/sharing/linking.md",
-        "alpha/references/start/rules.md",
-        "beta",
-    ]
+def test_printing_shows_the_guide_and_then_the_folder(folder: Path) -> None:
+    """Printing gives the AGENTS.md beside the folder, without its trailing blank lines, then the folder."""
+    assert str(PackagedSkills(folder)) == f"# Guide ü\nStart in skills/alpha.\n\nSkills folder: {folder}"
 
 
-def test_a_skill_and_a_page_are_read_by_name(folder: Path) -> None:
-    """A skill's name reads its SKILL.md; a page's name reads that page, as UTF-8."""
+def test_the_path_is_the_folder(folder: Path) -> None:
+    """The folder is kept as given, so a page reads from it."""
     skills = PackagedSkills(folder)
 
-    assert skills["alpha"].endswith("# Alpha\n")
-    assert skills["alpha/references/sharing/linking.md"] == "# Linking ü\n"
+    assert skills.path == folder
+    assert (skills.path / "alpha" / "SKILL.md").read_text(encoding="utf-8") == "# Alpha\n"
 
 
-@pytest.mark.parametrize("name", ["gamma", "alpha/SKILL.md", "not-a-skill", "../alpha", "alpha/references"])
-def test_any_other_name_is_a_key_error_that_lists_the_names(folder: Path, name: str) -> None:
-    """Nothing but the listed names can be read, and the error says what there is."""
-    skills = PackagedSkills(folder)
+def test_a_missing_guide_is_an_error(tmp_path: Path) -> None:
+    """A folder with no AGENTS.md beside it can be made, and says what is missing when printed."""
+    skills = PackagedSkills(tmp_path / "skills")
 
-    with pytest.raises(KeyError, match="alpha/references/start/rules.md"):
-        skills[name]
-
-
-def test_printing_lists_each_skill_with_its_description_and_its_pages(folder: Path) -> None:
-    """The listing shows a skill's description when it has one, and its pages indented under it."""
-    assert repr(PackagedSkills(folder)) == (
-        "alpha: The first one.\n"
-        "  alpha/references/sharing/linking.md\n"
-        "  alpha/references/start/rules.md\n"
-        "beta"
-    )
+    with pytest.raises(FileNotFoundError, match="AGENTS.md"):
+        repr(skills)
 
 
-def test_a_folder_with_no_skill_lists_nothing(tmp_path: Path) -> None:
-    """An empty folder has no names, and reading one says so."""
-    skills = PackagedSkills(tmp_path)
+def test_melder_carries_its_guide_and_skill() -> None:
+    """`md.__skills__` prints the package's AGENTS.md with its folder, and the skill is in the folder."""
+    first = md.__skills__.path / "melder" / "SKILL.md"
 
-    assert list(skills) == []
-    with pytest.raises(KeyError, match="There are: ."):
-        skills["melder"]
-
-
-def test_melder_carries_its_skill() -> None:
-    """The package's own skill is there, named, described and readable through `md.__skills__`."""
-    assert "melder" in list(md.__skills__)
-    assert md.__skills__["melder"].startswith("---\nname: melder\n")
-    assert md.__skills__.path.is_dir()
-    assert repr(md.__skills__).startswith("melder: Use the Melder Python package")
+    assert first.read_text(encoding="utf-8").startswith("---\nname: melder\n")
+    assert str(md.__skills__).startswith("# Melder for agents\n")
+    assert "skills/melder/SKILL.md" in str(md.__skills__)
+    assert str(md.__skills__).endswith(f"Skills folder: {md.__skills__.path}")
 
 
 def _links(page: str) -> List[str]:
@@ -111,10 +81,9 @@ def _links(page: str) -> List[str]:
 def test_every_relative_link_in_a_page_points_at_a_file() -> None:
     """A page never sends a reader to a page that isn't there."""
     broken = []
-    for name in md.__skills__:
-        page = md.__skills__.path / name
-        file = page / "SKILL.md" if page.is_dir() else page
-        broken += [f"{name}: {link}" for link in _links(md.__skills__[name]) if not (file.parent / link).is_file()]
+    for file in sorted(md.__skills__.path.parent.rglob("*.md")):
+        links = _links(file.read_text(encoding="utf-8"))
+        broken += [f"{file.name}: {link}" for link in links if not (file.parent / link).is_file()]
 
     assert broken == []
 

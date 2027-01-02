@@ -1,4 +1,4 @@
-# Melder 0.2.8433
+# Melder 0.2.8434
 
 **Unreleased**
 
@@ -14,9 +14,9 @@ issue #627).
 ## A skill for agents ships with the package
 
 The installed package now carries a skill, in the open Agent Skills format, that teaches an agent to use Melder.
-`print(melder.__skills__)` lists its pages and `melder.__skills__["melder"]` is the first one; `melder.__skills__.path`
-is the folder, `melder/.agents/skills`.
+`print(melder.__skills__)` shows the package's `AGENTS.md` and where the skills folder is; `melder.__skills__.path` is
+that folder, `melder/.agents/skills`, and the skill's first page is `melder/SKILL.md` in it.
 
 ## Packaging and documentation
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8433.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8434.
