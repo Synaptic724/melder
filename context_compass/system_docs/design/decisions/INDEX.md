@@ -596,6 +596,13 @@ Material that isn't signed off yet goes into both documents, marked as a draft, 
 The owner signs it off afterwards, part by part, and the mark goes. Turned down: keeping drafts only in the design
 patches until they're signed. The price: a reader has to look at the mark to know what counts.
 
+### D103. Room code keeps its room's limits after a load
+
+2027-01-02, #663. For Crystallizer, Nexus.
+
+Code that a room made keeps that room's limits when a saved world is loaded: what the room took away is taken away
+again. Turned down: ending the limits at the save and writing that down. *Not built yet.*
+
 ## Marks and checks
 
 ### D34. A Book has one flag for "a check is owed"

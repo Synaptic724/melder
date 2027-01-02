@@ -7,7 +7,8 @@ the project manager gets each one confirmed by a developer or the architect befo
 **How to read it.** Each bug stands once. **Run** means a script reproduced it; **read** means it follows from the
 code. **Weight** is the architect's rough rating: **High** is a wrong result, lost data, a freeze or a broken signed
 promise in normal use; **Medium** needs an unusual order, setting or threads; **Low** is a leftover or an edge.
-Faults that somebody could use aren't listed here. They're held privately until repaired.
+Faults that somebody could use are in the last section, published before repair on the owner's decision of
+2027-01-02 (Melder opens no network endpoint).
 
 ## Look at these first
 
@@ -18,7 +19,8 @@ Faults that somebody could use aren't listed here. They're held privately until 
 - **B22, B23, B24, M20**: a wrong class or a closed object is handed out, or a fault turns into internal errors.
 - **P24 to P30**: a save or a load can silently lose spells.
 - **M15, A11**: a scope's next user hangs; a failing logger leaves a scope half ended.
-- Two more of the same weight are held privately.
+- **F1, F2**: one request can receive another request's object (confirmed).
+- **F3, F15, F22, F41**: saved data or code in a room can do what it shouldn't.
 
 ## Worlds, the Aether, loggers and settings
 
@@ -292,3 +294,58 @@ Faults that somebody could use aren't listed here. They're held privately until 
 | U6 | A line over the character budget is split, although its description says it comes whole | run | Low |
 | U7 | A nested class can be described with a same-named top-level class's members (internal import only) | run | Low |
 | U8 | Weak list hooks can be lost or run twice; a weak set can hold one object twice; the fast switch's second cleanup raises | run | Low |
+
+## Faults somebody could use
+
+| # | What goes wrong | Known | Weight |
+| --- | --- | --- | --- |
+| F1 | A child scope ended while another thread builds in it: the next user of the pooled child receives that object | run, confirmed | High |
+| F2 | A managed spell space ended from another thread is lent to two requests at once, and one receives the other's object | run, confirmed | High |
+| F3 | A checkpoint from an external store writes, and can delete, files outside the data folder: its names are used as paths | run | High |
+| F4 | Formation names are checked only at save and profile names never; a name with a separator loses the save | run | Medium |
+| F5 | A module made in a room runs with all of Python's built-ins after a save and a load (to keep the limits: D103) | run | High |
+| F6 | A network path spelled `\??\UNC\...` passes the saved-path rule, so a load or a check contacts the share | run | Medium |
+| F7 | Checking a saved record can run code of the program that checks it | run | High |
+| F8 | Adopting a record's recorder settings opens its folders, and lets later checks open them too | run | Medium |
+| F9 | A recorded world setting for the cache folder is applied as it stands | read | Medium |
+| F10 | A world's cache setting with `..` or a leading slash leads outside Melder's cache folder | run | Medium |
+| F11 | With no home folder on Windows, Melder's folders land at the drive root, where other users can create them | run | Medium |
+| F12 | The cache folder is trusted like code: what lies there is loaded, and a damaged file is used | run | Medium |
+| F13 | A package shell's source is built from the module name, unescaped | read | Low |
+| F15 | Under `safe`, `hybrid` and `precision`, room code can import any module | run | High |
+| F16 | Room code gets out of the room's built-ins through frame attributes | run | High |
+| F17 | `match` class patterns read dunder attributes in a room | run | Medium |
+| F18 | `help` in a room imports modules by name and takes over the program's standard input | run | Medium |
+| F19 | Room code reaches the codegen engine, past the command gate, hooks and records | run | High |
+| F20 | Publishing from a room can replace the program's own names, also a module not yet imported (D42) | run | High |
+| F21 | Two rooms publishing one name both report success, and a failed publish can remove the other's parent package | run | Medium |
+| F22 | With imports turned off, an allow of `__import__` opens every import | run | High |
+| F23 | Code in a room can stop later rule changes from reaching that room and the other rooms of its world | run | High |
+| F24 | A rule by class name lets go of a spell after a notch, and an allow by name can open another spell | run | Medium |
+| F25 | A rule written while a draft is committed lands in the installed set unchecked | run | Medium |
+| F26 | A composed profile's view rules go to the world level and drop the draft's own, so a hidden spell shows | run | Medium |
+| F27 | Editing the returned rule set, then refreshing, turned imports on under `safe` | run | Medium |
+| F28 | A room built by hand gets past the creation switch and the creation token | run | Medium |
+| F29 | The denied worlds list doesn't apply to a world Nexus made, and a static room gets its root without linking | run | Medium |
+| F30 | A public call drops a live world's rules and records | run | Medium |
+| F31 | Two rule changes at once reopen a room's door while one is still applying | run, delay injected | Medium |
+| F32 | A room's access rules are in no checkpoint, so a load gives `safe` rules | read | Medium |
+| F33 | A rule change doesn't reach a function kept from an earlier run, and the ban on nested runs covers one name | run | Medium |
+| F34 | `exit()` in a `safe` room closes the program's standard input and raises into it | run | Medium |
+| F35 | A room can change research lanes that hold another world's work | run | High |
+| F36 | A live spell from a room does what the room's commands don't offer | run | Medium |
+| F37 | A spell that a view rule hides is reached, and built, through a shown spell's description | run | High |
+| F38 | A held helper, or an old room on a world made again, keeps showing under the old rules | run | Medium |
+| F39 | Room code can end the room's viewer, and reaches the Rift through it | run | Medium |
+| F40 | The details of an existing object show its `repr`, secrets included, under the default rules | run | Medium |
+| F41 | A view hands out the program's own classes, from which a caller can build objects | run | High |
+| F42 | A reader can clean an object that a view hands out and break a spell that isn't built yet | run | Medium |
+| F43 | A view's research read names worlds that the room isn't linked to | run | Medium |
+| F44 | Hidden and closed conduits are still named in a world's description | run | Low |
+| F45 | A room viewer's description of itself carries Melder's full path on the machine | run | Low |
+| F46 | Rules changed while Nexus is off never reach open rooms, and a rule change reopens a gate closed by hand | run | Medium |
+| F47 | A comparison can call a changed function identical, or a real change a newline difference | run | High |
+| F48 | A source view reads whatever file a module named at bind time, of any kind | run | Medium |
+| F49 | Part reads and synthesis count lines two ways, so text inside a comment can become running code | run | High |
+| F50 | A cluster strip or share that isn't admitted in time is skipped, and the call returns as if done | run | Medium |
+| F51 | What a profile publishes to a room holds live objects of the program, default values of helpers included | run | Medium |
