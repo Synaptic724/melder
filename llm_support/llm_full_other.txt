@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 3437168f7cd9a4c25b520156b31e2deacb036e7c66bdf048391aa07e1d8e5d3a
+SOURCE FINGERPRINT: b8f566977c256f2a74631f1785a12154cc7f8b047bc36d8d17566850c8fc80ad
 FILE COUNT: 449
 
 ================================================================================
@@ -85773,10 +85773,10 @@ END FILE: release_docs/0.2.8430.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 7210e8cd3b6a87ea71323ee44ab4e01431de775eae10909c24ed4dd9663d26ad
+CONTENT SHA256: 4bd040c9d638f1802a592b2217a02c93cd5ea259c9d072a4c638a603b6365a24
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8434
+# Melder 0.2.8435
 
 **Unreleased**
 
@@ -85797,7 +85797,7 @@ that folder, `melder/.agents/skills`, and the skill's first page is `melder/SKIL
 
 ## Packaging and documentation
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8434.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8435.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

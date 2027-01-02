@@ -10,8 +10,8 @@ Line numbers are 1-based and inclusive.
 | bundle | llm_full_tests.txt |
 | schema_version | 1.0.0 |
 | generator_sha256 | d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3 |
-| source_fingerprint | 03aa6ca7e5767362b92cf1eaaa8b4131da83dd6a72452d43013ceb072c9867f7 |
-| bundle_sha256 | b1d8cdae1efa36ce30b19bdb3b373824e1ee0f5896540069086e4646c6883e90 |
+| source_fingerprint | 731ac025c5ddbfce18a508f75b3418073aa1cc9c656ddb1ba04677209b459d2b |
+| bundle_sha256 | cb477e134e9047e18da6fef9d301d0e3fe0d0206422b3e4b871186f1a15220f2 |
 | bundle_line_count | 469515 |
 | bundle_line_ending | lf |
 | files | 1437 |
@@ -1378,7 +1378,7 @@ Line numbers are 1-based and inclusive.
 | 449940-450313 | 449945-450310 | 13372 | utf-8 | aebc6bb6226d2993fa0896f72e7318b04df9c14e2cd21df3950d426ca1a7fe15 | tests/unit/melder/spellbook/test_spellbook_creation_system_parked_versions.py |
 | 450314-452154 | 450319-452151 | 62891 | utf-8 | 3ec5c4a0ec35292b2cba69fb6b4e507e508bc4e2bd91b8c3639d31a846f895fb | tests/unit/melder/spellbook/test_spellbook_creation_system_resolution_fastpath.py |
 | 452155-452261 | 452160-452258 | 3133 | utf-8 | 9771548e9ccf3e0de94cfeca5416dcaf736e337980e67ffa64d7ee25db8eb937 | tests/unit/melder/spellbook/test_spellbook_snapshot.py |
-| 452262-452369 | 452267-452366 | 3687 | utf-8 | ba71dbf185bcf2c5a2bcd810c16f12b1bb8e033de726cc8a656ac7a7fadb9f2a | tests/unit/melder/test_agent_skills.py |
+| 452262-452369 | 452267-452366 | 3680 | utf-8 | dc364f5ee36d55ee9f3751339dff42f278f8d590a8809f70530edc4fd213ff93 | tests/unit/melder/test_agent_skills.py |
 | 452370-452601 | 452375-452598 | 8170 | utf-8 | a3880924c653c6bd70b26d799b3887b4563300544dccce62d3948618bde9c624 | tests/unit/melder/test_annotation_integrity.py |
 | 452602-452685 | 452607-452682 | 3195 | utf-8 | 57ca0f0401e46cd0ecefbff298945ce6cc6529d6e865914aa46aa06cd79e365c | tests/unit/melder/test_cleaned_enum_contracts_656.py |
 | 452686-452771 | 452691-452768 | 3684 | utf-8 | b76806200242b2b4c8c897fe6e5d7270fdd79d9ad741e7ea3b5a3bf6e87d7209 | tests/unit/melder/test_cleaned_strenum_657.py |
