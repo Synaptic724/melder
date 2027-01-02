@@ -30,7 +30,7 @@ def main() -> None:
     nexus.activate(config)
     assert nexus.is_configured and nexus.is_activated and config.frozen
 
-    # Without a rift configuration you get the default room: static, which reads and reuses only.
+    # Without a rift configuration you get the default room: static.
     reader = nexus.create_rift(rift_name="reader")
     assert reader.space.space_kind == "static"
 

@@ -249,6 +249,8 @@ if __name__ == "__main__":
 
 - `RuntimeError`: a code read or a diff of versions while the Crystallizer records nothing.
 - `KeyError`: an unknown strategy, or a version that has no recorded custody.
+- `structural` answers per module in `module_reports`; a changed class holds `added_methods`,
+  `removed_methods`, `changed_methods` and `class_docstring_changed`.
 - `diff_research` compares modules by name: versions in differently named modules show as added and removed
   modules. `part_diff` finds the class or function wherever it is. Both read recorded text only, never the disk.
 - Materialized codegen modules are always recorded with their text. Keeping your own sources puts them into the

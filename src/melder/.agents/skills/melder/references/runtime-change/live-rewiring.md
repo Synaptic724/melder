@@ -149,7 +149,7 @@ def main() -> None:
     conduit.notch_spell(spell_index=index, spell_id=v1)  # rolling back is another notch
     assert conduit.meld(spellframe=Pricing).rate == 100
 
-    # A version with a structural fault still goes live, broken, and the call raises: notch back.
+    # A version that depends on itself goes live broken and the notch raises: notch back.
     loop = stage(PricingLoop)
     try:
         conduit.notch_spell(spell_index=index, spell_id=loop)
@@ -174,6 +174,7 @@ if __name__ == "__main__":
 """Goal: keep a room's agents out while you change the world, then let them back in or close for good."""
 
 import threading
+import time
 from typing import Dict, List
 
 import melder as md
@@ -220,6 +221,14 @@ def main() -> None:
     else:
         raise AssertionError("a disabled gate must refuse")
     nexus.enable_rift_gate(rift.id)
+
+    # Drain without closing: hold new calls, wait for those inside to leave, change, let them in again.
+    nexus.disable_rift_gate(rift.id)
+    deadline = time.monotonic() + 5.0
+    while nexus.count_active_rift_threads(rift.id):
+        assert time.monotonic() < deadline, "a call did not leave"
+        time.sleep(0.001)
+    nexus.enable_rift_gate(rift.id)  # change the world before this line
 
     # A mistyped id does nothing and says nothing: check it first.
     nexus.disable_rift_gate("no-such-rift")

@@ -208,6 +208,10 @@ class Cache:
     """One class used by two worlds."""
 
 
+class Catalog:
+    """A read-only catalog that every tenant reads."""
+
+
 def main() -> None:
     """Set the id regime before the first frame, then end both frames."""
     aether = md.Aether()
@@ -219,9 +223,14 @@ def main() -> None:
     north = md.Spellbook(aetheric_frame="north")
     south = md.Spellbook(aetheric_frame="south")
     assert north.bind(spell=Cache, existence="unique") == south.bind(spell=Cache, existence="unique")
+    # One ready object can serve both worlds: bind that same object in each frame.
+    shared = Catalog()
+    north.bind(spell=shared, existence="unique", spellframe="catalog")
+    south.bind(spell=shared, existence="unique", spellframe="catalog")
     north_root = north.conjure()
     south_root = south.conjure()
     assert north_root.meld(Cache) is not south_root.meld(Cache)
+    assert north_root.meld(spellframe="catalog") is south_root.meld(spellframe="catalog")
 
     # A frame outlives its roots, posture included. Ending it frees the name.
     north_root.cleanup()
@@ -251,7 +260,9 @@ if __name__ == "__main__":
 - `RuntimeError` "already active in this frame": another Book holds that `spellframe`/`binding_name`.
 - `ValueError` "already exists": two roots of one frame need two names; an unnamed root is `"default"`.
 - A Spellbook conjures once; a second `conjure()` raises `RuntimeError`.
-- `RuntimeError` on `link()`: the other conduit is in another frame. Frames never share spells.
+- `RuntimeError` on `link()`: the other conduit is in another frame. Frames never share spells; to share one
+  object, bind it in each frame with `with_process_wide_unique_spell_ids(False)`.
+- Frames are no security boundary: `md.Aether()` finds every frame's root conduits from anywhere.
 - `get_frame()` and the conduit lookups raise `ValueError` for what isn't there, and `TypeError` for a frame name
   that isn't a string; `find_frame()` returns None. A Spellbook refuses an empty frame name with `ValueError`.
 - The conduit lookups and `get_conduit_cloud()` create `"default"` when asked about it and it is missing; as the

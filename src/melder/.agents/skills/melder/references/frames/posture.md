@@ -245,6 +245,8 @@ if __name__ == "__main__":
 - The other knobs: `rift_enabled`, `ai_native`, `system_caching_enabled` (on), `system_cache_root_path`,
   `shared_framewide_spellbook_configuration`, `max_transaction_wait_time_in_seconds` (30.0).
 - You can't pass an `AethericFrameConfiguration` to a Spellbook; `configure_aether_frame()` covers all of it.
+- `disposal_method_names` can't be set on a finalized `SpellbookConfiguration` (`RuntimeError`): name them with
+  `with_disposal_method_names()` before `with_defaults()`.
 
 ## Next
 

@@ -252,8 +252,9 @@ if __name__ == "__main__":
   hidden payload section, or a `frame_name` that isn't the view's frame.
 - A per-frame `get_view_*` call without a frame name raises `TypeError`; the spell and conduit ones take it by
   keyword only. Lists and searches return links with `display_name` and `source_id`.
-- A static room hides every spell without a built object, `many` ones always. `describe_frame_brief()` still
-  counts them.
+- A static room's viewer hides every spell without a built object, `many` ones always;
+  `describe_frame_brief()` still counts them. To list a conduit's bound spells, built or not, use the room's
+  `command_system.describe_spells_in_conduit(conduit_id)`.
 - Linking a second frame without the budget raises `ValueError` ("Multiple target frames are disabled.").
 
 ## Next

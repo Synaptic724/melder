@@ -164,7 +164,10 @@ if __name__ == "__main__":
 ```
 
 - A record is a read-only copy: `kind`, `severity`, `status`, `summary`, `root_cause_code`, `root_cause_details`,
-  `root_incident_id`, `dependent_incident_ids`, `found_by`, `change_id`, `resolved_by`.
+  `root_incident_id`, `dependent_incident_ids`, `found_by`, `change_id`, `resolved_by`, `root_ids`,
+  `spell_index_id`.
+- A missing binding or a constructor that raises leaves no open record: meld each changed class before you
+  call the world healthy.
 - Kinds: `spell_broken`, `impacted_by_dependency`, `validation_required`, and after a failed transfer
   `ownership_transfer_failed` or `ownership_transfer_needs_revalidation`. Only Melder opens and resolves them.
 

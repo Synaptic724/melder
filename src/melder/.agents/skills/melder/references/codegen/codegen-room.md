@@ -66,6 +66,8 @@ def main() -> None:
     assert refused["accepted"] is False
     assert refused["reason"] == "codegen_execution_validation_failed"
     assert refused["validation_issues"] == ("Import statements are not allowed in this codegen mode.",)
+    fenced = commands.execute_codegen("from os import sep\nresult = sep\n")  # its own message
+    assert fenced["validation_issues"] == ("Import-from statements are not allowed in this codegen mode.",)
 
     # Only a malformed REQUEST raises: empty code, or an empty frame_name.
     try:
