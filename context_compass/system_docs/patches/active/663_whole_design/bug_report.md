@@ -1,8 +1,8 @@
 # Bugs found by reading the whole code base (#663)
 
-**Status:** the first drafting round and all 34 readers are in. Bugs are not yet checked a second time, except where
-it says "confirmed". Every module of `src/melder` was read in full. A bug counts as real once somebody has reproduced it:
-the project manager gets each one confirmed by a developer or the architect before it's fixed.
+**Status:** the first drafting round and all 34 readers are in; every module of `src/melder` was read in full. The bugs
+are accepted as listed: a sample is checked again, and each is confirmed as it's worked on (the owner, 2027-01-02).
+The developers have gone through them and marked none as not real.
 
 **How to read it.** Each bug stands once. **Run** means a script reproduced it; **read** means it follows from the
 code. **Weight** is the architect's rough rating: **High** is a wrong result, lost data, a freeze or a broken signed
