@@ -5,7 +5,7 @@
         "bytes": 4000080,
         "lines": 86888,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "0ea8c497a08173421b751809d5d277895237ec8ab0ec91ab793a84206662fc3b"
+        "sha256": "efebeca590db8f50f8ff75a29bc71881bdc84fa40d0d17d8bc0b60a862133e68"
       },
       "content_bytes": 3749533,
       "content_lines": 83290,
@@ -2678,7 +2678,7 @@
         "release_docs/next_version_release.md": {
           "content_bytes": 1168,
           "content_lines": 22,
-          "content_sha256": "7210e8cd3b6a87ea71323ee44ab4e01431de775eae10909c24ed4dd9663d26ad",
+          "content_sha256": "4bd040c9d638f1802a592b2217a02c93cd5ea259c9d072a4c638a603b6365a24",
           "source_encoding": "utf-8"
         },
         "requirements.txt": {
@@ -2710,16 +2710,16 @@
         "bytes": 75784,
         "lines": 471,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "e2ee6fc1f6ec681e51d066a9780f7e64b61eaf9f4ea07b709fb9b256dce97773"
+        "sha256": "597b4ec9cb5536ba37844f3e5411fe3e6d0e708c93ee54ae757c55809691af2f"
       },
-      "source_fingerprint": "3437168f7cd9a4c25b520156b31e2deacb036e7c66bdf048391aa07e1d8e5d3a"
+      "source_fingerprint": "b8f566977c256f2a74631f1785a12154cc7f8b047bc36d8d17566850c8fc80ad"
     },
     "src": {
       "bundle": {
         "bytes": 13553870,
         "lines": 327918,
         "path": "llm_support/llm_full_src.txt",
-        "sha256": "6aaca63b16b062f27c647e4fe8563ce1e52e33953a820c6e378507ba17f964ce"
+        "sha256": "e8874d1276597ab86e91b2423c2ad4fe3fce321ad0d7e6eebb3d9d8a66ad634a"
       },
       "content_bytes": 13183166,
       "content_lines": 323008,
@@ -2782,7 +2782,7 @@
         "src/melder/__version__.py": {
           "content_bytes": 316,
           "content_lines": 12,
-          "content_sha256": "43f696a09b7468dd9d013458586604e1aeb7049cffbbdb219fcfc1fefed0aacc",
+          "content_sha256": "57eda7b085b036a0ac65e5b9c00745fea59a028ed84d798ef406afd215016b87",
           "source_encoding": "utf-8"
         },
         "src/melder/_build_assets/_agent_documentation/_builder.py": {
@@ -6408,18 +6408,18 @@
         "bytes": 119911,
         "lines": 635,
         "path": "llm_support/llm_full_src_index.md",
-        "sha256": "89570dbe00377e5b1b08674ae8b7326e5b59e50e5424cd2b3a6ddea358bc660b"
+        "sha256": "7ca6b661ee1159bbe55dc3ea956283f3f3d3c9bdf06361e546be6292335e126a"
       },
-      "source_fingerprint": "4e6ca768ab54e4f7457fd466d2ee942e5886e76bf3b846c145b7b70b2c461f33"
+      "source_fingerprint": "fa2752e11036d8eec5b9edae723c9cfbb84769fffc5ddf846a418337228a289c"
     },
     "tests": {
       "bundle": {
-        "bytes": 17833939,
+        "bytes": 17833932,
         "lines": 469515,
         "path": "llm_support/llm_full_tests.txt",
-        "sha256": "b1d8cdae1efa36ce30b19bdb3b373824e1ee0f5896540069086e4646c6883e90"
+        "sha256": "cb477e134e9047e18da6fef9d301d0e3fe0d0206422b3e4b871186f1a15220f2"
       },
-      "content_bytes": 16955677,
+      "content_bytes": 16955670,
       "content_lines": 458013,
       "file_count": 1437,
       "files": {
@@ -14572,9 +14572,9 @@
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/test_agent_skills.py": {
-          "content_bytes": 3687,
+          "content_bytes": 3680,
           "content_lines": 100,
-          "content_sha256": "ba71dbf185bcf2c5a2bcd810c16f12b1bb8e033de726cc8a656ac7a7fadb9f2a",
+          "content_sha256": "dc364f5ee36d55ee9f3751339dff42f278f8d590a8809f70530edc4fd213ff93",
           "source_encoding": "utf-8"
         },
         "tests/unit/melder/test_annotation_integrity.py": {
@@ -15050,9 +15050,9 @@
         "bytes": 284389,
         "lines": 1459,
         "path": "llm_support/llm_full_tests_index.md",
-        "sha256": "f82883a12741e900f41d4e96694ee0332ecc657171418569d07454b969260c22"
+        "sha256": "63c4695b8440f0090fda1bfc126b678f2f12c9b686a72b672380f3670b0054f0"
       },
-      "source_fingerprint": "03aa6ca7e5767362b92cf1eaaa8b4131da83dd6a72452d43013ceb072c9867f7"
+      "source_fingerprint": "731ac025c5ddbfce18a508f75b3418073aa1cc9c656ddb1ba04677209b459d2b"
     }
   },
   "generator_sha256": "d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3",

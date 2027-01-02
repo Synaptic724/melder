@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 03aa6ca7e5767362b92cf1eaaa8b4131da83dd6a72452d43013ceb072c9867f7
+SOURCE FINGERPRINT: 731ac025c5ddbfce18a508f75b3418073aa1cc9c656ddb1ba04677209b459d2b
 FILE COUNT: 1437
 
 ================================================================================
@@ -452261,7 +452261,7 @@ END FILE: tests/unit/melder/spellbook/test_spellbook_snapshot.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/test_agent_skills.py
-CONTENT SHA256: ba71dbf185bcf2c5a2bcd810c16f12b1bb8e033de726cc8a656ac7a7fadb9f2a
+CONTENT SHA256: dc364f5ee36d55ee9f3751339dff42f278f8d590a8809f70530edc4fd213ff93
 SOURCE ENCODING: utf-8
 ================================================================================
 """
@@ -452326,7 +452326,7 @@ def test_melder_carries_its_guide_and_skill() -> None:
 
     assert first.read_text(encoding="utf-8").startswith("---\nname: melder\n")
     assert str(md.__skills__).startswith("# Melder for agents\n")
-    assert "skills/melder/SKILL.md" in str(md.__skills__)
+    assert "melder/SKILL.md" in str(md.__skills__)
     assert str(md.__skills__).endswith(f"Skills folder: {md.__skills__.path}")
 
 
