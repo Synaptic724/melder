@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 321b33594f0cbc174221e6f1bdfdd5a2378f017069d9dc4b6194a1a62ae2a402
+SOURCE FINGERPRINT: adf47699a0f1cdb40fda31868871fd60db3c5386e2fa7db139e5fba2b0bcc008
 FILE COUNT: 449
 
 ================================================================================
@@ -85780,10 +85780,10 @@ END FILE: release_docs/0.2.8430.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 21142939d37b9851123960a151b5edfd31de833982910847dcee14e5d56f5fc8
+CONTENT SHA256: 264b52cbefd2d964db6312ed6ddefefd147f4ae7f4315ba70d23f7fe7e5838ce
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8437
+# Melder 0.2.8438
 
 **Unreleased**
 
@@ -85808,7 +85808,7 @@ saving and restoring, the research record, changing a running program, and looki
 
 ## Packaging and documentation
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8437.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8438.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================
