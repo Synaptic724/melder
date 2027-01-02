@@ -60,7 +60,7 @@ def test_melder_carries_its_guide_and_skill() -> None:
 
     assert first.read_text(encoding="utf-8").startswith("---\nname: melder\n")
     assert str(md.__skills__).startswith("# Melder for agents\n")
-    assert "skills/melder/SKILL.md" in str(md.__skills__)
+    assert "melder/SKILL.md" in str(md.__skills__)
     assert str(md.__skills__).endswith(f"Skills folder: {md.__skills__.path}")
 
 

@@ -1,4 +1,4 @@
-# Melder 0.2.8434
+# Melder 0.2.8435
 
 **Unreleased**
 
@@ -19,4 +19,4 @@ that folder, `melder/.agents/skills`, and the skill's first page is `melder/SKIL
 
 ## Packaging and documentation
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8434.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8435.
