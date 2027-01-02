@@ -12,11 +12,11 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_architecture_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-30T16:34:17Z |
-| line_count | 263 |
+| generated_at | 2027-01-02T21:17:25Z |
+| line_count | 826 |
 | line_ending | lf |
-| content_sha256 | `09e5277a5d6d8e28ae7bb1962cd9c5a003828438d7f4716f26d8b1f9b54eb317` |
-| sections | 19 |
+| content_sha256 | `439740a818b4eaab605cb159174e2dd2bc453b82c0e155c7c01c1ed076d55fc6` |
+| sections | 36 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
 before slicing. On any mismatch: STOP, do not slice, do not eyeball an
@@ -27,22 +27,39 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 12-17 | 2 | Main parts |
-| 18-21 | 2 | Who may use what |
-| 22-106 | 2 | What holds everywhere |
-| 24-95 | 3 | What holds everywhere > Where Melder stores things |
-| 96-106 | 3 | What holds everywhere > Loading what was saved |
-| 107-110 | 2 | Methods and structure |
-| 111-263 | 2 | Open questions |
-| 118-134 | 3 | Open questions > Open questions: the whole |
-| 135-142 | 3 | Open questions > Open questions: SpellCompiler |
-| 143-169 | 3 | Open questions > Open questions: Binding Pipeline |
-| 170-187 | 3 | Open questions > Open questions: Spellbook |
-| 188-199 | 3 | Open questions > Open questions: Conduit |
-| 200-208 | 3 | Open questions > Open questions: ConduitWard |
-| 209-223 | 3 | Open questions > Open questions: Meld |
-| 224-241 | 3 | Open questions > Open questions: Creations |
-| 242-246 | 3 | Open questions > Open questions: Nexus |
-| 247-251 | 3 | Open questions > Open questions: Ownership Transfer |
-| 252-256 | 3 | Open questions > Open questions: ConduitCluster Auto-Sharing |
-| 257-263 | 3 | Open questions > Open questions: Crystallizer |
+| 21-74 | 2 | Main parts |
+| 75-132 | 2 | Who may use what |
+| 133-362 | 2 | What holds everywhere |
+| 135-207 | 3 | What holds everywhere > Where Melder stores things |
+| 208-218 | 3 | What holds everywhere > Loading what was saved |
+| 219-224 | 3 | What holds everywhere > What Melder is |
+| 225-232 | 3 | What holds everywhere > Kinds of world |
+| 233-248 | 3 | What holds everywhere > What a change leaves when it fails |
+| 249-266 | 3 | What holds everywhere > What one change holds up |
+| 267-273 | 3 | What holds everywhere > Identity |
+| 274-288 | 3 | What holds everywhere > Spell ids and addresses |
+| 289-299 | 3 | What holds everywhere > Borrowing and versions |
+| 300-319 | 3 | What holds everywhere > Cleanup and ownership |
+| 320-330 | 3 | What holds everywhere > Threads |
+| 331-337 | 3 | What holds everywhere > The package and the process |
+| 338-344 | 3 | What holds everywhere > Errors, logging and incidents |
+| 345-357 | 3 | What holds everywhere > Rooms |
+| 358-362 | 3 | What holds everywhere > What is recorded |
+| 363-374 | 2 | Methods and structure |
+| 375-826 | 2 | Open questions |
+| 382-403 | 3 | Open questions > Open questions: the whole |
+| 404-437 | 3 | Open questions > Open questions: Foundations |
+| 438-478 | 3 | Open questions > Open questions: Binding Pipeline |
+| 479-519 | 3 | Open questions > Open questions: Spellbook |
+| 520-552 | 3 | Open questions > Open questions: SpellCompiler |
+| 553-582 | 3 | Open questions > Open questions: Change control |
+| 583-604 | 3 | Open questions > Open questions: Conduit |
+| 605-611 | 3 | Open questions > Open questions: ConduitWard |
+| 612-616 | 3 | Open questions > Open questions: Ownership Transfer |
+| 617-636 | 3 | Open questions > Open questions: ConduitCluster Auto-Sharing |
+| 637-671 | 3 | Open questions > Open questions: Meld |
+| 672-689 | 3 | Open questions > Open questions: Creations |
+| 690-724 | 3 | Open questions > Open questions: Crystallizer |
+| 725-757 | 3 | Open questions > Open questions: MutationResearch |
+| 758-791 | 3 | Open questions > Open questions: Nexus: settings and access rules |
+| 792-826 | 3 | Open questions > Open questions: Nexus: rooms |

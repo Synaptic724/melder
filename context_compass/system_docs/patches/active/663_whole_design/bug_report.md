@@ -3,6 +3,8 @@
 **Status:** the first drafting round and all 34 readers are in; every module of `src/melder` was read in full. The bugs
 are accepted as listed: a sample is checked again, and each is confirmed as it's worked on (the owner, 2027-01-02).
 The developers have gone through them and marked none as not real.
+Added after that pass, by the testers of the drafts: A24, B44 to B46, F55, F56, K23 to K27, M27, N35, R15,
+S29 to S33 and U9. A4, A5 and S3 say more than they did.
 
 **How to read it.** Each bug stands once. **Run** means a script reproduced it; **read** means it follows from the
 code. **Weight** is the architect's rough rating: **High** is a wrong result, lost data, a freeze or a broken signed
@@ -20,7 +22,7 @@ Faults that somebody could use are in the last section, published before repair 
 - **P24 to P30**: a save or a load can silently lose spells.
 - **M15, A11**: a scope's next user hangs; a failing logger leaves a scope half ended.
 - **F1, F2**: one request can receive another request's object (confirmed).
-- **F3, F15, F22, F41**: saved data or code in a room can do what it shouldn't.
+- **F3, F15, F22, F41, F56**: saved data or code in a room can do what it shouldn't.
 
 ## Worlds, the Aether, loggers and settings
 
@@ -29,8 +31,8 @@ Faults that somebody could use are in the last section, published before repair 
 | A1 | `find_frame(name).cleanup()` and `Aether().cleanup()` raise no disposal failure; with logging off nothing is seen | run | High |
 | A2 | A world ended on one thread while another ends the Aether fails with "Crystallizer has already been cleaned", and a second `Aether().cleanup()` returns while the first still runs | run | Medium |
 | A3 | After a service's cleanup, or a failed end or start of the Aether, the next Aether hands out old services | run | Medium |
-| A4 | A world or Spellbook made, or a thread waiting for a change, while the Aether ends gets an internal `AttributeError` | run | Medium |
-| A5 | A wait limit of not-a-number is accepted; the first conjure fails or cleans the world's settings; infinity waits forever | run | Medium |
+| A4 | A world or Spellbook made, a thread waiting for a change, or a load worker call, while the Aether ends or after it, gets an internal `AttributeError` | run | Medium |
+| A5 | A wait limit of not-a-number is accepted; the first conjure fails or cleans the world's settings; infinity waits forever, and while a load runs a change raises `OverflowError` at once | run | Medium |
 | A6 | A dynamic and a plain first conjure of one new world at once can fail the dynamic one (D3) | run, gap widened | Medium |
 | A7 | The conduit cloud's public `cleanup()` runs on a live world; after it no new root or named child can be made | run | Medium |
 | A8 | After a world ends, an unconjured Book and held control objects fail with internal errors | run | Low |
@@ -49,6 +51,7 @@ Faults that somebody could use are in the last section, published before repair 
 | A21 | Binding-name and enum lookups keep a program's `str` subclass alive after the Aether ends | run | Low |
 | A22 | Ending a world while another thread makes or ends named child scopes deadlocks both; new Spellbooks and rooms then wait forever | run, confirmed | High |
 | A23 | A relative `MELDER_HOME` with a configured folder still makes the first world, against the #488 line | run | Low |
+| A24 | A warning about ignored world settings reaches only a logger given to the Aether; under automatic logging it is lost | run | Low |
 
 ## Changes, checks and build plans
 
@@ -96,6 +99,9 @@ Faults that somebody could use are in the last section, published before repair 
 | B41 | The first `validate_resolution()` after conjure rechecks every class another is built on (#531) | run | Low |
 | B42 | Name and position payloads over a positional-only or a filled parameter fail in some builds and not others | run | Low |
 | B43 | The phase scheduler's `cleanup()` during a run leaves a worker blocked (no owner does that today) | run | Low |
+| B44 | A lender's end, or a loan given back or severed, gives the borrowers' classes no incident (D20) | run | Medium |
+| B45 | A late bind's own check has no step time limit | run | Low |
+| B46 | A class built on one that needs itself, or on a cycle, has an incident that points nowhere (D25, #529) | run | Medium |
 
 ## Meld, lifetimes, scopes and managed objects
 
@@ -127,6 +133,7 @@ Faults that somebody could use are in the last section, published before repair 
 | M24 | In a dynamic world, a `queue` waiter at a root's end gets an internal gate error | run | Low |
 | M25 | `permanent_cleanup()` on an already returned child makes a later `create_lesser_conduit()` fail | run | Low |
 | M26 | `with conduit.create_spellspace()` fails on exit with "stack corruption" and no hint | run | Low |
+| M27 | `ReleaseManagedSpell().cleanup()` from program code ends every release in the process while worlds live | run | Medium |
 
 ## Binding and Spellbook
 
@@ -134,7 +141,7 @@ Faults that somebody could use are in the last section, published before repair 
 | --- | --- | --- | --- |
 | S1 | A Book ends the logger the program handed to it, which it only borrows (D64) | run | Medium |
 | S2 | Two Books handed one configuration end it for each other (D64) | run | Medium |
-| S3 | `configure_aether_frame` changes the world and then raises | read | Medium |
+| S3 | `configure_aether_frame` changes the world and then raises; on default settings any disposal value it's given raises that way | run | Medium |
 | S4 | Cleaning a `SpellMap` or `SpellContract` empties a list or dict that the caller handed over | run | Medium |
 | S5 | A refused bind doesn't clean up the profile that it made (D57) | run | Low |
 | S6 | Confirmed again: #460, #462, #465, #525, #294 | read | Medium |
@@ -160,6 +167,11 @@ Faults that somebody could use are in the last section, published before repair 
 | S26 | `Spellbook(logger=...)` accepts something that isn't a logger, and then logs nothing | run | Low |
 | S27 | `scan` raises on a marked object of an imported class | run | Low |
 | S28 | A signature's text can hold a memory address, and it goes into the spell's description | run | Low |
+| S29 | `bind` and `bind_inactive` run the before-bind hook before they refuse a module, a Protocol provider, a registered object and others (signed #472 says before any hook) | run | Medium |
+| S30 | A bind window opened inside another checks nothing at its own end (signed #440 says each window checks what it bound) | run | Medium |
+| S31 | A `disable_bind` refusal on a never-conjured Book says "after conjure" | run | Low |
+| S32 | The error for an unnamed lambda tells the caller to pass `name=`, which `bind` doesn't take | run | Low |
+| S33 | The agent skill's page on injection promises bind order for `list[...]`; a notch breaks it | run | Low |
 
 ## Conduits, links, borrowing and clusters
 
@@ -187,6 +199,11 @@ Faults that somebody could use are in the last section, published before repair 
 | K20 | `get_initiated_conduits()` and `get_provider_conduits()` raise while other conduits link or sever (D62) | run | Low |
 | K21 | With a foreign root in a cluster with a leader, unelect, delete and the leader's leave raise `AttributeError` | run | Medium |
 | K22 | `transfer_spell_ownership(include_dependencies=True)` moves direct parts after the spell, so the target closes a part before its user, and parts left behind are closed while still used | run (melder_0, #709) | High |
+| K23 | A child ended by another thread while it opens a child becomes its own child: its cleanup always raises, and its objects are never closed | run, order forced | Medium |
+| K24 | `cleanup_lesser_conduits()` logs its children's disposal failures and raises none (signed 2026-09-27 says they are raised together) | run | High |
+| K25 | With `move_creations=False`, a parked version's object stays with the old owner and is closed when that ends (D16) | run | Medium |
+| K26 | A `delete_cluster` refused while it takes back has already unelected the leader, so no cluster spell is melded until one is elected | run | Medium |
+| K27 | A sharing cluster lists no later bind, and a later joiner gets no parts that `add_and_share_spell(link_dependencies=True)` gave while the cluster's setting is off | run | Low |
 
 ## Crystallizer: recording, saving, loading
 
@@ -253,6 +270,7 @@ Faults that somebody could use are in the last section, published before repair 
 | R12 | A bind that meets a set being replaced can stop halfway: the spell is in the Book but unknown to its world | run | Medium |
 | R13 | A set without the lane "default" is accepted, and then new binds raise | run | Medium |
 | R14 | With changes streamed, each noted bind describes the whole history | run | Low |
+| R15 | A wind back to an address that isn't kept raises, and still drops the oldest of the 64 kept states | run | Low |
 
 ## Nexus: rooms, commands and rules
 
@@ -292,6 +310,7 @@ Faults that somebody could use are in the last section, published before repair 
 | N32 | Agent texts tell agents to call `Nexus().enable()`, which doesn't exist | read | Low |
 | N33 | The command classes keep an ended Aether (D64) | run | Low |
 | N34 | A detailed spell's profile read that meets its removal raises `AttributeError` or `RuntimeError` (#594) | run | Medium |
+| N35 | A refused link of `default` leaves an empty world behind | run | Low |
 
 ## Utilities and shipped documents
 
@@ -305,6 +324,7 @@ Faults that somebody could use are in the last section, published before repair 
 | U6 | A line over the character budget is split, although its description says it comes whole | run | Low |
 | U7 | A nested class can be described with a same-named top-level class's members (internal import only) | run | Low |
 | U8 | Weak list hooks can be lost or run twice; a weak set can hold one object twice; the fast switch's second cleanup raises | run | Low |
+| U9 | The managed spells guide says an `override` always builds a new object; one that reaches only a part does nothing while an object is idle (M6) | run | Low |
 
 ## Faults somebody could use
 
@@ -363,3 +383,5 @@ Faults that somebody could use are in the last section, published before repair 
 | F52 | A meld still building when its spell space's block ends files its object for the space's next user | run | High |
 | F53 | A child returned while another thread is in one of its spaces gets that thread's objects into its next use | run | High |
 | F54 | A kept reference to a left spell space works in the space's next use, and its `cleanup()` ends that scope | run | High |
+| F55 | A comparison answers "identical" for two versions whose files weren't recorded, though it compared nothing | run | Medium |
+| F56 | A codegen run is judged only by the code rules of the world it names, so a room linked to several worlds has the limits of the loosest one | run | High |

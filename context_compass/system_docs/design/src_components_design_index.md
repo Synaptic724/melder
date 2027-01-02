@@ -12,11 +12,11 @@ Line numbers are 1-based and inclusive on both ends.
 | --- | --- |
 | document | `src_components_design.md` |
 | index_version | 1.1.0 |
-| generated_at | 2026-12-31T18:54:21Z |
-| line_count | 427 |
+| generated_at | 2027-01-02T21:17:25Z |
+| line_count | 2469 |
 | line_ending | lf |
-| content_sha256 | `5adf787d103a7da31745655167df883ac07ac49841b026396726dca19cefacd9` |
-| sections | 12 |
+| content_sha256 | `2155d0ff332b0ddb9eaeb533403039f9db195a6fcf30a127aa431d2b48675110` |
+| sections | 36 |
 
 Recompute all three of `line_count`, `line_ending`, and `content_sha256`
 before slicing. On any mismatch: STOP, do not slice, do not eyeball an
@@ -27,15 +27,39 @@ which you did.
 
 | lines | lvl | name |
 | --- | --- | --- |
-| 14-427 | 2 | C3 Components Catalog |
-| 16-127 | 3 | C3 Components Catalog > Component: Binding Pipeline (Bind, Spell, SpellIndex) |
-| 128-214 | 3 | C3 Components Catalog > Component: Spellbook Core (Binding and Conjure) |
-| 215-247 | 3 | C3 Components Catalog > Component: SpellCompiler and Validation Pipeline |
-| 248-296 | 3 | C3 Components Catalog > Component: ConduitWard and Contracts |
-| 297-309 | 3 | C3 Components Catalog > Component: Creations and SpellSpace |
-| 310-332 | 3 | C3 Components Catalog > Component: Crystallizer |
-| 333-347 | 3 | C3 Components Catalog > Component: MutationResearch |
-| 348-363 | 3 | C3 Components Catalog > Component: AR Runtime Surface (Nexus, Rift, RiftSpace) |
-| 364-378 | 3 | C3 Components Catalog > Component: Nexus Descriptor And ACL Managers |
-| 379-418 | 3 | C3 Components Catalog > Component: ConduitCluster Auto-Sharing |
-| 419-427 | 3 | C3 Components Catalog > Component: Aether Singleton (Global Runtime) |
+| 21-2469 | 2 | C3 Components Catalog |
+| 23-161 | 3 | C3 Components Catalog > Component: Binding Pipeline (Bind, Spell, SpellIndex) |
+| 162-221 | 3 | C3 Components Catalog > Component: DI Descriptors and Contract Sockets |
+| 222-349 | 3 | C3 Components Catalog > Component: Spellbook Core (Binding and Conjure) |
+| 350-423 | 3 | C3 Components Catalog > Component: Spellbook Configuration and System State |
+| 424-467 | 3 | C3 Components Catalog > Component: Spell Examination Profiles |
+| 468-551 | 3 | C3 Components Catalog > Component: SpellCompiler and Validation Pipeline |
+| 552-599 | 3 | C3 Components Catalog > Component: PhaseScheduler and UnitOfWork Orchestration |
+| 600-687 | 3 | C3 Components Catalog > Component: Meld Resolution Runtime |
+| 688-771 | 3 | C3 Components Catalog > Component: Creations and SpellSpace |
+| 772-844 | 3 | C3 Components Catalog > Component: Managed Spell Pools (ManagedSpellQuantity, ReleaseManagedSpell, ManagedSpellLease) |
+| 845-939 | 3 | C3 Components Catalog > Component: Conduit Runtime (Normal and Lesser) |
+| 940-1035 | 3 | C3 Components Catalog > Component: ConduitWard and Contracts |
+| 1036-1123 | 3 | C3 Components Catalog > Component: ConduitCluster Auto-Sharing |
+| 1124-1200 | 3 | C3 Components Catalog > Component: Aether Singleton (Global Runtime) |
+| 1201-1272 | 3 | C3 Components Catalog > Component: AethericFrame Services |
+| 1273-1353 | 3 | C3 Components Catalog > Component: Transaction Admission Plane (Scope Acquisition) |
+| 1354-1434 | 3 | C3 Components Catalog > Component: DevOps Control Plane |
+| 1435-1472 | 3 | C3 Components Catalog > Component: DevOps Information Strategies |
+| 1473-1537 | 3 | C3 Components Catalog > Component: Aetheric Mediator Plane |
+| 1538-1619 | 3 | C3 Components Catalog > Component: Crystallizer Root, Persistence Record, And Module-World Surfaces |
+| 1620-1704 | 3 | C3 Components Catalog > Component: MutationResearch |
+| 1705-1791 | 3 | C3 Components Catalog > Component: AR Runtime Surface (Nexus, Rift, RiftSpace) |
+| 1792-1877 | 3 | C3 Components Catalog > Component: Nexus Descriptor And ACL Managers |
+| 1878-1963 | 3 | C3 Components Catalog > Component: RiftSpace Workstation And Command Surface |
+| 1964-2047 | 3 | C3 Components Catalog > Component: Codegen Internal Engine |
+| 2048-2131 | 3 | C3 Components Catalog > Component: Rift-Backed Frame Viewer Surface |
+| 2132-2173 | 3 | C3 Components Catalog > Component: Public API and Runtime Guardrails |
+| 2174-2213 | 3 | C3 Components Catalog > Component: Packaged Hardcopy Documents And Public Helper Exports |
+| 2214-2239 | 3 | C3 Components Catalog > Component: Packaged Agent Skill |
+| 2240-2296 | 3 | C3 Components Catalog > Component: Logging and Initialization Helpers |
+| 2297-2327 | 3 | C3 Components Catalog > Component: String Enum Value and Persistence Compatibility |
+| 2328-2332 | 3 | C3 Components Catalog > Component: Enum Names and Recorded Terminal Intent |
+| 2333-2381 | 3 | C3 Components Catalog > Component: Storage Folders |
+| 2382-2437 | 3 | C3 Components Catalog > Component: Utilities |
+| 2438-2469 | 3 | C3 Components Catalog > Component: Build Assets |
