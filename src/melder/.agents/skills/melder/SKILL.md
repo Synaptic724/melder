@@ -74,6 +74,7 @@ Before you write code that imports `melder`, read [how it fits together](referen
 | Chain the options of a registration | [SpellBinder](references/binding/spellbinder.md) | intermediate |
 | Have classes declare their own registration | [Scanning](references/binding/scanning.md) | intermediate |
 | Run code when objects are built or registered | [Hooks](references/binding/hooks.md) | intermediate to advanced |
+| Check and refuse what an agent binds | [Review what agents bind](references/binding/agent-binding-review.md) | intermediate |
 | **How objects are shared** | | |
 | Decide what is shared and what is new | [Existence](references/lifetimes/existence.md) | beginner to advanced |
 | Pool objects that are leased and given back | [Managed pools](references/lifetimes/managed-pools.md) | beginner to expert |
@@ -81,6 +82,7 @@ Before you write code that imports `melder`, read [how it fits together](referen
 | Get objects out of a conduit | [Melding](references/resolving/meld.md) | beginner to intermediate |
 | Have a class receive its dependencies | [Constructor injection](references/resolving/injection.md) | beginner to advanced |
 | Pass values in at meld time, or swap one object deep in a graph | [Overrides](references/resolving/overrides.md) | intermediate to expert |
+| Change a value several constructors down, and read why a key is refused | [Deep graph overrides](references/resolving/deep-graph-overrides.md) | advanced to expert |
 | **Scopes and cleanup** | | |
 | Give each request, job or thread its own objects | [Lesser conduits](references/scopes/lesser-conduits.md) | beginner to advanced |
 | Close resources when a scope or the program ends | [Cleanup and disposal](references/scopes/cleanup-and-disposal.md) | beginner to advanced |
@@ -91,14 +93,17 @@ Before you write code that imports `melder`, read [how it fits together](referen
 | Follow new versions, borrow everything or give loans back | [Borrowing by index](references/sharing/borrowing-by-index.md) | intermediate to advanced |
 | Depend on what another conduit provides later | [Late binding](references/sharing/late-binding.md) | beginner to advanced |
 | Decide who may borrow a spell, or which conduits may link | [Permissions](references/sharing/permissions.md) | beginner to expert |
+| See what each ward policy does to links and loans | [Ward policies](references/sharing/ward-policies.md) | intermediate to advanced |
 | Stop lending a spell on loan, or lend one from a closed conduit | [Lending control](references/sharing/lending-control.md) | intermediate to expert |
 | Share one object, or everything, among several conduits | [Clusters](references/sharing/clusters.md) | beginner to expert |
 | Move a spell and its objects to another conduit | [Transfer](references/sharing/transfer.md) | beginner to advanced |
 | Find a conduit by name, or the owner of a spell | [The conduit cloud](references/sharing/conduit-cloud.md) | beginner to advanced |
 | **Configuration** | | |
 | Set teardown names, compile workers or timeouts | [Spellbook configuration](references/configuration/spellbook-configuration.md) | beginner to expert |
+| Set process-wide rules: spell-id scope, storage home, logging switches | [Aether configuration](references/configuration/aether-configuration.md) | beginner to intermediate |
 | Trace melds and conduits from a configuration | [Hooks from a configuration](references/configuration/hooks.md) | intermediate to advanced |
 | Hook a running conduit, or watch links and loans | [Hooks on conduits, melds and links](references/configuration/conduit-hooks.md) | advanced to expert |
+| Get Melder's own log messages | [Logging](references/configuration/logging.md) | beginner to intermediate |
 | **Frames** | | |
 | Keep parts of a program in separate worlds, and find them again | [Frames](references/frames/frames.md) | beginner to expert |
 | Choose a world's mode and brakes before they freeze | [Frame posture](references/frames/posture.md) | beginner to expert |

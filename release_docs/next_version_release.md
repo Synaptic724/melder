@@ -1,4 +1,4 @@
-# Melder 0.2.8436
+# Melder 0.2.8437
 
 **Unreleased**
 
@@ -23,4 +23,4 @@ saving and restoring, the research record, changing a running program, and looki
 
 ## Packaging and documentation
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8436.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8437.
