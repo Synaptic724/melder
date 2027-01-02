@@ -30,11 +30,11 @@ Faults that somebody could use are in the last section, published before repair 
 | A2 | A world ended on one thread while another ends the Aether fails with "Crystallizer has already been cleaned", and a second `Aether().cleanup()` returns while the first still runs | run | Medium |
 | A3 | After a service's cleanup, or a failed end or start of the Aether, the next Aether hands out old services | run | Medium |
 | A4 | A world or Spellbook made, or a thread waiting for a change, while the Aether ends gets an internal `AttributeError` | run | Medium |
-| A5 | A wait limit of not-a-number is accepted, and a conjure then cleans up the world's own settings; infinity waits forever | run | Medium |
+| A5 | A wait limit of not-a-number is accepted; the first conjure fails or cleans the world's settings; infinity waits forever | run | Medium |
 | A6 | A dynamic and a plain first conjure of one new world at once can fail the dynamic one (D3) | run, gap widened | Medium |
 | A7 | The conduit cloud's public `cleanup()` runs on a live world; after it no new root or named child can be made | run | Medium |
 | A8 | After a world ends, an unconjured Book and held control objects fail with internal errors | run | Low |
-| A9 | `StorageFolderError`, raised by three public calls and a bootstrap start, isn't on the package root | run | Low |
+| A9 | `StorageFolderError`, raised by four public calls and a bootstrap start, isn't on the package root | run | Low |
 | A10 | `pip` is still required (#407) | read | Low |
 | A11 | A program's logger that fails on every record leaves a root half ended: its objects are never disposed, and a second `cleanup()` does nothing (D57) | run | High |
 | A12 | A logger that raises makes `link`, `sever_link`, `set_new_policy` and `create_lesser_conduit` raise after they took effect | run | Medium |
@@ -48,6 +48,7 @@ Faults that somebody could use are in the last section, published before repair 
 | A20 | `async_using_cleanup()` raises `NotImplementedError` on a Melder object and cleans nothing | run | Medium |
 | A21 | Binding-name and enum lookups keep a program's `str` subclass alive after the Aether ends | run | Low |
 | A22 | Ending a world while another thread makes or ends named child scopes deadlocks both; new Spellbooks and rooms then wait forever | run, confirmed | High |
+| A23 | A relative `MELDER_HOME` with a configured folder still makes the first world, against the #488 line | run | Low |
 
 ## Changes, checks and build plans
 
@@ -94,6 +95,7 @@ Faults that somebody could use are in the last section, published before repair 
 | B40 | A later start that takes saved plans keeps the earlier start's `list[...]` order | run | Medium |
 | B41 | The first `validate_resolution()` after conjure rechecks every class another is built on (#531) | run | Low |
 | B42 | Name and position payloads over a positional-only or a filled parameter fail in some builds and not others | run | Low |
+| B43 | The phase scheduler's `cleanup()` during a run leaves a worker blocked (no owner does that today) | run | Low |
 
 ## Meld, lifetimes, scopes and managed objects
 
@@ -155,6 +157,9 @@ Faults that somebody could use are in the last section, published before repair 
 | S23 | A named function that captures a lambda is refused as unnamed; one that captures a function is described by it | run | Medium |
 | S24 | A parameter named `cls` or `self` is never filled, and nothing says so | run | Medium |
 | S25 | A `detailed` profile says every class overrides attribute access; profile helpers and a retired version's view are never cleaned | run | Low |
+| S26 | `Spellbook(logger=...)` accepts something that isn't a logger, and then logs nothing | run | Low |
+| S27 | `scan` raises on a marked object of an imported class | run | Low |
+| S28 | A signature's text can hold a memory address, and it goes into the spell's description | run | Low |
 
 ## Conduits, links, borrowing and clusters
 
@@ -181,6 +186,7 @@ Faults that somebody could use are in the last section, published before repair 
 | K19 | A load doesn't restore an index borrowed by hand: it comes back as one version and stops following (D30, D33) | run | High |
 | K20 | `get_initiated_conduits()` and `get_provider_conduits()` raise while other conduits link or sever (D62) | run | Low |
 | K21 | With a foreign root in a cluster with a leader, unelect, delete and the leader's leave raise `AttributeError` | run | Medium |
+| K22 | `transfer_spell_ownership(include_dependencies=True)` moves direct parts after the spell, so the target closes a part before its user, and parts left behind are closed while still used | run (melder_0, #709) | High |
 
 ## Crystallizer: recording, saving, loading
 
