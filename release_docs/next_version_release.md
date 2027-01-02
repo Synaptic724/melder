@@ -1,4 +1,4 @@
-# Melder 0.2.8431
+# Melder 0.2.8433
 
 **Unreleased**
 
@@ -11,6 +11,12 @@ worst case the cleanup raised, and a second one left the borrower holding the di
 starts meanwhile treats the version as gone: a borrow by id raises, and a borrow of its index leaves it out (GitHub
 issue #627).
 
+## A skill for agents ships with the package
+
+The installed package now carries a skill, in the open Agent Skills format, that teaches an agent to use Melder.
+`print(melder.__skills__)` lists its pages and `melder.__skills__["melder"]` is the first one; `melder.__skills__.path`
+is the folder, `melder/.agents/skills`.
+
 ## Packaging and documentation
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8431.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8433.

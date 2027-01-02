@@ -154,8 +154,10 @@ version = { attr = "melder.__version__.__version__" }
 # by whatever Python the wheel lands on. `_asset_cache` rebuilds it per
 # interpreter on first import, and degrades to the manifest when the install
 # directory is read-only.
+# The skill that melder.__skills__ hands out ships with the package: its first page and the pages in folders
+# by subsystem.
 [tool.setuptools.package-data]
-melder = ["py.typed"]
+melder = ["py.typed", ".agents/skills/*/SKILL.md", ".agents/skills/*/references/*/*.md"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
