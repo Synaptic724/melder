@@ -34,9 +34,9 @@ Workflow map - every name below is importable from this root:
   InternalRegistrationError, PhaseSchedulerError, PhaseExecutionError,
   PhaseTimeoutError, DeadReferenceError, UnresolvedInputError,
   ManagedSpellExhaustedError.
-- AGENT SKILLS: __skills__ reads the skill that ships with the package, how
-  to use Melder: print(melder.__skills__) lists its pages, and
-  melder.__skills__["melder"] is the first one. Agents start there.
+- AGENT SKILLS: a skill that teaches how to use Melder ships with the
+  package. Agents start there: print(melder.__skills__) shows the package's
+  AGENTS.md and the skills folder, melder.__skills__.path.
 - AGENT DOCS: __architecture__, __components__, __graph_network__, and
   __graph_details__ are live hardcopy objects carrying the system's own
   self-description - agents should read these before deep work.

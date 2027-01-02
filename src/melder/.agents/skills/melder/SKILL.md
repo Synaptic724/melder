@@ -65,4 +65,5 @@ if __name__ == "__main__":
 
 ## Pages
 
-`print(md.__skills__)` lists every page; `md.__skills__["melder/references/<folder>/<page>.md"]` reads one.
+The pages are under `references/`, in folders by subsystem. `md.__skills__.path` is the skills folder, so a page
+reads as `(md.__skills__.path / "melder/references/<folder>/<page>.md").read_text(encoding="utf-8")`.

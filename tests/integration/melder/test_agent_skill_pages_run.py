@@ -18,15 +18,17 @@ import melder as md
 
 def _blocks() -> List[Tuple[str, int, str]]:
     """
-    Collect the python blocks of every page of the packaged skill.
+    Collect the python blocks of every page that ships for agents.
 
     Returns:
-        List[Tuple[str, int, str]]: The page's name, the block's number in it from 1, and its code.
+        List[Tuple[str, int, str]]: The page's path under `.agents`, the block's number in it from 1, and its code.
     """
+    agents = md.__skills__.path.parent
     found = []
-    for name in md.__skills__:
-        for number, code in enumerate(re.findall(r"^```python\n(.*?)^```", md.__skills__[name], re.M | re.S), 1):
-            found.append((name, number, code))
+    for file in sorted(agents.rglob("*.md")):
+        text = file.read_text(encoding="utf-8")
+        for number, code in enumerate(re.findall(r"^```python\n(.*?)^```", text, re.M | re.S), 1):
+            found.append((file.relative_to(agents).as_posix(), number, code))
     return found
 
 
