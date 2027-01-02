@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 969f32ef219523838976fbb7f2114b06cc63c2c801e1172698a9bbc78d96ac9c
+SOURCE FINGERPRINT: 6e584e5eecdf8080c36289b1b0003e3f16ff6449427a6110d76f88c722ce578d
 FILE COUNT: 449
 
 ================================================================================
@@ -72865,7 +72865,7 @@ END FILE: docs/advanced/workstation.md
 ================================================================================
 ================================================================================
 BEGIN FILE: docs/api.toml
-CONTENT SHA256: 038a019c10dab39b44d67450b0fd084eb5aea73b556b2dedec9aa22bfbdeb6da
+CONTENT SHA256: cce2ff9ae1c7e17e5493980a98eca5c8be0aa3976f6dd7f545768728cd025d2f
 SOURCE ENCODING: utf-8
 ================================================================================
 schema_version = 1
@@ -72930,7 +72930,7 @@ id = "metadata"
 title = "Package metadata and self-documents"
 guide = "expert/self-documents"
 kind = "values"
-exports = ["__architecture__", "__author__", "__components__", "__description__", "__graph_details__", "__graph_network__", "__license__", "__version__"]
+exports = ["__architecture__", "__author__", "__components__", "__description__", "__graph_details__", "__graph_network__", "__license__", "__skills__", "__version__"]
 
 [[returned]]
 name = "CommandSystem"

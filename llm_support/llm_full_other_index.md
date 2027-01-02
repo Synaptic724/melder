@@ -10,8 +10,8 @@ Line numbers are 1-based and inclusive.
 | bundle | llm_full_other.txt |
 | schema_version | 1.0.0 |
 | generator_sha256 | d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3 |
-| source_fingerprint | 969f32ef219523838976fbb7f2114b06cc63c2c801e1172698a9bbc78d96ac9c |
-| bundle_sha256 | 81eb99d089606410eb63615e6fad2c63eadfa21862f9214eb6b98951b3b4a603 |
+| source_fingerprint | 6e584e5eecdf8080c36289b1b0003e3f16ff6449427a6110d76f88c722ce578d |
+| bundle_sha256 | bd1ecdb1510af7cbe3ade5637e2fbbdc8b587149e614a06df4476854659e441c |
 | bundle_line_count | 86899 |
 | bundle_line_ending | lf |
 | files | 449 |
@@ -372,7 +372,7 @@ Line numbers are 1-based and inclusive.
 | 72770-72802 | 72775-72799 | 1215 | utf-8 | e4523717010ad781aa1f06c127dfcfe598987fe7b87645c5e967754131f0e1f3 | docs/advanced/posture.md |
 | 72803-72838 | 72808-72835 | 1393 | utf-8 | c35d4d8b03ca3faa8e123272dfb3ace79f5aca6aee5a1dac30b1867604c04cf5 | docs/advanced/viewers.md |
 | 72839-72865 | 72844-72862 | 1008 | utf-8 | ad5a763e43980118b4583325aff50bbcc97d58611a77271a7b126e0a1889274d | docs/advanced/workstation.md |
-| 72866-72984 | 72871-72981 | 4104 | utf-8 | 038a019c10dab39b44d67450b0fd084eb5aea73b556b2dedec9aa22bfbdeb6da | docs/api.toml |
+| 72866-72984 | 72871-72981 | 4118 | utf-8 | cce2ff9ae1c7e17e5493980a98eca5c8be0aa3976f6dd7f545768728cd025d2f | docs/api.toml |
 | 72985-73140 | 72990-73137 | 6127 | utf-8 | 70bfcdd10102558de58c22dcd4dbb5a4e8d304019a0e5b9167e544d1f025a220 | docs/beginner/capstone.md |
 | 73141-73169 | 73146-73166 | 1013 | utf-8 | 19dc525ad8e479526e4919ce69f504db00d750c29503b31b7740c629a2a83b56 | docs/beginner/errors.md |
 | 73170-73205 | 73175-73202 | 1051 | utf-8 | 98f360f728a36d7aac35ae59d0f91c749ea311b740e8c6ab8d9f7848a88f7a4d | docs/beginner/index.md |

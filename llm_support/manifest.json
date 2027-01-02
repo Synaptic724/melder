@@ -2,12 +2,12 @@
   "corpora": {
     "other": {
       "bundle": {
-        "bytes": 4000906,
+        "bytes": 4000920,
         "lines": 86899,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "81eb99d089606410eb63615e6fad2c63eadfa21862f9214eb6b98951b3b4a603"
+        "sha256": "bd1ecdb1510af7cbe3ade5637e2fbbdc8b587149e614a06df4476854659e441c"
       },
-      "content_bytes": 3750359,
+      "content_bytes": 3750373,
       "content_lines": 83301,
       "file_count": 449,
       "files": {
@@ -2124,9 +2124,9 @@
           "source_encoding": "utf-8"
         },
         "docs/api.toml": {
-          "content_bytes": 4104,
+          "content_bytes": 4118,
           "content_lines": 111,
-          "content_sha256": "038a019c10dab39b44d67450b0fd084eb5aea73b556b2dedec9aa22bfbdeb6da",
+          "content_sha256": "cce2ff9ae1c7e17e5493980a98eca5c8be0aa3976f6dd7f545768728cd025d2f",
           "source_encoding": "utf-8"
         },
         "docs/beginner/capstone.md": {
@@ -2710,9 +2710,9 @@
         "bytes": 75784,
         "lines": 471,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "959191bc6a3b5aa7d88556c4052b84adb37bc88cc1c7637c94f7263a81da262d"
+        "sha256": "f33b3d82dea1d94da4392c553091f30e955a9c3e97b3e0cfa8dc1c3fd16633a7"
       },
-      "source_fingerprint": "969f32ef219523838976fbb7f2114b06cc63c2c801e1172698a9bbc78d96ac9c"
+      "source_fingerprint": "6e584e5eecdf8080c36289b1b0003e3f16ff6449427a6110d76f88c722ce578d"
     },
     "src": {
       "bundle": {
