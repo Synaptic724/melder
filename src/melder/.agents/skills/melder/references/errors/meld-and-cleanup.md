@@ -161,6 +161,55 @@ if __name__ == "__main__":
     main()
 ```
 
+## Advanced: A disposal method raised
+
+The group can nest, and each failure in it carries your exception as its `__cause__`. At the end of a `with` block that
+also raised, the group reaches you and the block's error is its `__context__`.
+
+```python
+from typing import List, Optional
+
+import melder as md
+
+
+class Connection:
+    """Its close fails."""
+
+    def close(self) -> None:
+        """Fail."""
+        raise ConnectionError("socket gone")
+
+
+def causes(group: BaseExceptionGroup) -> List[Optional[BaseException]]:
+    """Collect what your disposal methods raised, however deeply the group nests."""
+    found: List[Optional[BaseException]] = []
+    for error in group.exceptions:
+        if isinstance(error, BaseExceptionGroup):
+            found.extend(causes(error))
+        else:
+            found.append(error.__cause__)
+    return found
+
+
+def main() -> None:
+    """Read a failed disposal when the block raised first."""
+    book = md.Spellbook()
+    book.bind(spell=Connection, existence="unique_per_conduit", disposal_method_names=["close"])
+    root = book.conjure()
+    try:
+        with root.enter_lesser_conduit() as scope:
+            scope.meld(Connection)
+            raise ValueError("bad request")
+    except ExceptionGroup as group:
+        print([type(error).__name__ for error in causes(group)])  # prints: ['ConnectionError']
+        print(group.__context__)  # prints: bad request
+    root.cleanup()
+
+
+if __name__ == "__main__":
+    main()
+```
+
 ## Rules and errors
 
 | Error | Is a | When |
@@ -172,7 +221,7 @@ if __name__ == "__main__":
 | `md.ManagedSpellExhaustedError` | `md.MeldExecutionError` | a limited or queue pool has no object free |
 | `md.SpellSpaceScopeError` | `RuntimeError` | a spell space used outside its scope |
 | `md.HookExecutionError` | `Exception` only | one of your hooks raised |
-| `ExceptionGroup` | `Exception` | disposal methods failed during `cleanup()` |
+| `ExceptionGroup` | `Exception` | disposal methods failed at `cleanup()`, `purge` or a `with` block's end |
 
 - A `unique` object whose constructor failed is built again at the next meld.
 - Also exported: `md.PhaseSchedulerError` (a `RuntimeError`), its subclasses `md.PhaseExecutionError` and

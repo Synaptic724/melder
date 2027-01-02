@@ -197,14 +197,20 @@ if __name__ == "__main__":
 
 ## Rules and errors
 
-- The methods take no arguments and run in the order given. Within one conduit the newest objects are closed first.
+- The methods take no arguments and run in the order given. Within one conduit the newest objects are closed first;
+  after a [transfer](../sharing/transfer.md), newest means the last to arrive.
 - Only classes are disposed. On a function or a ready-made object the names are ignored without an error: close those
   yourself. A name the class lacks is skipped.
 - Names can be set once for every class of a Spellbook
   ([configuration](../configuration/spellbook-configuration.md)). With no names at all, Melder never closes the object.
+- Melder calls only the names you give: a class that extends `md.Cleanable`
+  ([ids and helpers](../introspection/ids-and-helpers.md)) still needs `"cleanup"` among them.
 - A `many` object that has disposal names belongs to the conduit that melded it, even when it was built as a dependency
   of a longer-lived object. Bound `many`, the `Connection` above would close with the child while `Cache` keeps it.
-- A failing method does not stop the others; `cleanup()` then raises an `ExceptionGroup`.
+- A failing method does not stop the others. `cleanup()` then raises an `ExceptionGroup`, which can hold further
+  groups; each failure is a `RuntimeError` with your exception as its `__cause__`, so `except* YourError` doesn't
+  match. When a `with` block raised too, the group is what reaches you, with the block's error as its
+  `__context__` ([errors](../errors/meld-and-cleanup.md)).
 - Clean up the root conduit; it cleans its Spellbook too. Don't clean the Spellbook while its conduit lives.
 - Melder holds `unique` and per-conduit objects, and `many` objects with disposal names, until cleanup. A `many` object
   without them is freed when you drop it.

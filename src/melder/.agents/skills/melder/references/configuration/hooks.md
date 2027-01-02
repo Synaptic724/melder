@@ -130,6 +130,7 @@ if __name__ == "__main__":
 - Events: `on_meld_pre_resolve`, `on_meld_post_resolve`, `on_conduit_pre_created`, `on_conduit_activated`,
   `on_conduit_post_created`, `on_conduit_cleanup_start`, `on_conduit_cleanup_complete`, `on_conduit_post_link`,
   `on_conduit_post_unlink`, `on_contract_created`, `on_contract_removed`.
+- Meld hooks run for the spell you meld, not for its dependencies, and also when the meld builds nothing.
 - Meld hooks get the `md.Spell`; conduit hooks get conduits. A lesser conduit's `on_conduit_post_created` gets the
   parent and the child; a root's gets only the root.
 - An unknown name raises `ValueError`, a non-callable `TypeError`, and adding after conjure `RuntimeError`

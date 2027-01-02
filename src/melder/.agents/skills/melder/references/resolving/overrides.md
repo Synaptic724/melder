@@ -106,6 +106,72 @@ if __name__ == "__main__":
     main()
 ```
 
+## Advanced: Swap a dependency in a test
+
+Keep the application's wiring as it is and override in the test. A new world per test means the override lands before
+anything is built.
+
+```python
+import melder as md
+
+
+class Mailer:
+    """Sends mail."""
+
+    def send(self, to: str) -> None:
+        """Send one mail."""
+
+
+class Signup:
+    """Uses the mailer."""
+
+    def __init__(self, mailer: Mailer) -> None:
+        """Keep the mailer."""
+        self.mailer = mailer
+
+
+class Api:
+    """What the test melds."""
+
+    def __init__(self, signup: Signup) -> None:
+        """Keep the signup."""
+        self.signup = signup
+
+
+class FakeMailer:
+    """Records instead of sending."""
+
+    def __init__(self) -> None:
+        """Start with nothing sent."""
+        self.sent: list = []
+
+    def send(self, to: str) -> None:
+        """Record one mail."""
+        self.sent.append(to)
+
+
+def build_world() -> md.Conduit:
+    """The application's own wiring."""
+    book = md.Spellbook()
+    for cls in (Mailer, Signup, Api):
+        book.bind(spell=cls, existence="unique")
+    return book.conjure()
+
+
+def main() -> None:
+    """One test."""
+    fake = FakeMailer()
+    with build_world() as conduit:
+        api = conduit.meld(Api, override={"**mailer": fake})
+        api.signup.mailer.send("ada@example.com")
+        assert api.signup is conduit.meld(Signup)
+    print(fake.sent)  # prints: ['ada@example.com']
+
+
+if __name__ == "__main__":
+    main()
+```
+
 ## Expert: An override into a shared object stays
 
 An override shapes the object it helps build. If that object is `unique`, the value lives as long as it does.
@@ -164,6 +230,7 @@ if __name__ == "__main__":
 ## Rules and errors
 
 - An override can replace what Melder would inject, and can fill a parameter nothing provides.
+- What you replace is never built. Values aren't type-checked: the constructor gets exactly what you pass.
 - A key that matches nothing raises `md.MeldExecutionError`: `No sockets found for override path 'x'.` (or `unique
   override '*x'`, `broadcast override '**x'`). `*x` must match exactly one parameter, `**x` at least one.
 - Overriding a shared object that already exists raises `md.MeldExecutionError`: `Overrides were supplied for a spell

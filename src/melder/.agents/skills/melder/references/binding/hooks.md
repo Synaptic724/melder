@@ -10,8 +10,9 @@ Meld hooks run when objects are melded. Bind hooks run when spells are registere
 
 ## Intermediate: Hooks on a spell
 
-`pre_hooks` and `post_hooks` take no arguments and run around each meld of the spell. `activation_hooks` get each new
-object. SpellBinder has the same as `with_pre_hook`, `with_activation_hook` and `with_post_hook`.
+`pre_hooks` and `post_hooks` take no arguments and run around each meld of the spell, also one that builds nothing.
+`activation_hooks` get each new object built for a meld of the spell, not one built as another spell's dependency.
+SpellBinder has the same as `with_pre_hook`, `with_activation_hook` and `with_post_hook`.
 
 ```python
 import melder as md
@@ -56,6 +57,70 @@ def main() -> None:
     print(engine.started, events)  # prints: True ['pre', 'activation', 'post', 'pre', 'post']
     jobs = [conduit.meld(Job), conduit.meld(Job)]
     print(built == jobs)  # prints: True
+    conduit.cleanup()
+
+
+if __name__ == "__main__":
+    main()
+```
+
+## Advanced: See every construction
+
+No hook runs for every object, because dependencies skip them. Wrap the class's `__init__` with `functools.wraps`, which
+keeps its signature, and Melder still fills its parameters.
+
+```python
+import functools
+from typing import List
+
+import melder as md
+
+
+class Trace:
+    """Records each construction of the classes it watches."""
+
+    def __init__(self) -> None:
+        """Start empty."""
+        self.built: List[str] = []
+
+    def watch(self, cls: type) -> type:
+        """Wrap the __init__ of a class that has its own."""
+        original = cls.__init__
+
+        @functools.wraps(original)
+        def record(instance: object, *args: object, **kwargs: object) -> None:
+            """Build, then record."""
+            original(instance, *args, **kwargs)
+            self.built.append(type(instance).__name__)
+
+        cls.__init__ = record
+        return cls
+
+
+class Repository:
+    """Built as a dependency."""
+
+    def __init__(self) -> None:
+        """Nothing to set up."""
+
+
+class Service:
+    """Melded by name."""
+
+    def __init__(self, repository: Repository) -> None:
+        """Keep the repository."""
+        self.repository = repository
+
+
+def main() -> None:
+    """Both constructions are seen."""
+    trace = Trace()
+    book = md.Spellbook()
+    book.bind(spell=trace.watch(Repository), existence="unique")
+    book.bind(spell=trace.watch(Service), existence="unique")
+    conduit = book.conjure()
+    assert isinstance(conduit.meld(Service).repository, Repository)
+    print(trace.built)  # prints: ['Repository', 'Service']
     conduit.cleanup()
 
 
