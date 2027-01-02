@@ -588,6 +588,14 @@ shared by hand by its id stays on its version. A plain borrow, handed the spell 
 sharing the index there are no updates. Turned down: one way for every cluster. The price: a second way to share, that behaves
 nearly the same for sharing everything. It changes D95. Built in 0.2.8409 (#599).
 
+### D102. The two big design documents hold drafts, marked
+
+2027-01-02, #663. For `src_architecture_design.md` and `src_components_design.md`.
+
+Material that isn't signed off yet goes into both documents, marked as a draft, so that they cover the whole system.
+The owner signs it off afterwards, part by part, and the mark goes. Turned down: keeping drafts only in the design
+patches until they're signed. The price: a reader has to look at the mark to know what counts.
+
 ## Marks and checks
 
 ### D34. A Book has one flag for "a check is owed"
