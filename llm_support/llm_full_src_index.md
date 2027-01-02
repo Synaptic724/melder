@@ -10,8 +10,8 @@ Line numbers are 1-based and inclusive.
 | bundle | llm_full_src.txt |
 | schema_version | 1.0.0 |
 | generator_sha256 | d75f1de961817875c099e1b3bc6eaa3a6c670dc89752cd94864d977e452b88e3 |
-| source_fingerprint | 7943952c3c874f1bb05ae4313da87a1584540c9d5bfe9aefb8aad3596a835aae |
-| bundle_sha256 | 579d62e30d23b138d84cecbb07aef1653de3ef76d3552472a79e2a92a26cc9a2 |
+| source_fingerprint | ae9b7918d911dc23026af9e7a5ee926e11637783e9cf34b149fa93be92e37186 |
+| bundle_sha256 | 90526be4883f8956540d12e3098ec6183dbaecf886620f1e6e81d033cf2dc9d2 |
 | bundle_line_count | 327918 |
 | bundle_line_ending | lf |
 | files | 613 |
@@ -29,7 +29,7 @@ Line numbers are 1-based and inclusive.
 | 271-567 | 276-564 | 11312 | utf-8 | d9752664b7872b3b2a78828965dff091a29aa5baa9b04771294198c21860a260 | src/melder/__init__.py |
 | 568-606 | 573-603 | 1375 | utf-8 | 5212e43b2fe8e53fbb6c5979ba5c75a1e0fd9df302e557f90ff73d47e0e17bf2 | src/melder/__license__.py |
 | 607-691 | 612-688 | 2858 | utf-8 | 905695ec76814845d20eee47404e1bd76e66c84546ecfbd6e039d6d026b838b3 | src/melder/__skills__.py |
-| 692-711 | 697-708 | 316 | utf-8 | 1c4bfc745a199d81b52c6f85d90e3e9b487e730c7d821f2c85df81e03eb12b94 | src/melder/__version__.py |
+| 692-711 | 697-708 | 316 | utf-8 | 4c744a6caab2048adeb98315018c1e2d47197cb9b7192decc8e24c1ab74a6cdc | src/melder/__version__.py |
 | 712-1423 | 717-1420 | 26234 | utf-8 | a6afe49aefeafe39cf8f20fc14c7743bad30cf7d946300154b4b9ac51ea40e5a | src/melder/_build_assets/_agent_documentation/_builder.py |
 | 1424-1560 | 1429-1557 | 4865 | utf-8 | f3bfa2e301ef5f4a50ca64ab015b5d1b47fc759aebd42a999821bddb8e33a0ce | src/melder/_build_assets/_agent_documentation/agent_documentation.py |
 | 1561-1956 | 1566-1953 | 13801 | utf-8 | f6f7593e478b35a8d6e1bfb5a17e5ef4b42308dacdbb75dd5db03b64eff64cb0 | src/melder/_build_assets/_bind_guard/_builder.py |

@@ -5,7 +5,7 @@
         "bytes": 4000920,
         "lines": 86899,
         "path": "llm_support/llm_full_other.txt",
-        "sha256": "bd1ecdb1510af7cbe3ade5637e2fbbdc8b587149e614a06df4476854659e441c"
+        "sha256": "83dfc36dbef358c993a15975383be0f19fbd55b6e46238bfe0c8fd67b3a62962"
       },
       "content_bytes": 3750373,
       "content_lines": 83301,
@@ -2678,7 +2678,7 @@
         "release_docs/next_version_release.md": {
           "content_bytes": 1492,
           "content_lines": 26,
-          "content_sha256": "bbed79e3bc2537fd1b0fc34c55805b491f888c43d1b51fd8fe11f6bd5aacccb2",
+          "content_sha256": "21142939d37b9851123960a151b5edfd31de833982910847dcee14e5d56f5fc8",
           "source_encoding": "utf-8"
         },
         "requirements.txt": {
@@ -2710,16 +2710,16 @@
         "bytes": 75784,
         "lines": 471,
         "path": "llm_support/llm_full_other_index.md",
-        "sha256": "f33b3d82dea1d94da4392c553091f30e955a9c3e97b3e0cfa8dc1c3fd16633a7"
+        "sha256": "7ea6b6ce8dd86f81747bd02fc8da65b0b9a3e5da905b6a857d46f7a5657dfd77"
       },
-      "source_fingerprint": "6e584e5eecdf8080c36289b1b0003e3f16ff6449427a6110d76f88c722ce578d"
+      "source_fingerprint": "321b33594f0cbc174221e6f1bdfdd5a2378f017069d9dc4b6194a1a62ae2a402"
     },
     "src": {
       "bundle": {
         "bytes": 13553870,
         "lines": 327918,
         "path": "llm_support/llm_full_src.txt",
-        "sha256": "579d62e30d23b138d84cecbb07aef1653de3ef76d3552472a79e2a92a26cc9a2"
+        "sha256": "90526be4883f8956540d12e3098ec6183dbaecf886620f1e6e81d033cf2dc9d2"
       },
       "content_bytes": 13183166,
       "content_lines": 323008,
@@ -2782,7 +2782,7 @@
         "src/melder/__version__.py": {
           "content_bytes": 316,
           "content_lines": 12,
-          "content_sha256": "1c4bfc745a199d81b52c6f85d90e3e9b487e730c7d821f2c85df81e03eb12b94",
+          "content_sha256": "4c744a6caab2048adeb98315018c1e2d47197cb9b7192decc8e24c1ab74a6cdc",
           "source_encoding": "utf-8"
         },
         "src/melder/_build_assets/_agent_documentation/_builder.py": {
@@ -6408,9 +6408,9 @@
         "bytes": 119911,
         "lines": 635,
         "path": "llm_support/llm_full_src_index.md",
-        "sha256": "3fafc16ffff43ce175b19efd3daa71b4585350d94fc0c60e9019affe0ed11d31"
+        "sha256": "4e29a3e66089f9ea66dca7c015fcec21f030c7d52816244b451412078a460655"
       },
-      "source_fingerprint": "7943952c3c874f1bb05ae4313da87a1584540c9d5bfe9aefb8aad3596a835aae"
+      "source_fingerprint": "ae9b7918d911dc23026af9e7a5ee926e11637783e9cf34b149fa93be92e37186"
     },
     "tests": {
       "bundle": {

@@ -30,10 +30,14 @@ Read the pages in this order, and run each program before you go on. Each step u
 2. [Clusters](../sharing/clusters.md), [the conduit cloud](../sharing/conduit-cloud.md) and
    [transfer](../sharing/transfer.md)
 3. [Managed pools](../lifetimes/managed-pools.md) and [spell spaces](../scopes/spellspace.md)
+4. [Ward policies](../sharing/ward-policies.md), [Aether configuration](../configuration/aether-configuration.md)
+   and [logging](../configuration/logging.md)
 
 ## Expert: Watch it run
 
-1. [Hooks on conduits, melds and links](../configuration/conduit-hooks.md)
+1. [Hooks on conduits, melds and links](../configuration/conduit-hooks.md),
+   [deep graph overrides](../resolving/deep-graph-overrides.md) and
+   [reviewing what agents bind](../binding/agent-binding-review.md)
 2. [Frames](../frames/frames.md) and [frame posture](../frames/posture.md)
 3. [Versions and notch](../runtime-change/versions-and-notch.md), [transactions](../runtime-change/transactions.md) and
    [live rewiring](../runtime-change/live-rewiring.md)
