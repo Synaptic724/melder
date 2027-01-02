@@ -24,3 +24,10 @@ old `Board update:` comments, the `cc-active` label and the agent issue #326.
 
 This file is project guidance. It changes no onboarding, re-onboarding,
 certification or approval requirement in `context_compass/AGENTS.MD`.
+
+## Every ticket uses the GitHub templates (Mark, 2027-01-02)
+
+- An Epic, Story or Task is filed with the form in `.github/ISSUE_TEMPLATE/` (`epic.md`, `story.md`, `task.md`):
+  every heading kept, every placeholder filled, the title as `Kind: snake_case_slug - title`.
+- The team's three lines (whose turn, next, on hold) stay above the form.
+- A ticket that changes code carries the two sign-off boxes under `## Project-Specific Additions`.
