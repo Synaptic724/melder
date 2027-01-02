@@ -206,6 +206,8 @@ if __name__ == "__main__":
 - A borrowed `unique` is the owner's object; `unique_per_conduit` gives the borrower its own; `many` is new each time.
 - A borrowed class is built with what your conduit can see. A part you cannot see raises
   `md.SpellbookValidationError` at meld.
+- A borrowed spell fills a plain annotation like one you bound: your own `Car(engine: Engine)` receives a borrowed
+  `Engine`.
 
 ## Next
 

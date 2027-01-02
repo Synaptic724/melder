@@ -156,6 +156,9 @@ if __name__ == "__main__":
 - Only the owner transfers (`[CONDUIT] Transfer-ownership could not resolve the source spell on this conduit.`), and
   only to another root conduit of the same frame: a lesser target, the source itself or another frame raise.
 - `move_creations=True` (the default) moves the built objects; a `unique` stays one object.
+- The target cleans up what moved to it, the last to arrive first. When close order matters, move a graph one spell
+  at a time, parts first.
+- Parts left behind are closed when the source is cleaned up, also while a moved object still uses them.
 - What the spell depends on stays with the source unless `include_dependencies=True`. A new build on the target
   without it raises `md.UnresolvedInputError`.
 

@@ -73,9 +73,9 @@ if __name__ == "__main__":
 
 ## Beginner: One object is one spell
 
-Binding the same class a second time is refused, even under another name or existence. For one shape in two roles,
-make two subclasses. When you cannot know whether something is bound already, call `ensure_bound` with the same
-arguments: it returns the spell_id and whether this call bound it.
+Binding the same class a second time raises `md.SpellIdCollisionError`, even under another name or existence. For one
+shape in two roles, make two subclasses. When you cannot know whether something is bound already, call `ensure_bound`
+with the same arguments: it returns the spell_id and whether this call bound it.
 
 ```python
 import melder as md

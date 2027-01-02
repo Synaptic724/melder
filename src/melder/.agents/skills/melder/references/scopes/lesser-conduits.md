@@ -48,7 +48,9 @@ if __name__ == "__main__":
 
 ## Beginner: One child per request, with `with`
 
-`with` cleans the child when the block ends. Threads may open children of one root at the same time.
+`with` cleans the child when the block ends. `enter_lesser_conduit` returns the same kind of child as
+`create_lesser_conduit`; the name says it's meant for a `with` block, and without `with` you call `cleanup()`
+yourself. Threads may open children of one root at the same time.
 
 ```python
 import threading

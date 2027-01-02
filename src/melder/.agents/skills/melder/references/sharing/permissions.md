@@ -21,7 +21,7 @@ class Catalog:
 
 
 class Ledger:
-    """Lent for read only."""
+    """Bound with permissions="read"."""
 
 
 class Secrets:
@@ -96,6 +96,40 @@ if __name__ == "__main__":
     main()
 ```
 
+## Advanced: Lend only to conduits you choose
+
+Conjure the owner `outbound_only` and link to each partner yourself: borrowing needs a link. This shapes lending, not
+access. Code that holds the owner conduit can meld from it, and a share-everything cluster links its members.
+
+```python
+import melder as md
+
+
+class Ledger:
+    """Lent to the chosen partner."""
+
+
+def main() -> None:
+    """Only a conduit the owner links to can borrow."""
+    book = md.Spellbook()
+    ledger_id = book.bind(spell=Ledger, existence="unique")
+    owner = book.conjure(dynamic=True, name="owner", policy="outbound_only")
+    partner = md.Spellbook().conjure(name="partner")
+    stranger = md.Spellbook().conjure(name="stranger")
+    try:
+        stranger.link(owner)
+    except RuntimeError as error:
+        print(error)  # prints: Target conduit is outbound_only and rejects inbound link requests.
+    owner.link(partner)
+    print(partner.add_spell_to_contract(spell_id=ledger_id, conduit=owner))  # prints: True
+    for conduit in (partner, stranger, owner):
+        conduit.cleanup()
+
+
+if __name__ == "__main__":
+    main()
+```
+
 ## Expert: whitelist_all lends beyond a spell's own permission
 
 A `whitelist_all` conduit lends every spell for what the borrower asks, except blocked ones.
@@ -105,7 +139,7 @@ import melder as md
 
 
 class Ledger:
-    """Bound for read only."""
+    """Bound with permissions="read"."""
 
 
 class Secrets:
