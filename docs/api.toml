@@ -60,7 +60,7 @@ id = "metadata"
 title = "Package metadata and self-documents"
 guide = "expert/self-documents"
 kind = "values"
-exports = ["__architecture__", "__author__", "__components__", "__description__", "__graph_details__", "__graph_network__", "__license__", "__version__"]
+exports = ["__architecture__", "__author__", "__components__", "__description__", "__graph_details__", "__graph_network__", "__license__", "__skills__", "__version__"]
 
 [[returned]]
 name = "CommandSystem"
