@@ -1,0 +1,83 @@
+{
+ "schema_version": 1,
+ "source": "src/melder/crystallizer/persistence/save_manifest.py",
+ "source_sha256": "c1bf7ead14c4d6c2cc7968aece64e2175cb4b0f41bfa2af908223d759584d52b",
+ "generator": "tools/system_documents/python/extract_graph.py",
+ "nodes": {
+  "melder.crystallizer.persistence.save_manifest": {
+   "id": "melder.crystallizer.persistence.save_manifest",
+   "label": "save_manifest",
+   "kind": "module",
+   "file": "src/melder/crystallizer/persistence/save_manifest.py",
+   "lineno": 1,
+   "include": true,
+   "role": "Manifest of a saved artifact and the load-time check of it.",
+   "responsibilities": [
+    "hold SaveManifest"
+   ],
+   "phases": [
+    "runtime"
+   ],
+   "semantics_authored_against": "c1bf7ead14c4d6c2cc7968aece64e2175cb4b0f41bfa2af908223d759584d52b"
+  },
+  "melder.crystallizer.persistence.save_manifest.SaveManifest": {
+   "id": "melder.crystallizer.persistence.save_manifest.SaveManifest",
+   "label": "SaveManifest",
+   "kind": "class",
+   "file": "src/melder/crystallizer/persistence/save_manifest.py",
+   "lineno": 19,
+   "bases": [],
+   "markers": [],
+   "public_methods": [
+    "check_python",
+    "current",
+    "python_series",
+    "stamp"
+   ],
+   "shape": {
+    "method_count": 4,
+    "has_bases": false,
+    "trivial": false
+   },
+   "span_sha256": "bcf30852e7cfcb28855b8906e5ee7106722bb494ca4bef4506ceb828e61c317b",
+   "include": true,
+   "role": "Static producer and check of the manifest of checkpoints, formation records and graft records.",
+   "responsibilities": [
+    "stamp new saves with python, melder, record version and day",
+    "refuse an artifact of another Python feature version"
+   ],
+   "phases": [
+    "runtime"
+   ],
+   "semantics_authored_against": "bcf30852e7cfcb28855b8906e5ee7106722bb494ca4bef4506ceb828e61c317b"
+  }
+ },
+ "edges_out": [],
+ "edge_candidates": [
+  {
+   "from": "melder.crystallizer.persistence.save_manifest.SaveManifest",
+   "to_label": "RuntimeError",
+   "relation": "creates",
+   "confidence": "candidate"
+  }
+ ],
+ "published_aliases": [],
+ "imports": {
+  "platform": "platform",
+  "sys": "sys",
+  "datetime": "datetime.datetime",
+  "timezone": "datetime.timezone",
+  "ClassVar": "typing.ClassVar",
+  "Dict": "typing.Dict",
+  "Mapping": "typing.Mapping",
+  "Optional": "typing.Optional",
+  "Tuple": "typing.Tuple",
+  "__version__": "melder.__version__.__version__",
+  "RecordVersion": "melder.crystallizer.persistence.record_version.RecordVersion"
+ },
+ "collapse_candidate": {
+  "module": "melder.crystallizer.persistence.save_manifest",
+  "class": "melder.crystallizer.persistence.save_manifest.SaveManifest",
+  "label": "SaveManifest"
+ }
+}

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py",
- "source_sha256": "b96542383ba0ddf9a95109ffd30d5b45858388226ed318491a122fd61dec0c70",
+ "source_sha256": "8132eb3f7eb709fe6023d9dc4b6a5e1c8a4533fa17be77ca2f974940570ada23",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_loader_system.user_world_rebuild": {
@@ -27,11 +27,15 @@
  "edge_candidates": [],
  "published_aliases": [],
  "imports": {
+  "importlib": "importlib",
   "sys": "sys",
   "Path": "pathlib.Path",
+  "TYPE_CHECKING": "typing.TYPE_CHECKING",
   "Any": "typing.Any",
   "Callable": "typing.Callable",
   "Dict": "typing.Dict",
+  "List": "typing.List",
+  "Mapping": "typing.Mapping",
   "RecordedPathRule": "melder.crystallizer.crystal_analysis.recorded_path_rule.RecordedPathRule",
   "SyntheticModule": "melder.crystallizer.synthetic_module.SyntheticModule"
  },

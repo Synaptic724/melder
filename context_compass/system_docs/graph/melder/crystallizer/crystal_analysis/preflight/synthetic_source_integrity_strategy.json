@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_analysis/preflight/synthetic_source_integrity_strategy.py",
- "source_sha256": "23be8bc9b62611cb5b7ce0b12c706b47d9ee1196f588f35d57a875473a8efab3",
+ "source_sha256": "a4213653d96f8fa93cd5712403eb197864860c84765ffbf9e603b94231643aa7",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_analysis.preflight.synthetic_source_integrity_strategy": {
@@ -33,7 +33,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "1d05a4e9a7d38bcbb26524fa4c28fc53a4dd3c2047106416b8775a78c674b175",
+   "span_sha256": "cac067c4b6926583e5e9abeb1cd2035f7eb1cc215b0e70c56408f1c81d7d0475",
    "include": true,
    "role": "Preflight recomputing recorded synthetic source SHA256s, because synthetic source IS the record and would execute at restore.",
    "responsibilities": [
@@ -43,7 +43,7 @@
    "phases": [
     "restore"
    ],
-   "semantics_authored_against": "1d05a4e9a7d38bcbb26524fa4c28fc53a4dd3c2047106416b8775a78c674b175"
+   "semantics_authored_against": "cac067c4b6926583e5e9abeb1cd2035f7eb1cc215b0e70c56408f1c81d7d0475"
   }
  },
  "edges_out": [

@@ -14,8 +14,8 @@ Regenerate with:
 """
 
 DOCUMENT_FILE = 'src_graph.md'
-LINE_COUNT = 30146
-CONTENT_SHA256 = 'b14c56df5ca1206b16bfc3ef4ca1511e8f0e9ae2084513527ed1145a853f4172'
+LINE_COUNT = 30214
+CONTENT_SHA256 = '80ca60549bba7d7f1f7293539d6c26b706d9b4c51c7745810b935dd033683869'
 
 TEXT = """# src_graph
 
@@ -189,7 +189,7 @@ descriptors and reassemble.
 
 ## src/melder/__init__.py
 
-- source_sha256: `5301471971760a469231255519784404d96332515edeb9d143427c634a55bf57`
+- source_sha256: `d9752664b7872b3b2a78828965dff091a29aa5baa9b04771294198c21860a260`
 - nodes: 1
 
 ### Nodes
@@ -223,11 +223,42 @@ descriptors and reassemble.
 
 <!-- END FILE: src/melder/__license__.py -->
 
+<!-- BEGIN FILE: src/melder/__skills__.py -->
+
+## src/melder/__skills__.py
+
+- source_sha256: `905695ec76814845d20eee47404e1bd76e66c84546ecfbd6e039d6d026b838b3`
+- nodes: 2
+
+### Nodes
+
+#### `__skills__` (module)
+
+- id: `melder.__skills__`
+- defined at: `src/melder/__skills__.py:1`
+- role: Module that publishes md.__skills__, the way to the agent skill shipped with the package.
+- responsibilities:
+  - make the one PackagedSkills object for melder/.agents/skills
+- phases: `runtime`
+
+#### `PackagedSkills` (class)
+
+- id: `melder.__skills__.PackagedSkills`
+- defined at: `src/melder/__skills__.py:25`
+- role: Where the packaged skills are and how to start reading them.
+- responsibilities:
+  - print AGENTS.md and the skills folder
+  - give the folder path
+- owns_state: `path: the skills folder, never changed`
+- phases: `runtime`
+
+<!-- END FILE: src/melder/__skills__.py -->
+
 <!-- BEGIN FILE: src/melder/__version__.py -->
 
 ## src/melder/__version__.py
 
-- source_sha256: `9dfc357097f87dc9e1a252edac236183beb77b3af812d590b7c852113f5671d3`
+- source_sha256: `57eda7b085b036a0ac65e5b9c00745fea59a028ed84d798ef406afd215016b87`
 - nodes: 1
 
 ### Nodes
@@ -316,7 +347,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `36d88e17c4d47b9ebd335f977f3ee0eddc345568f16730be17eddcd663908dc1`
+- source_sha256: `45cd82fe19ba5b03ca3fa9dabe0b2395a463f3797cf970d18ce5c16484e75ae3`
 - nodes: 1
 
 ### Nodes
@@ -395,7 +426,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `f770a4ab12fb0ed570444ebcc75883d4182cf597c8954bf776e0d109fe401d11`
+- source_sha256: `8f48f3ef5b9cd9179782b8a6e58a6dc6d8a4d9efd3481a1bac21687d5d129184`
 - nodes: 1
 
 ### Nodes
@@ -473,7 +504,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `706d8f8317c7d556f869a10625172e50ab2fe2cac7762b876369f5183fe7e43a`
+- source_sha256: `1e39d13a82a592ace0ac4d090a579966d143b6a0a78d91a775eee0eae1f1432d`
 - nodes: 1
 
 ### Nodes
@@ -490,7 +521,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `5e6a072ecd40a0b13b7fb9ddde1749ba98d340b9737263872545b3d32eecfc26`
+- source_sha256: `bab607b8ffea79ff5b00c3a9580d1ffdfddcbc8d4abe8d4c06d254c3a0dc4c7a`
 - nodes: 1
 
 ### Nodes
@@ -507,7 +538,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `595e92e7c51795950c33a52530272f96c39726ed48377e1416524727463a1cb9`
+- source_sha256: `a03e3df57b19976db1b085828278427eb0665b30d5770a11ad879a24d56f0b11`
 - nodes: 1
 
 ### Nodes
@@ -527,7 +558,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `89b0d1cf8d780dcdd95b42cfc52496e975af1fdf237f506bf5769e78a5d916c5`
+- source_sha256: `733e52143077ba6f78b9ec0b8187fe46953d033d156ad51a47aa30325bfc3079`
 - nodes: 1
 
 ### Nodes
@@ -544,7 +575,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `77f27d1631378e690e7ef65f914ac4287249e975336a213defaecd23578cf8f8`
+- source_sha256: `e857732a1c196d60558f72c76b72de941d43342935ebca9a02021f9b5a197e57`
 - nodes: 1
 
 ### Nodes
@@ -561,7 +592,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `42e7b0ca9415a7d5a026707cbc70f6163055dbecb280f2c5d3c362949b1ae908`
+- source_sha256: `72727b31e34928c144e670a23c0722b48c618bca3f0743e4671585a65c72d28d`
 - nodes: 1
 
 ### Nodes
@@ -5134,7 +5165,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/conduit/conduit_ward/conduit_ward.py
 
-- source_sha256: `31ce94a0db199beb6dfb9b3346f29774d93bf0e722bdde1ae10e906f5b33699d`
+- source_sha256: `fd7ea19732f1f3a5242f4097b81ae63bcfdd44dad28c3971b0562dc67c67b76a`
 - nodes: 2
 
 ### Nodes
@@ -5153,7 +5184,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `ConduitWard` (class)
 
 - id: `melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard`
-- defined at: `src/melder/aether/conduit/conduit_ward/conduit_ward.py:65`
+- defined at: `src/melder/aether/conduit/conduit_ward/conduit_ward.py:114`
 - extends: `Cleanable`
 - role: Contract and lineage graph manager for a conduit.
 - responsibilities:
@@ -7032,7 +7063,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/bind/spell_code_digest.py
 
-- source_sha256: `7eb1d0ec14bd584dbaaadea4b3c712b3a5ee5d5187c360a74e03232a4832c19a`
+- source_sha256: `a52082be4793bf120aa27f933abdd3872506109f5e9a31a4cf2cb1fb127a685e`
 - nodes: 2
 
 ### Nodes
@@ -16799,7 +16830,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/aether/spellbook/spellbook.py
 
-- source_sha256: `154e267cbb3744b0c77198875458509ce02d557d66a103b05ed612af8c7ac35d`
+- source_sha256: `894d864a41d86c9bda1f148f103b8d94e666d87e1edbd1dc01381ae526e32337`
 - nodes: 2
 
 ### Nodes
@@ -17329,7 +17360,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/asset_management/mesh_interface_contract.py
 
-- source_sha256: `1c6d143f7ff2a830d1ea59e9ba580ba6ddc0c7e36dab64459f03b44ac1978bd8`
+- source_sha256: `09a2653048512ece5b574606a9dda5cfbeafa4b381bfcf280cf5109682cba32d`
 - nodes: 2
 
 ### Nodes
@@ -18423,7 +18454,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_analysis/preflight/synthetic_source_integrity_strategy.py
 
-- source_sha256: `23be8bc9b62611cb5b7ce0b12c706b47d9ee1196f588f35d57a875473a8efab3`
+- source_sha256: `a4213653d96f8fa93cd5712403eb197864860c84765ffbf9e603b94231643aa7`
 - nodes: 2
 
 ### Nodes
@@ -18458,7 +18489,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_analysis/preflight/user_source_integrity_strategy.py
 
-- source_sha256: `34dc18a325cc03265d75dcb8dcc6dea54425660dbe9f0f170569efea749aac87`
+- source_sha256: `ac011dd44236056604c42e660bbb7a64ad002e1aef16fa07cf45e1110c36c453`
 - nodes: 2
 
 ### Nodes
@@ -18864,7 +18895,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/graft_runner.py
 
-- source_sha256: `02a17dc21c467d432133c40a307454f7837d1cc81388d553647dcd84047e8d8a`
+- source_sha256: `109970654e298f062a823015e43514c0eefb35ab66fb9a5f84a0d7c305d09964`
 - nodes: 2
 
 ### Nodes
@@ -18883,7 +18914,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `GraftRunner` (class)
 
 - id: `melder.crystallizer.crystal_loader_system.graft_runner.GraftRunner`
-- defined at: `src/melder/crystallizer/crystal_loader_system/graft_runner.py:33`
+- defined at: `src/melder/crystallizer/crystal_loader_system/graft_runner.py:34`
 - extends: `Cleanable`
 - role: Single-use spell-index graft executor: re-integrates one captured index (members, custody, selection) into a live conjured host book through normal verbs only.
 - responsibilities:
@@ -18933,7 +18964,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/load_admission.py
 
-- source_sha256: `36680c97e0afa46baee08c889dc30a18eeb3797e1d95ba14a4c5f3a579f418c0`
+- source_sha256: `009e3c5eec5425ffe005b0a196d06ea573dbf571afe1fa1e53ee5c6fca37d56f`
 - nodes: 2
 
 ### Nodes
@@ -18952,7 +18983,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `LoadAdmission` (class)
 
 - id: `melder.crystallizer.crystal_loader_system.load_admission.LoadAdmission`
-- defined at: `src/melder/crystallizer/crystal_loader_system/load_admission.py:36`
+- defined at: `src/melder/crystallizer/crystal_loader_system/load_admission.py:37`
 - extends: `Cleanable`
 - role: Admission plane for record loads: plan, gated RestoreEngine, scope adjudication; no fold of its own and no look at the live world.
 - responsibilities:
@@ -19028,7 +19059,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/load_plan.py
 
-- source_sha256: `9a9f54576cfefb2ddf144e415102cb1a6cd85ae027cc91a29ec1a942dc6acb8e`
+- source_sha256: `00929743cb04f79e90483265433dd32e777963c3187b02dd331ae4d0c06661c6`
 - nodes: 2
 
 ### Nodes
@@ -19053,7 +19084,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - describe() = counts + identity, never payload dumps
 - owns_state: `detached chain windows`
 - phases: `runtime`
-- public methods: `chain`, `checkpoint_ids`, `cleanup`, `describe`, `kind_key_counts`, `profile_name`, `scope`, `skip_existing`, `source_label`, `target_frame_name`
+- public methods: `chain`, `checkpoint_ids`, `cleanup`, `describe`, `kind_key_counts`, `profile_name`, `scope`, `skip_existing`, `source_label`, `target_frame_name`, `unnamed_saves`
 
 ### Edges out
 
@@ -19073,7 +19104,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/restore_engine.py
 
-- source_sha256: `7cf903a9cd8154958b67220dedf639f2af05f8696d44cc156aaa24efa347d2a7`
+- source_sha256: `14945b3ceecaef17dfccff95d14016880db23a02747d43590c2b84f77415c96d`
 - nodes: 3
 
 ### Nodes
@@ -19181,7 +19212,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/crystal_loader_system/user_world_rebuild.py
 
-- source_sha256: `b96542383ba0ddf9a95109ffd30d5b45858388226ed318491a122fd61dec0c70`
+- source_sha256: `8132eb3f7eb709fe6023d9dc4b6a5e1c8a4533fa17be77ca2f974940570ada23`
 - nodes: 1
 
 ### Nodes
@@ -19810,7 +19841,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/persistence/persistence_crystal.py
 
-- source_sha256: `aa55a9d6bb06b626610fb4efb0fbc1a53782d61e75cad6257fd1fb277faf99df`
+- source_sha256: `4d82e635c03b20da22c28718e3208d71bbe1b8ba15be5d4251435522c6e00a26`
 - nodes: 2
 
 ### Nodes
@@ -19828,7 +19859,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 #### `PersistenceCrystal` (class)
 
 - id: `melder.crystallizer.persistence.persistence_crystal.PersistenceCrystal`
-- defined at: `src/melder/crystallizer/persistence/persistence_crystal.py:11`
+- defined at: `src/melder/crystallizer/persistence/persistence_crystal.py:12`
 - extends: `Cleanable`
 - role: One sealed checkpoint: the whole recorded world of one profile at one moment; the durable unit.
 - responsibilities:
@@ -19839,7 +19870,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - holds payloads that checkpoints of one run share while unchanged, lets go of them at cleanup, and hands copies out; to_item_for_writing alone gives the shared ones; whole says a load needs no other checkpoint, and a part of 0.2.8355 or older keeps its journal window and record version (0.2.8356, GitHub #512)
 - owns_state: `_journal_segment`, `_captured_payloads`, `_sequence_range`, `_record_version`
 - phases: `runtime`
-- public methods: `checkpoint_number`, `cleanup`, `created_at`, `describe`, `description`, `from_cached_item`, `id`, `line_id`, `profile_name`, `replay_data`, `sequence_range`, `to_cached_item` (+2 more)
+- public methods: `checkpoint_number`, `cleanup`, `created_at`, `describe`, `description`, `from_cached_item`, `id`, `line_id`, `manifest`, `profile_name`, `replay_data`, `sequence_range` (+3 more)
 
 ### Edges out
 
@@ -19863,7 +19894,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/persistence/persistence_profile.py
 
-- source_sha256: `4a08bb7c492f64833d08e1d780658dbc8369b5c00fbac33a72c44d462b513a29`
+- source_sha256: `ab0c9ea9d66e3f9cf8cd39e3316a0e5f6169ab825790af10d47d2754e02b5622`
 - nodes: 2
 
 ### Nodes
@@ -19918,7 +19949,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/persistence/persistence_system.py
 
-- source_sha256: `a446baa59bd2a9926eb3025ae039d221cb5df3b9697360b8fb7cd661d253df82`
+- source_sha256: `cda8ed465844e0ea93e5622ff50331fe0077ddde5cbcb8f5dd606bd426d0766a`
 - nodes: 2
 
 ### Nodes
@@ -19981,7 +20012,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/crystallizer/persistence/record_version.py
 
-- source_sha256: `dfb1aebec496c9fed32d4a00201d52e90d1a8f5e3857571bf5393ced6ca935a8`
+- source_sha256: `e9ee7994e911f3c1ea22264797bf31f7334345b245d0ed4da3bf92caa7caaa07`
 - nodes: 2
 
 ### Nodes
@@ -20027,11 +20058,48 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 <!-- END FILE: src/melder/crystallizer/persistence/record_version.py -->
 
+<!-- BEGIN FILE: src/melder/crystallizer/persistence/save_manifest.py -->
+
+## src/melder/crystallizer/persistence/save_manifest.py
+
+- source_sha256: `c1bf7ead14c4d6c2cc7968aece64e2175cb4b0f41bfa2af908223d759584d52b`
+- nodes: 2
+
+### Nodes
+
+#### `save_manifest` (module)
+
+- id: `melder.crystallizer.persistence.save_manifest`
+- defined at: `src/melder/crystallizer/persistence/save_manifest.py:1`
+- role: Manifest of a saved artifact and the load-time check of it.
+- responsibilities:
+  - hold SaveManifest
+- phases: `runtime`
+
+#### `SaveManifest` (class)
+
+- id: `melder.crystallizer.persistence.save_manifest.SaveManifest`
+- defined at: `src/melder/crystallizer/persistence/save_manifest.py:19`
+- role: Static producer and check of the manifest of checkpoints, formation records and graft records.
+- responsibilities:
+  - stamp new saves with python, melder, record version and day
+  - refuse an artifact of another Python feature version
+- phases: `runtime`
+- public methods: `check_python`, `current`, `python_series`, `stamp`
+
+### Edge candidates (1, unconfirmed)
+
+Instantiation guesses from the AST. Over-generated roughly 8x against the reference graph; confirm or drop before relying on them.
+
+- `melder.crystallizer.persistence.save_manifest.SaveManifest` creates `RuntimeError`
+
+<!-- END FILE: src/melder/crystallizer/persistence/save_manifest.py -->
+
 <!-- BEGIN FILE: src/melder/crystallizer/synthetic_module.py -->
 
 ## src/melder/crystallizer/synthetic_module.py
 
-- source_sha256: `771f5702545129839f458a83cd232371464895f4b7aec602e4eda2762fbc551f`
+- source_sha256: `f4689a3d2f342b2e4f8ed92b7f9c23a144a391f4efa404e5536b6680e0d697f5`
 - nodes: 4
 
 ### Nodes
@@ -20081,7 +20149,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
   - records a non-synthetic module its publication displaces and a non-synthetic parent attribute its attachment displaces, and gives them back on unpublish, detach and cleanup while it still holds the slot; a displaced SyntheticModule is not restored (D-20, 0.2.8272)
 - owns_state: `_registered_modules_by_name`, `_source_text`, `_internal_dependency_names`, `_external_dependency_names`
 - phases: `init`, `runtime`, `cleanup`
-- public methods: `binding_signature`, `build_registered_spec`, `check_cleaned`, `cleaned`, `cleanup`, `clear_import_registry`, `create_module_for_spec`, `create_package_shell`, `describe`, `exec_registered_module`, `execute_source`, `executed_source` (+27 more)
+- public methods: `binding_signature`, `build_registered_spec`, `check_cleaned`, `cleaned`, `cleanup`, `clear_import_registry`, `create_module_for_spec`, `create_package_shell`, `describe`, `exec_registered_module`, `execute_source`, `executed_source` (+28 more)
 
 ### Edges out
 
@@ -23503,7 +23571,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/configuration/nexus_configuration.py
 
-- source_sha256: `6ebcddf2d032ac5a58925f275d194762f691e6f40f9c190a7edf96e79ab78903`
+- source_sha256: `938ce866ca431191d86ce6b1ead546510a17aa913246a36167e858547afce89e`
 - nodes: 2
 
 ### Nodes
@@ -26914,7 +26982,7 @@ Instantiation guesses from the AST. Over-generated roughly 8x against the refere
 
 ## src/melder/nexus/rift/rift_gate/rift_gate.py
 
-- source_sha256: `4372ffed9f5b21cea7d208673bb40e873935d36ea0114bc34007942169dd0ef6`
+- source_sha256: `7f1acfe7a2b3000f256cc912d74bb55934ed73f50096fd68fa6d42b60e7f9fe5`
 - nodes: 4
 
 ### Nodes

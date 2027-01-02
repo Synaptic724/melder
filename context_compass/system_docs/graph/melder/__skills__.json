@@ -1,0 +1,60 @@
+{
+ "schema_version": 1,
+ "source": "src/melder/__skills__.py",
+ "source_sha256": "905695ec76814845d20eee47404e1bd76e66c84546ecfbd6e039d6d026b838b3",
+ "generator": "tools/system_documents/python/extract_graph.py",
+ "nodes": {
+  "melder.__skills__": {
+   "id": "melder.__skills__",
+   "label": "__skills__",
+   "kind": "module",
+   "file": "src/melder/__skills__.py",
+   "lineno": 1,
+   "include": true,
+   "role": "Module that publishes md.__skills__, the way to the agent skill shipped with the package.",
+   "responsibilities": [
+    "make the one PackagedSkills object for melder/.agents/skills"
+   ],
+   "phases": [
+    "runtime"
+   ],
+   "semantics_authored_against": "905695ec76814845d20eee47404e1bd76e66c84546ecfbd6e039d6d026b838b3"
+  },
+  "melder.__skills__.PackagedSkills": {
+   "id": "melder.__skills__.PackagedSkills",
+   "label": "PackagedSkills",
+   "kind": "class",
+   "file": "src/melder/__skills__.py",
+   "lineno": 25,
+   "bases": [],
+   "markers": [],
+   "public_methods": [],
+   "shape": {
+    "method_count": 0,
+    "has_bases": false,
+    "trivial": true
+   },
+   "span_sha256": "b7846c923e2d513ef1c99aa0a1e34544f3eeef9ce8492905a024fabfe6eddcf0",
+   "include": true,
+   "role": "Where the packaged skills are and how to start reading them.",
+   "responsibilities": [
+    "print AGENTS.md and the skills folder",
+    "give the folder path"
+   ],
+   "phases": [
+    "runtime"
+   ],
+   "owns_state": [
+    "path: the skills folder, never changed"
+   ],
+   "semantics_authored_against": "b7846c923e2d513ef1c99aa0a1e34544f3eeef9ce8492905a024fabfe6eddcf0"
+  }
+ },
+ "edges_out": [],
+ "edge_candidates": [],
+ "published_aliases": [],
+ "imports": {
+  "Path": "pathlib.Path"
+ },
+ "collapse_candidate": null
+}

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/nexus/configuration/nexus_configuration.py",
- "source_sha256": "6ebcddf2d032ac5a58925f275d194762f691e6f40f9c190a7edf96e79ab78903",
+ "source_sha256": "938ce866ca431191d86ce6b1ead546510a17aa913246a36167e858547afce89e",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.nexus.configuration.nexus_configuration": {
@@ -80,7 +80,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "cbd36b1aef4e0e32a2dac4f4fcd10351b0ed57ad6e3fd384c3f80899f5547dcb",
+   "span_sha256": "68ec04d3ec2ffe3a8b27f1eca41dd5a172094845dec4e8c3958aa72153ea29dd",
    "role": "Process-wide configuration for Nexus.",
    "responsibilities": [
     "stores typed process-wide Rift creation/access and frame-topology policy",
@@ -102,7 +102,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "cbd36b1aef4e0e32a2dac4f4fcd10351b0ed57ad6e3fd384c3f80899f5547dcb"
+   "semantics_authored_against": "68ec04d3ec2ffe3a8b27f1eca41dd5a172094845dec4e8c3958aa72153ea29dd"
   }
  },
  "edges_out": [
@@ -156,6 +156,7 @@
   "threading": "threading",
   "Enum": "enum.Enum",
   "Any": "typing.Any",
+  "ClassVar": "typing.ClassVar",
   "Dict": "typing.Dict",
   "List": "typing.List",
   "Optional": "typing.Optional",

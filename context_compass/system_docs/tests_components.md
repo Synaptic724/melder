@@ -2344,6 +2344,60 @@ Key Files (C1):
 Open (no test):
 - Linux and macOS (not run).
 
+### Subcomponent: Packaged Agent Skill Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #694, #696 (0.2.8433-0.2.8435).
+Protects:
+- printing and path, relative links, the build taking every file, and the python blocks of the pages running.
+Key Files (C1):
+- `tests/unit/melder/test_agent_skills.py`
+- `tests/integration/melder/test_agent_skill_pages_run.py`
+Open (no test):
+- Linux and macOS (not run).
+
+### Subcomponent: Save Manifest And Kept Source Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #625, #539 (0.2.8422).
+Protects:
+- the manifest and its refusal, kept modules run on import, and no token value in a record.
+Key Files (C1):
+- `tests/unit/melder/crystallizer/persistence/test_save_manifest.py`
+- `tests/integration/melder/crystallizer/test_saved_world_manifest_integration.py`
+- `tests/integration/melder/crystallizer/test_restore_runs_kept_modules_on_import_integration.py`
+- `tests/integration/melder/crystallizer/test_nexus_token_values_are_not_saved_integration.py`
+Open (no test):
+- Linux and macOS (not run).
+
+### Subcomponent: Spell Id Value Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #560, #562, #563, #566 (0.2.8421).
+Protects:
+- spell ids of proxies, changing sets, autospecced and singledispatch functions.
+Key Files (C1):
+- `tests/unit/melder/spellbook/bind/test_spell_code_digest_autospec.py`
+- `tests/unit/melder/spellbook/bind/test_spell_code_digest_changing_sets.py`
+- `tests/unit/melder/spellbook/bind/test_spell_code_digest_proxies.py`
+- `tests/unit/melder/spellbook/bind/test_spell_code_digest_singledispatch.py`
+- `tests/component/melder/spellbook/test_spellbook_component_ids_that_failed_or_moved.py`
+- `tests/component/melder/spellbook/test_spellbook_component_weak_proxy_values.py`
+- `tests/mocks/spellbook/changing_set.py`
+Open (no test):
+- Linux and macOS (not run).
+
+### Subcomponent: Cleanup Beside A Borrow Tests
+Parent Component: Component and Unit Test Suites
+Purpose:
+- cover GitHub #627 (0.2.8431).
+Protects:
+- a cleanup_spell beside a borrow.
+Key Files (C1):
+- `tests/component/melder/aether/conduit/test_conduit_component_a_cleanup_beside_a_borrow.py`
+Open (no test):
+- Linux and macOS (not run).
+
 ### Subcomponent: Crystallizer Unit Cluster
 Parent Component: Unit Test Suite
 Purpose:
@@ -4651,7 +4705,7 @@ Key Files (C1):
      `_build_world`, `_copy_of_the_current_acl`, `_nested_call`, the read pause, `_remove_while_an_agent_is_inside`)
    - tests/component/melder/aether/test_rift_component_gate_drains_before_teardown.py:624-1348 (the 13 tests)
    - src/melder/nexus/nexus.py:319-487, :1372-1591
-   - src/melder/nexus/rift/rift_gate/rift_gate.py:316-628
+   - src/melder/nexus/rift/rift_gate/rift_gate.py:317-633
 
 ### Flow: Cleanup Recheck Handshake
 1. a two-caller `*_cleanup_rechecks_cleaned_inside_lock` test builds its object, creates

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/persistence/persistence_crystal.py",
- "source_sha256": "aa55a9d6bb06b626610fb4efb0fbc1a53782d61e75cad6257fd1fb277faf99df",
+ "source_sha256": "4d82e635c03b20da22c28718e3208d71bbe1b8ba15be5d4251435522c6e00a26",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.persistence.persistence_crystal": {
@@ -26,7 +26,7 @@
    "label": "PersistenceCrystal",
    "kind": "class",
    "file": "src/melder/crystallizer/persistence/persistence_crystal.py",
-   "lineno": 11,
+   "lineno": 12,
    "bases": [
     "Cleanable"
    ],
@@ -40,6 +40,7 @@
     "from_cached_item",
     "id",
     "line_id",
+    "manifest",
     "profile_name",
     "replay_data",
     "sequence_range",
@@ -48,11 +49,11 @@
     "whole"
    ],
    "shape": {
-    "method_count": 15,
+    "method_count": 16,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "f7b6b13dbb2ad75260ca83a7c046d3606c369bbccb725f3531151e7a13710753",
+   "span_sha256": "56845c4a395aa70726b04b6c117de607f224317011cec9dd01d245da82db28dd",
    "role": "One sealed checkpoint: the whole recorded world of one profile at one moment; the durable unit.",
    "responsibilities": [
     "replay_data() feeds the restore engine",
@@ -70,7 +71,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "f7b6b13dbb2ad75260ca83a7c046d3606c369bbccb725f3531151e7a13710753"
+   "semantics_authored_against": "56845c4a395aa70726b04b6c117de607f224317011cec9dd01d245da82db28dd"
   }
  },
  "edges_out": [
@@ -104,8 +105,10 @@
   "List": "typing.List",
   "Optional": "typing.Optional",
   "Tuple": "typing.Tuple",
+  "cast": "typing.cast",
   "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
-  "RecordVersion": "melder.crystallizer.persistence.record_version.RecordVersion"
+  "RecordVersion": "melder.crystallizer.persistence.record_version.RecordVersion",
+  "SaveManifest": "melder.crystallizer.persistence.save_manifest.SaveManifest"
  },
  "collapse_candidate": {
   "module": "melder.crystallizer.persistence.persistence_crystal",

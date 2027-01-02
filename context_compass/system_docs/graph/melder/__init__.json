@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/__init__.py",
- "source_sha256": "5301471971760a469231255519784404d96332515edeb9d143427c634a55bf57",
+ "source_sha256": "d9752664b7872b3b2a78828965dff091a29aa5baa9b04771294198c21860a260",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder": {
@@ -28,6 +28,7 @@
   "__graph_details__": "melder.__graph_details__.__graph_details__",
   "__graph_network__": "melder.__graph_network__.__graph_network__",
   "__license__": "melder.__license__.__license__",
+  "__skills__": "melder.__skills__.__skills__",
   "__version__": "melder.__version__.__version__",
   "Aether": "melder.aether.aether.Aether",
   "AetherConfiguration": "melder.aether.aether_configuration.AetherConfiguration",

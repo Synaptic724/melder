@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/persistence/persistence_profile.py",
- "source_sha256": "4a08bb7c492f64833d08e1d780658dbc8369b5c00fbac33a72c44d462b513a29",
+ "source_sha256": "ab0c9ea9d66e3f9cf8cd39e3316a0e5f6169ab825790af10d47d2754e02b5622",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.persistence.persistence_profile": {
@@ -62,7 +62,7 @@
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "0e29c9124539aa01b8061243278d9f94abbf48676b5221d31bb9e9c0d5cdfd39",
+   "span_sha256": "5d568e1093cfeb547663971defd1d2f97c21ffc6a0ec0c4e48107ad0a4c87a9b",
    "role": "One recorded world: replace-on-emit twin stores, and the whole capture that a checkpoint seals.",
    "responsibilities": [
     "records every twin kind (root singletons, frames, books, conduits, indexes, contracts, clusters, spell custody)",
@@ -95,7 +95,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "0e29c9124539aa01b8061243278d9f94abbf48676b5221d31bb9e9c0d5cdfd39"
+   "semantics_authored_against": "5d568e1093cfeb547663971defd1d2f97c21ffc6a0ec0c4e48107ad0a4c87a9b"
   }
  },
  "edges_out": [
@@ -156,7 +156,8 @@
   "SpellCrystal": "melder.crystallizer.crystals.spell_crystal.SpellCrystal",
   "SpellbookCrystal": "melder.crystallizer.crystals.spellbook_crystal.SpellbookCrystal",
   "Cleanable": "melder.utilities.general_base.cleanable.Cleanable",
-  "RecordVersion": "melder.crystallizer.persistence.record_version.RecordVersion"
+  "RecordVersion": "melder.crystallizer.persistence.record_version.RecordVersion",
+  "SaveManifest": "melder.crystallizer.persistence.save_manifest.SaveManifest"
  },
  "collapse_candidate": {
   "module": "melder.crystallizer.persistence.persistence_profile",

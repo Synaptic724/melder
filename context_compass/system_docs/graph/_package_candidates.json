@@ -5,9 +5,9 @@
    "id": "src.melder",
    "kind": "package",
    "file": "src/melder/",
-   "member_count": 10,
+   "member_count": 11,
    "shared_suffix": "",
-   "cohesion": 0.9
+   "cohesion": 0.91
   },
   {
    "id": "src.melder._build_assets._system_documents.manifest",

@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/crystal_loader_system/load_plan.py",
- "source_sha256": "9a9f54576cfefb2ddf144e415102cb1a6cd85ae027cc91a29ec1a942dc6acb8e",
+ "source_sha256": "00929743cb04f79e90483265433dd32e777963c3187b02dd331ae4d0c06661c6",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.crystal_loader_system.load_plan": {
@@ -41,14 +41,15 @@
     "scope",
     "skip_existing",
     "source_label",
-    "target_frame_name"
+    "target_frame_name",
+    "unnamed_saves"
    ],
    "shape": {
-    "method_count": 10,
+    "method_count": 11,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "fc0fba9c51b30c56215b76f8ffd5f45c02610b4ba2a19f5f950b15abf8698844",
+   "span_sha256": "e333973ee9a95f3e099c90bbb630f0471a729e96051c9903ecaba27f3bfa7188",
    "role": "Declarative single-use load plan: scope (world|conduit|frame), profile, per-kind key counts, carried detached windows.",
    "responsibilities": [
     "describe() = counts + identity, never payload dumps"
@@ -59,7 +60,7 @@
    "phases": [
     "runtime"
    ],
-   "semantics_authored_against": "fc0fba9c51b30c56215b76f8ffd5f45c02610b4ba2a19f5f950b15abf8698844"
+   "semantics_authored_against": "e333973ee9a95f3e099c90bbb630f0471a729e96051c9903ecaba27f3bfa7188"
   }
  },
  "edges_out": [
@@ -84,6 +85,7 @@
   "Dict": "typing.Dict",
   "List": "typing.List",
   "Optional": "typing.Optional",
+  "Tuple": "typing.Tuple",
   "Cleanable": "melder.utilities.general_base.cleanable.Cleanable"
  },
  "collapse_candidate": {

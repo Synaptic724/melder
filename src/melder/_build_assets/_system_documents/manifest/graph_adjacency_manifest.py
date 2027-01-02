@@ -14,7 +14,7 @@ Regenerate with:
 """
 
 BUILT_FOR_VERSION = "0.2.8435"
-NODE_COUNT = 1291
+NODE_COUNT = 1295
 EDGE_COUNT = 1499
 WHY_COUNT = 1022
 RELATIONS = ('binds_into', 'borrows', 'creates', 'delegates_to', 'holds', 'implements', 'owns', 'owns_lifecycle_of', 'specializes', 'used_by', 'uses', 'validates')
@@ -29,6 +29,8 @@ NODES = {
     'melder.__graph_details__': ('src/melder/__graph_details__.py', '__graph_details__', 'module', 1, False),
     'melder.__graph_network__': ('src/melder/__graph_network__.py', '__graph_network__', 'module', 1, False),
     'melder.__license__': ('src/melder/__license__.py', '__license__', 'module', 1, False),
+    'melder.__skills__': ('src/melder/__skills__.py', '__skills__', 'module', 1, False),
+    'melder.__skills__.PackagedSkills': ('src/melder/__skills__.py', 'PackagedSkills', 'class', 25, False),
     'melder.__version__': ('src/melder/__version__.py', '__version__', 'module', 1, False),
     'melder._build_assets._agent_documentation._builder': ('src/melder/_build_assets/_agent_documentation/_builder.py', '_builder', 'module', 1, False),
     'melder._build_assets._agent_documentation._builder.AgentMetadataPolicy': ('src/melder/_build_assets/_agent_documentation/_builder.py', 'AgentMetadataPolicy', 'class', 75, False),
@@ -254,7 +256,7 @@ NODES = {
     'melder.aether.conduit.conduit_state.conduit_state': ('src/melder/aether/conduit/conduit_state/conduit_state.py', 'conduit_state', 'module', 1, False),
     'melder.aether.conduit.conduit_state.conduit_state.ConduitState': ('src/melder/aether/conduit/conduit_state/conduit_state.py', 'ConduitState', 'enum', 5, False),
     'melder.aether.conduit.conduit_ward.conduit_ward': ('src/melder/aether/conduit/conduit_ward/conduit_ward.py', 'conduit_ward', 'module', 1, False),
-    'melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard': ('src/melder/aether/conduit/conduit_ward/conduit_ward.py', 'ConduitWard', 'class', 65, False),
+    'melder.aether.conduit.conduit_ward.conduit_ward.ConduitWard': ('src/melder/aether/conduit/conduit_ward/conduit_ward.py', 'ConduitWard', 'class', 114, False),
     'melder.aether.conduit.conduit_ward.contract.borrow_all_way': ('src/melder/aether/conduit/conduit_ward/contract/borrow_all_way.py', 'borrow_all_way', 'module', 1, False),
     'melder.aether.conduit.conduit_ward.contract.borrow_all_way.BorrowAllWay': ('src/melder/aether/conduit/conduit_ward/contract/borrow_all_way.py', 'BorrowAllWay', 'enum', 4, False),
     'melder.aether.conduit.conduit_ward.contract.cluster_switch': ('src/melder/aether/conduit/conduit_ward/contract/cluster_switch.py', 'cluster_switch', 'module', 1, False),
@@ -842,9 +844,9 @@ NODES = {
     'melder.crystallizer.crystal_loader_system.crystal_loader_system': ('src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py', 'crystal_loader_system', 'module', 1, False),
     'melder.crystallizer.crystal_loader_system.crystal_loader_system.CrystalLoaderSystem': ('src/melder/crystallizer/crystal_loader_system/crystal_loader_system.py', 'CrystalLoaderSystem', 'class', 38, False),
     'melder.crystallizer.crystal_loader_system.graft_runner': ('src/melder/crystallizer/crystal_loader_system/graft_runner.py', 'graft_runner', 'module', 1, False),
-    'melder.crystallizer.crystal_loader_system.graft_runner.GraftRunner': ('src/melder/crystallizer/crystal_loader_system/graft_runner.py', 'GraftRunner', 'class', 33, False),
+    'melder.crystallizer.crystal_loader_system.graft_runner.GraftRunner': ('src/melder/crystallizer/crystal_loader_system/graft_runner.py', 'GraftRunner', 'class', 34, False),
     'melder.crystallizer.crystal_loader_system.load_admission': ('src/melder/crystallizer/crystal_loader_system/load_admission.py', 'load_admission', 'module', 1, False),
-    'melder.crystallizer.crystal_loader_system.load_admission.LoadAdmission': ('src/melder/crystallizer/crystal_loader_system/load_admission.py', 'LoadAdmission', 'class', 36, False),
+    'melder.crystallizer.crystal_loader_system.load_admission.LoadAdmission': ('src/melder/crystallizer/crystal_loader_system/load_admission.py', 'LoadAdmission', 'class', 37, False),
     'melder.crystallizer.crystal_loader_system.load_collisions': ('src/melder/crystallizer/crystal_loader_system/load_collisions.py', 'load_collisions', 'module', 1, False),
     'melder.crystallizer.crystal_loader_system.load_collisions.LoadCollisions': ('src/melder/crystallizer/crystal_loader_system/load_collisions.py', 'LoadCollisions', 'class', 16, False),
     'melder.crystallizer.crystal_loader_system.load_plan': ('src/melder/crystallizer/crystal_loader_system/load_plan.py', 'load_plan', 'module', 1, False),
@@ -880,13 +882,15 @@ NODES = {
     'melder.crystallizer.crystals.spellbook_crystal': ('src/melder/crystallizer/crystals/spellbook_crystal.py', 'spellbook_crystal', 'module', 1, False),
     'melder.crystallizer.crystals.spellbook_crystal.SpellbookCrystal': ('src/melder/crystallizer/crystals/spellbook_crystal.py', 'SpellbookCrystal', 'class', 8, False),
     'melder.crystallizer.persistence.persistence_crystal': ('src/melder/crystallizer/persistence/persistence_crystal.py', 'persistence_crystal', 'module', 1, False),
-    'melder.crystallizer.persistence.persistence_crystal.PersistenceCrystal': ('src/melder/crystallizer/persistence/persistence_crystal.py', 'PersistenceCrystal', 'class', 11, False),
+    'melder.crystallizer.persistence.persistence_crystal.PersistenceCrystal': ('src/melder/crystallizer/persistence/persistence_crystal.py', 'PersistenceCrystal', 'class', 12, False),
     'melder.crystallizer.persistence.persistence_profile': ('src/melder/crystallizer/persistence/persistence_profile.py', 'persistence_profile', 'module', 1, False),
     'melder.crystallizer.persistence.persistence_profile.PersistenceProfile': ('src/melder/crystallizer/persistence/persistence_profile.py', 'PersistenceProfile', 'class', 48, False),
     'melder.crystallizer.persistence.persistence_system': ('src/melder/crystallizer/persistence/persistence_system.py', 'persistence_system', 'module', 1, False),
     'melder.crystallizer.persistence.persistence_system.PersistenceSystem': ('src/melder/crystallizer/persistence/persistence_system.py', 'PersistenceSystem', 'class', 14, False),
     'melder.crystallizer.persistence.record_version': ('src/melder/crystallizer/persistence/record_version.py', 'record_version', 'module', 1, False),
     'melder.crystallizer.persistence.record_version.RecordVersion': ('src/melder/crystallizer/persistence/record_version.py', 'RecordVersion', 'class', 18, False),
+    'melder.crystallizer.persistence.save_manifest': ('src/melder/crystallizer/persistence/save_manifest.py', 'save_manifest', 'module', 1, False),
+    'melder.crystallizer.persistence.save_manifest.SaveManifest': ('src/melder/crystallizer/persistence/save_manifest.py', 'SaveManifest', 'class', 19, False),
     'melder.crystallizer.synthetic_module': ('src/melder/crystallizer/synthetic_module.py', 'synthetic_module', 'module', 1, False),
     'melder.crystallizer.synthetic_module.SyntheticModule': ('src/melder/crystallizer/synthetic_module.py', 'SyntheticModule', 'class', 230, False),
     'melder.crystallizer.synthetic_module._SyntheticModuleImportLoader': ('src/melder/crystallizer/synthetic_module.py', '_SyntheticModuleImportLoader', 'class', 17, False),

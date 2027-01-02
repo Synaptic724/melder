@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "source": "src/melder/crystallizer/synthetic_module.py",
- "source_sha256": "771f5702545129839f458a83cd232371464895f4b7aec602e4eda2762fbc551f",
+ "source_sha256": "f4689a3d2f342b2e4f8ed92b7f9c23a144a391f4efa404e5536b6680e0d697f5",
  "generator": "tools/system_documents/python/extract_graph.py",
  "nodes": {
   "melder.crystallizer.synthetic_module": {
@@ -121,6 +121,7 @@
     "reload_via_importlib",
     "remove_import_hook",
     "set_materialization_location",
+    "source_matches",
     "source_sha256",
     "source_text",
     "spell_crystal_id",
@@ -130,11 +131,11 @@
     "update_source_text"
    ],
    "shape": {
-    "method_count": 48,
+    "method_count": 49,
     "has_bases": true,
     "trivial": false
    },
-   "span_sha256": "8170abe3a39ca0a5c5f93ddc019ab47cda634d3dd31b5f032a99f8965e8e1851",
+   "span_sha256": "1a1235b4aea664258e2d923e096c9c40a02f6ef50e9a29a52a770c0f446b8adb",
    "role": "Live in-memory module embodiment for crystallized source.",
    "responsibilities": [
     "stores live source text and dependency metadata for one managed module",
@@ -153,7 +154,7 @@
     "runtime",
     "cleanup"
    ],
-   "semantics_authored_against": "8170abe3a39ca0a5c5f93ddc019ab47cda634d3dd31b5f032a99f8965e8e1851"
+   "semantics_authored_against": "1a1235b4aea664258e2d923e096c9c40a02f6ef50e9a29a52a770c0f446b8adb"
   }
  },
  "edges_out": [

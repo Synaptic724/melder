@@ -36,6 +36,13 @@ new profile.
 
 A save from an older Melder doesn't say which Python made it. It loads as before, and the report says so.
 
+## What a save leaves to you, and what a load runs
+
+- A saved Nexus token has no value in the record. The record says that one was set, so set it again after a load.
+- When a load builds a module from source that was kept in the save, the module runs only when something imports it.
+- Kept source runs only when it matches the hash saved beside it. A text that doesn't match is left out and named in the
+  load report. That catches damage, not who wrote a save: treat a saved world as you treat code.
+
 ## A load never builds over something that is there
 
 Before a load builds anything, it looks for everything that it would bring. When something
@@ -144,7 +151,7 @@ mutable contents of previously created objects. A later `meld` creates fresh sta
 
 Released names disappear from later checkpoints while earlier sealed checkpoints
 retain their earlier structure. Formations rooted at a named lesser include its
-required ancestry and selected subtree. The record format is **6.0.0**: Melder reads
+required ancestry and selected subtree. The record format is **6.6.0**: Melder reads
 the formats from 5.0 on, and an older Melder can't load what this version saves.
 
 Quiesce ordinary lesser/SpellSpace creation, cleanup and lineage changes during
