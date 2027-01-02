@@ -180,6 +180,7 @@ Faults that somebody could use are in the last section, published before repair 
 | K18 | A refused borrowed class stays refused after a sever and a new borrow, until `validate_resolution()` | run | Medium |
 | K19 | A load doesn't restore an index borrowed by hand: it comes back as one version and stops following (D30, D33) | run | High |
 | K20 | `get_initiated_conduits()` and `get_provider_conduits()` raise while other conduits link or sever (D62) | run | Low |
+| K21 | With a foreign root in a cluster with a leader, unelect, delete and the leader's leave raise `AttributeError` | run | Medium |
 
 ## Crystallizer: recording, saving, loading
 
@@ -243,6 +244,9 @@ Faults that somebody could use are in the last section, published before repair 
 | R9 | With default settings the structural and parts comparisons call different code identical; with source saved they still miss some changes | run | Medium |
 | R10 | A preview lists the other modules as removed, and part view and part diff can pick different modules for one name | run | Medium |
 | R11 | A slow record-stream handler holds every dynamic bind of a new version in the process | run | Medium |
+| R12 | A bind that meets a set being replaced can stop halfway: the spell is in the Book but unknown to its world | run | Medium |
+| R13 | A set without the lane "default" is accepted, and then new binds raise | run | Medium |
+| R14 | With changes streamed, each noted bind describes the whole history | run | Low |
 
 ## Nexus: rooms, commands and rules
 
@@ -281,6 +285,7 @@ Faults that somebody could use are in the last section, published before repair 
 | N31 | A naming rule must match exactly one spell, so group rules can't be written | run | Low |
 | N32 | Agent texts tell agents to call `Nexus().enable()`, which doesn't exist | read | Low |
 | N33 | The command classes keep an ended Aether (D64) | run | Low |
+| N34 | A detailed spell's profile read that meets its removal raises `AttributeError` or `RuntimeError` (#594) | run | Medium |
 
 ## Utilities and shipped documents
 
@@ -349,3 +354,6 @@ Faults that somebody could use are in the last section, published before repair 
 | F49 | Part reads and synthesis count lines two ways, so text inside a comment can become running code | run | High |
 | F50 | A cluster strip or share that isn't admitted in time is skipped, and the call returns as if done | run | Medium |
 | F51 | What a profile publishes to a room holds live objects of the program, default values of helpers included | run | Medium |
+| F52 | A meld still building when its spell space's block ends files its object for the space's next user | run | High |
+| F53 | A child returned while another thread is in one of its spaces gets that thread's objects into its next use | run | High |
+| F54 | A kept reference to a left spell space works in the space's next use, and its `cleanup()` ends that scope | run | High |
