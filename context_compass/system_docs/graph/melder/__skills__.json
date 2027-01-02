@@ -41,11 +41,11 @@
     "print AGENTS.md and the skills folder",
     "give the folder path"
    ],
-   "phases": [
-    "runtime"
-   ],
    "owns_state": [
     "path: the skills folder, never changed"
+   ],
+   "phases": [
+    "runtime"
    ],
    "semantics_authored_against": "b7846c923e2d513ef1c99aa0a1e34544f3eeef9ce8492905a024fabfe6eddcf0"
   }

@@ -1,4 +1,4 @@
-# Melder 0.2.8435
+# Melder 0.2.8436
 
 **Unreleased**
 
@@ -17,6 +17,10 @@ The installed package now carries a skill, in the open Agent Skills format, that
 `print(melder.__skills__)` shows the package's `AGENTS.md` and where the skills folder is; `melder.__skills__.path` is
 that folder, `melder/.agents/skills`, and the skill's first page is `melder/SKILL.md` in it.
 
+Its pages under `references/` are grouped by subsystem. Each one goes from a first step to the hard cases, and every
+code block in it is a whole program that runs. Beside binding and scopes they cover frames, rooms and codegen,
+saving and restoring, the research record, changing a running program, and looking inside one.
+
 ## Packaging and documentation
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8435.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8436.

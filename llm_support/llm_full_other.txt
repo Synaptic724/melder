@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: ea4bbbb7a5d0b7da2e309c4c67ce5beaf96cd9cd02318f2f9b19df077e8e9c63
+SOURCE FINGERPRINT: 969f32ef219523838976fbb7f2114b06cc63c2c801e1172698a9bbc78d96ac9c
 FILE COUNT: 449
 
 ================================================================================
@@ -85780,10 +85780,10 @@ END FILE: release_docs/0.2.8430.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 4bd040c9d638f1802a592b2217a02c93cd5ea259c9d072a4c638a603b6365a24
+CONTENT SHA256: bbed79e3bc2537fd1b0fc34c55805b491f888c43d1b51fd8fe11f6bd5aacccb2
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8435
+# Melder 0.2.8436
 
 **Unreleased**
 
@@ -85802,9 +85802,13 @@ The installed package now carries a skill, in the open Agent Skills format, that
 `print(melder.__skills__)` shows the package's `AGENTS.md` and where the skills folder is; `melder.__skills__.path` is
 that folder, `melder/.agents/skills`, and the skill's first page is `melder/SKILL.md` in it.
 
+Its pages under `references/` are grouped by subsystem. Each one goes from a first step to the hard cases, and every
+code block in it is a whole program that runs. Beside binding and scopes they cover frames, rooms and codegen,
+saving and restoring, the research record, changing a running program, and looking inside one.
+
 ## Packaging and documentation
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8435.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8436.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

@@ -239,7 +239,7 @@ descriptors and reassemble.
 
 ## src/melder/__version__.py
 
-- source_sha256: `57eda7b085b036a0ac65e5b9c00745fea59a028ed84d798ef406afd215016b87`
+- source_sha256: `1c4bfc745a199d81b52c6f85d90e3e9b487e730c7d821f2c85df81e03eb12b94`
 - nodes: 1
 
 ### Nodes
@@ -328,7 +328,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py
 
-- source_sha256: `45cd82fe19ba5b03ca3fa9dabe0b2395a463f3797cf970d18ce5c16484e75ae3`
+- source_sha256: `dd0ba61d4fa795c9122f4bfe9b0e23f7ea4ddd054f3864cec65b8cfe9e034cdd`
 - nodes: 1
 
 ### Nodes
@@ -407,7 +407,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py
 
-- source_sha256: `8f48f3ef5b9cd9179782b8a6e58a6dc6d8a4d9efd3481a1bac21687d5d129184`
+- source_sha256: `077deaa53af3aec7b6ba1eefc14fcecc217e92a6b1de6ae00c5f4b2f46d79f46`
 - nodes: 1
 
 ### Nodes
@@ -485,7 +485,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py
 
-- source_sha256: `1e39d13a82a592ace0ac4d090a579966d143b6a0a78d91a775eee0eae1f1432d`
+- source_sha256: `04c4a1c301400be6552b53d8f514ded7afb44b3c4f1d642acae6f0123af5114b`
 - nodes: 1
 
 ### Nodes
@@ -502,7 +502,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_index.py
 
-- source_sha256: `bab607b8ffea79ff5b00c3a9580d1ffdfddcbc8d4abe8d4c06d254c3a0dc4c7a`
+- source_sha256: `d43c7d318d7c201800138d3d8803302ff2562cc4d48add165d086fe085a5cac5`
 - nodes: 1
 
 ### Nodes
@@ -519,7 +519,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/manifest/system_documents_manifest.py
 
-- source_sha256: `a03e3df57b19976db1b085828278427eb0665b30d5770a11ad879a24d56f0b11`
+- source_sha256: `ac1af9451d28c753285e26f6fc20dc5fd2490492bbc1b3a6c07f23c0913b1cb1`
 - nodes: 1
 
 ### Nodes
@@ -539,7 +539,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_architecture_payload.py
 
-- source_sha256: `733e52143077ba6f78b9ec0b8187fe46953d033d156ad51a47aa30325bfc3079`
+- source_sha256: `5f565b832fc375570a9da13012f50bd4fa1ea8d0b13750490bfd99a3c432b310`
 - nodes: 1
 
 ### Nodes
@@ -556,7 +556,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_components_payload.py
 
-- source_sha256: `e857732a1c196d60558f72c76b72de941d43342935ebca9a02021f9b5a197e57`
+- source_sha256: `42e3aafcf913e862a7a529b6ee3fb2b761e22830d2bf4e0e2398560dd1534266`
 - nodes: 1
 
 ### Nodes
@@ -573,7 +573,7 @@ descriptors and reassemble.
 
 ## src/melder/_build_assets/_system_documents/payloads/src_graph_payload.py
 
-- source_sha256: `72727b31e34928c144e670a23c0722b48c618bca3f0743e4671585a65c72d28d`
+- source_sha256: `0681ee46b8a529ffd4ea893589e04bc0e697091636ca1b81e7e7d9031be7b154`
 - nodes: 1
 
 ### Nodes

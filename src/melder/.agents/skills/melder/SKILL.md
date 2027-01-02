@@ -99,6 +99,43 @@ Before you write code that imports `melder`, read [how it fits together](referen
 | Set teardown names, compile workers or timeouts | [Spellbook configuration](references/configuration/spellbook-configuration.md) | beginner to expert |
 | Trace melds and conduits from a configuration | [Hooks from a configuration](references/configuration/hooks.md) | intermediate to advanced |
 | Hook a running conduit, or watch links and loans | [Hooks on conduits, melds and links](references/configuration/conduit-hooks.md) | advanced to expert |
+| **Frames** | | |
+| Keep parts of a program in separate worlds, and find them again | [Frames](references/frames/frames.md) | beginner to expert |
+| Choose a world's mode and brakes before they freeze | [Frame posture](references/frames/posture.md) | beginner to expert |
+| **Rooms** | | |
+| Give an agent or a tool its own door into a running program | [Nexus and rifts](references/rooms/nexus-and-rifts.md) | beginner to advanced |
+| Let a room look into, or act on, a frame you built | [Attach your frame](references/rooms/attach-your-frame.md) | beginner to advanced |
+| Choose what an agent may do in its room | [Rift rooms](references/rooms/rift-rooms.md) | beginner to expert |
+| Keep objects and results between an agent's steps | [The workstation](references/rooms/workstation.md) | beginner to advanced |
+| Limit what a room may see and do, pause it or give it a frame | [Room access control](references/rooms/access-control.md) | beginner to expert |
+| Give each job a child scope that others find by name | [Named scopes](references/rooms/named-scopes.md) | beginner to expert |
+| **Codegen** | | |
+| Let an agent run Python it wrote against your live objects | [Codegen room](references/codegen/codegen-room.md) | beginner to advanced |
+| Run several agents' code at the same time | [Many agents](references/codegen/many-agents.md) | beginner to advanced |
+| Know what a change would do before you run it, or compose two versions | [Foresight and composing](references/codegen/foresight-and-composing.md) | beginner to advanced |
+| Write `typing.Protocol` classes from your classes | [Protocol crafter](references/codegen/protocol-crafter.md) | beginner to advanced |
+| **Saving and restoring** | | |
+| Save a program's structure and build it again | [Checkpoints](references/persistence/checkpoints.md) | beginner to expert |
+| Get your world back after a restart | [Boot and restore](references/persistence/boot-and-restore.md) | beginner to advanced |
+| Keep checkpoints in your own database or object store | [External persistence](references/persistence/external-persistence.md) | beginner to advanced |
+| Save, copy or move one conduit, frame or spell | [Formations and grafts](references/persistence/formations-and-grafts.md) | beginner to advanced |
+| Turn source text into a module, or read recorded source | [Synthetic modules](references/persistence/synthetic-modules.md) | beginner to expert |
+| Choose where Melder keeps its files | [Storage folders](references/persistence/storage-folders.md) | beginner to advanced |
+| **The research record** | | |
+| Record which versions exist and where each belongs | [Research sets and lanes](references/research/sets-and-lanes.md) | beginner to expert |
+| Read a recorded version's code, or what changed between two | [Diffs and recorded code](references/research/diffs-and-recorded-code.md) | beginner to expert |
+| Try changes on a side lane and join them back | [Branch, join and organise](references/research/branch-join-organise.md) | beginner to expert |
+| Treat versions as one subsystem, and see what a change reaches | [Compositions and impact](references/research/compositions-and-impact.md) | beginner to expert |
+| See recorded code, reach, drift and history | [Research views](references/research/views.md) | beginner to advanced |
+| **Changing a running program** | | |
+| Swap a class for a new version, and back | [Versions and notch](references/runtime-change/versions-and-notch.md) | beginner to advanced |
+| Make several changes act as one step | [Transactions](references/runtime-change/transactions.md) | beginner to expert |
+| Lend, take back, swap and hold agents out while it runs | [Live rewiring](references/runtime-change/live-rewiring.md) | beginner to expert |
+| **Looking inside** | | |
+| See what a frame holds without touching its objects | [The frame viewer](references/introspection/frame-viewer.md) | beginner to expert |
+| Find what a change broke, and validate | [Incidents and validation](references/introspection/incidents-and-validation.md) | beginner to advanced |
+| Learn how Melder itself works, from the package | [System documents](references/introspection/system-documents.md) | beginner to expert |
+| Make sortable ids, or write a class that owns resources | [Ids and helpers](references/introspection/ids-and-helpers.md) | beginner to advanced |
 | **Errors** | | |
 | Know why bind or conjure raised | [Errors from bind and conjure](references/errors/bind-and-conjure.md) | beginner to intermediate |
 | Know what meld and cleanup raise, and what to catch | [Errors from meld and cleanup](references/errors/meld-and-cleanup.md) | beginner to advanced |
