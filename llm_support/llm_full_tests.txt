@@ -1,8 +1,8 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: tests
-SOURCE FINGERPRINT: 8c671b5e2e6c252fb68bfdfa749f3beefd3f2c1eaec2063ff551d72df322e7b8
-FILE COUNT: 1435
+SOURCE FINGERPRINT: 0fe3071d2c72b810cae0e14441e8b7984c851be51c63f800241d585041033071
+FILE COUNT: 1437
 
 ================================================================================
 BEGIN FILE: tests/_annotation_audit_support.py
@@ -231208,6 +231208,63 @@ def test_a_program_without_a_home_stores_where_this_system_does(xdg: bool, tmp_p
 END FILE: tests/integration/melder/storage/test_storage_integration.py
 ================================================================================
 ================================================================================
+BEGIN FILE: tests/integration/melder/test_agent_skill_pages_run.py
+CONTENT SHA256: 0431a24a453a06e3ed05a2a40fea6bee13edd94eb882b7f3cb954fbf818ae38a
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+Every python block in the skill that ships with the package runs on its own, against this checkout.
+
+A block is a whole program, so a page can't teach code that no longer works.
+"""
+
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+from typing import List, Tuple
+
+import pytest
+
+import melder as md
+
+
+def _blocks() -> List[Tuple[str, int, str]]:
+    """
+    Collect the python blocks of every page of the packaged skill.
+
+    Returns:
+        List[Tuple[str, int, str]]: The page's name, the block's number in it from 1, and its code.
+    """
+    found = []
+    for name in md.__skills__:
+        for number, code in enumerate(re.findall(r"^```python\n(.*?)^```", md.__skills__[name], re.M | re.S), 1):
+            found.append((name, number, code))
+    return found
+
+
+@pytest.mark.parametrize(
+    ("page", "number", "code"),
+    _blocks(),
+    ids=[f"{page}#{number}" for page, number, _ in _blocks()],
+)
+def test_a_block_of_a_page_runs_on_its_own(page: str, number: int, code: str, tmp_path: Path) -> None:
+    """The block exits cleanly in a fresh interpreter that imports this checkout."""
+    script = tmp_path / "block.py"
+    script.write_text(code, encoding="utf-8")
+    source = str(Path(md.__file__).resolve().parents[1])
+    environment = dict(os.environ, PYTHONPATH=source, MELDER_HOME=str(tmp_path / "home"))
+
+    completed = subprocess.run(
+        [sys.executable, str(script)], cwd=tmp_path, env=environment, capture_output=True, text=True, timeout=60,
+    )
+
+    assert completed.returncode == 0, f"{page}, block {number}:\n{completed.stderr[-2000:]}"
+================================================================================
+END FILE: tests/integration/melder/test_agent_skill_pages_run.py
+================================================================================
+================================================================================
 BEGIN FILE: tests/mocks/SKILLS.MD
 CONTENT SHA256: 74694a7a9677568adec528fdd6cc44637c1c0cb459954de6b478ad853ed3f38c
 SOURCE ENCODING: utf-8
@@ -452199,6 +452256,145 @@ def test_spellbook_snapshot_state_returns_detached_maps() -> None:
     assert snapshot["contracted_spell_ids"] == {}
 ================================================================================
 END FILE: tests/unit/melder/spellbook/test_spellbook_snapshot.py
+================================================================================
+================================================================================
+BEGIN FILE: tests/unit/melder/test_agent_skills.py
+CONTENT SHA256: 2f4e2b44966888f1d80e93cb553204368e77a3d0d3bd173fb0fadeabc490a363
+SOURCE ENCODING: utf-8
+================================================================================
+"""
+The agent skill that ships with the package: `md.__skills__`, its pages, and that the build takes all of them.
+"""
+
+import re
+import tomllib
+from pathlib import Path, PurePosixPath
+from typing import List
+
+import pytest
+
+import melder as md
+from melder.__skills__ import PackagedSkills
+
+REPOSITORY = Path(__file__).resolve().parents[3]
+
+
+@pytest.fixture()
+def folder(tmp_path: Path) -> Path:
+    """
+    A skills folder with two skills, one of them with pages in two subsystem folders.
+
+    Args:
+        tmp_path: Pytest's scratch folder.
+
+    Returns:
+        Path: The folder.
+    """
+    first = tmp_path / "alpha"
+    (first / "references" / "start").mkdir(parents=True)
+    (first / "references" / "sharing").mkdir(parents=True)
+    (first / "SKILL.md").write_text("---\nname: alpha\ndescription: The first one.\n---\n# Alpha\n", encoding="utf-8")
+    (first / "references" / "start" / "rules.md").write_text("# Rules\n", encoding="utf-8")
+    (first / "references" / "sharing" / "linking.md").write_text("# Linking ü\n", encoding="utf-8")
+    second = tmp_path / "beta"
+    second.mkdir()
+    (second / "SKILL.md").write_text("# Beta, without a description\n", encoding="utf-8")
+    (tmp_path / "not-a-skill").mkdir()
+    (tmp_path / "not-a-skill" / "notes.md").write_text("# Notes\n", encoding="utf-8")
+    return tmp_path
+
+
+def test_iterating_gives_each_skill_followed_by_its_pages(folder: Path) -> None:
+    """Skills come in name order, each followed by its other pages; a folder without SKILL.md isn't a skill."""
+    assert list(PackagedSkills(folder)) == [
+        "alpha",
+        "alpha/references/sharing/linking.md",
+        "alpha/references/start/rules.md",
+        "beta",
+    ]
+
+
+def test_a_skill_and_a_page_are_read_by_name(folder: Path) -> None:
+    """A skill's name reads its SKILL.md; a page's name reads that page, as UTF-8."""
+    skills = PackagedSkills(folder)
+
+    assert skills["alpha"].endswith("# Alpha\n")
+    assert skills["alpha/references/sharing/linking.md"] == "# Linking ü\n"
+
+
+@pytest.mark.parametrize("name", ["gamma", "alpha/SKILL.md", "not-a-skill", "../alpha", "alpha/references"])
+def test_any_other_name_is_a_key_error_that_lists_the_names(folder: Path, name: str) -> None:
+    """Nothing but the listed names can be read, and the error says what there is."""
+    skills = PackagedSkills(folder)
+
+    with pytest.raises(KeyError, match="alpha/references/start/rules.md"):
+        skills[name]
+
+
+def test_printing_lists_each_skill_with_its_description_and_its_pages(folder: Path) -> None:
+    """The listing shows a skill's description when it has one, and its pages indented under it."""
+    assert repr(PackagedSkills(folder)) == (
+        "alpha: The first one.\n"
+        "  alpha/references/sharing/linking.md\n"
+        "  alpha/references/start/rules.md\n"
+        "beta"
+    )
+
+
+def test_a_folder_with_no_skill_lists_nothing(tmp_path: Path) -> None:
+    """An empty folder has no names, and reading one says so."""
+    skills = PackagedSkills(tmp_path)
+
+    assert list(skills) == []
+    with pytest.raises(KeyError, match="There are: ."):
+        skills["melder"]
+
+
+def test_melder_carries_its_skill() -> None:
+    """The package's own skill is there, named, described and readable through `md.__skills__`."""
+    assert "melder" in list(md.__skills__)
+    assert md.__skills__["melder"].startswith("---\nname: melder\n")
+    assert md.__skills__.path.is_dir()
+    assert repr(md.__skills__).startswith("melder: Use the Melder Python package")
+
+
+def _links(page: str) -> List[str]:
+    """
+    Find the relative Markdown links of a page.
+
+    Args:
+        page: The page's text.
+
+    Returns:
+        List[str]: The link targets that are relative paths, without a fragment.
+    """
+    targets = re.findall(r"\]\(([^)\s]+)\)", page)
+    return [target.split("#")[0] for target in targets if "://" not in target and not target.startswith("#")]
+
+
+def test_every_relative_link_in_a_page_points_at_a_file() -> None:
+    """A page never sends a reader to a page that isn't there."""
+    broken = []
+    for name in md.__skills__:
+        page = md.__skills__.path / name
+        file = page / "SKILL.md" if page.is_dir() else page
+        broken += [f"{name}: {link}" for link in _links(md.__skills__[name]) if not (file.parent / link).is_file()]
+
+    assert broken == []
+
+
+def test_the_build_takes_every_file_of_the_skills() -> None:
+    """Each file under `.agents` matches a package-data pattern, so the wheel and the sdist carry it."""
+    project = tomllib.loads((REPOSITORY / "pyproject.toml").read_text(encoding="utf-8"))
+    patterns = project["tool"]["setuptools"]["package-data"]["melder"]
+    package = REPOSITORY / "src" / "melder"
+    files = [path.relative_to(package).as_posix() for path in (package / ".agents").rglob("*") if path.is_file()]
+    missed = [name for name in files if not any(PurePosixPath(name).full_match(pattern) for pattern in patterns)]
+
+    assert files
+    assert missed == []
+================================================================================
+END FILE: tests/unit/melder/test_agent_skills.py
 ================================================================================
 ================================================================================
 BEGIN FILE: tests/unit/melder/test_annotation_integrity.py
