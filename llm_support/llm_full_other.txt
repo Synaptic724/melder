@@ -1,7 +1,7 @@
 GENERATED REPOSITORY ASSET - DO NOT EDIT MANUALLY.
 AUTHORITY: Use context_compass/AGENTS.MD and ContextCompass first.
 CORPUS: other
-SOURCE FINGERPRINT: 82efc2fc70ab3d2e201928b2192361e0af9686ce52028bb060d3bfd4708edf8d
+SOURCE FINGERPRINT: 62c286b7a46f9ddd891a5fc7198323befd40acf78c90fad9855ace0db647a568
 FILE COUNT: 449
 
 ================================================================================
@@ -6556,7 +6556,7 @@ END FILE: .github/scripts/testpypi_provenance.py
 ================================================================================
 ================================================================================
 BEGIN FILE: .github/scripts/verify_distributions.py
-CONTENT SHA256: ddbbbf8907049f34de6afd23aa5ff8248ef67b513e0776a5ae5ec6b4649020b7
+CONTENT SHA256: d41cb42386f716e33b0b4c52ea1e7c75d35215fc983bd8ac1d04488833c64983
 SOURCE ENCODING: utf-8
 ================================================================================
 """Verify wheel/sdist boundaries and version identity without importing Melder."""
@@ -6577,6 +6577,7 @@ class DistributionPolicy:
 
     REQUIRED: frozenset[str] = frozenset({
         "melder/py.typed",
+        "melder/.agents/skills/melder/SKILL.md",
         "melder/_build_assets/_agent_documentation/manifest/agent_documentation_manifest.py",
         "melder/_build_assets/_bind_guard/manifest/bind_guard_manifest.py",
         "melder/_build_assets/_system_documents/manifest/graph_adjacency_manifest.py",
@@ -82846,7 +82847,7 @@ END FILE: pages/assets/fonts/LICENSE-roboto-slab.txt
 ================================================================================
 ================================================================================
 BEGIN FILE: pyproject.toml
-CONTENT SHA256: 9148261fcef89249080fec2a5a85f03bee76b68013b29df194b88009b3c08071
+CONTENT SHA256: 876cf41fceb69817874ea8939a0ee231e3dd4c2cd8c04e9f241542c893e81ada
 SOURCE ENCODING: utf-8
 ================================================================================
 [build-system]
@@ -83005,8 +83006,10 @@ version = { attr = "melder.__version__.__version__" }
 # by whatever Python the wheel lands on. `_asset_cache` rebuilds it per
 # interpreter on first import, and degrades to the manifest when the install
 # directory is read-only.
+# The skill that melder.__skills__ hands out ships with the package: its first page and the pages in folders
+# by subsystem.
 [tool.setuptools.package-data]
-melder = ["py.typed"]
+melder = ["py.typed", ".agents/skills/*/SKILL.md", ".agents/skills/*/references/*/*.md"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -85767,10 +85770,10 @@ END FILE: release_docs/0.2.8430.md
 ================================================================================
 ================================================================================
 BEGIN FILE: release_docs/next_version_release.md
-CONTENT SHA256: 6bfa7c8147e5a94d50bc5d5eb375df036a1b473d03015a96d03792e5f831b31a
+CONTENT SHA256: f52af7c9bfcad6077f1b5030764fa72f432ce24ea17c5082f8a61e7300ce8321
 SOURCE ENCODING: utf-8
 ================================================================================
-# Melder 0.2.8431
+# Melder 0.2.8433
 
 **Unreleased**
 
@@ -85783,9 +85786,15 @@ worst case the cleanup raised, and a second one left the borrower holding the di
 starts meanwhile treats the version as gone: a borrow by id raises, and a borrow of its index leaves it out (GitHub
 issue #627).
 
+## A skill for agents ships with the package
+
+The installed package now carries a skill, in the open Agent Skills format, that teaches an agent to use Melder.
+`print(melder.__skills__)` lists its pages and `melder.__skills__["melder"]` is the first one; `melder.__skills__.path`
+is the folder, `melder/.agents/skills`.
+
 ## Packaging and documentation
 
-Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8431.
+Agent documentation metadata and the whole-repository LLM bundles are rebuilt for 0.2.8433.
 ================================================================================
 END FILE: release_docs/next_version_release.md
 ================================================================================

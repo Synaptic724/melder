@@ -14,11 +14,12 @@ Regenerate with:
 """
 
 MANIFEST_VERSION = "2.0.0"
-BUILT_FOR_VERSION = "0.2.8432"
-SOURCE_SHA256 = "62955ff95cf669f530896b5625de7034b0a286b5a6622dc79661278da52fb9ee"
-ENTRY_COUNT = 665
+BUILT_FOR_VERSION = "0.2.8433"
+SOURCE_SHA256 = "8319879453a14f3204efcf9ae5da7656e5025d96c4330a8b379f183c702246ef"
+ENTRY_COUNT = 666
 
 ENTRIES = (
+    ('melder.__skills__', 'PackagedSkills'),
     ('melder.aether.aether', 'Aether'),
     ('melder.aether.aether_configuration', 'AetherConfiguration'),
     ('melder.aether.aether_configuration_builder', 'AetherConfigurationBuilder'),
