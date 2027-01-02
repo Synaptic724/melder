@@ -27,3 +27,5 @@ canvas shows how each of its objects ends (D57). The six that are there get it w
 | Nexus views | [nexus_views.md](nexus_views.md) | #451 | Not yet | | Not yet |
 | Nexus room code | [nexus_room_code.md](nexus_room_code.md) | #452 | Not yet | | Not yet |
 | MutationResearch | [mutation_research.md](mutation_research.md) | #447 | Not yet | | Not yet |
+| Crystallizer, recording and analysis | [crystallizer_recording.md](crystallizer_recording.md) | #445 | Not yet | | Not yet |
+| Crystallizer, loading and storage | [crystallizer_loading.md](crystallizer_loading.md) | #446 | Not yet | | Not yet |
